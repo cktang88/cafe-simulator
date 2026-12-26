@@ -1,3 +1,4 @@
+import {localSave,restoreArchive} from './shiftArchive'
 import {assignCompanions} from './sim/party'
 import {customerPortrait} from './sim/customers'
 import {openingRoom,upgradeDesign} from './sim/design'
@@ -15,6 +16,7 @@ export function fresh(seed=Math.floor(Math.random()*4294967296)):Save{
 export function decodeSave(text:string):Save|null{
  try{
    const save=JSON.parse(text)
+   if(!restoreArchive(save))return null
    const design=save?.game?.decor?.design
    if(design!==undefined)save.game.decor.design=upgradeDesign(design)
    // Version-one shelves before bread contained neither of these bins.
@@ -62,7 +64,7 @@ export function openStore(storage:Shelf|null=localShelf()){
     try{
       const latest=storage.getItem(key)
       if(latest!==raw)return 'conflict'
-      const json=JSON.stringify(save)
+      const json=localSave(save)
       if(json!==raw)storage.setItem(key,json)
       raw=json
       recovery=null
