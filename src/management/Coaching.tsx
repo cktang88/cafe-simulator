@@ -1,3 +1,4 @@
+import {onRota,resting} from '../sim/week'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {BadgeCheck,ChevronDown,Coffee,ReceiptText,GlassWater} from 'lucide-react'
 import {coach,type Game,type Employee,type Skill} from '../sim'
@@ -32,7 +33,8 @@ function partner(g:Game,e:Employee,skill:Skill){
   const station=skill==='coffee'?'espresso':'prep'
   if(skill!=='counter'&&!g.products.some(p=>p.enabled&&p.temp&&drinkStation(p)===station))
     return 'List a matching drink to get started.'
-  const mentors=g.staff.filter(c=>c.hired&&c!==e&&canTeach(c,skill)&&c.learning!==skill)
+  if(resting(g,e))return 'Practice resumes on the next working day.'
+  const mentors=g.staff.filter(c=>onRota(g,c)&&c!==e&&canTeach(c,skill)&&c.learning!==skill)
   const here=mentors.find(c=>c.startHour<e.endHour&&c.endHour>e.startHour)
   if(here)return teacherName(g,here.id)+' can demonstrate for a bonus stamp.'
   if(mentors.length)return 'Overlap shifts with '+teacherName(g,mentors[0].id)+' for demonstrations.'

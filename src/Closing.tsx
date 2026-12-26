@@ -1,3 +1,4 @@
+import {onRota} from './sim/week'
 import {groupName} from './sim/referrals'
 import {useMemo,useState} from 'react'
 import {ArrowRight,Star} from 'lucide-react'
@@ -29,7 +30,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  const review=g.log.find(x=>x.day===g.day&&x.kind==='review')
  const earnings=margin(l)
  const direct=teamTips(l)
- const team=g.staff.filter(e=>e.hired)
+ const team=g.staff.filter(e=>onRota(g,e))
  const referral=l.referral
  const sick=l.sick
  const cover=sick?.relief&&g.staff.find(e=>e.id===sick.relief!.id)

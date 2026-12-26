@@ -128,7 +128,8 @@ export function LiveCrew({game:g,change,go,roles,coverage}:LiveProps){
           'Plan shifts before opening. Offer one extra hour in the final hour of a shift, up to 10h total.'}</p>
       </section>
     </div>:<div className="solo-crew">
-      <p>Hire before opening tomorrow. You can ask for help just during the rush.</p>
+      <p>{g.staff.some(p=>p.hired)?'The team is off today. Adjust working days before opening tomorrow.':
+        'Hire before opening tomorrow. You can ask for help just during the rush.'}</p>
       <LinkButton onClick={()=>go('hours')}>Check busy hours</LinkButton>
     </div>}
   </div>

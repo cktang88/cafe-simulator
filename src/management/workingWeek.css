@@ -1,0 +1,16 @@
+.mg .working-week {border-block:1px dashed var(--rule);color:var(--book);scroll-margin-block:14px}
+.mg .rota-toggle {width:100%;text-align:left;gap:6px}
+.mg .rota-toggle span {font:650 19px/1.02 var(--display)}
+.mg .rota-toggle small {font-size:12px;margin-left:auto;font-weight:600}
+.mg .rota-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
+.mg .working-days {padding-bottom:8px}
+.mg .working-days p {font-size:12px;line-height:1.42;margin:6px 0}
+.week-keys {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.mg .week-keys button {font-size:13px;border:1px solid var(--rule);color:#65543d}
+.mg .week-keys button[aria-pressed=true] {background:var(--book);border-color:var(--book);color:var(--leaf)}
+.mg .week-keys button[aria-current=date] {text-decoration:underline;text-underline-offset:4px}
+@container desk (max-width:350px) {
+  .mg .rota-toggle span {font-size:17px}
+  .mg .rota-toggle small {font-size:11px}
+  .mg .week-keys button {font-size:12px}
+}

@@ -1,3 +1,5 @@
+import {WorkingWeek} from './WorkingWeek'
+import {onRota,resting} from '../sim/week'
 import {Introduction} from './Introduction'
 import {shiftEnd} from '../sim/callOut'
 import {ReliefNote,RotaLabel} from './ReliefNote'
@@ -50,6 +52,7 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
   const rush = hired && !locked ? rushShift(game,id) : null
   const first = game.openHour, last = Math.min(first+8,game.closeHour)
   const bill = (endHour-startHour)*wage
+  const off=resting(game,person)
   const job = roles.find(r=>r.id===role)!
   const requested = [person.speed,person.hospitality].map(value => Math.min(100-value,8))
   const target = hired ? extraItems(game,bill) : 0
@@ -74,10 +77,11 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
     </div>
     {hired ? <>
       <div className="shift-total" role="status">
-        <div>{overtime ? 'Finishing a ticket' : onDuty(game,person) ? 'On duty' : (endHour-startHour)+'h shift'} · <b>{cash(bill)} wages</b></div>
-        <small>{Number.isFinite(target) ? '~'+target+' items to cover' : 'No margin to cover wages'}</small>
+        {off?<div>Off today · <b>No wages due</b></div>:<div>{overtime ? 'Finishing a ticket' : onDuty(game,person) ? 'On duty' : (endHour-startHour)+'h shift'} · <b>{cash(bill)} wages</b></div>}
+        <small>{off?cash(bill)+' per shift':Number.isFinite(target) ? '~'+target+' items to cover' : 'No margin to cover wages'}</small>
       </div>
-      <RotaLabel game={game} person={person}/>
+      {!off&&<RotaLabel game={game} person={person}/>}
+      {!locked&&<WorkingWeek game={game} person={person} change={change}/>}
       {cover?<small>{job.name} · {job.description}</small>:<>
       <div className="shift-time">
         <HourPicker name="Start" min={game.openHour} max={game.closeHour - 1} value={startHour} disabled={locked}
@@ -100,13 +104,13 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
       </>}
       {game.phase==='planning'&&!trialShift(game,id)&&<>
         <Coaching game={game} person={person} change={change}/>
-        <button type="button" className="mg-button" data-purchase onClick={() => change(() => train(game, id))}
+        {!off&&<button type="button" className="mg-button" data-purchase onClick={() => change(() => train(game, id))}
           disabled={trained || trainedToday || game.money < TRAIN_COST}>
           <GraduationCap size={17}/>{trained ? 'Fully trained' : trainedToday ? 'Trained today' : requested[0]===requested[1] ?
             `Train both skills +${requested[0]} · ${cash(TRAIN_COST)}` :
             `Train +${requested[0]} speed, +${requested[1]} hospitality · ${cash(TRAIN_COST)}`}
-        </button>
-        {!trained && !trainedToday && trainingBudget!==null && trainingBudget<0 && game.money>=TRAIN_COST &&
+        </button>}
+        {!off&&!trained && !trainedToday && trainingBudget!==null && trainingBudget<0 && game.money>=TRAIN_COST &&
           <small className="mg-warn">Training puts you {cash(-trainingBudget)} over budget.</small>}
         {!cover&&(confirm ? <div className="mg-between">
           <span className="mg-copy">Let {name.split(' ')[0]} go?</span>
@@ -135,7 +139,7 @@ function OwnerPlan({game:g,change,go}:Pick<PanelProps,'game'|'change'|'go'>){
         disabled={g.phase==='report'||g.phase==='closing'}
         onClick={()=>change(()=>setOwnerFocus(g,key))}>{label}</button>)}
     </div>
-    <p className="mg-copy">{solo?'You’re working solo. This choice applies when a teammate joins you.':
+    <p className="mg-copy">{g.phase==='planning'&&!g.staff.some(p=>onRota(g,p))?'You’re solo today. Your preference applies on shared shifts.':solo?'You’re working solo. This choice applies when a teammate joins you.':
       focus==='shared'?'Take any order. A free teammate picks up the next ticket automatically.':
       focus==='specials'&&!special?'Feature a special to get first pick of its orders.':
       <>First pick of {focus==='specials'?'specials':'oat milk, decaf and other requests'}. Pass back or wait for a free teammate.</>}</p>
@@ -164,7 +168,7 @@ function Coverage({game,go}:{game:Game,go?:PanelProps['go']}){
   const {values,busiest}=plan
   const open=values.filter(v=>v.open)
   const solo=open.filter(v=>!v.staff.length).length
-  const stretch=game.staff.filter(p=>p.hired&&p.endHour-p.startHour>5)
+  const stretch=game.staff.filter(p=>onRota(game,p)&&p.endHour-p.startHour>5)
   return <div className="coverage">
     <div className="mg-between">
       <h3>Shift cover</h3>
@@ -241,7 +245,7 @@ export function Staff({game, change, go}: PanelProps) {
         {hired.length>1&&<div className="shift-switch" role="group" aria-label="Choose an employee">
           {hired.map(p=><button type="button" key={p.id} aria-pressed={p===current} onClick={()=>select(p.id)}>
             <b>{p.name.split(' ')[0]}</b>
-            <span>{timeLabel(p.startHour)}–{timeLabel(p.endHour)}</span>
+            <span>{resting(game,p)?'Off today':timeLabel(p.startHour)+'–'+timeLabel(p.endHour)}</span>
           </button>)}
         </div>}
         <StaffCard key={current.id} game={game} change={change} person={current} recruit={recruit}/>
