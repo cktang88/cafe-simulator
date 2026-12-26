@@ -1,0 +1,21 @@
+# Café surfaces and models
+
+The scene uses original Three.js geometry, procedural labels and these [CC0 Poly Haven assets](https://polyhaven.com/license). Local texture maps were resized and re-encoded. The fern combines the original diffuse and alpha channels. The café HDR supplies environment lighting.
+
+| Local file stem | Source | Artists |
+|---|---|---|
+| cafe | [Comfy Café](https://polyhaven.com/a/comfy_cafe) | Sergej Majboroda |
+| croissant | [Croissant](https://polyhaven.com/a/croissant) | Greg Zaal, Dario Barresi |
+| carrot_cake | [Carrot Cake](https://polyhaven.com/a/carrot_cake) | Greg Zaal, James Ray Cock |
+| strawberry_chocolate_cake | [Strawberry Chocolate Cake](https://polyhaven.com/a/strawberry_chocolate_cake) | Kuutti Siitonen |
+| potted_plant_04 | [Potted Plant 04](https://polyhaven.com/a/potted_plant_04) | James Ray Cock |
+| fern_02 | [Fern 02](https://polyhaven.com/a/fern_02) | Rob Tuytel, Rico Cilliers |
+| walnut | [American Walnut Veneer](https://polyhaven.com/a/american_walnut_veneer) | Jenelle van Heerden |
+| oak | [Oak Veneer 05](https://polyhaven.com/a/oak_veneer_05) | Jenelle van Heerden |
+| floor | [Herringbone Parquet](https://polyhaven.com/a/herringbone_parquet) | Jenelle van Heerden, Sergej Majboroda |
+| wall | [Clay Plaster](https://polyhaven.com/a/clay_plaster) | Amal Kumar |
+| hide | [Brown Leather](https://polyhaven.com/a/brown_leather) | Rob Tuytel |
+| marble | [Marble 01](https://polyhaven.com/a/marble_01) | Rob Tuytel |
+| brick | [Brick Wall 08](https://polyhaven.com/a/brick_wall_08) | Amal Kumar |
+| board | [Wood Table 001](https://polyhaven.com/a/wood_table_001) | Dimitrios Savva, Rico Cilliers |
+| timber | [Wood Table Large](https://polyhaven.com/a/wood_table_large) | Dimitrios Savva |
