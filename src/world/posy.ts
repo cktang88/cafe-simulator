@@ -19,17 +19,31 @@ class Cuttings {
     const start=this.positions.length/3
     this.point(p,c,.5)
     for(const t of [.36,.75]){
-      const width=leaf?sin(PI*t):t===.36?.71:1
+      const width=leaf?sin(PI*t):t===.36?.584:1
       for(const s of [-1,0,1]){
         const q=p.clone().addScaledVector(d,t).addScaledVector(side,s*width)
         q.addScaledVector(n,cup*t*t+Math.abs(s)*fold)
         this.point(q,c,(.49+.66*t)*(s===0?(leaf?1.31:.911):s<0?1:.94))
       }
     }
-    this.point(p.clone().add(d).addScaledVector(n,cup),c,1.13)
+    if(leaf){
+      this.point(p.clone().add(d).addScaledVector(n,cup),c,1.13)
+    }else{
+      // A shallow, asymmetric notch and rolled edges on the ray florets.
+      const irregularity=.05*sin(2.83*start)
+      for(const edge of [-1,0,1]){
+        const point=p.clone().addScaledVector(d,(edge?.994:.935)+edge*irregularity)
+        point.addScaledVector(side,edge*.615)
+        point.addScaledVector(n,cup+Math.abs(edge)*fold*.5)
+        this.point(point,c,edge?1.19:1.054)
+      }
+    }
     this.indices.push(start,start+1,start+2,start,start+2,start+3,
       start+1,start+4,start+2,start+2,start+4,start+5,start+2,start+5,start+3,
-      start+3,start+5,start+6,start+4,start+7,start+5,start+5,start+7,start+6)
+      start+3,start+5,start+6)
+    if(leaf)this.indices.push(start+4,start+7,start+5,start+5,start+7,start+6)
+    else this.indices.push(start+4,start+7,start+5,start+5,start+7,start+8,
+      start+5,start+8,start+6,start+6,start+8,start+9)
   }
   stem(c:T.Color,nodes:T.Vector3[],radii:number[],steps=4){
     const n=nodes[nodes.length-1].clone().sub(nodes[0]).normalize()
@@ -66,14 +80,17 @@ function bloom(b:Cuttings,p:T.Vector3,n:T.Vector3,c:T.Color,scale:number,r:()=>n
     const a=(k+.23*r())*tau/petals
     const radial=u.clone().multiplyScalar(cos(a)).addScaledVector(v,sin(a))
     const side=u.clone().multiplyScalar(-sin(a)).addScaledVector(v,cos(a))
-    const color=c.clone().multiplyScalar(.85+.21*r())
+    const color=c.clone().multiplyScalar(.79+.39*r())
     const len=radius*(.91+.22*r())
     b.blade(p,radial.multiplyScalar(len),side.multiplyScalar(len*(full?.251:.466)),n,color,
       (tilt-.24+.58*r())*len,.133*len)
   }
-  const pollen=new T.Color(full?0xc98925:0xfab34d)
+  const pollen=new T.Color(full?0xe79827:0xfab34d)
   b.stem(pollen,[p.clone().addScaledVector(n,-.002),p.clone().addScaledVector(n,.0034),
-    p.clone().addScaledVector(n,.0047)],[.003*scale,.005*scale,.00005],7)
+    p.clone().addScaledVector(n,.004)],[.002*scale,.0051*scale,.0001],8)
+  const center=new T.Color(full?0x653719:0x9c481e)
+  b.stem(center,[p.clone().addScaledVector(n,.003),p.clone().addScaledVector(n,.0041),
+    p.clone().addScaledVector(n,.0052)],[.003*scale,.00365*scale,.0001],6)
 }
 
 function bouquet(parent:T.Group,m:Palette,seed:number,lip:number){
@@ -82,7 +99,8 @@ function bouquet(parent:T.Group,m:Palette,seed:number,lip:number){
   const paper=new T.Color(m.design.paper).lerp(new T.Color(0xffefd3),.45)
   const accent=new T.Color(m.design.accent)
   const red=accent.r>accent.g*1.04
-  const petals=red?accent.clone().lerp(new T.Color(0xec793e),.41):paper.clone().lerp(accent,.23)
+  const petals=m.design.motif==='botanical'?new T.Color(0xfffdf1).lerp(paper,.17)
+    :red?accent.clone().lerp(new T.Color(0xec793e),.41):paper.clone().lerp(accent,.23)
   const count=4+seed%3
   const phase=r()*tau
   for(let i=0;i<count+2;i++){
@@ -124,12 +142,13 @@ export function smallVase(parent:T.Group,m:Palette,x:number,y:number,z:number,se
   const lip=[.092,.119,.104][type]
   const shoulder=type===1?.032:.042
   const neck=type===2?.024:.017
-  const profile=[[0,.002],[.021,.002],[.021,0],[.026,0],[.027,.004],
+  const profile=[[.021,.002],[.021,0],[.026,0],[.027,.004],
+    [shoulder*.89,.013],
     [shoulder*.93,.016],[shoulder,.037],[shoulder*.99,lip*.55],[shoulder*.85,lip*.69],
     [neck+.004,lip*.78],[neck,lip*.82],[neck,lip-.006],[neck+.002,lip-.003],[neck+.001,lip],
     [neck-.003,lip],[neck-.004,lip-.004],[neck-.004,lip-.015],[0,lip-.016]]
   const glaze=m.ceramic.clone()
-  const body=lathe(vase,glaze,profile,22)
+  const body=lathe(vase,glaze,profile,20)
   const attr=body.geometry.attributes.position
   const colors=new T.Float32BufferAttribute(new Float32Array(attr.count*3),3)
   const clay=new T.Color(0x865831)
@@ -139,8 +158,11 @@ export function smallVase(parent:T.Group,m:Palette,x:number,y:number,z:number,se
   glaze.color.set(0xffffff)
   for(let i=0;i<attr.count;i++){
     const step=i%profile.length
-    const c=step<=4?clay:step===11||step===12||type===0&&step===5?slip:base
-    const k=step>=15?.16:step===13?1.1:.976+.027*Math.cos(i*37.47)
+    const c=step<4?clay:step===11||step===12||type===0&&step===5?slip:base
+    // Gentle throwing marks in the glaze, keeping the foot entirely flat.
+    const angle=tau*Math.floor(i/profile.length)/20
+    if(step>5&&step<=12)attr.setY(i,attr.getY(i)+.00052*sin(3*angle+step*.65))
+    const k=step>=15?.16:step===13?1.1:.976+.031*cos(5*angle+step*2.7)
     colors.setXYZ(i,c.r*k,c.g*k,c.b*k)
   }
   body.geometry.setAttribute('color',colors)
