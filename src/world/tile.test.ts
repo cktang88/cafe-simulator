@@ -32,3 +32,20 @@ test('ceramic tiles have recessed joints independent of glaze color',()=>{
     Reflect.deleteProperty(globalThis,'document')
   }
 })
+
+import {flooring,plaster} from './finishes'
+test('floor scans rotate color, relief and surface grain as one',()=>{
+  const load=T.TextureLoader.prototype.load
+  T.TextureLoader.prototype.load=()=>new T.Texture() as any
+  try{
+    for(const floor of ['parquet','planks','concrete'] as const){
+      const m=flooring({...oak,floor,tileAngle:65})
+      assert.ok(m.normalMap!.matrix.equals(m.map!.matrix))
+      assert.ok(m.roughnessMap!.matrix.equals(m.map!.matrix))
+      assert.equal(m.map!.name,(floor==='parquet'?'floor':floor)+'-d')
+      assert.ok(m.map!.matrix.elements[1]>1)
+    }
+    const wall=plaster({...oak,walls:'board'})
+    assert.equal(wall.map!.name,'lining-d')
+  }finally{T.TextureLoader.prototype.load=load}
+})

@@ -7,6 +7,7 @@ type D=InteriorDesign
 // The scans already contain colour. Normalize their mean albedo so a cool
 // swatch can tint leather and a warm swatch can tint the same cloth.
 const mean={
+  lining:0xb4a69d,planks:0xb17e4e,concrete:0xa68666,
   board:0x472011, brick:0x706965, floor:0x93704d, linen:0x91accd,
   hide:0x522e13, marble:0xb49f7a, oak:0xa88b70, timber:0x693d1e, wall:0x735b3c, walnut:0x736f69,
 }
@@ -72,7 +73,7 @@ export function plaster(d:D,w=12.3,h=3.92){
   switch(d.walls){
     case 'subway':case 'fluted': return tilework(d,d.walls,w,h,d.wall,d.accent)
     case 'brick':return washed('brick',d.wall,4,1.35,1.4,1,.53)
-    case 'board':return washed('board',d.wall,3.3,1.6,.47,.9,.46)
+    case 'board':return washed('lining',d.wall,w/2.25,h/2.25,1.04,1.32,.55)
     default:return washed('wall',d.wall,2.6,1.2,.74,1,.56)
   }
 }
@@ -85,9 +86,12 @@ export function flooring(d:D){
   const rough=polish(d)*.68+.13
   if(d.floor==='terrazzo')return terrazzo(d,d.tile,10,12.3,d.tileAngle)
   if(d.floor==='parquet'||d.floor==='planks'||d.floor==='concrete'){
-    const name=d.floor==='parquet'?'floor':d.floor==='planks'?'oak':'wall'
-    const m=washed(name,d.tile,1,1,.49,rough*1.45,d.floor==='concrete'?.61:.34)
-    const span=d.floor==='concrete'?3.6:d.tileWidth*.0138
+    // Scan roughness is ~23% on the waxed boards and 84% on the slab.
+    // Normalize both to the chosen polish. Each board scan is 14 courses.
+    const m=d.floor==='planks'?washed('planks',d.tile,1,1,.91,rough*4.12,.32)
+      :d.floor==='concrete'?washed('concrete',d.tile,1,1,.31,rough*1.28,.52)
+      :washed('floor',d.tile,1,1,.49,rough*1.45,.34)
+    const span=d.floor==='concrete'?2.08:d.tileWidth*(d.floor==='planks'?.014:.0138)
     for(const k of ['map','normalMap','roughnessMap'] as const){
       const t=m[k]!.clone()
       m[k]=patternMatrix(t,10,12.3,span,span,d.tileAngle)
@@ -101,7 +105,7 @@ export function counterMaterial(d:D,w=7.3,h=.94){
   switch(d.worktop){
     case 'timber':return pbr('timber',d.counter,w*.283,h*.38,.49,rough*1.56)
     case 'oak':return washed('oak',d.counter,w*.34,h*.34,.325,rough*1.28,.49)
-    case 'concrete':return washed('wall',d.counter,w*.33,h*.33,.38,rough*1.63,.43)
+    case 'concrete':return washed('concrete',d.counter,w/.96,h/.96,.21,rough*1.26,.51)
     case 'marble':return washed('marble',d.counter,w*.35,h*.35,.116,rough,.61)
     case 'terrazzo':{
       const m=terrazzo(d,d.counter,w,h)

@@ -20,3 +20,6 @@ The scene uses original Three.js geometry, procedural labels and these [CC0 Poly
 | board | [Wood Table 001](https://polyhaven.com/a/wood_table_001) | Dimitrios Savva, Rico Cilliers |
 | timber | [Wood Table Large](https://polyhaven.com/a/wood_table_large) | Dimitrios Savva |
 | linen | [Rough Linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers |
+| planks | [Wooden Floor 01](https://polyhaven.com/a/wooden_floor_01) | Charlotte Baglioni, Rico Cilliers |
+| lining | [White Planks Clean](https://polyhaven.com/a/white_planks_clean) | Rob Tuytel |
+| concrete | [Concrete Floor](https://polyhaven.com/a/concrete_floor) | eye-candy.xyz |
