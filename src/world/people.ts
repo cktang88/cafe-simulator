@@ -87,7 +87,9 @@ function cornea(mat: T.MeshStandardMaterial) {
 // the wider red scattering lobe of skin with a wrapped direct-light term.
 // This reuses the shadowed incident lights and adds no screen-space pass.
 function complexion(mat: T.MeshStandardMaterial) {
-  mat.normalScale.multiplyScalar(.77)
+  const face=mat.name==='head'
+  mat.normalScale.multiplyScalar(face?.99:.77)
+  if(face)mat.customProgramCacheKey=()=>'complexion-1'
   mat.onBeforeCompile = shader => {
     const physical = T.ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
@@ -100,26 +102,45 @@ function complexion(mat: T.MeshStandardMaterial) {
         * diffuseBRDF * (1. - F);
       `
     )
+    if(face) shader.fragmentShader='#define FACE_PROFILE\n'+shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', 'float faceSkin;\n' + physical)
       .replace('#include <roughnessmap_fragment>', `
         #include <roughnessmap_fragment>
         vec3 albedo = diffuseColor.rgb;
         float warmth = (albedo.r - albedo.g) / max(albedo.r, .02);
-        faceSkin = smoothstep(.14, .37, warmth) * smoothstep(.018, .093, albedo.r)
-                    * smoothstep(.09, .27, albedo.g / max(albedo.r, .02));
+        faceSkin = smoothstep(.13, .34, warmth) * smoothstep(.012, .067, albedo.r)
+                    * smoothstep(.09, .29, albedo.g / max(albedo.r, .02));
         // The color maps already include warm bounce. Leave room for the
         // actual timber, lamps and afternoon sun to tint the skin in-game.
-        diffuseColor.rgb *= mix(vec3(1.), vec3(.91, .994, 1.16), faceSkin);
-        roughnessFactor = mix(.86, clamp(roughnessFactor, .456, .67), faceSkin);
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.81, .965, 1.32), faceSkin);
+        float skinRough = clamp(roughnessFactor, .456, .67);
+        #ifdef FACE_PROFILE
+          // The facial islands of the Rocketbox atlas are shared. The T-zone
+          // catches a stronger reflection than the cheeks and jaw.
+          vec2 bridge = (vMapUv - vec2(.5,.298)) * vec2(32.,11.4);
+          vec2 forehead = (vMapUv - vec2(.5,.201)) * vec2(8.8,19.);
+          float oil = max(exp(-dot(bridge,bridge)), exp(-dot(forehead,forehead)));
+          float gloss = smoothstep(.02,.15,albedo.r);
+          skinRough = clamp(.491 + 1.4*(roughnessFactor-.545)
+                             - gloss*(.096*oil+.017), .364, .71);
+        #endif
+        roughnessFactor = mix(.86, skinRough, faceSkin);
       `)
       .replace('#include <opaque_fragment>', `
         vec3 skin = max(outgoingLight - totalSpecular, vec3(0.));
         float brightness = dot(skin, vec3(.299,.587,.114));
         // Broaden and compress small highlights on curved cheeks and hands.
-        vec3 soft = mix(skin, vec3(brightness), .12)
-          / (1. + .29 * smoothstep(.24, 1.1, brightness))
-          + totalSpecular / (1. + 1.9 * totalSpecular);
+        vec3 soft = mix(skin, vec3(brightness), .143)
+          / (1. + .29 * smoothstep(.24, 1.1, brightness));
+        // Soft, neutral reflections come from the room's probe. Keep the
+        // original normal and specular maps visible across larger areas.
+        vec3 sheen = totalSpecular * vec3(1., 1.075, 1.17);
+        float grazing = 1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.);
+        float fuzz = grazing * grazing * grazing;
+        float shadow = .62 + .38*smoothstep(.009, .062, brightness);
+        soft += sheen * (1.25 - .18*fuzz) * shadow / (1. + 2.2 * sheen);
+        soft += vec3(.095,.083,.076) * sqrt(brightness) * fuzz;
         outgoingLight = mix(outgoingLight, soft, faceSkin);
         #include <opaque_fragment>
       `)
