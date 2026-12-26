@@ -33,6 +33,20 @@ async function snap(name,w,h){
      if(!b.contains(top))issues.push([b.title||b.textContent,'blocked by '+top?.className])
      if(r.x<0||r.y<0||r.right>innerWidth||r.bottom>innerHeight)issues.push([b.title||b.textContent,'outside'])
    }
+   const ticket=document.querySelector('.ticket')
+   if(ticket){
+     if(ticket.scrollHeight>ticket.clientHeight+2)issues.push(['ticket','actions scroll out of view'])
+     const modifier=ticket.querySelector('.modifier')
+     if(modifier){
+       const r=modifier.getBoundingClientRect()
+       if(!modifier.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))issues.push(['modifier','hidden'])
+       const read=selector=>[...ticket.querySelectorAll(selector)].reduce((n,el)=>n+Number(el.textContent.replace(/[^0-9.]/g,'')),0)
+       if(Math.abs(read('.ordered .price,.modifier .price')-read('.total b'))>.01)issues.push(['modifier','amount mismatch'])
+     }
+     const lines=ticket.querySelector('.ticket-lines')
+     if(lines.scrollHeight>lines.clientHeight+2&&!ticket.querySelector('.ticket-more'))issues.push(['ticket','scroll unexplained'])
+     if([...document.querySelectorAll('.queue-item')].some(e=>!e.getAttribute('aria-label')))issues.push(['queue','missing accessible name'])
+   }
    return issues
  })
  console.log(name,JSON.stringify(issue))
@@ -61,21 +75,26 @@ try{
  await snap('small',320,620)
  await snap('land',844,390)
  // Find a naturally occurring order with a drink, pastry and merch.
- const game=createGame(296)
+ const game=createGame(4)
  openDay(game)
  let mixed
  for(let i=0;i<1300&&game.phase==='open';i++){
    if(game.event)chooseEvent(game,game.event.options.findIndex(o=>o.cost<=game.money))
    tick(game,.5)
-   mixed=game.orders.find(o=>o.items.length>=3)
+   mixed=game.orders.find(o=>o.items.length>=3&&o.modifier&&o.total-o.items.reduce((v,p)=>v+p.price*p.qty,0)>.001)
    if(mixed)break
  }
- if(mixed){
+ assert.ok(mixed,"Expected a three-product ticket with a surcharge")
+ {
    game.orders.unshift(...game.orders.splice(game.orders.indexOf(mixed),1))
    await loadGame(game)
    await snap('rush',1280,720)
    await snap('rushphone',390,844)
+   await snap('rushshort',390,700)
    await snap('rushsmall',320,620)
+   await snap('rushtiny',320,568)
+   await snap('rushland',667,375)
+   await snap('rushtinyland',568,320)
  }
  assert.deepEqual(errors,[])
 }finally{

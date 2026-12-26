@@ -1,4 +1,4 @@
-import {useState,useEffect,type ReactNode} from 'react'
+import {useState,useEffect,useRef,type ReactNode} from 'react'
 import {BookMarked,SwatchBook,Footprints,AlarmClock,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
 import {Logo,ProductArt} from './Art'
 import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,MINUTES_PER_SECOND, type Game,type Order} from './sim'
@@ -27,6 +27,18 @@ export function Face({id}:{id:number}){
 }
 function Ticket({game:g,ticket:o,quick,manual,change,go,speed}:Props & {ticket:Order}){
  const [decline,set]=useState(false)
+ const lines=useRef<HTMLDivElement>(null)
+ const [overflow,showOverflow]=useState(false)
+ useEffect(()=>{
+   const el=lines.current!
+   const update=()=>showOverflow(el.scrollHeight-el.scrollTop>el.clientHeight+1)
+   const size=new ResizeObserver(update)
+   size.observe(el)
+   size.observe(el.firstElementChild!)
+   el.addEventListener('scroll',update)
+   return ()=>{size.disconnect();el.removeEventListener('scroll',update)}
+ },[])
+ const extra=o.total-o.items.reduce((v,p)=>v+p.price*p.qty,0)
  const remain=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
  const seconds=Math.ceil(remain*o.patience/MINUTES_PER_SECOND/speed)
  const blocker=orderBlocker(g,o)
@@ -36,21 +48,22 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed}:Props & {ticket:O
  const number=o.id.slice(o.id.lastIndexOf('-')+1).padStart(3,'0')
  return <div className="order-slip">
  <div className="check-clip" aria-hidden="true"/>
- <section className="ticket" aria-label="Selected ticket">
+ <section className="ticket" data-length={o.items.length} aria-label="Selected ticket">
  <div className="order-id"><span>ORDER Nº {number}</span><span>{formatTime(o.arrivedAt)}</span></div>
  <div className="ticket-heading"><div><span className="eyebrow">{o.regular?'Regular · ':''}{o.persona}</span><h2>{o.customer}</h2></div>
  <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
 
  <div className="patience"><span style={{width:remain*100+'%',background:remain<.25?'#b5452a':remain<.5?'#d2993e':'#528055'}}/></div>
  <div className="remaining"><span>{remain<.25?'About to leave':remain<.5?'Getting impatient':'Happy to wait'}</span> <b>{seconds}s</b></div>
- <div className="ticket-lines">
+ <div className="ticket-lines" ref={lines} aria-label="Order items" role="list">
  <div className="items">{o.items.map(item=>{
  const p=g.products.find(p=>p.id===item.productId)!
- return <div key={p.id} className="ordered"><ProductArt product={p} brand={g.brand} size={48}/><div><strong>{item.qty>1?item.qty+' × ':''}{item.name}</strong>
+ return <div key={p.id} className="ordered" role="listitem"><ProductArt product={p} brand={g.brand} size={48}/><div><strong>{item.qty>1?item.qty+' × ':''}{item.name}</strong>
  <small>{[p.temp&&p.temp==='iced'?'Iced':p.temp?'Hot':p.category==='bakery'?'Bakery':'Retail',p.milk==='oat'&&'Oat milk',p.decaf&&'Decaf',p.flavor,p.topping].filter(Boolean).join(' · ')}</small></div>
  <span className="price">{money(item.price*item.qty)}</span></div>})}</div>
- {o.modifier&&<div className="modifier">{o.modifier} {o.total-o.items.reduce((v,p)=>v+p.price*p.qty,0)>.001&&' · +'+money(o.total-o.items.reduce((v,p)=>v+p.price*p.qty,0))}</div>}
  </div>
+ {overflow&&<button className="ticket-more" onClick={()=>lines.current?.scrollBy({top:lines.current.clientHeight*.75,behavior:'smooth'})}>More items below ↓</button>}
+ {o.modifier&&<div className="modifier"><span>{o.modifier}</span>{extra>.001&&<span className="price">+{money(extra)}</span>}</div>}
  <div className="total"><span>Total</span>
  {o.status==='waiting'&&!decline&&<button className="decline" onClick={()=>set(true)}>Decline order</button>}
  <b>{money(o.total)}</b></div>
@@ -138,7 +151,7 @@ export function Floor(props:Props){
  </>:<>
  <div className="shift-status"><span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span> <button title="Team on duty" onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button><button title="Occupied seats" onClick={()=>go('decor')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button><span>{g.today.served} served</span></div>
  {o?<><div className="queue">
- {g.orders.map(q=><button key={q.id} className="queue-item" aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
+ {g.orders.map(q=><button key={q.id} className="queue-item" aria-label={q.customer+' · '+(q.status==='making'?'In prep':q.status)} aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
  <Face id={q.portrait}/><span><b>{q.customer}</b><small>{q.status==='ready'?'Ready':q.status==='waiting'?'Waiting':q.assigned==='player'?'In prep':g.staff.find(s=>s.id===q.assigned)?.name}</small></span>
  {q.status==='ready'&&<Check size={16}/>}</button>)}</div>
  <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span><p>“{o.quote}”</p></div>

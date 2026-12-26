@@ -325,3 +325,27 @@
  .ticket .total{padding-bottom:0}
  .ticket .ticket-heading .method{font-size:10px}
 }
+/* Leave the charge and total on the slip even when long custom names scroll. */
+.ticket .modifier{align-items:center;justify-content:space-between;margin:2px 0 5px;padding:4px 6px}
+.ticket .modifier .price{font-size:12px}
+.ticket-more{background:#ebd7ad;color:#643717;min-height:19px;font:700 11px var(--sans);text-align:center;justify-content:center}
+@media(max-width:760px),(max-height:660px){
+ .ticket[data-length="3"] .order-id{display:none}
+ .ticket[data-length="3"] .items{padding:1px 0;margin:0}
+ .ticket[data-length="3"] .ordered{font-size:12px;gap:5px;line-height:1.14;padding:2px 0}
+ .ticket[data-length="3"] .ordered .product-art{width:32px!important;height:32px!important}
+ .ticket[data-length="3"] .ordered small{font-size:10px;margin-top:1px}
+ .ticket .modifier{font-size:11px;margin:0 0 2px;padding:3px 5px}
+}
+@media(max-height:750px) and (orientation:portrait),(max-height:371px) and (orientation:landscape){
+ .ticket[data-length="3"]{padding:12px 12px 10px}
+ .ticket[data-length="3"] .ticket-heading .eyebrow{display:none}
+ .ticket[data-length="3"] .ordered{min-height:25px;padding:3px 0}
+ .ticket[data-length="3"] .ordered small{display:inline;margin-left:5px}
+ .ticket[data-length="3"] .ordered .product-art{display:none}
+ .ticket[data-length="3"] .total{padding-top:3px}
+ .ticket[data-length="3"] .ticket-lines{min-height:42px;margin-top:3px}
+ .ticket[data-length="3"] .remaining{margin-top:3px}
+ .ticket[data-length="3"] .patience{margin-top:2px}
+ .ticket[data-length="3"] button.wide{margin-top:5px}
+}
