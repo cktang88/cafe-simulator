@@ -67,7 +67,8 @@ export function bagelStand(m:Palette,labels:Stationery){
       }
       paper.computeVertexNormals()
       shape(t,paper,m.white,0,0,.003).rotation.x=-Math.PI/2
-      for(let j=0;j<12;j++){
+      const crumbs=counter?12:5
+      for(let j=0;j<crumbs;j++){
         const flake=shape(t,new T.TetrahedronGeometry(.00112+.0024*r()),m.wood,(r()-.5)*.258,.00172,.079+r()*.036)
         flake.scale.set(.73+.58*r(),.71,.79)
       }

@@ -58,6 +58,13 @@ export function stationery(m:Palette,brand:Brand){
       // The few available colours are the owner's chosen print inks.
       if(d.motif==='check'){
         for(let j=0;j<28;j++)c.fillRect(20+j*10,169+10*(j%2),10,10)
+      }else if(d.motif==='grain'||d.motif==='botanical'){
+        c.fillRect(53,177,214,2)
+        for(const side of [1,-1])for(let j=-5;j<=5;j++){
+          c.beginPath()
+          c.ellipse(160+18*j,178+side*4,8,2.85,side*(d.motif==='grain'?.45:-.49),0,Math.PI*2)
+          c.fill()
+        }
       }else{
         c.fillRect(53,174,214,2)
         c.fillRect(84,180,152,1)
@@ -97,39 +104,47 @@ export function stationery(m:Palette,brand:Brand){
     cyl(t,m.brass,0,-.006,.002,.004,.031,.004,8).rotation.z=Math.PI*.5
     cyl(t,m.brass,0,-.011,.003,.007,.002,.007,9).rotation.x=Math.PI*.5
   }
-  // Two-sided folded card at the lip of the tasting bar. Guests can see
-  // why samples differ from the pastries shown with prices in the case.
-  function tasting(parent:T.Group){
-    // Rest a pair of scalloped tongs on a folded napkin between the bins.
+  function serviceTongs(parent:T.Group){
     const tongs=group(parent,0,.0021,-.004)
-    box(tongs,m.white,0,-.001,0,.071,.002,.24)
-    box(tongs,m.accent,-.026,.00021,0,.002,.00042,.24)
+    box(tongs,m.white,0,-.001,0,.071,.0018,.24)
+    // Sample the napkin finely enough to catch the shadow of each arm.
+    const cotton=new T.PlaneGeometry(.071,.24,14,16)
+    shape(tongs,cotton,m.white).rotation.x=-Math.PI/2
+    box(tongs,m.accent,-.03,.00012,0,.002,.00024,.24)
     for(const direction of [1,-1]){
-      const geo=new T.PlaneGeometry(1,1,26,2)
+      // The rolled edges pick up a highlight along the spring. The widening
+      // jaw has a scalloped bite and bends inwards towards the other tip.
+      const geo=new T.PlaneGeometry(1,1,26,6)
       const {position:p,uv}=geo.attributes
       for(let i=0;i<p.count;i++){
-        const s=uv.getX(i),t=uv.getY(i),jaw=Math.max(0,(s-.75)*4)
+        const s=uv.getX(i),t=uv.getY(i)*Math.PI*2
+        const jaw=Math.max(0,(s-.75)*4)
         const angle=Math.min(1,8*s)*Math.PI*.5
         const width=.013+.014*s-.013*jaw**4
-        const bite=jaw>.0?.0015*Math.cos(jaw*26)*Math.abs(t-.5):0
-        const x=Math.sin(angle)*width+bite+.00054*Math.sin(s*17+t*7)
-        const z=-.087-.014*Math.cos(angle)+Math.max(0,s-.125)*.217
-        const y=(.016+.011*Math.sin(Math.PI*jaw))*t
+        const bite=jaw>0?.0012*Math.cos(jaw*26)*Math.cos(t):0
+        const rim=.0017*Math.sin(t)
+        const x=Math.sin(angle)*(width+rim)+bite
+        const z=-.087-(.014+rim)*Math.cos(angle)+Math.max(0,s-.125)*.217
+        const y=(.008+.0055*Math.sin(Math.PI*jaw))*(1-Math.cos(t))
         p.setXYZ(i,direction*x,y,z)
+      }
+      if(direction>0){
+        const idx=geo.index!
+        for(let i=0;i<idx.count;i+=3){
+          const a=idx.getX(i)
+          idx.setX(i,idx.getX(i+1));idx.setX(i+1,a)
+        }
       }
       geo.computeVertexNormals()
       shape(tongs,geo,m.brass)
-      const back=geo.clone()
-      const idx=back.index!
-      for(let i=0;i<idx.count;i+=3){
-        const a=idx.getX(i)
-        idx.setX(i,idx.getX(i+1));idx.setX(i+1,a)
-      }
-      back.computeVertexNormals()
-      shape(tongs,back,m.brass)
     }
+  }
+  // Two-sided folded card at the lip of the tasting bar. Guests can see
+  // why samples differ from the pastries shown with prices in the case.
+  function tasting(parent:T.Group){
+    serviceTongs(parent)
     const w=.232,h=w*.606,lean=.312
-    const top=h*Math.cos(lean),z=.208
+    const top=h*Math.cos(lean),z=.199
     const stand=group(parent,0,0,z)
     for(const sign of [-1,1]){
       const face=print(stand,'tasting',w)
