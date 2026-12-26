@@ -53,3 +53,16 @@ export function campaignEstimate(game: Game, offer: Campaign) {
     remaining:budgetLeft(game,active ? 0 : offer.cost),
   }
 }
+
+// Find the busiest short window per person behind the counter, including
+// the player. Don't count the person whose shift we're about to replace.
+export function rushShift(game: Game, employeeId: string) {
+  const hours = hoursForecast(game).values.filter(v=>v.open)
+  const length = Math.min(3,hours.length)
+  const score = (start:number) => hours.slice(start,start+length)
+    .reduce((sum,h) => sum+h.expected/(1+h.staff.filter(p=>p.id!==employeeId).length),0)
+  let first = 0
+  for(let i=1;i<=hours.length-length;i++)if(score(i)>score(first))first=i
+  const start = hours[first].hour
+  return {start, end:start+length}
+}

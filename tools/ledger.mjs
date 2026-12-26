@@ -3,7 +3,7 @@ import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {mkdirSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
-import {createGame} from '../src/sim/index.ts'
+import {createGame,projectedWages,validateGame} from '../src/sim/index.ts'
 const server=await createServer({cacheDir:'node_modules/.vite-ledger',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
@@ -97,6 +97,39 @@ try{
    return el===document.elementFromPoint(r.x+12,r.y+12)
  }),'The new staff member’s role must be within view')
  await shot('hired-390')
+ const employee=name=>page.getByRole('article',{name})
+ const recruit=async name=>{
+   const person=employee(name)
+   await person.getByRole('button',{name:/^Hire/}).press('Enter')
+   await person.getByRole('combobox',{name:'Start'}).waitFor()
+   assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Start')
+ }
+ await sam.getByRole('button',{name:/^Rush/}).click()
+ assert.equal(projectedWages(await saved()),3*16)
+ await recruit('Jo Silva')
+ await employee('Jo Silva').getByRole('button',{name:/^Rush/}).click()
+ await recruit('Ria Shah')
+ const roster=await saved()
+ assert.equal(roster.staff.filter(p=>p.hired).length,3)
+ assert.equal(projectedWages(roster),3*16+3*16+8*19)
+ assert.equal(await page.getByRole('button',{name:'Team full'}).count(),2)
+ await shot('crew-390')
+ const choose=page.getByRole('group',{name:'Choose an employee'})
+ await choose.getByRole('button',{name:/^Sam/}).click()
+ await role.selectOption('cashier')
+ await sam.getByRole('button',{name:/^Train both skills/}).press('Enter')
+ assert.equal((await saved()).money,game.money-95)
+ assert.equal((await saved()).staff.find(p=>p.id==='sam').role,'cashier')
+ await sam.getByRole('button',{name:'End employment'}).click()
+ await sam.getByRole('button',{name:'Cancel'}).click()
+ assert.equal((await saved()).staff.filter(p=>p.hired).length,3)
+ await sam.getByRole('button',{name:'End employment'}).click()
+ await sam.getByRole('button',{name:'Dismiss'}).press('Enter')
+ const reduced=await saved()
+ assert.equal(reduced.staff.filter(p=>p.hired).length,2)
+ assert.equal(projectedWages(reduced),3*16+8*19)
+ assert.equal(validateGame(reduced),true)
+ console.log('Replayed taps, rush shifts, three hires, role choice, training and dismissal')
  assert.deepEqual(errors,[])
  console.log('Checked every chapter at seven additional sizes')
 }finally{
