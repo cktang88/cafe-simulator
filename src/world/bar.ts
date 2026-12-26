@@ -1,4 +1,5 @@
 import { coffeeTools } from './barCoffee.ts'
+import { teaTools } from './barTea.ts'
 import { matchaTools } from './barMatcha.ts'
 import { Fixture } from './barGeometry.ts'
 import { espressoMachine } from './barMachine.ts'
@@ -23,5 +24,6 @@ export function makeBar() {
 export function makeTea() {
   const kit = new Fixture()
   matchaTools(kit)
+  teaTools(kit)
   return assemble(kit,'Tea station','tea')
 }

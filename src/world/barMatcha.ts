@@ -119,7 +119,7 @@ function teaTin(k:Fixture) {
     k.ring('chrome',silver,[0,1,0],41.7,.94)
     k.ring('gloss',0xf0d9ae,[0,14,0],38,.63,32)
   })
-  k.shadow([-97,.28,18],99,103)
+  k.shadow([-107,.28,23],39,83)
 }
 
 function sieve(k:Fixture) {
