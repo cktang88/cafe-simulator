@@ -1,3 +1,4 @@
+import {contrast,readable} from '../design/contrast'
 // Model dimensions are millimeters. The parent group converts to room units.
 // uv follows the print. uv1 retains physical texture scale around curves.
 import * as T from 'three'
@@ -67,11 +68,6 @@ export function panel(parent:T.Group, finish:T.Material, nx:number, ny:number,
   return shape(parent, g, finish)
 }
 
-function brightness(color:string) {
-  const c = new T.Color(color)
-  return .2126 * c.r + .7152 * c.g + .0722 * c.b
-}
-
 export function decorate(m:T.MeshStandardMaterial, color:string, brand:Brand, detail:boolean) {
   m.color.set(color)
   if (!brand.name.trim() || typeof document === 'undefined') return
@@ -82,9 +78,8 @@ export function decorate(m:T.MeshStandardMaterial, color:string, brand:Brand, de
     c.fillRect(0, 0, size, size)
     // An underprint keeps a dark logo legible on dark fabric, preserving
     // the chosen ink color. Light-on-light combinations use dark backing.
-    const ink = brightness(brand.color) + .05, base = brightness(color) + .05
-    if (Math.max(ink, base) / Math.min(ink, base) < 2.5) {
-      c.fillStyle = ink < .23 ? '#fff5de' : '#28231e'
+    if (contrast(color,brand.color) < 4.5) {
+      c.fillStyle = readable(brand.color,'#fff5de')
       c.beginPath()
       c.arc(half, half, half * printScale * .975, 0, tau)
       c.fill()

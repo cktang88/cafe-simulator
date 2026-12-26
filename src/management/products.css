@@ -56,7 +56,6 @@
 .mg .mg-board section > div { display: flex; justify-content: space-between; gap: 10px; text-align: left; font-size: 13px; }
 .mg .mg-board section > div span:first-child { overflow-wrap: anywhere; }
 .mg .mg-board section > div span:last-child { white-space: nowrap; font-weight: 590; }
-.mg .mg-board .mg-unavailable { opacity: .65; }
 .mg .mg-board .mg-unavailable span:first-child { text-decoration: line-through; }
 .mg .mg-production .mg-product-link { padding: 0; }
 .mg .mg-production > :last-child { margin-top: auto; }

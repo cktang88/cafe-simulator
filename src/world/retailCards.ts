@@ -1,3 +1,4 @@
+import {readable} from '../design/contrast'
 import * as T from 'three'
 import {money, type Brand} from '../sim'
 import type {InteriorDesign} from '../sim/design'
@@ -46,10 +47,10 @@ export function labels(m:Palette,brand:Brand) {
       c.lineWidth=3
       c.strokeRect(14,14,484,172)
       if(!o) {
-        stamp(c,brand,256,100,73)
+        stamp(c,{...brand,color:readable(d.paper,brand.color)},256,100,73)
       }else{
         c.textAlign='center'
-        c.fillStyle=d.ink
+        c.fillStyle=readable(d.paper,d.ink)
         const name=o.product.name
         const wrap=name.length>16&&name.includes(' ')
         if(wrap){
@@ -62,7 +63,7 @@ export function labels(m:Palette,brand:Brand) {
           c.font='bold 66px '+lettering(d)
           c.fillText(name,256,92,439)
         }
-        c.fillStyle=o.count?d.ink:d.accent
+        c.fillStyle=readable(d.paper,o.count?d.ink:d.accent)
         c.font='bold 42px "DM Sans Variable", sans-serif'
         c.fillText(o.count?(o.product.special?'★  ':'')+money(o.product.price):'Sold out',256,wrap?163:153,414)
       }

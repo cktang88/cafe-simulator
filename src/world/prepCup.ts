@@ -1,3 +1,4 @@
+import {readable} from '../design/contrast'
 import * as T from 'three'
 import {stamp} from './brand'
 import {ball,canvasTex,cyl,group,lathe,mat,shade,shape} from './build'
@@ -13,9 +14,8 @@ export function labelCup(cup:T.Group,v:Vessel,brand:Brand){
   const size=Math.min(47,(v.rim-v.floor)*.68)
   const label=mat(0xfffbea,.78)
   if(typeof document!=='undefined'){
-    const light=new T.Color(brand.color).getHSL({h:0,s:0,l:0}).l>.64
     label.map=canvasTex(384,384,c=>{
-      c.fillStyle=light?'#32251a':'#fff7e6'
+      c.fillStyle=readable(brand.color,'#fff7e6')
       c.beginPath();c.arc(192,192,127.5,0,2*Math.PI);c.fill()
       stamp(c,brand,192,192,120)
     })

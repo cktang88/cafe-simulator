@@ -1,3 +1,4 @@
+import {readable} from '../design/contrast'
 import * as T from 'three'
 import type {Brand} from '../sim'
 import {ball,box,canvasTex,cyl,group,lathe,line,plane,random,rod,type Point} from './build'
@@ -122,7 +123,7 @@ export function dressSills(parent:T.Group,m:Palette,brand?:Brand) {
   if(mode==='bare')return
   const card=mode==='card'?new T.MeshStandardMaterial({roughness:.83,map:canvasTex(256,320,c=>{
     c.fillStyle=m.design.paper;c.fillRect(0,0,256,320)
-    stamp(c,{name:brand?.name??'Coffee House',color:m.design.ink,logo:brand?.logo??'sun'},128,160,108)
+    stamp(c,{...brand,name:brand?.name??'Coffee House',color:readable(m.design.paper,m.design.ink),logo:brand?.logo??'sun'},128,160,108)
   })}):null
   for(const [i,[x,z,angle]] of [[-2.681,-7.865,0],[4.869,-2.86,side],[4.87,-.899,side]].entries()){
     const shelf=group(parent,x,sill,z,angle)

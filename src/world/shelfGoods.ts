@@ -1,3 +1,4 @@
+import {readable} from '../design/contrast'
 import * as T from 'three'
 import {box,cyl,group,lathe,line,mat,plane,canvasTex,random,rod,shape} from './build'
 import type {Palette} from './interior'
@@ -25,7 +26,7 @@ export function shelfGoods(m:Palette,brand:Brand){
       c.fillRect(x,y,256,144)
       c.lineWidth=3;c.strokeStyle=d.metal
       c.strokeRect(x+9,y+9,238,126)
-      c.fillStyle=i%3===1?d.paper:d.ink
+      c.fillStyle=i%3===1?readable(d.ink,d.paper):readable(d.paper,d.ink)
       c.font='700 21px '+lettering(d)
       c.fillText(brand.name,x+128,y+46,207)
       c.font='700 34px '+lettering(d)

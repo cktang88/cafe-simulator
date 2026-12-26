@@ -1,3 +1,4 @@
+import {readable,printColors} from '../design/contrast'
 import * as T from 'three'
 import {formatTime,money,type Game} from '../sim'
 import type {InteriorDesign} from '../sim/design'
@@ -20,17 +21,7 @@ export function boardCopy(game:Pick<Game,'products'|'openHour'|'closeHour'>) {
   }
 }
 
-// Keep custom pigment combinations legible, including a very light logo
-// or when the player picks the same color for paper and ink.
-export function readable(background:string,preferred:string) {
-  const luminance=(s:string)=>{
-    const {r,g,b}=new T.Color(s)
-    return .2126*r+.7152*g+.0722*b
-  }
-  const back=luminance(background), front=luminance(preferred)
-  const contrast=(Math.max(back,front)+.05)/(Math.min(back,front)+.05)
-  return contrast>=3.45 ? preferred : back>.17 ? '#161814' : '#fff4d7'
-}
+export {readable} from '../design/contrast'
 
 function ornament(c:Context,d:Design,x:number,y:number,color:string,scale:number) {
   c.save()
@@ -87,9 +78,7 @@ function board(game:Game,d:Design) {
   const copy=boardCopy(game)
   return canvasTex(512,768,c=>{
     const chalk=d.board==='chalk'
-    const bg=chalk?'#24332e':d.board==='slats'?d.panels:d.paper
-    const ink=readable(bg,chalk?d.paper:d.ink)
-    const accent=readable(bg,chalk?'#e6c88a':d.accent)
+    const {ground:bg,ink,accent}=printColors(d)
     c.fillStyle=bg;c.fillRect(0,0,512,768)
     if(d.board==='slats') {
       for(let i=0;i<768;i+=32) {

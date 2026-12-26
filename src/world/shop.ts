@@ -1,3 +1,4 @@
+import {readable} from '../design/contrast'
 import {washup} from './washup'
 import {casework,menuTexture} from './casework'
 import {counterMaterial} from './finishes'
@@ -93,8 +94,8 @@ export function fixtures(m:Palette,state:Game){
  box(pos,m.black,0,.207,0,.296,.195,.02,.009).rotation.x=-.32
  const screen=canvasTex(640,400,c=>{
    c.fillStyle=m.design.paper;c.fillRect(0,0,640,400)
-   stamp(c,state.brand,320,184,130)
-   c.font='25px sans-serif';c.fillStyle=m.design.ink;c.textAlign='center';c.fillText('Tap to pay',320,358)
+   stamp(c,{...state.brand,color:readable(m.design.paper,state.brand.color)},320,184,130)
+   c.font='25px sans-serif';c.fillStyle=readable(m.design.paper,m.design.ink);c.textAlign='center';c.fillText('Tap to pay',320,358)
  })
  plane(pos,new T.MeshBasicMaterial({map:screen}),0,.211,.011,.271,.169,-.32)
  batch(g)

@@ -1,3 +1,4 @@
+import {readable} from '../design/contrast'
 import * as T from 'three'
 import type {Brand} from '../sim'
 import type {InteriorDesign} from '../sim/design'
@@ -48,10 +49,10 @@ export function print(d:InteriorDesign,brand:Brand,kind:'logo'|'coffee'|'poster'
     c.fillStyle=d.paper
     c.fillRect(0,0,512,512)
     border(c,d)
-    stamp(c,brand,256,kind==='poster'?192:kind==='coffee'?193:256,kind==='poster'?115:kind==='coffee'?101:168)
+    stamp(c,{...brand,color:readable(d.paper,brand.color)},256,kind==='poster'?192:kind==='coffee'?193:256,kind==='poster'?115:kind==='coffee'?101:168)
     if(kind!=='logo'){
       c.textAlign='center'
-      c.fillStyle=d.ink
+      c.fillStyle=readable(d.paper,d.ink)
       c.font='bold 57px '+lettering(d)
       c.fillText(kind==='coffee'?'House roast':brand.name,256,367,410)
       c.font='bold 20px "DM Sans Variable", sans-serif'

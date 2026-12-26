@@ -1,3 +1,4 @@
+import {readable,printColors} from '../design/contrast'
 import * as T from 'three'
 import type {Game} from '../sim'
 import {batch,box,canvasTex,group,plane,rod,texture} from './build'
@@ -9,9 +10,9 @@ import type {Palette} from './interior'
 export function menuTexture(m:Palette,g:Game){
   const d=m.design
   return canvasTex(1536,864,c=>{
-    const dark=d.board==='chalk', slats=d.board==='slats'
-    c.fillStyle=dark?d.ink:d.paper;c.fillRect(0,0,1536,864)
-    const color=dark?d.paper:d.ink
+    const slats=d.board==='slats'
+    const {ground,ink:color,accent}=printColors(d)
+    c.fillStyle=ground;c.fillRect(0,0,1536,864)
     c.strokeStyle=slats?d.wood:d.metal
     c.lineWidth=slats?15:4
     c.strokeRect(22,22,1492,820)
@@ -38,7 +39,7 @@ export function menuTexture(m:Palette,g:Game){
       c.textAlign='right'
       c.fillText(p.price.toFixed(2),x+598,y,112)
       if(p.special){
-        c.strokeStyle=dark?d.metal:d.accent
+        c.strokeStyle=accent
         c.lineWidth=2;c.strokeRect(x-15,y-42,634,55)
       }
     })
@@ -54,7 +55,7 @@ function runner(g:T.Group,m:Palette,state:Game){
       c.strokeStyle=colors[j%5];c.lineWidth=9;c.strokeRect(9+11*j,9+11*j,1006-22*j,622-22*j)
     }
     if(d.rug==='monogram'){
-      stamp(c,{...state.brand,color:d.paper},512,320,253)
+      stamp(c,{...state.brand,color:readable(d.ink,d.paper)},512,320,253)
     }else if(d.rug==='woven'){
       for(let i=0;i<20;i++){
         c.fillStyle=colors[i%2?2:1]

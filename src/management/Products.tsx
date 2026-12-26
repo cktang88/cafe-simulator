@@ -1,3 +1,4 @@
+import {printColors} from '../design/contrast'
 import { ArrowLeft, Check, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
 import {resolveDesign} from '../sim/design'
 import {pullTray} from '../sim/oven'
@@ -106,13 +107,11 @@ function MenuBoard({ game }: {game: Game}) {
     ...categories.map(({id,name}) => ({title: name, list: listed.filter(p => p.category === id && !p.special)})),
   ]
   const d=resolveDesign(game.decor.theme,game.decor.design)
-  const chalk=d.board==='chalk'
-  const ink=chalk?d.paper:d.ink
-  const surface=chalk?d.ink:d.paper
+  const {ink,ground:surface,accent}=printColors(d)
   return <div className={'mg-board printed-'+d.board} style={{
       color:ink,backgroundColor:surface,borderColor:d.trim,outlineColor:d.metal,
       '--print-face':d.lettering==='script'?'var(--written)':d.lettering==='sans'?'var(--sans)':'var(--display)',
-      '--print-accent':chalk?d.metal:d.accent,
+      '--print-accent':accent,
     } as React.CSSProperties}>
     <Logo brand={{...game.brand,color:ink}} size={51}/>
     <h3>{game.brand.name}</h3>
