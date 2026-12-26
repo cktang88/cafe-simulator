@@ -1,0 +1,116 @@
+import * as T from 'three'
+import type {Game,Order} from '../sim'
+import {box,canvasTex,dispose,group,mat,plane,shade} from './build'
+import {carryOrder,type Parcel} from './carryOrder'
+import {registerPosition} from './places'
+
+const surface=registerPosition[1]
+type Ticket={root:T.Group;item:Parcel;slot:number}
+
+// The carbon slip stays on the bar when the guest picks up the order.
+function slip(root:T.Group,order:Order,z:number){
+  const paper=mat(0xfff4da,.85)
+  const chit=group(root,0,0,z,order.takeaway?-.061:.044)
+  box(chit,paper,0,.00056,0,.079,.001,.096)
+  if(typeof document==='undefined')return
+  const ink=mat(0xfff7e7,.86)
+  ink.map=canvasTex(316,384,c=>{
+    c.fillStyle='#fffcef'
+    c.fillRect(0,0,316,384)
+    c.fillStyle='#574c46'
+    c.textAlign='center'
+    c.font='600 23px "DM Sans Variable", sans-serif'
+    c.fillText(order.takeaway?'TO GO':'DINE IN',158,45)
+    c.fillRect(22,64,272,2)
+    c.fillRect(22,173,272,2)
+    c.save()
+    c.rotate(-.04)
+    c.fillStyle='#1e323d'
+    c.font='bold 83px "Caveat Variable", cursive'
+    c.fillText(order.customer,149,144,270)
+    c.restore()
+    c.textAlign='left'
+    c.font='23px monospace'
+    for(const [i,row] of order.items.slice(0,3).entries())c.fillText(row.qty+' '+row.name,22,217+35*i,272)
+    c.fillRect(22,315,272,2)
+    c.textAlign='right'
+    c.fillText('$'+order.total.toFixed(2),294,352)
+  })
+  plane(chit,ink,0,.0012,0,.079,.096,-Math.PI/2)
+}
+
+function layOut(t:Ticket,slot:number){
+  const {root,item}=t
+  const kind=item.userData.kind
+  // Leave the bullnose clear. A narrow cup sits closer to the guest than
+  // the broad edge of a carrier or folded bag.
+  const z=kind==='cup'?-.38:-.31
+  const x=kind==='cup'?.13:kind==='bag'?.151:.014
+  root.position.set(slot?Math.min(.572,x+.435):x,surface,z)
+  t.slot=slot
+}
+
+function setOut(parent:T.Group,g:Game,order:Order,slot:number){
+  const item=carryOrder(g,order)
+  if(!item)return
+  const root=group(parent)
+  root.name='pickup-'+order.id
+  root.userData.ticket=order.id
+  const kind=item.userData.kind
+  item.rotation.y=kind==='cup'?-.12:kind==='bag'?.158:0
+  const bounds=new T.Box3().setFromObject(item,true)
+  item.position.y=-bounds.min.y
+  const {x,z}=bounds.getSize(new T.Vector3())
+  root.add(item)
+  if(typeof document!=='undefined')shade(root,0,0,0,x*1.31+.027,z*1.31+.027,.76,.68)
+  slip(root,order,bounds.max.z+.07)
+  root.traverse(o=>o.userData.noBake=true)
+  const t={root,item,slot}
+  layOut(t,slot)
+  return t
+}
+
+// Two places on the counter, one by the line and one beside the card
+// reader. A sale transfers the actual object to the guest, including its
+// shape, branded wrapper and drink layers. Remakes simply clear the spot.
+export function pickupStand(parent:T.Group,g:Game){
+  const placed=new Map<Order,Ticket>()
+  function sync(selected?:Order,aside?:Order){
+    const ready=g.orders.filter(o=>o.status==='ready')
+    if(selected?.status==='ready'&&ready.includes(selected)&&ready[0]!==selected){
+      ready.splice(ready.indexOf(selected),1)
+      ready.unshift(selected)
+    }
+    const show=ready.slice(0,2)
+    for(const [order,t] of placed){
+      if(show.includes(order))continue
+      dispose(t.root)
+      placed.delete(order)
+    }
+    const side=aside&&show.includes(aside)?aside:show[1]
+    for(const order of show){
+      const slot=order===side?1:0
+      const old=placed.get(order)
+      if(old){
+        if(slot!==old.slot)layOut(old,slot)
+      }else{
+        const t=setOut(parent,g,order,slot)
+        if(t)placed.set(order,t)
+      }
+    }
+  }
+  function take(order:Order){
+    const t=placed.get(order)
+    if(!t)return
+    placed.delete(order)
+    const {item,root}=t
+    item.position.add(root.position)
+    item.removeFromParent()
+    dispose(root)
+    return item
+  }
+  return {sync,take,dispose:()=>{
+    for(const t of placed.values())dispose(t.root)
+    placed.clear()
+  }}
+}

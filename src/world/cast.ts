@@ -1,3 +1,4 @@
+import {pickupStand} from './pickup'
 import {carryOrder,type Parcel} from './carryOrder'
 import {dressGuest} from './wardrobe'
 import {resolveDesign} from '../sim/design'
@@ -73,6 +74,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     leaf:l.actors.getObjectByName(name),side:i?1:-1,angle:0,
   }))
   const direction=new T.Vector3()
+  const stand=pickupStand(l.actors,g)
   const resets=dirtyTables(l.actors,g,seats)
   const elapsed=castClock()
   const forecast=approaches()
@@ -162,6 +164,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       dirty=true
     }).catch(err=>console.warn('Cast member unavailable',name,err))
     return a
+  }
+
+  function carrying(a:Actor) {
+    return a.order&&a.served&&a.pickup&&!a.member&&(
+      a.order.takeaway?a.goal.kind==='leave':a.goal.kind==='seat'&&a.stage==='moving')
   }
 
   function sync(ticket?:Order) {
@@ -320,6 +327,15 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       const collect=a.served && !a.member && !a.pickup && a.goal.kind!=='seat'
       assign(a,collect?pickup:departure)
     }
+    for(const a of people.values()){
+      if(!a.person||a.parcel||!carrying(a))continue
+      const item=stand.take(a.order!)
+      if(item){
+        a.parcel=a.person.root.userData.carry=item
+        a.person.root.add(item)
+      }
+    }
+    stand.sync(selected,aside?preparing[0]:undefined)
     initial=false
     dirty=true
   }
@@ -467,7 +483,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
   function display(a:Actor,dt:number,playing:boolean) {
     const person=a.person
     if(!person || a.appear>now)return false
-    const guest=a.stage==='seated'&&a.served&&a.chair&&g.guests.find(q=>q.customer===a.name)
+    // A companion can sit down before the lead has picked up the tray.
+    // Keep the place clear until the drinks actually reach the table.
+    const lead=a.member?people.get(a.name):undefined
+    const arriving=lead?.order&&lead.stage!=='seated'&&lead.stage!=='lowering'
+    const guest=a.stage==='seated'&&a.served&&!arriving&&a.chair&&g.guests.find(q=>q.customer===a.name)
     if(guest&&a.chair){
       const plate=a.member<(guest.portions??0)?guest.pastry:undefined
       const water=guest.attention?.kind==='water'
@@ -500,16 +520,15 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     root.position.set(a.x,sidewalk+(rise+(a.chair?.height??.48)-.48)*pose,a.z)
     root.rotation.y=a.yaw
     const data=root.userData
-    const carrying=a.order&&a.served&&a.pickup&&!a.member&&(
-      a.order.takeaway?a.goal.kind==='leave':a.goal.kind==='seat'&&a.stage==='moving')
-    if(carrying&&!a.parcel){
+    const held=carrying(a)
+    if(held&&!a.parcel){
       const parcel=carryOrder(g,a.order!)
       if(parcel){
         a.parcel=data.carry=parcel
         root.add(parcel)
         dirty=true
       }
-    }else if(!carrying&&a.parcel){
+    }else if(!held&&a.parcel){
       clearSetting(a.parcel)
       a.parcel=undefined
       delete data.carry
@@ -669,6 +688,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     }
     people.clear()
     resets.dispose()
+    stand.dispose()
   }
   return {sync,animate,dispose}
 }

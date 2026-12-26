@@ -36,7 +36,7 @@ function fixture(g:Game=createGame(),quality=true,rigs='fmfmfmfmfmfmfmfm') {
       cast.animate(.05,playing)
     }
   }
-  return {cast,g,arrivals,departures,seen,find,run,seats,camera}
+  return {cast,g,actors,arrivals,departures,seen,find,run,seats,camera}
 }
 
 test('one persistent actor joins the line, picks up, sits, rises and leaves through the doors',async()=>{
@@ -347,19 +347,26 @@ test('a chair booked during turnover waits for the old occupant instead of switc
 
 test('a friend arrives with the ticket and keeps the same face after a sale and a reload',async()=>{
   const live=fixture()
-  const {g,find,run}=live
+  const {g,find,run,actors}=live
   openDay(g)
   const o=g.orders[0]
   const companion=(o.portrait+9)%16
   const chairs=['6-0','6-1']
-  Object.assign(o,{takeaway:false,party:2,chairs,companions:[companion]})
+  Object.assign(o,{takeaway:false,party:2,chairs,companions:[companion],status:'ready',
+    items:[{productId:'latte-hot',name:'Latte',price:5,qty:2}]})
   await run(.1)
   const friend=find(o.customer,1)
+  const pack=actors.getObjectByName('carrying-'+o.id)
+  assert.ok(pack)
   assert.equal(friend.userData.portrait,companion)
   g.guests=[{customer:o.customer,portrait:o.portrait,party:2,chairs,companions:o.companions,until:480}]
   g.orders=[]
   g.visits[o.customer]={day:g.day,rating:5,favorite:o.items[0].productId}
+  await run(.32)
+  assert.equal(find(o.customer).userData.carry,pack)
+  assert.equal(friend.userData.drink,undefined)
   await run(9)
+  assert.ok(friend.userData.drink)
   assert.equal(find(o.customer,1),friend)
   assert.equal(friend.userData.seat,chairs[1])
   const restored=fixture(structuredClone(g))
