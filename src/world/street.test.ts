@@ -4,6 +4,7 @@ import * as T from 'three'
 import {dispose, mat} from './build'
 import {StreetMesh} from './streetMesh'
 import {trees} from './streetTrees'
+import {shops} from './streetShops'
 
 test('façade frames turn around the corner and retain exterior normals',()=>{
   const b = new StreetMesh(2), g = new T.Group()
@@ -47,6 +48,28 @@ test('tree crowns clear the café and no trunk blocks the entrance',()=>{
       const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
       if (x>-5 && x<5 && z>-8 && z<4.3 && y<4) assert.fail('Branch in shop '+[x,y,z])
       if (Math.abs(x)<.95 && z>-12 && y<2) assert.fail('Blocked approach '+[x,y,z])
+    }
+  }
+  dispose(group)
+})
+
+test('neighborhood lines both streets with recessed shops and covered displays',()=>{
+  const group = geometryOnly(()=>{
+    const g=new T.Group()
+    shops(g)
+    return g
+  })
+  const b = group.getObjectByName('shops and window joinery') as T.Mesh
+  const edge = new T.Box3().setFromObject(b,true)
+  assert.ok(edge.min.z < -30 && edge.max.x > 30)
+  const glass=group.getObjectByName('display glass') as T.Mesh
+  assert.ok(glass.material instanceof T.MeshStandardMaterial && glass.material.transparent)
+  assert.ok(group.getObjectByName('florist displays'))
+  for(const mesh of group.children as T.Mesh[]) {
+    assert.ok(mesh.userData.noBake && !mesh.castShadow)
+    const p=mesh.geometry.getAttribute('position')
+    for(let i=0;i<p.count;i++){
+      assert.ok(p.getX(i)>=14 || p.getZ(i)<=-16)
     }
   }
   dispose(group)

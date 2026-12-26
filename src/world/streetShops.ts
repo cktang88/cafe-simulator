@@ -1,0 +1,280 @@
+import * as T from 'three'
+import {lit,mat,pbr,random} from './build'
+import {hue,StreetMesh} from './streetMesh'
+import {spray} from './streetTrees'
+
+type Shop = {
+  wall:'brick'|'stucco'|'stone'
+  wallColor:number
+  trim:number
+  frame:number
+  sill:number
+  canopy?:number
+  stripe?:number
+  balcony?:boolean
+  display?:'plants'|'prints'
+  door:number
+  levels:number
+}
+
+// Bay widths and finish changes follow the old party walls. Upper sashes
+// continue on the return façades, but the awnings stop short of each corner.
+const units:Shop[] = [
+  {wall:'brick',wallColor:0xffc4a9,trim:0x29473f,frame:0xf7e4c9,sill:0xd8b596,canopy:0x24433e,display:'plants',door:1,levels:3},
+  {wall:'stucco',wallColor:0xf5e9d9,trim:0x762f21,frame:0x483424,sill:0xf7e3c7,canopy:0xeac49b,stripe:0x8c3428,door:-1,levels:2},
+  {wall:'brick',wallColor:0xc59380,trim:0x171d20,frame:0x252825,sill:0xa68065,display:'prints',door:0,levels:3,balcony:true},
+  {wall:'stone',wallColor:0xf4efff,trim:0x343f50,frame:0x232c31,sill:0xffedd3,canopy:0x293344,door:1,levels:3},
+  {wall:'brick',wallColor:0xffad8c,trim:0x452d26,frame:0x332622,sill:0xe1d6bc,canopy:0xf5e2c1,display:'plants',door:-1,levels:2,balcony:true},
+  {wall:'stone',wallColor:0xf2dcc3,trim:0x3e5040,frame:0x302c27,sill:0xb69b78,canopy:0x314e46,stripe:0xeecc92,display:'prints',door:0,levels:3},
+  {wall:'stucco',wallColor:0xffcc92,trim:0x3a2222,frame:0x593829,sill:0xeecca5,door:-1,levels:2},
+]
+
+const iron=0x272523, brass=0xd9a364
+const stock=[0x704237,0xc59862,0x735342,0x405a53,0xe1c39d,0xb35037,0x899279,0xcda670,0xd8b791]
+const tint=(c:number,n:number)=>hue(c).clone().multiplyScalar(n)
+
+class Block {
+  private brick=new StreetMesh(2.5)
+  private stone=new StreetMesh(2)
+  private stucco=new StreetMesh(2.5)
+  private trim=new StreetMesh()
+  private glass=new StreetMesh()
+  private plants=new StreetMesh()
+  private display=new StreetMesh()
+  private linen=new StreetMesh(1.03)
+  private light=new StreetMesh()
+  private rng=random(967)
+
+  // A book display set back from the pane, with varied stacks and two
+  // shelves at different heights. Shallow wall bays limit overdraw.
+  private shelves(x:number,w:number) {
+    const b=this.trim,r=this.rng
+    for(let i=0;i<2;i++) {
+      const y=.66+i*.49
+      b.box(0x754633,x,y,-.26,w,.057,.23)
+      const count=Math.floor(w*(2.5+r()))
+      const step=w/count
+      for(let j=0;j<count;j++) {
+        const h=.11+.26*r(),px=x+(j+.5-count/2)*step
+        const color=stock[Math.floor(r()*stock.length)]
+        b.face(color,px,y+.027+h*.5,-.172,step*(.54+.36*r()),h,.46,1.43)
+        if(r()<.4)b.face(0xf9ce84,px,y+h*.55,-.16,step*.41,.053)
+      }
+    }
+  }
+
+  private florist(x:number,w:number) {
+    const b=this.trim,r=this.rng
+    const n=Math.ceil(w/.61)
+    for(let i=0;i<n;i++) {
+      const px=x+w*((i+.5)/n-.5), rise=.49+.43*r(), y=rise+.264
+      b.box(0x7f5736,px,rise*.5,-.245,w/n-.018,rise,.37)
+      const clay=stock[Math.floor(r()*stock.length)]
+      b.tube(clay,[[px,rise,-.21],[px,y-.043,-.21],[px,y,-.21]],[.092,.154,.16],7)
+      const clusters=2+Math.floor(r()*2)
+      for(let j=0;j<clusters;j++) {
+        const tx=px+.14*(j-clusters*.5),h=y+.16+r()*.42,tz=-.212+.12*(r()-.5)
+        b.rod(0x516231,[px,y-.055,-.21],[tx,h,tz],.012,.006,3)
+        spray(this.plants,r,[tx,h-.09,tz],.127,19,[0x385d31,0x79913c,0x9aa24e],.138,1.28)
+        if(j%2)spray(this.plants,r,[tx,h+.032,tz],.106,9,[0xc65c48,0xe29d50,0xecc682],.11,1.63)
+      }
+    }
+  }
+
+  private gallery(x:number,w:number) {
+    const n=Math.round(w/1.18)
+    for(let i=0;i<n;i++) {
+      const b=this.trim,px=x+w*((i+.5)/n-.5)
+      const h=1.03+.23*this.rng(), width=w/n*.7, y=1.38
+      b.box(iron,px,y,-.342,width,h,.11)
+      b.face(0xecd7b9,px,y,-.284,width-.063,h-.067,1,.55)
+      const base=stock[Math.floor(this.rng()*stock.length)]
+      const off=(this.rng()-.5)*.35
+      b.face(base,px,y-.079+off,-.271,width*.72,h*.458)
+      const color=stock[Math.floor(this.rng()*stock.length)]
+      b.quad(color,[px-width*.36,y-.21,-.256],[px+width*.36,y-.04,-.256],
+        [px+width*.36,y+.29,-.256],[px-width*.36,y+.219,-.256])
+      b.face(0x3b4c49,px+off,y+.07-off,-.233,width*.25,h*(.21+this.rng()*.22))
+    }
+  }
+
+  private lamps(x:number,w:number) {
+    const b=this.trim
+    for (let j=-1;j<=1;j+=2) {
+      const xp=x+w*.26*j
+      b.face(iron,xp,2.18,-.29,.027,.54)
+      b.quad(0x95562c,[xp-.149,1.89,-.25],[xp+.149,1.89,-.25],[xp+.064,2.01,-.25],[xp-.064,2.01,-.25])
+      this.light.face(0xffffff,xp,1.869,-.24,.24,.052)
+    }
+  }
+
+  private shop(s:Shop,w:number,close:boolean) {
+    const b=this.trim, c=s.trim, edge=w*.5
+    const door=s.door*(edge-1.01)
+    // Shop recess and inset entry. All panes are real openings into a
+    // shallow alcove with a dark lintel and projecting woodwork.
+    b.face(0x271d19,0,1.47,-.49,w,3,1.32,.49)
+    b.floor(0x867560,0,.012,-.162,w,.81,1.1,.41)
+    for(const side of [-1,1]) {
+      const x=side*(edge-.173)
+      b.box(c,x,1.49,-.147,.35,3.06,.74)
+      b.box(c,x,.29,.181,.42,.58,.195)
+      b.box(c,x,2.68,.201,.394,.127,.145)
+      b.face(tint(c,1.89),x,1.63,.227,.178,1.97)
+    }
+    for(const x of [door-.569,door+.569]) b.box(c,x,1.36,-.165,.11,2.76,.645)
+    b.box(c,door,.268,-.079,1.07,.477,.089)
+    b.box(c,door,2.26,-.065,1.07,.083,.093)
+    this.display.face(0x486166,door,1.495,-.047,1.04,2.078,.23,1.04)
+    for(const x of [door-.437,door+.437]) b.face(c,x,1.389,-.027,.071,1.711)
+    b.face(c,door,1.023,-.021,.99,.057)
+    b.box(brass,door+.341,1.04,-.004,.034,.42,.078)
+    b.box(s.sill,door,.043,.139,1.24,.086,.417)
+
+    for(const side of [-1,1]) {
+      const l=side===-1 ? -edge+.34 : door+.62
+      const r=side===-1 ? door-.62 : edge-.34
+      const width=r-l
+      if(width<.15)continue
+      const x=(l+r)*.5, count=Math.ceil(width/1.49)
+      const foot=close?.462:.73
+      b.box(c,x,foot*.5,.016,width,foot,.272)
+      b.box(c,x,foot,.113,width,.072,.26)
+      this.display.face(0x637c7e,x,1.43+foot*.5,.066,width,2.86-foot,.1,1.23)
+      for(let j=0;j<count;j++) {
+        const u=l+j*width/count
+        if(j)b.box(c,u,1.57,.111,.052,2.33,.128)
+        b.face(tint(c,1.46),u+width/count*.5,foot*.47,.156,width/count-.09,foot*.66)
+      }
+      if(close){
+        if(s.display==='plants')this.florist(x,width)
+        else if(s.display==='prints')this.gallery(x,width)
+        else this.shelves(x,width)
+        this.lamps(x,width)
+      }
+    }
+    b.box(c,0,2.306,.104,w-.33,.076,.168)
+    b.box(c,0,2.92,-.063,w,.553,.9)
+    b.face(tint(c,.64),0,2.908,.398,w-.46,.399)
+    b.face(brass,0,3.074,.402,w-.43,.017)
+    b.box(s.sill,0,3.21,.19,w,.095,.536)
+    b.box(s.sill,0,3.322,.202,w,.106,.637)
+  }
+
+  private awning(s:Shop,w:number) {
+    const canvas=this.linen, width=w-.61
+    const n=s.stripe ? Math.round(width/.439)*2+1 : 1
+    const depth=1.04+.52*this.rng(), h=2.52+.21*this.rng()
+    for(let j=0;j<n;j++) {
+      const l=(j/n-.5)*width,r=((j+1)/n-.5)*width
+      const color=tint(j%2 ? s.stripe! : s.canopy!,2.67)
+      // A two-panel fold gives a slightly bowed profile to each canopy.
+      const d=depth*.7, y=h+(3.15-h)*.29
+      canvas.quad(color,[l,h,depth],[r,h,depth],[r,y,d],[l,y,d],1.12,.95)
+      canvas.quad(color,[l,y,d],[r,y,d],[r,3.15,.393],[l,3.15,.393],.95,.63)
+      canvas.face(color,(l+r)*.5,h-.093,depth,r-l,.187,.72,1.02)
+    }
+    for(const x of [width*-.488,width*.488]){
+      this.trim.rod(iron,[x,2.19,.198],[x,h,depth-.025],.018,.016,4)
+      this.trim.rod(iron,[x,h,depth-.025],[x,3.14,.388],.014,.014,4)
+    }
+    this.trim.face(0xe0c398,0,h-.185,depth+.003,width,.017,.69,.83)
+    if(!s.stripe) {
+      this.trim.face(0xc39c6e,0,h-.042,depth+.003,width,.011,.59,.73)
+    }
+  }
+
+  private sash(s:Shop,x:number,y:number,width:number,height:number,lower:boolean) {
+    const b=this.trim
+    b.face(0x372d29,x,y,.021,width+.206,height+.18,.76,.21)
+    b.face(s.frame,x,y,.034,width+.095,height+.053,1,.62)
+    const pane=0x5b778a
+    const shade=this.rng()
+    this.glass.face(pane,x,y,.05,width-.016,height-.046,.21+shade*.21,.95+.91*shade)
+    if(shade<.51) {
+      const len=height*(.94-shade)
+      b.face(0xb0967d,x,y+(height-len)*.5,.059,width-.061,len-.08,.73,.17)
+    }
+    b.face(s.frame,x,y+.013,.072,width,.068)
+    if(lower){
+      b.face(s.frame,x,y,.081,.042,height)
+      b.box(s.sill,x,y-height*.5-.081,.115,width+.34,.132,.297)
+      b.box(s.sill,x,y+height*.5+.093,.076,width+.31,.137,.218)
+    }else{
+      b.face(s.sill,x,y-height*.5-.078,.11,width+.33,.132)
+      b.face(s.sill,x,y+height*.5+.098,.08,width+.27,.142)
+    }
+  }
+
+  private railing(w:number) {
+    const b=this.trim, width=w*.68
+    b.box(iron,0,3.79,.423,width,.084,.939)
+    b.box(iron,0,4.738,.85,width,.061,.074)
+    const posts=Math.ceil(width/.165)
+    for(let i=0;i<=posts;i++)b.face(iron,(i/posts-.5)*width,4.27,.851,.026,.921)
+    for(const side of [-1,1]) {
+      const x=side*width*.5
+      b.rod(iron,[x,4.733,.848],[x,4.733,.02],.028,.027,4)
+      b.rod(iron,[x,3.81,.438],[x,4.733,.438],.023,.023,4)
+      b.rod(iron,[x*.89,3.39,.093],[x*.89,3.79,.796],.027,.027,4)
+    }
+  }
+
+  bay(x:number,z:number,angle:number,width:number,id:number,close=true) {
+    const s=units[id],b=this.trim
+    for(const m of [this.brick,this.stone,this.stucco,b,this.glass,this.plants,this.display,this.linen,this.light])m.frame(x,z,angle)
+    const wall=this[s.wall]
+    const height=3.388+s.levels*3.08
+    const color=tint(s.wallColor,s.wall==='brick'?2.2:3.6)
+    wall.face(color,0,(height+3.23)*.5,0,width,height-3.23,.72,1.2)
+    b.box(s.sill,0,height,.111,width,.246,.393)
+    b.box(s.frame,0,height-.223,.088,width,.107,.233)
+    this.shop(s,width,close)
+    if(s.canopy)this.awning(s,width)
+    const n=width>5.82 ? 3 : 2
+    for(let i=0;i<s.levels;i++)for(let j=0;j<n;j++) {
+      const offset=(j+.5-n*.5)*(width-.4)/n
+      this.sash(s,offset,4.967+i*3.08,Math.min(1.206,(width-.39)/n*.64),i?1.804:1.974,!i&&close)
+    }
+    if(s.balcony && close)this.railing(width)
+  }
+
+  finish(g:T.Group) {
+    this.brick.draw(g,'red brick',pbr('street-brick',0xffffff,1,1,.55,.91))
+    this.stone.draw(g,'stone facing',pbr('brick',0xffffff,1,1,.48,.94))
+    this.stucco.draw(g,'rendered walls',pbr('wall',0xffffff,1,1,.45,.88))
+    this.trim.draw(g,'shops and window joinery',mat(0xffffff,.61))
+    this.glass.draw(g,'sash windows',mat(0xffffff,.176,.35))
+    const plant=new T.MeshLambertMaterial({side:T.DoubleSide})
+    this.plants.draw(g,'florist displays',plant)
+    const glass=mat(0xffffff,.105,.29)
+    glass.transparent=true
+    glass.opacity=.18
+    glass.depthWrite=false
+    this.display.draw(g,'display glass',glass)
+    const awning=pbr('linen',0xffffff,1,1,.34,.97)
+    awning.side=T.DoubleSide
+    this.linen.draw(g,'awnings',awning)
+    this.light.draw(g,'window lights',lit(0xffb957,2.46))
+  }
+}
+
+export function shops(g:T.Group) {
+  const block=new Block()
+  // Main frontages, then returns into the two streets at the junction.
+  const corner=16.72,front=-18.78,half=Math.PI/2
+  function row(x:number,z:number,angle:number,widths:number[],ids:number[],near=true) {
+    for(let i=0;i<widths.length;i++){
+      const d=widths[i],dx=Math.cos(angle)*d,dz=-Math.sin(angle)*d
+      block.bay(x+dx*.5,z+dz*.5,angle,d,ids[i],near)
+      x+=dx;z+=dz
+    }
+  }
+  row(-15.99,front,0,[6.25,5.81,6.23,5.59],[3,2,0,1])
+  row(corner,-11.1,-half,[6.17,5.73,6.38,6.07],[4,3,5,6])
+  row(corner,front,0,[6.7,6.5,5.7],[0,5,1],false)
+  row(corner,-36.88,-half,[6.2,5.2,6.7],[4,2,0],false)
+  row(7.89,front,half,[5.59,6.73],[1,3],false)
+  row(35.79,-11.1,Math.PI,[5.73,7.17,6.17],[2,5,4],false)
+  block.finish(g)
+}
