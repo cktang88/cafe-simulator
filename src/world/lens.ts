@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {MovingSun,liveOptics} from './liveLight'
 
 const vertex=`
 varying vec2 vUv;
@@ -88,8 +89,14 @@ void main(){
 }
 `
 const show=common+`
+#ifdef LIVE_PEOPLE
+ ${liveOptics}
+#endif
 void main(){
  vec3 col=texture2D(src,vUv).rgb;
+ #ifdef LIVE_PEOPLE
+ col=finishCast(col,vUv);
+ #endif
  col=tone(col);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
@@ -142,6 +149,8 @@ export class Lens {
  private post:T.ShaderMaterial
  private blit:T.ShaderMaterial
  private output:T.ShaderMaterial
+ private castOutput:T.ShaderMaterial
+ private castSun:MovingSun
  readonly config={
    src:{value:null as null|T.Texture},depth:{value:null as null|T.Texture},
    pixel:{value:new T.Vector2(1,1)},clip:{value:new T.Vector2(.014,70)},
@@ -161,7 +170,7 @@ export class Lens {
   this.raw.texture.generateMipmaps=false
   this.raw.texture.minFilter=T.LinearFilter
   this.cached=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
-  this.composed=new T.WebGLRenderTarget(1,1,{type,samples:this.software||!quality?0:2})
+  this.composed=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),samples:this.software||!quality?0:2})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
   this.full.add(this.screen)
@@ -169,7 +178,14 @@ export class Lens {
   this.screen.frustumCulled=false
   const make=(code:string,depthWrite=false)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:code,uniforms:this.config,depthWrite,depthTest:depthWrite})
   this.post=make(optics);this.blit=make(composite,true);this.output=make(show)
-  if(this.software)this.post.defines.SOFTWARE_OPTICS=1
+  this.castSun=new MovingSun(this.software)
+  this.castOutput=make(show)
+  this.castOutput.uniforms={...this.config,...this.castSun.uniforms,peopleDepth:{value:this.composed.depthTexture}}
+  this.castOutput.defines={LIVE_PEOPLE:1}
+  if(this.software){
+    this.post.defines.SOFTWARE_OPTICS=1
+    this.castOutput.defines.SOFTWARE_OPTICS=1
+  }
   if(!existing)this.resize()
  }
  resize(w=innerWidth,h=innerHeight,density=1,pixelBudget=this.software?900000:this.quality?2800000:1200000){
@@ -215,21 +231,35 @@ export class Lens {
     this.pass(this.post,this.raw,this.cached)
    }
    const live=this.actors.children.length>0
+   let finish=this.output
    if(live){
      this.pass(this.blit,this.cached,this.composed)
      const background=this.scene.background
      this.staticRoot.visible=false;this.actors.visible=true
      this.scene.background=null
-     r.autoClear=false
-     r.render(this.scene,this.camera)
-     this.scene.background=background
-     r.autoClear=true
+     try{
+       const people=this.config.quality.value>.1&&this.actors.children.some(a=>a.visible&&a.userData.customer)
+       if(people){
+         const sun=this.scene.children.find(o=>(o as T.DirectionalLight).isDirectionalLight&&o.castShadow)
+         if(sun&&this.castSun.capture(r,this.scene,this.actors,this.camera,sun as T.DirectionalLight)){
+           Object.assign(this.castOutput.uniforms,this.stage.config)
+           finish=this.castOutput
+         }
+       }
+       r.autoClear=false
+       r.render(this.scene,this.camera)
+     }finally{
+       this.scene.background=background
+       r.autoClear=true
+       this.staticRoot.visible=true
+     }
    }
-   this.pass(this.output,live?this.composed:this.cached,null)
+   this.pass(finish,live?this.composed:this.cached,null)
    this.staticRoot.visible=true;this.actors.visible=true
  }
  dispose(){
   this.raw.dispose();this.cached.dispose();this.composed.dispose()
+  this.castSun.dispose();this.castOutput.dispose()
   this.screen.geometry.dispose();this.blit.dispose();this.post.dispose();this.output.dispose()
   if(!this.borrowed){
     // The same canvas can be used again after changing graphics mode.
