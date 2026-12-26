@@ -123,24 +123,31 @@ try{
   await page.setViewportSize({width:320,height:568})
   // Reproduce the tap-through that used to buy a third shirt after a
   // two-unit purchase, or go straight into the shop from the editor.
-  const doubleTap=async name=>{
+  const doubleTap=async (name,delay=0)=>{
     const button=role('button',name)
     await button.scrollIntoViewIfNeeded()
     const b=await button.boundingBox()
-    for(let i=0;i<2;i++)await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+    if(delay)await page.waitForTimeout(delay)
+    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
   }
   await click('Order T-shirt')
   await click('Increase T-shirt units')
   const before=(await state()).game.money
-  await doubleTap('Order · $23.00')
+  await doubleTap('Order · $23.00',425)
   const order=(await state()).game
   assert.equal(order.money,before-23)
   assert.equal(order.products.find(p=>p.id==='shirt').stock,2)
+  await page.getByText('2 delivered · $23.00 paid').waitFor()
+  await role('button','Order again').press('Enter')
+  assert.equal((await state()).game.money,order.money)
+  await doubleTap('Order · $11.50')
+  assert.equal((await state()).game.products.find(p=>p.id==='shirt').stock,3)
   await click('Design item')
   await check('shirt','.recipe-save button')
-  await doubleTap('Add & order 1 · $6.50')
+  await doubleTap('Add & order 1 · $6.50',425)
   assert.equal((await state()).stage,'menu')
-  assert.equal((await state()).game.money,before-29.5)
+  assert.equal((await state()).game.money,before-41)
   await role('button','Enter café').press('Enter')
   await click('Menu')
   await click('New recipe')

@@ -1,6 +1,6 @@
 import {listedPortions} from './sellable'
 import {ingredientCost} from '../sim/inventory'
-import {cents} from '../sim/common'
+import {cents,spending} from '../sim/common'
 import {StarterMenus} from './StarterMenus'
 import {printColors} from '../design/contrast'
 import { ArrowLeft, BookOpen, Check, ChevronRight, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
@@ -223,6 +223,7 @@ function OrderSlip(props: ItemProps) {
   const canSchedule = !baking || !quote.blocked || charge > 0
   const stock=available(game,product)
   const contribution=cents(product.price-product.cost)
+  const overBudget=game.budget&&charge?cents(spending(game.today)+charge-game.budget):0
   const buy=useQuote(units+'/'+charge,()=>change(()=>{
     const problem=prepareStock(game,product.id,quantity,charge)
     if(!problem){
@@ -262,16 +263,24 @@ function OrderSlip(props: ItemProps) {
         <strong>{baking ? `${quantity} batch${quantity > 1 ? 'es' : ''} · ${units} pieces` : `${quantity} unit${quantity > 1 ? 's' : ''}`}</strong>
         <small>{!baking ? 'Delivered immediately' : readyAt ? 'Ready at ' + formatTime(readyAt) : 'Ready before opening'}</small>
       </div>
-      <Stepper name={product.name + (baking ? ' batches' : ' units')} min={1} max={maximum} value={quantity} onChange={setQuantity}/>
+      <Stepper name={product.name + (baking ? ' batches' : ' units')} min={1} max={maximum} value={quantity}
+        onChange={n=>{receipt('');setQuantity(n)}}/>
     </div>}
     {nextTray ? <div className="mg-callout mg-between"><strong>Oven full</strong> Tray free at {formatTime(nextTray)}</div> :
-      <QuoteDetails quote={quote}/>}
-    {canSchedule && <button type="button" className="mg-primary" data-purchase disabled={!!quote.blocked} {...buy}>
+      (!posted||!canSchedule)&&<QuoteDetails quote={quote}/>}
+    {!posted&&!quote.blocked&&overBudget>0&&<small className="mg-warn" role="status">
+      Would put spending {money(overBudget)} over budget
+    </small>}
+    {posted ? <div className="slip-receipt">
+      <div className="mg-row" role="status"><Check size={16}/> {posted}</div>
+      {canSchedule&&<button type="button" className="mg-link" onClick={()=>receipt('')}>
+        {baking?'Bake again':'Order again'}
+      </button>}
+    </div> : canSchedule && <button type="button" className="mg-primary" data-purchase disabled={!!quote.blocked} {...buy}>
       {!baking ? <><PackageOpen size={17}/> Order · {money(charge)}</> :
         charge ? <><Wheat size={17}/> Restock &amp; bake {units} · {money(charge)}</> :
         <><Wheat size={17}/> Bake {units} · use pantry stock</>}
     </button>}
-    {posted&&<div className="mg-row slip-receipt" role="status"><Check size={16}/> {posted}</div>}
     <div className="mg-between slip-auto">
       <div className="mg-stack mg-tight">
         <strong>{baking ? 'Morning batches' : 'Morning refill'}</strong>
@@ -334,7 +343,7 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
                 <small className={product.enabled&&!count&&!tray?'mg-warn':''}>
                   {!product.enabled?'Off menu':tray?tray.readyAt<=game.time?'Pull tray':'Ready at '+formatTime(tray.readyAt):
                     count?count+' ready':'Sold out'}
-                  {product.enabled&&!tray&&morning>0?' · '+morning+' every morning':''}
+                  {product.enabled&&!tray&&morning>0&&(baking?' · '+morning+' every morning':' · Refill to '+morning)}
                 </small>
               </span>
               <span className="mg-menu-price">{money(product.price)}<ChevronRight size={15}/></span>

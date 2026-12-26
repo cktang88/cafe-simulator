@@ -56,18 +56,21 @@ export function Desk(props:DeskProps){
  const {tab,game:g,setup,go,back,finish,editing}=props
  // A changing slip can put a second purchase or Enter café under the
  // previous tap. Guard that exact spot, leaving keyboard and steppers free.
- const last=useRef<{x:number;y:number;at:number}|null>(null)
+ const last=useRef<{x:number;y:number;at:number;button:HTMLButtonElement}|null>(null)
  const guard=(e:MouseEvent<HTMLElement>)=>{
    const button=(e.target as Element).closest('button')
    if(!button||!e.detail)return
    const {clientX:x,clientY:y,timeStamp:at}=e
    const previous=last.current
-   last.current={x,y,at}
-   if(previous&&at-previous.at<375&&Math.hypot(x-previous.x,y-previous.y)<13&&
+   // A revised price on the same order button is safe to accept right
+   // away. Suppress only new actions that appeared under the last tap.
+   if(previous&&previous.button!==button&&at-previous.at<750&&Math.hypot(x-previous.x,y-previous.y)<18&&
      button.matches('[data-purchase],.ledger>footer button')){
      e.preventDefault()
      e.stopPropagation()
+     return
    }
+   last.current={x,y,at,button}
  }
  const enabled=g.products.filter(p=>p.enabled)
  const ready=enabled.filter(p=>listedPortions(g,p)>0)

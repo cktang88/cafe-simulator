@@ -337,9 +337,13 @@
 .order-slip-page .slip-list small { font-weight:650 }
 .order-slip-page :is(.slip-quantity,.slip-auto) { font-size:13px; gap:8px }
 .order-slip-page :is(.slip-quantity,.slip-auto) .mg-stack { gap:1px;flex:1; min-width:105px }
-.order-slip-page .slip-receipt { font:600 20px/1.1 var(--written); color:var(--book) }
+.order-slip-page .slip-receipt {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font:600 20px/1.1 var(--written); color:var(--book)
+}
+.order-slip-page .slip-receipt .mg-link { min-height:41px;flex:none;text-decoration:underline;text-underline-offset:3px }
 .order-slip-page .slip-auto { padding-top:12px;border-top:1px dashed #7f5e3b67 }
-.order-slip-page .slip-quantity+.mg-primary { min-height:41px }
+.order-slip-page [data-purchase] { min-height:41px }
 @container desk (max-width:780px){
   .ledger .mg .production-split { grid-template-columns:1fr;grid-template-rows:auto; }
   .ledger .mg .mg-production { grid-area:auto; position:static; margin-bottom:12px; }
