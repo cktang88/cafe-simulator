@@ -6,7 +6,7 @@ import {setWalkIn} from './customers'
 import {drinkStation} from './equipment'
 import {wasteNote} from './opening'
 import {preparation} from './preparation'
-import {beginTasting,evaluateTasting,finishTasting,ownerMinutes,sampleRecipe,tunedUntil} from './tasting'
+import {beginTasting,evaluateTasting,featureTasting,finishTasting,offerTasting,ownerMinutes,sampleRecipe,tastingStock,tunedUntil} from './tasting'
 
 function brew(g:Game,id='latte-hot'){
   const cup=beginTasting(g,id)
@@ -135,4 +135,59 @@ test('the ledger rejects wrong equipment, invalid counts and double-counted stoc
   brew(g,'espresso-hot')
   assert.ok(finishTasting(g,prior.cup,prior.perfect))
   assert.ok(!validateGame({...g,today:{...l,wasteAtClose:{bakery:0,pantry:.01}}}))
+})
+
+
+test('the owner can star a successful sample for one day without changing the menu price',()=>{
+  const g=createGame()
+  const {cup,perfect}=brew(g)
+  const p=cup.product
+  assert.ok(featureTasting(g,p.id,p.price))
+  assert.equal(finishTasting(g,cup,perfect),null)
+  const copy=structuredClone(g)
+  assert.ok(featureTasting(g,p.id,p.price+1))
+  assert.deepEqual(g,copy)
+  assert.equal(featureTasting(g,p.id,p.price),null)
+  assert.ok(p.special)
+  assert.equal(p.daySpecial,'listed')
+  assert.equal(featureTasting(g,p.id,p.price,true),null)
+  assert.deepEqual(g,copy)
+  assert.equal(featureTasting(g,p.id,p.price),null)
+  reload(g)
+  assert.equal(openDay(g),null)
+  assert.ok(featureTasting(g,p.id,p.price,true))
+  assert.equal(closeDay(g),null)
+  tick(g,120)
+  assert.ok(!p.special&&p.enabled)
+  assert.equal(p.daySpecial,undefined)
+  assert.equal(p.price,4.75)
+  reload(g)
+})
+
+test('the tasting slip respects existing placements, bad margins and unavailable packaging',()=>{
+  const g=createGame()
+  const {cup,perfect}=brew(g)
+  assert.equal(finishTasting(g,cup,perfect),null)
+  const p=cup.product
+  const [one,two]=g.products.filter(item=>item.enabled&&!item.special&&item!==p)
+  one.special=two.special=true
+  assert.match(offerTasting(g,p)!,/full/)
+  one.special=two.special=false
+  p.price=.5
+  assert.match(offerTasting(g,p)!,/margin/)
+  p.price=90
+  assert.match(offerTasting(g,p)!,/price/)
+  p.price=4.75
+  g.inventory.cups={qty:0,lots:[],par:0}
+  g.decor.layout.fill(null)
+  assert.equal(tastingStock(g,p,true),0)
+  assert.match(offerTasting(g,p)!,/servings/)
+  assert.ok(tastingStock(g,p)>0)
+  g.decor.layout[0]='stool'
+  assert.ok(tastingStock(g,p,true)>0)
+  p.special=true
+  assert.match(offerTasting(g,p)!,/Already/)
+  assert.ok(featureTasting(g,p.id,p.price,true))
+  assert.ok(p.special)
+  reload(g)
 })

@@ -1,4 +1,8 @@
+import {MAX_SPECIALS} from './catalog'
+import {seats} from './business'
 import {cents,log,money} from './common'
+import {withinReach} from './market'
+import {editProduct,restoreSpecial} from './products'
 import {drinkStation,useEquipment} from './equipment'
 import {consume,freeQty,ingredientCost,shortage} from './inventory'
 import {preparation,techniqueScore} from './preparation'
@@ -26,14 +30,52 @@ export function ownerMinutes(g:Game,o:Order) {
   return Math.max(.1,cents(o.duration-saved))
 }
 
+// Preserve the promised team's exact modifier and three lids before
+// offering stock from this bin to either the owner or another guest.
+export function tastingStock(g:Game,p:Product,forSale=false){
+  if(!p.temp)return 0
+  const held=preorderPlan(g)?.ticket.ingredients
+  const remaining=(id:string)=>Math.max(0,freeQty(g,id)-(held?.[id]??0))
+  const servings=Math.floor(Math.min(...Object.entries(p.ingredients).map(([id,n])=>remaining(id)/n+1e-7)))
+  if(!forSale)return servings
+  if(!seats(g)&&g.house?.service==='here')return 0
+  return g.house?.service==='takeaway'||!seats(g)?Math.min(servings,remaining('cups')):servings
+}
+
 export function tastingIssue(g:Game,p:Product):Result{
   if(g.phase!=='planning')return 'Taste drinks before opening.'
   if(!p.temp||!p.enabled)return 'Choose a drink on the menu.'
   const missing=shortage(g,p.ingredients)
   if(missing)return missing
-  const held=preorderPlan(g)?.ticket.ingredients
-  if(held&&Object.entries(p.ingredients).some(([id,n])=>freeQty(g,id)-n<(held[id]??0)-1e-6))
-    return 'Set aside for the team pickup.'
+  if(!tastingStock(g,p))return 'Set aside for the team pickup.'
+  return null
+}
+
+// A tasting can feature a listed recipe until close. Existing specials and
+// seasonal placements retain their original schedule. No automatic pricing.
+export function offerTasting(g:Game,p:Product):Result{
+  if(g.phase!=='planning'||!p.temp||!p.enabled||g.today.tasting?.[drinkStation(p)]!==p.id)
+    return 'Dial in the listed recipe first.'
+  if(p.special)return 'Already on the specials board.'
+  if(g.products.filter(item=>item.special).length>=MAX_SPECIALS)return 'The specials board is full.'
+  const packed=g.house?.service==='here'?0:ingredientCost({cups:1})
+  if(!withinReach(p))return 'Review the price before featuring.'
+  if(p.price<=cents(p.cost+packed))return 'Check the margin before featuring.'
+  if(!tastingStock(g,p,true))return 'No extra servings for a special.'
+  return null
+}
+
+export function featureTasting(g:Game,id:string,price:number,undo=false):Result{
+  const p=g.products.find(p=>p.id===id)
+  if(!p||p.price!==price||g.phase!=='planning')return 'The menu changed. Check the price.'
+  if(undo){
+    if(p.daySpecial!=='listed'||g.today.tasting?.[drinkStation(p)]!==id)return 'The special has changed.'
+    restoreSpecial(p)
+    return null
+  }
+  const problem=offerTasting(g,p)||editProduct(g,id,{special:true})
+  if(problem)return problem
+  p.daySpecial='listed'
   return null
 }
 
