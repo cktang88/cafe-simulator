@@ -70,7 +70,7 @@ export function fitOut(lens:Lens,g:Game){
       jobs.push(furnish(plan.layout,m,plan.pieces,true).then(f=>replace(seats,f.root)))
     if(changed(['foliage','ceramic','wood','trim','timber','metal','accent']))
       jobs.push(props(m).then(f=>replace(plants,f)))
-    if(changed([...printing,'bulb','taskLight','shelving','wall']))replace(pantry,dressedShelves(m,g.brand))
+    if(changed([...printing,'bulb','taskLight','shelving','wall','foliage']))replace(pantry,dressedShelves(m,g.brand))
     if(changed(printing))jobs.push(retail(m,g).then(d=>replace(display,d.root)))
     const [lights,bytes]=await Promise.all([sun,baking,...jobs])
     if(closed)return false
