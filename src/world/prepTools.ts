@@ -5,6 +5,7 @@ import {Fixture,origin,right,turn,silver,steel,brass,walnut,vanilla,spin} from '
 import {bowl,whiskBrush,sieve,scoop as bambooScoop,teaTin} from './barMatcha'
 import {pourKettle,iceScoop} from './barTea'
 import {pitcher,scale} from './barTools'
+import {blenderJar} from './barBlend'
 import {seeded} from './barMaterials'
 
 function basket(k:Fixture) {
@@ -97,6 +98,7 @@ const tools={
   bowl:(k:Fixture)=>bowl(k,false),
   pitcher:(k:Fixture)=>pitcher(k,origin,0,false,false),
   scale:(k:Fixture)=>scale(k,origin),
+  blender:(k:Fixture)=>blenderJar(k,false),
 }
 export type Tool=keyof typeof tools
 const templates=new Map<Tool,T.Group>()

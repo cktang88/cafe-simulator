@@ -59,7 +59,7 @@ function blade(k:Fixture) {
   }
 }
 
-function blenderJar(k:Fixture,closed:boolean) {
+export function blenderJar(k:Fixture,closed:boolean) {
   const wall=(p:THREE.Vector3,a:number)=>{
     // A rounded square section resists spinning. Four ridges lead liquids
     // toward the blade. Draw the pouring lip out of one edge of the jar.

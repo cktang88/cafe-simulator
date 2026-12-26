@@ -31,9 +31,10 @@ export function preparation(p:Product, order: Pick<Order,'modifier'|'takeaway'>)
   }
 
   const beans=((a.beans||a.decaf)||0)+(modifier==='Extra shot'?9:0)
+  const blended=base==='smoothie'||base==='frappe'
   const milk=a.milk||a.oat
   const dairy=a.oat||modifier==='Oat milk'?'oat milk':'milk'
-  const water=(amount:number)=>step('pour','Add water',iced?'Pour cold water over the ice.':'Keep the crema intact as you pour.',amount,'ml',0,amount*1.5,Math.round(amount*.14))
+  const water=(amount:number)=>step('pour','Add water',iced?'Pour cold water slowly and leave room for ice.':'Keep the crema intact as you pour.',amount,'ml',0,amount*1.5,Math.round(amount*.14))
   if(beans){
     const decaf=a.decaf||modifier==='Decaf'
     s.push(step('dose',decaf?'Weigh decaf':'Weigh the grounds',base==='filter'?'Use a medium grind for an even drawdown.':modifier==='Extra shot'?'Prepare an extra single shot alongside the double.':'Level the bed, then tamp it flat.',beans,'g',0,Math.round(beans*1.5),1.5))
@@ -64,13 +65,15 @@ export function preparation(p:Product, order: Pick<Order,'modifier'|'takeaway'>)
     s.push(step('dose','Press the citrus','Strain the juice before adding sugar.',a.lemon,'ml',0,72,7))
     s.push(step('pour','Mix the lemonade','Stir to dissolve the sugar before chilling.',210,'ml',0,320,32))
   }
-  if(base==='smoothie'||base==='frappe'){
-    s.push(step('blend',base==='frappe'?'Blend coffee and ice':'Blend the berries','Stop when the texture looks silky and even.',27,'s',0,42,5))
+  if(blended){
+    s.push(step('blend',base==='frappe'?'Blend coffee and ice':'Blend the berries',modifier==='Light ice'?'Use less ice and blend to a silky texture.':'Stop when the texture looks silky and even.',27,'s',0,42,5))
   }else if(milk){
-    if(iced)s.push(step('pour','Pour cold '+dairy,'Pour slowly over ice to keep the layers distinct.',milk,'ml',0,Math.round(milk*1.6),Math.round(milk*.13)))
+    if(iced)s.push(step('pour','Pour cold '+dairy,'Pour slowly to keep the layers distinct.',milk,'ml',0,Math.round(milk*1.6),Math.round(milk*.13)))
     else s.push(step('steam','Steam '+dairy,base==='cappuccino'?'Introduce more air for a thick cap of foam.':'Roll the milk in the pitcher for glossy microfoam.',modifier==='Extra hot'?70:63,'°C',20,84,5))
   }
-  if(iced&&s.length<4){
+  if(blended){
+    s.push(step('finish','Pour the blend','Keep a steady stream and stop just below the rim.',310,'ml',0,400,31))
+  }else if(iced&&s.length<4){
     const light=modifier==='Light ice'
     s.push(step('finish',light?'Add light ice':'Finish with ice','Leave enough headroom to fit the lid.',light?45:94,'g',0,light?84:145,light?9:18))
   }else if(!iced&&milk&&s.length<4){

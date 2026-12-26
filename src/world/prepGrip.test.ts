@@ -12,10 +12,10 @@ const asset=readFileSync('public/bar/grip.mesh')
 const bytes=asset.buffer.slice(asset.byteOffset,asset.byteOffset+asset.byteLength) as ArrayBuffer
 
 test('packed grip meshes retain smooth normals, ambient shading and shared buffers',()=>{
-  assert(bytes.byteLength<180000)
+  assert(bytes.byteLength<260000)
   assert.throws(()=>decodeGrips(bytes.slice(0,114)))
   decodeGrips(bytes)
-  for(const name of ['handle','whisk'] as const){
+  for(const name of ['handle','whisk','press'] as const){
     const one=hold(new T.Group(),name,0,0,0,0)!
     const two=hold(new T.Group(),name,0,0,0,0)!
     const mesh=one.children[0] as T.Mesh
@@ -37,7 +37,7 @@ test('gloves follow the moving tool throughout brewing, frothing, sifting, pouri
   const {products,brand}=createGame()
   const order={modifier:'',takeaway:false}
   const attachments=new Set<string>()
-  for(const product of products.filter(p=>['latte','matcha','filter','black-tea'].includes(p.base))){
+  for(const product of products.filter(p=>['latte','matcha','filter','black-tea','lemonade','smoothie'].includes(p.base))){
     for(const step of preparation(product,order)){
       const s=await prepStep({product,order,brand,detail:false},step)
       for(const root of [s.live,s.still]){
@@ -55,5 +55,5 @@ test('gloves follow the moving tool throughout brewing, frothing, sifting, pouri
       clearShot(s)
     }
   }
-  for(const tool of ['pitcher','kettle','sieve','whisk','scoop'])assert(attachments.has('prep-'+tool),tool)
+  for(const tool of ['pitcher','kettle','sieve','whisk','scoop','blender','pressed-lemon'])assert(attachments.has('prep-'+tool),tool)
 })

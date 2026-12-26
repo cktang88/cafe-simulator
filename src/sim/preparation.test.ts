@@ -26,3 +26,17 @@ test('Counter requests affect the actual barista controls',()=>{
   assert.ok(steps('matcha-hot').some(x=>x.action==='whisk'))
   assert.ok(steps('americano-iced').every(x=>x.action!=='steam'))
 })
+
+test('cold drinks receive ice once and blended drinks pour from the blender',()=>{
+  for(const item of items.filter(p=>p.temp==='iced')){
+    const actions=steps(item.id)
+    if(['smoothie','frappe'].includes(item.base)){
+      assert.equal(actions.at(-2)?.action,'blend')
+      assert.equal(actions.at(-1)?.label,'Pour the blend')
+      assert.match(steps(item.id,'Light ice').at(-2)!.hint,/less ice/)
+    }else{
+      assert.equal(actions.at(-1)?.label,'Finish with ice')
+      assert(!actions.some(s=>/over (the )?ice/i.test(s.hint)))
+    }
+  }
+})

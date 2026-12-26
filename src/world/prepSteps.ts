@@ -1,7 +1,8 @@
 import type {Step} from '../sim/preparation'
 import {extract,sift,steamMilk,weigh,whisk} from './prepEspresso'
-import {blend,dripper,ice,pour,press,steep} from './prepDrinks'
+import {blend,dripper,ice,pour,pourBlend,steep} from './prepDrinks'
 import {wrap} from './prepWrap'
+import {press} from './prepCitrus'
 import {loadGrips} from './prepGrip'
 import type {PrepRecipe,PrepShot} from './prepStage'
 
@@ -25,7 +26,9 @@ export async function prepStep(r:PrepRecipe,step:Step):Promise<PrepShot> {
     case 'whisk':return whisk(r,step)
     case 'blend':return blend(r,step)
     case 'pour':return p.base==='filter'?dripper(r,step):pour(r,step)
-    case 'finish':return p.temp==='iced'?ice(r,step):pour(r,step)
+    case 'finish':
+      if(p.base==='frappe'||p.base==='smoothie')return pourBlend(r,step)
+      return p.temp==='iced'?ice(r,step):pour(r,step)
     case 'pack':return wrap(r)
   }
 }
