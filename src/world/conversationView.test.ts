@@ -122,3 +122,41 @@ test('a seated guest, laptop and fresh water fit beside the slip from either app
   }
  }
 })
+
+test('wall seats and busy corner tables keep a clear view inside the building',async()=>{
+ const {seating,local}=await import('./seating')
+ const camera=new T.PerspectiveCamera(65,1.5,.014,70)
+ const actors=new T.Group(),customer=new T.Group()
+ const config={focus:{value:2.45},aperture:{value:.54}} as Lens['config']
+ const view=conversationView({camera,actors,config})
+ for(const item of ['bistro','communal','stool','bench','sofa'])for(let turns=0;turns<4;turns++){
+   for(const table of seating(Array(12).fill(item),Array(12).fill({turns})))for(const seat of table.seats){
+     actors.clear()
+     actors.add(customer)
+     customer.position.set(seat.x,seat.height-.48+.018,seat.z)
+     customer.rotation.y=seat.yaw
+     customer.userData={customer:'Vera',rig:'f',seat:seat.id,member:0,activity:'seated',furniture:item}
+     for(const other of table.seats){
+       if(other===seat)continue
+       const friend=new T.Group()
+       friend.userData={customer:'Vera',member:1,activity:'seated'}
+       friend.position.set(other.x,customer.position.y,other.z)
+       actors.add(friend)
+     }
+     for(const side of [-1,1]){
+       const approach=local(seat,side*1.1,.25)
+       camera.position.set(approach.x,1.61,approach.z)
+       assert(view.frame('Vera',900,600,true))
+       const {x,z}=camera.position
+       const note=JSON.stringify({item,seat:seat.id,turns,side,x,z})
+       assert(x>=-4.361&&x<=4.751&&z>=-7.741&&z<=-.629,note)
+       assert(Math.hypot(x-seat.x,z-seat.z)>1.32,note)
+       for(const friend of actors.children.slice(1)){
+         const {x:fx,z:fz}=friend.position
+         assert(Math.hypot(x-fx,z-fz)>.32,note)
+       }
+       view.restore()
+     }
+   }
+ }
+})

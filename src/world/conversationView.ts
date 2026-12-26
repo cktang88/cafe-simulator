@@ -3,6 +3,34 @@ import type {Object3D} from 'three'
 
 type CameraRig=Pick<Lens,'camera'|'config'|'actors'>
 type Subject=Object3D & {userData:{customer?:string;member?:number;activity?:string;rig?:string;seat?:string;furniture?:string}}
+// A rotated bench can face the front window or a shelf. Try both
+// shoulders before moving the lens closer, and look past other diners.
+function tableAngle(actors:Object3D[],speaker:Subject,side:number,range:number){
+ const {x,z}=speaker.position,yaw=speaker.rotation.y
+ const preferred=side<0?-1:1
+ let best=Infinity,angle=yaw,distance=range
+ for(const sign of [preferred,-preferred])for(const turn of [.59,.38,.78]){
+   const bearing=yaw+sign*turn,s=Math.sin(bearing),c=Math.cos(bearing)
+   const radius=Math.min(range,
+     Math.abs(s)<.001?range:((s>0?4.75:-4.36)-x)/s,
+     Math.abs(c)<.001?range:((c>0?-.63:-7.74)-z)/c)
+   const shorter=range-radius
+   let score=2.5*shorter+Math.abs(turn-.59)+(sign===preferred?0:.24)
+   // A vase at the center of a bistro table can hide a new water glass.
+   if(speaker.userData.furniture==='bistro'&&sign<0)score+=turn*.51
+   for(const other of actors){
+     if(other===speaker||!other.userData.customer)continue
+     const dx=other.position.x-x,dz=other.position.z-z
+     const depth=dx*s+dz*c
+     if(depth<.24||depth>radius+.18)continue
+     const overlap=.39-Math.abs(dx*c-dz*s)
+     if(overlap>0)score+=8*overlap
+   }
+   if(score<best){best=score;angle=bearing;distance=radius}
+ }
+ return {angle,distance}
+}
+
 /** Hold a conversational composition for the active speaker without losing
  * where the owner left their feet. Restore the view even after rotating a
  * phone or switching between a barista interaction and a table visit. */
@@ -45,7 +73,7 @@ export function conversationView(l:CameraRig){
    const lounge=seated&&(fixture==='bench'||fixture==='sofa')
    const index=Number(actor.userData.seat?.split('-')[1]??0)
    const inset=lounge?(fixture==='bench'?1-index:.5-index):0
-   const distance=lounge?1.75:seated?1.48:1.42
+   const distance=1.42
    const yaw=actor.rotation.y
    const eye=actor.position.y+(seated?tall?1.344:1.269:tall?1.638:1.573)
    target.set(actor.position.x,eye-.066,actor.position.z)
@@ -56,7 +84,7 @@ export function conversationView(l:CameraRig){
       // view of the speaker. A cross-table shot can hide another diner
       // directly behind the laptop and a side-on shot forces a neck twist.
       const side=(previous.position.x-target.x)*Math.cos(yaw)-(previous.position.z-target.z)*Math.sin(yaw)
-      const angle=yaw+(side<0?-.59:.59)
+      const {angle,distance}=tableAngle(l.actors.children,actor,side,lounge?1.75:1.48)
       from.set(target.x+Math.sin(angle)*distance,eye,target.z+Math.cos(angle)*distance)
       const reach=lounge?.437:.264
       const cross=inset*.235-(fixture==='stool'?.079:0)
