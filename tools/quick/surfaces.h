@@ -1,0 +1,103 @@
+static float ribbon(float x,float width){
+  return 1/(1+square(x/width));
+}
+static float opening(float x,float w,float s){
+  return w/((w+s)*(1+square(square(x/(w+s)))));
+}
+static float shopSky(V3 p,V3 r,float blur){
+  float front=maxf(.052f,-r.z),d=(8+p.z)/front;
+  float x=__builtin_fabsf(p.x+d*r.x);
+  float spread=.072f+d*blur;
+  float windows=opening(x,1,spread)+opening(x-2.9f,1.13f,spread);
+  float facing=windows*opening(p.y+d*r.y-2.18f,1.38f,spread);
+  float side=maxf(.052f,r.x);
+  d=(5-p.x)/side;
+  float z=p.z+d*r.z;
+  float jamb=minf(3,maxf(0,__builtin_floorf((z+6.49f)/3.08f+.5f)))*3.08f-6.49f;
+  spread=.093f+d*blur;
+  float right=opening(z-jamb,1.21f,spread)*opening(p.y+d*r.y-2.18f,1.38f,spread);
+  return facing*smooth(.07f,.48f,front)+right*smooth(.07f,.48f,side);
+}
+static V3 lamp(int i){
+  if(i<6)return (V3){i<3?-2.66f:2.66f,2.63f+.06f*(i%3==1)+env->fixture.x,-2.12f-2.19f*(i%3)};
+  return (V3){i==6?-2.52f:i==7?-.61f:1.29f,2.32f+env->fixture.x,-.18f};
+}
+static float reflections(V3 p,V3 r,float blur){
+  float glow=0;
+  for(int i=0;i<9;i++){
+    V3 delta=sub(lamp(i),p);
+    float reach=dot(delta,r);
+    if(reach<=0)continue;
+    V3 miss=sub(delta,scale(r,reach));
+    float radius=(i<6?.155f:.114f)*env->fixture.w;
+    float width=radius+.017f+reach*blur;
+    float d2=dot(miss,miss)/(width*width);
+    glow+=square(radius/width)/(1+square(d2));
+  }
+  return glow*env->fixture.z;
+}
+static V3 special(V3 result,V3 color,V3 p,V3 v,V3 n,float rough,u32 flags,float *alpha){
+  float facing=sat(dot(v,n));
+  if(flags&64){
+    float daylight=.17f+.83f*sat(env->key.y*.167f);
+    V3 sky=add((V3){.013f,.016f,.021f},scale(mul(color,(V3){.52f,.67f,.88f}),.75f+.25f*n.y));
+    return add(result,scale(sky,daylight));
+  }
+  if(flags&128){
+    float through=sat(-dot(n,env->sun));
+    return add(result,mul(color,scale(add(white,scale(env->key,through)),.15f)));
+  }
+  V3 r=sub(scale(n,2*facing),v);
+  float edge=1-facing,blur=rough*rough;
+  if(flags&32){
+    float sky=shopSky(p,r,blur*.71f);
+    float grazing=square(square(edge))*edge;
+    V3 tint=add((V3){.18f,.20f,.26f},scale(env->key,.142f));
+    float glow=reflections(p,r,blur*.95f);
+    result=add(result,scale(env->lampTint,glow*(.31f+1.49f*grazing)));
+    return add(result,scale(tint,sky*(.076f+1.08f*grazing)));
+  }
+  if(flags&8){
+    float f=square(square(edge));
+    *alpha+=.45f*f;
+    result=lerp(result,(V3){.73f,.79f,.78f},f*.39f);
+    if(r.y>-.035f||p.y>1.56f){
+      float evening=1-smooth(0,3.7f,env->key.x);
+      float strength=minf(1,smooth(-.035f,.014f,r.y)+smooth(1.56f,1.84f,p.y));
+      float glow=reflections(p,r,.014f);
+      result=add(result,scale(env->lampTint,glow*strength*(1.18f+4.39f*evening)));
+    }
+    return result;
+  }
+  if(flags&3840){
+    float local=p.z<2?p.x+1.57f:.14f-p.x;
+    float rx=p.z<2?r.x:-r.x;
+    float x=rx+local*.38f,b=blur*.42f;
+    float a=ribbon(x+.76f,.057f+b)*1.1f+ribbon(x+.49f,.012f+b)*2.3f+
+      ribbon(x+.18f,.028f+b)*1.6f+ribbon(x-.43f,.079f+b)*1.3f+
+      ribbon(x-.63f,.017f+b)*2.8f+ribbon(x-.84f,.011f+b)*1.2f;
+    float strips=a*(.12f+.88f*smooth(-.69f,-.11f,r.y))*(.22f+.78f*__builtin_fabsf(r.z))/(1+45*b);
+    if(flags&256){
+      float frame=ribbon(rx+local*.44f+.05f,.11f+blur);
+      result=scale(mul(result,(V3){.49f,.35f,.265f}),1-.66f*frame);
+      float k=(.021f+strips*(.29f+.7f*strips))*(1-.42f*__builtin_fabsf(r.y));
+      result=add(result,scale(mul(color,(V3){1,.68f,.42f}),k));
+    }
+    if(flags&512)result=add(result,scale((V3){1,.82f,.59f},strips*(.012f+.095f*edge)));
+    if(flags&1024){
+      float glint=maxf(0,strips-.14f);
+      *alpha=minf(.96f,*alpha+.77f*edge*edge*edge+maxf(result.x,maxf(result.y,result.z))*.073f+.143f*glint);
+      result=add(result,scale((V3){1,.83f,.65f},glint*.58f));
+    }
+  }
+  return result;
+}
+static V3 emission(V3 base,V3 emission,float facing,float height,u32 flags){
+  if(flags&4)return mul(base,emission);
+  if(!(flags&16))return emission;
+  float core=square(facing);
+  float collar=1-.48f*smooth(.47f,.99f,height);
+  float opal=collar*(.3f+.4f*facing+.77f*core-.147f*height);
+  V3 tint=lerp((V3){1,.73f,.54f},(V3){1,.998f,1.08f},core);
+  return scale(mul(tint,emission),opal);
+}
