@@ -93,13 +93,21 @@ export function readingLight(g:T.Group,m:Palette,table=true){
     lathe(shell,m.lamp,profile,24)
     cyl(shell,m.brass,0,-.66,0,.37,.122,.31,20)
   }else{
-    const profile=hat?[[.96,-.36],[.96,-.24],[.24,.62],[0,.62]]:
-      [[1,-.48],[1,-.42],[.66,.562],[.57,.62],[0,.62]]
+    const lantern=f==='lantern'
+    const profile=f==='cone'?[[.962,-.36],[.962,-.24],[.24,.62],[0,.62]]
+      :f==='bell'?[[.962,-.36],[.962,-.26],[.91,-.19],[.718,-.067],[.57,.153],
+        [.46,.423],[.391,.565],[.313,.62],[0,.62]]
+      :lantern?[[.61,-.697],[.813,-.59],[.962,-.407],[1,-.177],[1,.174],
+        [.962,.388],[.85,.52],[.637,.62],[0,.62]]
+      :[[.962,-.48],[.962,-.42],[.91,.562],[.893,.62],[0,.62]]
     lathe(shell,hat?m.iron:m.lamp,profile,22)
-    cyl(shell,m.lamp,0,hat?-.326:-.445,0,.93,.072,.94,20)
+    if(lantern)cyl(shell,m.brass,0,-.687,0,.596,.084,.662,20)
+    else cyl(shell,m.lamp,0,hat?-.326:-.445,0,.93,.072,.94,20)
     cyl(shell,m.brass,0,.642,0,.23,.079,.172,16)
-    const ring=shape(shell,new T.TorusGeometry(hat?.96:1,.038,4,24),m.brass,0,hat?-.323:-.45,0)
-    ring.rotation.x=Math.PI/2
+    for(const y of lantern?[-.407,.388]:[hat?-.323:-.45]){
+      const ring=shape(shell,new T.TorusGeometry(.962,.038,4,24),m.brass,0,y,0)
+      ring.rotation.x=Math.PI/2
+    }
   }
   shade(g,0,0,0,.16,.16,.695,.433)
   if(table)pool(g,m,.335,.128)

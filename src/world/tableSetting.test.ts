@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
 import {createGame,validateGame} from '../sim'
-import {choices,oak,designForPiece} from '../sim/design'
+import {choices,oak,designForPiece,readingDiameter} from '../sim/design'
 import {currentPlan,renovate} from '../sim/renovation'
 import {readDrawing,writeDrawing} from '../design/patternBook'
 import {slotLabel} from '../sim/tables'
@@ -13,7 +13,7 @@ import {surfaces} from './interior'
 import {local,seating} from './seating'
 import {tablePlace} from './tableware'
 import {platePlace,waterPlace} from './placeSetting'
-import {dressTable,tableCards} from './tableSetting'
+import {dressTable,readingLight,tableCards} from './tableSetting'
 import {dispose} from './build'
 
 function preview(run:()=>void){
@@ -71,6 +71,25 @@ test('card engraving, tint and small lights follow the house design',()=>preview
   }
   assert.equal(pool(bright),4*pool(dim))
   dispose(root)
+}))
+
+test('each shade has a distinct profile at the width shown in the studio',()=>preview(()=>{
+  for(const table of [true,false])for(const diameter of [180,310,460]){
+    const profiles=new Set<string>()
+    for(const shade of choices.shade){
+      const root=new T.Group()
+      const m=surfaces('oak',{...oak,shade,diameter})
+      readingLight(root,m,table)
+      const head=root.children[0]
+      const profile=head.children[0] as T.Mesh<T.LatheGeometry>
+      profiles.add(JSON.stringify(profile.geometry.parameters.points))
+      const bounds=new T.Box3().setFromObject(head,true)
+      const width=Math.max(bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z)
+      assert.ok(Math.abs(width*1000-readingDiameter(diameter,table))<.05,shade)
+      dispose(root)
+    }
+    assert.equal(profiles.size,choices.shade.length)
+  }
 }))
 
 test('every arrangement clears cups, water, plate, laptop and book at all usable seat positions',()=>preview(()=>{

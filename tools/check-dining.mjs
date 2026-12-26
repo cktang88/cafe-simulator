@@ -1,4 +1,5 @@
 // FAST=1 node tools/check-dining.mjs oak mill walnut
+// VIEWS=setting ARRANGEMENT=lamp FAST=1 node tools/check-dining.mjs oak oak:cone oak:bell
 // Isolate the banquette, a bistro and their centerpieces at player height.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
@@ -44,9 +45,11 @@ try{
     const simple=fast?(await import('/src/world/fast.ts')).fast(l.scene):null
     const g=createGame()
     g.decor.layout=[null,null,null,'bench',null,null,'bistro','bench',null,null,null,'bench']
-    window.dining=async(theme,arrangement,views)=>{
+    window.dining=async(scheme,arrangement,views)=>{
+      const [theme,shade]=scheme.split(':')
       g.decor.design={...collections[theme].design}
       if(arrangement)g.decor.design.arrangement=arrangement
+      if(shade)g.decor.design.shade=shade
       const m=surfaces(theme,g.decor.design)
       const frame=group(l.staticRoot)
       plane(frame,m.floor,3,0,-4.7,11,10,-Math.PI/2)
@@ -96,7 +99,7 @@ try{
     const {shots,counts}=await page.evaluate(args=>window.dining(...args),[theme,ARRANGEMENT,VIEWS?.split(',')])
     assert.deepEqual(errors,[])
     for(const [key,value] of Object.entries(shots)){
-      const name=OUT+'/'+theme+'-'+key+'.jpg'
+      const name=OUT+'/'+theme.replace(':','-')+'-'+key+'.jpg'
       await writeFile(name,Buffer.from(value.split(',')[1],'base64'))
     }
     console.log(theme,stats?'software':'hardware',counts)
