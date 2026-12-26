@@ -1,3 +1,4 @@
+import {ready} from '../src/world/readiness'
 import {designView,angles,type Angle} from '../src/world/designViews'
 import {currentPlan} from '../src/sim/renovation'
 import {collections} from '../src/sim/design'
@@ -27,8 +28,19 @@ async function inspect(){
    if(service){r.sync(g.orders[0]);await new Promise(r=>setTimeout(r,1100));r.animate(.3,false)}
  }
  await loaded
+ await ready()
  await new Promise(r=>setTimeout(r,300))
  console.log('Built in',performance.now()-start)
+ if(location.hash==='#levels'){
+   ;(window as any).compareLevels=()=>{
+     const c=new T.PerspectiveCamera()
+     c.zoom=100
+     const list=lens.detail.splice(0)
+     for(const update of list)update(c)
+     lens.render()
+     return list.length
+   }
+ }
  lens.render()
  console.log('Rendered in',performance.now()-start)
  ;(window as any).rendered=true
