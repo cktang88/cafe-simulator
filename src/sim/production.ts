@@ -1,0 +1,76 @@
+import { BATCH_SIZE, ingredients } from './catalog'
+import { canSpend, cents } from './common'
+import { buyStock, freeQty } from './inventory'
+import { addProduct, bake, bakingWindow, editProduct, orderMerch } from './products'
+import type { Game, Product, ProductDesign, Result } from './types'
+
+export type PackLine = { id:string; name:string; packs:number; cost:number }
+export interface ProductionQuote {
+  units:number
+  limit:number
+  readyAt:number | null
+  packs:PackLine[]
+  charge:number
+  blocked:Result
+}
+
+/** Cash is only due for missing supplier packs or wholesale merchandise.
+ * A bakery quote leaves ingredients reserved by existing tickets untouched. */
+export function productionQuote(g: Game, product: Product, quantity = 1): ProductionQuote {
+  const quote:ProductionQuote = {units:quantity,limit:100,readyAt:null,packs:[],charge:0,blocked:null}
+  if (product.category === 'merch') {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) quote.blocked = 'Order 1 to 100 pieces.'
+    else quote.charge = cents(product.cost * quantity)
+  } else if (product.category === 'bakery') {
+    const timing = bakingWindow(g,product,quantity)
+    quote.units = BATCH_SIZE * quantity
+    quote.readyAt = g.phase === 'open' ? timing.readyAt : null
+    quote.limit = timing.limit
+    quote.blocked = timing.error
+    if (!quote.blocked) {
+      for (const { id,name,pack,cost } of ingredients) {
+        const amount = product.ingredients[id]
+        if (!amount) continue
+        const missing = amount * quote.units - freeQty(g,id)
+        const packs = Math.ceil((missing - 1e-7) / pack)
+        if (packs > 0) quote.packs.push({id,name,packs,cost:cents(cost*packs)})
+      }
+      quote.charge = cents(quote.packs.reduce((sum,p) => sum+p.cost,0))
+    }
+  } else quote.blocked = 'Choose a baked good or merchandise item.'
+  quote.blocked ??= canSpend(g,quote.charge)
+  return quote
+}
+
+export function prepareStock(g: Game, productId: string, quantity: number, quotedCharge:number): Result {
+  const product = g.products.find(p=>p.id===productId)
+  if (!product) return 'Choose a product.'
+  const quote = productionQuote(g,product,quantity)
+  if (quote.blocked) return quote.blocked
+  if (quote.charge !== quotedCharge) return 'The supply quote changed. Check the new total.'
+  if (product.category === 'merch') return orderMerch(g,productId,quantity)
+  // Check the entire purchase before the first lot is added. The catalog,
+  // stock and oven are stable for the duration of this synchronous action.
+  if (quote.packs.some(line=>line.packs>100)) return 'Choose a smaller batch.'
+  for (const line of quote.packs) {
+    const error = buyStock(g,line.id,line.packs)
+    if (error) return error
+  }
+  return bake(g,productId,quantity)
+}
+
+/** Validate a new listing and its first order before committing its ID. */
+export function addAndPrepare(g: Game, design:ProductDesign, special:boolean, quotedCharge:number): Result {
+  const pending = {...g,products:g.products.slice()}
+  const invalid = addProduct(pending,design)
+  if (invalid) return invalid
+  const id = pending.products.at(-1)!.id
+  if (special) {
+    const error = editProduct(pending,id,{special:true})
+    if (error) return error
+  }
+  const error = prepareStock(pending,id,1,quotedCharge)
+  if (error) return error
+  Object.assign(g,pending)
+  return null
+}

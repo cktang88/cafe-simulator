@@ -121,16 +121,27 @@ export function available(g: Game, product: Product): number {
     ? qty - (o.items.find(i => i.productId === product.id)?.qty ?? 0) : qty, product.stock)
 }
 
+// A shared schedule check keeps tray availability and the quoted completion
+// time identical between the order sheet and the oven itself.
+export function bakingWindow(g: Game, product: Product, batches: number) {
+  const capacity = ovenCapacity(g)
+  const used = g.batches.reduce((total,b) => total + b.qty / BATCH_SIZE, 0)
+  const limit = Math.max(0, Math.min(4, capacity - used))
+  const readyAt = g.time + cents(bases.find(b => b.id === product.base)!.minutes * timeFactor(g,'oven'))
+  let error: Result = null
+  if (!Number.isInteger(batches) || batches < 1 || batches > 4) error = 'Bake 1 to 4 batches at a time.'
+  else if (g.phase !== 'planning' && g.phase !== 'open') error = 'Wait until tomorrow to bake.'
+  else if (batches > limit) error = `The oven holds ${capacity} batches. Wait for a tray to finish.`
+  else if (g.phase === 'open' && readyAt >= g.closeHour*60) error = 'The oven would finish after closing.'
+  return {limit, readyAt, error}
+}
+
 export function bake(g: Game, productId: string, batches = 1): Result {
   const product = g.products.find(p => p.id === productId && p.category === 'bakery')
   if (!product) return 'Choose a pastry.'
-  if (!Number.isInteger(batches) || batches < 1 || batches > 4) return 'Bake 1 to 4 batches at a time.'
-  if (g.phase !== 'planning' && g.phase !== 'open') return 'Wait until tomorrow to bake.'
+  const {readyAt, error: timing} = bakingWindow(g, product, batches)
+  if (timing) return timing
   const qty = batches * BATCH_SIZE
-  if (g.batches.reduce((total,b) => total + b.qty, qty) > ovenCapacity(g) * BATCH_SIZE)
-    return `The oven holds ${ovenCapacity(g)} batches. Wait for a tray to finish.`
-  const readyAt = g.time + cents(bases.find(b => b.id === product.base)!.minutes * timeFactor(g,'oven'))
-  if (g.phase === 'open' && readyAt >= g.closeHour*60) return 'The oven would finish after closing.'
   const ingredients = merge({}, product.ingredients, qty)
   const error = shortage(g, ingredients)
   if (error) return error
