@@ -68,7 +68,8 @@ try {
       for(let i=0;i<30;i++)person.update(1/30,false,false)
       const face=person.root.getObjectByName('actor_head')
       const amount=k=>face.morphTargetInfluences[face.morphTargetDictionary[k]]
-      const result=amount('smile')+amount('bigSmile')
+      const grin=amount('bigSmile')
+      const result={smile:amount('smile')+grin,jaw:grin+amount('aa')+amount('ee')+amount('oh')}
       person.dispose()
       return result
     }
@@ -81,8 +82,9 @@ try {
   })
   const {chatty,reserved,waiting,personal,declined,speedy,particular,hurried}=greetings
   const reason=JSON.stringify(greetings)
-  assert(waiting<chatty-.21 && reserved<chatty-.21 && personal>chatty+.23,reason)
-  assert(declined<reserved && speedy>reserved+.21 && particular>hurried+.11,reason)
+  assert(waiting.smile<chatty.smile-.21 && reserved.smile<chatty.smile-.21 && personal.smile>chatty.smile+.23,reason)
+  assert(waiting.jaw<.001 && reserved.jaw<.001 && personal.jaw>.4,reason)
+  assert(declined.smile<reserved.smile && speedy.smile>reserved.smile+.21 && particular.smile>hurried.smile+.11,reason)
   console.log('Verified restrained greetings in line and reactions by personality')
   const cup=await page.evaluate(async()=>{
     const {makePerson}=await import('/src/world/people.ts')

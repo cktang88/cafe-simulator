@@ -110,18 +110,23 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       * (1 - seated * (.57 + .18 * Math.cos(1.64 * time))) * (1-.91*concern)
     const corners=T.MathUtils.lerp(.14+.41*sociable,.46,gratitude)
     shape[morph.smile] = .035 + corners * welcome*(1-.66*reluctant)*(1-.88*concern) + .19*pleased + .031 * Math.sin(time * .76)
-    shape[morph.bigSmile] = warmth
-    shape[morph.cheeks] = warmth * .59
+    // The large smile parts the lips by nearly 7 mm on these rigs. A
+    // restrained smile lives in the corners and cheeks, leaving the jaw
+    // closed until a syllable or a broad grin actually needs it open.
+    const grin=warmth*smooth(warmth,.18,.52)
+    shape[morph.bigSmile] = grin
+    shape[morph.cheeks] = warmth * .63
     shape[morph.cheek] = .09 + .052 * Math.cos(time * .8)
-    shape[morph.squint] = (.16 + warmth * .14 + .12 * (1 - welcome) + .083*concern) * (1 - blink)
-    shape[morph.brow] = .032 + .18*reluctant + .26*concern + (1 - welcome) * .18 + speech * (.092 + .073 * Math.sin(time * 4))
+    shape[morph.squint] = (.184 + warmth * .19 + .12 * (1 - welcome) + .18*concern) * (1 - blink)
+    shape[morph.brow] = .032 + .18*reluctant + .401*concern + (1 - welcome) * .18
+      + speech * (.098 + .081 * Math.sin(time * 4)) + .073*contact*(1-concern)
 
     // Vary syllable length and leave short gaps with closed lips between
     // phrases. These gestures accompany orders without a voice recording.
     const syllable = time * (14.6 + 1.92 * seed) + .88 * Math.sin(time * 4.2)
     const voice = speech * (.74 + .26 * Math.cos(6.9 * time)) * smooth(Math.sin(time * 5.07), -.98, -.56)
     shape[morph.aa] = voice * .345 * Math.max(0, Math.sin(syllable))
-    shape[morph.ee] = voice * .286 * Math.max(0, -Math.sin(syllable)) + warmth * .115
+    shape[morph.ee] = voice * .286 * Math.max(0, -Math.sin(syllable)) + grin * .085
     shape[morph.oh] = voice * .195 * Math.max(0, Math.cos(time * 8))
 
     if(sip){
@@ -188,7 +193,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       const nod = speech * .032 * Math.sin(time * 4.66)+assent
       target.set(.8 * elevation + .014 * Math.sin(time * 1.6) + nod,
         .065 * Math.sin(.79 * time) + .72 * aside,
-        .067 * pleased + .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time), 'YXZ')
+        .067 * pleased + .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time)
+          + contact*(.032+.021*sociable+.057*concern)*Math.cos(.61*time+4.3*seed), 'YXZ')
       look.setFromEuler(target).multiply(restHead).premultiply(neckInverse)
       head.quaternion.slerp(look, (.793 + .067 * speech + .127*(company+call+sip)) * focus)
       headInverse.copy(head.quaternion).invert().multiply(neckInverse)
@@ -212,6 +218,13 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       joint.multiply(head.quaternion)
       headInverse.copy(joint).invert()
       shape[morph.blink]+=.174*down*task*(1-shape[morph.blink])
+    }
+    // Alternate fixation between the two eyes with brief, irregular
+    // saccades. Move the target for both eyes together to preserve vergence.
+    if(visiting){
+      const sweep=Math.sin(2.34*time+seed*3.5)+.37*Math.sin(4.72*time)
+      owner.x+=.014*Math.tanh(8*sweep)
+      owner.y-=.009*smooth(Math.sin(1.52*time+.52*Math.sin(3.12*time)),.72,.95)
     }
     lashes?.()
     for (let i = 0; i < 2; i++) {
