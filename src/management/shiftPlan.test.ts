@@ -1,0 +1,60 @@
+import {test} from 'node:test'
+import {strict as assert} from 'node:assert'
+import {campaigns,createGame,forecast,hire,launchCampaign,openDay,RENT,schedule,setHours,TRAIN_COST,train} from '../sim'
+import {tradingTarget} from '../sim/business'
+import {budgetLeft,campaignEstimate,extraItems,hoursForecast} from './shiftPlan'
+
+const office=campaigns.find(c=>c.id==='office')!
+test('office demand follows time of day and existing ads without touching the save',()=>{
+  const g=createGame()
+  assert.equal(launchCampaign(g,'social'),null)
+  for(const [early,late] of [[7,10],[14,21],[5,23]]){
+    assert.equal(setHours(g,early,late),null)
+    const before=structuredClone(g),withOffice=structuredClone(g)
+    assert.equal(launchCampaign(withOffice,'office'),null)
+    const estimate=campaignEstimate(g,office)
+    const change=hoursForecast(withOffice).total-hoursForecast(g).total
+    assert.ok(Math.abs(estimate.extra-change)<1e-8)
+    assert.equal(estimate.active,false)
+    assert.equal(estimate.remaining,budgetLeft(withOffice))
+    assert.deepEqual(g,before)
+    assert.deepEqual(campaignEstimate(withOffice,office),{...estimate,active:true})
+  }
+})
+
+test('midday launch excludes elapsed time and callers already on the way',()=>{
+  const g=createGame()
+  assert.equal(openDay(g),null)
+  g.time=12*60+12
+  g.nextArrival=12*60+36
+  const changed=structuredClone(g)
+  launchCampaign(changed,'office')
+  const extra=(hour:number)=>forecast(changed,hour)-forecast(g,hour)
+  const difference=extra(12)*.4+extra(13)+extra(14)
+  assert.ok(Math.abs(campaignEstimate(g,office).extra-difference)<1e-7)
+  g.nextArrival=g.closeHour*60+1
+  assert.equal(campaignEstimate(g,office).extra,0)
+  g.phase='closing'
+  assert.equal(campaignEstimate(g,office).extra,0)
+})
+
+test('coverage, wages and training match the staffed hours within a shortened day',()=>{
+  const g=createGame()
+  hire(g,'jo')
+  train(g,'jo')
+  schedule(g,'jo',10,14,'barista')
+  setHours(g,11,19)
+  const {values,peak,busiest}=hoursForecast(g)
+  assert.equal(peak.hour,8)
+  assert.equal(busiest.hour,12)
+  assert.deepEqual(values.filter(v=>v.staff.length).map(v=>v.hour),[11,12,13])
+  assert.equal(budgetLeft(g),g.budget-RENT-TRAIN_COST-3*g.staff[0].wage)
+  const avg=tradingTarget(g).average
+  assert.equal(extraItems(g,office.cost),Math.ceil(office.cost/avg))
+  g.phase='report'
+  assert.equal(budgetLeft(g),g.budget-TRAIN_COST)
+  g.budget=0
+  assert.equal(budgetLeft(g),null)
+  g.products.forEach(p=>p.enabled=false)
+  assert.equal(campaignEstimate(g,office).items,Infinity)
+})

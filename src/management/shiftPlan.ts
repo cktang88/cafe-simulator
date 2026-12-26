@@ -1,0 +1,55 @@
+import {fixedCosts,forecast,MAX_HOUR,MIN_HOUR,spending,type Campaign,type Game} from '../sim'
+import {tradingTarget} from '../sim/business'
+import {cents} from '../sim/common'
+
+export function hoursForecast(game: Game) {
+  const values = Array.from({length: MAX_HOUR - MIN_HOUR}, (_, index) => {
+    const hour = MIN_HOUR + index
+    return {
+      hour, expected: forecast(game, hour),
+      open: game.openHour <= hour && game.closeHour > hour,
+      staff: game.staff.filter(e => e.hired && e.startHour <= hour && hour < e.endHour),
+    }
+  })
+  const open = values.filter(v => v.open)
+  const peak = (rows: typeof open) => rows.reduce((a,b) => a.expected >= b.expected ? a : b)
+  return {
+    values,
+    total: open.reduce((sum,v) => sum + v.expected, 0),
+    peak: peak(values), busiest: peak(open),
+  }
+}
+
+// Finance includes the closing bills in the amount committed today.
+// No second charge for an already running campaign, even on its first day.
+export function budgetLeft(g: Game, cost = 0) {
+  const pending = g.phase === 'report' ? 0 : fixedCosts(g).total
+  return g.budget ? cents(g.budget - spending(g.today) - pending - cost) : null
+}
+
+export function extraItems(g: Game, cost: number) {
+  const {average} = tradingTarget(g)
+  return average > 1e-9 ? Math.ceil(cost / average - 1e-9) : Infinity
+}
+
+// Compare two forecasts with the same menu, weather, existing promotions
+// and trading hours. A launch can't bring forward the next scheduled guest.
+// For the first partial hour, scale by the fraction of an hour remaining.
+// Half-hour waves and the size of a party can vary in actual service.
+export function campaignEstimate(game: Game, offer: Campaign) {
+  const active = game.campaigns.find(c => c.id === offer.id)
+  const untilDay = active?.untilDay ?? game.day + offer.days - 1
+  const baseline = active ? {...game, campaigns:game.campaigns.filter(c => c.id !== offer.id)} : game
+  const promoted = active ? game : {...game, campaigns:[...game.campaigns, {id:offer.id, untilDay}]}
+  const start = game.phase === 'planning' ? game.openHour : game.phase === 'open' ?
+    Math.max(game.nextArrival,game.time)/60 : game.closeHour
+  let extra=0
+  for(let h=Math.max(Math.floor(start),game.openHour);h<game.closeHour;h++){
+    extra += (forecast(promoted,h)-forecast(baseline,h))*Math.min(1,h+1-start)
+  }
+  return {
+    active:!!active, untilDay, extra:Math.max(0,extra),
+    items:extraItems(game,offer.cost),
+    remaining:budgetLeft(game,active ? 0 : offer.cost),
+  }
+}
