@@ -1,28 +1,116 @@
-import { useState } from 'react'
-import {ArrowRight, Check, Dices, Pencil, Palette} from 'lucide-react'
+import {useRef,useState} from 'react'
+import {ArrowRight,Check,Dices,Palette,Pencil,PenTool,Undo2} from 'lucide-react'
 import type {Brand} from './sim'
+import {readable} from './design/contrast'
 import {Mark} from './Art'
-import {emblems} from './sim/print'
 import {CupPreview} from './World'
+import {Motifs,PrintOptions} from './identity/PrintOptions'
+import './identity/print.css'
+
 export const colors=['#285441','#9c4529','#553527','#254568','#7d3747','#6c567e','#242120']
-const names=['Clover Club','Little Finch','Honey & Oak','Sunday Roast','The Daily Grind','Casa Luna','Cedar & Steam','Morning Tide','Meadow','Good Neighbour','Wild Fig','Fika']
+const pigments=['Spruce','Cinnamon','Walnut','Indigo','Mulberry','Heather','Soft black']
+const names=[
+  'Little Finch','Honey & Oak','Sunday Roast','Clover Club','Tall Pines','The Blue Hour',
+  'Cedar & Steam','Morning Tide','Meadow','Good Neighbour','Wild Fig','Fika','Buttercup',
+  'The Reading Room','Early Light','Flour & Field','Highwater','Late August','Milk Glass',
+  'Under the Elm','Plum Street','Linden','Soft Rain','Old Mill Coffee','First Bloom',
+]
+function suggestions(previous:string){
+  const batch=names.filter(name=>name!==previous)
+  for(let i=batch.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    ;[batch[i],batch[j]]=[batch[j],batch[i]]
+  }
+  return batch
+}
+
 export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Brand)=>void,edit?:boolean}){
- const [b,set]=useState({...initial})
- const custom=!colors.includes(b.color)
- return <div className="identity">
- <CupPreview brand={b}/>
- <div className="scrim"/>
- <form className="brand-form" onSubmit={e=>{e.preventDefault();if(b.name.trim())save({...b,name:b.name.trim()})}}>
- <div className="opening-kicker"><i/>{edit?'DESIGN STUDIO':'OPENING DAY'}<i/></div>
- <h1>{edit?'Refresh':'Create'} your <em>café</em></h1>
- <label className="formlabel" htmlFor="shop">Café name</label>
- <div className="namefield"><input autoComplete="off" id="shop" maxLength={22} value={b.name} onFocus={e=>e.currentTarget.select()} placeholder="Your café name" onChange={e=>set({...b,name:e.target.value})}/>
- <button type="button" title="Generate another name" aria-label="Generate another name" onClick={()=>{const pool=names.filter(n=>n!==b.name);set({...b,name:pool[Math.floor(Math.random()*pool.length)]})}}><Dices size={21}/></button></div>
- <div className="formlabel">House emblem</div>
- <div className="options stamps">{emblems.map(id=><button title={id} aria-label={id+' logo'} key={id} type="button" aria-pressed={b.logo===id} onClick={()=>set({...b,logo:id})}><Mark brand={{...b,logo:id}}/></button>)}</div>
- <div className="formlabel">Ink color</div>
- <div className="options swatches">{colors.map(color=><button key={color} type="button" title={color} aria-label={'Brand color '+color} style={{background:color}} aria-pressed={b.color===color} onClick={()=>set({...b,color})}>{b.color===color&&<Check size={17} strokeWidth={3}/>}</button>)}<label className={custom?'picked':''} title="Custom color" style={{background:custom?b.color:undefined}}>{custom?<Pencil size={16}/>:<Palette size={20}/>}<input type="color" aria-label="Custom color" value={b.color} onChange={e=>set({...b,color:e.target.value})}/></label></div>
- <button className="hero-button engraved" disabled={!b.name.trim()}>{edit?'Save branding':'Set up menu'} <ArrowRight size={21}/></button>
- </form>
- </div>
+  const [b,set]=useState(initial)
+  const [draft,preview]=useState<Brand|null>(null)
+  const [history,remember]=useState<Brand[]>([])
+  const group=useRef('')
+  const deck=useRef<string[]>([])
+  const screen=useRef<HTMLDivElement>(null)
+  const customize=useRef<HTMLButtonElement>(null)
+  const custom=!colors.includes(b.color)
+  const own=b.logo==='drawing'||b.logo==='monogram'
+
+  function change(next:Brand,action=''){
+    if(JSON.stringify(b)===JSON.stringify(next))return
+    if(!action||group.current!==action)remember([...history.slice(-29),b])
+    group.current=action
+    set(next)
+  }
+  function undo(){
+    if(!history.length)return
+    group.current=''
+    set(history.at(-1)!)
+    remember(history.slice(0,-1))
+  }
+  function suggest(){
+    if(!deck.current.length)deck.current=suggestions(b.name)
+    if(deck.current.at(-1)===b.name)deck.current.pop()
+    if(!deck.current.length)deck.current=suggestions(b.name)
+    change({...b,name:deck.current.pop()!})
+  }
+  function close(apply:boolean){
+    if(apply&&draft)change(draft)
+    preview(null)
+    requestAnimationFrame(()=>customize.current?.focus({preventScroll:true}))
+  }
+
+  return <div ref={screen} className="identity" onKeyDown={e=>{
+    if(!draft&&!(e.target instanceof HTMLInputElement)&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
+      e.preventDefault();undo()
+    }
+  }}>
+    <CupPreview brand={draft??b}/>
+    <div className="scrim"/>
+    {draft?<PrintOptions brand={draft} set={preview} close={close}/>:
+    <form className="brand-form" onSubmit={e=>{
+      e.preventDefault()
+      if(b.name.trim())save({...b,name:b.name.trim()})
+    }}>
+      <div className="opening-kicker"><i/>{edit?'DESIGN STUDIO':'OPENING DAY'}<i/>
+        {history.length>0&&<button className="print-link undo-brand" type="button" onClick={undo}>
+          <Undo2 size={16}/>Undo
+        </button>}
+      </div>
+      <h1>{edit?'Refresh':'Create'} your <em>café</em></h1>
+      <label className="formlabel" htmlFor="shop">Café name</label>
+      <div className="namefield">
+        <input autoComplete="off" id="shop" maxLength={22} value={b.name} dir="auto"
+          onFocus={e=>{e.currentTarget.select();group.current=''}} placeholder="Your café name"
+          onChange={e=>change({...b,name:e.target.value},'name')}/>
+        <button type="button" title="Generate another name" aria-label="Generate another name"
+          onClick={suggest}><Dices size={21}/></button>
+      </div>
+      <div className="formlabel emblem-label">House emblem
+        <button ref={customize} className="print-link" type="button" aria-label="Customize logo"
+          onClick={()=>{preview(b);screen.current?.scrollTo(0,0)}}>
+          {own?<Mark brand={b} size={23}/>:<PenTool size={16}/>}
+          {own?'Edit '+(b.logo==='monogram'?'initials':'drawing'):'Customize logo'}
+        </button>
+      </div>
+      <Motifs brand={b} pick={logo=>change({...b,logo})}/>
+      <div className="formlabel">Ink color</div>
+      <div className="options swatches" role="group" aria-label="Ink color">
+        {colors.map((color,i)=><button key={color} type="button" title={pigments[i]}
+          aria-label={'Brand color '+color} aria-description={pigments[i]}
+          aria-pressed={b.color===color} onClick={()=>change({...b,color})}>
+          <span style={{background:color}}>{b.color===color&&<Check size={17} strokeWidth={3}/>}</span>
+        </button>)}
+        <label className={custom?'picked':''} title="Custom color">
+          <span style={custom?{background:b.color,color:readable(b.color,'#fff6e5')}:undefined}>
+            {custom?<Pencil size={16}/>:<Palette size={21}/>}
+          </span>
+          <input type="color" aria-label="Custom color" value={b.color} onFocus={()=>{group.current=''}}
+            onChange={e=>change({...b,color:e.target.value},'ink')}/>
+        </label>
+      </div>
+      <button className="hero-button engraved" disabled={!b.name.trim()}>
+        {edit?'Save branding':'Set up menu'} <ArrowRight size={21}/>
+      </button>
+    </form>}
+  </div>
 }

@@ -66,7 +66,8 @@ export function penPath(points:number[]) {
 
 export function emblem(b:Brand,y=0,size=100):Impression {
   if(b.logo==='monogram')return printLine(monogram(b),0,y,size*1.05,size*.99,serif)
-  if(b.logo==='drawing'&&b.strokes?.length){
+  if(b.logo==='drawing'){
+    if(!b.strokes?.length)return path('M0 0')
     const s=size*.9
     return path(b.strokes.map(penPath).join(''),6,-s/2,y-s/2,s/100)
   }

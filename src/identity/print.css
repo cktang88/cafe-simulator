@@ -1,0 +1,167 @@
+/* Extend the touch targets out to the midpoint between impressions. */
+.identity .brand-form .options{
+  margin:0 -8px;padding:0;gap:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr))
+}
+.identity .brand-form .stamps button{
+  display:grid;place-items:center;min-height:44px;max-height:58px;width:100%;aspect-ratio:1;
+  border-radius:50%;background:transparent;position:relative;backdrop-filter:none;border:0;color:#f8e8cf
+}
+.identity .brand-form .stamps button::before,.identity .brand-form .stamps button::after{
+  content:'';pointer-events:none;border:1px solid transparent;border-radius:50%;
+  position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);aspect-ratio:1;width:min(80%,46px)
+}
+.identity .brand-form .stamps button::after{width:min(calc(80% + 6px),52px)}
+.identity .brand-form .stamps button[aria-pressed=true]{color:#ffdb9a}
+.identity .brand-form .stamps button[aria-pressed=true]::before{background:#ce8c3412;border-color:#e7be7f}
+.identity .brand-form .stamps button[aria-pressed=true]::after{border-color:#e7be7f6e}
+.identity .brand-form .stamps button:hover::after{border-color:#e7be7fa1}
+.identity .brand-form .stamps button:hover svg{transform:scale(1.08)}
+.identity .brand-form .stamps button svg{position:absolute;width:min(64%,26px);height:auto}
+.identity .brand-form .swatches button,.identity .brand-form .swatches label{
+  display:grid;place-items:center;position:relative;min-height:44px;max-height:58px;width:100%;
+  min-width:0;box-shadow:none;background:none;border:0;backdrop-filter:none;aspect-ratio:1;color:var(--paper)
+}
+.identity .swatches span{
+  width:min(64%,38px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;position:absolute
+}
+.identity .swatches button span,.identity .swatches .picked span{
+  box-shadow:0 2px 3px #0007,inset 1px 2px 5px #fff3,inset -1px -1px 3px #0006;
+  border:1px solid #fbe9c946
+}
+.identity .brand-form .swatches button[aria-pressed=true]:not(:focus-visible),
+.identity .brand-form .swatches .picked:not(:has(:focus-visible)){outline:0}
+.identity .swatches button[aria-pressed=true] span,.identity .swatches .picked span{
+  outline:1px solid #f5d08d;outline-offset:4px
+}
+.identity .brand-form .swatches :is(button:focus-visible,label:has(:focus-visible)){
+  outline:2px solid #fff0ce;outline-offset:0
+}
+.identity .opening-kicker,.identity .emblem-label{position:relative}
+.identity .opening-kicker i:last-of-type{width:min(17%,74px);background:linear-gradient(90deg,#d3a770aa,transparent)}
+.identity .print-link,.pen button{
+  display:inline-flex;align-items:center;min-height:44px;gap:6px;font:610 14px/1 var(--sans);
+  color:#f8d39b;letter-spacing:0;text-transform:none;text-shadow:0 1px 3px #190d07
+}
+.identity .print-link:hover,.pen button:hover{color:#fff5df;text-decoration:underline;text-underline-offset:4px}
+.identity .opening-kicker .print-link,.identity .emblem-label .print-link{
+  position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:1
+}
+.identity .emblem-label .print-link{transform:translateY(-57%)}
+.identity .brand-form .emblem-label{margin-top:max(27px,3.9vh);margin-bottom:13px}
+.identity .brand-form.print-form{padding-block:clamp(80px,10vh,115px) 28px;--pad:182px}
+.identity .print-form h1{margin:3px 0 0;font-size:clamp(50px,min(4.5vw,7.5vh),75px)}
+.identity .print-form .formlabel{margin:23px 0 14px}
+.proofs,.print-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.proofs{gap:10px}
+.proofs button{
+  position:relative;display:flex;flex-direction:column;gap:9px;font-size:14px;
+  color:var(--paper);font-weight:520
+}
+.proof-paper,.pen-paper{
+  background-color:#fff4de;background-image:url('/ui/paper.webp');background-blend-mode:multiply;box-shadow:0 3px 8px #12080670
+}
+.proof-paper{
+  width:100%;display:grid;place-items:center;position:relative;padding:10px 0
+}
+.proof-paper svg{width:min(74%,95px);height:auto}
+.proofs button[aria-pressed=true] .proof-paper{outline:1px solid #edbb77;outline-offset:3px}
+.proofs button[aria-pressed=true]{color:#ffdb9a;font-weight:790}
+.proofs button[aria-pressed=true]>span+span::before{
+  content:'';display:inline-block;width:6px;height:6px;transform:rotate(45deg) translate(-3px,1.5px);
+  background:currentColor;margin-right:6px
+}
+.proofs button:hover .proof-paper{background-color:#fffdf1}
+.print-modes{margin:24px 0 17px;border-bottom:1px solid #edc99466}
+.print-modes button{
+  min-height:44px;color:#ebd5b5;font-size:15px;font-weight:570;position:relative
+}
+.print-modes button:hover{color:white}
+.print-modes button[aria-pressed=true]{color:#ffdb9a;font-weight:770}
+.print-modes button[aria-pressed=true]::after{content:'';position:absolute;inset:auto 11% -1px;height:2px;background:currentColor}
+.identity .print-form .engraved{margin-top:23px}
+.print-options{min-height:var(--pad);display:flex;flex-direction:column;justify-content:center}
+.print-options .formlabel:first-child{margin:0 0 9px}
+.print-options p{font-size:14px;color:#ebd5b5;line-height:1.35}
+.print-options .namefield+p{margin-top:10px}
+.pen{display:flex;gap:clamp(17px,3vw,36px);align-items:center;justify-content:center}
+.pen-paper{width:min(54%,var(--pad));min-width:0;flex-shrink:0;padding:8px}
+.pen-paper svg{width:100%;display:block;cursor:crosshair;touch-action:none;overflow:visible;user-select:none}
+.pen-paper svg:focus-visible{outline:2px solid #d9944a;outline-offset:4px}
+.pen-paper svg:not(:focus-visible) circle,.pen:not(:has(svg:focus-visible)) .by-key,.pen:has(svg:focus-visible) .by-hand{display:none}
+.pen-tools{width:162px;display:flex;flex-direction:column;align-items:flex-start}
+.pen-tools p{margin:0 0 6px}
+.pen-tools button{padding-inline:2px;gap:9px}
+@media(max-height:775px),(max-width:960px){
+  .identity .brand-form.print-form{--pad:155px}
+  .identity .print-form h1{font-size:44px;line-height:1}
+  .identity .print-form .formlabel{margin:16px 0 10px}
+  .identity .print-options .formlabel{margin-top:0}
+  .proof-paper{padding:8px 0}
+  .proof-paper svg{width:min(72%,84px)}
+  .print-modes{margin:10px 0 15px}
+  .identity .print-form .engraved{margin-top:18px}
+}
+@media(max-width:760px){
+  .identity .print-link,.pen button{font-size:13px}
+  .identity .brand-form .stamps button,.identity .brand-form .swatches button,.identity .brand-form .swatches label{
+    max-height:48px
+  }
+  .identity .brand-form.print-form{padding-block:7px 22px}
+  .identity .brand-form .emblem-label{margin-top:22px;margin-bottom:11px}
+  .identity .namefield input{font-size:clamp(21px,6.8vw,27px)}
+  .identity .print-form h1{display:none}
+  .identity .print-form .formlabel{margin:0 0 12px}
+  .identity .print-form>.formlabel{position:absolute;right:0;top:24px}
+  .proofs{gap:11px;margin-top:7px}
+  .proof-paper svg{width:min(70%,77px)}
+  .proofs button{font-size:13px;gap:7px}
+  .print-modes button{font-size:14px}
+  .print-options p{font-size:13px}
+}
+@media(max-height:740px) and (max-width:760px){
+  .identity .brand-form .emblem-label{margin-top:23px;margin-bottom:11px}
+  .identity .brand-form.print-form{--pad:135px}
+  .proof-paper svg{width:min(65%,60px)}
+  .proof-paper{padding:5px 0}
+  .proofs button{gap:6px}
+  .print-modes{margin:4px 0 11px}
+  .identity .print-form .engraved{margin-top:14px}
+}
+@media(max-width:760px) and (orientation:landscape){
+  .identity .brand-form.print-form{padding-top:52px}
+  .identity .print-form>.formlabel{top:70px}
+}
+@media(max-height:657px) and (orientation:portrait){
+  .world .identity .hero-world,.world .identity .scrim{height:max(36dvh,190px)}
+  .world .identity .brand-form{margin-top:max(31dvh,165px);padding-block:14px 9px}
+  .identity .brand-form.print-form{--pad:124px;padding-block:2px 9px}
+  .identity .print-form>.formlabel{top:20px}
+  .identity .brand-form .engraved{min-height:47px;margin-top:13px}
+  .identity .brand-form h1{margin-bottom:9px}
+  .identity .print-form .proofs{margin-top:0}
+  .pen-tools p{margin:0}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .world .identity .brand-form{position:relative;width:44%;padding:58px 0 5px;margin:0 auto 0 6vw}
+  .identity .opening-kicker{display:block;position:relative;font-size:0;line-height:0}
+  .identity .opening-kicker i{display:none}
+  .identity .opening-kicker .print-link{top:13px}
+  .identity .brand-form h1{font-size:min(4.4vw,35px);margin:0 0 11px}
+  .identity .brand-form .formlabel{font-size:10px;margin:7px 0 4px}
+  .identity .brand-form .emblem-label{margin:17px 0 11px}
+  .identity .brand-form .options>*{height:44px;aspect-ratio:auto}
+  .identity .namefield{height:40px}
+  .identity .brand-form .namefield input{font-size:24px}
+  .identity .brand-form .engraved{margin-top:8px;min-height:44px;padding:9px 0}
+  .world .identity .brand-form.print-form{padding-top:44px;--pad:111px}
+  .identity .print-form h1{display:none}
+  .identity .print-form>.formlabel{position:absolute;right:0;top:54px}
+  .proofs{margin-top:0}
+  .proofs button{gap:5px}
+  .proof-paper{padding:3px 0}
+  .proof-paper svg{width:min(64%,50px)}
+  .print-modes{margin:0 0 8px}
+  .print-modes button{min-height:36px}
+  .pen-tools p{margin:0;font-size:12px}
+  .pen-tools button{min-height:39px}
+}

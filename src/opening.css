@@ -44,7 +44,7 @@
 @keyframes enter-left{from{opacity:0;transform:translateX(-16px)}}
 .opening-kicker{display:flex;align-items:center;font-size:11px;letter-spacing:.3em;font-weight:680;color:var(--foil);gap:14px;line-height:14px}
 .opening-kicker i{width:29px;position:relative;height:1px;background:#d3a770a6}
-.opening-kicker i:last-child{width:74px;background:linear-gradient(90deg,#d3a770aa,transparent)}
+.opening-kicker i:last-of-type{width:74px;background:linear-gradient(90deg,#d3a770aa,transparent)}
 .opening-kicker i::before{position:absolute;content:'';width:5px;height:5px;background:var(--foil);transform:rotate(45deg);left:1px;top:-2px}
 .brand-form h1{
  font:550 clamp(52px,min(5.1vw,8.5vh),82px)/.98 var(--display);
@@ -68,29 +68,6 @@
 .namefield button:hover{background:none;color:white}
 .namefield button:hover svg{transform:rotate(-22deg)}
 .namefield svg{transition:transform .2s ease-out;stroke-width:1.55}
-.brand-form .options{gap:8px;margin:2px -4px 0}
-.brand-form .stamps button{
- border-radius:50%;background:transparent;backdrop-filter:none;border:0;color:#f8e8cf;
- position:relative;min-width:0
-}
-.stamps button::before,.stamps button::after{
- position:absolute;content:'';inset:2px;border:1px solid transparent;border-radius:50%;pointer-events:none;
-}
-.stamps button::after{inset:-1px}
-.brand-form .stamps button[aria-pressed=true]{color:#ffdb9a;background:#ce8c3412}
-.stamps button[aria-pressed=true]::before{border-color:#e7be7f}
-.stamps button[aria-pressed=true]::after{border-color:#e7be7f6e}
-.stamps button:hover::after{border-color:#e7be7fa1}
-.stamps button:hover svg{transform:scale(1.08)}
-.brand-form .swatches{padding:7px 10px 6px;margin-inline:0;gap:clamp(17px,1.68vw,27px)}
-.brand-form .swatches button,.brand-form .swatches label{
- box-shadow:0 2px 3px #0007,inset 1px 2px 5px #fff3,inset -1px -1px 3px #0006;
- border:1px solid #fbe9c946;border-radius:50%
-}
-.brand-form .swatches button[aria-pressed=true],.brand-form .swatches .picked{outline:1px solid #f5d08d;outline-offset:4px}
-.brand-form .swatches label{
- color:var(--paper);background:none;box-shadow:none;border:none
-}
 .engraved{
  background:linear-gradient(180deg,#ffe0a9,#e4b779);
  border:1px solid #efd099;border-radius:2px;
@@ -115,7 +92,6 @@
  .identity .brand-form{margin-left:6vw;width:40vw}
  .identity .hero-world{--anchor:73%;height:73%;top:13.5%;mask-image:linear-gradient(transparent,#000 10%,#000 85%,transparent)}
  .brand-form h1{font-size:5.8vw}
- .brand-form .swatches{gap:2.1vw;padding-inline:4px}
 }
 @media(max-width:760px){
  .world>.wordmark{font-size:24px;gap:5px;top:20px;left:18px}
@@ -133,8 +109,6 @@
  .brand-form .namefield{height:40px}
  .brand-form .namefield input{font-size:27px}
  .brand-form .formlabel{font-size:10px;margin:19px 0 6px}
- .brand-form .options{gap:6px}
- .brand-form .swatches{gap:4.5vw;padding-inline:3px}
  .brand-form .engraved{padding:11px 0;min-height:52px;margin-top:23px}
  .opening-kicker{font-size:9px}
 }
@@ -147,16 +121,13 @@
  .identity .hero-world,.identity .scrim{height:100%;position:fixed;--anchor:76%}
  .identity .scrim{background:linear-gradient(90deg,#100805f7,#100805bc 45%,transparent 70%)}
  .identity .brand-form{width:43%;margin:0 0 0 6%;padding-top:65px}
- .brand-form h1{font-size:5vw}.brand-form .swatches{gap:2.2vw}
+ .brand-form h1{font-size:5vw}
 }
 
 @media(max-width:760px) and (min-height:755px) and (orientation:portrait){
  .identity .brand-form{margin-top:41.5dvh}
  .brand-form h1{margin-top:12px;margin-bottom:2.8dvh}
  .brand-form .formlabel{margin-top:2.85dvh;margin-bottom:10px}
- .brand-form .stamps{gap:3px;margin-inline:-7px}
- .brand-form .stamps button{min-height:42px}
- .brand-form .swatches{gap:3.4vw}
  .brand-form .engraved{margin-top:3.6dvh}
 }
 @media(max-width:420px) and (min-height:808px){
