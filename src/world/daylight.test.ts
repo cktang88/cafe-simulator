@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Stage} from './lens'
 import {relight} from './daylight'
+import {hangLamps} from './pendantLight'
+import {oak} from '../sim/design'
 
 test('morning rays sweep across the floor and leave interior lighting after sunset',()=>{
   const room=new Stage()
@@ -29,4 +31,21 @@ test('morning rays sweep across the floor and leave interior lighting after suns
   assert.equal(lamps.sun.intensity>0,true)
   assert.equal(room.scene.environmentIntensity<env,true)
   assert.equal(room.config.night.value>0,true)
+})
+
+
+test('a cached studio and service room retain separate fixture and task-light settings',()=>{
+  const service=new Stage(),studio=new Stage()
+  const golden=new T.DirectionalLight(),white=new T.DirectionalLight()
+  hangLamps(service,golden,{...oak,taskLight:0,bulb:2200,brightness:15,drop:1520,diameter:180})
+  hangLamps(studio,white,{...oak,taskLight:100,bulb:5000,brightness:160,drop:920,diameter:460})
+  assert.equal(service.config.taskLight.value,0)
+  assert.equal(studio.config.taskLight.value,1)
+  assert.ok(service.config.lampTint.value.b<studio.config.lampTint.value.b)
+  assert.equal(service.config.lampSettings.value.x,-.44)
+  assert.equal(studio.config.lampSettings.value.x,.16)
+  assert.equal(service.config.lampSettings.value.z,.15)
+  assert.equal(studio.config.lampSettings.value.z,1.6)
+  assert.ok(golden.intensity<white.intensity)
+  assert.ok(golden.color.equals(service.config.lampTint.value))
 })
