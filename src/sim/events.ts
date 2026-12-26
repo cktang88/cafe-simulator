@@ -1,6 +1,5 @@
 import { assignSeats } from './tables'
-import { respondToNoise } from './house'
-import { occupied, seats } from './business'
+import { activityNow, respondToNoise } from './house'
 import { adjustReputation, canSpend, cents, clamp, log, money, pick, random, spend } from './common'
 import { ingredients } from './catalog'
 import { bookPickup, pickupProduct, type Pickup } from './customers'
@@ -32,6 +31,15 @@ interface Scenario {
   options: Response[]
 }
 
+function groupBooking(g:Game,id:string,count:number){
+  if(g.house?.service==='takeaway'||g.closeHour*60-g.time<60||g.house?.tables===45)return []
+  return assignSeats(g,count,'chat',id==='band'?'window':'groupTable',false)
+}
+
+function offline(g:Game){
+  return g.guests.find(q=>activityNow(g,q)==='laptop'&&q.until>g.time+8)
+}
+
 const scenarios: Scenario[] = [
   {
     id:'grinder', title:'A tired grinder',
@@ -60,11 +68,11 @@ const scenarios: Scenario[] = [
   },
   {
     id:'wifi', title:'Wi-Fi is down',
-    description:'The router has dropped out again. Someone at a window table needs to join an interview in ten minutes.',
-    when:g => g.guests.length > 0,
+    description:'The router has dropped out. A guest working on a laptop needs to send a file.',
+    when:g=>!!offline(g),
     options:[
       {label:'Buy a hotspot pass', detail:'Get everyone online. Reputation +0.08.', cost:9, reputation:.08},
-      {label:'Point out the library', detail:'Offer directions. Reputation −0.04.', cost:0, reputation:-.04},
+      {label:'Point out the library', detail:'They’ll pack up early. Reputation −0.04.', cost:0, reputation:-.04},
     ],
   },
   {
@@ -76,9 +84,9 @@ const scenarios: Scenario[] = [
     ],
   },
   {
-    id:'band', title:'Acoustic set',
-    description:'A touring duo wants to play a short lunchtime set. They’d like two seats by the window for their gear.',
-    when:g => g.house?.service!=='takeaway' && seats(g) - occupied(g) >= 2,
+    id:'band', title:'Meet the band',
+    description:'A touring duo is meeting fans before a show. Could they have two seats by a window?',
+    when:g=>g.house?.sound!=='quiet'&&groupBooking(g,'band',2).length===2,
     options:[
       {label:'Make room', detail:'Reserve 2 seats for 1 hour. Traffic +22% today.', cost:0, seats:2, traffic:1.22},
       {label:'Support the tour', detail:'Donate to their travel fund. Reputation +0.1.', cost:12, reputation:.1},
@@ -101,12 +109,12 @@ const scenarios: Scenario[] = [
     ],
   },
   {
-    id:'shelter', title:'Shelter from the rain',
+    id:'shelter', title:'A warm place',
     description:'Someone is shivering by the window. Two neighbors are organizing a collection of warm drinks.',
     when:g => g.house?.service!=='takeaway' && (g.weather === 'Rain' || g.weather === 'Cold'),
     options:[
       {label:'Sponsor a round', detail:'Help the neighborhood. Reputation +0.15.', cost:16, reputation:.15},
-      {label:'Offer seats', detail:'Let everyone take a break. Traffic +8% today.', cost:0, traffic:1.08},
+      {label:'Share the collection', detail:'Spread the word. Traffic +8% today.', cost:0, traffic:1.08},
     ],
   },
   {
@@ -130,10 +138,10 @@ const scenarios: Scenario[] = [
   {
     id:'party', title:'Book club',
     description:'A group of readers would like to use your cafe for their next few meetings. They’ll need a table today.',
-    when:g => g.house?.service!=='takeaway' && seats(g) - occupied(g) >= 4,
+    when:g=>groupBooking(g,'party',4).length===4,
     options:[
       {label:'Save a table', detail:'Reserve 4 seats for 1 hour. Reputation +0.12.', cost:0, seats:4, reputation:.12},
-      {label:'Hand out menus', detail:'Let them order to go. Traffic +12% today.', cost:0, traffic:1.12},
+      {label:'Hand out menus', detail:'Invite them back later. Traffic +12% today.', cost:0, traffic:1.12},
     ],
   },
   {
@@ -223,8 +231,12 @@ export function triggerIncident(g: Game): void {
 export function chooseEvent(g: Game, index: number): Result {
   const incident = g.event
   if (!incident) return 'No active event.'
-  const response = scenarios.find(s => s.id === incident.id)?.options[index]
+  const scenario=scenarios.find(s=>s.id===incident.id)
+  const response = scenario?.options[index]
   if (!Number.isInteger(index) || !response) return 'Choose a response.'
+  const chairs=response.seats?groupBooking(g,incident.id,response.seats):[]
+  if(response.seats&&chairs.length!==response.seats)return 'That table is no longer available.'
+  if(scenario?.when&&!scenario.when(g))return response.pickup?'The pickup stock is no longer available.':'That offer is no longer available.'
   const error = canSpend(g, response.cost)
   if (error) return error
   // The event pauses time. Recheck availability on resume, particularly
@@ -252,9 +264,13 @@ export function chooseEvent(g: Game, index: number): Result {
     g.nextArrival = g.time + (g.nextArrival - g.time) / response.traffic
   }
   if (response.seats) {
-    const chairs=assignSeats(g,response.seats,'chat')
     g.guests.push({chairs,customer:incident.title, portrait:9, party:response.seats, since:g.time, activity:'chat', until:g.time+60})
     respondToNoise(g)
+  }
+  if(incident.id==='wifi'&&index===1){
+    const worker=offline(g)!
+    worker.until=g.time+4
+    worker.activity='break'
   }
   if (response.patience) {
     for (const order of g.orders) order.patience = Math.max(1, order.patience + response.patience)
@@ -272,10 +288,8 @@ export function validIncidentId(id: string): boolean {
 export function matchesIncident(incident: Incident, g:Game): boolean {
   const scene = scenarios.find(s => s.id === incident.id)
   if(!scene)return false
-  // These incidents promise specific units of available stock. A changed
-  // inventory cannot be paired with an obsolete offer in an imported save.
-  const stock=scene.options.some(r=>r.pickup||r.resupply||r.discardMilk)
-  if(stock&&scene.when&&!scene.when(g))return false
+  // A loaded offer must still have the required stock, schedule and room.
+  if(scene.when&&!scene.when(g))return false
   return incident.title === scene.title && incident.description === description(scene,g) &&
     Array.isArray(incident.options) && incident.options.length === scene.options.length &&
     scene.options.every(({label,detail,cost}, i) => {

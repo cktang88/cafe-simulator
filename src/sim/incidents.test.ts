@@ -106,3 +106,39 @@ test('emergency oat delivery adds the dated stock first and separates the courie
   assert.equal(g.today.other,4.6)
   assert(validateGame(g))
 })
+
+test('event promises respect existing reservations, posted rules and room geometry before charging',()=>{
+  const g=incident('party',g=>{g.decor.layout[2]='communal'})
+  const current=structuredClone(g)
+  assert.equal(chooseEvent(current,0),null)
+  assert.deepEqual(current.guests[0].chairs!.slice().sort(),['2-0','2-1','2-2','2-3'])
+  assert.ok(validateGame(current))
+  g.decor.layout[2]=null
+  assert.equal(validateGame(structuredClone(g)),false)
+  const before=structuredClone(g)
+  assert.ok(chooseEvent(g,0))
+  assert.deepEqual(g,before)
+  const band=incident('band')
+  const silent=structuredClone(band)
+  silent.house={service:'both',tables:45,laptops:'always',calls:'outside',sound:'quiet'}
+  assert.equal(validateGame(structuredClone(silent)),false)
+  assert.ok(chooseEvent(silent,0))
+  assert.equal(chooseEvent(band,0),null)
+  const ids=band.guests[0].chairs!
+  assert.equal(ids.length,2)
+  const slot=Number(ids[0].split('-')[0])
+  assert.ok(slot<4||slot%4===3)
+  assert.ok(ids.every(id=>id.startsWith(slot+'-')))
+})
+
+test('router failures inconvenience an actual worker, who can leave for the library',()=>{
+  const g=incident('wifi',g=>{
+    g.guests.push({customer:'Amaya',portrait:4,activity:'laptop',party:1,until:g.time+61})
+  })
+  const invalid=structuredClone(g)
+  invalid.guests[0].activity='read'
+  assert.equal(validateGame(invalid),false)
+  assert.equal(chooseEvent(g,1),null)
+  assert.equal(g.guests[0].activity,'break')
+  assert.equal(g.guests[0].until,g.time+4)
+})

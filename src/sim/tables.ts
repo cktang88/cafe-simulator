@@ -34,7 +34,8 @@ export function floorNotes(d:Decor){
   // A relative response, not a prediction of sound pressure in dB.
   const hardFloor=!['planks','parquet'].includes(design.floor)
   const walls={subway:.073,brick:.032,fluted:-.023,plaster:.02,board:.015}[design.walls]
-  const reflect=clamp(1.122+walls+(hardFloor?.053:0)-(design.rug==='none'?0:.016)-furnishings,.76,1.23)
+  const lining=d.theme==='fern'||d.theme==='walnut'?.81:1
+  const reflect=lining*clamp(1.122+walls+(hardFloor?.053:0)-(design.rug==='none'?0:.016)-furnishings,.76,1.23)
   return {reflect,powered,workspaces}
 }
 
@@ -77,7 +78,9 @@ export function validReservations(g:Game){
 // Friends face one another. Put solo guests at empty tables before pairing
 // them with strangers, except at a communal table. Keep old saves playable
 // by setting aside any seats reserved before individual chairs were tracked.
-export function assignSeats(g:Game,count:number,activity:Activity):string[]{
+type Need='ordinary'|'groupTable'|'window'|'outlet'|'quiet'
+export function assignSeats(g:Game,count:number,activity:Activity,need:Need='ordinary',shareSmall=true):string[]{
+  if(count<1||!Number.isInteger(count))return []
   let legacy=0
   const taken=new Set<string>()
   for(const r of reservations(g)){
@@ -86,8 +89,11 @@ export function assignSeats(g:Game,count:number,activity:Activity):string[]{
   }
   const all=inventory(g.decor)
   const wiredSeats=activity==='laptop'?poweredChairs(g.decor,all):null
-  const free=all.filter(s=>!taken.has(s.id)).slice(legacy)
+  const unticketed=all.filter(s=>!taken.has(s.id))
+  for(const s of unticketed.slice(0,legacy))taken.add(s.id)
+  const free=unticketed.slice(legacy)
   if(free.length<count)return []
+  const policy=g.house?.sharing??'shared'
   const busy=new Map<number,number>()
   for(const seat of all)if(taken.has(seat.id))busy.set(seat.slot,(busy.get(seat.slot)??0)+1)
   let best:Seat[]=[],bestScore=Infinity
@@ -95,6 +101,13 @@ export function assignSeats(g:Game,count:number,activity:Activity):string[]{
     const id=g.decor.layout[lead.slot]
     const {desk,atWindow,nearBar}=placeFeatures(g.decor,lead.slot)
     const neighbours=busy.get(lead.slot)??0
+    if(neighbours&&(policy==='private'||id!=='communal'&&(policy!=='open'||!shareSmall)))continue
+    if(need==='window'&&!atWindow||need==='groupTable'&&!desk||
+      need==='outlet'&&!wiredSeats?.has(lead.id)||need==='quiet'&&nearBar)continue
+    // Friends stay together. A couple of empty chairs across the room
+    // cannot make up a table for a party of two.
+    const together=free.filter(s=>s.slot===lead.slot)
+    if(together.length<count)continue
     let score=neighbours?(id==='communal'?.7:4):0
     if(activity==='laptop')score+=(desk?0:8)+(wiredSeats?.has(lead.id)?0:2.1)+(nearBar?.8:0)-(id==='communal'?.25:0)
     if(activity==='read')score+=(atWindow?0:1.4)+(nearBar?1:0)+(id==='sofa'?-.44:0)
@@ -105,14 +118,20 @@ export function assignSeats(g:Game,count:number,activity:Activity):string[]{
     score+=(work?.06:-.08)*lead.z+.03*Math.abs(lead.x)
     // Lower cost for chairs across the table. Assign the seats once upon
     // arrival, then keep them while brewing and after handing over the food.
-    const cost=(s:Seat)=>s===lead?0:(s.slot===lead.slot?0:10)+
+    const cost=(s:Seat)=>s===lead?0:
       Math.hypot(s.x-lead.x,s.z-lead.z)+.42*(1+Math.cos(lead.yaw-s.yaw))
-    const group=count===1?[lead]:[lead,...free.filter(s=>s!==lead)
+    const group=count===1?[lead]:[lead,...together.filter(s=>s!==lead)
       .sort((a,b)=>cost(a)-cost(b)).slice(0,count-1)]
     for(const s of group)score+=cost(s)
     if(score<bestScore){bestScore=score;best=group}
   }
   return best.map(s=>s.id)
+}
+
+export function wouldShare(g:Game,chairs:string[]){
+  if(!chairs.length)return false
+  const slot=chairs[0].split('-')[0]
+  return reservations(g).some(q=>q.chairs?.some(id=>id.split('-')[0]===slot))
 }
 
 export function seatSlot(o:Order|Guest,member=0){
@@ -123,8 +142,10 @@ export function focusSpot(g:Game,o:Order|Guest,noise:number){
   const slot=seatSlot(o)
   if(slot<0)return {noise,stay:1}
   const {desk,nearBar}=placeFeatures(g.decor,slot)
-  const stay=o.activity==='laptop'?hasOutlet(g.decor,o)?1.09:desk?.84:.62:1
-  const machine=g.orders.some(t=>t.status==='making'&&Object.keys(t.ingredients).length)
+  const hot=g.weather==='Heat'&&placeFeatures(g.decor,slot).atWindow&&g.decor.theme!=='walnut'
+  const stay=(o.activity==='laptop'?hasOutlet(g.decor,o)?1.09:desk?.84:.62:1)*(hot?.83:1)
+  const machine=nearBar&&g.orders.some(t=>t.status==='making'&&
+    (t.ingredients.beans||t.ingredients.decaf||g.products.find(p=>p.id===t.items[0]?.productId)?.base==='smoothie'))
   const disturbance=nearBar&&machine?.149:slot<4?-.069:0
   return {noise:clamp(noise+disturbance,0,1),stay}
 }

@@ -1,4 +1,4 @@
-import { assignSeats, hasOutlet } from './tables'
+import { assignSeats, hasOutlet, wouldShare } from './tables'
 import { greeting } from './dialogue'
 import { allowsLaptops, defaultHouse, intention, preferenceRoll, respondToNoise } from './house'
 import { bases, campaigns } from './catalog'
@@ -392,11 +392,14 @@ export function arrive(g: Game, tutorial = false): void {
   const wantsSeat=main.category!=='merch'&&(familiar&&previous.takeaway!==undefined?
     previous.wantsSeat??!previous.takeaway:random(g)<profile.dineIn)
   const rule=g.house??defaultHouse
-  const room = seats(g) - occupied(g) >= party
+  const freeSeats=seats(g) - occupied(g)
   const inAHurry=profile.name==='Commuter'||profile.name==='Office run'||profile.name==='Shift worker'
   let seat=wantsSeat
   let context=''
   let action=intention(g,name,profile.name,party)
+  const permitsSharing=preferenceRoll(name,259)<(action==='read'||action==='laptop'?.35:.69)
+  const places=()=>assignSeats(g,party,action,'ordinary',permitsSharing)
+  let chairs:string[]=[]
   if(main.category!=='merch'){
     if(rule.service==='takeaway'&&seat){
       if(!tutorial&&random(g)<(action==='laptop'?.89:party>1?.64:.46))
@@ -420,15 +423,23 @@ export function arrive(g: Game, tutorial = false): void {
         context='I can do some reading instead.'
       }
     }
-    if(seat&&!room){
+    if(seat){
+      if(action==='call'&&rule.calls==='outside')action='phone'
+      chairs=places()
+    }
+    if(seat&&!chairs.length){
       if(rule.service==='here'||!tutorial&&random(g)<.58)
-        return walkAway(g,name,'No seating','couldn’t find a seat.')
+        return walkAway(g,name,'No seating',freeSeats<party?'couldn’t find a seat.':
+          party>1?'couldn’t sit together.':'wanted an empty table.')
       seat=false
       context='No tables? I’ll take it to go.'
     }
   }
   if(main.temp&&!seat&&freeQty(g,'cups')<party){
-    if(!room||rule.service==='takeaway'||!tutorial&&random(g)<(inAHurry?.93:.54))
+    if(action==='laptop'&&!allowsLaptops(g))action='read'
+    if(action==='call'&&rule.calls==='outside')action='phone'
+    chairs=places()
+    if(!chairs.length||rule.service==='takeaway'||!tutorial&&random(g)<(inAHurry?.93:.54))
       return walkAway(g,name,'No cups','needed a takeaway cup.')
     seat=true
     context='A real cup is fine. I’ll stay.'
@@ -453,8 +464,12 @@ export function arrive(g: Game, tutorial = false): void {
   order.wantsSeat=wantsSeat
   if(!takeaway){
     order.activity=action
-    order.chairs=assignSeats(g,party,action)
+    order.chairs=chairs
     order.tableLimit=rule.tables
+    if(!context&&!regular&&wouldShare(g,chairs)){
+      context='I don’t mind sharing a table.'
+      order.quote=context
+    }
   }else if(preferenceRoll(name,g.day*43)<.45)order.activity='phone'
   if(!regular&&!context&&main.temp){
     if(!seat&&profile.name==='Freelancer')order.quote='A quick stop before my next meeting.'

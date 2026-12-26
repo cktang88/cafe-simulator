@@ -88,3 +88,49 @@ test('walk-ins book real chairs until leaving, through handoff and reloads',()=>
   }
   assert.ok(covers>300&&parties>5)
 })
+
+import {setComfort,atmosphere,activityNow} from './index'
+import {respondToNoise} from './house'
+
+test('no split parties or shared small tables without permission',()=>{
+  const g=createGame()
+  g.decor.layout.fill(null)
+  g.decor.layout[0]=g.decor.layout[1]='bistro'
+  assert.deepEqual(assignSeats(g,3,'chat'),[])
+  for(let i=0;i<2;i++){
+    g.guests.push({party:1,customer:'Guest '+i,portrait:i,until:500,chairs:[i+'-0']})
+  }
+  assert.deepEqual(assignSeats(g,1,'break'),[])
+  assert.equal(setHouse(g,{sharing:'open'}),null)
+  assert.equal(assignSeats(g,1,'break').length,1)
+  assert.deepEqual(assignSeats(g,1,'read','ordinary',false),[])
+  assert.deepEqual(assignSeats(g,2,'chat'),[])
+  g.decor.layout[1]='communal'
+  assert.equal(setHouse(g,{sharing:'shared'}),null)
+  assert.equal(assignSeats(g,3,'chat').length,3)
+  assert.equal(setHouse(g,{sharing:'private'}),null)
+  assert.deepEqual(assignSeats(g,1,'break'),[])
+  delete g.house!.sharing
+  assert.equal(assignSeats(g,3,'chat').length,3)
+})
+
+test('concealed acoustic lining affects voices and a worker packing up stops typing',()=>{
+  const g=createGame()
+  g.guests=[{customer:'Ari',activity:'chat',party:3,portrait:5,until:500}]
+  const noisy=atmosphere(g)
+  assert.equal(setComfort(g,'fern'),null)
+  const quiet=atmosphere(g)
+  assert.ok(quiet.noise<noisy.noise)
+  assert.equal(setComfort(g,'walnut'),null)
+  assert.equal(quiet.voices,atmosphere(g).voices)
+  const worker:Guest={customer:'Eli',activity:'laptop',party:1,portrait:2,until:510,chairs:['3-1']}
+  g.weather='Heat'
+  const cool=focusSpot(g,worker,.2)
+  assert.equal(setComfort(g,'oak'),null)
+  assert.ok(focusSpot(g,worker,.2).stay<cool.stay)
+  g.guests.push(worker,...['Mina','Jade','Sue'].map(name=>({...g.guests[0],customer:name})))
+  assert.equal(atmosphere(g).laptops,1)
+  respondToNoise(g)
+  assert.equal(activityNow(g,worker),'break')
+  assert.equal(atmosphere(g).laptops,0)
+})

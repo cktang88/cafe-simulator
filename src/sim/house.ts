@@ -2,19 +2,19 @@ import { floorNotes, focusSpot } from './tables'
 import {clamp,log} from './common'
 import type {Activity, Game, Guest, House, Result} from './types'
 
-export const defaultHouse: Readonly<House> = Object.freeze({
-  service:'both',laptops:'always',tables:0,calls:'inside',sound:'social',
+export const defaultHouse: Readonly<Required<House>> = Object.freeze({
+  service:'both',laptops:'always',tables:0,calls:'inside',sound:'social',sharing:'shared',
 })
-const options: {[K in keyof House]: House[K][]} = {
+const options: {[K in keyof House]-?: Required<House>[K][]} = {
   service:['both','here','takeaway'],laptops:['always','offPeak','never'],
-  tables:[0,45,90],calls:['inside','outside'],sound:['social','quiet'],
+  tables:[0,45,90],calls:['inside','outside'],sound:['social','quiet'],sharing:['private','shared','open'],
 }
 export const activities:Activity[]=['laptop','phone','call','chat','read','break']
 export function validHouse(h:House):boolean{
   return !!h && typeof h==='object' && Object.getPrototypeOf(h)===Object.prototype &&
-    Object.keys(h).length===Object.keys(options).length &&
+    Object.keys(h).every(key=>Object.hasOwn(options,key)) &&
     (Object.keys(options) as (keyof House)[]).every(k=>
-      Object.hasOwn(h,k)&&(options[k] as unknown[]).includes(h[k]))
+      (k==='sharing'&&!Object.hasOwn(h,k))||Object.hasOwn(h,k)&&(options[k] as unknown[]).includes(h[k]))
 }
 export function setHouse(g:Game,patch:Partial<House>):Result{
   if(g.event||g.phase==='closing'||g.phase==='report')return 'Update your house rules between orders or before opening.'
@@ -30,6 +30,7 @@ export function allowsLaptops(g:Game,minutes=g.time):boolean{
 }
 
 export function activityNow(g:Game,guest:Guest):Activity{
+  if(guest.shortened)return 'break'
   const activity=guest.activity??(guest.party>1?'chat':'break')
   if(activity==='call'&&(g.house?.calls==='outside'||g.time-(guest.since??g.time)>6+(guest.portrait%5)))return 'phone'
   return activity
