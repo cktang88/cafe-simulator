@@ -5,6 +5,7 @@ import {activityNow,preferenceRoll} from '../sim/house'
 import {atTable,partnerAngle,speaker} from './guestMotion'
 import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
+import {castClock} from './castClock'
 import {crewJobs,crewVessel,type CrewJob} from './crew'
 import {placeSetting} from './placeSetting'
 import {makePerson,type Person} from './people'
@@ -62,6 +63,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     leaf:l.actors.getObjectByName(name),side:i?1:-1,angle:0,
   }))
   const direction=new T.Vector3()
+  const elapsed=castClock()
   let now=0,nextEntrance=0,nextShift=0,alive=true,dirty=true,initial=true,signature=''
   let reducedClock=0
 
@@ -429,7 +431,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     if(!dirty && !changed && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false
     const greeting=l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
     const talk=answering?playing&&data.replyStrength>.15:greeting&&!a.reply
-    person.update(playing?Math.min(.28,a.steps):0,a.moving,talk)
+    person.update(playing?Math.min(.51,a.steps):0,a.moving,talk)
     if(a.staff){
       const p=a.job?.product
       if((data.work==='mix'||data.work==='brew')&&data.workBlend>=.89&&p?.temp){
@@ -451,9 +453,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     return true
   }
 
-  function animate(dt:number,playing=true) {
+  function animate(dt:number,playing=true,speed?:number) {
     if(!alive)return false
-    if(!playing){dt=0;reducedClock=0}
+    dt=elapsed(g.time,dt,playing,speed)
+    if(!playing)reducedClock=0
     if(!l.quality){
       reducedClock+=dt
       if(reducedClock<.116 && !dirty)return false
