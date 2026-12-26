@@ -7,7 +7,7 @@ import type {Vessel} from './drinkware'
 
 const tau = 2*Math.PI
 
-function iceMaterial() {
+export function iceMaterial() {
   const m = new T.MeshPhysicalMaterial({
     roughness:.142, clearcoat:.88, clearcoatRoughness:.079, ior:1.31,
     specularIntensity:1.55, envMapIntensity:1.27,
@@ -39,7 +39,7 @@ function iceMaterial() {
 
 // Edges melt sooner than the faces. Deform in local space before rotating
 // each crystal, preserving the shared boundaries between adjacent faces.
-function crystalShape(detail:boolean) {
+export function crystalShape(detail:boolean) {
   const g = new RoundedBoxGeometry(1,1,1,detail ? 2 : 1,.148)
   const pos = g.getAttribute('position')
   const colors:number[] = []

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {ball,box,cyl,glass,group,mat,place,shape,vec} from './build'
+import {ball,cyl,group,mat,place,shape,vec} from './build'
 import {spin} from './barGeometry'
 import {instrument} from './prepTools'
 import {steam,stream,vortex} from './prepFlow'
@@ -7,6 +7,7 @@ import {serving,shot,type PrepRecipe,type PrepShot,type PrepStep} from './prepSt
 import {drinkSurface,updateDrink} from './drink'
 import {drinkBlend,hex} from './drinkLiquid'
 import {vessel} from './drinkware'
+import {crystalShape,iceMaterial} from './drinkIce'
 
 const {sin,cos,PI}=Math
 const smooth=T.MathUtils.smoothstep
@@ -125,9 +126,17 @@ export const ice:PrepStep=r=>{
   const pivot=group(s.live)
   place(pivot,instrument('scoop'),.044,.018,0)
   const light=r.order.modifier==='Light ice'
-  const frost=glass(.66)
+  const frost=iceMaterial()
+  frost.vertexColors=true
+  frost.color.setHex(0xacc7cb)
+  frost.transparent=true
+  frost.opacity=.786
+  frost.depthWrite=false
+  // The crystal shader evaluates fracture lines in millimeters.
+  const crystal=crystalShape(true).scale(22,24,23)
   const cubes=Array.from({length:light?3:6},()=>{
-    const block=box(s.live,frost,0,0,0,.022,.024,.023,.004)
+    const block=shape(s.live,crystal,frost)
+    block.scale.setScalar(.001)
     block.renderOrder=9
     return block
   })

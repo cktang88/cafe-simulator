@@ -35,7 +35,7 @@ function teaTray(s:PrepShot,z:number,matcha=true) {
 
 export const weigh:PrepStep=(r,step)=>{
   const x=-.481,y=.108,z=.064
-  const s=shot('bar',[x,.136,z],[.088,.226,.273],[.21,.142])
+  const s=shot('bar',[x,.145,z],[.088,.226,.273],[.214,.151])
   const basket=place(s.still,instrument('basket'),x,y,z)
   const ground=r.order.modifier==='Decaf'?0x703518:0x371b0a
   const bed=mound(s.live,ground,.029,.0178)

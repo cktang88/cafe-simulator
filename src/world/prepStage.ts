@@ -51,7 +51,8 @@ export function serving(r:PrepRecipe,base?:string) {
   const cup=makeDrink(product,r.detail)
   if(typeof document!=='undefined'){
     const size=p.temp==='iced'&&!base?.12:product.base==='espresso'?.145:.215
-    shade(cup,0,.00014,0,size,size,.69)
+    shade(cup,.034,.00006,-.014,size*1.43,size*1.16,.38,.38)
+    shade(cup,0,.00014,0,size,size,.76,.61)
   }
   return cup
 }
