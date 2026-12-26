@@ -137,6 +137,28 @@
 .local-note p{margin-bottom:0}
 .turn-page{margin-top:22px;color:#88552e}
 .drawing-link{justify-content:flex-start}
+.floor-ideas{border-block:1px solid var(--rule);color:var(--cover)}
+.floor-study{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:71px;
+ padding:6px 3px;border-top:1px solid var(--rule);transition:background-color .18s}
+.floor-study[aria-pressed=true],.floor-study:hover{background:#714c2110}
+.study-diagram{position:relative;display:grid;grid-template-columns:repeat(4,1fr);width:76px;height:56px;
+ border:1px solid #7355347a;padding:2px;background:#fefaee61;flex-shrink:0}
+.study-diagram:before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed var(--rule)}
+.study-diagram>span{display:grid;place-items:center;min-width:0;min-height:0}
+.study-diagram svg{width:100%;height:100%}
+.study-spec{display:flex;flex-direction:column;gap:4px;flex:1}
+.study-spec strong{font:660 22px/1 var(--display);letter-spacing:-.026em}
+.study-spec small{font:520 11.5px/1.3 var(--sans);color:#624f39}
+.study-price{display:flex;align-items:flex-end;flex-direction:column;gap:5px;font:540 12px var(--mono)}
+.plan-studies p{font-size:12px;margin:7px 0 11px}
+.drawing-pages .library-plan{display:inline;vertical-align:baseline;color:var(--cover);font:inherit;
+ text-decoration:underline;text-underline-offset:3px}
+@media(max-width:425px),(max-height:520px) and (min-aspect-ratio:6/5){
+  .floor-study{gap:7px;min-height:64px}
+  .study-diagram{width:60px;height:48px}
+  .study-spec strong{font-size:19px}
+  .study-spec small,.study-price{font-size:11px}
+}
 .plan-count{margin:12px 0 8px;display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;color:#765a34;letter-spacing:.05em}
 .plan-count span{display:flex;align-items:center;gap:4px}
 .floor-drawing{position:relative;background:linear-gradient(90deg,#5a504315 1px,transparent 1px) 0 0/10px 10px,linear-gradient(0deg,#5a504315 1px,transparent 1px) 0 0/10px 10px;color:#4a4235;padding:0 10px;margin:10px 0;border:1px solid var(--rule)}

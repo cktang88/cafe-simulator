@@ -40,7 +40,7 @@ async function fit(){
     if(hint&&(!hint.clientHeight||parseFloat(getComputedStyle(hint).fontSize)<10))issues.push('WebGL hint invisible')
     const compare=document.querySelector('.before-label')
     if(compare&&compare.getBoundingClientRect().top<document.querySelector('.drawing-tools').getBoundingClientRect().bottom)issues.push('Comparison label overlaps controls')
-    for(const q of ['.drawing-pages','.drawing-book>footer','.drawing-tools','.shot-select','.floor-drawing']){
+    for(const q of ['.drawing-pages','.drawing-book>footer','.drawing-tools','.shot-select','.floor-drawing','.floor-ideas','.floor-study','.study-diagram']){
       const e=document.querySelector(q)
       if(e&&e.scrollWidth>e.clientWidth+2)issues.push(q+' overflow by '+(e.scrollWidth-e.clientWidth))
     }
@@ -69,6 +69,33 @@ try{
   await page.locator('.drawing-book').waitFor()
   await shot('library')
   await fit()
+  await click('try a floor plan')
+  const plans=page.locator('.floor-ideas')
+  assert.equal(await plans.locator('.floor-study').count(),4)
+  await click(/^Reading room/)
+  await shot('reading')
+  assert.equal(await page.getByLabel('Camera',{exact:true}).inputValue(),'floor')
+  const activePlan=plans.locator('.floor-study[aria-pressed=true]')
+  assert.match(await activePlan.innerText(),/15 seats · 10 by outlets/i)
+  assert.match(await activePlan.innerText(),/252.50/)
+  await fit()
+  assert.deepEqual((await state()).game.decor.layout,createGame(73).decor.layout)
+  if(!live){
+    for(const [width,height] of [[320,640],[568,320]]){
+      await page.setViewportSize({width,height})
+      await plans.locator('button').first().scrollIntoViewIfNeeded()
+      await shot('plans-'+width)
+      await fit()
+      await click(/^Family tables/)
+      assert.match(await activePlan.innerText(),/18 seats/)
+      await click('Undo')
+      assert.match(await activePlan.innerText(),/Reading room/)
+    }
+    await page.setViewportSize({width:1400,height:856})
+  }
+  await click('Undo')
+  assert.equal(await activePlan.count(),0)
+  await click('Styles')
   await click(/The Mill/)
   await shot('mill')
   if(live){

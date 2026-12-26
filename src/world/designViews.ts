@@ -4,7 +4,7 @@ import {seating,local} from './seating'
 import type {Plan} from '../sim/renovation'
 
 export const angles={
-  entrance:'Guest view', register:'Till', salon:'Tables', window:'Windows',glazing:'Window seat',
+  entrance:'Guest view', register:'Till', floor:'Dining room', salon:'Tables', window:'Windows',glazing:'Window seat',
   retail:'Market', case:'Patisserie', water:'Water station', counter:'Service bar', bar:'Coffee', tea:'Menu', shelves:'Shelving',
   pendant:'Lights', street:'Storefront', sign:'Sidewalk', piece:'Detail',
 }
@@ -13,6 +13,7 @@ type Frame=[Point,Point,number]
 const frames:Record<Exclude<Angle,'piece'>, Frame>={
   entrance:[[.35,1.57,-5.69],[-.87,1.34,.53],56],
   register:[[.015,1.5,1.18],[.005,1.38,-5],59],
+  floor:[[.003,3.226,.064],[.005,.783,-3.838],76],
   salon:[[-.32,1.36,-1.59],[-3.32,1.05,-5.46],58],
   window:[[.95,1.34,-3.4],[4.44,1.36,-5],64],
   glazing:[[3.01,1.324,-2.769],[4.898,1.24,-3.479],51],

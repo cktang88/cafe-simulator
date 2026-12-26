@@ -37,13 +37,14 @@ try{
     const {createGame}=await import('/src/sim/index.ts')
     const {collections}=await import('/src/sim/design.ts')
     const {currentPlan,validPlan}=await import('/src/sim/renovation.ts')
+    const {arrangeRoom,arrangements}=await import('/src/design/arrangements.ts')
     const game=createGame()
     if(returns)game.house={...game.house,clearing:'return'}
     const lens=new Lens(document.querySelector('canvas'))
     const studio=fitOut(lens,game)
     let previous,quick
-    window.frame=async({theme,angle='window',lighting='morning',edit={},layout,pieces,slot=0,zoom=1,pitch=0,yaw=0})=>{
-      const plan=currentPlan(game.decor)
+    window.frame=async({theme,angle='window',lighting='morning',edit={},arrangement,layout,pieces,slot=0,zoom=1,pitch=0,yaw=0})=>{
+      const plan=arrangement?arrangeRoom(currentPlan(game.decor),arrangements[arrangement]):currentPlan(game.decor)
       plan.design={...collections[theme].design,...edit}
       if(layout)plan.layout=layout
       if(pieces)plan.pieces=pieces

@@ -4,10 +4,10 @@ import {collections,type InteriorDesign} from '../sim/design'
 import type {Plan} from '../sim/renovation'
 import {replaceScheme,same} from './history'
 
-export function Library({plan,edit}:{plan:Plan;edit:(p:Plan)=>void}){
+export function Library({plan,edit,plans}:{plan:Plan;edit:(p:Plan)=>void;plans:()=>void}){
   const customized=plan.pieces.filter(p=>p&&Object.keys(p).length>1).length
   return <>
-    <p>Choose a starting point. You can change every finish and make individual pieces your own.</p>
+    <p>Choose a palette or <button className="library-plan" onClick={plans}>try a floor plan</button>. Each finish and furnishing is yours to change.</p>
     <Drawings plan={plan} edit={edit}/>
     <div className="study-list">
       {Object.values(collections).map(({name,note,design})=>{

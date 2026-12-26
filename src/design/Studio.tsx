@@ -11,6 +11,7 @@ import {type Angle} from '../world/designViews'
 import {book,history,same,detail} from './history'
 import {Controls,fields,type FieldPage} from './Controls'
 import {Library} from './Library'
+import {FloorPlans} from './FloorPlans'
 import {PlanGrid} from './PlanGrid'
 import {Viewfinder} from './Viewfinder'
 import {cash} from '../management/common'
@@ -24,7 +25,7 @@ const pages=[
   ['seating','Furniture','Tables & chairs',Armchair,'window'],
   ['lights','Lights','Lighting',LampCeiling,'pendant'],
   ['styling','Décor','Finishing touches',Store,'salon'],
-  ['plan','Layout','Floor plan',LayoutGrid,'register'],
+  ['plan','Layout','Floor plan',LayoutGrid,'floor'],
 ] as const
 type Section=typeof pages[number][0]
 type Props={game:Game;quality:boolean;exit:()=>void;save:()=>void}
@@ -38,6 +39,7 @@ export default function Studio({game,quality,exit,save}:Props){
   const [compare,original]=useState(false)
   const [review,prompt]=useState<'quote'|'leave'|''>('')
   const [note,notice]=useState('')
+  const [plans,showPlans]=useState(false)
   const [slot,at]=useState(()=>Math.max(0,p.layout.indexOf('bistro')))
   const content=useRef<HTMLDivElement>(null)
   const index=pages.findIndex(([key])=>key===section)
@@ -73,12 +75,12 @@ export default function Studio({game,quality,exit,save}:Props){
   }
   function choose(v:Angle){look(v);scale(1)}
   function navigate(id:Section){
-    page(id)
+    page(id);showPlans(false)
     choose(pages.find(([key])=>id===key)![4])
     if(content.current)content.current.scrollTop=0
   }
   function select(i:number){
-    page('plan');at(i)
+    page('plan');at(i);showPlans(false)
     choose(p.layout[i]?'piece':'register')
     if(content.current)content.current.scrollTop=0
   }
@@ -125,9 +127,13 @@ export default function Studio({game,quality,exit,save}:Props){
         <div className="folio"><span>{String(index+1).padStart(2,'0')} / 08</span><i/><span>{scheme?.name??'Custom'}</span></div>
         <div className="design-heading"><h2>{active[2]}</h2>
         {editing&&<button aria-label="Revert room" title="Undo all edits" onClick={()=>edit(start)}><RotateCcw size={15}/>Revert</button>}</div>
-        {section==='library'?<Library plan={p} edit={edit}/>:section==='plan'?<PlanGrid key={slot} g={game} plan={p} select={select} edit={edit} slot={slot}
-          local={(key,value,continuous)=>edit(detail(p,slot,{[key]:value}),continuous?slot+'-'+key:undefined)}
-          open={piece=>choose(piece?'piece':'register')}/>:<>
+        {section==='library'?<Library plan={p} edit={edit} plans={()=>{navigate('plan');showPlans(true)}}/>:section==='plan'?<>
+          <FloorPlans game={game} plan={p} show={plans} toggle={()=>showPlans(!plans)}
+            tryPlan={next=>{edit(next);choose('floor')}}/>
+          <PlanGrid key={slot+'-'+plans} g={game} plan={p} select={select} edit={edit} slot={slot}
+            local={(key,value,continuous)=>edit(detail(p,slot,{[key]:value}),continuous?slot+'-'+key:undefined)}
+            open={piece=>choose(piece?'piece':'floor')}/>
+        </>:<>
             {section==='seating'&&<button className="drawing-link" onClick={()=>select(slot)}><LayoutGrid size={16}/>Customize one piece<ChevronRight size={14}/></button>}
             {section==='colors'&&<p>Pick a swatch or enter a hex code. The brush uses your logo ink.</p>}
             {fields[section as FieldPage].map(([title,keys])=><div key={title} className="studio-chapter">
