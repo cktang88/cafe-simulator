@@ -31,9 +31,15 @@ export function applyAOBytes(root: T.Object3D, bytes: ArrayBuffer): boolean {
       meshes.reduce((n,m) => n + m.geometry.attributes.position.count,0) !== factors.length) return false
   // If several placements share a primitive, each needs its own lighting.
   const unique = new Set<T.BufferGeometry>()
-  for (const mesh of meshes) {
-    if (unique.has(mesh.geometry)) mesh.geometry = mesh.geometry.clone()
+  const repeated = new Set<T.BufferGeometry>()
+  root.traverse(object => {
+    const mesh = object as T.Mesh
+    if (!mesh.isMesh) return
+    if (unique.has(mesh.geometry)) repeated.add(mesh.geometry)
     unique.add(mesh.geometry)
+  })
+  for (const mesh of meshes) {
+    if (repeated.has(mesh.geometry)) mesh.geometry = mesh.geometry.clone()
   }
   let cursor = 0
   for (const {geometry,material} of meshes) {

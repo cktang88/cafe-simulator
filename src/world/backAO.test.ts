@@ -26,6 +26,7 @@ test('baked AO preserves vertex colors and separates repeated geometry', () => {
   assert.equal(applyAOBytes(group,sample),true)
   assert.equal(a.material.vertexColors,true)
   assert.notEqual(a.geometry,b.geometry)
+  assert.notEqual(a.geometry,moving.geometry)
   assert.equal(a.geometry.attributes.color.getX(0),.75)
   assert.equal(b.geometry.attributes.color.getX(0),.25)
   assert.equal(applyAOBytes(group,sample),true)
