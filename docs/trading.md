@@ -7,6 +7,7 @@ If the shop cannot open, choose the prompt beside **Open café**. The notebook g
 - Available stock takes priority. A plain recipe may be added if the only option is a variation such as decaf. An occupied name gets a suffix.
 - If purchases are needed and you can afford a morning of coffee, the slip quotes espresso beans and any necessary takeaway cups. Otherwise it quotes a lower-cost option such as lemonade. Check the number of servings before relying on a small order for the whole day.
 - The book asks for a second action before a price correction or a bank draw. When the credit line and current cash cannot cover the next sale, the roaster can supply coffee on account. The terms show the fee, overdraft, bank balance and repayment schedule. Keep an eye on closing wages. **Team → Rush** limits an employee to the busiest three hours per working person.
+- A last mug can leave you able to open for retail with no coffee to sell. If the displayed goods at suggested prices would bring in less than one day’s rent, **Finance** can still offer a coffee delivery. This requires a drink listing and no way to make food or drinks with the remaining stock, cash and bank credit. You can decline and open anyway.
 - Once trading is possible, the opening prompt can point to overdue staffing decisions or an ingredient that expires at closing. Opening normally still works.
 
 ## Short dates and specials
@@ -71,6 +72,39 @@ Run `node --import tsx tools/shift-audit.mjs --pickups` for the same staffing an
 |---|---:|---:|---:|---:|
 | Decline | $0.00 | $1,721.16 | $509.98 | 3.91 |
 | Accept | $40.65 | $1,738.91 | $527.07 | 3.81 |
+
+### Three weeks and beyond
+
+The [strategy comparison](../tools/economy/seasons.mts) uses the opening shop from the playable setup. It checks cash against recorded transactions at every close, validates incidents and reports and reloads the saved shop every seven days. The commands below replay 2,352 shifts across 28 strategies and another 756 shifts across nine weeks. The first run uses seeds 23, 42, 61 and 80. The longer run uses 23 and 42.
+
+```sh
+DAYS=21 SEEDS=4 KEYS=trading,served,lost,soldOut,crewTips,pantry,netCash,rep node --import tsx tools/economy/seasons.mts \
+  jo owner support rush duo three short long discount premium luxury here away office loyalty repeats boutique \
+  feature ads busy buffer tuned worn upgrade loan peak staff deluxe
+DAYS=63 SEEDS=2 WEEKLY=1 KEYS=trading,served,lost,soldOut,new,known,office,rep node --import tsx tools/economy/seasons.mts \
+  jo loyalty office boutique busy buffer
+```
+
+These are daily means over three weeks. Each row starts with Jo serving all day unless stated otherwise. The owner in the solo trial uses quick prep, checks the counter every second of normal play and takes no salary.
+
+| Decision | Served | Lost | Direct staff tips | Trading profit |
+|---|---:|---:|---:|---:|
+| Jo alone | 57.36 | 1.04 | $26.29 | $96.52 |
+| Owner alone | 58.45 | 1.32 | $0.00 | $257.34 |
+| Add Mei from 7 to 10 AM | 58.76 | 0.90 | $26.77 | $61.88 |
+| Add Mei all day | 58.31 | 0.86 | $27.16 | −$16.15 |
+| Charge 20% less | 69.62 | 1.58 | $26.72 | $61.16 |
+| Charge 20% more | 40.40 | 8.42 | $19.19 | $66.81 |
+| Run office tastings | 67.06 | 4.04 | $28.81 | $130.36 |
+| Keep two trays each of cookies and croissants and eight mugs on refill | 57.90 | 1.06 | $37.12 | $209.63 |
+
+**When the queue is quiet**, a second full shift gained fewer than one order per day. Moving the same employee to the morning reduced the payroll bill by about $75 a day. Both large discounts and higher prices brought lower profits in this trial. The lost orders rose sharply at higher prices.
+
+**When the shop is busy**, the trial combines morning cover, all available campaigns, recurring bakes and mugs, and accepted team pickups. The one-off delivery option cut daily sold-out losses from 13.77 to 7.13. Trading profit rose from $212.54 to $260.78. Average expired ingredients rose from $2.24 to $2.29. New pressure showed up at the counter, where queue losses rose from 3.68 to 4.17. Running with worn equipment and ordinary refills raised queue losses to 6.25 and lowered the average rating from 4.30 to 4.12.
+
+**A loan can mask the result.** Keeping a $2,000 draw unused left the busy shop with $7,644.62 in cash after 21 days. Subtracting the outstanding balance left $5,644.62, exactly $63 less than the shop without a loan. That is three weeks of interest at $3 per day. The comparison excludes the resale value of equipment and inventory.
+
+**By week nine**, most visitors in the ordinary café had been there before. Office tastings still reached office parties after the neighborhood roster filled. The busy café with one-off deliveries served 82.43 orders per day and lost 8.21 to stockouts in that week. The same plan with ordinary refills served 75.71 per day and lost 18.29 to stockouts. Each week covers two shops, so these are examples of how demand can evolve in play.
 
 ### Additional checks
 
