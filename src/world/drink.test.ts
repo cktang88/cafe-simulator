@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import * as T from 'three'
 import {makeProducts} from '../sim/products'
 import {dispose} from './build'
+import {makeDrink, updateDrink, drinkSurface} from './drink'
 import {makeVessel, vessel} from './drinkware'
 
 const recipes = makeProducts().filter(p=>p.temp)
@@ -23,5 +24,24 @@ test('every vessel sits level and provides a rising, non-overflowing fill profil
       }
     })
     dispose(g)
+  }
+})
+
+test('every recipe fills continuously in place and resets to its empty floor', () => {
+  for (const p of recipes) {
+    const root = makeDrink(p,false)
+    const cup = vessel(p)
+    const count = root.getObjectsByProperty('isMesh',true).length
+    const height = drinkSurface(root)
+    assert.ok(height >= cup.level*.001,p.id)
+    for (const fill of [-.1,0,.2,.42,.78,1,1.4]) {
+      updateDrink(root,fill,false,17)
+      const expected = cup.floor + T.MathUtils.clamp(fill,0,1)*(cup.level-cup.floor)
+      assert.ok(Math.abs(drinkSurface(root)*1000-expected) < .0001,p.id)
+    }
+    updateDrink(root,1,true,21.5)
+    assert.equal(drinkSurface(root),height)
+    assert.equal(root.getObjectsByProperty('isMesh',true).length,count)
+    dispose(root)
   }
 })

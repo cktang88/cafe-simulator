@@ -27,7 +27,7 @@ export function vessel(p:ProductDesign):Vessel {
   const chocolate = id === 'mocha'
   const clear = tall || tea || short || chocolate
   const [floor, rim, base, mouth, limit] = tall ? [9,149,29.4,38.8,.919]
-    : shot ? [12,60,14.2,27.3,.602]
+    : shot ? [12,57,13.8,26.2,.746]
     : tea ? [12,79,24,46,.852]
     : short ? [8,85,23,34,.928]
     : chocolate ? [9,112,29,40,.949]
@@ -114,13 +114,13 @@ function handle(g:T.Group, cup:Vessel, surface:T.Material, detail:boolean) {
 function saucer(g:T.Group, cup:Vessel, n:number) {
   const edge = cup.saucer, foot = cup.radius(0)
   const m = mat(cup.clear ? 0xfff8ed : cup.glaze,.222)
-  const high = edge*.245
+  const high = edge*.27
   vesselWall(g, m, n, [
     [0,2],[foot+2,2],[foot+4,0,.78],[foot+7,0,.84],[foot+8,1.6],
     [edge*.68,5],[edge*.94,high-6],[edge-1.29,high-4.1],[edge-.34,high-3.1],[edge,high-2.1],
     [edge-.27,high-.9],[edge-1.37,high-.13],[edge-2.72,high],[edge-4.3,high-.53],
-    [edge*.87,high-3.32],[edge*.69,9.3,.96],[foot+9,7.22,.92],[foot+7,7.34,.83],
-    [foot+5.66,7.03,.72],[foot+4.7,6.08,.59],[foot+2.7,5.69,.41],[foot,5.67,.29],[0,5.64,.28],
+    [edge*.87,high-3.32],[edge*.69,9.3,.8],[foot+9,7.22,.64],[foot+7,7.34,.56],
+    [foot+5.66,7.03,.5],[foot+4.7,6.08,.44],[foot+2.7,5.69,.41],[foot,5.67,.29],[0,5.64,.28],
   ])
   if (!cup.clear && cup.glaze !== 0xfff7ea) {
     const trim = shape(g,new T.TorusGeometry(edge-1.62,.65,6,n),mat(0xb89a6f,.42),0,high-.25,0)
