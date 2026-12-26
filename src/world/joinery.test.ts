@@ -23,6 +23,37 @@ test('the slab stays at service height across radius, shape and edge thickness e
     dispose(g)
   }
 })
+test('swept edges have continuous grain, outward unit normals and one cut around the lip',()=>{
+  const material=new T.MeshBasicMaterial()
+  for(const table of choices.table)for(const corner of [0,100]){
+    const g=new T.Group()
+    const design={...oak,table,corner,thickness:52,edging:'metal',tabletop:'nero'}
+    tabletop(g,{design,wood:material,brass:material} as unknown as ReturnType<typeof surfaces>,.753,.736,.736)
+    for(const mesh of g.children as T.Mesh<T.BufferGeometry>[]){
+      const {position:p,normal:n,uv}=mesh.geometry.attributes
+      const ix=mesh.geometry.index!
+      assert.ok(p.count<600)
+      assert.ok(ix.count>4*p.count)
+      const a=new T.Vector3(),b=a.clone(),c=a.clone(),axis=a.clone()
+      for(let i=0;i<ix.count;i+=3){
+        const first=ix.getX(i),second=ix.getX(i+1),last=ix.getX(i+2)
+        a.fromBufferAttribute(p,first)
+        b.fromBufferAttribute(p,second).sub(a)
+        c.fromBufferAttribute(p,last).sub(a)
+        const chord=b.length()
+        const distance=Math.hypot(uv.getX(second)-uv.getX(first),uv.getY(second)-uv.getY(first))
+        assert.ok(distance>=chord*.999)
+        b.cross(c).normalize()
+        for(const k of [first,second,last]){
+          axis.fromBufferAttribute(n,k)
+          assert.ok(Math.abs(axis.length()-1)<1e-6)
+          assert.ok(b.dot(axis)>.42)
+        }
+      }
+    }
+    dispose(g)
+  }
+})
 test('chair backs, lamp, quilt and table designs keep usable seats in all collections',async()=>{
   const old=T.TextureLoader.prototype.load
   T.TextureLoader.prototype.load=()=>new T.Texture() as any

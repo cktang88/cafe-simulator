@@ -16,39 +16,63 @@ export function tabletop(g:T.Group,m:Palette,topY:number,w:number,depth:number,c
   const fraction=design.corner/100
   const radius=Math.max(.004,limit*(design.table==='racetrack'?.5+.498*fraction:
     round||oval?.38+.618*fraction:.655*fraction))
-  const profile=new T.Shape()
-  // Fixed arc subdivision keeps close highlights smooth through the whole
-  // slider travel. Vary both principal radii for an elliptical top.
   const rx=oval?radius*halfW/halfD:radius,ry=radius
   const x=halfW-rx,y=halfD-ry
+  const quarter=radius>.24?16:radius>.08?10:6
+  // Each arc meets the flat at exactly the flat's surface normal. A bevel
+  // follows the unit outward vector, including at the ends of an oval.
+  const outline:{px:number,py:number,nx:number,ny:number}[]=[]
   for(let i=0;i<4;i++){
     const sx=i===0||i===3?1:-1,sy=i<2?1:-1
-    const start=i*Math.PI*.5
-    for(let k=0;k<=9;k++){
-      const a=start+k*Math.PI/18
-      const px=x*sx+rx*Math.cos(a),py=y*sy+ry*Math.sin(a)
-      if(i===0&&k===0)profile.moveTo(px,py)
-      else profile.lineTo(px,py)
+    for(let k=0;k<=quarter;k++){
+      const a=(i+k/quarter)*Math.PI/2
+      const cx=Math.cos(a),cy=Math.sin(a)
+      const len=Math.hypot(cx/rx,cy/ry)
+      outline.push({px:x*sx+rx*cx,py:y*sy+ry*cy,nx:cx/(rx*len),ny:cy/(ry*len)})
     }
   }
-  profile.closePath()
   function slab(t:number,b:number,height:number,material:T.Material,size=b){
-    const geo=new T.ExtrudeGeometry(profile,{depth:t-2*b,bevelSize:size,bevelThickness:b,bevelSegments:b>.002?2:1})
-    const p=geo.attributes.position,uv=geo.attributes.uv,n=geo.attributes.normal
     const tiled=['petal','checker','hexagon'].includes(design.tabletop)
-    const stone=['marble','nero','concrete','terrazzo','counter'].includes(design.tabletop)
-    const u=tiled?-.5:(slot*.391)%1,v=tiled?-.5:(slot*.217)%1
-    for(let i=0;i<p.count;i++){
-      const wall=Math.abs(n.getZ(i))<.55
-      // Lay each top on a different part of the board. Preserve the
-      // grain scale across a two-top, long communal table and solo desk.
-      if(tiled||stone){
-        // Extend the top grain over the bevel without shifting a joint
-        // as the normal turns from the face onto the side of the slab.
-        const fall=t-b-p.getZ(i)
-        uv.setXY(i,.5+u+p.getX(i)+n.getX(i)*fall,.5+v+p.getY(i)+n.getY(i)*fall)
-      }else uv.setXY(i,.5+u+p.getX(i)+(wall?p.getY(i)*.6:0),.5+v+(wall?p.getZ(i):p.getY(i)))
+    const u=tiled?0:.5+(slot*.391)%1,v=tiled?0:.5+(slot*.217)%1
+    const width=outline.length,steps=Math.max(b,size)>.004?3:2
+    const rings=2*(steps+1),count=width*rings
+    const p=new T.BufferAttribute(new Float32Array((count+2)*3),3)
+    const n=new T.BufferAttribute(new Float32Array((count+2)*3),3)
+    const uv=new T.BufferAttribute(new Float32Array((count+2)*2),2)
+    const indices:number[]=[]
+    // Sweep from the cap to the skirt, then roll back underneath.
+    // Carry a single cut of stone or timber over the lip by the length
+    // travelled on the surface. No UV break as the normal turns vertical.
+    let lastX=0,lastZ=t-b,travel=0
+    for(let j=0;j<rings;j++){
+      const upper=j<=steps
+      const angle=(upper?j:rings-1-j)*Math.PI/(2*steps)
+      const offset=Math.sin(angle)*size
+      const z=upper?t-2*b+Math.cos(angle)*b:-Math.cos(angle)*b
+      const radial=b*Math.sin(angle),vertical=(upper?1:-1)*size*Math.cos(angle)
+      const length=Math.hypot(radial,vertical)
+      travel+=Math.hypot(offset-lastX,z-lastZ)
+      lastX=offset
+      lastZ=z
+      for(let k=0;k<width;k++){
+        const {px,py,nx,ny}=outline[k]
+        const a=j*width+k,c=j*width+(k+1)%width
+        p.setXYZ(a,px+offset*nx,py+offset*ny,z)
+        n.setXYZ(a,nx*radial/length,ny*radial/length,vertical/length)
+        uv.setXY(a,u+px+travel*nx,v+py+travel*ny)
+        if(!j)indices.push(count,a,c)
+        else indices.push(a,c,c-width,a,c-width,a-width)
+        if(j===rings-1)indices.push(count+1,c,a)
+      }
     }
+    for(let i=0;i<2;i++){
+      p.setXYZ(count+i,0,0,i?-b:t-b)
+      n.setXYZ(count+i,0,0,i?-1:1)
+      uv.setXY(count+i,u,v)
+    }
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',p).setAttribute('normal',n).setAttribute('uv',uv)
+    geo.setIndex(indices)
     const slab=shape(g,geo,material,0,height-t+b,0)
     slab.rotation.x=-Math.PI/2
     return slab

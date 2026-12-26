@@ -17,6 +17,12 @@ New cafés start with 14 seats, a floor lamp by the left front window and a palm
 
 Use **Turn** to rotate a quarter turn. The **Angle** slider then adjusts a bistro set, solo counter or palm by up to 45° either way. The longer communal table allows 15° so guests still have room to pass. **Square up** aligns a piece with the walls. Rotating, swapping and moving existing furniture is free. **Match room** clears finish choices and keeps placement.
 
+## Choose a tabletop
+
+**Furniture → Tables** sets the house finish. Try **Match bar** if you want one slab material across the pastry bench, espresso bar and tables. **Layout** lets you choose a different top for a window seat or a run of bistro tables. **House wood** follows the house timber. Stone and tile take a separate **Table color**, with grout, scale and contrast drawn from the room.
+
+**Edge band** can leave the cut plain, fit a timber skirt or wrap it in the room metal. **Classic** adds a slim ring under pedestal tables. The edge follows the top shape and corner radius. Changing the thickness moves the underside, keeping the same height for cups and saucers.
+
 ## Set the lighting, window and aisle details
 
 - **Room → Windows** controls the café curtains, louvered shutters and glass band. Set their height between 300 and 820 mm above the sill. Fabric and glass take a tint. Your logo and the motif chosen in **Décor** are printed on the band. Only the four dining windows take these treatments.
