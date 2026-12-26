@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {Check,FastForward,Pause,Target} from 'lucide-react'
+import {Check,FastForward,Pause,Target,X} from 'lucide-react'
 import {money,type Game,type Order} from './sim'
 import {preparation,techniqueScore} from './sim/preparation'
 import {prepCue} from './audio'
@@ -8,10 +8,11 @@ import {ProductArt} from './Art'
 import {Manual3D,type PrepClock} from './Manual3D'
 import './manual.css'
 
-type Props={g:Game;order:Order;quality:boolean;skip:()=>void;finish:(score:number,readings:readonly number[])=>void}
+type PrepTicket=Pick<Order,'id'|'items'|'takeaway'|'modifier'|'customer'|'total'>
+type Props={g:Game;order:PrepTicket;sample?:boolean;quality:boolean;skip:()=>void;finish:(score:number,readings:readonly number[])=>void}
 const initial=():PrepClock=>({time:0,progress:0,finish:0,measure:0})
 
-export function Manual({g,order,quality,skip,finish}:Props){
+export function Manual({g,order,sample=false,quality,skip,finish}:Props){
   const products=order.items.map(item=>g.products.find(p=>p.id===item.productId)!)
   const p=products.find(p=>p.temp)??products[0]
   const steps=useMemo(()=>preparation(p,order),[p,order])
@@ -107,7 +108,7 @@ export function Manual({g,order,quality,skip,finish}:Props){
     return ()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',key)}
   },[index,feedback,speed,ready])
 
-  return <div className={'hands'+(ready?'':' loading')+(quality?'':' reduced')} role="dialog" aria-label="Make by hand" aria-modal="true">
+  return <div className={'hands'+(ready?'':' loading')+(quality?'':' reduced')} role={sample?'group':'dialog'} aria-label="Make by hand" aria-modal={sample?undefined:true}>
     {!fallback&&<Manual3D g={g} order={order} product={p} quality={quality} index={index} step={s}
       clock={clock} opening={opening} onReady={setVisible} onError={()=>noPreview(true)}/>}
     <header className="hands-header">
@@ -120,7 +121,9 @@ export function Manual({g,order,quality,skip,finish}:Props){
           <b>{i<index?<Check size={13}/>:i+1}</b>{prepCommand(p,order,v).stage}
         </li>)}
       </ol>
-      <button className="auto-prep" onClick={skip} aria-label="Use quick prep"><FastForward size={16}/><span>Use quick prep</span></button>
+      <button className="auto-prep" onClick={skip}>
+        {sample?<><X size={16}/><span>End test</span></>:<><FastForward size={16}/><span>Use quick prep</span></>}
+      </button>
     </header>
     <div className="hands-stage" ref={opening}>
       {fallback&&<ProductArt product={p} brand={g.brand} size={144}/>}
@@ -145,7 +148,7 @@ export function Manual({g,order,quality,skip,finish}:Props){
           {feedback===null?<><span>{action}<span className="timing-hint">Tap in the green</span></span><kbd>Space</kbd></>:feedback===1?<><Check size={18}/>Perfect timing</>:Math.round(feedback*100)+'% accuracy'}
         </button>
       </div>
-      <small><Pause size={12} fill="currentColor"/>Time paused <i/>{[order.takeaway?'To go':'Dine in',order.modifier].filter(Boolean).join(' · ')}</small>
+      <small><Pause size={12} fill="currentColor"/>Time paused <i/>{sample?'Test cup':[order.takeaway?'To go':'Dine in',order.modifier].filter(Boolean).join(' · ')}</small>
     </section>
   </div>
 }

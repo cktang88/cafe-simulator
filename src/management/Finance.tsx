@@ -152,6 +152,7 @@ function Goal({game, go}: Pick<PanelProps,'game'|'go'>) {
         <SummaryLine label="Rent, wages & interest" value={scheduled}/>
         {!!today.advertising && <SummaryLine label="Advertising" value={today.advertising}/>}
         {!!today.waste && <SummaryLine label="Waste" value={today.waste}/>}
+        {today.tasting && <small>Includes {money(today.tasting.cost)} in test pours.</small>}
         {other > 0 && <SummaryLine label="Other bills & overtime" value={other}/>}
         <SummaryLine label="Costs to cover" value={overhead} emphasis/>
         <small>The estimate uses today’s stocked menu before future tips or extras.
@@ -247,6 +248,7 @@ function DailyLedger({game, ledger, select, go}: {
             <SummaryLine label="Goods sold at cost" value={ledger.costOfGoods}/>
             {dining && dining.cups > 0 && <small>Includes {dining.cups} takeaway {dining.cups === 1 ? 'cup' : 'cups'} · {money(ingredientCost({cups:dining.cups}))}</small>}
             <SummaryLine label="Waste at cost" value={ledger.waste}/>
+            {ledger.tasting&&<small>Test pours × {ledger.tasting.cups} · {money(ledger.tasting.cost)}</small>}
             {!!ledger.wasteAtClose?.pantry && <small>Expired ingredients · {money(ledger.wasteAtClose.pantry)}</small>}
             {!!ledger.wasteAtClose?.bakery && <small>Unsold pastries · {money(ledger.wasteAtClose.bakery)}</small>}
             <SummaryLine label={current ? 'Trading profit after bills' : 'Trading profit'} value={current ? tradingTarget(game).balance : margin(ledger)} emphasis/>

@@ -7,7 +7,7 @@ import type {Framing} from './world/prepViewport'
 export interface PrepClock {time:number;progress:number;finish:number;measure:number;read?:(n:number,time:number)=>void}
 interface Props {
   g:Game
-  order:Order
+  order:Pick<Order,'id'|'takeaway'|'modifier'>
   product:Product
   quality:boolean
   step:Step
