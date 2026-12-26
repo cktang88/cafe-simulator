@@ -18,6 +18,16 @@ Choose **Stock → Expiring** or inspect a shelf in the stockroom. For goods tha
 - **End special** restores the prior listing. The tray and its ingredient costs remain. Editing a price does not extend a feature. Removing a star or disabling a product manually takes precedence at close.
 - The café leaves existing specials alone and never buys extra packs for this shortcut. It checks the sale price against ingredient costs, cup cost where applicable and the most flexible guest budget. For a more permanent change, use the star in **Menu**.
 
+## Service and shift cover
+
+While the café is open, **Office** shows the number of staff currently on duty and the remaining budget after scheduled bills. The cash balance includes money still owed for wages and rent.
+
+- In **Team**, select a teammate’s ticket to see their customer at the counter. The top shortcut points to an order you can help with, taking ready drinks and work already in progress first. **My role → Requests** gives you first pick of orders such as oat or decaf. Use **Pass to team** if you want a free teammate to pick one up.
+- In the final hour of a shift, choose **Ask … to stay 1h** to see the cost and any shortfall. Confirm to extend that shift once, up to ten hours total or the café’s closing time. Payroll is due at close. Overtime applies to work beyond the new finish. The next day returns to the normal schedule.
+- **Office → House rules** opens the live sound meter and table list. Check a guest’s activity, clear a table or set limits for new arrivals. If you need cups, the stock link opens the supplies shelf with cups selected.
+- **Café sound** sets what guests hear. Moving calls outside switches current callers to messages. Raising music or allowing louder conversation can send a noise-sensitive guest home early. **Soft** is the default, including on older saves.
+- **Settings → Your sound** controls playback on this device. You can set music and café sounds independently while muted. Turning off the café speakers silences music during play and leaves café effects alone. Use the speaker link in Settings to change the rule during service or planning.
+
 ## Closing the books
 
 Trading profit counts the cost of everything sold or wasted during the shift, alongside wages, rent, interest, advertising and other operating expenses. Cash flow counts the money actually received and paid, including capital purchases, stock deliveries and loan transactions. Expand **How the numbers add up** for the day's payments. On a busy day, selling yesterday’s wholesale order can leave the till fuller even while trading at a loss.
@@ -62,6 +72,14 @@ node --import tsx tools/pantry.mjs
 node --import tsx tools/preorder.mjs
 node --import tsx tools/recovery.mjs
 node --import tsx tools/delegation.mjs
+node --import tsx --test src/sim/extension.test.ts src/sim/house.test.ts src/management/liveShift.test.ts
+node --import tsx tools/live-crew.mjs
+node --import tsx tools/policies.mjs
+node --import tsx tools/check-in.mjs
+node --import tsx tools/audio.mjs
+node --import tsx tools/house-music.mjs
 ```
 
 The browser checks use Chromium and store screenshots locally under `frames/`. They cover the priced opening slip, agreement cancellation, credit terms, staff coverage, service handoffs, mobile touch controls, standing orders, special changes across the inventory book and stockroom, and the saved cash and inventory after advancing.
+
+The live shift check starts at 9:06 AM with one worker on duty, two due later, and five tickets waiting. At each of five screen sizes from 320 × 568 to 1440 × 850 it checks the Office index, roster, quoted pay and cancellation. It then adds an hour, reloads and passes a request back to the team. The music checks use real media playback, test saved levels and mute, and confirm that each listening control is reachable without scrolling even at 568 × 320.
