@@ -1,0 +1,88 @@
+// Reuse one fully loaded shop to compare camera angles and light paths.
+// Examples: node tools/light-study.mjs 7 9 12 16 20 10:Rain 7:Sunny:entrance
+// SHOTS allows controlled comparisons of sun positions and brightness.
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {strict as assert} from 'node:assert'
+
+const {SCHEME='oak',OUT='frames/daylight',SHOTS,FAST,W,H}=process.env
+const shots=SHOTS?JSON.parse(SHOTS):process.argv.slice(2).map(s=>{
+  const [hour,weather,angle]=s.split(':')
+  return {name:s.replaceAll(':','-'),hour:+hour,weather,angle}
+})
+if(!shots.length)shots.push({name:'opening',hour:7},{name:'noon',hour:12},{name:'evening',hour:19})
+const errors=[]
+mkdirSync(OUT,{recursive:true})
+const app=await createServer({cacheDir:'node_modules/.vite-light',server:{host:'127.0.0.1',watch:null,hmr:false,port:0},logLevel:'warn',plugins:[{
+  name:'lighting-study',
+  configureServer(server){server.middlewares.use((req,res,next)=>{
+    if(req.url!=='/study')return next()
+    res.setHeader('Content-Type','text/html')
+    res.end('<!doctype html><html><head><link rel="icon" href="/bean.svg"></head><body><canvas></canvas></body></html>')
+  })},
+}]})
+await app.listen()
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+try{
+ const page=await browser.newPage({viewport:{width:+W||864,height:+H||515}})
+ page.on('pageerror',e=>errors.push(e.message))
+ page.on('console',m=>{if(m.type()==='error'||/INVALID_OPERATION/.test(m.text()))errors.push(m.text().slice(0,250))})
+ await page.goto(app.resolvedUrls.local[0]+'study')
+ await page.evaluate(async({theme,fast})=>{
+   const {Lens}=await import('/src/world/lens.ts')
+   const {room,aim}=await import('/src/world/room.ts')
+   const {ready}=await import('/src/world/readiness.ts')
+   const {createGame}=await import('/src/sim/index.ts')
+   const {collections}=await import('/src/sim/design.ts')
+   const {currentPlan}=await import('/src/sim/renovation.ts')
+   const {designView}=await import('/src/world/designViews.ts')
+   const g=createGame()
+   const l=new Lens(document.querySelector('canvas'))
+   g.decor.design=collections[theme].design
+   const r=await room(l,g,'floor',fast)
+   await ready()
+   const quick=fast?(await import('/src/world/fast.ts')).fast(l.scene):null
+   const light=l.scene.children.find(o=>o.isDirectionalLight&&o.castShadow)
+   const sky=l.scene.children.find(o=>o.isHemisphereLight)
+   const bounce=l.scene.children.find(o=>o.isDirectionalLight&&!o.castShadow)
+   const foliage=l.scene.getObjectByName('autumn')
+   let prev=''
+   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov})=>{
+     g.time=hour*60;g.weather=weather
+     r.setSun()
+     if(position)light.position.set(...position).multiplyScalar(3.8)
+     if(power!=null)light.intensity=power
+     if(skyPower!=null)sky.intensity=skyPower
+     if(fill!=null)bounce.intensity=fill
+     if(env!=null)l.scene.environmentIntensity=env
+     if(fog!=null)l.scene.fog.density=fog
+     if(foliage){
+       foliage.castShadow=tree
+       foliage.visible=!hideLeaves
+     }
+     const key=[...light.position.toArray(),tree,hideLeaves,shadow].join(':')
+     quick?.update()
+     aim(l,'floor')
+     if(angle)l.config.focus.value=designView(l.camera,angle,currentPlan(g.decor),0,yaw,pitch,zoom)
+     if(camera)l.camera.position.set(...camera)
+     if(look)l.camera.lookAt(...look)
+     if(fov){l.camera.fov=fov;l.camera.updateProjectionMatrix()}
+     l.config.exposure.value=exposure
+     l.render(true,key!==prev)
+     prev=key
+     return {jpg:l.renderer.domElement.toDataURL('image/jpeg',.95),pos:light.position.toArray().map(v=>v.toFixed(2)),intensity:light.intensity}
+   }
+ },{theme:SCHEME,fast:!!FAST})
+ for(const shot of shots){
+   const start=Date.now()
+   const {jpg,pos,intensity}=await page.evaluate(shot=>window.run(shot),shot)
+   const path=OUT+'/'+SCHEME+'-'+shot.name+'.jpg'
+   writeFileSync(path,Buffer.from(jpg.split(',')[1],'base64'))
+   console.log(path,pos,intensity,(Date.now()-start)+'ms')
+ }
+ assert.deepEqual(errors,[])
+}finally{
+ await browser.close()
+ await app.close()
+}
