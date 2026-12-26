@@ -1,8 +1,10 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {
-  chooseEvent,closeDay,createGame,hire,nextDay,openDay,schedule,tick,validateGame,type Game,
+  arrangeCover,chooseEvent,closeDay,coach,createGame,extensionQuote,fire,hire,nextDay,
+  openDay,projectedWages,reliefRequest,schedule,setHours,tick,train,undoCover,validateGame,type Game,
 } from './index'
+import {planStaff} from './service'
 import {longShifts,steadyHours} from './relief'
 
 function reload(g:Game):Game{
@@ -73,4 +75,136 @@ test('Timesheets are optional, bounded to ten hours per person, and only saved a
   reload(g)
   g.today.hours={jo:7.25}
   assert.equal(validateGame(g),false)
+})
+
+test('Cover the last two hours, keep regular wages tomorrow and get a fresh teammate',()=>{
+  let g=week()
+  const offer=reliefRequest(g)!
+  assert.deepEqual(offer.request,{id:'jo',late:false,start:13,end:15,story:0})
+  assert.equal(offer.savings,32)
+  assert.equal(arrangeCover(g,'owner',offer.confirm),null)
+  assert.equal(projectedWages(g),96)
+  assert.equal(steadyHours(g,g.staff[0]),5)
+  assert.equal(g.staff[0].endHour,13)
+  assert.ok(fire(g,'jo'))
+  assert.ok(schedule(g,'jo',7,10,'barista'))
+  assert.ok(setHours(g,5,20))
+  g=reload(g)
+  assert.equal(openDay(g),null)
+  assert.ok(undoCover(g))
+  g=reload(g)
+  finish(g)
+  assert.equal(g.today.wages,96)
+  assert.equal(g.staff[0].endHour,15)
+  assert.deepEqual(g.today.hours,{jo:6})
+  assert.equal(nextDay(g),null)
+  assert.equal(projectedWages(g),128)
+  assert.equal(steadyHours(g,g.staff[0]),6)
+  assert.equal(reliefRequest(g),undefined)
+  assert.equal(openDay(g),null)
+  finish(g)
+  assert.equal(nextDay(g),null)
+  assert.equal(steadyHours(g,g.staff[0]),5)
+})
+
+test('A paid applicant really works the gap, returning to the applicant book with the experience',()=>{
+  let g=week('theo')
+  const saved=structuredClone(g.staff[1])
+  const offer=reliefRequest(g)!
+  assert.equal(offer.request.late,true)
+  assert.equal(arrangeCover(g,'mei',offer.confirm),null)
+  g=reload(g)
+  assert.equal(projectedWages(g),6*13+2*15)
+  assert.equal(g.staff[1].startHour,7)
+  assert.equal(g.staff[1].endHour,9)
+  assert.ok(train(g,'mei'))
+  assert.ok(coach(g,'mei','counter'))
+  assert.equal(openDay(g),null)
+  g=reload(g)
+  finish(g)
+  assert.ok((g.today.byEmployee?.mei??0)>0)
+  assert.equal(g.today.hours?.mei,2)
+  assert.deepEqual({...g.staff[1],served:0},saved)
+  assert.equal(g.staff[1].served,g.today.byEmployee!.mei)
+  assert.equal(nextDay(g),null)
+  assert.equal(projectedWages(g),8*13)
+  assert.equal(hire(g,'mei'),null)
+  assert.equal(g.staff[1].served,g.history.at(-1)!.byEmployee!.mei)
+})
+
+test('Offer a contiguous shift extension before hiring relief. Respect team and hour limits.',()=>{
+  const g=week()
+  assert.equal(hire(g,'theo'),null)
+  assert.equal(schedule(g,'theo',8,13,'barista'),null)
+  const q=reliefRequest(g)!
+  assert.equal(q.choices[0].person.id,'theo')
+  assert.equal(q.choices[0].cost,26)
+  assert.equal(arrangeCover(g,'theo',q.confirm),null)
+  assert.equal(g.staff[2].endHour,15)
+  assert.equal(projectedWages(g),6*16+7*13)
+  assert.equal(undoCover(g),null)
+  assert.equal(g.staff[2].endHour,13)
+  assert.equal(g.staff[0].endHour,15)
+  assert.equal(schedule(g,'theo',7,11,'barista'),null)
+  assert.equal(hire(g,'ria'),null)
+  assert.ok(arrangeCover(g,'theo',q.confirm))
+  assert.deepEqual(reliefRequest(g)!.choices,[])
+  assert.equal(arrangeCover(g,'owner',reliefRequest(g)!.confirm),null)
+  assert.equal(undoCover(g),null)
+  reload(g)
+})
+
+test('Keep the rota or skip a request with identical consequences. The next note is different.',()=>{
+  const g=week(),skipped=reload(g)
+  assert.equal(arrangeCover(g,'keep',reliefRequest(g)!.confirm),null)
+  assert.equal(steadyHours(g,g.staff[0]),4.5)
+  assert.equal(undoCover(g),null)
+  assert.equal(arrangeCover(g,'keep',reliefRequest(g)!.confirm),null)
+  assert.equal(openDay(g),null)
+  assert.equal(openDay(skipped),null)
+  assert.deepEqual(g,skipped)
+  for(let i=0;i<4;i++){
+    if(i){
+      assert.equal(reliefRequest(g),undefined)
+      assert.equal(openDay(g),null)
+    }
+    finish(g)
+    assert.equal(nextDay(g),null)
+  }
+  assert.equal(reliefRequest(g)?.request.story,1)
+  assert.equal(reliefRequest(g)?.request.late,true)
+})
+
+test('Stop taking new work too close to a promised finish, without blocking other teammates',()=>{
+  const g=week()
+  assert.equal(arrangeCover(g,'owner',reliefRequest(g)!.confirm),null)
+  assert.equal(openDay(g),null)
+  const o=g.orders[0]
+  g.time=13*60-.5
+  o.arrivedAt=g.time-3
+  assert.equal(extensionQuote(g,'jo'),undefined)
+  assert.deepEqual(planStaff(g),[])
+  g.staff[1].hired=true
+  g.orders.push({...o,id:'more'})
+  const plan=planStaff(g)
+  assert.equal(plan.length,1)
+  assert.equal(plan[0].employee.id,'mei')
+})
+
+test('An undo after reload restores both shifts exactly. Reject malformed or impossible cover.',()=>{
+  const g=week(),before=JSON.stringify(g)
+  assert.equal(arrangeCover(g,'ria',reliefRequest(g)!.confirm),null)
+  assert.equal(undoCover(g),null)
+  assert.equal(JSON.stringify(g),before)
+  assert.equal(arrangeCover(g,'ria',reliefRequest(g)!.confirm),null)
+  const h=reload(g)
+  assert.equal(undoCover(h),null)
+  assert.equal(JSON.stringify(h),before)
+  const r=g.today.relief!
+  for(const bad of [{id:'eve'},{late:true},{end:16},{story:88},{keep:true},
+    {cover:{...r.cover!,id:'jo'}},{cover:{...r.cover!,start:3}},{cover:{...r.cover!,trial:false}}]){
+    const badSave=structuredClone(g)
+    Object.assign(badSave.today.relief!,bad)
+    assert.equal(validateGame(badSave),false)
+  }
 })

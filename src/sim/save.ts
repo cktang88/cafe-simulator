@@ -113,8 +113,32 @@ function testedRecipe(g:Game,id:string,station:'espresso'|'prep'){
   const base=bases.find(b=>b.temps.some(t=>t&&b.id+'-'+t===id))
   return !!base&&drinkStation({category:base.category,base:base.id})===station
 }
+function validCover(g:Game,l:Ledger){
+  const r=l.relief
+  if(r===undefined)return true
+  if(!plain(r)||l.day<5||!knownStaff(r.id)||!integer(r.story,0,2)||typeof r.late!=='boolean'||
+    !integer(r.start,MIN_HOUR,MAX_HOUR-2)||!integer(r.end,r.start+2,Math.min(MAX_HOUR,r.start+3)))return false
+  if(r.keep!==undefined)return r.keep===true&&!r.cover
+  const c=r.cover
+  if(c!==undefined&&(!plain(c)||!knownStaff(c.id)||r.id===c.id||c.trial!==undefined&&c.trial!==true||
+    !integer(c.start,MIN_HOUR,MAX_HOUR-1)||!integer(c.end,c.start+1,Math.min(MAX_HOUR,c.start+10))))return false
+  // Final payroll has already put both workers back on their usual shifts.
+  if(l.day!==g.day||g.phase==='report')return true
+  const e=g.staff.find(p=>p.id===r.id)
+  if(!e?.hired||e.extended||r.start<g.openHour||r.end>g.closeHour||
+      (r.late?e.startHour!==r.end:e.endHour!==r.start))return false
+  const hours=e.endHour-e.startHour+r.end-r.start
+  if(hours<8||hours>10||r.end-r.start!==(hours===10?3:2))return false
+  if(!c)return true
+  const sub=g.staff.find(p=>p.id===c.id)
+  if(!sub?.hired||sub.extended||c.start<g.openHour||c.end>g.closeHour)return false
+  if(c.trial)return !sub.learning&&!l.lessons?.[c.id]&&sub.startHour===r.start&&sub.endHour===r.end
+  return sub.startHour===Math.min(c.start,r.start)&&sub.endHour===Math.max(c.end,r.end)&&
+    integer(sub.endHour-sub.startHour-(c.end-c.start),1,r.end-r.start)
+}
+
 function validLedger(g: Game, l: Ledger, day: number): boolean {
-  return plain(l) && l.day === day && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+  return plain(l) && l.day === day && validCover(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     (l.hours===undefined||plain(l.hours)&&(day<g.day||g.phase==='report')&&
       Object.keys(l.hours).length<=MAX_STAFF&&
       Object.entries(l.hours).every(([id,h])=>knownStaff(id)&&numeric(h,.25,10)&&integer(h*4)))&&

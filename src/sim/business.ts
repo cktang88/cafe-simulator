@@ -1,3 +1,4 @@
+import {coverLocked,trialShift} from './relief'
 import {
   campaigns, decorCatalog, INTEREST, MAX_HOUR, MAX_LOAN, MAX_STAFF, MIN_HOUR, RENT,
   themes, TRAIN_COST,
@@ -30,6 +31,7 @@ export function setHours(g: Game, openHour: number, closeHour: number): Result {
   if (phaseError) return phaseError
   if (!validHour(openHour) || !validHour(closeHour) || openHour >= closeHour)
     return 'Choose whole hours between 5 AM and 11 PM, opening before closing.'
+  if(g.today.relief&&!g.today.relief.keep)return 'Undo today’s cover in Team before changing hours.'
   g.openHour = openHour
   g.closeHour = closeHour
   g.time = openHour * 60
@@ -94,6 +96,7 @@ export function fire(g: Game, id: string): Result {
   if (phaseError) return phaseError
   const employee = g.staff.find(e => e.id === id && e.hired)
   if (!employee) return 'Employee unavailable.'
+  if(coverLocked(g,id))return 'Undo today’s cover before dismissing this teammate.'
   employee.hired = false
   delete employee.learning
   return null
@@ -104,6 +107,7 @@ export function schedule(g: Game, id: string, startHour: number, endHour: number
   if (phaseError) return phaseError
   const e = g.staff.find(e => e.id === id && e.hired)
   if (!e) return 'Hire this employee first.'
+  if(coverLocked(g,id))return 'Undo today’s cover before changing this shift.'
   if (!validHour(startHour) || !validHour(endHour) || startHour < g.openHour ||
       endHour > g.closeHour || endHour - startHour < 1 || endHour - startHour > 10)
     return 'Choose a shift of 1 to 10 hours within opening hours.'
@@ -117,6 +121,7 @@ export function train(g: Game, id: string): Result {
   if (error) return error
   const e = g.staff.find(e => e.id === id && e.hired)
   if (!e) return 'Hire this employee first.'
+  if(trialShift(g,id))return 'Hire this teammate after the trial to start training.'
   if (e.trainedDay === g.day) return 'One training session per employee per day.'
   if (e.speed === 100 && e.hospitality === 100) return 'Already fully trained.'
   spend(g, 'other', TRAIN_COST)
@@ -152,7 +157,7 @@ export function projectedWages(g: Game): number {
 // incurs overtime only after that time.
 export function extensionQuote(g:Game,id:string){
   const person=g.staff.find(s=>s.id===id)
-  if(!person||g.phase!=='open'||g.event||!onDuty(g,person)||person.extended||
+  if(!person||g.phase!=='open'||g.event||!onDuty(g,person)||person.extended||coverLocked(g,id)||
     g.time<(person.endHour-1)*60||person.endHour>=g.closeHour||person.endHour-person.startHour>=10)return
   const cost=person.wage
   const until=person.endHour+1

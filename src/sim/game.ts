@@ -1,4 +1,4 @@
-import {recordAttendance} from './relief'
+import {recordAttendance,restoreRota,openRota} from './relief'
 import { MINUTES_PER_SECOND, RENT } from './catalog'
 import { fixedCosts, makeStaff } from './business'
 import { cashChange, cents, ledger, log, money, pick, spend, spending } from './common'
@@ -34,6 +34,7 @@ export function openDay(g: Game): Result {
   if (g.phase !== 'planning') return 'This shift has already started.'
   const help = openingHelp(g)
   if (help) return help.message
+  openRota(g)
   g.phase = 'open'
   g.time = g.openHour * 60
   g.nextIncident = scheduleIncident(g,true)
@@ -68,6 +69,7 @@ function settle(g: Game): void {
     e.endHour--
     delete e.extended
   }
+  restoreRota(g)
   if (interest) spend(g,'other',interest)
   settleSupplier(g)
   if (g.budget && spending(g.today) > g.budget) {

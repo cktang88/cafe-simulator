@@ -294,6 +294,13 @@ function matchesOwner(g:Game,o:Order){
   return g.ownerFocus==='specials'&&o.items.some(line=>g.products.some(p=>p.id===line.productId&&p.special))
 }
 
+// An agreed early departure is a firm handoff. Don't assign a new
+// ticket expected to run past it. Unexpected remakes are still paid.
+function leavingEarly(g:Game,e:Employee){
+  const r=g.today.relief
+  return r?.id===e.id&&!r.keep&&!r.late
+}
+
 export function ownerUntil(g:Game,o:Order):number|null {
   if(o.status!=='waiting'||o.passed||!matchesOwner(g,o)||g.phase!=='open')return null
   // Hold at most one ticket. Help with the rest of the line while the
@@ -308,6 +315,7 @@ export function ownerUntil(g:Game,o:Order):number|null {
     // before they walk, or for the barista to pick up before clocking out.
     const at=Math.min(limit,e.endHour*60-1.5)
     const backup=staffMinutes(g,o,e,at)
+    if(leavingEarly(g,e)&&at+backup>e.endHour*60)continue
     until=Math.max(until,Math.min(at,o.arrivedAt+o.patience-backup-2.25))
   }
   return until>g.time&&until>=pickupAt(o)&&!stockIssue(g,o)?until:null
@@ -346,12 +354,13 @@ export function planStaff(g:Game,preview=false):Assignment[] {
     if(Math.min(slack(a),slack(b))<2.5)return slack(a)-slack(b)
     return a.arrivedAt-b.arrivedAt
   })
-  const n=Math.min(waiting.length,idle.length)
+  let n=Math.min(waiting.length,idle.length)
   const costs=waiting.slice(0,n).map(order=>idle.map(employee=>{
     const prep=staffMinutes(g,order,employee)
     const finish=Math.max(g.time,teamPickupAt(g,order))+prep
     const late=finish-order.arrivedAt-order.patience
     const extra=Math.max(0,finish-employee.endHour*60)
+    if(extra&&leavingEarly(g,employee))return Infinity
     // Give a learner a chance on the next quiet ticket. Deadlines,
     // overtime and a queue of waiting parties take precedence.
     const lesson=waiting.length===1&&late<=-5&&!extra&&practicing(g,order,employee)
@@ -361,13 +370,20 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   const current:number[]=[]
   function match(i:number,busy:number,cost:number){
     if(cost>=best)return
-    if(i===n){best=cost;team=current.slice();return}
+    if(i===n){best=cost;team=current.slice(0,n);return}
     for(let j=0;j<idle.length;j++)if(!(busy&1<<j)){
       current[i]=j
       match(i+1,busy|1<<j,cost+costs[i][j])
     }
   }
   match(0,0,0)
+  // At most one teammate can have promised an early finish today.
+  // Keep the rest of the team moving even if that person can't take
+  // any new work before the agreed handoff.
+  if(!team.length&&n>1){
+    n--
+    match(0,0,0)
+  }
   return team.map((j,i)=>({employee:idle[j],order:waiting[i]}))
 }
 

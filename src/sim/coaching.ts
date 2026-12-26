@@ -1,3 +1,4 @@
+import {trialShift} from './relief'
 import {log,planningOnly} from './common'
 import {drinkStation} from './equipment'
 import type {Employee,Game,Order,Result} from './types'
@@ -25,6 +26,7 @@ export function coach(g:Game,id:string,skill?:Skill):Result{
   if(phase)return phase
   const e=g.staff.find(p=>p.hired&&p.id===id)
   if(!e)return 'Hire a teammate first.'
+  if(trialShift(g,id))return 'Hire this teammate after the trial to start coaching.'
   if(skill===undefined){delete e.learning;return null}
   if(!skills.includes(skill))return 'Choose a station to practice.'
   if(trained(e,skill))return 'Already signed off at this station.'
