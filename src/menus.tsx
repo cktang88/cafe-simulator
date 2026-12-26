@@ -1,19 +1,12 @@
 import { ArrowRight, Music, SkipForward, Lightbulb, Check, Volume2, VolumeX } from 'lucide-react'
-import {type Game, formatTime, money, chooseEvent} from './sim'
 import {sound,playlist} from './audio'
-import type {PanelProps} from './management/common'
 import {SaveFiles,type SaveProps} from './SaveFiles'
 
 export {Desk,tabs} from './management/Ledger'
 
 export {Report} from './Closing'
 
-export function Situation({game:g,change}:Pick<PanelProps,'game'|'change'>){
- const e=g.event!
- return <section className="paper sheet situation" role="dialog" aria-modal="true" aria-label={e.title}><span className="eyebrow">Day {g.day} · {formatTime(g.time)} · Paused</span>
- <h2>{e.title}</h2><p>{e.description}</p>{e.options.map((o,i)=><button className="choice" key={i} disabled={o.cost>0&&o.cost>g.money} onClick={()=>change(()=>chooseEvent(g,i))}>
- <strong>{o.label} {o.cost>0&&' · '+money(o.cost)}</strong><small>{o.detail}</small></button>)}</section>
-}
+export {Situation} from './Situation'
 
 export {Journal} from './Journal'
 
