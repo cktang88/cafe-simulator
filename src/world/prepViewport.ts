@@ -7,6 +7,7 @@ import {counterMaterial} from './finishes'
 import {Lens} from './lens'
 import {ibl} from './probe'
 import {fast} from './fast'
+import {trimStation} from './prepFrustum'
 import {clearShot,type Motion,type PrepShot} from './prepStage'
 
 export interface Framing {
@@ -37,6 +38,8 @@ function setCamera(l:Lens,step:PrepShot,f:Framing) {
   l.config.aperture.value=step.station==='bar'?6.8:9.2
 }
 
+const sunDirection=vec(-1.14,1.84,.55)
+
 function lighting(l:Lens) {
   const sun=new T.DirectionalLight(0xffefe3,2.32)
   sun.castShadow=true
@@ -56,7 +59,7 @@ function lighting(l:Lens) {
   return (s:PrepShot)=>{
     sun.target.position.set(...s.center)
     rim.position.copy(sun.target.position).add(vec(.36,.28,-.15))
-    sun.position.copy(sun.target.position).add(vec(-1.14,1.84,.55))
+    sun.position.copy(sun.target.position).add(sunDirection)
   }
 }
 
@@ -95,6 +98,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     l.scene.background=new T.Color(0x321a10)
   })
   const stations=new Map<string,T.Group>()
+  const closeups=new Map<string,ReturnType<typeof trimStation>>()
   let fence:WebGLSync|null=null
   function clearFence(){
     if(fence){gl.deleteSync(fence);fence=null}
@@ -121,6 +125,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     const budget=l.software?398000:quality?1830000:700000
     l.resize(f.width,f.height,1,budget)
     setCamera(l,shot,f)
+    closeups.get(shot.station)?.frame(l.camera,sunDirection)
     l.config.quality.value=1
     l.config.exposure.value=.685
     positionSun(shot)
@@ -140,6 +145,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     if(name!=='wrap'&&!stations.has(name)){
       const bar=name==='bar'?makeBar():makeTea()
       stations.set(name,bar)
+      if(l.software)closeups.set(name,trimStation(bar))
       l.staticRoot.add(bar)
     }
     for(const [key,o] of stations)o.visible=key===name
@@ -158,6 +164,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
       if(disposed)return
       disposed=true
       clear()
+      for(const cut of closeups.values())cut.dispose()
       optimized?.dispose()
       dispose(l.scene)
       l.dispose()
