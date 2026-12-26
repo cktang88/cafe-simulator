@@ -44,7 +44,7 @@ function StationCard({station, game, change}: Pick<PanelProps,'game'|'change'> &
           {time === 1 ? 'Standard prep time' : percent(Math.abs(1 - time)) + (time < 1 ? ' less' : ' more') + ' time than starter gear'}
         </small>
       </div>
-      <button type="button" className="mg-button" disabled={condition === 100 || serviceCost > game.money}
+      <button type="button" className="mg-button" data-purchase disabled={condition === 100 || serviceCost > game.money}
         onClick={() => change(() => serviceEquipment(game, id))}>
         {condition === 100 ? <><Check size={16}/> Fully serviced</> : <><Wrench size={16}/> Service · {cash(serviceCost)}</>}
       </button>
@@ -59,7 +59,7 @@ function StationCard({station, game, change}: Pick<PanelProps,'game'|'change'> &
           <small>{cash(game.money - next.cost)} cash after purchase</small>
           <div className="mg-row">
             <button type="button" className="mg-button" onClick={() => setConfirm(false)}>Cancel</button>
-            <button type="button" className="mg-primary mg-grow" disabled={!canUpgrade} onClick={install}>Install · {cash(next.cost)}</button>
+            <button type="button" className="mg-primary mg-grow" data-purchase disabled={!canUpgrade} onClick={install}>Install · {cash(next.cost)}</button>
           </div>
         </div> : <button type="button" className="mg-primary" disabled={!canUpgrade} onClick={() => setConfirm(true)}>
           <Settings2 size={16}/> Upgrade · {cash(next.cost)}

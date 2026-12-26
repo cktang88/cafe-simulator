@@ -37,7 +37,7 @@ function Agreement({game,change,offer}:Props & {offer:SupplierQuote}){
         <p className="mg-copy">Signing adds {money(offer.advance)} to your supplier debt and places this order now.</p>
         <div className="mg-row mg-wrap">
           <button type="button" className="mg-button" autoFocus onClick={()=>setReview('')}>Cancel</button>
-          <button type="button" className="mg-primary mg-grow" onClick={()=>change(()=>acceptSupplierCredit(game,review))}>Sign for {money(offer.advance)}</button>
+          <button type="button" className="mg-primary mg-grow" data-purchase onClick={()=>change(()=>acceptSupplierCredit(game,review))}>Sign for {money(offer.advance)}</button>
         </div>
       </div>:<button type="button" className="mg-primary" onClick={()=>setReview(offer.confirmation)}>Review agreement</button>}
     </div>

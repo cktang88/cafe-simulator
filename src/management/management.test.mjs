@@ -174,7 +174,13 @@ test('manage a café from setup to the next morning', { timeout: 180_000 }, asyn
   await oven.getByRole('button', {name:/^Service/}).click()
   assert.equal((await state()).equipment.oven.condition, 100)
   const drinks = role('article', 'Drink station')
-  await drinks.getByRole('button', {name:/^Upgrade/}).click()
+  const upgrade = drinks.getByRole('button', {name:/^Upgrade/})
+  await upgrade.scrollIntoViewIfNeeded()
+  const box = await upgrade.boundingBox()
+  // At this point a double click can land on the confirmation that
+  // replaces the upgrade button. The second click must not pay.
+  await page.mouse.dblclick(box.x + box.width*.71,box.y + box.height*.5)
+  assert.equal((await state()).equipment.prep.level, 0)
   await drinks.getByRole('button', {name:/^Install/}).click()
   assert.equal((await state()).equipment.prep.level, 1)
 

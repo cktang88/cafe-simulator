@@ -120,7 +120,7 @@ function Installations({game, change}: PanelProps) {
       <div><strong>Comfort {comfort(game)} → {after}</strong>
         {charge>0&&charge<selected.cost&&<p className="mg-copy">{cash(selected.cost-charge)} credit for existing work.</p>}
       </div>
-      <button type="button" className="mg-primary" disabled={active || game.phase !== 'planning' || charge>Math.max(0,game.money)}
+      <button type="button" className="mg-primary" data-purchase disabled={active || game.phase !== 'planning' || charge>Math.max(0,game.money)}
         onClick={() => change(() => setComfort(game, id))}>
         {active ? <><Check size={15}/> In use</> : !charge ? 'Use installation' : 'Buy & apply · ' + cash(charge)}
       </button>
@@ -193,7 +193,7 @@ function Layout({game, change}: PanelProps) {
             <p className="mg-copy">{seats(draft)} seats · {comfort(draft)} comfort after change{current ? ' · 50% trade-in on ' + furnishing(current)?.name : ''}</p>
             <div className="mg-row">
               <button type="button" className="mg-button" onClick={() => choose(current)}>Cancel</button>
-              <button type="button" className="mg-primary mg-grow" disabled={game.phase !== 'planning' || (cost > 0 && cost > game.money)}
+              <button type="button" className="mg-primary mg-grow" data-purchase disabled={game.phase !== 'planning' || (cost > 0 && cost > game.money)}
                 onClick={() => change(() => placeFurniture(game, slot, candidate))}>
                 {!candidate ? 'Remove' : current ? 'Replace' : 'Place'} · {cost < 0 ? 'Get ' + cash(-cost) : cash(cost)}
               </button>
