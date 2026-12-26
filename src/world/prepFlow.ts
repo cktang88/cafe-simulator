@@ -137,8 +137,9 @@ export function vortex(parent:T.Group,radius:number,color:number,froth:number,bu
     return {x:radius*r*cos(a),z:-radius*r*sin(a),r,u:a,size}
   })
   root.add(beads)
-  return (center:T.Vector3,time:number,energy:number)=>{
+  return (center:T.Vector3,time:number,energy:number,span=1)=>{
     root.position.copy(center)
+    root.scale.set(span,1,span)
     root.rotation.y=time*energy*3.46
     const height=(u:number,r:number)=>radius*(
       energy*(.021*sin(4*u+time*6+r*6)*r+.011*cos(u*7+time*12-r*4)*r-.13*(1-r)**2)+.021*r**14)

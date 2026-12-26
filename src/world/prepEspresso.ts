@@ -82,15 +82,24 @@ export const extract:PrepStep=r=>{
 
 export const steamMilk:PrepStep=r=>{
   const x=.329,z=.206
-  const s=shot('bar',[x,.171,z],[.083,.221,.262],[.229,.17])
-  const jug=place(s.still,instrument('pitcher'),x,.082,z,-.78)
+  const s=shot('bar',[x,.165,z],[.074,.282,.253],[.231,.174])
+  const jug=place(s.live,instrument('pitcher'),x,.087,z,-.78)
   hold(jug,'handle',.061,.066,0,1.47)
-  const swirl=vortex(s.live,.0359,r.order.modifier==='Oat milk'?0xf2dcb9:0xffefdc,0xfffaf3)
-  const haze=steam(s.live,.045),surface=jug.position.clone()
+  const swirl=vortex(s.live,.036,r.order.modifier==='Oat milk'?0xe5c399:0xf1dfc5,0xfffaf3,144)
+  const haze=steam(s.live,.045),surface=vec(0,0,0)
+  const up=vec(0,1,0),axis=up.clone()
   s.pose=({time,fill,finish})=>{
-    surface.y=jug.position.y+.055+fill*.019
-    swirl(surface,time,.86-.82*finish)
-    haze(surface,time,(.68+.47*fill)*(1-.56*finish))
+    const lift=1-finish
+    const roll=.036*lift*Math.sin(3.1*time)
+    const turn=-.78+.051*lift*Math.cos(2.25*time)
+    jug.rotation.set(-.028+roll,turn,.037-roll*.59,'YXZ')
+    jug.position.set(x+.0027*Math.cos(2*time),.087+.0013*Math.sin(1.75*time),z+.0025*Math.sin(2*time))
+    // Follow the center of the tilted jug at the current milk level,
+    // keeping the actual free surface horizontal.
+    axis.copy(up).applyQuaternion(jug.quaternion)
+    surface.copy(jug.position).addScaledVector(axis,.061+fill*.019)
+    swirl(surface,time,1.17-.99*finish,1-.068*fill)
+    haze(surface,time,(.67+.61*fill)*(1-.68*finish))
   }
   return s
 }
