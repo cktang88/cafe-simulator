@@ -1,5 +1,9 @@
 .ticket h2 .speaker{display:flex;align-items:center;text-align:left;gap:9px;min-height:34px;max-width:100%;line-height:1;color:#243e31;font:inherit;letter-spacing:inherit}
 .speaker span{overflow-wrap:anywhere}
+.speaker small,.speech b{display:none}
+@media(max-width:760px),(max-height:560px){
+  .speech b{display:inline;color:#ffda9f;font-weight:700}
+}
 .ticket .ticket-heading>div:first-child{min-width:0}
 .ticket .speaker svg{color:#895429}
 .ticket .speaker:hover span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
@@ -110,7 +114,9 @@
  .service .dialogue p{font-size:13px}
 }
 @media(max-height:590px) and (orientation:portrait){
- .ticket .speaker svg{width:19px;height:19px;fill:#c990453b}
+ .ticket h2 .speaker svg{width:15px;height:15px;flex-shrink:0;fill:#c990453b}
+ .ticket h2 .speaker small{display:inline;color:#744722;font:710 12px/1 var(--sans);letter-spacing:normal;margin-left:-3px}
+ .ticket h2:has(.speaker span[data-long]) .speaker small{display:none}
 }
 /* Keep the person across the bar in view and put the conversation over
    the space normally used by the ticket. A receipt can sit below a face

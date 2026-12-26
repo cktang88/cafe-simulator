@@ -67,6 +67,10 @@ try{
     const subtitle=button('Reply to Alice')
     const hasLine=await subtitle.isVisible()
     const trigger=hasLine?subtitle:button('Talk to Alice')
+    if(!hasLine){
+      assert(await trigger.locator('small').isVisible())
+      assert.equal(await trigger.getAttribute('aria-description'),g.orders[0].quote)
+    }
     if(hasLine){
       assert.ok((await subtitle.boundingBox()).height>=40)
       assert.equal(await subtitle.getAttribute('aria-description'),g.orders[0].quote)

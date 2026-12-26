@@ -74,15 +74,19 @@ export function CounterCaption({game:g,order:o,open}:{game:Game;order:Order;open
   return <div className="dialogue">
     <span>{o.customer}</span>
     {reply&&<em aria-hidden="true">Reply <kbd>T</kbd></em>}
-    <div className="speech"><MessageCircle size={16} aria-hidden="true"/><p>“{text}”</p></div>
+    <div className="speech"><MessageCircle size={16} aria-hidden="true"/><p>
+      {g.orders.length>1&&<b>{o.customer} </b>}“{text}”
+    </p></div>
     <button className="invite" aria-label={(reply?'Reply to ':'Conversation with ')+o.customer}
       aria-description={text} aria-keyshortcuts="T" onClick={open}/>
   </div>
 }
 
-export function Speaker({order:o,open}:{order:Order;open:()=>void}){
-  return <button className="speaker" title={'Talk to '+o.customer+' (T)'} aria-label={'Talk to '+o.customer} onClick={open}>
-    <span>{o.customer}</span>
+export function Speaker({game:g,order:o,open}:{game:Game;order:Order;open:()=>void}){
+  return <button className="speaker" title={'Talk to '+o.customer+' (T)'} aria-label={'Talk to '+o.customer}
+    aria-description={guestLine(g,o)} aria-keyshortcuts="T" onClick={open}>
+    <span data-long={o.customer.length>7||undefined}>{o.customer}</span>
     <MessageCircle size={18} strokeWidth={1.7} fill={o.reply?'#c69c6d57':'none'}/>
+    <small>Talk</small>
   </button>
 }
