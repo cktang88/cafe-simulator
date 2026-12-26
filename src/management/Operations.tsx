@@ -101,11 +101,35 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
   </article>
 }
 
+function Coverage({game}:{game:Game}){
+  const {values,busiest}=hoursForecast(game)
+  const open=values.filter(v=>v.open)
+  const solo=open.filter(v=>!v.staff.length).length
+  const stretch=game.staff.filter(p=>p.hired&&p.endHour-p.startHour>5)
+  return <div className="coverage">
+    <div className="mg-between">
+      <h3>Shift cover</h3>
+      <small>{solo?solo+'h solo':'All hours covered'}</small>
+    </div>
+    <div className="cover-times" aria-hidden="true">
+      {open.map(h=><span key={h.hour} data-peak={h.hour===busiest.hour||undefined}>
+        {Array.from({length:MAX_STAFF},(_,i)=><i key={i} data-work={h.staff.length>=MAX_STAFF-i||undefined}/>)}
+        <small>{h.hour%12||12}</small>
+      </span>)}
+    </div>
+    <p className="mg-copy">Peak at {timeLabel(busiest.hour)} · {busiest.staff.length?
+      busiest.staff.map(p=>p.name.split(' ')[0]).join(', '):'You solo'}</p>
+    {!!stretch.length && <p className="mg-copy">Staff slow down after five hours on shift.</p>}
+  </div>
+}
+
 export function Staff({game, change, go}: PanelProps) {
   const hired = game.staff.filter(s => s.hired)
   const applicants = game.staff.filter(s => !s.hired)
   const list = useRef<HTMLDivElement>(null)
   const [selected, select] = useState('')
+  const [browse, showApplicants] = useState(false)
+  const candidates = useRef<HTMLDivElement>(null)
   const current = hired.find(p=>p.id===selected) ?? hired[0]
   const remaining = budgetLeft(game)
   const cover = !current ? rushShift(game,'') : undefined
@@ -115,6 +139,7 @@ export function Staff({game, change, go}: PanelProps) {
       const error = hire(game, person.id)
       if (!error) {
         pending.current = person.id
+        showApplicants(false)
         select(person.id)
       }
       return error
@@ -150,16 +175,21 @@ export function Staff({game, change, go}: PanelProps) {
         </div>}
         <StaffCard key={current.id} game={game} change={change} person={current} recruit={recruit}/>
       </div>}
-      <div className="applicants">
-        <h3>Applicants</h3>
-        <div className="candidate-list">
+      <div className="applicants" ref={candidates}>
+        {current && !browse && <Coverage game={game}/>}
+        {current ? <button type="button" className="mg-button" aria-expanded={browse}
+          onClick={()=>{
+            showApplicants(!browse)
+            requestAnimationFrame(()=>candidates.current?.scrollIntoView({block:'nearest'}))
+          }}>{browse?'Back to shift cover':'View applicants'}</button> : <h3>Applicants</h3>}
+        {(!current||browse)&&<div className="candidate-list">
           {applicants.map(person => <StaffCard key={person.id} game={game} change={change} person={person} recruit={recruit}/>)}
           {cover && <aside className="shift-note">
             <span className="mg-eyebrow">Cover the rush</span>
             <strong>{timeLabel(cover.start)} – {timeLabel(cover.end)}</strong>
             <p>Give your first hire a shorter shift to help at peak hours.</p>
           </aside>}
-        </div>
+        </div>}
       </div>
     </div>
   </div>

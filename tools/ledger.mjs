@@ -91,6 +91,9 @@ try{
  const box=await hire.boundingBox()
  const point=[box.x+box.width/2,box.y+box.height/2]
  await page.touchscreen.tap(...point)
+ // Even a delayed repeat on a heavily loaded browser must never hire the
+ // next applicant. This exceeds the desk's ordinary 375 ms tap guard.
+ await page.waitForTimeout(430)
  await page.touchscreen.tap(...point)
  const state=await saved()
  assert.deepEqual(state.staff.filter(e=>e.hired).map(e=>e.id),['sam'])
@@ -105,6 +108,7 @@ try{
  const employee=name=>page.getByRole('article',{name})
  const recruit=async name=>{
    const person=employee(name)
+   if(!await person.count())await click('View applicants')
    await person.getByRole('button',{name:/^Hire/}).press('Enter')
    await person.getByRole('combobox',{name:'Start'}).waitFor()
    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Start')
@@ -117,8 +121,10 @@ try{
  const roster=await saved()
  assert.equal(roster.staff.filter(p=>p.hired).length,3)
  assert.equal(projectedWages(roster),3*16+3*16+8*19)
- assert.equal(await page.getByRole('button',{name:'Team full'}).count(),2)
  await shot('crew-390')
+ await click('View applicants')
+ assert.equal(await page.getByRole('button',{name:'Team full'}).count(),2)
+ await click('Back to shift cover')
  const choose=page.getByRole('group',{name:'Choose an employee'})
  await choose.getByRole('button',{name:/^Sam/}).click()
  await role.selectOption('cashier')
