@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {batch,box,canvasTex,group,random,shape} from './build'
+import {batch,box,canvasTex,group,mat,random,shape} from './build'
 import type {Palette} from './interior'
 import type {DisplayPlan} from './retailPlan'
 import type {Goods} from './retailGoods'
@@ -26,6 +26,7 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
     for(let i=0;i<6000;i++)c.fillRect(randomize()*384,randomize()*512,1.6,1)
   })
   const paper=new T.MeshStandardMaterial({map,roughness:.92,side:T.DoubleSide})
+  const crust=mat(0xb16729,.8)
   for(let i=0;i<6;i++){
     const {x,y,z}=tray(i)
     const sheet=new T.PlaneGeometry(.311,.41,14,18)
@@ -38,10 +39,18 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
     sheet.computeVertexNormals()
     const liner=shape(root,sheet,paper,x,y,z)
     liner.rotation.set(-Math.PI/2,0,.026*(randomize()-.5))
+    for(let j=0;j<18;j++){
+      const side=j%2?1:-1
+      const dx=side*(.038+randomize()*.106),dz=.362*(randomize()-.5)
+      const flake=shape(root,new T.IcosahedronGeometry(.0007+.00139*randomize()),crust,x+dx,y+.00129,z+dz)
+      flake.scale.set(.73+.84*randomize(),.45,.92)
+      flake.rotation.y=randomize()*Math.PI
+    }
     for(const sign of [-1,1]){
       const end=z+sign*.222
       box(root,m.brass,x,y+.007,end,.052,.006,.031,.002)
-      labels.mount(root,i,x,y+.031,end+sign*.009,.92,sign<0?Math.PI:0,-.19)
+      const guest=sign<0
+      labels.mount(root,i,x,y+(guest?.031:.008),end+sign*.015,guest?.92:.79,guest?Math.PI:0,-.19)
     }
   }
   batch(root)
@@ -52,7 +61,7 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
       const {x,y,z}=tray(i)
       const {product:p,count}=line
       const crescent=p.base==='croissant'
-      const width=crescent?.211:.155
+      const width=crescent?.216:.191
       const rand=random(i+727)
       for(let j=0;j<count;j++){
         const stagger=i%2===0?1:-1
@@ -63,7 +72,7 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
           at:[x+dx+.012*(rand()-.5),y+.00121,z+dz+.015*(rand()-.5)],
           yaw:(rand()-.5)*(crescent?.27:1.5),
           scale:(crescent?.943:1.14)+.046*rand(),
-          footprint:[width,.179],
+          footprint:[width,.196],
         })
       }
     })
