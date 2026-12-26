@@ -163,6 +163,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   })
   const root = new T.Group()
   root.name = 'person-' + key
+  root.userData.rig = rig
   root.userData.patience = 1
   root.userData.ready = false
   const actor = clone(source) as T.Group

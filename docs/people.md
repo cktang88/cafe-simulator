@@ -77,3 +77,14 @@ python3 tools/people/bake.py --cache /tmp/cafe-rocketbox --verify
 The first command downloads about 1.95 GB of source assets from the pinned revision, checks all 184 files against [the SHA-256 manifest](../tools/people/inputs.sha256) and writes the 23 GLBs to `public/people`. Keep the cache outside the checkout to avoid adding large FBX files and uncompressed textures to version control. The second command verifies an existing cache offline. Omit `--fetch` to rebuild from the local source files. Add `--out /tmp/people` to compare a fresh build without overwriting the shipped assets, or `--only guest0 staff1 motions-f` to rebuild selected outputs. The alternate output folder receives copies of the license and credits.
 
 The conversion first generates resized WebP maps. Blender then extracts skeletons, skin weights, expression deltas, clothing and motion tracks. The final writer packs those arrays into glTF 2.0 binary containers with embedded WebP maps. A complete local rebuild with the original tools reproduced all 23 shipped GLBs byte for byte. Texture codecs and FBX importers can vary across versions.
+
+### Rendering menu portraits
+
+After installing the game's development dependencies, run `node tools/people/portraits.mjs`. The script starts a local Vite server and a headless Chromium session, loads the same rig, shaders and environment as the room, and checks the format, dimensions and image entropy before writing each thumbnail. Set `CHROME` to the Chromium executable if it is installed somewhere other than `/usr/bin/chromium`.
+
+```sh
+node tools/people/portraits.mjs --check
+node tools/people/portraits.mjs --role staff --id 1 --out /tmp/portraits
+```
+
+The first command exercises every portrait without writing files. The second renders a single team member. WebGL device, renderer and compression differences can affect the final pixels.
