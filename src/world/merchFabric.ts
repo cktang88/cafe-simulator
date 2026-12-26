@@ -193,3 +193,100 @@ export function tote(g:T.Group, color:string, brand:Brand, detail:boolean) {
   }
   batch(g)
 }
+
+export function shirt(g:T.Group, color:string, brand:Brand, detail:boolean) {
+  const {cloth, cord, thread} = fabric(color,brand,detail)
+  const pit = .64, opening = .40
+  // Front and back share the same cut at the hem, side seams and shoulders.
+  // The crew neck dips lower in front, exposing the hanger through the collar.
+  const body = (side:number):Surface => (u,v) => {
+    const s = 2*u-1, lateral = abs(s)
+    const atNeck = Math.sqrt(Math.max(0,1-(s/opening)**2))
+    const shoulder = 655 - 47*s*s - (side > 0 ? 77 : 23)*atNeck
+    const hem = 4.3 + 2.2*sin(4*s+.3) + 2*s*s + 1.2*sin(13*s-v*2)
+    const y = mix(hem, shoulder, v)
+    const width = 217 + 8*(1-v) - 5.5*sin(v*Math.PI)**2
+    const arm = Math.max(0,(v-pit)/(1-pit))
+    const armpit = pulse(11*(v-pit))*lateral**4
+    const x = s*(width - 13*sin(arm*Math.PI)**2) + 1.3*sin(v*12.7)
+    const t = T.MathUtils.smoothstep(v,.85,1)
+    const round = Math.max(0, 1-s*s)**.42
+    const back = 3.8*sin(3*v+5*s)*(1-v)
+    const sleeve = 47*Math.max(0,1-(arm*2-1)**2)**.67
+    // Gravity puts broad vertical folds below the chest. Narrower diagonal
+    // wrinkles run from the sleeve seam as the hanger pulls on each shoulder.
+    const folds = 3.1*sin(s*8+2.7*v) + 3.3*cos(s*15 + sin(3*v) + v*2)
+      + 1.7*sin(s*24 + 2*v + .86*cos(11*v+s*5))
+    const gather = (2.7*sin(32*s + 9*v) + 5.4*cos(s*22 + v*13))*lateral**2
+    const drape = (3.4*sin(47*v + lateral*9) - 5.6*cos(26*v + lateral*16)) * pulse((v-.65)*4.7)
+    const hemTurn = 2.2*pulse((v-.012)*58) - .85*pulse((v-.039)*111)
+    const chest = 34 + 10*sin(3*v) + folds*(1.18-.65*v) + gather + lateral*drape + hemTurn
+    const z = back + side*(mix(round*chest, atNeck*(side>0 ? 41 : 26),t) + sleeve*lateral**5)
+    const shade = .97 - .23*armpit - .16*pulse(v*110) - .15*pulse((1-v)*80)*atNeck
+    return [x,y,z,shade]
+  }
+  for (const side of [1,-1]) {
+    const cut = body(side)
+    panel(g,cloth,detail ? 90 : 30,detail ? 75 : 25,cut,{
+      flip: side < 0,
+      print: side === 1 ? (_,__,p) => [.5+p[0]/213,.5+(p[1]-435)/213] : undefined,
+      texture: (u,v,p) => [15*u,p[1]/29],
+    })
+    seam(g,cord,t=>cut(t,0),1.8,detail ? 76 : 24)
+    if (detail) {
+      for (const v of [.034,.041]) seam(g,thread,t=>cut(t,v),.7,80)
+      for (const s of [0,1]) seam(g,cord,t=>cut(s,t*pit),1.15,48)
+    }
+
+    const neck:Surface = (u,v) => {
+      const a = Math.PI*u
+      const [x,y,z] = cut(.5-.5*opening*cos(a),1)
+      const rib = .7*sin(112*a)+1.2*sin(Math.PI*v)
+      return [x*(1-.16*v),mix(y,660,.2*v)+5*v,
+        z*(1-.14*v) + side*(1.65+rib)*sin(a),.95 - .18*pulse(7*v)]
+    }
+    panel(g,cloth,detail ? 84 : 24,detail ? 8 : 3,neck,{
+      flip: side < 0,
+      texture:(u,v)=>[u*8,v*.66],
+    })
+    seam(g,cord,t=>neck(t,0),1.28,detail ? 64 : 21)
+    seam(g,thread,t=>neck(t,1),1.74,detail ? 64 : 21)
+  }
+
+  for (const side of [1,-1]) {
+    // Fit a closed tube to the exact armhole boundary. The outer edge of
+    // each cuff hangs a little higher than the inner edge, even from behind.
+    const front = body(1), back = body(-1)
+    const sleeve:Surface = (u,v) => {
+      const a = tau*u, s = .5-.5*cos(a)
+      const [x0,y0,z0] = (u <= .5 ? front : back)(side > 0 ? 1 : 0,pit+(1-pit)*s)
+      const seam = pulse(34*(v-.878))
+      const x = side*(302 + 79*(2*s-1) + 1.5*sin(4*a))
+      const y = 390 + 39*(2*s-1) + 1.5*cos(3*a)
+      const depth = sin(a) * (47 + 5*sin(4*a+v) + 1.9*cos(8*a-2*v))
+      const belly = sin(Math.PI*v)
+      return [mix(x0,x,v) + side*belly*(11*s-4), mix(y0,y,v) + belly*15*s,
+        mix(z0,depth,v) + sin(a)*(belly*(8 + 4*sin(6*a+v)) - 1.6*seam),
+        .975 - .29*(1-s)**3 - .23*pulse(24*v) - .12*seam]
+    }
+    panel(g,cloth,detail ? 72 : 24,detail ? 33 : 9,sleeve,{
+      closed:true,flip:side>0,
+      texture:(u,v)=>[u*13,v*6],
+    })
+    seam(g,cord,t=>sleeve(t,1),1.55,detail ? 68 : 24)
+    if (detail) {
+      seam(g,cord,t=>sleeve(t,0),1.41,68)
+      for (const v of [.869,.9]) seam(g,thread,t=>sleeve(t,v),.72,68)
+    }
+  }
+
+  const hanger = mat(0xb1794a,.4)
+  const brushed = mat(0xcfcbbe,.28,.85)
+  line(g,hanger,[[-147,540,0],[-100,588,0],[-72,611,0],[-45,639,0],[0,646,0],[45,639,0],[72,611,0],[100,588,0],[147,540,0]],
+    8.2,detail ? 14 : 7,detail ? 37 : 14)
+  line(g,brushed,[[0,651,0],[0,679,0],[1,693,0],[14,706,0],[29,722,0],[32,744,0],
+    [24,761,0],[8,772,0],[-13,772,0],[-29,760,0],[-34,741,0]],
+    3.5,detail ? 12 : 6,detail ? 42 : 16)
+  ball(g,brushed,-34,741,0,3.53,detail ? 10 : 7)
+  batch(g)
+}
