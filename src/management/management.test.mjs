@@ -13,14 +13,17 @@ test('manage a café from setup to the next morning', { timeout: 180_000 }, asyn
   })
   t.after(() => server.close())
   await server.listen()
+  // This workflow checks the management UI independent of GPU availability.
+  // Opt into the live 3D room with MANAGEMENT_WEBGL=1 on a graphics machine.
   const browser = await chromium.launch({
+    args: process.env.MANAGEMENT_WEBGL ? ['--enable-unsafe-swiftshader'] : ['--disable-webgl'],
     executablePath: process.env.CHROME || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
   })
   t.after(() => browser.close())
   const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1100, height: 850 } })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  page.setDefaultTimeout(15_000)
+  page.setDefaultTimeout(process.env.MANAGEMENT_WEBGL ? 55_000 : 15_000)
   await page.goto(server.resolvedUrls.local[0])
   // The dock remains painted behind an open desk and is inert.
   const role = (kind, name) => page.getByRole(kind, { name, exact: typeof name === 'string' }).last()
