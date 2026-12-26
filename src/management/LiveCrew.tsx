@@ -1,0 +1,103 @@
+import {ArrowRight,Clock3} from 'lucide-react'
+import {useState,type ReactNode} from 'react'
+import {extendShift,formatTime,projectedWages,type Game} from '../sim'
+import {cash,LinkButton,timeLabel,useQuote,type PanelProps} from './common'
+import {liveShift} from './liveShift'
+import {budgetLeft} from './shiftPlan'
+import './liveCrew.css'
+
+type Assignment=ReturnType<typeof liveShift>['assignments'][number]
+const job={barista:'Barista',cashier:'Cashier','all-rounder':'All-rounder'}
+
+function Relief({game,change,assignment}:{game:Game,change:PanelProps['change'],assignment:Assignment}){
+  const [review,ask]=useState('')
+  const {quote,person}=assignment
+  const accept=useQuote(quote?.confirmation??'',()=>{
+    if(quote)change(()=>extendShift(game,person.id,quote.confirmation))
+  })
+  if(!quote)return null
+  const first=person.name.split(' ')[0]
+  const when=timeLabel(quote.until)
+  return review!==quote.confirmation?
+    <button className="extra-hour" onClick={()=>ask(quote.confirmation)}>
+      <Clock3 size={16}/>Ask {first} to stay 1h · +{cash(quote.cost)}
+    </button>:
+    <div className="extra-terms" role="group" aria-label={'Extra hour for '+first}>
+      <strong>Until {when} today · +{cash(quote.cost)} at close</strong>
+      <p>Wages today {cash(quote.wages)}. Usual finish tomorrow.</p>
+      {quote.overBudget>0&&<p className="mg-warn">{cash(quote.overBudget)} over budget.</p>}
+      {quote.cashGap>0&&<p className="mg-warn">Need {cash(quote.cashGap)} in sales to cover bills.</p>}
+      <div className="mg-row">
+        <button autoFocus className="mg-button" onClick={()=>ask('')}>Cancel</button>
+        <button className="mg-primary" data-purchase {...accept}>Add hour · {cash(quote.cost)}</button>
+      </div>
+    </div>
+}
+
+function Workmate({assignment:a,game:g,change,go}:{assignment:Assignment}&Pick<PanelProps,'game'|'change'|'go'>){
+  const {person:p,order,next}=a
+  const running=a.duty||order
+  const state=order?(order.remedy?'Remaking for ':'Serving ')+order.customer:
+    next?'Next up · '+next.customer:a.duty?'Free for the next ticket':a.upcoming?'Starts '+timeLabel(p.startHour):'Off duty'
+  const history=g.today.byEmployee?(a.count+' served today'):(p.served+' career orders')
+  const clock=a.overtime?'In overtime':running?(p.extended?'Extended to ':'Until ')+timeLabel(p.endHour):
+    a.upcoming?'Until '+timeLabel(p.endHour):history
+  const selected=order??next
+  const contents=<>
+    <img alt="" src={import.meta.env.BASE_URL+'people/staff-portrait'+g.staff.indexOf(p)+'.webp'}/>
+    <span>
+      <strong>{p.name}</strong>
+      <small>{job[p.role]}{running?' · '+history:''}</small>
+    </span>
+    <span><b>{state}</b><small>{clock}</small></span>
+    {selected&&<ArrowRight size={15}/>}
+  </>
+  return <article aria-label={p.name} className="live-workmate">
+    {selected?<button className="watch-ticket" onClick={()=>go('visit:ticket/'+selected.id)}
+      aria-label={'View '+selected.customer+' with '+p.name}>{contents}</button>:<div className="watch-ticket">{contents}</div>}
+    {a.slowed&&<small>{p.name.split(' ')[0]} is slowing down after five hours.</small>}
+    <Relief game={g} change={change} assignment={a}/>
+  </article>
+}
+
+type LiveProps=Pick<PanelProps,'game'|'change'|'go'>&{roles:ReactNode,coverage:ReactNode}
+export function LiveCrew({game:g,change,go,roles,coverage}:LiveProps){
+  const {working,waiting,assignments,ticket,remaining,held}=liveShift(g)
+  const running=working.length
+  const remainingBudget=budgetLeft(g)
+  const heading=ticket?.status==='ready'?'Serve':ticket?.status==='making'?'In prep':ticket===held?'Yours':'Help'
+  const team=running?running+' on duty':assignments.some(a=>a.overtime)?'Finishing up':
+    assignments.length?'No crew on duty':'Working solo'
+  return <div className="team-book live-crew">
+    <div className="live-counter">
+      <div aria-live="polite">
+        <h3>{waiting.length?waiting.length+' waiting':'No one waiting'}</h3>
+        <span>{formatTime(g.time)} · {team}</span>
+      </div>
+      {ticket?<button className="mg-primary" onClick={()=>go('visit:ticket/'+ticket.id)}>
+        <span>{heading} · {ticket.customer}
+          {ticket.status==='waiting'&&remaining<=ticket.duration+3&&<small>About to leave</small>}
+        </span><ArrowRight size={17}/>
+      </button>:<LinkButton onClick={()=>go('')}>Back to café</LinkButton>}
+    </div>
+    {assignments.length?<div className="live-spread">
+      {roles}
+      <section className="live-list" aria-label="Today’s crew">
+        {assignments.map(a=><Workmate key={a.person.id} assignment={a} game={g} change={change} go={go}/>)}
+      </section>
+      <section className="live-cost">
+        {coverage}
+        <div className="mg-between">
+          <strong>{cash(projectedWages(g)+g.today.wages)} wages</strong>
+          <LinkButton onClick={()=>go('finance')}>{remainingBudget!==null&&remainingBudget<0?
+            cash(-remainingBudget)+' over budget':'Review bills'}</LinkButton>
+        </div>
+        <p className="mg-copy">{g.phase==='closing'?'Staff earn overtime for finishing tickets.':
+          'Plan shifts before opening. Offer one extra hour in the final hour of a shift, up to 10h total.'}</p>
+      </section>
+    </div>:<div className="solo-crew">
+      <p>Hire before opening tomorrow. You can ask for help just during the rush.</p>
+      <LinkButton onClick={()=>go('hours')}>Check busy hours</LinkButton>
+    </div>}
+  </div>
+}

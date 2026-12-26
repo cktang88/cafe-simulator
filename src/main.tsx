@@ -101,6 +101,15 @@ function App(){
    setEditing(false)
    setDirty(false)
    if(t==='back'){save.stage='identity';persist();draw();setTab('');return}
+   if(t.startsWith('visit:ticket/')){
+     const order=g.orders.find(o=>o.id===t.slice('visit:ticket/'.length))
+     if(order){
+       visit('floor')
+       select(order.id)
+       setTab('')
+     }
+     return
+   }
    if(t.startsWith('visit:kitchen/')){
      const [,item,count]=t.split('/')
      const trays=Number(count)

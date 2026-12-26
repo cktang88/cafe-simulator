@@ -10,6 +10,7 @@ import { cash, LinkButton, Meter, Metric, percent, Picker, timeLabel, type Panel
 import {tradingTarget} from '../sim/business'
 import {Logo} from '../Art'
 import {budgetLeft, campaignEstimate, extraItems, hoursForecast, rushShift} from './shiftPlan'
+import {LiveCrew} from './LiveCrew'
 import './operations.css'
 
 const roles: {id: Role; name: string; description: string}[] = [
@@ -117,7 +118,7 @@ function OwnerPlan({game:g,change,go}:Pick<PanelProps,'game'|'change'|'go'>){
     <p className="mg-copy">{solo?'You’re working solo. This choice applies when a teammate joins you.':
       focus==='shared'?'Take any order. A free teammate picks up the next ticket automatically.':
       focus==='specials'&&!special?'Feature a special to get first pick of its orders.':
-      <>First pick of {focus==='specials'?'specials':'requests like oat milk or decaf'}. Pass one back or the team takes over in seconds.</>}</p>
+      <>First pick of {focus==='specials'?'specials':'oat milk, decaf and other requests'}. Pass back or wait for a free teammate.</>}</p>
     {focus==='specials'&&!special&&<LinkButton onClick={()=>go('menu')}>Open menu</LinkButton>}
   </section>
 }
@@ -125,22 +126,27 @@ function OwnerPlan({game:g,change,go}:Pick<PanelProps,'game'|'change'|'go'>){
 function Coverage({game}:{game:Game}){
   const {values,busiest}=hoursForecast(game)
   const open=values.filter(v=>v.open)
+  const now=game.phase==='open'||game.phase==='closing'
+  const later=open.find(h=>h.hour>game.time/60&&!h.staff.length)
+  const soon=open.find(h=>h.hour>game.time/60&&h.staff.some(p=>p.startHour===h.hour))
   const solo=open.filter(v=>!v.staff.length).length
   const stretch=game.staff.filter(p=>p.hired&&p.endHour-p.startHour>5)
   return <div className="coverage">
     <div className="mg-between">
       <h3>Shift cover</h3>
-      <small>{solo?solo+'h solo':'All hours covered'}</small>
+      <small>{now?later?'Solo at '+timeLabel(later.hour):'To '+timeLabel(game.closeHour):solo?solo+'h solo':'All hours covered'}</small>
     </div>
     <div className="cover-times" aria-hidden="true">
-      {open.map(h=><span key={h.hour} data-peak={h.hour===busiest.hour||undefined}>
+      {open.map(h=><span key={h.hour} data-peak={h.hour===(now?Math.floor(game.time/60):busiest.hour)||undefined}>
         {Array.from({length:MAX_STAFF},(_,i)=><i key={i} data-work={h.staff.length>=MAX_STAFF-i||undefined}/>)}
         <small>{h.hour%12||12}</small>
       </span>)}
     </div>
+    {now?<p className="mg-copy">{soon?soon.staff.filter(p=>p.startHour===soon.hour).map(p=>p.name.split(' ')[0]).join(' & ')+' in at '+timeLabel(soon.hour)+'.':'No more shifts starting today.'}</p>:
     <p className="mg-copy">Peak at {timeLabel(busiest.hour)} · {busiest.staff.length?
       busiest.staff.map(p=>p.name.split(' ')[0]).join(', '):'You solo'}</p>
-    {!!stretch.length && <p className="mg-copy">Staff slow down after five hours on shift.</p>}
+    }
+    {!now&&!!stretch.length && <p className="mg-copy">Staff slow down after five hours on shift.</p>}
   </div>
 }
 
@@ -175,6 +181,9 @@ export function Staff({game, change, go}: PanelProps) {
     newHire?.closest('.crew-slip')?.scrollIntoView({block:'nearest'})
     start?.scrollIntoView({block:'nearest'})
   }, [hired.length])
+  if(game.phase==='open'||game.phase==='closing')return <LiveCrew game={game} change={change} go={go}
+    roles={game.phase==='open'&&<OwnerPlan game={game} change={change} go={go}/>}
+    coverage={game.phase==='open'&&<Coverage game={game}/>}/>
   return <div className="team-book" ref={list}>
     <div className="staff-cost" role="status">
       <span>{hired.length} of {MAX_STAFF} hired</span>
