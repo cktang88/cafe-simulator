@@ -8,7 +8,7 @@ export {
 } from './business'
 export { buyStock, freeQty, restock, restockQuote, setAutoRestock, setPar } from './inventory'
 export { addProduct, available, bake, designProduct, editProduct, orderMerch, portions, removeProduct, setRefill } from './products'
-export { forecast } from './customers'
+export { forecast, pricingImpact } from './customers'
 export { chooseEvent } from './events'
 export { dismissOrder, finishOrder, orderBlocker, serveOrder, startOrder } from './service'
 export { closeDay, createGame, nextDay, openDay, tick } from './game'

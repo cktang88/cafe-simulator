@@ -64,16 +64,43 @@ const profiles: Persona[] = [
 
 const hourlyTraffic = [2.2, 4, 6.3, 8.6, 7.1, 4.8, 4.5, 6.9, 6.2, 4.8, 5.2, 4.7, 3.8, 3.4, 3, 2.7, 2, 1.4]
 
+// A visitor notices the price of a usual order, not the sum of all
+// listed products. Compare each item with the suggested price for its
+// actual recipe. Category weights keep a rack of shirts from drowning out
+// the coffee board. Saturation limits the effect of a single loss leader.
+export function pricingImpact(g: Game) {
+  const weight = [.82,.14,.04]
+  const sums = [0,0,0], counts = [0,0,0]
+  for (const p of g.products) {
+    if (!p.enabled || available(g,p)<1) continue
+    const group = p.temp ? 0 : p.category==='bakery' ? 1 : 2
+    const exposure = p.special ? 1.6 : 1
+    sums[group] += exposure * Math.log(clamp(p.price/p.suggested,.55,2))
+    counts[group] += exposure
+  }
+  let share=0,weighted=0
+  for(let i=0;i<weight.length;i++)if(counts[i]){
+    weighted+=weight[i]*sums[i]/counts[i]
+    share+=weight[i]
+  }
+  const index=share?Math.exp(weighted/share):1
+  // A 10% price increase reduces expected visits by about 7%. Customers
+  // who do arrive may still trade down or decide it exceeds their budget.
+  return {index,traffic:clamp(index**-.75,.64,1.22)}
+}
+
 export function forecast(g: Game, hour: number): number {
   const weather = {Sunny:1, Overcast:.99, Heat:1.06, Rain:.86, Cold:.96}[g.weather]
   const weekend = (g.day - 1) % 7 >= 5
   const day = weekend ? (hour < 9 ? .66 : hour < 14 ? 1.3 : 1.1) : 1
   const reach = g.campaigns.reduce((boost,p) => boost + campaigns.find(c => c.id === p.id)!.reach, 1)
   const menu = g.products.filter(p => p.enabled)
-  const selection = .84 + Math.min(menu.length, 12) * .01 + Math.min(menu.filter(p => p.special).length, 3) * .035
+  const selection = .84 + Math.min(menu.length, 12) * .01 +
+    Math.min(menu.filter(p => p.special && available(g,p)>0).length, 3) * .035
+  const {traffic}=pricingImpact(g)
   const reputation = 1 + (g.reputation - 4) * .22
   const room = .86 + comfort(g) / 350
-  return cents((hourlyTraffic[Math.floor(hour) - 5] ?? 0) * weather * day * reach * selection * reputation * room * g.demand)
+  return cents((hourlyTraffic[Math.floor(hour) - 5] ?? 0) * weather * day * reach * selection * reputation * room * traffic * g.demand)
 }
 
 export function nextArrival(g: Game): number {
@@ -235,7 +262,10 @@ export function arrive(g: Game, tutorial = false): void {
     if(roll<gift)return choose(gifts)
     if(roll<gift+snack)return choose(food)
   }
-  const main = purpose() || choose(drinks.filter(affordable)) || choose(options) || choose(menu)!
+  const target=purpose() || choose(drinks.filter(affordable))
+  if (!tutorial && !target && drinks.length)
+    return walkAway(g,name,'High prices','decided the drinks were outside their budget.')
+  const main = target || choose(options) || choose(menu)!
   const party = main.category==='merch' ? 1 : Math.min(group, available(g,main))
   const wantsSeat = main.category !== 'merch' && random(g) < profile.dineIn
   const room = seats(g) - occupied(g) >= party
