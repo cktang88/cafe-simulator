@@ -6,30 +6,32 @@ import {adjustReputation,clamp,log,preferenceRoll} from './common'
 import type {Activity, Game, Guest, House, Result} from './types'
 
 export const defaultHouse: Readonly<Required<House>> = Object.freeze({
-  service:'both',laptops:'always',tables:0,calls:'inside',sound:'social',sharing:'shared',complaints:'remake',clearing:'team',
+  service:'both',laptops:'always',tables:0,calls:'inside',sound:'social',music:'soft',sharing:'shared',complaints:'remake',clearing:'team',
 })
 const options: {[K in keyof House]-?: Required<House>[K][]} = {
   service:['both','here','takeaway'],laptops:['always','offPeak','never'],
   tables:[0,45,90],calls:['inside','outside'],sound:['social','quiet'],sharing:['private','shared','open'],
-  complaints:['remake','credit'],clearing:['team','return'],
+  complaints:['remake','credit'],clearing:['team','return'],music:['off','soft','lively'],
 }
 export const activities:Activity[]=['laptop','phone','call','chat','read','break']
 export function validHouse(h:House):boolean{
   return !!h && typeof h==='object' && Object.getPrototypeOf(h)===Object.prototype &&
     Object.keys(h).every(key=>Object.hasOwn(options,key)) &&
     (Object.keys(options) as (keyof House)[]).every(k=>
-      ((k==='sharing'||k==='complaints'||k==='clearing')&&!Object.hasOwn(h,k))||Object.hasOwn(h,k)&&(options[k] as unknown[]).includes(h[k]))
+      ((k==='sharing'||k==='complaints'||k==='clearing'||k==='music')&&!Object.hasOwn(h,k))||Object.hasOwn(h,k)&&(options[k] as unknown[]).includes(h[k]))
 }
 export function setHouse(g:Game,patch:Partial<House>):Result{
   if(g.event||g.phase==='closing'||g.phase==='report')return 'Update your house rules between orders or before opening.'
   const next={...defaultHouse,...g.house,...patch}
   if(!validHouse(next))return 'Choose one of the posted house rules.'
+  const before=g.phase==='open'?atmosphere(g).noise:1
   g.house=next
   // Ending a call is permanent. A later change to the sign cannot
   // reconnect the same caller in the middle of a conversation.
   if(next.calls==='outside'){
     for(const q of [...g.guests,...g.orders])if(q.activity==='call')q.activity='phone'
   }
+  if(before<1&&atmosphere(g).noise>before)respondToNoise(g)
   return null
 }
 
@@ -59,7 +61,10 @@ export function atmosphere(g:Game){
   const prep=g.orders.filter(o=>o.status==='making').length
   const reflect=floorNotes(g.decor).reflect
   const voices=((conversations+.32*queue)*(quiet?.51:1)+calls*1.22)*reflect
-  const noise=clamp((.16*seated+.44*queue+1.5*voices+1.34*prep*reflect+.23*laptops)/9,0,1)
+  // Soft music retains the original room balance. Keep the player's
+  // personal listening preferences entirely separate from guest comfort.
+  const music=g.house?.music==='lively'?.105:g.house?.music==='off'?-.035:0
+  const noise=clamp((.16*seated+.44*queue+1.5*voices+1.34*prep*reflect+.23*laptops)/9+music*reflect,0,1)
   const label=noise<.18?'Quiet':noise<.4?'Low hum':noise<.71?'Lively':'Loud'
   return {seated,queue,voices,conversations,laptops,calls,prep,noise,label}
 }

@@ -22,6 +22,8 @@ const url=(name:string)=>import.meta.env.BASE_URL+'audio/'+name+'.mp3'
 const active=()=>sound.enabled&&sound.started&&!document.hidden
 const idle=()=>{}
 let index=0,failed=0
+let speakers=1
+const songLevel=()=>Math.min(1,sound.volume*(sound.inside?speakers:1))
 let music:HTMLAudioElement|undefined, fading:HTMLAudioElement|undefined
 let fadeFrame=0
 let context:AudioContext|undefined, fx:GainNode|undefined
@@ -127,7 +129,7 @@ function stream(el:HTMLAudioElement){
 function selectSong(){
   const el=new Audio()
   music=el
-  el.volume=sound.volume
+  el.volume=songLevel()
   el.onended=()=>{if(music===el)sound.next()}
   el.onplaying=()=>{if(music===el)failed=0}
   el.onerror=()=>{
@@ -147,7 +149,7 @@ function step(){
     const fade=()=>{
       const remaining=1-(performance.now()-start)/550
       if(remaining<=0){fadeEnd();return}
-      out.volume=Math.min(sound.volume,level)*remaining
+      out.volume=Math.min(songLevel(),level)*remaining
       fadeFrame=requestAnimationFrame(fade)
     }
     fade()
@@ -165,6 +167,11 @@ export const sound={
   listen:ambience.listen,
   actors:ambience.actors,
   room(g:Game,place:string,focus:Focus='floor'){
+    const mix=g.house?.music==='off'?0:g.house?.music==='lively'?1.13:1
+    if(mix!==speakers){
+      speakers=mix
+      if(sound.started&&sound.inside)sound.play()
+    }
     const next=roomMix(g,place,focus)
     if(sameRoom(next,room))return
     room=next
@@ -189,9 +196,9 @@ export const sound={
     }
     unlock()
     if(fx&&context)fx.gain.setTargetAtTime(sound.ambience,context.currentTime,.015)
-    if(sound.volume>0&&failed<tracks.length){
+    if(songLevel()>0&&failed<tracks.length){
       const main=music??selectSong()
-      main.volume=sound.volume
+      main.volume=songLevel()
       stream(main)
     }else{fadeEnd();music?.pause()}
     if(sound.inside&&sound.ambience){

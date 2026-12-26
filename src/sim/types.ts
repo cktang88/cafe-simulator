@@ -113,6 +113,7 @@ export interface House {
   tables: 0 | 45 | 90
   calls: 'inside' | 'outside'
   sound: 'social' | 'quiet'
+  music?: 'off' | 'soft' | 'lively'
   sharing?: 'private' | 'shared' | 'open'
   clearing?: 'team' | 'return'
   complaints?: 'remake' | 'credit'

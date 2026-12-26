@@ -11,7 +11,7 @@ test('posted rules persist and old saves retain normal service',()=>{
   assert.equal(setHouse(g,{service:'here',tables:45,laptops:'offPeak'}),null)
   assert.deepEqual(g.house,{...defaultHouse,service:'here',tables:45,laptops:'offPeak'})
   assert.ok(validateGame(JSON.parse(JSON.stringify(g))))
-  for(const [key,value] of [['service','walk'],['laptops',false],['tables','0'],['calls','never'],['sound','loud'],['unknown',0]] as const){
+  for(const [key,value] of [['service','walk'],['laptops',false],['tables','0'],['calls','never'],['sound','loud'],['music','blasting'],['unknown',0]] as const){
     const damaged=structuredClone(g)
     Object.assign(damaged.house!,{[key]:value})
     assert.equal(validateGame(damaged),false)
@@ -21,6 +21,38 @@ test('posted rules persist and old saves retain normal service',()=>{
   }
   const hours=[7.99,8,9.99,10,11.99,12,13.99,14]
   assert.deepEqual(hours.map(h=>allowsLaptops(g,h*60)),[true,false,false,true,true,false,false,true])
+})
+
+test('house music is saved, with the original room balance for legacy shops and a quieter room when off',()=>{
+  const g=createGame(7)
+  setHouse(g,{service:'here'})
+  openDay(g)
+  const first=g.orders[0]
+  first.activity='read'
+  serve(g,first)
+  g.guests.push(...['Guest1','Guest2'].map((customer,i):Guest=>({
+    customer,portrait:i,activity:'chat',party:i===0?3:2,until:g.time+45,
+  })))
+  delete g.house!.music
+  assert.ok(validateGame(g))
+  const usual=atmosphere(g)
+  assert.equal(setHouse(g,{music:'off'}),null)
+  assert.ok(atmosphere(g).noise<usual.noise)
+  assert.equal(setHouse(g,{music:'soft'}),null)
+  assert.deepEqual(atmosphere(g),usual)
+  respondToNoise(g)
+  const reader=g.guests[0]
+  assert.ok(!reader.shortened)
+  const before=g.today.ratings[0]
+  assert.equal(setHouse(g,{music:'lively'}),null)
+  assert.ok(atmosphere(g).noise>usual.noise)
+  assert.equal(reader.shortened,true)
+  assert.equal(g.today.ratings[0],before-1)
+  const restored=JSON.parse(JSON.stringify(g))
+  assert.ok(validateGame(restored))
+  assert.equal(restored.house?.music,'lively')
+  assert.equal(setHouse(restored,{music:'lively'}),null)
+  assert.equal(restored.today.ratings[0],before-1)
 })
 
 test('a call ends and conversations shorten a reader’s stay once',()=>{
