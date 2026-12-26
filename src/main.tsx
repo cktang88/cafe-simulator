@@ -32,6 +32,7 @@ function App(){
  const [manual,make]=useState('')
  const [room,visit]=useState('floor')
  const [editing,setEditing]=useState(false)
+ const [dirty,setDirty]=useState(false)
  const [discard,ask]=useState<string|null>(null)
  const [toast,flash]=useState('')
  const timer=useRef(0)
@@ -49,8 +50,8 @@ function App(){
    const result=fn();if(typeof result==='string'&&result){msg(result);return false}
    persist();draw();return true
  }
- const move=(t:string)=>{setEditing(false);if(t==='back'){save.stage='identity';persist();draw()}setTab(t==='back'?'':t)}
- const go=(t:string)=>{if(editing&&t===(tab||'menu'))return;if(editing)ask(t);else move(t)}
+ const move=(t:string)=>{setEditing(false);setDirty(false);if(t==='back'){save.stage='identity';persist();draw()}setTab(t==='back'?'':t)}
+ const go=(t:string)=>{if(editing&&t===(tab||'menu'))return;if(dirty)ask(t);else move(t)}
  const quick=()=>{
    if(!ticket)return
    if(ticket.status==='ready'){
@@ -104,7 +105,7 @@ function App(){
    window.addEventListener('keydown',handle)
    return ()=>window.removeEventListener('keydown',handle)
  })
- const reset=()=>{const s=fresh();write(s);setSave(s);setTab('');show('');setEdit(false);visit('floor');make('');ask(null);select('');pause(false);setSpeed(1);setEditing(false)}
+ const reset=()=>{const s=fresh();write(s);setSave(s);setTab('');show('');setEdit(false);visit('floor');make('');ask(null);select('');pause(false);setSpeed(1);setEditing(false);setDirty(false)}
  const controls=<div className="tools">
  <button className="glass circle" aria-label={sound.enabled?'Mute sound':'Enable sound'} title={sound.enabled?'Mute sound':'Enable sound'} onClick={()=>{sound.enabled=!sound.enabled;sound.save();draw()}}>{sound.enabled?<Volume2 size={20}/>:<VolumeX size={20}/>}</button>
  <button className="glass circle" aria-label="Settings" title="Settings" onClick={()=>show('settings')}><Settings2 size={20}/></button>
@@ -141,7 +142,7 @@ function App(){
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={accuracy=>{
  change(()=>finishOrder(g,prep.id,accuracy));make('');msg('Technique '+Math.round(accuracy*100)+'% · Ready to serve')
  }}/>}
- {(setup||tab)&&<Desk game={g} go={go} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
+ {(setup||tab)&&<Desk game={g} go={go} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} onDirty={setDirty} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
  </div>
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
  {sheet?<section className="paper sheet" role="dialog" aria-modal="true">

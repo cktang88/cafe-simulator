@@ -38,7 +38,7 @@ export function Report({game:g,advance}:{game:Game,advance:()=>void}){
  <div className="recap"><div><b>{l.served}</b>Served</div><div><b>{l.lost}</b>Lost</div><div><b><Star size={17}/>{g.reputation.toFixed(2)}</b>Rating</div></div>
  {([['Sales',l.sales],['Tips',l.tips],['Rent & payroll',-l.rent-l.wages],['Stock & other spend',-(spending(l)-l.rent-l.wages)],['Cash flow',profit(l)],['Cash balance',g.money]] as const).map(([label,val])=><div className="row" key={label}>{label}<b>{money(val)}</b></div>)}
  {Object.entries(l.lostByReason).length>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>reason+' '+n).join(' · ')}</p>}
- {best&&<p>Best seller · {g.products.find(p=>p.id===best[0])?.name} × {best[1]}</p>}
+ {best&&<p>Best seller · {l.productNames[best[0]]??g.products.find(p=>p.id===best[0])?.name} × {best[1]}</p>}
  {!!l.waste&&<p>Waste cost {money(l.waste)}. Try baking smaller batches.</p>}
  {reviews.length>0&&<blockquote>{reviews[0].text}</blockquote>}
  {g.autoRestock&&<p>Next morning’s supply order · {money(restockQuote(g))}</p>}

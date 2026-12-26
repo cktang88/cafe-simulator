@@ -9,6 +9,7 @@ export interface PanelProps {
   go: (tab: string) => void
   setup?: boolean
   onEditing?: (editing: boolean) => void
+  onDirty?: (dirty: boolean) => void
 }
 
 const dollars = new Intl.NumberFormat('en-US', { currency: 'USD', style: 'currency' })
