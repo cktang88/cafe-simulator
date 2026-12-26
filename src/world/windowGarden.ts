@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {box,cyl,group,lathe,random,rod,vec,type Point} from './build'
 import type {Palette} from './interior'
+import {branchingVeins} from './plantDetails'
 import {Leaflets} from './leaflets'
 import {StreetMesh} from './streetMesh'
 
@@ -25,27 +26,6 @@ function pothos(mesh:Leaflets,r:()=>number,p:Point,len:number,dir:number,pitch:n
     const z=f*sin(pitch)+height*cos(pitch)
     return place([p[0]+len*(z*sin(dir)+x*cos(dir)),p[1]+len*y,p[2]+len*(z*cos(dir)-x*sin(dir))])
   })
-}
-
-let map:T.DataTexture|undefined
-function veins(){
-  if(map)return map
-  const n=128,pixels=new Uint8ClampedArray(n*n*4),r=random(752)
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-    const t=j/n,u=Math.abs(i/n-.5)
-    const bands=sin((t-.11*u-.38*u*u)*43+(i<n/2?.28:0))
-    const vein=u<.012?78:bands>.991?39:bands<-.93?-13:0
-    const patina=sin(84*u+sin(18*t+41*u)*1.25)+sin(25*t+u*17)+sin(42*t-14*u)
-    const variegation=patina+r()*.61>2.32
-    const light=166+16*r()+6*patina+vein
-    pixels.set([light+(variegation?68:0),light+(variegation?16:0),light-(variegation?46:0),255],(j*n+i)*4)
-  }
-  map=new T.DataTexture(new Uint8Array(pixels.buffer),n,n)
-  map.generateMipmaps=true
-  map.magFilter=T.LinearFilter
-  map.minFilter=T.LinearMipmapLinearFilter
-  map.needsUpdate=true
-  return map
 }
 
 function bracket(parent:T.Group,m:Palette,x:number,y:number,z:number,angle:number,width:number){
@@ -129,7 +109,7 @@ export function trailingPlants(parent:T.Group,m:Palette,sill:number){
   const geometry=old??new T.Group()
   if(!old){
     stems.draw(geometry,'window vine stems',new T.MeshLambertMaterial())
-    leaves.draw(geometry,'window ivy',veins(),.594)
+    leaves.draw(geometry,'window ivy',branchingVeins(),.594)
     for(const mesh of geometry.children)mesh.userData.shared=true
     vines.set(key,geometry)
   }

@@ -1,31 +1,11 @@
 import * as T from 'three'
-import {cyl,group,lathe,mat,random,shade,vec,type Point} from './build'
+import {cyl,group,lathe,random,shade,vec,type Point} from './build'
+import {compost,drawStems,parallelVeins} from './plantDetails'
 import {Leaflets} from './leaflets'
 import {StreetMesh} from './streetMesh'
 import type {Palette} from './interior'
 
 const {PI,sin,cos}=Math
-
-let veins:T.DataTexture|undefined
-function fibres(){
-  if(veins)return veins
-  const w=96,h=224,rgba=new Uint8ClampedArray(w*h*4),rng=random(167)
-  // Parallel veins on a 2–4 cm leaflet, with a lighter central rib.
-  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-    const x=Math.abs(i-(w-1)/2),rise=j/h
-    const fiber=sin(x*1.637+rise*2.7)*11+cos(x*.866-rise*3.7)*9
-    const fleck=rng()<.038?44*rng():0
-    const l=162+fiber+20*rng()+(x<=1?76:x<=3?-23:x>46?19:0)+fleck
-    const wear=x<=1?34:x>43?9:0
-    rgba.set([l+wear,l,l-wear*2,255],(j*w+i)*4)
-  }
-  veins=new T.DataTexture(new Uint8Array(rgba.buffer),w,h)
-  veins.generateMipmaps=true
-  veins.minFilter=T.LinearMipmapLinearFilter
-  veins.magFilter=T.LinearFilter
-  veins.needsUpdate=true
-  return veins
-}
 
 const variants=new Map<number,T.Group>()
 const shades=[0x335c31,0x457942,0x3b7250,0x497d41,0x2c5a41,0x698b3b].map(n=>new T.Color(n))
@@ -38,28 +18,7 @@ function crown(variant:number){
   const rnd=random(137+variant*854)
   const stems=new StreetMesh(),blades=new Leaflets()
   const soil=.341
-  const bark=[0x3f291c,0x614422,0x271e16,0x41331f,0x8b7960,0x392112]
-  const earth=random(4829+variant)
-  // The soil surface has coarse, irregular grains that darken near the rim.
-  let prev:Point[]=[]
-  for(let j=0;j<=8;j++){
-    const row:Point[]=[]
-    for(let i=0;i<35;i++){
-      const angle=(i+earth()*.72)*2*PI/35
-      const r=.0001+.0239*j+(!j||j===8?0:(earth()-.5)*.017)
-      row.push([sin(angle)*r,soil+.007*earth()-.006*j/8,r*cos(angle)])
-    }
-    if(j)for(let i=0;i<35;i++){
-      const k=(i+1)%35,tone=.81-.29*(j/8)**5
-      stems.quad(earth()<.5?0x432e1e:0x322317,prev[i],row[i],row[k],prev[k],tone*(.47+earth()*.52),tone)
-    }
-    prev=row
-  }
-  for(let i=0;i<70;i++){
-    const a=rnd()*2*PI,r=.182*Math.sqrt(rnd()),d=.0026+.008*rnd()
-    const p:Point=[r*sin(a),soil+.0015,r*cos(a)]
-    stems.rod(bark[Math.floor(rnd()*bark.length)],p,[p[0]+d,p[1]+d*.7,p[2]],d,.001,3)
-  }
+  compost(stems,soil,variant,rnd)
 
   // Several plants share a nursery pot. Long upright new fronds emerge
   // above the older lateral ones, which arch well below their high point.
@@ -127,11 +86,8 @@ function crown(variant:number){
     frond(cane(.926),a+1.34,span,.227*size,.294*size,size)
     frond(cane(.765),a-1.31,span*.98,.069*size,.248*size,size*.91)
   }
-  const barkFinish=mat(0xffffff,.81)
-  stems.draw(root,'Palm canes and compost',barkFinish,true)
-  barkFinish.envMapIntensity=1
-  barkFinish.fog=true
-  blades.draw(root,'Palm leaflets',fibres())
+  drawStems(root,stems,'Palm canes and compost')
+  blades.draw(root,'Palm leaflets',parallelVeins())
   for(const child of root.children)child.userData.shared=child.userData.noBake=true
   variants.set(variant,root)
   return root.clone()
