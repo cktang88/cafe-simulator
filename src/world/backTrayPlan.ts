@@ -18,23 +18,40 @@ export function trayPlan(g:Game) {
   const loaded: (Batch | undefined)[] = Array(8)
   const oven: (BakingTray | undefined)[] = Array(8)
   const rack: (CoolingTray | undefined)[] = Array(8)
+  let staged:{item:string; slots:number[]} | undefined
   const pastry = (id?:string) => g.products.find(p=>p.id===id && p.category==='bakery')
   const free = () => rails.slice(0,ovenCapacity(g)).filter(i=>!loaded[i])
   function reserve() {
     loaded.forEach((batch,i)=>{ if(batch && !g.batches.includes(batch)) loaded[i]=undefined })
     for(const batch of g.batches) {
       if(loaded.includes(batch)) continue
-      for(const i of free().slice(0,batch.qty/BATCH_SIZE)) loaded[i]=batch
+      const count=batch.qty/BATCH_SIZE
+      // Confirming a staged bake keeps its runners. Quick bakes elsewhere
+      // use other free rails first so the player's handle stays in place.
+      const confirming=batch.loadedAt!==undefined && staged?.item===batch.productId && staged.slots.length===count
+      const open=free()
+      const held=staged?.slots.filter(i=>open.includes(i)) ?? []
+      const other=open.filter(i=>!held.includes(i))
+      const order=confirming ? [...held,...other] : [...other,...held]
+      for(const i of order.slice(0,count)) loaded[i]=batch
     }
   }
   function lead(focus?:BackFocus) {
-    if (focus?.bay !== 'oven') return -1
-    if (focus.pull && focus.pull.readyAt <= g.time) return rails.find(i=>loaded[i]===focus.pull) ?? -1
-    if (focus.load && focus.load<=free().length && pastry(focus.item)) return free()[0]
+    // Camera projection can run just before the geometry sync. Both must
+    // see the same allocation even when a different bake just finished.
+    reserve()
+    const open=free()
+    if (focus?.bay==='oven' && focus.item && focus.load && focus.load<=open.length && pastry(focus.item)) {
+      const held=staged?.item===focus.item ? staged.slots.filter(i=>open.includes(i)) : []
+      const slots=[...held,...open.filter(i=>!held.includes(i))].slice(0,focus.load)
+      staged={item:focus.item,slots}
+      return slots[0]
+    }
+    staged=undefined
+    if (focus?.bay==='oven' && focus.pull && focus.pull.readyAt<=g.time) return rails.find(i=>loaded[i]===focus.pull) ?? -1
     return -1
   }
   function update(focus?:BackFocus) {
-    reserve()
     const main=lead(focus)
     for(let i=0;i<8;i++) {
       const batch = loaded[i]
@@ -48,8 +65,8 @@ export function trayPlan(g:Game) {
       oven[i]={product,batch,rise}
     }
     const product=pastry(focus?.item)
-    if(main>=0 && focus?.load && product) {
-      for(const i of free().slice(0,focus.load)) oven[i]={product,rise:0}
+    if(main>=0 && staged && product) {
+      for(const i of staged.slots) oven[i]={product,rise:0}
     }
 
     const ready=g.products.filter(p=>p.category==='bakery' && p.stock>0)
