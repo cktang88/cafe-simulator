@@ -3,6 +3,7 @@ import {resolveDesign} from '../sim/design'
 import * as T from 'three'
 import {onDuty,type Game,type Order,type Activity,type Reply} from '../sim'
 import {activityNow,preferenceRoll} from '../sim/house'
+import {counterLine} from '../sim/dialogue'
 import {atTable,partnerAngle,speaker} from './guestMotion'
 import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
@@ -24,7 +25,7 @@ type Actor=Pose & {
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
   appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
   pastime?:Activity; clockOffset:number
-  reply?:Reply; engaged?:boolean; replyAge:number; replyLength:number
+  reply?:Reply; remedy?:Order['remedy']; engaged?:boolean; replyAge:number; replyLength:number
   patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean; incoming?:boolean
 }
 type StageView=Pick<Lens,'actors'|'camera'|'quality'|'software'>
@@ -170,7 +171,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       const a=people.get(o.customer)
       if(a)a.patience=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
     }
-    const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.assigned+(o.reply??'')),
+    const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.assigned+(o.reply??'')+(o.remedy??'')),
       ...coming.map(o=>'next:'+o.customer),
       ...g.guests.map(q=>q.customer+activityNow(g,q)+(q.shortened?'!':'')),...staff.map(e=>e.id+e.role)].join('|')
     if(!initial && current===signature && now<retryAt)return
@@ -219,11 +220,13 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       wanted.add(a.key)
       if(a.incoming)a.elapsed=0
       a.incoming=false
-      if(a.reply!==o.reply){
-        a.reply=o.reply
-        a.engaged=o.engaged
+      const reply=o.remedy==='remake'?'confirm':o.remedy==='credit'?'quick':o.reply
+      if(a.reply!==reply||a.remedy!==o.remedy){
+        a.reply=reply
+        a.remedy=o.remedy
+        a.engaged=o.remedy?false:o.engaged
         a.replyAge=0
-        a.replyLength=o.reply?T.MathUtils.clamp((o.answer?.length??30)*.046+.45,1.2,3.9):0
+        a.replyLength=reply?T.MathUtils.clamp(counterLine(g,o).length*.046+.45,1.2,3.9):0
       }
       a.ready=o.status==='ready'
       a.main=o===(selected??line[0])
@@ -566,7 +569,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     if(visitor){
       const o=g.orders.find(o=>o.customer===visitor)
       const table=g.guests.find(q=>q.customer===visitor)
-      const line=o?.answer??o?.quote??table?.attention?.line??''
+      const line=o?counterLine(g,o):table?.attention?.line??''
       if(visitor!==dialogue||line!==spoken){
         dialogue=visitor
         spoken=line

@@ -395,3 +395,24 @@ test('a full room can clear the door after everyone stands at closing',async()=>
   assert.equal(seen().length,0)
   cast.dispose()
 })
+
+test('a guest acknowledges a fix at pickup even after answering the initial order readback',async()=>{
+  for(const remedy of ['credit','remake'] as const){
+    const {cast,g,run,find}=fixture(createGame(173))
+    openDay(g)
+    const o=g.orders[0]
+    Object.assign(o,{status:'ready',assigned:'player',readyAt:g.time,reply:'confirm',answer:'Yes, that’s right.'})
+    await run(6,o)
+    const data=find(o.customer).userData
+    assert.equal(data.reply,undefined)
+    Object.assign(o,{concern:'cool',remedy})
+    await run(1,o,false)
+    assert.equal(data.replyAge,0)
+    await run(.5,o,true)
+    assert.equal(data.reply,remedy==='credit'?'quick':'confirm')
+    assert.equal(data.talking,true)
+    await run(5,o,true)
+    assert.equal(data.reply,undefined)
+    cast.dispose()
+  }
+})

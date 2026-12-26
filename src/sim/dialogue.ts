@@ -142,7 +142,7 @@ export function prompts(g:Game,o:Order){
 
 export function guestLine(g:Game,o:Order):string{
   if(o.remedy==='remake')return o.status==='ready'?'That looks much better. Thanks for making a fresh one.':
-    hurry(o)?'I can wait a minute for a fresh one.':'Thanks. I’ll wait here for the new one.'
+    hurry(o)?'All right. I’ve got a few minutes.':'Thanks. I’ll wait here for the new one.'
   if(o.remedy==='credit')return hurry(o)?'Thanks. I need to get going.':'All right. Thanks for taking something off.'
   const concern=cupProblem(g,o,character(o)==='particular')
   if(concern)return spoken(concern)
@@ -153,6 +153,13 @@ export function guestLine(g:Game,o:Order):string{
   if(o.status==='making'&&elapsed>.38)return o.takeaway?'I’ll wait by the pickup counter.':'I’ll just check on my table.'
   if(o.reply)return o.answer??o.quote
   return o.quote
+}
+
+// The spoken response survives a second tap on the same ticket. A new
+// question or a thank-you at pickup replaces that earlier response.
+export function counterLine(g:Game,o:Order){
+  if(o.answer&&!o.remedy&&!cupProblem(g,o,character(o)==='particular'))return o.answer
+  return guestLine(g,o)
 }
 
 export function satisfaction(o:Order):number{

@@ -6,7 +6,7 @@ import type {Employee,Game,Order,Product} from './types'
 // Only describe something a guest can see or taste. The ticket's actual
 // ingredients stay authoritative for oat milk, decaf and other substitutions.
 const concerns={
-  cool:['Could you warm mine up? It’s barely warm.', 'My drink was lukewarm.', 'Could you make sure mine comes out hot today?'],
+  cool:['Sorry, mine’s barely warm. Could you check it?', 'My drink was lukewarm.', 'Could you make sure mine comes out hot today?'],
   hot:['This is really hot. I can’t take a sip yet.', 'It was much too hot to drink.', 'A little cooler than last time, please.'],
   weak:['Mine tastes a bit thin. Could you check it?', 'My drink tasted watered down.', 'Could you check the measure? Mine was weak last time.'],
   strong:['That’s a bit stronger than I expected.', 'It was too strong for me.', 'Could you go easy on mine this time?'],
