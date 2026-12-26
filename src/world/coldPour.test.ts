@@ -7,6 +7,7 @@ import {coldLevels} from './coldPour'
 import {prepStep} from './prepSteps'
 import {clearShot,motion} from './prepStage'
 import {drinkSurface} from './drink'
+import {drinkBlend,hex} from './drinkLiquid'
 
 const g=createGame()
 const drinks=g.products.filter(p=>p.temp==='iced'&&!['smoothie','frappe'].includes(p.base))
@@ -106,6 +107,21 @@ test('a light scoop transfers three pieces and a full scoop transfers six to the
         }
       }
     }
+    clearShot(shot)
+  }
+})
+
+test('tonic stays pale before the whisked matcha lands and chai starts as dark concentrate',async()=>{
+  const order={takeaway:false,modifier:''}
+  for(const [id,first] of [['matcha-tonic',0xd5cea0],['chai',0x80431e]] as const){
+    const product=drinks.find(p=>p.base===id)!
+    const stage=preparation(product,order).at(-2)!
+    const shot=await prepStep({product,order,brand:g.brand,detail:false},stage)
+    const surface=shot.live.getObjectByName('liquid-surface') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    shot.pose(motion(0,0,0))
+    assert.equal(surface.material.color.getHex(),first)
+    shot.pose(motion(1.7,.5,1))
+    assert.equal(surface.material.color.getHex(),hex(drinkBlend(product,true).top))
     clearShot(shot)
   }
 })

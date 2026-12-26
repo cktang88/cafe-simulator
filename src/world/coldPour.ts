@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Order,Product} from '../sim'
 import type {Step} from '../sim/preparation'
 import {vessel} from './drinkware'
+import {drinkBlend,hex} from './drinkLiquid'
 
 // The prep clock holds a small amount in the tool behind the "ready"
 // pose. Only the fraction actually added to the glass displaces liquid.
@@ -70,12 +71,22 @@ export function coldLayers(cup:T.Group,p:Product,step:Step){
         diffuseColor.rgb=mix(initialBlend,diffuseColor.rgb,cloud);
       `)
   }
+  // The top map has the final recipe color baked into it. Divide out
+  // that tint while the glass still contains just tonic or concentrate,
+  // preserving the procedural bubbles and grain in either state.
+  const finalColor=surface.material.color.clone()
+  const before=initial.clone()
+  if(surface.material.map){
+    const top=new T.Color(hex(drinkBlend(p,true).top))
+    before.setRGB(before.r/Math.max(.001,top.r),before.g/Math.max(.001,top.g),before.b/Math.max(.001,top.b))
+  }
   const strength=step.liquid==='concentrate'
   return (part:number)=>{
     const t=strength?0:part
     phase.value.x=t
-    const tone=p.base==='matcha-tonic'?.93:.67
-    surface.material.color.setScalar(tone+(1-tone)*t)
-    if(p.base==='matcha-tonic')surface.material.opacity=.31+.47*T.MathUtils.smoothstep(t,0,.37)
+    const tonic=p.base==='matcha-tonic'
+    const coverage=T.MathUtils.smoothstep(t,0,tonic?.37:1)
+    surface.material.color.lerpColors(before,finalColor,coverage)
+    if(tonic)surface.material.opacity=.31+.47*coverage
   }
 }
