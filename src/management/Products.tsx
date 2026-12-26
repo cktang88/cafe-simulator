@@ -3,6 +3,7 @@ import {listedPortions} from './sellable'
 import {ingredientCost} from '../sim/inventory'
 import {cents} from '../sim/common'
 import {overBudget} from './shiftPlan'
+import {MerchPrint} from './MerchPrint'
 import {Seasonal} from './Seasonal'
 import {postSeasonalDesign,seasonalMenu} from './seasonalMenu'
 import {seasonEnd} from '../sim/seasons'
@@ -461,7 +462,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   item.price = price ?? item.suggested
   const pattern=housePour(item)
   const snapshot=(p:Product,star:boolean)=>JSON.stringify([p.name,p.price,star,p.base,p.temp,p.color,housePour(p),
-    p.flavor,p.topping,p.milk,p.decaf])
+    p.flavor,p.topping,p.milk,p.decaf,p.edition])
   const [initial] = useState(()=>{
     const start=designProduct({...firstRecipe,name:editing||seasonal?firstRecipe.name:defaultName(game,firstRecipe)})
     return editing?snapshot(start,existing.special):snapshot({...start,price:start.suggested},false)
@@ -515,7 +516,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   const warn = !invalid && !firstOrder?.blocked && excess>0
   const save = (prepare = false) => change(() => {
     const result = seasonal ? postSeasonalDesign(game,item,through) : editing
-      ? editProduct(game, existing.id, {name: item.name, price: item.price, color: item.color, special, pour:item.pour})
+      ? editProduct(game, existing.id, {name: item.name, price: item.price, color: item.color, special, pour:item.pour, edition:item.edition})
       : prepare && firstOrder ? addAndPrepare(game,item,special,firstOrder.charge) : addProduct(game, item)
     if (!result) {
       if (editing) screen('')
@@ -637,6 +638,8 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
               </div>}
             </div>
           </div>
+          {merchandising&&<MerchPrint game={game} recipe={recipe}
+            onChange={edition=>setRecipe({...recipe,edition})}/>}
           {pattern&&<div className="recipe-art">
             <span className="mg-eyebrow">Milk art</span>
             <Choices name="Milk art" value={pattern}

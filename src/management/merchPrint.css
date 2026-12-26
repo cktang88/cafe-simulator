@@ -1,0 +1,55 @@
+.merch-print { color:var(--book); display:grid; gap:7px; min-width:0 }
+.merch-plates { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px }
+.merch-plates button {
+  display:grid; place-items:center; gap:2px; min-width:0; font-size:12px;
+  padding:6px 1px 5px; border-bottom:1px solid var(--mg-line);
+}
+.merch-plates button:hover { background:var(--mg-back) }
+.merch-plates button[aria-pressed=true] {
+  background:#6651220e; color:var(--mg-green); border-bottom:2px solid currentColor
+}
+.merch-plates svg { width:36px; height:36px }
+.merch-print .print-line { display:flex; align-items:center; gap:10px; min-width:0 }
+.merch-print .print-line>.mg-eyebrow { width:29px }
+.ledger .mg .merch-print .mg-choices { gap:5px; display:grid; grid-template-columns:1fr 1.2fr 1fr; flex:1; min-width:0 }
+.ledger .mg .merch-print .mg-choices button { padding:4px 1px; font-size:12px }
+.merch-print .print-inks { display:flex; align-items:center; gap:9px; padding-block:3px }
+.merch-print .print-inks :is(input[type=color],button) {
+  cursor:pointer; width:28px; height:28px; border:1px solid #3e271933
+}
+.merch-print .print-inks button { border-radius:50% }
+.merch-print .print-inks button[aria-pressed=true] { outline:2px solid var(--mg-green);outline-offset:2px }
+.merch-print .print-line:has(.print-inks) { flex-wrap:wrap; row-gap:0 }
+.merch-print .print-line .mg-link { font-size:12px }
+.ledger .mg .mg-design .mg-preview:has(.merch-print) { gap:11px }
+.mg .mg-preview:has(.merch-print) .mg-art-stage { padding-block:7px }
+@container desk (min-width:681px) {
+  .mg .mg-preview:has(.merch-print) .mg-art-stage {
+    flex-direction:row; text-align:left; padding-inline:8px; gap:10px
+  }
+  .mg .mg-preview:has(.merch-print) .mg-art-stage h3 {
+    font-size:clamp(22px,2.65cqi,31px); overflow-wrap:anywhere
+  }
+  .mg .mg-preview:has(.merch-print) .product-art {
+    width:min(16cqi,19vh,154px)!important; height:min(16cqi,19vh,154px)!important
+  }
+}
+@media (max-height:690px) and (min-width:682px) {
+  .merch-plates button { display:flex; gap:5px; min-height:42px; font-size:11px }
+  .merch-plates svg { width:26px; height:26px }
+  .merch-print { gap:5px }
+  .recipe-page .mg-design:has(.merch-print) .recipe-fields { gap:8px }
+}
+@container desk (max-width:680px) {
+  .merch-print { order:-1; gap:6px }
+  .merch-plates button { display:flex; gap:5px; min-height:42px; font-size:11px }
+  .merch-plates svg { width:26px; height:26px }
+}
+@container desk (max-width:370px) {
+  .merch-plates button { display:grid; gap:3px; padding-block:3px }
+}
+@media (max-height:490px) and (min-width:560px) {
+  .mg-preview .merch-plates button { display:grid; gap:2px; padding-block:2px }
+  .merch-print { order:initial; gap:3px }
+  .merch-print .print-line { gap:6px }
+}
