@@ -1,0 +1,85 @@
+// node --import tsx tools/policies.mjs
+import {createServer} from 'vite'
+import {chromium} from 'playwright'
+import {strict as assert} from 'node:assert'
+import {createGame,validateGame,openDay,finishOrder,startOrder,serveOrder,setHouse} from '../src/sim/index.ts'
+import {mkdirSync} from 'node:fs'
+const server=await createServer({cacheDir:'node_modules/.vite-rules',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
+await server.listen()
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
+const errors=[]
+const page=await browser.newPage({viewport:{width:1366,height:800},reducedMotion:'reduce'})
+page.setDefaultTimeout(8500)
+page.on('pageerror',e=>errors.push(e.message))
+page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
+const click=name=>page.getByRole('button',{name,exact:true}).last().click()
+const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cafedays.state.v1')).game)
+const check=async(w,h,s='plan')=>{
+  await page.setViewportSize({width:w,height:h})
+  await page.evaluate(()=>document.fonts.ready)
+  const problems=await page.evaluate(()=>{
+    const found=[]
+    for(const el of document.querySelectorAll('.desk,.desk .mg,.rule-line,.rules,.service-pages,.table-note,.rule-line button')){
+      if(el.clientWidth+2<el.scrollWidth)found.push(el.className+' overflows '+(el.scrollWidth-el.clientWidth))
+      if(el.tagName==='BUTTON'&&el.getBoundingClientRect().height<39)found.push('Small '+el.textContent)
+    }
+    document.querySelector('.desk .mg').scrollTop=0
+    return found
+  })
+  assert.deepEqual(problems,[])
+  await page.screenshot({path:'frames/policies/'+s+w+'.jpg',quality:95})
+}
+mkdirSync('frames/policies',{recursive:true})
+try{
+  const game=createGame(702)
+  await page.addInitScript(game=>{
+    localStorage.setItem('sound','off')
+    if(!localStorage.getItem('cafedays.state.v1'))localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'}))
+  },game)
+  await page.goto(server.resolvedUrls.local[0])
+  await click('Office')
+  await click('Hours')
+  await click('House rules')
+  await click('Dine in')
+  await click('45 min')
+  await click('Outside')
+  await click('Off-peak')
+  await click('Keep it low')
+  const plan=await read()
+  assert.deepEqual(plan.house,{service:'here',tables:45,calls:'outside',laptops:'offPeak',sound:'quiet'})
+  assert.ok(validateGame(plan))
+  for(const [w,h] of [[1366,800],[1060,640],[883,568],[744,940],[390,844],[320,568],[667,375]])await check(w,h)
+  await click('To go')
+  assert.equal(await page.locator('.rule-line').count(),1)
+  await click('Close panel')
+  await click('Open café')
+  // In short landscape the status strip yields space to the ticket.
+  await click('Office')
+  await click('Hours')
+  await click('House rules')
+  const live=await read()
+  assert.ok(live.orders[0].takeaway)
+  assert.equal(live.orders[0].ingredients.cups,1)
+  await click('Both')
+  assert.equal(await page.locator('.rule-line').count(),5)
+  assert.equal((await read()).orders[0].takeaway,true)
+  await page.setViewportSize({width:390,height:844})
+  await page.reload()
+  await page.getByTitle('Seating and house rules').click()
+  assert.equal((await read()).house.tables,45)
+  setHouse(game,{service:'here'})
+  assert.equal(openDay(game),null)
+  const o=game.orders[0]
+  o.activity='laptop'
+  assert.equal(startOrder(game,o.id),null)
+  assert.equal(finishOrder(game,o.id,.77),null)
+  assert.equal(serveOrder(game,o.id),null)
+  assert.ok(validateGame(game))
+  await page.evaluate(game=>localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'})),game)
+  await page.reload()
+  await page.getByTitle('Seating and house rules').click()
+  await page.getByText(/Working/).first().waitFor()
+  await check(1270,754,'active')
+  assert.deepEqual(errors,[])
+  console.log('House rules survive reload, preserve existing tickets and change new service. Layout checks passed in eight sizes.')
+}finally{await browser.close();await server.close()}

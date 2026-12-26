@@ -167,7 +167,7 @@ export function Floor(props:Props){
  </div>
  {floor?<div className="preopen"><span className="eyebrow">{g.weather}</span><h2>Before opening</h2></div>:<div className="preopen"><span className="eyebrow">Behind the counter</span><h2>{sceneName}</h2></div>}</>}
  </>:<>
- <div className="shift-status"><span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span> <button title="Team on duty" onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button><button title="Occupied seats" onClick={()=>go('decor')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button><span>{g.today.served} served</span></div>
+ <div className="shift-status"><span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span> <button title="Team on duty" onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button><button title="Seating and house rules" onClick={()=>go('policies')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button><span>{g.today.served} served</span></div>
  {o?<><div className="queue">
  {g.orders.map(q=><button key={q.id} className="queue-item" aria-label={q.customer+' · '+(q.status==='making'?'In prep':q.status)} aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
  <Face id={q.portrait}/><span><b>{q.customer}</b><small>{q.status==='ready'?'Ready':q.status==='waiting'?'Waiting':q.assigned==='player'?'In prep':g.staff.find(s=>s.id===q.assigned)?.name}</small></span>
@@ -181,7 +181,7 @@ export function Floor(props:Props){
  {tabs.slice(0,6).map(([id,label,Icon],i)=>{
    const office=i===5
    const Symbol=office?BookMarked:Icon
-   return <button key={id} title={office?'Office · Décor, hours, marketing, finance and gear (6)':label+' ('+(i+1)+')'} onClick={()=>go(office?'office':id)}>
+   return <button key={id} title={office?'Office · Décor, hours, house rules, marketing, finance and gear (6)':label+' ('+(i+1)+')'} onClick={()=>go(office?'office':id)}>
     <Symbol size={24} strokeWidth={1.55}/><span>{office?'Office':label}</span>
     {id==='bakery'&&g.batches.length>0&&<i/>}
    </button>

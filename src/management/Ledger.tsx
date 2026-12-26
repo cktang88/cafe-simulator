@@ -10,7 +10,7 @@ import './pages.css'
 export const tabs=[
  ['menu','Menu',BookOpen,'Menu board'],['bakery','Bakery',Croissant,'Bakery'],['merch','Merch',Shirt,'Merchandise'],
  ['stock','Stock',Boxes,'Stockroom'],['staff','Team',Users,'Your team'],['decor','Décor',Armchair,'Floor & décor'],
- ['marketing','Ads',Megaphone,'Advertising'],['hours','Hours',Clock3,'Opening hours'],
+ ['marketing','Ads',Megaphone,'Advertising'],['hours','Hours',Clock3,'Hours & rules'],
  ['finance','Finance',ChartNoAxesCombined,'Finances'],['equipment','Gear',Wrench,'Equipment'],
 ] as const
 
@@ -54,7 +54,8 @@ export function Desk(props:DeskProps){
  const {tab,game:g,setup,go,back,finish,editing}=props
  const enabled=g.products.filter(p=>p.enabled)
  const ready=enabled.filter(p=>available(g,p)>0)
- const index=tabs.findIndex(([id])=>id===tab)
+ const chapter=tab==='policies'?'hours':tab
+ const index=tabs.findIndex(([id])=>id===chapter)
  const office=tab==='office'
  const count=enabled.filter(p=>p.special).length
  const title=office?'Office':setup?'Set up your menu':tabs[index]?.[3]
@@ -71,7 +72,7 @@ export function Desk(props:DeskProps){
     {!office&&<nav className="tabs" aria-label="Notebook index">
       {!setup&&<button className="index-trigger" title="Office index" onClick={()=>go('office')}><BookMarked size={17}/><span>Office</span></button>}
       {tabs.slice(0,setup?3:undefined).map(([id,label,Icon,name],i)=><button key={id}
-        title={name} aria-label={label} aria-pressed={id===tab} onClick={()=>go(id)}>
+        title={name} aria-label={label} aria-pressed={id===chapter} onClick={()=>go(id)}>
         <Icon size={19} strokeWidth={1.55}/><span>{label}</span><small aria-hidden>{number(i)}</small>
       </button>)}
     </nav>}

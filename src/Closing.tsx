@@ -31,6 +31,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     <span className="eyebrow">{weekday(g.day)} · Day {g.day}</span><h2>Closing time</h2>
    </div></div>
    <div className="recap"><div><b>{l.served}</b>Served</div><div><b>{l.lost}</b>Lost</div><div><b><Star size={17}/>{g.reputation.toFixed(2)}</b>Rating</div></div>
+   {l.dining&&<p>{l.dining.here} for here · {l.dining.away} to go · {l.dining.cups} paper {l.dining.cups===1?'cup':'cups'}</p>}
    {adjustments.map(([label,val])=><div className="row" key={label}>{label}<b>{money(val||0)}</b></div>)}
    {!!g.supplierDebt&&<p>Supplier balance · {money(g.supplierDebt)}</p>}
    {l.lost>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>reason+' '+n).join(' · ')}</p>}

@@ -1,0 +1,109 @@
+import {ArrowRight, Check, Clock3, Coffee, Laptop, MessagesSquare, Phone, ScrollText, Timer} from 'lucide-react'
+import type {LucideIcon} from 'lucide-react'
+import {Logo} from '../Art'
+import {activityNow,atmosphere,defaultHouse,freeQty,occupied,seats,setHouse,type Activity,type Game,type House} from '../sim'
+import {formatTime} from '../sim/common'
+import {ingredientCost} from '../sim/inventory'
+import {money,type PanelProps} from './common'
+import './policies.css'
+
+export function ServicePages({tab,go}:PanelProps){
+  const active=tab==='policies'
+  return <nav className="service-pages" aria-label="Service">
+    <button aria-pressed={!active} onClick={()=>go('hours')}><Clock3 size={17}/>Opening hours</button>
+    <button aria-pressed={active} onClick={()=>go('policies')}><ScrollText size={17}/>House rules</button>
+  </nav>
+}
+
+type Option<K extends keyof House>=[House[K],string,string]
+function Decision<K extends keyof House>({opts,name,label,icon:Icon,g,apply}:{
+  opts:Option<K>[];name:K;label:string;icon:LucideIcon;g:Game;apply:(p:Partial<House>)=>void
+}){
+  const value=(g.house??defaultHouse)[name]
+  return <div className="rule-line">
+    <div className="rule-label"><Icon size={19}/><strong>{label}</strong></div>
+    <div role="group" aria-label={label}>
+      {opts.map(([v,text])=><button key={v} onClick={()=>apply({[name]:v})} aria-pressed={value===v}
+        disabled={g.phase==='closing'||g.phase==='report'}>{v===value&&<Check size={14}/>}{text}</button>)}
+    </div>
+    <p>{opts.find(([v])=>v===value)?.[2]}</p>
+  </div>
+}
+const pastimes:Record<Activity,string>={
+  laptop:'Working',chat:'Catching up',call:'On a call',phone:'Checking messages',read:'Reading',break:'Taking a break',
+}
+function InTheRoom({game:g,go}:PanelProps){
+  const {label,noise,seated}=atmosphere(g)
+  const reserved=occupied(g)-seated
+  const dining=g.today.dining
+  const cups=freeQty(g,'cups')
+  const floor=seats(g)
+  const service=g.house?.service??'both'
+  const seatedNow=g.guests.slice().sort((a,b)=>a.until-b.until)
+  const activity=seatedNow.slice(0,3)
+  return <aside className="table-note">
+    <div className="room-stamp"><Logo brand={g.brand} paper="#f4e6c8" size={58}/></div>
+    <span>{g.brand.name}</span>
+    <h3>{g.phase==='planning'?'Before we open':'In the café'}</h3>
+    <div className="seat-count">
+      {floor>0?<><b>{seated}</b> sitting · {reserved?reserved+' held · ':''}{floor-occupied(g)} free</>:'No seats installed'}
+    </div>
+    {g.phase!=='planning'&&<div className="din">
+      <svg viewBox="0 0 106 25" aria-hidden="true">{Array.from({length:18},(_,i)=>
+        <path key={i} d={'M'+(2+i*6)+' 23v-'+(4+i*(i+5)*.047)} stroke={i<=noise*17?i<12?'#365946':'#a74625':'#5c4a3a35'} strokeWidth="3"/>)}</svg>
+      {label}
+    </div>}
+    {!!activity.length&&<div className="who">
+      {activity.map(q=><div key={q.customer}>
+        <img src={import.meta.env.BASE_URL+'people/portrait'+q.portrait+'.webp'} alt=""/>
+        <span><b>{q.customer}{q.party>1?' + '+(q.party-1):''}</b>
+          {q.shortened?'Packing up':pastimes[activityNow(g,q)]}</span>
+      </div>)}
+      <p>Next seat around {formatTime(Math.min(g.closeHour*60,activity[0].until))}</p>
+    </div>}
+    {dining&&<p>{dining.here} for here · {dining.away} to go</p>}
+    {service!=='takeaway'&&!floor&&<button className="alert" onClick={()=>go('decor')}>Set out tables<ArrowRight size={15}/></button>}
+    {service!=='here'&&<button onClick={()=>go('stock')} className={cups<5?'alert':''}>{cups?cups+' cups available':'Order takeaway cups'} <ArrowRight size={15}/></button>}
+    {g.phase==='planning'&&floor>0&&<button onClick={()=>go('decor')}>Plan the seating<ArrowRight size={15}/></button>}
+  </aside>
+}
+
+export function Policies(props:PanelProps){
+  const {game:g,change}=props
+  const settings=g.house??defaultHouse
+  const apply=(p:Partial<House>)=>change(()=>setHouse(g,p))
+  const link={g,apply}
+  return <div className="rule-book">
+    <InTheRoom {...props}/>
+    <div className="rules">
+      <Decision name="service" label="Service" icon={Coffee} {...link} opts={[
+        ['both','Both','Guests choose. Spare cups keep orders moving when tables fill.'],
+        ['here','Dine in','Reserve a seat per person. People on the move may pass you by.'],
+        ['takeaway','To go','No tables needed. Each drink uses a cup and lid ('+money(ingredientCost({cups:1}))+').'],
+      ]}/>
+      {settings.service!=='takeaway'&&<>
+        <Decision name="tables" label="Table time" icon={Timer} {...link} opts={[
+          [0,'No limit','People can linger until closing. Tables turn more slowly.'],
+          [90,'90 min','Room for a long catch-up or a study session.'],
+          [45,'45 min','Frees seats earlier for the next group.'],
+        ]}/>
+        <Decision name="laptops" label="Laptops" icon={Laptop} {...link} opts={[
+          ['always','Welcome','Work sessions can fill seats for over an hour.'],
+          ['offPeak','Off-peak','New guests put laptops away at 8–10 am and noon–2 pm.'],
+          ['never','No laptops','Some visitors will take their drink out or work elsewhere.'],
+        ]}/>
+        <Decision name="calls" label="Calls" icon={Phone} {...link} opts={[
+          ['inside','Inside','Phone calls add to the hubbub between tables.'],
+          ['outside','Outside','Guests switch to messages while seated.'],
+        ]}/>
+        <Decision name="sound" label="Voices" icon={MessagesSquare} {...link} opts={[
+          ['social','Social','Lively groups can send readers home early.'],
+          ['quiet','Keep it low','Groups lower their voices. The bar and queue still make noise.'],
+        ]}/>
+      </>}
+      <p className="rule-posted" role="status">{g.phase==='closing'?'Service is ending. Update rules tomorrow.':
+        g.phase==='planning'?'These rules stay in effect until you change them.':
+        'New rules apply now. Existing tickets and table times are honored.'}</p>
+    </div>
+  </div>
+}

@@ -1,3 +1,4 @@
+import { Policies, ServicePages } from './Policies'
 import './management.css'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { PanelProps } from './common'
@@ -44,6 +45,8 @@ function Panel(props: PanelProps) {
     {tab === 'stock' && <Pantry {...props} />}
     {tab === 'staff' && <Staff {...props} />}
     {tab === 'marketing' && <Marketing {...props} />}
+    {(tab === 'hours' || tab === 'policies') && <ServicePages {...props}/>}
+    {tab === 'policies' && <Policies {...props}/>}
     {tab === 'hours' && <Hours {...props} />}
     {tab === 'finance' && <Finance {...props} />}
     {tab === 'decor' && <Decor {...props} />}

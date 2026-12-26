@@ -1,0 +1,44 @@
+.mg .service-pages{display:flex;align-items:flex-end;gap:18px;border-bottom:1px solid var(--rule);margin:-6px 0 18px}
+.mg .service-pages button{min-height:42px;font:660 15px/1 var(--sans);color:var(--mg-muted);border-bottom:3px solid transparent;padding:2px 4px}
+.mg .service-pages button[aria-pressed=true]{color:var(--book);border-color:var(--book)}
+.mg .rule-book{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(212px,.93fr);gap:clamp(22px,4cqi,60px);align-items:start}
+.mg .rule-book .rules{grid-column:1;grid-row:1;min-width:0}
+.mg .rule-line{padding:13px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:minmax(135px,.57fr) minmax(218px,1.45fr);align-items:center;gap:4px 10px}
+.mg .rule-label{display:flex;align-items:center;gap:8px;color:var(--book);font:600 23px/1.15 var(--display);letter-spacing:-.025em}
+.rule-line [role=group]{display:flex;align-items:stretch;min-width:0;justify-content:flex-end;flex-wrap:wrap;gap:1px}
+.mg .rule-line button{gap:4px;color:#5b4436;min-height:40px;padding:4px 11px;font-weight:650;border-radius:1px}
+.mg .rule-line button:hover{box-shadow:inset 0 -2px var(--rule)}
+.mg .rule-line button[aria-pressed=true]{background:var(--book);color:#fff8e5;box-shadow:0 1px 1px #321c0440}
+.mg .rule-line p,.mg .rule-posted{font-size:13px;color:var(--mg-muted);grid-column:1/-1}
+.mg .rule-posted{margin-top:16px;color:#71361d;font-weight:600}
+.mg .table-note{padding:22px 22px 24px;align-self:start;color:var(--book);background:linear-gradient(143deg,#e9d3ad54,#edddbc73 75%,#a78e6740),var(--grain);background-size:auto,200px;background-blend-mode:multiply;box-shadow:0 2px 6px #422d1026,0 4px 1px -2px #a4875880;transform:rotate(1.1deg);text-align:center;grid-column:2;position:relative;margin:12px 5px 0}
+.mg .table-note:before{content:'';position:absolute;top:-9px;left:33%;width:36%;height:24px;transform:rotate(-5deg);background:#cbb57a78;box-shadow:0 1px 1px #523c0b12}
+.mg .table-note>span{display:block;font:750 10px/1.5 var(--sans);letter-spacing:.12em;text-transform:uppercase;margin:5px 0 9px;overflow-wrap:anywhere}
+.ledger .mg .table-note h3{font-weight:580;font-size:clamp(24px,3.5cqi,33px)}
+.mg .seat-count{font-size:15px;margin:10px 0;line-height:1.5}
+.mg .din{display:flex;gap:16px;align-items:center;justify-content:center;font-weight:700}
+.mg .din svg{width:98px}
+.mg .who{margin-top:14px;border-top:1px solid var(--rule);padding:11px 0;border-bottom:1px solid var(--rule)}
+.mg .who>div{display:flex;align-items:center;text-align:left;gap:9px;margin-bottom:6px;font-size:12px}
+.mg .who>div b{display:block;font-weight:680;font-size:14px;overflow-wrap:anywhere}
+.mg .who img{width:36px;height:36px;border-radius:50%;background:#d4ae775e}
+.mg .table-note button{margin-top:6px;min-height:36px;border-bottom:1px solid var(--rule)}
+.mg .table-note p{margin-top:12px;font-size:13px}
+.mg .table-note .alert{color:#943818}
+@container desk (max-width:790px){
+ .mg .rule-line{grid-template-columns:1fr;gap:7px 5px}
+ .mg .rule-line [role=group]{justify-content:flex-start}
+ .mg .rule-label{font-size:22px}
+ .mg .rule-line button{padding:3px 9px}
+}
+@container desk (max-width:630px){
+ .mg .rule-book{display:flex;flex-direction:column-reverse;align-items:stretch;gap:20px}
+ .mg .table-note{width:min(325px,96%);align-self:center}
+ .mg .rule-line:first-child{padding-top:0}
+ .mg .rule-line button{flex:1 auto;padding:5px 7px;min-height:43px}
+ .mg .service-pages{justify-content:space-around;gap:5px}
+ .mg .service-pages button{font-size:14px;gap:6px}
+ .mg .rule-line button svg{display:none}
+}
+
+.mg .room-stamp{display:flex;justify-content:center;margin-bottom:8px}
