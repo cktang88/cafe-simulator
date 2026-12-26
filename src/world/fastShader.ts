@@ -259,7 +259,9 @@ void main() {
       reflectedLight.indirectSpecular=single*rad+multi*irradiant;
       ambient=irradiant-(irradiant+hemi)*(single+multi);
     }
-    outgoingLight=diffuse*(hemi+irradiance*.318309886+ambient)+totalEmissiveRadiance
+    vec3 ambientLight=hemi+ambient;
+    #include <aomap_fragment>
+    outgoingLight=diffuse*(ambientLight+irradiance*.318309886)+totalEmissiveRadiance
                   +reflectedLight.directSpecular+reflectedLight.indirectSpecular;
   }
   vec3 totalSpecular=reflectedLight.directSpecular+reflectedLight.indirectSpecular;

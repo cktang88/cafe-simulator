@@ -20,6 +20,7 @@ import {placeSetting} from './placeSetting'
 import {mealStage} from './snack'
 import {finishDrink} from './tableware'
 import {makePerson,type Person} from './people'
+import type {RoomDaylight} from './windowLight'
 import {FloorRoutes,distance,entry,exit,lane} from './castPath'
 import {local,type Point,type Pose,type Seat} from './seating'
 import type {Lens} from './lens'
@@ -73,7 +74,7 @@ function nextStage(a:Actor,stage:Stage) {
 
 // Actor lifetimes span the ticket, visit and walk back out. Simulation
 // identity and sales stay in the game. This module owns only visual state.
-export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
+export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field?:RoomDaylight) {
   const floor=new FloorRoutes(g.decor.layout,g.decor.pieces,resolveDesign(g.decor.theme,g.decor.design).foliage)
   const people=new Map<string,Actor>(), tables=new Map<string,Seat[]>()
   const leaves=['arrivals','departures'].map((name,i)=>({
@@ -173,6 +174,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       person.root.userData.member=member
       person.root.userData.portrait=portrait
       if(!staff)dressGuest(person.root,portrait,name,member)
+      field?.apply(person.root)
       person.root.visible=false
       l.actors.add(person.root)
       dirty=true

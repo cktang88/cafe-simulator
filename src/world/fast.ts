@@ -15,7 +15,7 @@ const matrix=(tex?:T.Texture|null)=>{
   return tex.matrix
 }
 const precision='precision highp float;\nprecision highp int;\n'
-const slots=/#include <(?:begin_vertex|map_fragment|roughnessmap_fragment|emissivemap_fragment|opaque_fragment)>/g
+const slots=/#include <(?:begin_vertex|map_fragment|roughnessmap_fragment|emissivemap_fragment|aomap_fragment|opaque_fragment)>/g
 
 function variant(mesh:T.Mesh){
   const mode=mesh instanceof T.InstancedMesh?(mesh.instanceColor?'tinted':'instances')

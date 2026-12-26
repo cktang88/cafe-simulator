@@ -10,6 +10,7 @@ import {retail} from './retail'
 import {hangLamps} from './pendantLight'
 import * as T from 'three'
 import {light} from './light'
+import {readWindows,roomDaylight,type RoomDaylight} from './windowLight'
 import {architecture,surfaces,street} from './interior'
 import {makeBar,makeTea} from './bar'
 import {applyAO} from './backAO'
@@ -66,6 +67,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  const root=l.staticRoot,back=backroom(mode)
  l.config.exterior.value=back?2:1
  const lighting=await light(l.scene,back,softwareShaders)
+ let field:RoomDaylight|undefined
  let selected:string|undefined
  let syncDisplays:()=>boolean=()=>false
  let seats:Seat[]=[],colliders:T.Box3[]=[]
@@ -84,7 +86,8 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    root.add(waterStand(m,g,signs.watch),street(),storefront(m,g,signs.watch),dressedShelves(m,g.brand))
    place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
    place(root,stationLOD(l,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
-   const [decor,small,display]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),baking])
+   const [decor,small,display,windows]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),readWindows(),baking])
+   if(windows)field=roomDaylight(windows,l.config)
    root.add(decor.root,small,display.root)
    syncDisplays=()=>{
      const reprinted=signs.sync()
@@ -107,7 +110,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  }
  const cast=back
    ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{}}
-   :createCast(l,g,seats)
+   :createCast(l,g,seats,undefined,field)
  function setSun(){
    relight(l,lighting,g.time/60,g.weather,back)
  }
@@ -120,10 +123,11 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  function dispose(){
    outside?.dispose()
    cast.dispose()
+   field?.dispose()
  }
  function sync(order?:Order){
    selected=order?.id
    cast.sync(order)
  }
- return {sync,animate,dispose,colliders,setSun,syncDisplays}
+ return {sync,animate,dispose,colliders,setSun,syncDisplays,field}
 }
