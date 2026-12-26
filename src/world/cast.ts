@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {onDuty,type Game,type Order} from '../sim'
-import {dispose as clearSetting,shade} from './build'
+import {dispose as clearSetting} from './build'
+import {footContact} from './footContact'
 import {tableDrink} from './tableware'
 import {makePerson,type Person} from './people'
 import {FloorRoutes,distance,entry,exit,lane} from './castPath'
@@ -10,7 +11,7 @@ import type {Lens} from './lens'
 type Stage='entering'|'moving'|'waiting'|'lowering'|'seated'|'rising'|'outside'|'finished'
 type Goal={kind:'line'|'pickup'|'seat'|'leave'|'work'|'off';at:Pose;seat?:Seat}
 type Actor=Pose & {
-  key:string; name:string; portrait:number; member:number; staff:boolean; person?:Person; shadow?:T.Mesh; setting?:T.Group
+  key:string; name:string; portrait:number; member:number; staff:boolean; person?:Person; shadow?:ReturnType<typeof footContact>; setting?:T.Group
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
   appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
   patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean
@@ -112,7 +113,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     void load(a.portrait,staff?'staff':'guest').then(person=>{
       if(!alive||people.get(key)!==a){person.dispose();return}
       a.person=person
-      if(typeof document!=='undefined')a.shadow=shade(person.root,0,.002,0,.84,.62,.54)
+      a.shadow=footContact(person.root)
       person.root.userData.customer=name
       person.root.userData.member=member
       person.root.userData.portrait=portrait
@@ -347,10 +348,9 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const changed=root.visible!==visible
     root.visible=visible
     const pose=smooth(a.seated,.08,1)
-    const sidewalk=-.022*(1-smooth(a.z,-8.28,-8.04))
+    const sidewalk=-.015*(1-smooth(a.z,-8.28,-8.04))
     const rise=person.root.userData.rig==='f'?.018:.007
     root.position.set(a.x,sidewalk+(rise+(a.chair?.height??.48)-.48)*pose,a.z)
-    if(a.shadow)a.shadow.position.y=.00245+sidewalk-root.position.y
     root.rotation.y=a.yaw
     const data=root.userData
     data.activity=a.stage
@@ -360,6 +360,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.ready=a.ready
     data.stride=a.stride
     data.seated=pose
+    data.seatHeight=a.chair?.height??.48
     if(!visible)return changed
     const settling=a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
     const interval=!l.quality?.12:a.main?0:d>6?.14:d>3?.075:.035
@@ -367,6 +368,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     if(!dirty && !changed && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling)))return false
     const talk=l.quality && a.main && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
     person.update(playing?Math.min(.28,a.steps):0,a.moving,talk)
+    a.shadow?.(sidewalk,pose)
     a.steps=0
     return true
   }
