@@ -5,7 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 
-const {OUT='frames/register',FAST,W=936,H=540,THEME='oak'}=process.env
+const {OUT='frames/register',FAST,W=936,H=540,THEME='oak',SHADE}=process.env
 const server=await createServer({cacheDir:'node_modules/.vite-counter',logLevel:'warn',
   server:{host:'127.0.0.1',port:0,watch:null,hmr:false}})
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
@@ -20,7 +20,7 @@ try{
   const url=server.resolvedUrls.local[0]
   await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="/bean.svg"/><canvas></canvas>'}))
   await page.goto(url)
-  const pictures=await page.evaluate(async({theme,fast,only})=>{
+  const pictures=await page.evaluate(async({theme,fast,only,shade})=>{
     const {Lens}=await import('/src/world/lens.ts')
     const {light}=await import('/src/world/light.ts')
     const {hangLamps}=await import('/src/world/pendantLight.ts')
@@ -40,6 +40,9 @@ try{
     const l=new Lens(document.querySelector('canvas'))
     const lamps=await light(l.scene,false,fast)
     const m=surfaces(theme)
+    const fill=await import('/node_modules/three/build/three.module.js').then(({PointLight})=>new PointLight(0xfff2e8,.86,3,1.65))
+    fill.position.set(.68,1.87,.257)
+    l.scene.add(fill)
     const shop=createGame()
     hangLamps(l,lamps.bounce,m.design)
     lamps.sun.shadow.mapSize.set(768,768)
@@ -53,6 +56,7 @@ try{
     plane(l.staticRoot,m.plaster,0,1.92,-7.97,10,3.88)
     await ready()
     relight(l,lamps,7,'Sunny')
+    if(shade)lamps.sun.intensity*=.23
     const quick=fast?(await import('/src/world/fast.ts')).fast(l.scene):null
     const frames={}
     const photograph=(name,eye,target,fov,redraw=true)=>{
@@ -69,6 +73,7 @@ try{
     photograph('floor',[-.103,1.624,1.38],[.238,1.35,-4.25],54)
     photograph('well',[-.085,1.507,1.205],[.112,1.077,-.022],46)
     photograph('milk',[-.35,1.585,.922],[-.654,1.035,.157],42)
+    photograph('wash',[-.083,1.46,.385],[-.165,1.036,.13],33)
     photograph('bar',[barX,1.471,1.03],[barX,1.28,0],51)
     photograph('guest',[.626,1.543,-.924],[.755,1.114,-.049],46)
     photograph('desk',[.43,1.559,.889],[.815,1.132,.057],42)
@@ -80,7 +85,7 @@ try{
     dispose(l.scene)
     l.dispose()
     return frames
-  },{theme:THEME,fast:!!FAST,only:process.argv.slice(2)})
+  },{theme:THEME,fast:!!FAST,shade:!!SHADE,only:process.argv.slice(2)})
   assert.deepEqual(errors,[])
   assert(Object.keys(pictures).length,'unknown counter view')
   if(pictures.sale&&pictures.idle)assert(pictures.sale!==pictures.idle,'stale register')

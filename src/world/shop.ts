@@ -5,7 +5,7 @@ import type {OnPrint} from './liveSigns'
 import {register} from './register'
 import {washup} from './washup'
 import {casework,menuTexture} from './casework'
-import {counterMaterial} from './finishes'
+import {unwrapWorktop,worktop} from './worktop'
 import * as T from 'three'
 import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,shade,shape,vec,type Point} from './build'
 import {grid,type Palette} from './interior'
@@ -78,9 +78,10 @@ export function fixtures(m:Palette,state:Game,watch?:OnPrint,live?:T.Group){
    box(g,m.wood,x,.495,.445,.623,.783,.02)
    box(g,m.brass,x,.841,.48,.266,.014,.041)
  }
- const counter=counterMaterial(m.design)
- box(g,counter,-1.26,.99,0,7.33,.089,.96,m.design.edge*.001)
+ const counter=worktop(m.design)
+ const slab=box(g,counter,-1.26,.99,0,7.33,.089,.96,m.design.edge*.001)
  const span=2*m.design.edge*.001+.006
+ unwrapWorktop(slab.geometry,7.33-span,.96-span)
  const surface=grid(g,counter,-1.26,barY,0,7.295,.925,-Math.PI/2,0,.036)
  surface.scale.set((7.33-span)/7.295,(.96-span)/.925,1)
  box(g,m.brass,-1.26,.957,.484,7.285,.012,.012)
