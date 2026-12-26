@@ -113,6 +113,39 @@ class Block {
   private edition=0
   private rng=random(967)
 
+  // Distant cross streets close each view along the road. Plain massing,
+  // sash recesses and the occasional stair light read through the haze.
+  // Reuse the same finishes, texture density and batched lighting as the
+  // close buildings. No extra draws or street lamps at the horizon.
+  horizon(x:number,z:number,angle:number){
+    for(const m of [this.brick,this.stucco,this.trim,this.glass])m.frame(x,z,angle)
+    const levels=[3,5,4,3]
+    for(let j=0;j<4;j++){
+      const mid=(j-1.5)*9
+      const h=levels[j]*3.13+3.22
+      const depth=-j*.21
+      const wall=j%2?this.brick:this.stucco
+      wall.face(j%2?0xc79c83:0xd4c3b6,mid,h*.5-.1,depth,9.12,h+.28,.58,1.29)
+      this.trim.face(0x604b42,mid,h,depth+.16,9.07,.24)
+      this.trim.face(0x453734,mid,1.39,depth+.12,8.62,2.84)
+      for(let i=0;i<3;i++){
+        const u=mid+(i-1)*2.54
+        const light=j===2&&i===0?.64:.0
+        this.glass.litWindow(u,2,1.38,2.19,light,()=>{
+          this.glass.face(0x385368,u,1.42,depth+.19,2.11,2.19)
+        })
+        for(let level=0;level<levels[j];level++){
+          const y=4.89+level*3.13
+          const lit=(i+j*5+level*7)%9===0?.44:0
+          this.glass.litWindow(u,1.3,y,1.98,lit,()=>{
+            this.glass.face(0x233642,u,y,depth+.12,1.3,1.98,.37,1.27)
+          })
+          this.trim.face(0x927968,u,y-1.07,depth+.16,1.71,.12)
+        }
+      }
+    }
+  }
+
   // Hang a printed face between two posts or jambs. Varying z turns a
   // projecting sign onto the street without a second mesh or material.
   private print(type:Printing,j:number,x:number,y:number,z:number,w:number,h:number,d=0) {
@@ -492,5 +525,9 @@ export function shops(g:T.Group) {
   // They close the opposite ends of the sidewalk in exterior views.
   row(-5.25,-8.25,Math.PI,[6.18,6.73,5.84],[3,1,2],false)
   row(5.25,22.98,half,[5.93,6.21,6.29],[1,6,5],false)
+  block.horizon(-28,-13.63,half)
+  block.horizon(41,-13.63,-half)
+  block.horizon(11.07,-39.5,0)
+  block.horizon(11.07,23.8,Math.PI)
   block.finish(g)
 }

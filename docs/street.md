@@ -30,15 +30,30 @@ These examples supplement the [café field guide](visual-references.md), especia
 | [111-012 · Brattleboro Masonic Lodge 196 Main Street downtown Brattleboro VT November 2023.jpg](https://commons.wikimedia.org/wiki/File:Brattleboro_Masonic_Lodge_196_Main_Street_downtown_Brattleboro_VT_November_2023.jpg) | The overhang shades the porch. Dark low glazing, pale columns and an open stair rail give it depth. | Artaxerxes · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | [111-015 · Carter's Little Liver Pills Brattleboro Books 36 Elliot Street downtown Brattleboro VT August 2023.jpg](https://commons.wikimedia.org/wiki/File:Carter%27s_Little_Liver_Pills_Brattleboro_Books_36_Elliot_Street_downtown_Brattleboro_VT_August_2023.jpg) | The low curved shop window meets a strongly recessed entrance. A lantern and hanging planter mark the street corner. | Artaxerxes · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 
+## A neighboring block
+
+The eight main shopfronts are fictional. Their projecting signs, aprons, door medallions, print editions, book covers and record jackets are printed together on one sheet. The designs use local Fraunces, Caveat, Cormorant Garamond and DM Sans packages. Run `node tools/street-print.mjs` with Node 24 to regenerate `public/mat/street-type-d.webp`. All 119 printed faces use one draw.
+
+Each frontage has a shallow recess. The florist uses pots and cut stems at varied levels. Wooden crates, produce, tickets and a bottle shelf fill the corner market. Across the road, the display panes reflect an approximation of the café's window rhythm and nearby tree line. The reflected features follow a moving observer. Distant shops and upper floors fade into the next block. The static street uses 20 draws and 88,174 triangles, including the four lowered curbs and the distant buildings.
+
 ## People outside
 
 Pedestrians use six reduced, dressed 3D models from the [same MIT-licensed cast and recorded walk cycles](people.md). See [the license](../public/people/LICENSE.txt) and [the conversion script](../tools/people/pavement.mjs). The pavement under their feet changes height at the ramps. Two offset routes keep walkers to the right past one another and follow arcs of different lengths around the corner. Distance along the path sets walk phase. When someone passes out of view, the next visible frame can jump straight to the right point in the stride.
 
 On rainy shifts each umbrella is attached at the grip. The fabric canopy, eight ribs and bent handle share a moving frame and the hand reaches for it. The glass shader applies the same atmospheric perspective to the pedestrians as to the buildings. Rain streaks sit in front of both. Software renderers schedule two walkers and hardware renderers up to four.
 
-Run the route and grip checks with the following commands.
+## Passing traffic
+
+The crossing sits in a quiet commercial neighborhood. A small hatchback or wagon passes occasionally during service. Drivers slow down in rain and wait before the zebra or the junction if any walker will need the crossing. Their forecasts include walkers who are behind the camera or still loading. The four wheels roll by distance, the brake lamps respond to stopping, and a single translucent road surface carries tire contact, the moving sun shadow and soft lamp pools. The daylight and shadow cues use the existing directional light. The quick walking renderer retains the simpler contact texture.
+
+The lane tests cover 480 passes with two and four walking tracks, including waits, long frame intervals and both travel directions. The café's business random sequence is independent of street movement. The geometry tests also check foot clearance at the ramps, vehicle width, and the lifetime of each reused car. A visible vehicle has eight draws and fewer than 7,600 triangles. Offscreen cars use no draws and a waiting car requests no additional frames.
+
+Run the route, lamp, grip and rendering checks with the following commands.
 
 ```sh
-node --import tsx --test src/world/sidewalk.test.ts src/world/passers.test.ts src/world/street.test.ts
+node --import tsx --test src/world/sidewalk.test.ts src/world/passers.test.ts src/world/street.test.ts src/world/streetCar.test.ts src/world/traffic.test.ts
 node tools/people/check-pavement.mjs
+node tools/weather.mjs
+FAST=1 node tools/street-study.mjs flowers gallery evening side yield clear crossing
+node tools/street-study.mjs flowers yield clear
 ```
