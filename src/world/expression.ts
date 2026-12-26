@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Role, Work } from './people'
 
-type Mood = {patience?:number, ready?:boolean, work?:Work}
+type Mood = {patience?:number, ready?:boolean, work?:Work, company?:boolean, member?:number}
 
 // Each motion capture drives a shared body rig. The face can keep listening,
 // blink and change focus independently of the capture's broad head turns.
@@ -26,6 +26,14 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
   let welcome = 1, attention = role === 'guest' ? 1 : 0
 
   return (dt:number, time:number, step:number, speech:number, standing:number, mood:Mood) => {
+    const seated = role === 'seated' ? 1 : 1 - standing
+    const company = mood.company ? smooth(seated, .55, 1) : 0
+    if (company) {
+      // Alternate short speaking turns within a pair. The age offset
+      // cancels each person's individual blink and expression phase.
+      const turn = Math.sin((time - seed * 9) * .946 + (mood.member ?? 0) * Math.PI)
+      speech = Math.max(speech, .68 * company * smooth(turn, .16, .56))
+    }
     const phase = (time + .18 * Math.sin(time * .91) + .09 * Math.cos(time * 1.39)) % lidInterval - 1.5
     const blink = smooth(phase, -.093, -.012) * (1 - smooth(phase, .01, .136))
     shape[morph.blink] = restingLids + (1 - restingLids) * blink
@@ -33,6 +41,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
     welcome = T.MathUtils.damp(welcome, ease, 5, dt)
     const smile = mood.ready ? .77 : (.29 + .17 * seed + .105 * Math.cos(time * .82))
     const warmth = welcome * smile * (1 - .57 * speech)
+      * (1 - seated * (.57 + .18 * Math.cos(1.64 * time)))
     shape[morph.smile] = .045 + .46 * welcome + .044 * Math.sin(time * .76)
     shape[morph.bigSmile] = warmth
     shape[morph.cheeks] = warmth * .59
@@ -52,7 +61,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
       const greet = mood.work === 'cash' || mood.work === 'idle'
       attention = T.MathUtils.damp(attention, greet ? .83 : 0, 9, dt)
     }
-    const focus = attention * (1 - step) * standing
+    const focus = attention * (1 - step) * (standing + .36 * company)
     const glance = Math.tanh(5 * Math.sin(time * 1.34))
     const aside = (1 - welcome) * .26 * Math.cos(time * 1.65)
     if (focus > .001) {

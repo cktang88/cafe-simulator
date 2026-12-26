@@ -108,6 +108,29 @@ try {
     assert(brew.height>idle.height+.22 && mix.reach>idle.reach+.17,reason)
     console.log('Verified staff',row.id,'working and returning to idle')
   }
+  const conversation=await page.evaluate(async()=>{
+    const {makePerson}=await import('/src/world/people.ts')
+    const group=await Promise.all([0,1,2].map(id=>makePerson(id,'guest')))
+    const turns=[0,0,0]
+    let overlap=0,smile=0
+    for(let frame=0;frame<360;frame++){
+      let active=0
+      for(const [member,person] of group.entries()){
+        Object.assign(person.root.userData,{seated:1,company:member<2,ready:true,member})
+        person.update(1/30,false,false)
+        const head=person.root.getObjectByName('actor_head')
+        const amount=key=>head.morphTargetInfluences[head.morphTargetDictionary[key]]
+        smile=Math.max(smile,amount('bigSmile'))
+        if(amount('aa')+amount('oh')>.015){active++;turns[member]++}
+      }
+      if(active>1)overlap++
+    }
+    for(const p of group)p.dispose()
+    return {turns,overlap,smile}
+  })
+  const {turns,overlap,smile}=conversation
+  assert(turns[0]>20 && turns[1]>20 && !turns[2] && !overlap && smile<.5,JSON.stringify(conversation))
+  console.log('Verified alternating speech in company and quiet solo visitors')
 } finally {
   await browser?.close()
   await server.close()
