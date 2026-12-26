@@ -12,13 +12,15 @@ function toggle(set:ReadonlySet<string>,id:string){
  return next
 }
 
-export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<string>,repeats:ReadonlySet<string>,pickup:boolean)=>void}){
+export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<string>,repeats:ReadonlySet<string>,pickup:boolean,pack?:string)=>void}){
  const l=g.today
  const [held,hold]=useState<Set<string>>(()=>new Set())
  const [daily,repeat]=useState<Set<string>>(()=>new Set())
  const offers=repeatCandidates(g)
  const [booked,book]=useState(!!g.preorder)
- const morning=useMemo(()=>openingPlan(g,held,daily,booked),[g,held,daily,booked])
+ const [extra,include]=useState(false)
+ const morning=useMemo(()=>openingPlan(g,held,daily,booked,extra),[g,held,daily,booked,extra])
+ const offer=morning.offer
  const invite=morning.invitation
  const scheduled=morning.lines.filter(line=>!daily.has(line.id))
  const best=Object.entries(l.byProduct).sort((a,b)=>b[1]-a[1])[0]
@@ -65,7 +67,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
      <strong>3 × {invite.plan.name}{invite.plan.modifier?' · '+invite.plan.modifier:''}</strong>
      <small>{money(invite.ticket.total)} per pickup · {money(invite.cost)} in supplies · ~{Math.ceil(invite.ticket.duration)}&nbsp;min</small>
      <label className="pickup-check">
-       <input type="checkbox" checked={booked} onChange={e=>book(e.target.checked)}/>
+       <input type="checkbox" checked={booked} onChange={e=>{include(false);book(e.target.checked)}}/>
        {g.preorder?'Keep':'Book'} {invite.plan.until-g.day} {invite.plan.until-g.day===1?'pickup':'pickups'} at opening
      </label>
      {!booked&&g.preorder&&<small>Remaining pickups will be canceled.</small>}
@@ -77,15 +79,25 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     <h2>Tomorrow morning</h2>
     {scheduled.length?<p>Uncheck a task to skip it just this once.</p>:!offers.length&&<p>No deliveries or maintenance due.</p>}
     {scheduled.map(line=><label key={line.id} className={'delivery'+(line.held?' held':'')}>
-       <input type="checkbox" checked={!line.held} onChange={()=>hold(toggle(held,line.id))} aria-label={line.label+' tomorrow'}/>
+       <input type="checkbox" checked={!line.held} onChange={()=>{include(false);hold(toggle(held,line.id))}} aria-label={line.label+' tomorrow'}/>
        <span>{line.quantity?line.quantity+' × ':''}{line.label}</span>
        <strong>{line.held?'On hold':line.skipped&&!line.cost?'Skipped':line.quote?money(line.cost):'Bake'}</strong>
     </label>)}
+    {offer&&<label className="delivery extra-pack">
+      <input type="checkbox" aria-label={'Extra '+offer.item.name.toLowerCase()+' tomorrow only'}
+        disabled={!!offer.cashGap} checked={!!morning.accepted} onChange={e=>include(e.target.checked)}/>
+      <span>Extra {offer.item.name.toLowerCase()}
+        <small>{offer.item.pack} {offer.item.unit} · Tomorrow only</small></span>
+      <strong>{money(offer.item.cost)}</strong>
+      <small>{offer.misses} missed orders today. {offer.cashGap?
+        <span className="issue">{money(offer.cashGap)} short after bills.</span>:
+        !morning.accepted&&offer.over>0?<span className="issue">Would put you {money(offer.over)} over budget.</span>:null}</small>
+    </label>}
     {!!offers.length&&<fieldset className="repeats">
      <legend>Repeat each morning</legend>
      <p>Based on today’s sales. Adjust in Bakery or Merch.</p>
      {offers.map(line=><label key={line.id} className="delivery">
-       <input type="checkbox" checked={daily.has(line.id)} onChange={()=>repeat(toggle(daily,line.id))} aria-label={line.label+' each morning'}/>
+       <input type="checkbox" checked={daily.has(line.id)} onChange={()=>{include(false);repeat(toggle(daily,line.id))}} aria-label={line.label+' each morning'}/>
        <span>{line.quote?'Stock to ':'Bake '}{line.quantity} × {line.label}</span>
        <strong>{line.quote?money(line.quote):'Pantry'}</strong>
      </label>)}
@@ -100,7 +112,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
      {morning.help&&<p className="issue">{morning.help.pickup?'Team pickup. ':'Nothing ready to sell. '}{morning.help.message}</p>}
      {!morning.help?.offer&&morning.balance<morning.fixed.total&&<p className="issue">You’ll need {money(morning.fixed.total-morning.balance)} in sales or credit to cover closing costs.</p>}
     </div>
-    <button className="solid wide" onClick={()=>advance(held,daily,booked)}>Start day {g.day+1} <ArrowRight size={18}/></button>
+    <button className="solid wide" onClick={()=>advance(held,daily,booked,morning.accepted)}>Start day {g.day+1} <ArrowRight size={18}/></button>
   </div>
  </section>
 }

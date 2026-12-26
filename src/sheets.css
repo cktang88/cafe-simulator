@@ -114,6 +114,10 @@
 .report .delivery span{overflow-wrap:anywhere}
 .report .delivery input{width:18px;height:18px;flex:none;margin:0;accent-color:#294f41;cursor:pointer}
 .report .delivery strong{font:500 12px var(--mono)}
+.report .extra-pack{row-gap:4px;padding-block:11px}
+.report .extra-pack small{display:block;color:#645337;font:510 12px/1.35 var(--sans)}
+.report .extra-pack>small{grid-column:2/-1}
+.report .extra-pack:has(input:disabled){cursor:default}
 .report .delivery.held{color:#795e43}
 .report .repeats{border:0;padding:0;min-width:0;margin:20px 0 0}
 .report .repeats legend{padding:0;color:#1b382e;font:660 24px/1 var(--display);letter-spacing:-.02em}
