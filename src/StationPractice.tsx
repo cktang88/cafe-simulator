@@ -1,12 +1,12 @@
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {ArrowRight,Check,Coffee,Leaf,X} from 'lucide-react'
+import {ArrowRight,Check,ChevronDown,Coffee,Leaf,Star,X} from 'lucide-react'
 import type {PanelProps} from './management/common'
 import {ProductArt} from './Art'
 import {Manual} from './Manual'
-import {ingredients,formatTime,money,portions,type Product} from './sim'
+import {ingredients,formatTime,money,type Product} from './sim'
 import {drinkStation} from './sim/equipment'
-import {beginTasting,evaluateTasting,finishTasting,sampleRecipe,tastingIssue,tunedUntil,type DrinkBar,type TestCup} from './sim/tasting'
+import {beginTasting,evaluateTasting,featureTasting,finishTasting,offerTasting,sampleRecipe,tastingIssue,tastingStock,tunedUntil,type DrinkBar,type TestCup} from './sim/tasting'
 import {preparation} from './sim/preparation'
 import {prepReading} from './prepActions'
 import {tastingNote,type Tasting} from './tastingNote'
@@ -17,6 +17,24 @@ const measure=(p:Product)=>Object.entries(p.ingredients).map(([id,n])=>{
   const item=ingredients.find(i=>i.id===id)!
   return n+' '+item.unit+' '+item.name.toLowerCase()
 }).join(' · ')
+
+function BoardOffer({game:g,product,change}:Pick<Props,'game'|'change'>&{product:Product}){
+  const [featured,set]=useState(false)
+  const note=offerTasting(g,product)
+  if(note&&!featured)return <small className="board-note">{note}</small>
+  const {id,price}=product
+  return <button className="board-offer" aria-pressed={featured} onClick={event=>{
+    if(event.detail>1)return
+    change(()=>{
+      const issue=featureTasting(g,id,price,featured)
+      if(!issue)set(!featured)
+      return issue
+    })
+  }}>
+    <Star size={16} fill={featured?'currentColor':'none'}/>
+    {featured?'On the board until close · Undo':'Feature today · '+money(price)}
+  </button>
+}
 
 function PracticeBook({game:g,go,change,quality,bar,close}:Props&{close:()=>void}){
   const modal=useRef<HTMLDialogElement>(null)
@@ -29,7 +47,7 @@ function PracticeBook({game:g,go,change,quality,bar,close}:Props&{close:()=>void
   const product=menu.find(p=>p.id===choice)??menu.find(p=>p.special)??menu[0]
   const steps=product&&preparation(product,sampleRecipe)
   const issue=product&&tastingIssue(g,product)
-  const remaining=product&&portions(g,product)
+  const remaining=product&&tastingStock(g,product)
   const until=formatTime(tunedUntil(g))
   const committed=useRef(false)
   useEffect(()=>{
@@ -74,7 +92,7 @@ function PracticeBook({game:g,go,change,quality,bar,close}:Props&{close:()=>void
     {cup?<Manual g={g} quality={quality} sample finish={finish} skip={leave}
       order={{...sampleRecipe,id:'sample-'+cup.number,customer:'Test pour',total:cup.product.cost,
        items:[{productId:cup.product.id,name:cup.product.name,price:cup.product.cost,qty:1}]}}/>:
-      <article className="tasting-slip">
+      <article className={'tasting-slip'+(result?' tasting-result':'')}>
         <header><div>
           <span className="eyebrow">{room} · Day {g.day}</span>
           <h2 ref={title} tabIndex={-1}>{result?result.ready?'Dialed in':'Taste & adjust':'Test pour'}</h2>
@@ -94,15 +112,19 @@ function PracticeBook({game:g,go,change,quality,bar,close}:Props&{close:()=>void
             </li>)}
           </ul>
           <p className="tasting-impact">{result.ready?'Your quick prep takes 10% less time on this recipe until '+until+'.':
-            tuned?tuned.name+' stays dialed in until '+until+'.':'Every guest still gets your usual service.'}</p>
+            tuned?tuned.name+' stays dialed in until '+until+'.':'The usual prep time still applies.'}</p>
+          {result.ready&&<BoardOffer game={g} product={product} change={change}/>}
           <footer><button onClick={()=>record(undefined)}>Test another</button>
             <button className="solid" onClick={leave}>Back to bar <ArrowRight size={16}/></button></footer></>:
           <><label className="tasting-choice">
             <ProductArt product={product} brand={g.brand} size={70}/>
             <span><small>From your menu</small>
-              <select aria-label="Test recipe" onChange={e=>choose(e.target.value)} value={product.id}>
-                {menu.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
+              <span className="tasting-select">
+                <b aria-hidden>{product.name}</b><ChevronDown size={15} aria-hidden/>
+                <select aria-label="Test recipe" onChange={e=>choose(e.target.value)} value={product.id}>
+                  {menu.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </span>
             </span>
           </label>
           <p className="tasting-stock">{measure(product)}</p>
@@ -111,7 +133,7 @@ function PracticeBook({game:g,go,change,quality,bar,close}:Props&{close:()=>void
           </ul>
           <p className="tasting-impact">{tuned&&<strong>{tuned.name} dialed in. </strong>}
             {tuned===product?'Another test won’t increase your speed.':
-            'Dial in '+(tuned?'this drink instead':'one drink')+' for 10% less quick prep time until '+until+'.'}</p>
+            'Dial in '+(tuned?'this drink instead':'one drink')+'. Save 10% on quick prep time until '+until+'.'}</p>
           {issue?<><p role="alert">{issue}</p>
             <button className="solid" onClick={()=>jump('stock')}>Check stock <ArrowRight size={17}/></button></>:
           <footer>
@@ -128,7 +150,7 @@ export function StationPractice(props:Props){
   const [open,show]=useState(false)
   const Icon=props.bar==='espresso'?Coffee:Leaf
   return <>
-    <button className="engraved" onClick={()=>show(true)}><Icon size={18}/>Test pour</button>
+    <button className="engraved" aria-haspopup="dialog" onClick={()=>show(true)}><Icon size={18}/>Test pour</button>
     {open&&createPortal(<PracticeBook {...props} close={()=>show(false)}/>,document.body)}
   </>
 }

@@ -66,14 +66,15 @@ try{
      await page.locator('.prep-action:enabled').waitFor()
      if(WEBGL)await page.locator('.manual-scene canvas').waitFor()
      if(FRAMES)await page.screenshot({path:FRAMES+'/'+name+'-step-'+index+'.jpg',quality:94})
-     await page.evaluate(onTime=>new Promise(done=>{
+     await page.evaluate(onTime=>new Promise((done,reject)=>{
+       const timer=setTimeout(()=>reject(Error('Prep gauge did not move')),45000)
        const goal=document.querySelector('.range-goal')
        const aim=parseFloat(goal.style.left)+parseFloat(goal.style.width)/2
        function whenReady(){
          const x=parseFloat(document.querySelector('.range-point').style.transform?.split('(')[1])
          if(onTime?Math.abs(x-aim)<4:x<5){
            document.querySelector('.prep-action').click()
-           done()
+           clearTimeout(timer);done()
          }else requestAnimationFrame(whenReady)
        }
        requestAnimationFrame(whenReady)
@@ -107,6 +108,13 @@ try{
  await brew(true,'latte')
  await sheet('dialed')
  assert.equal(await panel.locator('h2').innerText(),'Dialed in')
+ await tap(/^Feature today/)
+ const placed=async()=> (await read()).products.find(p=>p.id===latte.id)
+ assert.equal((await placed()).daySpecial,'listed')
+ await tap(/^On the board until close/)
+ assert.equal((await placed()).special,false)
+ await tap(/^Feature today/)
+ assert.equal((await placed()).price,latte.price)
  const after=await read()
  assert.equal(after.today.tasting.espresso,latte.id)
  assert.equal(after.inventory.beans.qty,game.inventory.beans.qty-18)
