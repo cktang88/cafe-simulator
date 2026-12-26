@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {ProductDesign} from '../sim'
 import {group, mat, shape} from './build'
 import {surfaceMap} from './drinkFoam'
+import {finishDrink} from './drinkFinish'
 import {chilled} from './drinkIce'
 import {drinkBlend, hex, liquidMap, type Blend} from './drinkLiquid'
 import {makeVessel, vessel, type Vessel} from './drinkware'
@@ -96,6 +97,7 @@ export function makeDrink(p:ProductDesign, detail = true) {
   const plain = pool(surface,p,blend,detail,maxRadius,false,0)
   const decorated = rise || (p.temp==='hot' && blend.milk)
     ? pool(surface,p,blend,detail,maxRadius,true,rise) : undefined
+  const garnish = finishDrink(surface,p,maxRadius,rise,detail)
   let previous = -1
   const animate = (fraction:number,finish:boolean,time:number) => {
     const height = cup.floor + (cup.level-cup.floor)*fraction
@@ -111,6 +113,7 @@ export function makeDrink(p:ProductDesign, detail = true) {
     surface.rotation.x = Math.sin(time*2.43)*motion
     surface.rotation.z = Math.sin(time*2.13)*motion
     surface.position.y = height
+    garnish.visible = finish
     plain.visible = !decorated || !finish
     if (decorated) decorated.visible = finish
     return (height + (finish && body.visible ? rise : 0))*.001

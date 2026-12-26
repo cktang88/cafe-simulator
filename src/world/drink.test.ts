@@ -69,3 +69,19 @@ test('cubes track partial fills while blended drinks keep a smooth surface', () 
     dispose(root)
   }
 })
+
+test('milk, syrup and toppings follow the recipe and only appear at the finish', () => {
+  const latte = recipes.find(p=>p.id==='latte-hot')!
+  for (const topping of ['cream','foam','drizzle','glaze','nuts','chips']) {
+    const root = makeDrink({...latte,topping,flavor:'chocolate',milk:'oat'},false)
+    const finish = root.getObjectByName('recipe-finish')!
+    assert.equal(finish.visible,true)
+    if (topping==='foam') assert.ok(drinkSurface(root)>vessel(latte).level*.001)
+    else assert.ok(finish.children.length)
+    updateDrink(root,.55,false,2)
+    assert.equal(finish.visible,false)
+    updateDrink(root,1,true,3)
+    assert.equal(finish.visible,true)
+    dispose(root)
+  }
+})
