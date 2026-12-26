@@ -9,7 +9,7 @@ test('merchandise variations retain ink and lettering, never the source inventor
   assert.equal(cup.edition,undefined)
   const house={...oak}
   for(const style of printStyles){
-    const print=edition(style,house,'#d5cfff')!
+    const print=edition(style,house,'#d5cfff','large')!
     const balance=g.money
     assert.equal(addAndPrepare(g,{...cup,edition:print,name:'Petal · '+style},false,cup.cost),null)
     const made=g.products.at(-1)!
@@ -36,7 +36,7 @@ test('invalid merchandise marks are rejected on import, edit and creation withou
   const g=createGame(77)
   const mug=g.products.find(p=>p.id==='mug')!
   for(const [id,print] of [
-    ['mug',null],['mug',{style:'extra'}],['mug',{style:'letters',lettering:'thin'}],
+    ['mug',null],['mug',{style:'house',size:'impossible'}],['mug',{style:'extra'}],['mug',{style:'letters',lettering:'thin'}],
     ['mug',{style:'symbol',ink:'blue'}],['mug',{style:'symbol',ink:['#000000']}],
     ['mug',{style:'label',lettering:'script',motif:'none'}],['mug',{style:'house',color:'x'}],
     ['latte-hot',{style:'house'}],['cookie',{style:'symbol'}],

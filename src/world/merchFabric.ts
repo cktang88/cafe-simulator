@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {Brand} from '../sim'
+import type {PrintBrand} from '../identity/merchPrint'
 import {ball, batch, line, mat, shape, type Point} from './build'
 import {decorate, finishGrain, panel, tau, type Sample, type Surface} from './merchSurface'
 
@@ -7,7 +7,7 @@ const {sin, cos, exp, abs} = Math
 const mix = T.MathUtils.lerp
 const pulse = (d:number) => exp(-d*d)
 
-function fabric(color:string, brand:Brand, detail:boolean) {
+function fabric(color:string, brand:PrintBrand, detail:boolean) {
   const colorant = new T.Color(color)
   const cloth = detail ? new T.MeshPhysicalMaterial({
     color, roughness: .89, sheen: .38, sheenRoughness: .86,
@@ -31,7 +31,7 @@ function seam(g:T.Group, m:T.Material, path:(t:number)=>Sample, radius:number, s
   line(g, m, points, radius, 5, steps)
 }
 
-export function hat(g:T.Group, color:string, brand:Brand, detail:boolean) {
+export function hat(g:T.Group, color:string, brand:PrintBrand, detail:boolean) {
   const {cloth, cord, thread} = fabric(color, brand, detail)
   const front = (u:number) => tau * (u - .5)
   const crown:Surface = (u, v) => {
@@ -112,7 +112,7 @@ export function hat(g:T.Group, color:string, brand:Brand, detail:boolean) {
   g.position.set(.0068,0,-.037)
 }
 
-export function tote(g:T.Group, color:string, brand:Brand, detail:boolean) {
+export function tote(g:T.Group, color:string, brand:PrintBrand, detail:boolean) {
   const {cloth, cord, thread} = fabric(color,brand,detail)
   // Quarter perimeter of a 386 x 98 mm canvas tote with 16 mm corners.
   const quarter = 177 + 8*Math.PI + 33
@@ -194,7 +194,7 @@ export function tote(g:T.Group, color:string, brand:Brand, detail:boolean) {
   batch(g)
 }
 
-export function shirt(g:T.Group, color:string, brand:Brand, detail:boolean) {
+export function shirt(g:T.Group, color:string, brand:PrintBrand, detail:boolean) {
   const {cloth, cord, thread} = fabric(color,brand,detail)
   const pit = .64, opening = .40
   // Front and back share the same cut at the hem, side seams and shoulders.

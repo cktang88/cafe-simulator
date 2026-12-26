@@ -88,7 +88,7 @@ export function emblem(b:Brand,y=0,size=100):Impression {
 }
 
 // Balance the two lines at a natural break. Keep a short name on one line.
-function nameBlock(text:string,y:number,w:number,max:number,family:string) {
+export function nameBlock(text:string,y:number,w:number,max:number,family:string) {
   const measure=(s:string)=>width(s,family,700,max)
   if(measure(text)>w*(family===serif?1.95:1.46)){
     const options=Array.from(text.matchAll(/ /g),m=>[text.slice(0,m.index),text.slice(m.index+1)])

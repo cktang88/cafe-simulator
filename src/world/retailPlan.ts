@@ -68,6 +68,6 @@ export function visibleStock(plan:DisplayPlan) {
   return JSON.stringify([...plan.trays,...plan.shelves,plan.shirt,plan.tote].map(line=>{
     if(!line)return null
     const {product:p,count}=line
-    return [p.id,p.base,p.color,p.name,p.price,p.special,p.flavor,p.topping,count]
+    return [p.id,p.base,p.color,p.name,p.price,p.special,p.flavor,p.topping,p.edition,count]
   }))
 }

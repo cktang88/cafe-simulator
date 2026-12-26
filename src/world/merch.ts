@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {Brand, ProductDesign} from '../sim'
+import type {PrintBrand} from '../identity/merchPrint'
 import {ball, mat} from './build'
 import {hat, shirt, tote} from './merchFabric'
 import {decorate, finishGrain, panel, tau, type Sample} from './merchSurface'
@@ -30,7 +31,7 @@ function spin(g:T.Group, m:T.MeshStandardMaterial, n:number, profile:Section[], 
   })
 }
 
-function mug(g:T.Group, color:string, brand:Brand, detail:boolean) {
+function mug(g:T.Group, color:string, brand:PrintBrand, detail:boolean) {
   const n = detail ? 112 : 32
   const glaze = mat(color, .208)
   decorate(glaze, color, brand, detail)
@@ -60,7 +61,7 @@ function mug(g:T.Group, color:string, brand:Brand, detail:boolean) {
   g.position.x = -.022
 }
 
-function bottle(g:T.Group, color:string, brand:Brand, detail:boolean) {
+function bottle(g:T.Group, color:string, brand:PrintBrand, detail:boolean) {
   const n = detail ? 112 : 32
   const paint = mat(color, .53, .065)
   decorate(paint, color, brand, detail)
@@ -82,7 +83,7 @@ function bottle(g:T.Group, color:string, brand:Brand, detail:boolean) {
   ])
 }
 
-function travel(g:T.Group, color:string, brand:Brand, detail:boolean) {
+function travel(g:T.Group, color:string, brand:PrintBrand, detail:boolean) {
   const n = detail ? 112 : 32
   const shell = mat(color, .52)
   decorate(shell, color, brand, detail)
@@ -116,13 +117,14 @@ export async function makeMerch(p:ProductDesign, brand:Brand, detail = true):Pro
   g.scale.setScalar(.001)
   root.add(g)
   const color = p.color || '#efe4ce'
+  const print={...brand,edition:p.edition}
   switch (p.base) {
-    case 'mug': mug(g, color, brand, detail); break
-    case 'bottle': bottle(g, color, brand, detail); break
-    case 'cup': travel(g, color, brand, detail); break
-    case 'hat': hat(g, color, brand, detail); break
-    case 'shirt': shirt(g, color, brand, detail); break
-    case 'tote': tote(g, color, brand, detail); break
+    case 'mug': mug(g, color, print, detail); break
+    case 'bottle': bottle(g, color, print, detail); break
+    case 'cup': travel(g, color, print, detail); break
+    case 'hat': hat(g, color, print, detail); break
+    case 'shirt': shirt(g, color, print, detail); break
+    case 'tote': tote(g, color, print, detail); break
     default: throw new RangeError('Unknown merchandise base ' + p.base)
   }
   return root

@@ -1,10 +1,9 @@
-import {contrast,readable} from '../design/contrast'
+import {merchPrint,type PrintBrand} from '../identity/merchPrint'
 // Model dimensions are millimeters. The parent group converts to room units.
 // uv follows the print. uv1 retains physical texture scale around curves.
 import * as T from 'three'
-import type {Brand} from '../sim'
 import {canvasTex, random, shape} from './build'
-import {stamp} from './brand'
+import {impressions} from './brand'
 
 export const tau = Math.PI * 2
 // Pad every print edge to prevent the lowest mip levels from bleeding a
@@ -68,7 +67,7 @@ export function panel(parent:T.Group, finish:T.Material, nx:number, ny:number,
   return shape(parent, g, finish)
 }
 
-export function decorate(m:T.MeshStandardMaterial, color:string, brand:Brand, detail:boolean) {
+export function decorate(m:T.MeshStandardMaterial, color:string, brand:PrintBrand, detail:boolean) {
   m.color.set(color)
   if (!brand.name.trim() || typeof document === 'undefined') return
   const size = detail ? 512 : 192
@@ -78,13 +77,18 @@ export function decorate(m:T.MeshStandardMaterial, color:string, brand:Brand, de
     c.fillRect(0, 0, size, size)
     // An underprint keeps a dark logo legible on dark fabric, preserving
     // the chosen ink color. Light-on-light combinations use dark backing.
-    if (contrast(color,brand.color) < 4.5) {
-      c.fillStyle = readable(brand.color,'#fff5de')
+    const {layers,ink,backing,rect,scale}=merchPrint(brand,color)
+    const unit=half*printScale*.00933*scale
+    c.translate(half,half)
+    c.scale(unit,unit)
+    if(backing){
+      c.fillStyle=backing
       c.beginPath()
-      c.arc(half, half, half * printScale * .975, 0, tau)
+      if(rect)c.rect(-94,-97,188,194)
+      else c.arc(0,0,104,0,tau)
       c.fill()
     }
-    stamp(c, brand, half, half, half * printScale * .933)
+    impressions(c,ink,layers)
   })
   m.color.set(0xffffff)
 }

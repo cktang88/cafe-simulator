@@ -77,3 +77,40 @@ test('actual logo, tint and unprinted thumbnail use the same geometry', async ()
     Reflect.deleteProperty(globalThis, 'Path2D')
   }
 })
+
+test('all pieces carry the same plate in the studio and on the shelf, respecting ink and contrast',async t=>{
+  const {merchPrint}=await import('../identity/merchPrint')
+  const {printStyles,edition}=await import('../sim/merchPrint')
+  const {oak}=await import('../sim/design')
+  const {contrast}=await import('../design/contrast')
+  Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Path2D})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document');Reflect.deleteProperty(globalThis,'Path2D')})
+  for(const detail of [false,true]){
+    const proofs=new Set<string>()
+    for(const type of printStyles){
+      const ink='#d5dcdc',ground='#ddeeff'
+      const print=edition(type,oak,ink)
+      const plate=merchPrint({...brand,edition:print},ground)
+      assert.equal(plate.ink,ink)
+      assert.ok(plate.backing&&contrast(ink,plate.backing)>=4.5)
+      let reference=''
+      for(const base of Object.keys(dimensions)){
+        const root=await makeMerch({...design,base,edition:print,color:ground},brand,detail)
+        const textures=new Set<T.Texture>()
+        root.traverse(o=>{if(o instanceof T.Mesh&&o.material.map)textures.add(o.material.map)})
+        assert.equal(textures.size,1)
+        const c=[...textures][0].image as HTMLCanvasElement
+        const proof=c.toDataURL()
+        if(!reference)reference=proof
+        assert.equal(reference===proof,true,base+' uses the same '+type+' plate')
+        const ctx=c.getContext('2d')!
+        const data=ctx.getImageData(0,0,c.width,c.height).data
+        assert.deepEqual([...data.slice(0,4)],[221,238,255,255])
+        assert.ok(data.some((v,i)=>i%4===0&&v===213&&data[i+1]===220&&data[i+2]===220))
+        dispose(root)
+      }
+      proofs.add(reference)
+    }
+    assert.equal(proofs.size,4)
+  }
+})

@@ -1,4 +1,4 @@
-import {imprint} from '../identity/print'
+import {imprint,type Impression} from '../identity/print'
 import {underprint} from '../identity/paper'
 import * as T from 'three'
 import type {Brand} from '../sim'
@@ -8,9 +8,15 @@ export function stamp(c:CanvasRenderingContext2D,b:Brand,x:number,y:number,r:num
  c.save();c.translate(x,y);c.scale(r/100,r/100)
  const base=underprint(paper,b.color)
  if(base){c.fillStyle=base;c.beginPath();c.arc(0,0,100,0,Math.PI*2);c.fill()}
- c.fillStyle=c.strokeStyle=b.color;c.lineCap=c.lineJoin='round'
+ impressions(c,b.color,imprint(b))
+ c.restore()
+}
+
+export function impressions(c:CanvasRenderingContext2D,ink:string,layers:Impression[]){
+ c.save()
+ c.fillStyle=c.strokeStyle=ink;c.lineCap=c.lineJoin='round'
  c.textAlign='center';c.textBaseline='alphabetic'
- for(const p of imprint(b)){
+ for(const p of layers){
    c.save();c.translate(p.x,p.y)
    if('d' in p){
      c.scale(p.scale,p.scale)

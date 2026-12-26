@@ -1,5 +1,6 @@
 import {seasonalPhotos} from './sim/seasons'
 import {housePour} from './sim/pours'
+import {merchPrint} from './identity/merchPrint'
 import {Turntable} from './Turntable'
 import {underprint} from './identity/paper'
 import {emblem,imprint} from './identity/print'
@@ -42,20 +43,25 @@ function remember(signature:string,url:string){
 }
 export function ProductArt({product:p,brand,size=56}:{product:ProductDesign,brand:Brand,size?:number}){
  const merch=goods.has(p.base)
- const signature=JSON.stringify([p.base,p.temp,p.milk,p.flavor,p.topping,p.pour,merch&&p.color,(merch||p.base==='bread')&&brand])
+ const signature=JSON.stringify([p.base,p.temp,p.milk,p.flavor,p.topping,p.pour,merch&&p.color,p.edition,(merch||p.base==='bread')&&brand])
  const cached=catalogue.get(signature)
  const src=cached??productImage(p)
  const [x,y,d]=placements[p.base]??[0,0,0]
  const live=size>=150
+ const print=merch&&!cached?merchPrint({...brand,edition:p.edition},p.color,size<90):null
  return <span className="product-art" style={{width:size,height:size}} role={live?'group':'img'} aria-label={p.name}>
   <span className="product-photo">
    <img draggable="false" src={src} alt=""/>
    {p.base==='bread'&&!cached&&<svg viewBox="0 0 100 100" style={{position:'absolute',inset:0,color:'#fff4da',opacity:.89}} aria-hidden>
     <g transform="translate(50 34) rotate(-11) scale(1 .72)"><Plate layers={[emblem(brand,0,26)]}/></g>
    </svg>}
-   {merch&&!cached&&<>
+   {print&&<>
     <span className="tint" style={{background:p.color,maskImage:'url('+src+')'}}/>
-    <span className="printed" style={{left:x+'%',top:y+'%',width:d+'%'}}><Logo brand={brand} size={size*d/100} paper="#faf0d9"/></span>
+    <svg className="printed" viewBox="-106 -106 212 212" aria-hidden
+      style={{left:x+'%',top:y+'%',width:d*print.scale+'%',color:print.ink,background:print.backing??'transparent',
+        borderRadius:print.rect?'8%':'50%',boxShadow:'none'}}>
+      <Plate layers={print.layers}/>
+    </svg>
    </>}
   </span>
   {live&&<Turntable design={p} brand={brand} signature={signature} onPreview={src=>remember(signature,src)}/>}
