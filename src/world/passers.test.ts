@@ -75,3 +75,29 @@ test('disposing a room releases a pending pedestrian before they enter the new s
   assert.deepEqual(counts(),{loads:1,releases:1,steps:0})
 })
 
+test('pedestrians and vehicles use one outdoor clock and disappear at closing',async()=>{
+  for(const quality of [false,true]){
+    const {g,camera,actors,outside}=scene(quality)
+    openDay(g)
+    g.weather='Sunny'
+    camera.position.set(4.31,1.56,-4.51)
+    camera.lookAt(12.63,1.08,-5.81)
+    for(let i=0;i<40;i++)outside.animate(.2)
+    await Promise.resolve()
+    outside.animate(0,false,1,true)
+    const car=actors.getObjectByName('passing car')
+    assert.equal(!!car?.visible,quality)
+    if(car){
+      const pose=car.position.clone()
+      for(let i=0;i<20;i++)assert.equal(outside.animate(.25,false),false)
+      assert.deepEqual(car.position,pose)
+      g.phase='report'
+      assert.ok(outside.animate(.12))
+      assert.equal(car.visible,false)
+      assert.ok(actors.children.every(o=>!o.visible))
+    }
+    outside.dispose()
+    assert.equal(actors.children.length,0)
+  }
+})
+

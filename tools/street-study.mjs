@@ -35,6 +35,7 @@ try{
     const {street}=await import('/src/world/street.ts')
     const {relight}=await import('/src/world/daylight.ts')
     const {passers}=await import('/src/world/passers.ts')
+    const {streetCar}=await import('/src/world/streetCar.ts')
     const {createGame}=await import('/src/sim/index.ts')
     const {ready}=await import('/src/world/readiness.ts')
     const l=new Lens(document.querySelector('canvas'))
@@ -46,7 +47,7 @@ try{
     await ready()
     const quick=fast?(await import('/src/world/fast.ts')).fast(l.scene):null
     let elapsed=0,previous=''
-    window.shoot=async({from,to,fov=43,hour=7,weather='Sunny',seconds,day=1})=>{
+    window.shoot=async({from,to,fov=43,hour=7,weather='Sunny',seconds,day=1,car})=>{
       relight(l,lamps,hour,weather)
       quick?.update()
       l.camera.position.set(...from)
@@ -67,10 +68,19 @@ try{
         await new Promise(resolve=>setTimeout(resolve,120))
       }else g.phase='closed'
       outside.animate(0,false,1,true)
+      const vehicle=car?streetCar(car.paint):null
+      if(vehicle){
+        vehicle.root.position.set(...car.at)
+        vehicle.root.rotation.y=car.yaw||0
+        vehicle.pose(car.distance||0,!!car.brake)
+        l.actors.add(vehicle.root)
+      }
       const key=[from,to,fov,hour,weather].join('/')
       l.render(key!==previous,true)
       previous=key
-      return {img:l.renderer.domElement.toDataURL('image/jpeg',.96),actors:l.actors.children.filter(o=>o.visible).map(o=>o.name)}
+      const img=l.renderer.domElement.toDataURL('image/jpeg',.96)
+      vehicle?.root.removeFromParent()
+      return {img,actors:l.actors.children.filter(o=>o.visible).map(o=>o.name)}
     }
   },!!FAST)
   for(const shot of shots){

@@ -6,6 +6,7 @@ import {pavementAt,walkingRoute,walkDistance,type StreetModel} from './sidewalk'
 import {footContact} from './footContact'
 import {dispose as release} from './build'
 import {umbrella} from './umbrella'
+import {vehicles} from './streetCar'
 import type {Lens} from './lens'
 
 const loader=new GLTFLoader()
@@ -60,6 +61,7 @@ type Lane={loaded?:Figure;key:string}
 type StreetView=Pick<Lens,'actors'|'quality'|'software'|'camera'>
 export function passers(l:StreetView,g:Game,load=pedestrian){
   const lanes:Lane[]=Array.from({length:l.software?2:4},()=>({key:''}))
+  const traffic=vehicles(l.actors,lanes.length)
   const vp=new T.Matrix4(),frustum=new T.Frustum()
   const sphere=new T.Sphere(new T.Vector3(),1.27)
   let elapsed=0,last=-1,day=g.day,alive=true
@@ -84,7 +86,7 @@ export function passers(l:StreetView,g:Game,load=pedestrian){
     }
     if(g.phase!=='open'){
       for(const t of lanes)if(hide(t))changed=true
-      return changed
+      return traffic.hide()||changed
     }
     if(playing)elapsed+=Math.min(dt,.32)*Math.min(1.4,speed)
     if(!refresh&&elapsed-last<(l.software?.165:1/23))return changed
@@ -124,8 +126,8 @@ export function passers(l:StreetView,g:Game,load=pedestrian){
       step(walk.distance)
       changed=true
     }
-    return changed
+    return traffic.step(g.day,elapsed,rain,frustum)||changed
   }
 
-  return {animate,dispose(){alive=false;for(const t of lanes)putAway(t)}}
+  return {animate,dispose(){alive=false;traffic.dispose();for(const t of lanes)putAway(t)}}
 }
