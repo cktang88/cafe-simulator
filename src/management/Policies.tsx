@@ -1,4 +1,4 @@
-import {ArrowRight, Check, Clock3, Coffee, Laptop, MessagesSquare, Phone, ScrollText, Timer} from 'lucide-react'
+import {ArrowRight, Check, Clock3, Coffee, Laptop, MessagesSquare, Phone, ScrollText, Timer, UsersRound} from 'lucide-react'
 import type {LucideIcon} from 'lucide-react'
 import {Logo} from '../Art'
 import {activityNow,atmosphere,defaultHouse,freeQty,occupied,seats,setHouse,type Activity,type Game,type House} from '../sim'
@@ -21,7 +21,7 @@ type Option<K extends keyof House>=[House[K],string,string]
 function Decision<K extends keyof House>({opts,name,label,icon:Icon,g,apply}:{
   opts:Option<K>[];name:K;label:string;icon:LucideIcon;g:Game;apply:(p:Partial<House>)=>void
 }){
-  const value=(g.house??defaultHouse)[name]
+  const value=g.house?.[name]??defaultHouse[name]
   return <div className="rule-line">
     <div className="rule-label"><Icon size={19}/><strong>{label}</strong></div>
     <div role="group" aria-label={label}>
@@ -91,6 +91,11 @@ export function Policies(props:PanelProps){
           [0,'No limit','People can linger until closing. Tables turn more slowly.'],
           [90,'90 min','Room for a long catch-up or a study session.'],
           [45,'45 min','Frees seats earlier for the next group.'],
+        ]}/>
+        <Decision name="sharing" label="Sharing" icon={UsersRound} {...link} opts={[
+          ['private','Private','One party per table, even when a chair is free.'],
+          ['shared','Communal','Only shared tables seat strangers together.'],
+          ['open','Ask first','Offer spare chairs to guests happy to share. Groups stay together.'],
         ]}/>
         <Decision name="laptops" label="Laptops" icon={Laptop} {...link} opts={[
           ['always','Welcome','Work sessions can fill seats for over an hour.'],
