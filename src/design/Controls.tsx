@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {ChevronDown,RotateCcw,Paintbrush} from 'lucide-react'
 import {
-  choices,dimensions,pigments,type Detail,type InteriorDesign,type ColorRole,type Measure,
+  choices,dimensions,pigments,readingDiameter,type Detail,type InteriorDesign,type ColorRole,type Measure,
   type Choice,type Piece,
 } from '../sim/design'
 
@@ -58,17 +58,19 @@ function ColorChip({name,value,set,brand,reset}:{name:string;value:string;set:(s
 }
 
 export function Controls({design:d,fields,patch,edit,brand}:Props){
+  const smallLamp=fields.includes('arrangement')&&fields.includes('shade')
   return <div className="design-fields">{fields.map(k=>{
-    const name=labels[k],v=d[k]
+    const name=k==='shade'&&smallLamp?'Lamp shade':labels[k],v=d[k]
     const reset=patch&&Object.hasOwn(patch,k)?()=>edit(k,undefined):undefined
     if(k in pigments)return <ColorChip key={k} name={name} value={d[k as ColorRole]} brand={brand} reset={reset}
       set={value=>edit(k,value,true)}/>
     if(k in dimensions){
       const prop=k as Measure
       const [min,max,step]=dimensions[prop]
+      const measure=smallLamp&&k==='diameter'?readingDiameter(d.diameter,d.arrangement==='lamp'):v
       return <div key={k} className="measure">
-        <label><span>{name}</span><output>{v}{unit(prop)}</output>
-          <input type="range" aria-label={name} min={min} max={max} step={step} value={v}
+        <label><span>{name}</span><output>{measure}{unit(prop)}</output>
+          <input type="range" aria-label={name} aria-valuetext={measure+unit(prop)} min={min} max={max} step={step} value={v}
             onChange={e=>edit(k,Number(e.target.value),true)}/>
         </label>
         {reset&&<button title="Match room" aria-label={'Match house '+name} onClick={reset}><RotateCcw size={14}/></button>}
@@ -115,14 +117,15 @@ export const fields={
   ],
 } as const satisfies Record<string,readonly (readonly [string,readonly Detail[]])[]>
 export type FieldPage=keyof typeof fields
-export function forPiece(id:string|null):Detail[]{
+export function forPiece(id:string|null,hasLamp=false):Detail[]{
+  const setting:Detail[]=hasLamp?['arrangement','shade','diameter','bulb','ceramic','accent']:['arrangement','ceramic','accent']
   switch(id){
     case 'plant':return ['ceramic','metal']
     case 'lamp':return ['shade','diameter','bulb','iron','metal']
     case 'shelf':return ['timber','wood','trim','metal','sheen']
-    case 'stool':return ['corner','thickness','textile','upholstery','timber','wood','trim','metal','iron','sheen','arrangement','ceramic','accent']
+    case 'stool':return ['corner','thickness','textile','upholstery','timber','wood','trim','metal','iron','sheen',...setting]
     case 'bench':case 'sofa':
-      return ['table','base','corner','thickness','quilting','textile','upholstery','timber','wood','trim','metal','iron','sheen','arrangement','ceramic','accent']
-    default:return ['table','base','corner','thickness','chair','bend','textile','upholstery','timber','wood','trim','metal','iron','sheen','arrangement','ceramic','accent']
+      return ['table','base','corner','thickness','quilting','textile','upholstery','timber','wood','trim','metal','iron','sheen',...setting]
+    default:return ['table','base','corner','thickness','chair','bend','textile','upholstery','timber','wood','trim','metal','iron','sheen',...setting]
   }
 }

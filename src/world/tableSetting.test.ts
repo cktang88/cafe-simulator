@@ -90,7 +90,7 @@ test('every arrangement clears cups, water, plate, laptop and book at all usable
   })
   const v=new T.Vector3()
   for(const arrangement of choices.arrangement){
-    const m=surfaces('oak',{...oak,arrangement})
+    const m=surfaces('oak',{...oak,arrangement,diameter:460})
     for(let i=0;i<12;i++){
       const root=new T.Group()
       const object=dressTable(root,m,0,0,0,i,card)

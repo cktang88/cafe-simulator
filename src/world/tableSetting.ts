@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {readable} from '../design/contrast'
 import type {Brand} from '../sim'
+import {readingDiameter} from '../sim/design'
 import {slotLabel} from '../sim/tables'
 import {stamp} from './brand'
 import {box,canvasTex,cyl,group,lathe,plane,shade,shape} from './build'
@@ -78,7 +79,7 @@ export function readingLight(g:T.Group,m:Palette,table=true){
   const f=m.design.shade
   const hat=f==='cone'||f==='bell'
   const height=table?.168:.221
-  const width=table?.048:.078
+  const width=readingDiameter(m.design.diameter,table)*.0005
   const shell=group(g,0,height,0)
   shell.scale.setScalar(width)
   lathe(g,m.brass,[[0,0],[.04,0],[.042,.004],[.042,.009],[.037,.013],
@@ -104,7 +105,7 @@ export function readingLight(g:T.Group,m:Palette,table=true){
   pool(g,m,table?.335:.196,table?.128:.115)
 }
 
-function votive(g:T.Group,m:Palette,seed:number){
+export function votive(g:T.Group,m:Palette,seed:number,poolSize=.264){
   g.name='votive'
   const rim=.065+seed%3*.006
   const wax=rim-.013-seed%4*.002
@@ -117,7 +118,7 @@ function votive(g:T.Group,m:Palette,seed:number){
   flame.position.y=wax+.005
   flame.rotation.z=.063*Math.sin(seed*4.11)
   shade(g,0,0,0,.148,.148,.712)
-  pool(g,m,.264,.099)
+  pool(g,m,poolSize,.099)
 }
 
 export function dressTable(parent:T.Group,m:Palette,x:number,y:number,z:number,slot:number,print?:ReturnType<typeof tableCards>){

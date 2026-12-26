@@ -1,4 +1,5 @@
 import {floorNotes,placeFeatures} from '../sim/tables'
+import {fittedBench} from '../world/seating'
 import {useState} from 'react'
 import {Plus,Move,RotateCw,RotateCcw,PlugZap,Eraser,X} from 'lucide-react'
 import {decorCatalog,seats,comfort,type Game} from '../sim'
@@ -18,6 +19,8 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
   const [catalog,show]=useState(false)
   const piece=p.pieces[slot]
   const occupied=p.layout[slot]
+  const finish=finishFor(p,slot)
+  const hasLamp=finish.arrangement==='lamp'||(occupied==='bench'&&fittedBench(slot,piece?.turns))
   const item=decorCatalog.find(d=>d.id===occupied)
   const after={...g,decor:{...g.decor,...p}}
   const put=(id:string|null)=>{
@@ -75,7 +78,7 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
       <div className="design-group-title"><span>Only this piece</span>
         <button disabled={!piece||Object.keys(piece).length===1}
           onClick={()=>edit(detail(p,slot,'reset'))}><RotateCcw size={14}/>Match room</button></div>
-      <Controls key={slot} fields={forPiece(occupied)} design={finishFor(p,slot)} patch={piece}
+      <Controls key={slot} fields={forPiece(occupied,hasLamp)} design={finish} patch={piece}
         edit={local} brand={g.brand.color}/>
     </>}
     {seats(after)>18&&<p className="plan-warning">More than 18 seats crowd the floor and reduce comfort.</p>}

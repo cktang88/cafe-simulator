@@ -236,8 +236,8 @@
 .drawing,.drawing-book,.drawing-pages,.drawing-book>footer{min-width:0}
 @media (max-height:520px) and (min-aspect-ratio:6/5){
   .drawing-book>nav{padding:2px 0;height:calc(100% - 100px);max-height:none;overflow:visible}
-  .drawing-book>nav button{width:55px;min-height:0;flex:1;gap:1px;font-size:9px}
-  .drawing-book>nav button svg{width:16px;height:16px}
+  .drawing-book>nav button{width:55px;min-height:0;flex:1;gap:1px;font-size:9px;line-height:1;padding:0}
+  .drawing-book>nav button svg{width:16px;height:min(16px,4.2dvh)}
   .drawing-tools>div button:last-child span{display:none}
   .drawing-tools{right:12px;left:12px}
   .shot-select{left:12px}

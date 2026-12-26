@@ -53,6 +53,13 @@ export type PieceKey = typeof pieceKeys[number]
 export type Piece = { turns: number } & Partial<Pick<InteriorDesign,PieceKey>>
 export type Pieces = (Piece|null)[]
 
+// The house shade setting is in pendant dimensions. Keep the same scale
+// control, but show the real width in millimetres for each compact lamp.
+export function readingDiameter(width:number,table:boolean){
+  const scale=(width-310)/150
+  return Math.round(table?96+14*scale:156+30*scale)
+}
+
 export const oak: InteriorDesign = {
   wall:'#ffefdd',ceiling:'#a2866c',wood:'#a25f32',trim:'#a56648',panels:'#3c3025',
   upholstery:'#b5af6e',metal:'#c69652',iron:'#231e19',counter:'#ffdec4',

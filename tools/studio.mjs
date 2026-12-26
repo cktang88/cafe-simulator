@@ -48,6 +48,10 @@ async function fit(){
       const r=b.getBoundingClientRect()
       if(r.left<-.5||r.right>innerWidth+.5)issues.push((b.textContent||b.title)+' outside viewport')
       if(!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))issues.push((b.getAttribute('aria-label')||b.textContent)+' overlapped')
+      if(b.closest('nav'))for(const child of b.children){
+        const q=child.getBoundingClientRect()
+        if(q.top<r.top-.5||q.bottom>r.bottom+.5)issues.push(b.textContent+' extends past its tab')
+      }
     }
     return issues
   })
@@ -84,7 +88,20 @@ try{
   await page.getByLabel('Field color hex code').fill('#F4E8D6')
   await shot('surfaces')
   await click('Layout')
+  await click(/^A4 ·/)
+  const shade=page.getByLabel('Lamp shade',{exact:true})
+  assert.equal(await shade.inputValue(),'schoolhouse')
+  await click('Turn')
+  assert.equal(await shade.count(),0)
+  await click('Undo')
   await click(/^B4 ·/)
+  assert.equal(await shade.count(),0)
+  await page.getByLabel('Table setting',{exact:true}).selectOption('lamp')
+  await shade.selectOption('drum')
+  await page.getByRole('slider',{name:'Warmth'}).fill('2500')
+  const widthControl=page.getByRole('slider',{name:'Shade width'})
+  await widthControl.fill('460')
+  assert.equal(await widthControl.getAttribute('aria-valuetext'),'110 mm')
   await click('Turn')
   await page.getByLabel('Top shape',{exact:true}).selectOption('oval')
   await page.getByRole('slider',{name:'Corner radius'}).fill('48')
@@ -94,6 +111,15 @@ try{
   await click('Redo')
   await shot('piece')
   if(!live){
+    for(const [width,height] of [[320,640],[568,320]]){
+      await page.setViewportSize({width,height})
+      await shade.scrollIntoViewIfNeeded()
+      await shot('lamp-'+width)
+      await fit()
+      await shade.click({trial:true})
+      await widthControl.click({trial:true})
+      assert.equal(await shade.inputValue(),'drum')
+    }
     await click('Compare original')
     for(const [width,height] of [[568,320],[667,375],[393,850],[360,720],[320,640],[768,1024],[844,390],[990,641],[1280,720]]){
       await page.setViewportSize({width,height})
@@ -137,6 +163,10 @@ try{
   assert.equal(saved.game.decor.pieces[5].turns,3)
   assert.equal(saved.game.decor.pieces[5].corner,48)
   assert.equal(saved.game.decor.pieces[5].table,'oval')
+  assert.equal(saved.game.decor.pieces[5].arrangement,'lamp')
+  assert.equal(saved.game.decor.pieces[5].shade,'drum')
+  assert.equal(saved.game.decor.pieces[5].diameter,460)
+  assert.equal(saved.game.decor.pieces[5].bulb,2500)
   if(!live)await click('Enter café')
   else await page.waitForSelector('.viewport canvas.shown')
   await page.reload()
