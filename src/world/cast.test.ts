@@ -694,7 +694,32 @@ test('packing guests notice a nearby call once and leave interrupted work on the
     assert.equal(writer.packing,reaction)
     g.guests.length=0
     await run(.3)
-    assert.equal(writer.packing,undefined)
+    assert.equal(writer.packing.prop,'laptop')
+    assert.equal(writer.packing.leaving,true)
+    assert.equal(writer.packing.collect,1)
     cast.dispose()
   }
+})
+
+test('a scheduled departure winds up work without needing a new simulation event',async()=>{
+  const {cast,g,find,run}=fixture()
+  openDay(g)
+  g.guests=[{customer:'Ana',portrait:1,party:1,activity:'read',chairs:['1-0'],until:g.time+9}]
+  await run(.4)
+  assert.equal(find('Ana').userData.packing,undefined)
+  g.time+=3
+  await run(.2)
+  const pickup=find('Ana').userData.packing
+  assert.equal(pickup.prop,'read')
+  assert.equal(pickup.routine,true)
+  assert.equal(pickup.collect,0)
+  g.time+=5.6
+  await run(.2)
+  assert.ok(pickup.collect>.7&&pickup.collect<1)
+  g.guests=[]
+  await run(1.2)
+  assert.equal(pickup.collect,1)
+  assert.equal(pickup.leaving,true)
+  assert.equal(find('Ana').userData.packing,pickup)
+  cast.dispose()
 })

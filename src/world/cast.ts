@@ -636,11 +636,20 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       data.visitProgress=T.MathUtils.clamp((g.time-guest.since-grace)/(span-grace)*pace,0,1)
       data.visitRate=MINUTES_PER_SECOND*pace/(span-grace)
     }else data.visitRate=data.visitProgress=undefined
-    if(guest&&guest.shortened&&(guest.activity==='read'||guest.activity==='laptop')){
-      // An interrupted worker can finish a sip before closing the book.
-      // A saved, unseen or reduced-motion visitor has already done so.
-      data.packing??={prop:guest.activity,angle:noiseAngle(a),
-        immediate:!l.quality||!visible||data.pastime!==guest.activity}
+    const leaving=a.goal.kind==='leave'&&!held
+    const work=guest?guest.activity:leaving?data.packing?.prop??a.pastime:undefined
+    const left=guest?(guest.until-g.time)/MINUTES_PER_SECOND:0
+    if((work==='read'||work==='laptop')&&(leaving||guest&&(guest.shortened||left<4.75))){
+      // Stop typing with time for a last sip, then fold the cover and
+      // gather it before standing. Interrupted guests do this earlier.
+      if(!data.packing){
+        data.packing={prop:work,angle:noiseAngle(a),routine:!(guest&&guest.shortened),
+          immediate:!l.quality||!visible||data.pastime!==work||left<1.4}
+        dirty=true
+      }
+      data.packing.leaving=leaving
+      data.packing.collect=leaving?1:1-smooth(left,0,1.31)
+      if(data.packing.collect>0&&!l.quality)data.packing.collect=1
     }else data.packing=undefined
     data.pastime=a.stage==='seated'?a.pastime:undefined
     data.quiet=g.house?.sound==='quiet'||!!(a.chair&&g.guests.find(q=>q.customer===a.name)?.lowVoices)
@@ -704,7 +713,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.replyAge=a.replyAge
     data.engaged=a.engaged
     data.replyStrength=answering?smooth(a.replyAge,0,.23)*(1-smooth(a.replyAge,a.replyLength-.28,a.replyLength)):0
-    const settling=!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
+    const settling=!!data.packing?.collect||!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
     const interval=!l.quality?.12:a.main?0:(a.turningUntil??0)>now?.035:d>6?.14:d>3?.075:.035
     a.steps+=dt
     const looking=refocus&&(data.atTill||talkingTo||interrupted)

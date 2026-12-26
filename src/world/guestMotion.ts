@@ -12,7 +12,7 @@ export type TableMoment={
   carry?:import('./carryOrder').Parcel
   parting?:ReturnType<typeof import('./goodbye').parting>
   pastime?:Activity
-  packing?:{prop:'laptop'|'read',angle:number,immediate:boolean}
+  packing?:{prop:'laptop'|'read',angle:number,immediate:boolean,routine?:boolean,collect?:number,leaving?:boolean}
   tableTime?:number
   turn?:ReturnType<typeof speaker>
   interrupted?:boolean
