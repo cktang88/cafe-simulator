@@ -56,12 +56,21 @@ export function renovationQuote(g:Game,p:Plan){
   return {lines,total:cents(lines.reduce((sum,item)=>sum+item.cost,0))}
 }
 
+export function validPlan(plan:unknown,slots=12):plan is Plan{
+  if(!plan||typeof plan!=='object'||Array.isArray(plan))return false
+  const p=plan as Partial<Plan>
+  if(!validDesign(p.design)||!Array.isArray(p.layout)||p.layout.length!==slots||!validPieces(p.pieces,p.layout))return false
+  for(let i=0;i<slots;i++){
+    const id=p.layout[i]
+    if(!(i in p.pieces)||id!==null&&!decorCatalog.some(f=>f.id===id))return false
+  }
+  return true
+}
+
 export function renovate(g:Game,p:Plan):Result {
   const closed=planningOnly(g)
   if(closed)return closed
-  if(!p||!validDesign(p.design)||!Array.isArray(p.layout)||p.layout.length!==g.decor.layout.length||
-     !p.layout.every(item=>item===null||decorCatalog.some(f=>f.id===item))||!validPieces(p.pieces,p.layout))
-    return 'Check your floor plan and finishes.'
+  if(!validPlan(p,g.decor.layout.length))return 'Check your floor plan and finishes.'
   const {total}=renovationQuote(g,p)
   const error=canSpend(g,total)
   if(error)return error

@@ -1,0 +1,63 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame} from '../sim'
+import {currentPlan,renovationQuote,renovate,validPlan} from '../sim/renovation'
+import {collections} from '../sim/design'
+import {readShelf,saveShelf,readDrawing,writeDrawing,maxBytes,validTitle} from './patternBook'
+
+test('a shared drawing keeps geometry, finishes, pieces and costs without changing the open shop',()=>{
+  const g=createGame()
+  g.day=3
+  const plan=currentPlan(g.decor)
+  plan.design={...collections.mill.design,corner:10,diameter:244}
+  plan.layout[2]='bistro'
+  plan.pieces[2]={turns:2,table:'oval',bend:47,upholstery:'#A33444'}
+  const drawing=readDrawing(writeDrawing({title:'   Early  Spring   ',plan}))!
+  assert.equal(drawing.title,'Early Spring')
+  assert.deepEqual(drawing.plan,plan)
+  assert.notEqual(drawing.plan,plan)
+  const quote=renovationQuote(g,plan)
+  assert.deepEqual(renovationQuote(g,drawing.plan),quote)
+  assert.equal(g.decor.layout[2],null)
+  const cash=g.money
+  assert.equal(renovate(g,drawing.plan),null)
+  assert.equal(g.money,cash-quote.total)
+  assert.deepEqual(currentPlan(g.decor),plan)
+})
+
+test('only complete room data crosses into the editor',()=>{
+  const plan=currentPlan(createGame().decor)
+  const drawing=JSON.parse(writeDrawing({title:'Corner House',plan}))
+  assert.equal(readDrawing('{'),null)
+  assert.equal(readDrawing(JSON.stringify(plan)),null)
+  assert.equal(readDrawing(' '.repeat(maxBytes+1)),null)
+  assert.equal(validTitle(' \u200b'),false)
+  assert.equal(validTitle('The Blue Café'),true)
+  assert.equal(validTitle('A'.repeat(41)),false)
+  for(const changes of [
+    {version:2},{title:{}},{plan:{...plan,pieces:[]}},
+    {plan:{...plan,layout:Array(12).fill('unknown')}},
+    {plan:{...plan,design:{...plan.design,wall:'url(test)'}}},
+    {plan:{...plan,design:{...plan.design,bend:-20}}},
+  ])assert.equal(readDrawing(JSON.stringify({...drawing,...changes})),null)
+  const edited=readDrawing(JSON.stringify({...drawing,money:99,plan:{...plan,loan:0}}))!
+  assert.deepEqual(Object.keys(edited.plan),['design','layout','pieces'])
+  assert.equal(validPlan({...plan,pieces:Array(12)}),false)
+})
+
+test('a tab with stale drawings, a blocked browser or a malformed library cannot erase anything',()=>{
+  let data:string|null=null
+  const storage=()=>({getItem:()=>data,setItem:(_k:string,s:string)=>data=s})
+  const d={title:'Garden',plan:currentPlan(createGame().decor)}
+  const tab=readShelf(storage)
+  const next=saveShelf(tab,[d],storage)!
+  assert(next.canWrite)
+  assert.equal(saveShelf(tab,[],storage),null)
+  assert.deepEqual(readShelf(storage).drawings,[d])
+  assert.deepEqual(saveShelf(next,[],storage)?.drawings,[])
+  data='[42]'
+  assert.equal(saveShelf(readShelf(storage),[d],storage),null)
+  assert.equal(data,'[42]')
+  assert.equal(readShelf(()=>{throw Error('blocked')}).canWrite,false)
+  assert.equal(saveShelf(tab,[d],()=>{throw Error('quota')}),null)
+})
