@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {createCanvas} from '@napi-rs/canvas'
 import * as T from 'three'
 import {makeProducts} from '../sim/products'
 import {dispose} from './build'
 import {makeDrink, updateDrink, drinkSurface} from './drink'
+import {surfaceMap} from './drinkFoam'
+import {drinkBlend} from './drinkLiquid'
 import {makeVessel, vessel} from './drinkware'
 
 const recipes = makeProducts().filter(p=>p.temp)
@@ -83,5 +86,34 @@ test('milk, syrup and toppings follow the recipe and only appear at the finish',
     updateDrink(root,1,true,3)
     assert.equal(finish.visible,true)
     dispose(root)
+  }
+})
+
+test('matcha and mocha leave distinct rosetta leaves and flat whites have a heart', () => {
+  Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)}})
+  try {
+    for (const id of ['matcha-hot','mocha-hot','flat-white-hot']) {
+      const p = recipes.find(x=>x.id===id)!
+      const texture = surfaceMap(p,drinkBlend(p),true,true)!
+      const canvas = texture.image as HTMLCanvasElement
+      const n = canvas.width
+      const pixels = canvas.getContext('2d')!.getImageData(0,0,n,n).data
+      const milk = (x:number,y:number) => pixels[(Math.round(y*n)*n+Math.round(x*n))*4+2] > 166
+      if (id==='flat-white-hot') {
+        assert.ok(milk(.5,.46) && milk(.34,.33) && milk(.66,.33))
+        assert.ok(!milk(.5,.25),'The two heart lobes should be separate above the center')
+      } else {
+        for (const x of [.37,.63]) {
+          let bands = 0
+          for (let j=Math.ceil(.357*n);j<.758*n;j++) {
+            if (milk(x,j/n) && !milk(x,(j-1)/n) && milk(x,(j+1)/n)) bands++
+          }
+          assert.ok(bands >= 4,id+' has too few visible rosetta leaves')
+        }
+      }
+      texture.dispose()
+    }
+  } finally {
+    Reflect.deleteProperty(globalThis,'document')
   }
 })

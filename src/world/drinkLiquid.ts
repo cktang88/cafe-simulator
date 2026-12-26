@@ -110,10 +110,10 @@ export function liquidMap(p:ProductDesign, blend:Blend, detail:boolean) {
       const froth = foam ? smoothstep(f,ice ? .964 : .912,ice ? .997 : .945) : 0
       let syrup = 0
       if (cocoa) {
-        const strip = (u + .005*b + .008*curl)*16+.5
+        const strip = (u + .029*noise(u,2.5,8) + .009*b + .018*curl)*12+.5
         const column = floor(strip)
-        const amount = cocoaDrips[column&15]
-        const width = .032 + .11*amount + .14*smoothstep(v,.68,.96)
+        const amount = cocoaDrips[column%12]
+        const width = .019 + .068*amount + .119*smoothstep(v,.66,.96)
         const edge = abs(strip-column-.5)
         syrup = (1-smoothstep(edge,width,width+.04))*smoothstep(v,1-amount,1.08-amount)
       }

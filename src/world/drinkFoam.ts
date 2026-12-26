@@ -73,9 +73,10 @@ function pour(c:Brush,id:string,rng:()=>number) {
   c.fillStyle = white
   c.fill()
   c.beginPath()
-  c.moveTo(-.018,-.575)
+  const stem = heart ? -.29 : -.575
+  c.moveTo(-.018,stem)
   c.bezierCurveTo(-.003,-.23,-.071,.21,.024,.84)
-  c.bezierCurveTo(.065,.52,-.016,-.098,.019,-.575)
+  c.bezierCurveTo(.065,.52,-.016,-.098,.019,stem)
   c.fill()
   c.restore()
 }
