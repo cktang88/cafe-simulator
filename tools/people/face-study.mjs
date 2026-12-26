@@ -2,6 +2,7 @@
 // streets or workrooms. Run node tools/people/face-study.mjs guest2 staff0
 // then FAST=1 ... to exercise the software materials. Set WIDTH in metres
 // to compare the counter (.7), conversation (.36) and detail (.24) views.
+// SHADOWS=1 SUN=.4 includes the production dynamic shadow/AO pass.
 import {strict as assert} from 'node:assert'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -9,7 +10,7 @@ import {chromium} from 'playwright'
 import sharp from 'sharp'
 import {createServer} from 'vite'
 
-const fast=!!process.env.FAST
+const fast=!!process.env.FAST,shadows=!!process.env.SHADOWS
 const dir=process.env.OUT||('frames/faces-'+(fast?'fast':'native'))
 const width=+(process.env.WIDTH||.36)
 const size=+(process.env.SIZE||320)
@@ -32,7 +33,7 @@ try{
   await page.evaluate(async options=>{
     const {headshot}=await import('/tools/people/headshot.mjs')
     await headshot(options)
-  },{fast,width,size,sun:+(process.env.SUN||0),angle:+(process.env.ANGLE||0),hour:+(process.env.HOUR||7),
+  },{fast,width,size,shadows,sun:+(process.env.SUN||0),angle:+(process.env.ANGLE||0),hour:+(process.env.HOUR||7),
     weather:process.env.WEATHER||'Sunny',talk:!!process.env.TALK})
   const layers=[]
   const cols=Math.min(ids.length,+(process.env.COLS||3))

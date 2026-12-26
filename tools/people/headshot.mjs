@@ -1,5 +1,5 @@
 import {PointLight} from 'three'
-export async function headshot({fast,width,size,sun,angle,talk,hour,weather}){
+export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows}){
   const {Lens}=await import('../../src/world/lens.ts')
   const {makePerson}=await import('../../src/world/people.ts')
   const {light}=await import('../../src/world/light.ts')
@@ -13,7 +13,8 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather}){
   lamps.bounce.intensity=.69
   relight(l,lamps,hour,weather)
   lamps.sun.intensity*=sun
-  lamps.sun.castShadow=false
+  lamps.sun.castShadow=shadows
+  lamps.sun.shadow.mapSize.set(512,512)
   const counter=new PointLight(0xfff2e8,.86,3,1.65)
   counter.position.set(.68,1.87,.257)
   scene.add(counter)
@@ -27,6 +28,7 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather}){
     l.actors.add(root)
     root.position.set(x,0,z)
     root.userData.work='idle'
+    root.userData.customer=key
     root.rotation.y=angle
     for(let j=0;j<14;j++)actor.update(.05,false,talk)
     const head=root.getObjectByName('actor_head')
@@ -44,7 +46,7 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather}){
     camera.fov=360*Math.atan(.5*width/.91)/Math.PI
     l.config.focus.value=.91
     l.resize(size,size)
-    l.render(true,false)
+    l.render(true,shadows)
     const data=l.renderer.domElement.toDataURL('image/png').split(',')[1]
     const lids=head.morphTargetInfluences[blink]
     actor.dispose()
