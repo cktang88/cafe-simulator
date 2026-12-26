@@ -1,6 +1,7 @@
 import {useEffect,type ReactNode} from 'react'
 import {AlarmClock,ArrowLeft,Armchair,Boxes,ChevronDown,ChevronLeft,ChevronRight,ChevronUp,Coffee,Croissant,DoorOpen,Leaf,MessageCircle,Pause,Play,ReceiptText,Shirt,Users,type LucideIcon} from 'lucide-react'
 import {formatTime,orderBlocker,type Game,type Order} from './sim'
+import {remedies} from './sim/remake'
 import type {Spot} from './world/places'
 import type {BackBay,BackFocus} from './world/backView'
 import './walk.css'
@@ -27,7 +28,8 @@ function options(p:WalkProps):Action[]{
     const counter=()=>{select(o.id);visit('floor');close()}
     const talk=link(MessageCircle,'Talk to '+o.customer,()=>{select(o.id);show('talk')})
     const read=link(ReceiptText,o.customer+'’s order',counter)
-    if(o.status==='ready')return [link(Coffee,'Serve '+o.customer,()=>p.handoff(o)),read]
+    if(o.status==='ready')return [link(Coffee,'Serve '+o.customer,()=>p.handoff(o)),
+      remedies(g,o)?link(MessageCircle,'Check drink',talk.run):read]
     if(o.status==='waiting'&&!o.reply)return [talk,read]
     return [read]
   }
