@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {ProductDesign} from '../sim'
 import {group, mat, shape} from './build'
 import {surfaceMap} from './drinkFoam'
+import {chilled} from './drinkIce'
 import {drinkBlend, hex, liquidMap, type Blend} from './drinkLiquid'
 import {makeVessel, vessel, type Vessel} from './drinkware'
 
@@ -16,6 +17,17 @@ function fillColumn(parent:T.Group, cup:Vessel, p:ProductDesign, blend:Blend, de
   m.map = liquidMap(p,blend,detail)
   m.opacity = blend.opacity
   m.transparent = m.opacity < 1
+  m.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float depth = abs(dot(normalize(vViewPosition),normal));
+      float grazing = pow(1.-depth,1.3);
+      vec3 absorb = pow(max(vec3(.001),diffuseColor.rgb),vec3(.76 + .38*depth));
+      vec3 glow = absorb * (1.05 + .42*grazing) * (1.-.16*depth);
+      outgoingLight = mix(outgoingLight,glow,.42);
+      diffuseColor.a = mix(.975,diffuseColor.a,smoothstep(.40,.88,vMapUv.y));
+      #include <opaque_fragment>
+    `)
+  }
   const n = detail ? 88 : 36
   const count = cup.facets ? 14 : cup.handled ? 10 : 2
   const geometry = new T.CylinderGeometry(cup.radius(1),cup.radius(0),cup.level-cup.floor,n,count,true)
@@ -77,6 +89,7 @@ export function makeDrink(p:ProductDesign, detail = true) {
   makeVessel(inside,cup,detail)
   const body = group(inside)
   const column = cup.clear ? fillColumn(body,cup,p,blend,detail) : undefined
+  const ice = p.temp==='iced' ? chilled(body,blend,cup,detail,p.base==='matcha-tonic') : undefined
   const surface = group(body)
   const maxRadius = cup.radius((cup.level-cup.floor)/(cup.rim-cup.floor))
   const rise = p.topping==='foam' ? 10 : p.base==='cappuccino' ? 19 : 0
@@ -93,6 +106,7 @@ export function makeDrink(p:ProductDesign, detail = true) {
       const radius = cup.radius((height-cup.floor)/(cup.rim-cup.floor)) + (cup.clear ? -.06 : .46)
       surface.scale.x = surface.scale.z = radius/maxRadius
     }
+    ice?.(fraction,time)
     const motion = fraction * (finish ? .0017 : .0056)
     surface.rotation.x = Math.sin(time*2.43)*motion
     surface.rotation.z = Math.sin(time*2.13)*motion

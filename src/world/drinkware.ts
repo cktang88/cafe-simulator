@@ -62,26 +62,44 @@ function vesselWall(g:T.Group, m:T.Material, n:number, profile:Profile[], facets
 // The room uses a cached background and a separate dynamic pass. Use the
 // environment probe plus Fresnel edges instead of a second full-screen
 // transmission pass for every glass. The opaque liquid supplies its tint.
-export function crystal() {
+function crystal(cup:Vessel) {
   const m = new T.MeshPhysicalMaterial({
     color:0xc4dbd7, transparent:true, depthWrite:false, opacity:.115,
     roughness:.079, metalness:0, specularIntensity:1.65, ior:1.51,
   })
   m.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    shader.uniforms.drinkDimensions = {value:new T.Vector3(cup.floor,cup.rim,cup.saucer ? 5.6 : 0)}
+    shader.vertexShader = 'varying float glassY;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n glassY = position.y;')
+    shader.fragmentShader = 'varying float glassY; uniform vec3 drinkDimensions;\n'+
+      shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 glassView = normalize(vViewPosition);
-      vec3 glintDir = reflect(-glassView, normal);
-      float incidence = abs(dot(glassView, normal));
-      float reflection = pow(1.0 - incidence, 3.0);
+      vec3 glintDir = reflect(-glassView,normal);
+      float incidence = abs(dot(glassView,normal));
+      float reflection = pow(1.0 - incidence,2.7);
+      float floorY = drinkDimensions.x, rimY = drinkDimensions.y;
+      float h = (glassY-drinkDimensions.z)/(floorY-drinkDimensions.z);
+      float foot = 1. - smoothstep(.92,1.2,h);
+      float rim = smoothstep(rimY-2.1,rimY-.6,glassY);
+      // Long, soft pane reflections with narrow mullions and a brighter
+      // lipped edge. The viewing angle moves each reflection separately.
+      float x = normal.x + .17*glintDir.x + .039*glintDir.y;
+      float panes = .41*(1.-smoothstep(.017,.072,abs(x-.66)))
+                  + .57*(1.-smoothstep(.004,.018,abs(x-.78)))
+                  + .89*(1.-smoothstep(.007,.032,abs(x+.97)))
+                  + .49*(1.-smoothstep(.023,.12,abs(x+.83)))
+                  + .14*(1.-smoothstep(.04,.13,abs(x+.17)));
+      float daylight = smoothstep(.02,.9,glassY/rimY);
+      float line = panes * (.41+.67*daylight);
+      float lens = .19+.14*sin(14.*x+6.*h)+.22*sin(9.*x-7.*h)+.13*sin(22.*x+h);
+      float pool = (1.-smoothstep(.02,.17,abs(h-.28-.04*sin(x*8.))))*foot;
       vec3 spec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
-      float shine = dot(spec, vec3(.27,.58,.15));
-      vec2 key = abs(glintDir.xy - vec2(.65,.16));
-      vec2 fill = abs(glintDir.xy - vec2(-.84,.19));
-      float panes = (1.-smoothstep(.016,.064,key.x)) * (1.-smoothstep(.46,.86,key.y))
-                  + .6 * (1.-smoothstep(.012,.046,fill.x)) * (1.-smoothstep(.61,.79,fill.y));
-      panes *= smoothstep(.24,.52,glintDir.z);
-      outgoingLight = mix(vec3(.021,.014,.011),outgoingLight,.25) + spec*1.24 + vec3(.94,.92,.86)*panes;
-      diffuseColor.a = clamp(.057 + .34*reflection + .413*shine + .24*panes,.05,.87);
+      float shine = dot(spec,vec3(.27,.58,.15));
+      float light = line*.78 + (foot+rim)*(.07 + .45*lens + .94*line) + pool*.49;
+      outgoingLight = max(vec3(.009),mix(vec3(.013,.008,.004),outgoingLight,.127)
+        + spec*1.24 + vec3(1.,.975,.92)*light);
+      diffuseColor.a = clamp(.047 + .53*reflection + .44*shine + .32*line
+        + .43*foot + .29*rim + .25*pool,.045,.96);
       #include <opaque_fragment>
     `)
   }
@@ -133,7 +151,7 @@ export function makeVessel(g:T.Group, cup:Vessel, detail:boolean) {
   const n = detail ? (cup.facets ? 120 : 96) : cup.facets ? 40 : 36
   if (cup.saucer) saucer(g,cup,n)
   const thickness = clear ? 2.04 : 4.18
-  const m = clear ? crystal() : mat(cup.glaze,.209)
+  const m = clear ? crystal(cup) : mat(cup.glaze,.209)
   const bottom = cup.saucer ? 5.6 : 0, a = radius(0), r = radius(1)
   const profile:Profile[] = clear ? [
     [0,bottom+1.2,.52],[a-3,bottom+.85,.7],[a-.8,bottom,.57],[a+1,bottom,.63],

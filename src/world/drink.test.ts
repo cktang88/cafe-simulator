@@ -45,3 +45,27 @@ test('every recipe fills continuously in place and resets to its empty floor', (
     dispose(root)
   }
 })
+
+test('cubes track partial fills while blended drinks keep a smooth surface', () => {
+  for (const p of recipes.filter(p=>p.temp==='iced')) {
+    const root = makeDrink(p,false)
+    const ice = root.getObjectByName('floating-ice')
+    const beads = root.getObjectByName('condensation')!
+    assert.equal(!!ice,!['frappe','smoothie'].includes(p.base),p.id)
+    updateDrink(root,.15,false,.2)
+    assert.equal(beads.visible,false)
+    if (ice) {
+      root.updateMatrixWorld(true)
+      const low = new T.Box3().setFromObject(ice,true)
+      assert.ok(low.min.y > 0 && low.max.y < .047,p.id)
+    }
+    updateDrink(root,1,true,2.72)
+    assert.equal(beads.visible,true)
+    if (ice) {
+      root.updateMatrixWorld(true)
+      const high = new T.Box3().setFromObject(ice,true)
+      assert.ok(high.max.y > .141 && high.max.y < .16,p.id)
+    }
+    dispose(root)
+  }
+})
