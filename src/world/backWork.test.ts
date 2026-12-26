@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
 import { createGame } from '../sim'
-import { workSheet } from './backWork'
+import { Shop } from './backKit'
+import { shapeBatch, workSheet } from './backWork'
 
 const game=createGame()
 
@@ -56,4 +57,24 @@ test('the mixed recipe dough changes tone, includes chips and keeps chilled crea
   assert.notDeepEqual(colors(plain.group),colors(cold.group))
   assert.ok(mint.group.getObjectByName('Inclusions'))
   assert.ok(!cold.group.getObjectByName('Inclusions'))
+})
+
+test('a new sheet picks up the current gesture even if the previous recipe had the same progress',()=>{
+  const b=new Shop('kitchen')
+  shapeBatch(b,game)
+  const room=b.finish()
+  const state=structuredClone(game)
+  assert.equal(room.children.length,0)
+  for(const item of ['muffin','tart','cake']){
+    room.userData.backFocus={bay:'bench',item,shaped:true}
+    assert.equal(room.userData.syncBack(),true)
+    const dough=room.getObjectByName('Dough') as T.InstancedMesh
+    assert.equal(dough.instanceMatrix.array[5],1)
+    assert.equal(room.userData.syncBack(),false)
+    assert.equal(room.children.length,1)
+  }
+  room.userData.backFocus=null
+  assert.equal(room.userData.syncBack(),true)
+  assert.equal(room.children.length,0)
+  assert.deepEqual(game,state)
 })

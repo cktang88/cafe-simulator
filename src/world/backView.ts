@@ -20,6 +20,7 @@ export interface BackFocus {
   /** A dry run until the player confirms the quantity and supplier cost. */
   load?: number
   pull?: Batch
+  shaped?: boolean
   /** Ephemeral interaction only. Never stored on the game or batch. */
   grip?: (x:number,y:number)=>void
   drag?: number

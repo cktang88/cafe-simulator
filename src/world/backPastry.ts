@@ -53,7 +53,7 @@ export function swirl(b:Shop,p:V,fruit=false) {
   }
 }
 
-function dough(b:Shop) {
+function wedges(b:Shop) {
   for(let i=0;i<3;i++) {
     const wedge=new T.Shape()
     wedge.moveTo(-.068,0)
@@ -66,6 +66,12 @@ function dough(b:Shop) {
   for (const [x,z,r] of [[-.089,.782,.187],[.068,.627,-.174],[.187,.809,-.297]]) {
     croissant(b,[x,.0004,z],r)
   }
+}
+
+function dough(b:Shop) {
+  // Retain the ambient bake and the dusting across the bench. Only the
+  // original practice dough is put away while a sheet is being shaped.
+  b.reveal(()=>b.focus?.bay!=='bench',()=>wedges(b))
   // Loose flour catches the raking light separately from the thin dust layer.
   b.deck([-.037,.00135,.651],[1.661,.598],'flour')
   b.deck([.228,.00185,.721],[1.059,.398],'flour')

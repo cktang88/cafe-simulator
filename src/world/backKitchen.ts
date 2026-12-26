@@ -1,4 +1,5 @@
 import type { Game } from '../sim'
+import { shapeBatch } from './backWork'
 import {trayMotion} from './backTrays'
 import {bakeryRack,chinaShelf,ovens} from './backAppliances'
 import {berryVase,pastryBench} from './backPastry'
@@ -229,6 +230,7 @@ function island(b:Shop) {
 
 export function bakehouse(b:Shop, game?:Game) {
   pastryBench(b)
+  if(game)shapeBatch(b,game)
   spiceShelves(b)
   utensils(b)
   sinkCounter(b)

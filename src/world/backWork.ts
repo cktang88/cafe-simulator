@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Brand, Product } from '../sim/types'
+import type { Brand, Game, Product } from '../sim/types'
+import type { Shop } from './backKit'
+import { benchRecipe } from './backBench'
 import { dispose } from './build'
 import { liner } from './pastryLiners'
 import { Dough, pastryMaterial, smooth } from './pastryKit'
@@ -88,7 +90,9 @@ export function workSheet(recipe:Product,brand:Brand){
   if(filled)layer(mould,'Moulds',(i,t)=>pose(i,t,true),pastryMaterial(
     base==='tart'?'crust':base==='muffin'?'paper':'skin',false
   ))
-  const dough=layer(k,'Dough',pose,pastryMaterial(filled?'cream':'sponge',true))!
+  const flour=pastryMaterial(filled?'cream':'skin',false)
+  if(!filled)flour.roughness=.76
+  const dough=layer(k,'Dough',pose,flour)!
   const chips=extras.piecesForTray().length?layer(extras,'Inclusions',pose,pastryMaterial('chocolate',false)):undefined
 
   if(curl){
@@ -145,4 +149,25 @@ export function workSheet(recipe:Product,brand:Brand){
   }
   shape(0)
   return {group,shape,clear}
+}
+
+// No additional geometry is built on an ordinary visit to the kitchen.
+// Loading ingredients is a preview until the shared oven transaction runs.
+export function shapeBatch(b:Shop,g:Game) {
+  let current:ReturnType<typeof workSheet>|undefined
+  const progress=()=>b.focus?.bay==='bench'?(b.focus.shaped?1:b.focus.drag??0):0
+  let drawn=0
+  b.watch(()=>b.focus?.bay==='bench'?benchRecipe(g.products,b.focus.item).recipe:undefined,recipe=>{
+    current?.clear()
+    current=recipe?workSheet(recipe,g.brand):undefined
+    drawn=progress()
+    if(current){
+      b.root.add(current.group)
+      if(drawn)current.shape(drawn)
+    }
+  })
+  b.watch(progress,fraction=>{
+    if(fraction!==drawn)current?.shape(fraction)
+    drawn=fraction
+  })
 }
