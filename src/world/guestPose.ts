@@ -39,6 +39,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   let atEar=0,paused=0,writing=0,phase=0,handClock=0
   let weight=0,height=0,reach=0,typing=false,reading=false,mobile=false
   let speaking=0,lap=false,tilt=0,emphasis=0,turn=0
+  let visitor='',member=-1,dominant=1,across=0
   const tall=rig==='m'
 
   function prepare(dt:number,time:number,seated:number,data:TableMoment){
@@ -54,11 +55,16 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     mobile=pastime==='phone'||pastime==='call'
     lap=!atTable(furniture)
     const kind=weight>.99?mobile?'phone':typing?'laptop':reading?'read':undefined:undefined
+    if(visitor!==(data.customer??'')||member!==(data.member??0)){
+      visitor=data.customer??''
+      member=data.member??0
+      phase=visitor?preferenceRoll(visitor,714+member)*41:seed*41
+      dominant=(visitor?preferenceRoll(visitor,67+member*313):seed)<.47?1:-1
+    }
     if(kind!==last){
       if(prop)dispose(prop)
       prop=kind?guestProp(kind,id,lap):undefined
       if(prop)root.add(prop)
-      phase=data.customer?preferenceRoll(data.customer,714+(data.member??0))*41:seed*41
       handClock=time+phase
       screen=mobile?prop?.getObjectByName('messages'):undefined
       last=kind
@@ -92,8 +98,12 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     speaking=speechAt(data,time-seed*9,seed)*(1-look.sip)*(1-meal.chew)
     if(pastime==='call')speaking*=smoothstep(look.call,.61,.92)
     data.tableVoice=speaking
-    // A hand marks one point in a story. Let it settle before the turn
-    // ends, varying the size of that gesture from one guest to another.
+    // Keep the same preferred side as in line. The other arm lies
+    // diagonally along the near edge of the table while listening.
+    const relaxed=!lap&&(pastime==='chat'||pastime==='break')
+    const rest=relaxed?.91+.086*Math.sin(time*.61+phase):0
+    across=dt?damp(across,rest,6,dt):rest
+    // Mark one point in the story and settle before the turn ends.
     const accent=speaking*(data.turn?.gesture??.38)*(.63+.36*seed)
     emphasis=dt?damp(emphasis,accent,11,dt):accent
     const partner=data.company&&!data.checking?(data.partner??0)*(1-(data.attentionToOwner??0)):0
@@ -138,6 +148,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     const angled=handAxes(new T.Vector3(-sign*.29,-.059,1),palm.clone())
     const flat=handAxes(new T.Vector3(-sign*.23,-.112,1),palm.clone())
     const forward=handAxes(new T.Vector3(-sign*.52,-.04,.88),palm.clone())
+    const resting=handAxes(new T.Vector3(-sign*.931,-.04,.365),palm.clone())
     const up=handAxes(new T.Vector3(-sign*.54,.53,.67),new T.Vector3(-sign*.6,.41,-.42))
     const drinking=handAxes(new T.Vector3(-.29,.302,.92),new T.Vector3(-.95,0,-.31))
     const cupPosition=new T.Vector3(),cupAngle=new T.Quaternion()
@@ -161,9 +172,11 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         hand.multiplyQuaternions(rotation,grip)
         pose='phone'
       }else{
-        const gesture=i?emphasis:0
-        aiming.set(sign*(restX-.038*gesture),height+(tall?.037:.029)+.154*gesture,lap?.114:restZ+.032*gesture)
-        hand.slerpQuaternions(forward,up,gesture)
+        const gesture=!mobile&&sign===dominant?emphasis:0
+        const rest=sign===dominant?0:across
+        aiming.set(sign*(restX-.047*gesture-.024*rest),height+(tall?.0345:.029)+.154*gesture,
+          lap?.114:restZ+.032*gesture+.036*rest)
+        hand.slerpQuaternions(forward,resting,rest).slerp(up,gesture)
         if(gesture>.3)pose='chat'
       }
       const hold=i?0:sip.state.grip

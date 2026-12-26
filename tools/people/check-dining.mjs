@@ -21,6 +21,7 @@ try{
     const {tableDrink,tablePlace}=await import('/src/world/tableware.ts')
     const {dispose}=await import('/src/world/build.ts')
     const {deskHeight}=await import('/src/world/guestMotion.ts')
+    const {platePlace}=await import('/src/world/placeSetting.ts')
     const game=createGame(),rows=[]
     const seat={id:'0-0',x:0,z:0,slot:0,yaw:0,height:.48}
     game.decor.layout[0]='bistro'
@@ -201,6 +202,43 @@ try{
         if(handGap<.004)row.contacts++
         dispose(dish)
       }
+      // The two seats in this fixture exercise opposite preferred hands.
+      // Sample the skin over the rim and a full-sized saucer at rest,
+      // through a gesture, then again after both hands settle.
+      if(options.extra){
+        const place=tablePlace('bistro',seat,'chat')
+        const pastry=platePlace('bistro',seat,'chat')
+        Object.assign(root.userData,{customer:'Eli',pastime:'chat',company:true,drink:undefined})
+        let rest=0,rim=1,plate=1
+        for(const member of [0,1]){
+          root.userData.member=member
+          const active=member?wrist:right,waiting=member?right:wrist
+          let moving=0,idle=0,start=0,still=0
+          for(let t=0;t<24;t++){
+            const effort=t>=8&&t<14?1:0
+            root.userData.turn={member,voice:effort,gesture:effort,nod:0}
+            p.update(.085,false,false)
+            if(t<5)continue
+            trackRoll()
+            root.updateMatrixWorld(true)
+            const floor=[1,1]
+            for(const {index,left} of hands){
+              body.getVertexPosition(index,v)
+              if(Math.hypot(v.x,v.z-.603)<.369)floor[+left]=Math.min(floor[+left],v.y-top)
+              const edge=Math.min(Math.hypot(v.x-place.x,v.z-place.z),Math.hypot(v.x-pastry.x,v.z-pastry.z))-.077
+              plate=Math.min(plate,Math.max(edge,v.y-top-.016))
+            }
+            rim=Math.min(rim,...floor)
+            if(t===7||t===23)rest=Math.max(rest,...floor)
+            const lift=active.getWorldPosition(u).y,other=waiting.getWorldPosition(v).y
+            if(t===5){start=lift;still=other}
+            moving=Math.max(moving,lift-start)
+            idle=Math.max(idle,Math.abs(other-still))
+          }
+          if(moving<.068||idle>.006)throw Error('Unexpected wrist movement '+JSON.stringify({id,member,moving,idle}))
+        }
+        Object.assign(row,{rest,rim,plate})
+      }
       rows.push(row)
       p.dispose()
     }
@@ -214,7 +252,10 @@ try{
     assert(r.drift<.001&&r.jump<.053&&r.lowered>.24&&r.lowered<.34,reason)
     assert(r.lipGap<.006&&r.face>-.002,reason)
     assert(r.hand>-.004&&r.drink>.006&&r.low>-.003,reason)
-    if(options.extra)assert(r.clearance>=.002,reason)
+    if(options.extra){
+      assert(r.clearance>=.002,reason)
+      assert(r.rest<.004&&r.rim>-.002&&r.plate>.006,reason)
+    }
     assert(r.eyes<15&&r.contacts===(options.extra?16:7),reason)
   }
   console.log('Checked',rows.length,'guest rigs at laptops, reading, taking calls and texting, with',rows.length*(options.extra?12:3),'full sip cycles.')
