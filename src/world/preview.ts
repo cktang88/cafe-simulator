@@ -1,7 +1,7 @@
 import {fast} from './fast'
 import type {Game} from '../sim'
 import type {Plan} from '../sim/renovation'
-import {borrowRenderer} from './rendererLease'
+import {borrowRenderer,type RendererLease} from './rendererLease'
 import {dispose} from './build'
 import {Lens} from './lens'
 import {fitOut} from './fitOut'
@@ -14,7 +14,25 @@ export function preview(host:HTMLElement,g:Game,quality:boolean,initial:Shot,
   status:(s:PreviewState)=>void,select:(slot:number)=>void){
   const lease=borrowRenderer(host)
   const canvas=lease?.canvas??host.appendChild(document.createElement('canvas'))
-  const lens=new Lens(canvas,quality,lease?.renderer)
+  const release=()=>{if(lease)lease.release();else canvas.remove()}
+  let lens:Lens|undefined
+  try{
+    lens=new Lens(canvas,quality,lease?.renderer)
+    return mount(host,g,initial,status,select,lens,canvas,lease,release)
+  }catch(error){
+    try{
+      if(lens){
+        dispose(lens.scene)
+        lens.dispose()
+      }
+    }finally{release()}
+    throw error
+  }
+}
+
+function mount(host:HTMLElement,g:Game,initial:Shot,
+  status:(s:PreviewState)=>void,select:(slot:number)=>void,
+  lens:Lens,canvas:HTMLCanvasElement,lease:RendererLease|null,release:()=>void){
   const scene=fitOut(lens,g)
   let simpler:ReturnType<typeof fast>|undefined
   let desired=initial
@@ -31,8 +49,10 @@ export function preview(host:HTMLElement,g:Game,quality:boolean,initial:Shot,
   let fence:WebGLSync|null=null
   function finished(){
     if(dead)return
+    if(gl.isContextLost()){lost();return}
     if(fence){
       const state=gl.clientWaitSync(fence,0,0)
+      if(state===gl.WAIT_FAILED){lost();return}
       if(state===gl.TIMEOUT_EXPIRED){
         raf=requestAnimationFrame(finished)
         return
@@ -75,8 +95,7 @@ export function preview(host:HTMLElement,g:Game,quality:boolean,initial:Shot,
     }catch(error){
       if(dead)return
       console.error('Could not render this angle',error)
-      busy=false
-      report('unavailable')
+      lost()
     }
   }
   function schedule(delay=0){
@@ -131,8 +150,10 @@ export function preview(host:HTMLElement,g:Game,quality:boolean,initial:Shot,
   const close=()=>{
     if(dead)return
     dead=true
-    simpler?.dispose()
     scene.close()
+    delete host.dataset.ready
+    lease?.signal.removeEventListener('abort',lost)
+    canvas.removeEventListener('webglcontextlost',lost)
     canvas.removeEventListener('pointerdown',down)
     canvas.removeEventListener('pointermove',move)
     canvas.removeEventListener('pointerup',up)
@@ -141,12 +162,20 @@ export function preview(host:HTMLElement,g:Game,quality:boolean,initial:Shot,
     observer.disconnect()
     window.clearTimeout(timer)
     cancelAnimationFrame(raf)
-    if(fence)gl.deleteSync(fence)
-    dispose(lens.scene)
-    lens.dispose()
-    if(lease)lease.release()
-    else canvas.remove()
+    try{
+      if(fence&&!gl.isContextLost())gl.deleteSync(fence)
+      simpler?.dispose()
+      dispose(lens.scene)
+    }finally{
+      try{lens.dispose()}finally{release()}
+    }
   }
-  lease?.signal.addEventListener('abort',close,{once:true})
+  function lost(){
+    if(dead)return
+    report('unavailable')
+    close()
+  }
+  lease?.signal.addEventListener('abort',lost,{once:true})
+  canvas.addEventListener('webglcontextlost',lost)
   return {set,close,reset}
 }

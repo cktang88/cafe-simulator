@@ -1,3 +1,4 @@
+import {borrowRenderer} from './world/rendererLease'
 import {useEffect,useRef,type RefObject} from 'react'
 import type {Game,Order,Product} from './sim'
 import type {Step} from './sim/preparation'
@@ -50,8 +51,8 @@ export function Manual3D(props:Props) {
       current.current.onError()
     }
     const start=async()=>{
-      const [{borrowRenderer},{prepViewport},{prepStep},{motion,clearShot},{mountDial}]=await Promise.all([
-        import('./world/rendererLease'),import('./world/prepViewport'),
+      const [{prepViewport},{prepStep},{motion,clearShot},{mountDial}]=await Promise.all([
+        import('./world/prepViewport'),
         import('./world/prepSteps'),import('./world/prepStage'),import('./world/prepDial'),
       ])
       if(closed)return
@@ -80,8 +81,7 @@ export function Manual3D(props:Props) {
         observer.disconnect()
         lease?.signal.removeEventListener('abort',lost)
         canvas.removeEventListener('webglcontextlost',lost)
-        preview.dispose()
-        release()
+        try{preview.dispose()}finally{release()}
       }
       let requested=-1,staged=-1,visible=-1,lastFrame=0,settled=false
       const prepare=async({product,order,g,index,step}:Props)=>{

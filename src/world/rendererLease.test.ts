@@ -60,3 +60,15 @@ test('replacing or unmounting the world aborts and detaches an active overlay im
   assert.equal(second.redraws(),0)
   assert.equal(borrowRenderer(),null)
 })
+
+test('a context lost in a borrowed preview returns its canvas without drawing to the lost context',()=>{
+  const f=owner(),offer=f.register()
+  const lease=borrowRenderer(f.host)!
+  f.renderer.getContext=()=>({isContextLost:()=>true})
+  lease.release()
+  assert.equal(f.redraws(),0)
+  assert.equal(offer.borrowed,false)
+  assert.equal(f.canvas.parentNode,f.home)
+  assert.equal(borrowRenderer(),null)
+  offer.withdraw()
+})

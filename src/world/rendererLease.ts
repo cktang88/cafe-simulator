@@ -58,7 +58,7 @@ export function borrowRenderer(host?:HTMLElement):RendererLease|null {
         else canvas.remove()
       }
       offer.revoke=undefined
-      if(!lost&&current===offer){
+      if(!lost&&current===offer&&!renderer.getContext().isContextLost()){
         renderer.setRenderTarget(null)
         renderer.setScissorTest(false)
         renderer.setPixelRatio(1)
