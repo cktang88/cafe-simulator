@@ -47,6 +47,8 @@ While the café is open, **Office** shows the number of staff currently on duty 
 
 Open **Team** before service to read applications. Jo teaches espresso, Mei teaches the register, Sam teaches the tea and cold bar, and Ria can demonstrate any station. Theo has the lowest hourly rate and earns one extra practice stamp on the first qualifying order of each shift. Their initial roles are suggestions. You can assign a specialist to the register, to drinks or to both.
 
+Open **Every day** on the shift card to set recurring workdays. Shaded days are paid. Choose **Mon–Fri** or **Sat–Sun** to split coverage, then tap any weekday to change it. The weekly estimate uses regular hours and wages. Temporary cover, extra hours and overtime appear in that day’s payroll. Turning every day off keeps the person employed without scheduled wages. Workdays and skills survive saves, and a returning employee keeps earlier training.
+
 Choose **Coach on shift** for free practice. A learner gets first pick on quieter tickets when there is time to practice. Allow roughly half a minute extra per order. Each clean handoff rated four stars or better earns a stamp, up to four per day. A free learner can watch another trained teammate, or watch you finish a drink by hand at 80% precision or better. The learner has to serve a matching order successfully to collect that bonus, up to two demonstrations per shift. Training stops automatically at twelve stamps. You can then learn another station or teach the one just completed.
 
 | Station | What counts | Benefit |
@@ -96,23 +98,23 @@ At Tuesday close, a regular who visited that day and gave at least four stars ma
 
 ## Reproducible review
 
-Run `node --import tsx tools/shift-audit.mjs` to replay 560 shifts in the simulator without a renderer. Each group uses seeds 23, 42, …, 194, 14 full days, the default shop, Jo Silva covering all hours, automatic ingredient delivery and the first free choice at incidents. Each trial validates its save at every close. The following values are means per shop over two weeks.
+Run `node --import tsx tools/shift-audit.mjs` to replay 560 shifts in the simulator without a renderer. Each group uses seeds 23, 42, …, 194, 14 full days, the default shop, Jo Silva scheduled for all hours, automatic ingredient delivery and the first free choice at incidents. The owner leaves the queue to staff even when someone goes home sick. Each trial validates its save at every close. The following values are means per shop over two weeks.
 
 | Choices | Closing cash | Trading profit | Expired ingredients at cost | Pastries sold | Mugs sold |
 |---|---:|---:|---:|---:|---:|
-| Leave the opening stock as is | $2,553.42 | $1,330.05 | $27.86 | 11.9 | 4.0 |
-| Accept recurring offers | $3,357.82 | $2,147.53 | $27.44 | 167.2 | 37.8 |
-| Feature expiring lots on their last day | $2,730.65 | $1,520.92 | $10.49 | 23.9 | 4.0 |
-| Use both | $3,439.38 | $2,232.88 | $10.13 | 178.7 | 39.3 |
+| Leave the opening stock as is | $2,595.52 | $1,379.82 | $27.40 | 12.0 | 4.0 |
+| Accept recurring offers | $3,261.34 | $2,055.06 | $27.40 | 166.9 | 26.6 |
+| Feature expiring lots on their last day | $2,739.47 | $1,533.42 | $8.12 | 24.0 | 4.0 |
+| Use both | $3,213.28 | $2,010.71 | $8.85 | 178.4 | 27.8 |
 
-These figures describe a specific strategy. Serving more orders changes the random sequence, so the groups can meet different guests. The trial excludes owner wages and active hand preparation. It does not predict a return for another café.
+In this sample, pairing the two practices cut ingredient waste by $18.55 relative to recurring orders alone. The shop served slightly fewer orders and made $44.35 less trading profit. Serving different orders changes the random sequence, so the groups can meet different guests. The trial excludes owner wages and active hand preparation.
 
 Run `node --import tsx tools/shift-audit.mjs --pickups` for the same staffing and incident choices over five days with 120 seeds, from 23 to 2,284 in steps of 19. Each of the 120 accepting shops served all three pickups. The trial counted payment after any drink credit and excluded tips from pickup receipts.
 
 | Tuesday decision | Mean pickup receipts | Closing cash | Trading profit | Orders lost |
 |---|---:|---:|---:|---:|
-| Decline | $0.00 | $1,721.16 | $509.98 | 3.91 |
-| Accept | $40.65 | $1,738.91 | $527.07 | 3.81 |
+| Decline | $0.00 | $1,715.17 | $505.22 | 7.13 |
+| Accept | $43.09 | $1,749.72 | $537.38 | 5.03 |
 
 ### Three weeks and beyond
 
@@ -130,22 +132,46 @@ These are daily means over three weeks. Each row starts with Jo serving all day 
 
 | Decision | Served | Lost | Direct staff tips | Trading profit |
 |---|---:|---:|---:|---:|
-| Jo alone | 57.36 | 1.04 | $26.29 | $96.52 |
-| Owner alone | 58.45 | 1.32 | $0.00 | $257.34 |
-| Add Mei from 7 to 10 AM | 58.76 | 0.90 | $26.77 | $61.88 |
-| Add Mei all day | 58.31 | 0.86 | $27.16 | −$16.15 |
-| Charge 20% less | 69.62 | 1.58 | $26.72 | $61.16 |
-| Charge 20% more | 40.40 | 8.42 | $19.19 | $66.81 |
-| Run office tastings | 67.06 | 4.04 | $28.81 | $130.36 |
-| Keep two trays each of cookies and croissants and eight mugs on refill | 57.90 | 1.06 | $37.12 | $209.63 |
+| Jo alone | 56.21 | 1.93 | $26.14 | $96.42 |
+| Owner alone | 57.64 | 1.55 | $0.00 | $252.65 |
+| Owner plus Jo from 7 to 10 AM | 60.30 | 0.99 | $2.25 | $218.95 |
+| Add Mei from 7 to 10 AM | 57.13 | 2.29 | $25.66 | $54.85 |
+| Add Mei all day | 59.19 | 0.90 | $27.66 | −$11.33 |
+| Charge 20% less | 67.36 | 2.11 | $26.41 | $59.43 |
+| Charge 20% more | 38.50 | 9.10 | $19.20 | $55.93 |
+| Run office tastings | 64.20 | 5.14 | $28.41 | $122.35 |
+| Keep two trays each of cookies and croissants and eight mugs on refill | 57.81 | 1.25 | $35.46 | $204.64 |
 
-**When the queue is quiet**, a second full shift gained fewer than one order per day. Moving the same employee to the morning reduced the payroll bill by about $75 a day. Both large discounts and higher prices brought lower profits in this trial. The lost orders rose sharply at higher prices.
+**When the queue is quiet**, a second full shift gained about three orders per day. Those orders could not cover Mei’s $120 daily wages. Shortening that shift to the morning saved about $75 a day. A staffed counter also gives the player time away from tickets. The owner-only trial required checking the line every second.
 
-**When the shop is busy**, the trial combines morning cover, all available campaigns, recurring bakes and mugs, and accepted team pickups. The one-off delivery option cut daily sold-out losses from 13.77 to 7.13. Trading profit rose from $212.54 to $260.78. Average expired ingredients rose from $2.24 to $2.29. New pressure showed up at the counter, where queue losses rose from 3.68 to 4.17. Running with worn equipment and ordinary refills raised queue losses to 6.25 and lowered the average rating from 4.30 to 4.12.
+**When the shop is busy**, the trial combines morning cover, all campaigns, recurring bakes and mugs, and accepted team pickups. Extra deliveries cut daily sold-out losses from 15.56 to 6.40. Trading profit rose from $202.05 to $238.95 and expired ingredients held at $2.24. The queue lost 6.05 orders a day with extra deliveries, up from 5.79. With normal refills, worn equipment raised queue losses to 8.00 and lowered the average rating from 4.14 to 3.93.
 
-**A loan can mask the result.** Keeping a $2,000 draw unused left the busy shop with $7,644.62 in cash after 21 days. Subtracting the outstanding balance left $5,644.62, exactly $63 less than the shop without a loan. That is three weeks of interest at $3 per day. The comparison excludes the resale value of equipment and inventory.
+**A loan can mask the result.** Keeping a $2,000 draw unused left the busy shop with $7,417.64 in cash after 21 days. Subtracting the outstanding balance left $5,417.64, exactly $63 less than the shop without a loan. That is three weeks of interest at $3 per day. The comparison excludes the resale value of equipment and inventory.
 
-**By week nine**, most visitors in the ordinary café had been there before. Office tastings still reached office parties after the neighborhood roster filled. The busy café with one-off deliveries served 82.43 orders per day and lost 8.21 to stockouts in that week. The same plan with ordinary refills served 75.71 per day and lost 18.29 to stockouts. Each week covers two shops, so these are examples of how demand can evolve in play.
+**By week nine**, most visitors in the ordinary café had been there before. Office tastings still reached office parties after the neighborhood roster filled. The busy café with one-off deliveries served 80.50 orders per day and lost 9.29 to stockouts in that week. The same plan with ordinary refills served 73.07 per day and lost 12.64 to stockouts. Each week covers two shops, so these are examples of how demand can evolve in play.
+
+### What the owner does when staff need a break
+
+Run `DAYS=28 SEEDS=4 node --import tsx tools/economy/team.mts` for 1,120 shifts across ten staffing plans and the same four seeds. Here the owner works the counter when alone, checks every second during solo service and finishes any order already started. The owner lets staff take the line when someone is on duty. These shops keep the opening menu, hire before the first shift and take the first free incident choice unless the plan calls a replacement. None of these trials pays the owner a salary.
+
+Each row gives daily means. **Owner orders** counts tickets completed by the player. **Queue losses** counts people turned away by a long line or leaving before handoff.
+
+| Schedule and choices | Owner orders | Queue losses | Wages | Trading profit | Rating |
+|---|---:|---:|---:|---:|---:|
+| Jo daily | 1.10 | 0.13 | $128.18 | $105.23 | 4.43 |
+| Cover Jo’s shift requests personally | 2.75 | 0.13 | $123.04 | $113.73 | 4.43 |
+| Cover personally and accept group introductions | 2.69 | 0.13 | $123.07 | $104.81 | 4.45 |
+| Book paid trials for Jo’s requests and accept introductions | 0.79 | 0.10 | $127.30 | $110.27 | 4.42 |
+| Jo daily, call a replacement for illness | 0.19 | 0.17 | $130.89 | $99.98 | 4.42 |
+| Jo weekdays, owner weekends | 18.61 | 0.16 | $91.55 | $147.10 | 4.44 |
+| Jo weekdays, Theo weekends | 1.29 | 0.77 | $121.39 | $101.35 | 4.30 |
+| Theo daily | 0.79 | 2.09 | $104.41 | $101.13 | 4.14 |
+| Theo daily with free coaching | 0.81 | 1.20 | $104.38 | $116.51 | 4.34 |
+| Coach Theo with Jo from 7 to 10 AM | 1.29 | 0.45 | $152.32 | $75.73 | 4.37 |
+
+Jo’s weekday schedule shifted about 17½ additional orders per day to the owner, averaged across the whole week. Hiring Theo for weekends returned most of that time. With daily coaching, Theo completed all three stations in every run. The extra morning mentor cut queue losses further. On this opening menu those extra orders did not cover the additional wages.
+
+The two plans accepting group introductions each brought in an average of $18.75 in group receipts over four weeks. This is a small opportunity to sell stocked goods. Total profit also moved with other orders, incidents and waste. A replacement for illness cost an average of $74.44 per shop over four weeks and freed the owner to leave the counter.
 
 ### What changes with a seasonal drink
 
@@ -163,8 +189,8 @@ Each run used 24 sunny Mondays, opening stock, Jo covering the full shift and th
 
 | Recipe and season | Ordinary star | Seasonal feature | Shop stock used, ordinary → seasonal |
 |---|---:|---:|---:|
-| Iced berry matcha in summer | 275 | 364 | 7,840 → 10,276 g berries |
-| Hazelnut mocha in winter | 201 | 348 | 2,698 → 4,725 ml syrup |
+| Iced berry matcha in summer | 263 | 362 | 7,448 → 10,276 g berries |
+| Hazelnut mocha in winter | 178 | 318 | 2,468 → 4,429 ml syrup |
 
 A separate 112-day run used changing weather, reloaded every daily report and cycled through the same four recipe IDs twice. The browser check covers a summer opening and a winter order already waiting, from 320 × 568 through 1312 × 780.
 
@@ -203,6 +229,8 @@ node --import tsx tools/pantry.mjs
 node --import tsx tools/preorder.mjs
 node --import tsx tools/recovery.mjs
 node --import tsx tools/delegation.mjs
+node --import tsx --test src/sim/{week,coaching,familiar,relief,referrals,callOut}.test.ts
+node --import tsx tools/coaching.mjs
 node --import tsx --test src/sim/extension.test.ts src/sim/house.test.ts src/management/liveShift.test.ts
 node --import tsx tools/live-crew.mjs
 node --import tsx tools/live-hours.mjs
@@ -213,5 +241,7 @@ node --import tsx tools/house-music.mjs
 ```
 
 The browser checks use Chromium and store screenshots locally under `frames/`. They cover the priced opening slip, agreement cancellation, credit terms, staff coverage, service handoffs, mobile touch controls, standing orders, special changes across the inventory book and stockroom, and the saved cash and inventory after advancing.
+
+The team check reviews 60 screens across six viewport sizes. It exercises hiring, workdays and pay estimates, coaching a new barista, recognizing returning guests, taking a trial shift, undoing a change and serving a referred group. A separate handoff fixture triggers an actual sick call between tickets and verifies that the live team changes.
 
 The live shift check starts at 9:06 AM with one worker on duty, two due later, and five tickets waiting. At each of five screen sizes from 320 × 568 to 1440 × 850 it checks the Office index, roster, quoted pay and cancellation. It then adds an hour, reloads and passes a request back to the team. The music checks use real media playback, test saved levels and mute, and confirm that each listening control is reachable without scrolling even at 568 × 320.
