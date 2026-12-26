@@ -57,6 +57,8 @@ try{
           if(name==='Vera'&&i>16&&device?.visible){
             device.getWorldPosition(target)
             if(aimError(target)<9)row.reading++
+            row.high=Math.max(row.high??0,target.y)
+            row.low=Math.min(row.low??2,target.y)
             row.reach=Math.round(target.z*1000)
           }
         }
@@ -156,6 +158,16 @@ try{
           row.near=Math.min(row.near,gap)
           row.far=Math.max(row.far,gap)
         }
+        if(folded){
+          // After a long wait she releases the sleeve and shifts her
+          // weight before folding her arm again.
+          row.low=2
+          for(let i=0;i<50;i++){
+            person.update(.1,false,false)
+            row.low=Math.min(row.low,point(arm[1][2]).y)
+          }
+          row.back=point(arm[1][2]).y
+        }
         rows.push(row)
       }
       person.dispose()
@@ -188,7 +200,10 @@ try{
     }
     if('looking' in row){
       assert(row.looking>12&&row.away>30,reason)
-      if(row.name==='Priya')assert(row.near>=40&&row.far<=80,reason)
+      if(row.name==='Priya'){
+        assert(row.near>=40&&row.far<=80,reason)
+        assert(row.low<.98&&row.back>1.045,reason)
+      }
       continue
     }
     if(row.turns){
@@ -204,7 +219,7 @@ try{
     assert.ok(row.released,reason)
     assert.ok(row.forearm>45&&row.forearm<144,reason)
     assert.ok(row.bend<70&&row.roll<125&&row.slip<175,reason)
-    if(row.name==='Vera')assert.ok(row.reach>287&&row.reading>65,reason)
+    if(row.name==='Vera')assert.ok(row.reach>287&&row.reading>65&&row.high-row.low>.07,reason)
     if(row.name==='Ian')assert.ok(row.watch,reason)
   }
 }finally{await browser?.close();await server.close()}

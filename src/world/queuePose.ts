@@ -41,7 +41,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   const offset=v(-.042,-.105,tall?.055:.0505)
   let visitor='',tone:ReturnType<typeof character>='easygoing',phase=0
   let weight=0,check=0,call=0,speak=0,fold=0,turn=0,dominant=1,habit=0,shift=0,glance=0
-  let speakingFor=0,issue=0
+  let speakingFor=0,issue=0,wait=0,pace=0
   const sleevePoint=v(0,0,0),joint=new T.Quaternion(),local=v(0,0,0)
   let device:T.Group|undefined,watch:T.Group|undefined
   // Three skips writing a captured track if consecutive samples match.
@@ -184,7 +184,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       applied=true
       if(device)device.visible=false
       if(watch)watch.visible=false
-      weight=check=call=speak=fold=glance=speakingFor=issue=0
+      weight=check=call=speak=fold=glance=speakingFor=issue=wait=0
       carry??=carryPose(actor,rig)
       const handoff=data.carry.userData.collect
       if(handoff){
@@ -205,15 +205,16 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     if(!data.customer||weight<.012||data.activity==='lowering'||data.activity==='seated'){
       if(device)device.visible=false
       if(watch)watch.visible=false
-      weight=check=call=speak=fold=glance=speakingFor=issue=0
+      weight=check=call=speak=fold=glance=speakingFor=issue=wait=0
       return
     }
     if(visitor!==data.customer){
       visitor=data.customer
-      speakingFor=0
+      speakingFor=wait=0
       tone=character({customer:visitor})
       phase=preferenceRoll(visitor,54)*Math.PI*2
       habit=preferenceRoll(visitor,88)
+      pace=preferenceRoll(visitor,69)
       dominant=preferenceRoll(visitor,67)<.47?1:-1
       const twist=tone==='reserved'?.195:tone==='particular'?.129:tone==='chatty'?.156:.212
       turn=dominant*twist*(.81+.39*preferenceRoll(visitor,75))
@@ -221,6 +222,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     for(const {bone,angle} of captured)angle.copy(bone.quaternion)
     applied=true
     const waiting=!data.main&&!data.ready&&!data.checking&&!data.reply
+    wait=waiting&&waitingHere?wait+dt:0
     const hurry=tone==='brisk'||(data.patience??1)<.36
     const mobile=waiting&&!hurry&&habit<(tone==='reserved'?.61:tone==='easygoing'?.335:.08)
     const folded=waiting&&!hurry&&!mobile&&(tone==='particular'||tone==='reserved'||habit>.75)
@@ -241,7 +243,11 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     issue=step(issue,data.checking?(data.cupGlance??0):0)
     check=step(check,checkTime)
     call=step(call,mobile?1:0)
-    fold=step(fold,folded?1:0)
+    // A person shifts their grip during a long wait. Vary the onset
+    // and duration so neighboring guests rarely release in unison.
+    const rest=(wait+12*(1-pace))%(18+3*pace)
+    const released=smoothstep(rest,14.8,15.37)*(1-smoothstep(rest,17.2+pace,17.8+pace))
+    fold=step(fold,folded?1-released:0)
     speak=step(speak,(1-check)*Math.max(issue,data.reply?talk*(engaged?1:.54):speaking))
 
     const t=time+phase
@@ -252,12 +258,16 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     shift=.305*sway
     spine.rotateY(weight*sway)
     shoulders.rotateX(weight*(.053*sin(.627*t)+turn*(1-.52*fold)*(1-.82*call)+.084*speak*dominant-.107*call))
+    const glanceUp=smoothstep(sin(t*(.812+.403*pace)),.72,.984)
     if(call>.001){
-      screen.set(-.116+.009*sin(1.82*t),tall?1.374:1.308,.31+.008*cos(1.17*t))
-      rotation.setFromEuler(euler.set(.872+.055*cos(t*1.3),-.067,.056,'YXZ'))
+      // Lower the phone with the wrist when looking back at the line.
+      const drop=.087*glanceUp
+      screen.set(-.147+.076*pace+.009*sin(1.82*t)-.52*drop,
+        (tall?1.374:1.308)+.087*(pace-.5)-drop,.31+.008*cos(1.17*t)-.104*drop)
+      rotation.setFromEuler(euler.set(.872+.055*cos(t*1.3)+1.31*drop,-.067,.056,'YXZ'))
       look.target.copy(screen)
     }else if(check>.001)look.target.set(.107,tall?1.259:1.206,.235)
-    const reading=1-.52*smoothstep(sin(t*1.051),.72,.984)
+    const reading=1-.65*glanceUp
     // Between exchanges, let the eyes find an actual object in the shop.
     // Convert the near pastry tray or menu from floor to visitor space.
     const watching=waiting&&!mobile&&check<.01
