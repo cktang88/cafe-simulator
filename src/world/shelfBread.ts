@@ -42,7 +42,7 @@ function bakeCrusts(){
   return new Uint8Array(data.buffer)
 }
 
-function crustMaterial(){
+export function crustMaterial(){
   const map=new T.DataTexture(pixels??=bakeCrusts(),width*crusts.length,height)
   map.colorSpace=T.SRGBColorSpace
   map.minFilter=T.LinearMipmapLinearFilter
@@ -53,9 +53,9 @@ function crustMaterial(){
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.00065,roughness:.83})
 }
 
-function dough(n:number,standing:boolean,length:number,radius:number,seed:number){
+export function scoredLoaf(n:number,standing:boolean,length:number,radius:number,seed:number,sides=14){
   const cuts=crusts[n].cuts
-  const geo=new T.PlaneGeometry(1,1,14,cuts*4)
+  const geo=new T.PlaneGeometry(1,1,sides,cuts*4)
   const {position,uv}=geo.attributes
   for(let i=0;i<position.count;i++){
     const u=uv.getX(i),t=uv.getY(i),a=(u-.5)*2*PI
@@ -77,10 +77,9 @@ function dough(n:number,standing:boolean,length:number,radius:number,seed:number
   return geo
 }
 
-export function breadDisplay(m:Palette){
-  let crust:T.MeshStandardMaterial
+export function breadDisplay(m:Palette,crust?:T.MeshStandardMaterial){
   return (g:T.Group,standing:boolean,seed:number)=>{
-    crust??=crustMaterial()
+    const material=crust??=crustMaterial()
     const rand=random(seed*173+2711)
     const deck=.019
     box(g,m.trim,0,deck/2,0,.642,deck,.244)
@@ -97,13 +96,13 @@ export function breadDisplay(m:Palette){
     function place(geo:T.BufferGeometry,x:number,y:number,z:number){
       geo.computeBoundingBox()
       const {min,max}=geo.boundingBox!
-      shape(g,geo,crust,x,y-min.y,z).name='Scored loaf'
+      shape(g,geo,material,x,y-min.y,z).name='Scored loaf'
       return y+max.y-min.y
     }
     if(standing){
       box(g,m.wood,0,.172,-.117,.632,.187,.016)
       for(let j=-2;j<=2;j++){
-        const geo=dough((seed+j+3)%3,true,.313+.059*rand(),.047+.005*rand(),seed+j)
+        const geo=scoredLoaf((seed+j+3)%3,true,.313+.059*rand(),.047+.005*rand(),seed+j)
         geo.rotateY(.4*(rand()-.5))
         geo.rotateZ(-j*.084+.038*(rand()-.5))
         geo.rotateX(-.242-rand()*.06)
@@ -115,7 +114,7 @@ export function breadDisplay(m:Palette){
         let y=deck
         const count=s>0?2:3
         for(let j=0;j<count;j++){
-          const geo=dough((seed+s+j+3)%3,false,.298-j*.014,.087-.003*j,seed+3*s+j)
+          const geo=scoredLoaf((seed+s+j+3)%3,false,.298-j*.014,.087-.003*j,seed+3*s+j)
           geo.rotateY((rand()-.5)*.29)
           y=place(geo,s*.153,y,(rand()-.5)*.013)
         }

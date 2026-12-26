@@ -21,7 +21,11 @@ export default function(){
   for(const h of [1.272,1.808,2.344,2.88])lights.push({
     at:[-4.497,h-.048,.19],u:[0,.051,0],v:[0,0,3.09],power:.124,color:0xffe2bc,
   })
+  // SHELVING=bakery,bagels updates just the affected geometry.
+  const names=process.env.SHELVING?.split(',')??choices.shelving
+  if(names.some(s=>!choices.shelving.some(id=>s===id)))throw Error('Unknown shelf arrangement')
   for(const shelving of choices.shelving){
+    if(!names.some(s=>s===shelving))continue
     const root=larder(surfaces('oak',{...oak,shelving}),brand)
     bakeAO(root,'public/mat/shelves-'+shelving+'.ao',{samples:98,radius:.41,strength:.80,
       indirect:{base:.62,direct:.47,bounce:.72,lights,bounces:2}})
