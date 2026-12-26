@@ -89,7 +89,7 @@ try{
   await initial.fill('a-éñ0o')
   assert.equal(await initial.inputValue(),'AÉÑ')
   await initial.press('Escape')
-  await click('Customize logo')
+  await click('Resume logo')
   assert.equal(await button('Wordmark').getAttribute('aria-pressed'),'true')
   assert.equal(await initial.inputValue(),'AÉÑ')
   await initial.fill('WÉ')

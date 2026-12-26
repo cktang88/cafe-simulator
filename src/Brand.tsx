@@ -4,6 +4,7 @@ import type {Brand} from './sim'
 import {readable} from './design/contrast'
 import {visibleName} from './sim/print'
 import {nameWidth} from './identity/print'
+import {keepSketch,recoverSketch} from './identity/sketch'
 import {Mark} from './Art'
 import {CupPreview} from './World'
 import {Motifs,PrintOptions} from './identity/PrintOptions'
@@ -26,20 +27,27 @@ function suggestions(previous:string){
   return batch
 }
 
-export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Brand)=>void,edit?:boolean}){
-  const [b,set]=useState(initial)
-  const [draft,preview]=useState<Brand|null>(null)
+export function BrandEditor({initial,seed,save,edit=false}:{initial:Brand,seed:number,save:(b:Brand)=>void,edit?:boolean}){
+  const [sketch]=useState(()=>recoverSketch(seed,initial))
+  const [b,set]=useState(sketch?.brand??initial)
+  const [draft,preview]=useState<Brand|null>(sketch?.editing?sketch.artwork:null)
   // Keep the print draft and stroke history here while switching tools or
   // returning to the café name. Only approval updates the brand or its undo.
-  const [paused,pause]=useState<Brand|null>(null)
-  const [drawings,record]=useState<Brand['strokes'][]>([])
-  const [history,remember]=useState<Brand[]>([])
+  const [paused,pause]=useState<Brand|null>(sketch?.artwork??null)
+  const [drawings,record]=useState<Brand['strokes'][]>(sketch?.erased?[sketch.erased]:[])
+  const [history,remember]=useState<Brand[]>(()=>JSON.stringify(b)===JSON.stringify(initial)?[]:[initial])
   const group=useRef('')
   const deck=useRef<string[]>([])
   const screen=useRef<HTMLDivElement>(null)
   const customize=useRef<HTMLButtonElement>(null)
   const custom=!colors.includes(b.color)
   const own=b.logo==='drawing'||b.logo==='monogram'
+  const artwork=draft??paused
+  const erased=artwork&&!artwork.strokes?drawings.at(-1):undefined
+
+  useEffect(()=>{
+    keepSketch(seed,initial,{brand:b,artwork,editing:!!draft,erased})
+  },[seed,initial,b,artwork,draft,erased])
 
   // Replace fallback text metrics if a display face arrives mid-preview.
   useEffect(()=>{
@@ -88,7 +96,11 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
     {draft?<PrintOptions brand={draft} set={preview} drawings={drawings} record={record} close={close}/>:
     <form className="brand-form" onSubmit={e=>{
       e.preventDefault()
-      if(visibleName(b.name))save({...b,name:b.name.trim()})
+      if(!visibleName(b.name))return
+      const approved={...b,name:b.name.trim()}
+      // Returning from menu setup can still resume a set-aside drawing.
+      keepSketch(seed,approved,{brand:approved,artwork:paused,editing:false,erased})
+      save(approved)
     }}>
       <div className="opening-kicker"><i/>{edit?'DESIGN STUDIO':'OPENING DAY'}<i/>
         {history.length>0&&<button className="print-link undo-brand" type="button" onClick={undo}>
@@ -106,14 +118,14 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
           onClick={suggest}><Dices size={21}/></button>
       </div>
       <div className="formlabel emblem-label">House emblem
-        <button ref={customize} className="print-link" type="button" aria-label="Customize logo"
+        <button ref={customize} className="print-link" type="button"
           title={paused?'Resume your logo draft':undefined}
           onClick={()=>{
             preview(paused?{...paused,name:b.name,color:b.color}:b)
             screen.current?.scrollTo(0,0)
           }}>
-          {own?<Mark brand={b} size={23}/>:<PenTool size={16}/>}
-          Customize logo
+          {paused?<Mark brand={paused} size={23}/>:own?<Mark brand={b} size={23}/>:<PenTool size={16}/>}
+          {paused?'Resume logo':'Customize logo'}
         </button>
       </div>
       <Motifs brand={b} pick={logo=>change({...b,logo})}/>

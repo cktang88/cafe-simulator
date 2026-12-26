@@ -16,6 +16,7 @@ import {preference,setPreference} from './preferences'
 import {sound,prepCue} from './audio'
 import {tick,openDay,openingHelp,nextDay,closeDay,serveOrder,startOrder,finishOrder,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
+import {clearSketch} from './identity/sketch'
 import {Desk,Journal,Report,Settings,Situation,tabs,Guide} from './menus'
 import {art} from './Art'
 import {Floor} from './Floor'
@@ -52,6 +53,7 @@ function App(){
  const [speed,setSpeed]=useState(1)
  const [paused,pause]=useState(g.phase==='open'||g.phase==='closing')
  const [edit,setEdit]=useState(false)
+ const cancelBrand=()=>{clearSketch();setEdit(false)}
  const [selected,select]=useState('')
  const [manual,make]=useState('')
  const [room,setRoom]=useState('floor')
@@ -196,7 +198,7 @@ function App(){
        if(discard!==null)ask(null)
        else if(popup)show('')
        else if(manual)make('')
-       else if(edit)setEdit(false)
+       else if(edit)cancelBrand()
        else if(tab||setup)go(setup?'back':'')
        else if(room!=='floor')visit('floor')
        else if(!g.event&&g.phase!=='report')show('settings')
@@ -211,6 +213,7 @@ function App(){
  })
  const replace=(s:Save)=>{
    if(record(s,true)==='conflict')return
+   clearSketch()
    setSave(s);restart();setTab(s.stage==='menu'?'menu':'');show('');setEdit(false);visit('floor')
    make('');ask(null);select('');pause(s.game.phase==='open'||s.game.phase==='closing')
    setSpeed(1);setEditing(false);setDirty(false)
@@ -245,8 +248,8 @@ function App(){
  </svg>
  <span>Café Days</span></div>
  {controls}
- {edit&&<button className="glass cancel-brand" onClick={()=>setEdit(false)}>Cancel</button>}
- <BrandEditor initial={g.brand} edit={edit} save={b=>{g.brand=b;if(!edit){save.stage='menu';setTab('menu')}setEdit(false);persist();draw()}}/>
+ {edit&&<button className="glass cancel-brand" onClick={cancelBrand}>Cancel</button>}
+ <BrandEditor initial={g.brand} seed={g.seed} edit={edit} save={b=>{g.brand=b;if(!edit){save.stage='menu';setTab('menu')}setEdit(false);persist();draw()}}/>
  </>}
  {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
  {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
