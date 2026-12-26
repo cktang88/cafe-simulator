@@ -5,13 +5,18 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {createGame,openDay,nextDay,hire,tick,chooseEvent,validateGame} from '../src/sim/index.ts'
 import {guestRecords} from '../src/guestbook.ts'
+import {guestPhoto} from '../src/guestPhoto.ts'
 
 const server=await createServer({cacheDir:'node_modules/.vite-guestbook',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'},logLevel:'error'})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--disable-webgl','--no-sandbox','--disable-dev-shm-usage']})
 const page=await browser.newPage({viewport:{width:1280,height:780},reducedMotion:'reduce'})
 page.setDefaultTimeout(16000)
-const errors=[]
+const errors=[],photos=new Set()
+page.on('request',request=>{
+  const {pathname}=new URL(request.url())
+  if(pathname.startsWith('/people/neighbors/'))photos.add(pathname)
+})
 page.on('pageerror',e=>errors.push(e.message))
 page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
 const button=name=>page.getByRole('button',{name,exact:true})
@@ -88,11 +93,18 @@ try{
   assert.ok((await log.locator('.journal-date').innerText()).includes(String(day)))
   await page.getByLabel('Search journal').fill('nonexistent lowercase')
   await click('Show all notes')
+  assert.equal(photos.size,0,'Hidden guest pages should not fetch portraits')
   await click('Regulars')
   assert.equal(await outing(),'1–6 of '+regulars.length+' guests')
   assert.equal((await log.locator('.guest-signature small').allTextContents()).includes('1 visit'),false)
   await page.locator('summary').first().click()
   for(const size of sizes)await proof('regulars',...size)
+  const current=regulars.slice(0,6).map(g=>guestPhoto(g.portrait,g.name))
+  assert.deepEqual(photos,new Set(current),'Only the six visible guest records should fetch portraits')
+  const displayed=await log.locator('.guest-photo').evaluateAll(images=>images.map(img=>[
+    new URL(img.currentSrc).pathname,img.loading,img.naturalWidth,img.naturalHeight,
+  ]))
+  assert.deepEqual(displayed,current.map(path=>[path,'lazy',112,112]))
   const search=page.getByLabel('Find guest by name or order')
   const group=page.getByLabel('Guest visits')
   await group.selectOption('new')
