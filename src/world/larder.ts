@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Brand} from '../sim'
 import type {InteriorDesign} from '../sim/design'
-import {batch,box,group,lit,rod} from './build'
+import {batch,box,group,lit,rod,shade} from './build'
 import {shelfGoods,type Goods} from './shelfGoods'
 import type {Palette} from './interior'
 import {lampColor} from './finishes'
@@ -22,9 +22,9 @@ const sets:Record<InteriorDesign['shelving'],Wares>={
       ['parcels','books','bottles','tea'],['pots','empty','paper','pots']],
   },
   bakery:{
-    rear:[['plates','mugs','pitchers'],['trays','sacks','tea'],['pots','bread','books'],
-      ['mugs','trays','plates'],['filter','espresso','bread'],['bread','sacks','sacks']],
-    wall:[['paper','paper','trays','parcels'],['bread','bread','sacks','bread'],
+    rear:[['plates','mugs','pitchers'],['trays','sacks','tea'],['pots','willow','books'],
+      ['mugs','trays','plates'],['filter','espresso','sleeves'],['willow','country','sacks']],
+    wall:[['paper','paper','trays','parcels'],['sleeves','willow','country','bread'],
       ['filter','espresso','tea','bottles'],['books','sacks','bread','pots']],
   },
   library:{
@@ -93,6 +93,14 @@ export function larder(m:Palette,brand:Brand){
     if(j>0)box(side,led,0,y-.024,.229,3.22,.006,.023)
     if(j===4)continue
     for(const [k,id] of plan.wall[j].entries())placeTray(side,id,(k-1.5)*.79,y+.024,.055,101+j*4+k)
+  }
+  if(d.shelving==='bakery'){
+    // Last 1.35 m of the serving bar, facing customers. The employee
+    // still has the back half of the worktop for filling and wrapping.
+    const corner=group(g,-3.747,1.036,-.186,Math.PI)
+    placeTray(corner,'willow',-.366,0,0,113)
+    placeTray(corner,'country',.366,0,0,142)
+    for(const x of [-.366,.366])shade(corner,x,0,0,.794,.368,.86,.632)
   }
   // A shallow cornice caps the display and supports the plant on top.
   box(side,m.trim,0,2.93,.049,3.445,.092,.46,.011)

@@ -97,25 +97,25 @@ export function breadBaskets(crust:T.MeshStandardMaterial,labels:Stationery){
     const rand=random(seed*191)
     weave(g,wicker,handle)
     if(handle){
-      for(const side of [-1,1]){
-        // Leaning loaves rest on the lined base. Offset the front row so
-        // the carrying handle can cross between them.
-        const geo=scoredLoaf(seed%3,false,.255,.087,seed+side,12)
-        geo.rotateX(Math.PI*.5-.29)
-        geo.rotateZ(side*.07)
+      for(const j of [-1,1,0]){
+        // The upper loaf bridges both shoulders, supported at its ends.
+        const geo=scoredLoaf((seed+4+j)%3,false,j?.226:.249,.083,seed+j,12)
+        geo.rotateX(Math.PI*.5-.16*(j+1))
+        geo.rotateZ(j?.056*j:-.03)
+        geo.rotateY(j?(rand()-.5)*.115:-.214)
         geo.computeBoundingBox()
-        shape(g,geo,crust,side*.13,.012-geo.boundingBox!.min.y,.048)
+        shape(g,geo,crust,j*.121,(j?.012:.151)-geo.boundingBox!.min.y,j?0:.023)
       }
     }else{
       for(let j=-2;j<=2;j++){
-        const geo=scoredLoaf(seed%3,true,.310+rand()*.055,.046+rand()*.003,seed+j,12)
-        geo.rotateY(.42*(rand()-.5))
-        geo.rotateZ(-.112*j+.041*(rand()-.5))
-        geo.rotateX(-.305-.112*rand())
+        const geo=scoredLoaf((seed+4+j)%3,true,.295+.061*rand(),.045+rand()*.004,seed+j,12)
+        geo.rotateY(.56*(rand()-.5))
+        geo.rotateZ(-.127*j+.095*(rand()-.5))
+        geo.rotateX(-.272-.165*rand())
         geo.computeBoundingBox()
-        shape(g,geo,crust,.115*j,.012-geo.boundingBox!.min.y,-.106-geo.boundingBox!.min.z)
+        shape(g,geo,crust,.109*j,.012-geo.boundingBox!.min.y,-.104-geo.boundingBox!.min.z)
       }
     }
-    labels.ticket(g,handle?'white':'baton',handle?.093:-.117,.035,.139,.057,.13,handle?.044:-.057)
+    labels.ticket(g,handle?'white':'baton',handle?.089:-.099,.027,.148,.051,.13,handle?.044:-.057,true)
   }
 }

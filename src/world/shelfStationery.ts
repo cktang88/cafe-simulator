@@ -80,13 +80,14 @@ export function stationery(m:Palette,brand:Brand){
     return face
   }
   // The spring clip pinches the bottom of the card, on a brass slip stem.
-  function ticket(parent:T.Group,key:Bread,x:number,y:number,z:number,height:number,width=.126,angle=.04){
+  function ticket(parent:T.Group,key:Bread,x:number,y:number,z:number,height:number,width=.126,angle=.04,onRim=false){
     const g=group(parent,x,y,z)
     const half=width*.303
     const stem=height-half
     box(g,m.brass,0,stem*.5,0,.005,stem,.005)
+    if(onRim)box(g,m.brass,0,.002,-.012,.011,.006,.029)
     const t=group(g,0,stem,.002)
-    t.rotation.x=-.12
+    t.rotation.x=onRim?.058:-.12
     t.rotation.z=angle
     print(t,key,width).position.y=half-.003
     box(t,m.brass,0,0,.002,.037,.005,.009)
