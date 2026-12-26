@@ -3,6 +3,7 @@ import { fixedCosts, makeStaff } from './business'
 import { cashChange, cents, ledger, log, money, pick, spend, spending } from './common'
 import { arrive, nextArrival } from './customers'
 import { maintainEquipment, makeEquipment } from './equipment'
+import { leaveTables } from './house'
 import { scheduleIncident, triggerIncident } from './events'
 import { expireInventory, makeInventory, restock } from './inventory'
 import { expireBakery, finishBatches, makeProducts, prepareMorning, unloadAt } from './products'
@@ -57,7 +58,7 @@ function settle(g: Game): void {
   if (g.budget && spending(g.today) > g.budget) {
     log(g, `Spending exceeded today's target by ${money(spending(g.today) - g.budget)}.`, 'loss')
   }
-  g.guests = []
+  leaveTables(g,true)
   g.phase = 'report'
   g.history.push(g.today)
   log(g, `Closed with ${g.today.served} sales. Cash flow ${money(cashChange(g.today))}.`)
@@ -112,7 +113,7 @@ export function tick(g: Game, seconds: number): void {
   const target = g.time + seconds * MINUTES_PER_SECOND
   while (true) {
     finishBatches(g)
-    g.guests = g.guests.filter(s => s.until > g.time)
+    leaveTables(g)
     processOrders(g)
     if (g.phase === 'open' && g.time >= g.closeHour*60) g.phase = 'closing'
     if (g.phase === 'closing') {

@@ -235,6 +235,19 @@ function validService(g: Game): boolean {
   if (!plain(g.regulars) || !plain(g.visits) || Object.keys(g.regulars).length !== Object.keys(g.visits).length ||
       !Object.entries(g.visits).every(([name, v]) => knownCustomer(name) && integer(g.regulars[name],1) &&
         validVisit(g,v))) return false
+  const rated=new Set<number>()
+  for(const q of g.guests){
+    const i=q.ratingIndex
+    if(i===undefined){
+      if(q.feedback!==undefined)return false
+      continue
+    }
+    if(!integer(i,0,g.today.ratings.length-1)||rated.has(i)||
+      (q.feedback!==undefined&&!named(q.feedback,180)))return false
+    const v=g.visits[q.customer]
+    if(!v||v.takeaway||v.day!==g.day||v.rating!==g.today.ratings[i])return false
+    rated.add(i)
+  }
   return stockIds.every(id => freeQty(g,id) >= 0) && g.products.every(p => p.temp || available(g,p) >= 0)
 }
 

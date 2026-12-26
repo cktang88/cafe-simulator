@@ -271,6 +271,7 @@ export function chooseEvent(g: Game, index: number): Result {
     const worker=offline(g)!
     worker.until=g.time+4
     worker.activity='break'
+    if(worker.feedback)worker.feedback='I went to the library when the Wi-Fi went down.'
   }
   if (response.patience) {
     for (const order of g.orders) order.patience = Math.max(1, order.patience + response.patience)

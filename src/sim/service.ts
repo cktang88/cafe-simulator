@@ -120,9 +120,12 @@ function rate(g: Game, order: Order, employee?: Employee): number {
   return clamp(Math.round(4.6 + room + ambience + attention + value + care - elapsed*elapsed*2.55 + variation), 1, 5)
 }
 
-function review(g: Game, order: Order, rating: number): void {
+function review(g: Game, order: Order, rating: number): string {
   const good = order.takeaway ? ['Packed up and ready in no time!', 'Best stop on my route.', 'Worth the detour.'] :
-    ['Loved the atmosphere.', 'I could spend all day here.', 'The perfect place to catch up.']
+    order.activity==='laptop'?['I got so much done here.', 'Good spot to settle in and work.']:
+    order.activity==='read'?['I got through another chapter.', 'Nice spot to read with a drink.']:
+    order.party>1?['Loved the atmosphere.', 'A good place to catch up.']:
+    ['Loved the atmosphere.', 'Exactly the break I needed.']
   if(order.engaged)good.unshift('They made time for a proper conversation.')
   if(order.reply==='confirm')good.unshift('They read everything back and got it just right.')
   const fair = ['A good stop. I’d come back.', 'Nice little find on this block.', 'Friendly service.']
@@ -133,7 +136,7 @@ function review(g: Game, order: Order, rating: number): void {
     g.time-order.arrivedAt > .52*order.patience ?
       ['The wait was a little long.', 'I was hoping for faster service.', 'Too slow for my lunch break.'] :
       ['A bit expensive for what I got.', 'I expected a little more for the price.']
-  log(g, `${order.customer} · ${rating}★ “${pick(g, rating >= 5 ? good : rating >= 4 ? fair : bad)}”`, 'review')
+  return pick(g, rating >= 5 ? good : rating >= 4 ? fair : bad)
 }
 
 export function serveOrder(g: Game, id: string): Result {
@@ -203,13 +206,18 @@ export function serveOrder(g: Game, id: string): Result {
     const base=seatingTime(order.persona,activity,random(g))
     const until=g.time+Math.min(order.tableLimit||180,base*focusSpot(g,order,0).stay)
     const side=product.temp?order.items.slice(1).find(item=>g.products.some(p=>p.id===item.productId&&p.category==='bakery')):undefined
-    g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until,chairs:order.chairs,
+    g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until,
+      chairs:order.chairs,ratingIndex:daily.ratings.length-1,
       ...(side?{pastry:side.productId,portions:side.qty}:{}),
     })
   }
   removeTicket(g, order)
+  if(random(g)<.18){
+    const line=review(g,order,rating)
+    if(order.takeaway)log(g,`${order.customer} · ${rating}★ “${line}”`,'review')
+    else g.guests.at(-1)!.feedback=line
+  }
   respondToNoise(g)
-  if (random(g) < .18) review(g, order, rating)
   log(g, `${order.customer} paid ${money(order.total)}${tips ? ' + ' + money(tips) + ' tip' : ''}.`, 'sale')
   return null
 }

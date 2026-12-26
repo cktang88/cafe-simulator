@@ -152,3 +152,55 @@ test('table service remembers the number of real pastries on the side of a drink
   }
   assert.fail('Could not find a seated breakfast order')
 })
+
+import {closeDay} from './game'
+test('dine-in reviews wait for departure and update once for guests who cannot work',()=>{
+  let g:Game|undefined
+  for(let seed=1;seed<90;seed++){
+    const run=createGame(seed)
+    setHouse(run,{service:'here'})
+    openDay(run)
+    if(!run.orders.length)continue
+    const ticket=run.orders[0]
+    if(ticket.takeaway)continue
+    ticket.activity='laptop'
+    serve(run,ticket)
+    if(run.guests[0].feedback){g=run;break}
+  }
+  assert.ok(g)
+  assert.ok(validateGame(g))
+  assert.equal(g.log.filter(e=>e.kind==='review').length,0)
+  const damaged=structuredClone(g)
+  damaged.guests[0].ratingIndex=1
+  assert.equal(validateGame(damaged),false)
+  const who=g.guests[0].customer
+  const before=g.today.ratings[0],cash=g.money,score=g.reputation
+  g.guests.push(...['Guest1','Guest2','Guest3'].map((customer,i):Guest=>({
+    customer,portrait:i,activity:'chat',party:3,until:g.time+45,
+  })))
+  respondToNoise(g)
+  assert.ok(g.guests[0].shortened)
+  assert.ok(validateGame(JSON.parse(JSON.stringify(g))))
+  respondToNoise(g)
+  assert.equal(g.today.ratings[0],before-1)
+  assert.equal(g.visits[who].rating,before-1)
+  assert.ok(g.reputation<score)
+  assert.equal(g.money,cash)
+  assert.equal(closeDay(g),null)
+  const posted=g.log.filter(e=>e.kind==='review')
+  assert.equal(posted.length,1)
+  assert.ok(posted[0].text.includes(who+' · '+(before-1)+'★'))
+  assert.match(posted[0].text,/quieter/)
+  assert.ok(validateGame(g))
+})
+
+test('a call ended by the owner cannot resume when posted rules change',()=>{
+  const g=createGame()
+  const caller:Guest={customer:'Vera',activity:'call',portrait:2,party:1,since:g.time,until:g.time+24}
+  g.guests.push(caller)
+  assert.equal(atmosphere(g).calls,1)
+  setHouse(g,{calls:'outside'})
+  assert.equal(atmosphere(g).calls,0)
+  setHouse(g,{calls:'inside'})
+  assert.equal(activityNow(g,caller),'phone')
+})

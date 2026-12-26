@@ -145,6 +145,10 @@ export interface Order {
   ingredients: Record<string, number>
 }
 export interface Guest {
+  // Index of this sale's provisional rating. Dine-in feedback is only
+  // published after the guest has had a chance to use the room.
+  ratingIndex?: number
+  feedback?: string
   chairs?: string[]
   pastry?: string
   portions?: number

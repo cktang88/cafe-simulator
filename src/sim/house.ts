@@ -1,5 +1,5 @@
 import { floorNotes, focusSpot } from './tables'
-import {clamp,log} from './common'
+import {adjustReputation,clamp,log} from './common'
 import type {Activity, Game, Guest, House, Result} from './types'
 
 export const defaultHouse: Readonly<Required<House>> = Object.freeze({
@@ -21,6 +21,11 @@ export function setHouse(g:Game,patch:Partial<House>):Result{
   const next={...defaultHouse,...g.house,...patch}
   if(!validHouse(next))return 'Choose one of the posted house rules.'
   g.house=next
+  // Ending a call is permanent. A later change to the sign cannot
+  // reconnect the same caller in the middle of a conversation.
+  if(next.calls==='outside'){
+    for(const q of [...g.guests,...g.orders])if(q.activity==='call')q.activity='phone'
+  }
   return null
 }
 
@@ -98,6 +103,28 @@ export function respondToNoise(g:Game){
     if(guest.until<packUp+4)continue
     guest.until=packUp
     guest.shortened=true
+    const i=guest.ratingIndex
+    if(i!==undefined){
+      const rating=g.today.ratings[i]
+      const revised=Math.max(1,rating-1)
+      g.today.ratings[i]=revised
+      g.visits[guest.customer].rating=revised
+      adjustReputation(g,(revised-rating)*.024)
+      if(guest.feedback)guest.feedback=activity==='laptop'?
+        'I had to find a quieter spot to work.':'The room filled up. I couldn’t hear myself think.'
+    }
     log(g,guest.customer+(activity==='laptop'?' starts packing up. “I need a quieter place to work.”':' closes their book. “It’s hard to read in here.”'))
   }
+}
+
+// Process departures once, including guests still in their seats when a
+// shift closes. Payment, tips and inventory were settled at the counter.
+export function leaveTables(g:Game,close=false){
+  g.guests=g.guests.filter(q=>{
+    if(!close&&q.until>g.time)return true
+    if(q.feedback&&q.ratingIndex!==undefined){
+      log(g,q.customer+' · '+g.today.ratings[q.ratingIndex]+'★ “'+q.feedback+'”','review')
+    }
+    return false
+  })
 }
