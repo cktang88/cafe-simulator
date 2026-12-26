@@ -221,11 +221,13 @@ export function serveOrder(g: Game, id: string): Result {
   // Count that handoff, but preserve the guest's own profile and usual.
   const oldPickup=prior && order.persona==='Office run' && order.party===3 &&
     order.takeaway && order.quote==='I called ahead for the group order.'
-  g.visits[order.customer] = oldPickup||order.preorder ? {...prior,day:g.day,rating} : {
+  // A team order is still a personal visit. Carry a chat or drink concern
+  // forward, but keep the guest’s own seating and group preferences.
+  g.visits[order.customer] = oldPickup ? {...prior,day:g.day,rating} : {
     day:g.day, favorite:main.productId, rating, itemName:main.name,
-    base:product.base, temp:product.temp, persona:order.persona, party:order.party,
-    takeaway:order.takeaway, modifier:order.modifier,
-    wantsSeat:order.wantsSeat, reply:order.reply,
+    base:product.base, temp:product.temp, persona:order.persona, modifier:order.modifier,
+    party:order.preorder?prior.party:order.party, takeaway:order.preorder?prior.takeaway:order.takeaway,
+    wantsSeat:order.preorder?prior.wantsSeat:order.wantsSeat, reply:order.reply,
     ...(order.concern?{concern:order.concern,remedy:order.remedy}:{}),
     topic:order.engaged?order.topic:prior?.topic,
     // Drink preferences outlast a visit for a pastry, souvenir or lemonade.

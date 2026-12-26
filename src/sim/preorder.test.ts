@@ -1,12 +1,13 @@
 import {strict as assert} from 'node:assert'
 import test from 'node:test'
 import {
-  chooseEvent, closeDay, createGame, dismissOrder, editProduct, freeQty, hire,
+  chooseEvent, closeDay, createGame, dismissOrder, editProduct, finishOrder, freeQty, hire,
   nextDay, openDay, openingHelp, removeProduct, serveOrder, setHours, setHouse,
   startOrder, tick, validateGame, type Game, type Result,
 } from './index'
 import {cancelPreorder, neighborhoodOffer, preorderPlan, supplyPreorder} from './preorder'
 import {openingPlan} from './opening'
+import {prompts, respond} from './dialogue'
 
 const ok=(result:Result)=>assert.equal(result,null)
 function finish(g:Game) {
@@ -63,7 +64,7 @@ test('a satisfied regular proposes a three-day run with no inventory, labor or s
   assert.equal(g.orders.length,0)
   assert.ok(validateGame(g))
 })
-test('the crew takes normal paid prep time for three consecutive openings and preserves the one-person usual',()=>{
+test('the crew takes normal paid prep time for three consecutive openings and preserves the regular’s usual party size',()=>{
   const g=tuesday()
   const plan=neighborhoodOffer(g)!
   const last=g.visits[plan.customer]
@@ -98,6 +99,48 @@ test('the crew takes normal paid prep time for three consecutive openings and pr
     finish(g)
     assert.equal(!!g.preorder,day<5)
   }
+})
+test('a pickup conversation carries over to the next morning without replacing table preferences',()=>{
+  const g=tuesday()
+  const guest=neighborhoodOffer(g)!.customer
+  const usual=g.visits[guest]
+  Object.assign(usual,{takeaway:false,wantsSeat:true})
+  ok(nextDay(g,undefined,undefined,true))
+  ok(openDay(g))
+  const ticket=g.orders[0]
+  assert.match(prompts(g,ticket).chat,/office/)
+  ok(respond(g,ticket.id,'chat'))
+  assert.equal(ticket.engaged,true)
+  assert.ok(ticket.topic!==undefined)
+  finish(g)
+  assert.equal(g.visits[guest].topic,ticket.topic)
+  assert.equal(g.visits[guest].takeaway,false)
+  assert.equal(g.visits[guest].wantsSeat,true)
+  ok(nextDay(g))
+  ok(openDay(g))
+  const second=g.orders[0]
+  assert.match(prompts(g,second).chat,/moved in/)
+  ok(respond(g,second.id,'chat'))
+  finish(g)
+  assert.equal(g.visits[guest].topic,undefined)
+  assert.equal(g.visits[guest].party,usual.party)
+  reload(g)
+})
+test('a rushed, late handoff earns the sale but loses tomorrow’s reservation',()=>{
+  const g=tuesday()
+  ok(nextDay(g,undefined,undefined,true))
+  ok(openDay(g))
+  const ticket=g.orders[0]
+  ok(startOrder(g,ticket.id))
+  ok(finishOrder(g,ticket.id,0))
+  ok(closeDay(g))
+  tick(g,21)
+  ok(serveOrder(g,ticket.id))
+  assert.equal(g.today.sales,ticket.total)
+  assert.ok(g.visits[ticket.customer].rating<3)
+  assert.equal(g.preorder,undefined)
+  tick(g,.1)
+  reload(g)
 })
 test('quote uses tomorrow’s prep time and protects walk-in stock before any crew clock in',()=>{
   const g=tuesday()
