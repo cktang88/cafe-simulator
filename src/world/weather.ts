@@ -62,7 +62,9 @@ vec3 nightStreet(vec3 c, vec3 p) {
 vec3 streetAir(vec3 c,vec3 p) {
   float outside=pastWall(p);
   if(outside<=.012)return c;
-  float haze=(.125+.095*cloud+.13*rain)*smoothstep(.2,14.,outside);
+  // Keep the near shop's deep reveals and black window frames through the
+  // café glass. Most atmospheric fade belongs on the next block.
+  float haze=(.048+.051*cloud+.097*rain)*smoothstep(.2,14.,outside)+.43*smoothstep(14.,37.,outside);
   float onStreet=smoothstep(.012,.28,outside);
   vec3 afternoon=mix(vec3(.71,.71,.68),vec3(.39,.48,.58),cloud);
   vec3 air=mix(afternoon,vec3(.012,.028,.068),night);

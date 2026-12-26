@@ -57,6 +57,47 @@ const displayLighting=/* glsl */ `
   }
 `
 
+// Reflect the opposite side of the street in the plate glass. Intersect
+// the reflected ray with the café wall and with the nearer row of trees.
+// Keeping the reflections in world space gives them separate parallax,
+// without a second render of the block or a per-shop reflection map.
+const plateGlass=/* glsl */ `
+  vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+  vec3 here=cameraPosition-vViewPosition*mat3(viewMatrix);
+  bool mainStreet=abs(outsideNormal.z)>.7;
+  vec3 offset=mainStreet?vec3(here.x,here.y,-8.-here.z):vec3(here.z,here.y,here.x-5.);
+  vec3 look=mainStreet?ray:vec3(ray.z,ray.y,-ray.x);
+  look.z=max(.14,look.z);
+  vec2 wall=offset.xy+look.xy*(offset.z/look.z);
+  vec2 trees=offset.xy+look.xy*((offset.z-2.56)/look.z);
+  float sun=smoothstep(.0,3.7,keyLight);
+  float x=mainStreet?abs(wall.x):abs(mod(wall.x+8.03,3.08)-1.54);
+  float bay=mainStreet?min(abs(x-2.9),x+.06):x;
+  vec2 arch=vec2(bay,max(.0,wall.y-2.52));
+  float window=1.-smoothstep(1.04,1.18,length(arch));
+  float rib=1.-smoothstep(.018,.086,abs(mod(bay+.21,.42)-.21));
+  float sill=mainStreet&&x<1.06?.0:.7;
+  window*=smoothstep(sill-.04,sill+.04,wall.y)*(.94-.78*rib);
+  float high=1.-smoothstep(.0,.036,abs(mod(wall.y-.42,3.08)-.142));
+  float strip=1.-smoothstep(.0,.048,abs(wall.y-2.29));
+  vec3 face=vec3(.5,.343,.203)*(.91+.14*high);
+  vec3 archLight=mix(vec3(.73,.319,.117),vec3(.098,.132,.147),sun);
+  vec3 color=mix(face,archLight,window*(1.-strip));
+  float lamp=1.-smoothstep(.012,.19,length(vec2(bay-.23,wall.y-2.57)));
+  color+=window*lamp*vec3(1.,.56,.216);
+  color=mix(color,vec3(.26,.232,.201),1.-smoothstep(-.036,.12,wall.y));
+  vec2 trunk=vec2(mainStreet?min(abs(trees.x+4.03),abs(trees.x-3.34)):
+     min(abs(trees.x+8.24),min(abs(trees.x+3.22),abs(trees.x-2.31))),trees.y);
+  float branch=min(trunk.x,abs(trunk.x-.74*max(.0,trunk.y-1.55)));
+  float trunkMask=1.-smoothstep(.0,.21,branch);
+  color*=1.-trunkMask*smoothstep(-.13,.05,trunk.y)*.89;
+  float sky=smoothstep(3.99,4.99,wall.y);
+  color=mix(color,vec3(.91,1.22,1.65),sky);
+  float edge=(1.-look.z)*(1.-look.z);
+  outgoingLight=.27*outgoingLight+color*(.089+.538*sun)*(1.+1.6*edge);
+  diffuseColor.a=.246+.59*edge;
+`
+
 class Block {
   private brick=new StreetMesh(2.5)
   private stone=new StreetMesh(2)
@@ -340,7 +381,8 @@ class Block {
       const m=mesh.material
       if(!(m instanceof T.MeshStandardMaterial) || m.emissiveIntensity!==1)continue
       const glow=!!mesh.geometry.getAttribute('displayCoord')
-      m.customProgramCacheKey=()=>glow?'lit shop':'shop'
+      const pane=m===glass
+      m.customProgramCacheKey=()=>glow?'lit shop':pane?'display pane':'shop'
       m.onBeforeCompile=shader=>{
         if(glow){
           shader.vertexShader='in vec3 displayCoord; varying vec3 lampPoint;\n'+shader.vertexShader
@@ -358,6 +400,7 @@ class Block {
           outgoingLight+=daylight*(vec3(.013,.016,.021)+
             diffuseColor.rgb*vec3(.52,.67,.88)*skyFactor);
           ${glow?displayLighting:''}
+          ${pane?plateGlass:''}
           #include <opaque_fragment>
         `)
       }
