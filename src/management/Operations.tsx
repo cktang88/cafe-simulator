@@ -127,16 +127,16 @@ function OwnerPlan({game:g,change,go}:Pick<PanelProps,'game'|'change'|'go'>){
 type Forecast=ReturnType<typeof hoursForecast>
 const names=(staff:Employee[])=>staff.map(p=>p.name.split(' ')[0]).join(' & ')
 
-function handoffNote(plan:Forecast){
+function handoffNote(plan:Forecast,showingFinish=false){
   const next=nextHandoff(plan)
   const current=plan.values[0].staff
   if(!next)return current.length ? names(current)+' until close.' : 'Solo until close.'
   const {leaving,joining,staff,hour}=next
   const at=' at '+timeLabel(hour)+'.'
-  if(!staff.length)return 'You’ll be solo'+at
+  if(!staff.length)return showingFinish?'Then you’re solo.':'You’ll be solo'+at
   if(!joining.length)return names(leaving)+' off'+at+' Then it’s you and '+names(staff)+'.'
   if(!leaving.length)return names(joining)+(joining.length>1?' join':' joins')+' you'+at
-  return names(joining)+(joining.length>1?' take':' takes')+' over for '+names(leaving)+at
+  return names(joining)+(joining.length>1?' take':' takes')+' over'+(showingFinish?'.':' for '+names(leaving)+at)
 }
 
 function Coverage({game,go}:{game:Game,go?:PanelProps['go']}){
@@ -314,46 +314,57 @@ function LiveHours({game,change,go}:PanelProps){
   const closing=game.phase==='closing'
   const plan=closing?null:hoursForecast(game,true)
   const next=plan&&nextHandoff(plan)
-  const offer=working.find(a=>a.quote)
+  const offers=working.filter(a=>a.quote)
+  const offer=offers.length===1 ? offers[0] : undefined
   const overlap=offer&&plan?.values.find(row=>row.hour===offer.person.endHour)
   const count=tradingTarget(game).remaining
   const close=timeLabel(game.closeHour)
   const hasCrew=!!assignments.length
   const today=working.map(a=>a.person)
   const focus=useRef<HTMLButtonElement>(null)
-  const note=closing?'Doors closed. Finish the last '+(game.orders.length===1?'ticket':'tickets')+' to settle up.':
-    plan&&next?handoffNote(plan):hasCrew?'No more shift changes today.':'Hire before opening tomorrow.'
+  const note=closing?'Finish the line to settle up.':
+    plan&&next?handoffNote(plan,today.length===1):
+    hasCrew?'No more shift changes today.':'Hire before opening tomorrow.'
   const headline=closing?'Last orders':!today.length?next?'Working solo':'Solo until close':
     today.length===1 ? names(today)+' until '+timeLabel(today[0].endHour) : 'With '+names(today)
   const person=today.length===1?today[0]:null
   const tickets=game.orders.length
+  const lastCall=closing?
+    hasCrew?'Staff earn overtime for tickets past their shift.':'Head back to the counter for the last handoff.':
+    hasCrew?'You can wrap up early. Scheduled wages are still due.':'You can wrap up early.'
   return <div className="hour-book live-hours">
     <section className="hours-now">
       <div className="live-counter">
         <div>
-          <h3>{closing?'Closing up':'Close at '+close}</h3>
+          <h3>{closing?'Closing up':'Open till '+close}</h3>
           <span>{formatTime(game.time)} · {closing?tickets+(tickets===1?' ticket':' tickets'):waiting.length+' waiting'}</span>
         </div>
         <CounterLink shift={shift} go={go}/>
       </div>
-      {hasCrew?<button type="button" className="hours-staff" ref={focus} onClick={()=>go('staff')} aria-label="Review shifts">
+      {hasCrew?<button type="button" className="hours-staff" ref={focus} onClick={()=>go('staff')} aria-label={'Review shifts · '+headline+'. '+note}>
         {person&&<img alt="" src={import.meta.env.BASE_URL+'people/staff-portrait'+game.staff.indexOf(person)+'.webp'}/>}
         <span role="status"><strong>{headline}</strong>{note}</span><ChevronRight size={17}/>
       </button>:<div className="hours-staff"><span><strong>{headline}</strong>{note}</span></div>}
+      {offers.length>1&&<button className="extra-hour" onClick={()=>go('staff')}>
+        Compare extra hours <ChevronRight size={16}/>
+      </button>}
       {offer&&overlap&&<Relief key={offer.person.id} assignment={offer} game={game}
         change={fn=>change(()=>{
           const error=fn()
-          if(!error)requestAnimationFrame(()=>focus.current?.focus())
+          if(!error)requestAnimationFrame(()=>{
+            focus.current?.focus({preventScroll:true})
+            focus.current?.closest('.live-hours')?.scrollIntoView({block:'nearest'})
+          })
           return error
         })}>
-        <p>{timeLabel(overlap.hour)} · {partyCount(overlap.expected)}{overlap.staff.length?
-          ' with '+names(overlap.staff)+' already on shift.':'. You’d be solo.'}</p>
+        <p>{timeLabel(overlap.hour)} · {partyCount(overlap.expected)} · {overlap.staff.length?
+          names(overlap.staff)+' on shift':'You solo'}</p>
       </Relief>}
     </section>
     {plan&&plan.total>0?plan.values.length>1?<Traffic plan={plan} live/>:
       <section className="last-call"><h3>Last hour</h3><p>{partyCount(plan.total)} by {close}.</p></section>:
       <section className="last-call"><h3>No more walk-ins</h3>
-        <p>{closing?hasCrew?'Staff earn overtime for tickets past their shift.':'Head back to the counter for the last handoff.':hasCrew?'You can wrap up early. Scheduled wages are still due.':'You can wrap up early.'}</p>
+        <p>{lastCall}</p>
       </section>}
     <div className="hours-summary">
       <div className="mg-between">

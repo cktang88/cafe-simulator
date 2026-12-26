@@ -285,6 +285,10 @@
   .mg .hours-staff img{width:32px;height:39px}
   .mg .hours-staff strong{font-size:19px}
   .mg .hours-now .live-counter{padding-bottom:6px}
+  .mg .extra-terms{scroll-margin-block:8px}
+  .mg .hours-now .extra-terms{font-size:13px;padding-block:5px}
+  .mg .hours-now .extra-terms p{font-size:12px;line-height:1.3}
+  .mg .hours-now .extra-terms .mg-row{margin-top:6px}
   .mg .hours-now .live-counter h3{font-size:22px}
   .mg .hours-now .live-counter .mg-primary{padding:6px 8px}
   .hours-now .live-counter>div span{font-size:12px}

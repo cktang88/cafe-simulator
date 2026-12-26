@@ -1,5 +1,5 @@
 import {ArrowRight,Clock3} from 'lucide-react'
-import {useRef,useState,type ReactNode} from 'react'
+import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {extendShift,formatTime,projectedWages,type Game} from '../sim'
 import {cash,LinkButton,timeLabel,useQuote,type PanelProps} from './common'
 import {liveShift} from './liveShift'
@@ -11,8 +11,17 @@ const job={barista:'Barista',cashier:'Cashier','all-rounder':'All-rounder'}
 
 export function Relief({game,change,assignment,children}:{game:Game,change:PanelProps['change'],assignment:Assignment,children?:ReactNode}){
   const button=useRef<HTMLButtonElement>(null)
+  const terms=useRef<HTMLDivElement>(null)
   const [review,ask]=useState('')
   const {quote,person}=assignment
+  useLayoutEffect(()=>{
+    // Native autofocus centers the button alone, hiding the quoted pay on
+    // short screens. Keep the amount and the decision in view together.
+    if(terms.current){
+      terms.current.querySelector('button')?.focus({preventScroll:true})
+      terms.current.scrollIntoView({block:'nearest'})
+    }
+  },[review])
   const accept=useQuote(quote?.confirmation??'',()=>{
     if(quote)change(()=>extendShift(game,person.id,quote.confirmation))
   })
@@ -23,16 +32,19 @@ export function Relief({game,change,assignment,children}:{game:Game,change:Panel
     <button ref={button} className="extra-hour" onClick={()=>ask(quote.confirmation)}>
       <Clock3 size={16}/>Ask {first} to stay 1h · +{cash(quote.cost)}
     </button>:
-    <div className="extra-terms" role="group" aria-label={'Extra hour for '+first}>
+    <div className="extra-terms" ref={terms} role="group" aria-label={'Extra hour for '+first}>
       <strong>{first} until {when} · +{cash(quote.cost)} at close</strong>
       {children}
       <p>Wages today {cash(quote.wages)}. Usual finish tomorrow.</p>
       {quote.overBudget>0&&<p className="mg-warn">{cash(quote.overBudget)} over budget.</p>}
       {quote.cashGap>0&&<p className="mg-warn">Need {cash(quote.cashGap)} in sales to cover bills.</p>}
       <div className="mg-row">
-        <button autoFocus className="mg-button" onClick={()=>{
+        <button className="mg-button" onClick={()=>{
           ask('')
-          requestAnimationFrame(()=>button.current?.focus())
+          requestAnimationFrame(()=>{
+            button.current?.focus({preventScroll:true})
+            button.current?.scrollIntoView({block:'nearest'})
+          })
         }}>Cancel</button>
         <button className="mg-primary" data-purchase {...accept}>Add hour · {cash(quote.cost)}</button>
       </div>
