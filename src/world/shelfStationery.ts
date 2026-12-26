@@ -2,7 +2,7 @@ import * as T from 'three'
 import {readable} from '../design/contrast'
 import type {Brand} from '../sim'
 import {stamp} from './brand'
-import {box,canvasTex,cyl,group,plane,random} from './build'
+import {box,canvasTex,cyl,group,plane,random,shape} from './build'
 import type {Palette} from './interior'
 import {lettering} from './retailCards'
 
@@ -10,7 +10,7 @@ import {lettering} from './retailCards'
 // case carries prices and today's quantity, including sold-out designs.
 const cards={
   white:['Country','SOURDOUGH'],
-  rye:['Stoneground','DARK RYE'],
+  tasting:['Our bakes','Ask about today’s batch'],
   wheat:['Whole wheat','STONE MILLED'],
   baton:['Baguette','SLOW FERMENT'],
   classic:['Plain','HAND ROLLED'],
@@ -53,8 +53,8 @@ export function stationery(m:Palette,brand:Brand){
       c.fillText(name,0,14,269)
       c.restore()
       c.fillStyle=accent
-      c.font='700 17px "DM Sans Variable", sans-serif'
-      c.fillText(method,160,155,253)
+      c.font='700 '+(key==='tasting'?22:17)+'px "DM Sans Variable", sans-serif'
+      c.fillText(method,160,155,key==='tasting'?276:253)
       // The few available colours are the owner's chosen print inks.
       if(d.motif==='check'){
         for(let j=0;j<28;j++)c.fillRect(20+j*10,169+10*(j%2),10,10)
@@ -66,7 +66,7 @@ export function stationery(m:Palette,brand:Brand){
       c.restore()
     }
   })
-  const paper=new T.MeshStandardMaterial({map,roughness:.88,emissive:0x120804,side:T.DoubleSide})
+  const paper=new T.MeshStandardMaterial({map,roughness:.88,emissive:0x120804})
   function print(g:T.Group,key:Bread,w:number,seal=false){
     const index=labels.indexOf(key)
     const face=plane(g,paper,0,0,0,w,seal?w:w*.606)
@@ -90,10 +90,57 @@ export function stationery(m:Palette,brand:Brand){
     t.rotation.x=onRim?.058:-.12
     t.rotation.z=angle
     print(t,key,width).position.y=half-.003
+    const back=print(t,key,width)
+    back.position.set(0,half-.003,-.00038)
+    back.rotation.y=Math.PI
     box(t,m.brass,0,0,.002,.037,.005,.009)
     cyl(t,m.brass,0,-.006,.002,.004,.031,.004,8).rotation.z=Math.PI*.5
     cyl(t,m.brass,0,-.011,.003,.007,.002,.007,9).rotation.x=Math.PI*.5
   }
-  return {ticket,print,paper}
+  // Two-sided folded card at the lip of the tasting bar. Guests can see
+  // why samples differ from the pastries shown with prices in the case.
+  function tasting(parent:T.Group){
+    // Rest a pair of scalloped tongs on a folded napkin between the bins.
+    const tongs=group(parent,0,.0021,-.004)
+    box(tongs,m.white,0,-.001,0,.071,.002,.24)
+    box(tongs,m.accent,-.026,.00021,0,.002,.00042,.24)
+    for(const direction of [1,-1]){
+      const geo=new T.PlaneGeometry(1,1,26,2)
+      const {position:p,uv}=geo.attributes
+      for(let i=0;i<p.count;i++){
+        const s=uv.getX(i),t=uv.getY(i),jaw=Math.max(0,(s-.75)*4)
+        const angle=Math.min(1,8*s)*Math.PI*.5
+        const width=.013+.014*s-.013*jaw**4
+        const bite=jaw>.0?.0015*Math.cos(jaw*26)*Math.abs(t-.5):0
+        const x=Math.sin(angle)*width+bite+.00054*Math.sin(s*17+t*7)
+        const z=-.087-.014*Math.cos(angle)+Math.max(0,s-.125)*.217
+        const y=(.016+.011*Math.sin(Math.PI*jaw))*t
+        p.setXYZ(i,direction*x,y,z)
+      }
+      geo.computeVertexNormals()
+      shape(tongs,geo,m.brass)
+      const back=geo.clone()
+      const idx=back.index!
+      for(let i=0;i<idx.count;i+=3){
+        const a=idx.getX(i)
+        idx.setX(i,idx.getX(i+1));idx.setX(i+1,a)
+      }
+      back.computeVertexNormals()
+      shape(tongs,back,m.brass)
+    }
+    const w=.232,h=w*.606,lean=.312
+    const top=h*Math.cos(lean),z=.208
+    const stand=group(parent,0,0,z)
+    for(const sign of [-1,1]){
+      const face=print(stand,'tasting',w)
+      face.position.set(0,top*.5,sign*.5*h*Math.sin(lean))
+      face.rotation.order='YXZ'
+      face.rotation.set(-lean,sign>0?0:Math.PI,0)
+      face.castShadow=true
+      const back=plane(stand,m.white,face.position.x,face.position.y,face.position.z-.00038*sign,w,h)
+      back.rotation.set(lean,sign>0?Math.PI:0,0,'YXZ')
+    }
+  }
+  return {ticket,print,tasting}
 }
 export type Stationery=ReturnType<typeof stationery>

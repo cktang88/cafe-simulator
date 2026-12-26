@@ -77,7 +77,7 @@ export function shelfGoods(m:Palette,brand:Brand){
   let crust:T.MeshStandardMaterial,baskets:ReturnType<typeof breadBaskets>
   let labels:ReturnType<typeof stationery>
   let bagels:ReturnType<typeof bagelStand>
-  return (parent:T.Group,name:Goods,x:number,y:number,z:number,seed:number)=>{
+  function place(parent:T.Group,name:Goods,x:number,y:number,z:number,seed:number){
     if(name==='empty')return
     const r=random(seed*143+462)
     const g=group(parent,x,y,z)
@@ -165,4 +165,5 @@ export function shelfGoods(m:Palette,brand:Brand){
       for(let i=-1;i<=1;i++)for(let j=0;j<2-(i===1?1:0);j++)gift(g,i*.208+turn()*.028,j*.122,turn()*.15,1,!!((i+j)%2))
     }
   }
+  return Object.assign(place,{tasting:(g:T.Group)=>(labels??=stationery(m,brand)).tasting(g)})
 }

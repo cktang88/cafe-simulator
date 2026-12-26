@@ -111,7 +111,9 @@ export function larder(m:Palette,brand:Brand){
       placeTray(corner,'willow',-.366,0,0,113)
       placeTray(corner,'country',.366,0,0,142)
     }
+    placeTray.tasting(corner)
     for(const x of [-.366,.366])shade(corner,x,0,0,.794,.368,.86,.632)
+    shade(corner,0,0,.208,.343,.106,.61,.625)
   }
   // A shallow cornice caps the display and supports the plant on top.
   box(side,m.trim,0,2.93,.049,3.445,.092,.46,.011)

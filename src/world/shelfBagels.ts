@@ -23,8 +23,8 @@ function bake(){
       const freckles=grain(x*.181,y*.194,band)*.14+.18*(r()-.5)
       const skin=grain(sin(u)*2.5+cos(a),cos(u)*2.5+sin(a),.014*y)*.38+
         grain(x*.041,y*.064,band)*.19
-      const heat=1.12+skin+freckles-.24*abs(cos(a))-.22*(1-max(sin(a),0))
-      const burnt=.26*max(.0,1.-abs((y%h)/h-.24)*20.)
+      const heat=1.04+.71*skin+freckles-.14*abs(cos(a))-.17*(1-max(sin(a),0))
+      const burnt=.17*max(.0,1.-abs((y%h)/h-.24)*20.)
       img.data[i]=(201+band*3)*heat+27
       img.data[i+1]=103*heat*heat+29-burnt*84
       img.data[i+2]=39*heat**3+10-burnt*24
@@ -54,7 +54,7 @@ function bake(){
 }
 
 function ring(kind:number,seed:number,detail:boolean){
-  const n=detail?20:14
+  const n=detail?22:14
   const geo=new T.PlaneGeometry(1,1,n,detail?10:8)
   const {position:p,uv}=geo.attributes
   for(let i=0;i<p.count;i++){
@@ -62,8 +62,9 @@ function ring(kind:number,seed:number,detail:boolean){
     const f=grain(sin(t)*2,cos(t)*2,seed)
     const seam=grain(sin(t)*3+cos(a),cos(t)*3+sin(a),seed+13)
     const swell=.023*(1+.068*f+.04*seam)
-    const radius=.035+.0029*f+swell*cos(a)
-    p.setXYZ(i,1.035*radius*sin(t),max(0,.0228+swell*sin(a)+.0015*seam),radius*cos(t))
+    const pinch=.0025*T.MathUtils.smoothstep(cos(t+.59+sin(a)*.247),.958,1)
+    const radius=.035+.0029*f+swell*cos(a)-pinch
+    p.setXYZ(i,1.035*radius*sin(t),max(0,.0212+swell*sin(a)+.0015*seam-pinch),radius*cos(t))
     uv.setXY(i,uv.getX(i),1-(kind+.015+.97*uv.getY(i))/rows.length)
   }
   geo.computeVertexNormals()
@@ -97,7 +98,19 @@ export function bagelStand(m:Palette,labels:Stationery){
       const kind=(seed+(s>0?1:0))%rows.length
       const x=.156*s
       const t=group(g,x,.04+lift,0)
-      box(t,m.white,0,.0003,.001,.292,.0006,.24)
+      const paper=new T.PlaneGeometry(.291,.249,9,8)
+      const edges=paper.attributes.position
+      for(let j=0;j<edges.count;j++){
+        const x=edges.getX(j),y=edges.getY(j)
+        const sideCurl=(x/.1455)**10,frontCurl=(y/.1245)**12
+        edges.setZ(j,.00056+r()*.00032+.012*sideCurl*(.49+r()*.63)+.017*frontCurl*(.42+r()*.61))
+      }
+      paper.computeVertexNormals()
+      shape(t,paper,m.white,0,0,.003).rotation.x=-Math.PI/2
+      for(let j=0;j<7;j++){
+        const flake=shape(t,new T.TetrahedronGeometry(.00082+.00153*r()),m.wood,(r()-.5)*.237,.00164,.092+r()*.019)
+        flake.scale.set(.73+.58*r(),.71,.79)
+      }
       for(const side of [-1,1]){
         const count=2+(seed+(side===s?1:0))%2
         for(let j=0;j<count;j++){
@@ -106,11 +119,13 @@ export function bagelStand(m:Palette,labels:Stationery){
           geo.rotateX(1.13+r()*.14)
           geo.rotateY((r()-.5)*.143)
           geo.computeBoundingBox()
-          shape(t,geo,dough,side*.069+.004*(r()-.5),.0006-geo.boundingBox!.min.y,-.064+j*.063)
+          shape(t,geo,dough,side*.069+.004*(r()-.5),.00072-geo.boundingBox!.min.y,-.064+j*.063)
             .name='Hand-rolled bagel'
         }
       }
-      labels.ticket(g,rows[kind],x-.069*s,.084+lift,-.13,.168+r()*.022,.156,(r()-.5)*.118)
+      const center=x+.025*s+.024*(r()-.5)
+      const height=counter?.144+(kind%2)*.039:.168
+      labels.ticket(g,rows[kind],center,.084+lift,-.13,height+.014*r(),.156,(r()-.5)*.18)
       if(counter){
         const face=labels.print(g,rows[kind],.056,true)
         face.position.set(x,.048,.131)
