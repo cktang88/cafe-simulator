@@ -36,8 +36,13 @@ export function cutPanels(geometry:T.BufferGeometry,id:number){
 
 // In linear light. Each swatch sets a new midtone, allowing the scan's dye
 // irregularities, creases, stitching, normal and specular maps to show through.
-const swatches=[0x5383a1,0x316660,0x664f70,0x293c59,0x956040,0xa69f98,
-  0x666e4e,0x833647,0x8689a9,0x37444a,0x627a76]
+// Each jacket is paired with a complementary scarf.
+const swatches=[
+  [0x5383a1,0xbe8c5f],[0x316660,0xa35b41],[0x664f70,0x9a9594],
+  [0x293c59,0x9b493d],[0x956040,0x375465],[0xa69f98,0x56747b],
+  [0x666e4e,0x90674d],[0x833647,0x5e7182],[0x8689a9,0x896e54],
+  [0x37444a,0x68794d],[0x627a76,0xa28250],
+]
 const midtones=[.041,.027,1,.11,.024,.051,.52,.015,.21,.02,.046,.016,.008,.34,.016,.081]
 const strength=[1,.45,1,1,.91,1,1.14,.53,1,.54,.83,.4,.46,1,.46,1]
 
@@ -73,6 +78,26 @@ function tintBody(mesh:Layer,id:number,color:T.Color){
   }
 }
 
+// Re-dye the woven threads without regenerating the 128² atlas for
+// every visitor. Preserve the pale checks, fringe shading and dark warp.
+function tintScarf(mesh:Layer,selection:number){
+  const m=localMaterial(mesh)
+  const pigment=new T.Color(swatches[selection][1])
+  m.customProgramCacheKey=()=>'woven-threads'
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.scarfDye={value:pigment}
+    shader.fragmentShader='uniform vec3 scarfDye;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`
+        #include <map_fragment>
+        float lightness=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+        float pale=smoothstep(.23,.58,lightness);
+        vec3 thread=mix(scarfDye*min(lightness*9.,1.67),
+          vec3(1.07,1.015,.91)*lightness,pale);
+        diffuseColor.rgb=mix(diffuseColor.rgb,thread,.887);
+      `)
+  }
+}
+
 // Outfit choice is stable through reload, re-entry, or a different chair.
 // Companions have their own key. No simulation random numbers are consumed.
 export function dressGuest(root:T.Group,portrait:number,name:string,member:number){
@@ -84,8 +109,10 @@ export function dressGuest(root:T.Group,portrait:number,name:string,member:numbe
   const selection=index===undefined?Math.floor(preferenceRoll(name,607+member*313)*options):
     (index+portrait*5+Math.floor(index/options)*4)%options
   if(selection===swatches.length)return // The original garment.
-  const color=new T.Color(swatches[selection]).multiplyScalar(strength[portrait])
+  const color=new T.Color(swatches[selection][0]).multiplyScalar(strength[portrait])
   if(body.geometry.hasAttribute('clothPanel'))tintBody(body,portrait,color)
+  const scarf=root.getObjectByName('woven scarf') as Layer|undefined
+  if(scarf)tintScarf(scarf,selection)
   // Separate knitted layers already carry their own color in the vertex data.
   for(const [label,tint] of [['field jacket',0xa86234],['newsboy cap',0x635d49],['wool cap',0x98743b]] as const){
     const layer=root.getObjectByName(label) as Layer|undefined
