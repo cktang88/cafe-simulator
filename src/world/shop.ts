@@ -180,12 +180,7 @@ export function fixtures(m:Palette,state:Game){
 }
 export async function props(m:Palette){
  const g=new T.Group()
- const [bread,cake,plant,fern]=await Promise.all(['croissant','strawberry_chocolate_cake','potted_plant_04','fern_02'].map(model))
- for(let k=-1;k<=1;k++){
-  const x=1.755+k*.35
-  place(g,cake.clone(),x,barY+.172,0,k*.24)
-  for(let j=-1;j<=1;j++)place(g,bread.clone(),x,barY+.413,j*.135-.02,k*j*.23)
- }
+ const [plant,fern]=await Promise.all(['potted_plant_04','fern_02'].map(model))
  for(const [x,z,s] of [[-1.69,-7.35,1.31],[1.55,-7.36,1.42],[4.42,-.67,1.32],[-3.96,-1.65,1.17]]){
   const p=group(g,x,0,z)
   p.scale.setScalar(s)
