@@ -90,10 +90,10 @@ export function cloth(k:Fixture,pos:XYZ,angle=0,tint=0xd9c6a6) {
   k.at(pos,[0,angle,0],()=>{
     const warp=(u:number,v:number):XYZ=> {
       const fold = Math.sin(v*22+u*4)*1.7 + Math.sin(v*37-u*7)*.85
-      return [(u-.5)*111 + .5*Math.sin(v*21), 21+fold+Math.sin(u*7+v*3), (v-.5)*204]
+      return [(u-.5)*111 + .5*Math.sin(v*21), 22.5+fold+Math.sin(u*7+v*3), (v-.5)*204]
     }
     k.shadow([0,.2,0],141,249,true)
-    k.box('cloth',tint,[0,9.7,0],[107,19,202],8)
+    k.box('cloth',tint,[0,8.7,0],[107,17.2,202],8)
     // The weave runs across the fold, with a pair of colored selvage bands.
     for(const [a,b,c] of [[0,.13,tint],[.13,.145,0x564c40],[.145,.165,tint],[.165,.193,0x605042],[.193,1,tint]]) {
       k.put('cloth',c,patch(a===.193?16:3,38,(u,v)=>warp(a+(b-a)*u,1-v)))
@@ -102,7 +102,17 @@ export function cloth(k:Fixture,pos:XYZ,angle=0,tint=0xd9c6a6) {
         return [x,y+v*8-8,z]
       }))
     }
-    for(let i=0;i<3;i++) k.box('cloth',i===1?0xbca98e:tint,[1,4+i*6,98],[107,5.7,9],2.7)
+    for(const side of [0,1]) {
+      k.put('cloth',tint,patch(38,5,(u,v)=>{
+        const [x,y,z] = warp(side,side===0?u:1-u)
+        return [x+(2*side-1)*(Math.sin(Math.PI*v)*2.25-3*(1-v)), y+(v-1)*9, z]
+      }))
+      if (!side) k.put('cloth',tint,patch(16,3,(u,v)=>{
+        const [x,y,z] = warp(1-u,0)
+        return [x,y+(v-1)*9,z]
+      }))
+    }
+    for(let i=0;i<3;i++) k.box('cloth',i===1?0xbca98e:tint,[1,3.8+i*5.8,98],[108,6.1,10],2.9)
   })
 }
 
@@ -147,18 +157,24 @@ export function paperCups(k:Fixture,pos:XYZ,count:number,white=true) {
 
 export function powder(k:Fixture,pos:XYZ,r:number,color:number,seed=278) {
   const random = seeded(seed)
-  const hills = spin([
-    [r,0],[r*.94,2],[r*.8,3.2],[r*.68,5],[r*.54,7.8],[r*.35,9.2],[r*.19,11],[0,12],
-  ],31,(p,a,i)=>{
-    const t = Math.sin(a*5+i)+Math.cos(a*3)
-    p.y += Math.sin(i*.45)*(t*1.9+random()*1.5)
+  const height = (a:number,d:number) => {
+    const x = d*Math.cos(a), z = d*Math.sin(a)
+    const ridge = Math.sqrt((x+.15)**2 + (z-.17)**2)
+    const swell = 2.3*Math.sin(x*10+z)+1.13*Math.cos(5*z-3*x)+.8*Math.cos(z*21-x*4)
+    return Math.max(.35,(1-d)*4 + 7.5*Math.exp(-2.35*ridge**2) + swell*(1-.68*d))
+  }
+  const mound = patch(64,24,(u,v)=>{
+    const a = u*turn, d = 1-v
+    return [d*r*Math.sin(a),height(a,d)+random()*.64*d,d*r*Math.cos(a)]
   })
-  k.put('dry',color,hills,pos)
+  const uv = mound.getAttribute('uv'), xyz=mound.getAttribute('position')
+  for(let i=0;i<uv.count;i++) uv.setXY(i,xyz.getX(i)/45,xyz.getZ(i)/45)
+  k.put('powder',color,mound,pos)
   const speck= new THREE.OctahedronGeometry(1)
-  for(let i=0;i<192;i++) {
-    const a=turn*random(), d=r*Math.sqrt(random())
-    const s=.15+random()*.81
-    k.put('dry',new THREE.Color(color).multiplyScalar(.43+random()*.99),
-      speck.clone().scale(s,s,.72*s),[pos[0]+d*Math.sin(a),pos[1]+(1-d/r)*12+random()*.9,pos[2]+d*Math.cos(a)])
+  for(let i=0;i<295;i++) {
+    const a=turn*random(), d=Math.sqrt(random())
+    const s=.1+random()*.66
+    k.put('dry',new THREE.Color(color).multiplyScalar(.43+random()*.62),
+      speck.clone().scale(s,s,.72*s),[pos[0]+d*r*Math.sin(a),pos[1]+height(a,d)+.09,pos[2]+d*r*Math.cos(a)])
   }
 }

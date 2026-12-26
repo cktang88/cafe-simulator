@@ -95,7 +95,19 @@ export class Fixture {
 
   put(surface:Surface, tint:Paint, shape:THREE.BufferGeometry, pos:XYZ=origin, angles:XYZ=origin) {
     const transform = this.local.clone().multiply(frame(pos,angles))
-    if (surface==='wood') {
+    if (surface==='glaze' && shape instanceof THREE.LatheGeometry) {
+      // Space the flecks evenly by physical distance along the pottery,
+      // including across tightly sampled bands along the foot and rim.
+      const profile = shape.parameters.points
+      const distance = [0]
+      let r = 0
+      for (let i=1;i<profile.length;i++) {
+        r = Math.max(r,profile[i].x)
+        distance.push(distance[i-1]+profile[i].distanceTo(profile[i-1]))
+      }
+      const uv = shape.attributes.uv, repeat = Math.max(1,Math.round(r*turn/130))
+      for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*repeat,distance[i%profile.length]/130)
+    } else if (surface==='wood') {
       // Longitudinal grain continues uninterrupted over turned ends.
       const v = shape.attributes.position, uv = shape.attributes.uv
       for (let i=0; i<v.count; i++) uv.setXY(i,.48+(v.getX(i)+.39*v.getZ(i))/100,(v.getY(i)+.25*v.getZ(i))/142)

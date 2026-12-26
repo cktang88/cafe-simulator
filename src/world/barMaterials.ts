@@ -21,7 +21,7 @@ function canvas(w: number, h: number, paint:(c: CanvasRenderingContext2D) => voi
 
 // Directional scratches in the roughness channel soften the reflected room
 // without baking highlights or a particular time of day into the steel.
-function grain(kind:'steel'|'wood'|'glaze'|'linen') {
+function grain(kind:'steel'|'wood'|'glaze'|'linen'|'powder') {
   const random = seeded(24041)
   const n = 256
   const pixels = new Uint8Array(n*n*4)
@@ -38,8 +38,10 @@ function grain(kind:'steel'|'wood'|'glaze'|'linen') {
       b = .75 + .18*Math.cos(warp*11) + .14*lines[x] + .11*(r-.5) - .24*pore
     } else if (kind==='linen') {
       b = .88 + .08*Math.sin(x*Math.PI*.5)*Math.cos(y*Math.PI*.5) + .12*(r-.5)
+    } else if (kind==='powder') {
+      b = .43 + .55*r + .065*Math.cos(19*u+4*Math.cos(11*v)) + .041*Math.sin(14*v+7*Math.sin(10*u))
     } else {
-      b = r < .012 ? .18 + random()*.54 : .98 + .04*(r-.5)
+      b = r < .048 ? .1 + random()*.37 : .86 + .23*(r-.5) + .078*Math.cos(3*u+Math.cos(7*v))
     }
     const value = Math.min(255,Math.round(255*b))
     pixels[i] = pixels[i+1] = pixels[i+2] = value
@@ -213,6 +215,11 @@ function makeFinishes() {
   brushedCopper.roughnessMap = brushed
   const timber = printed(grain('wood'),.33)
   const speckle = printed(grain('glaze'),.24)
+  speckle.bumpMap = speckle.map
+  speckle.bumpScale = .00023
+  const powder = printed(grain('powder'),.97)
+  powder.bumpMap = powder.map
+  powder.bumpScale = .00047
   const cloth = printed(grain('linen'),.94)
   const display = printed(scaleFace(),.25)
   display.emissiveMap = display.map
@@ -226,7 +233,7 @@ function makeFinishes() {
     steel, gloss, copper:brushedCopper, nickel:localReflections(standard(.215,.975)), chrome:localReflections(standard(.125,1)),
     enamel:standard(.26,.28), rubber:standard(.72,.04), ceramic:standard(.23,.025),
     dry:standard(.865,.01), satin:standard(.43,.1), glossy:standard(.16,.09),
-    wood:timber, glaze:speckle, cloth,
+    wood:timber, glaze:speckle, powder, cloth,
     glass:glass(.12), crystal:glass(.28), ice:glass(.42),
     gauge, sack:printed(coffeeBag(),.82), display,
     markings:printed(millMarkings(),.42),
