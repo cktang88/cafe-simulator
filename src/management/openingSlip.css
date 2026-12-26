@@ -1,0 +1,14 @@
+.mg .opening-slip{
+ display:flex;align-items:center;gap:12px 20px;justify-content:space-between;flex-wrap:wrap;
+ margin-bottom:var(--mg-gap);border-block:1px dashed #71502f6b;padding:14px 8px;
+ font-size:13px;background:#25593b0b;color:var(--book,#214434)
+}
+.opening-slip .slip-recipe{display:flex;gap:12px;align-items:center;flex:1 1 270px;min-width:0}
+.opening-slip .slip-recipe .product-art{flex:none}
+.mg .opening-slip h3{font:680 23px/1 var(--display);margin:4px 0 6px}
+.opening-slip>p{flex:1 1 180px}
+.opening-slip .slip-accept{display:flex;gap:8px;flex-wrap:wrap}
+@container (max-width:535px){
+  .opening-slip .slip-accept,.opening-slip>button{width:100%}
+  .opening-slip .slip-accept button.mg-primary{flex:1}
+}

@@ -8,6 +8,7 @@ import { Staff, Hours, Marketing } from './Operations'
 import Finance from './Finance'
 import Decor from './Decor'
 import Equipment from './Equipment'
+import { OpeningSlip } from './OpeningSlip'
 
 export default function Management(props: PanelProps) {
   return <Panel key={props.tab} {...props}/>
@@ -41,6 +42,7 @@ function Panel(props: PanelProps) {
   }, [view])
 
   return <div className="mg" ref={body}>
+    {!props.setup&&!view&&props.game.phase==='planning'&&<OpeningSlip {...props}/>}
     {['menu', 'bakery', 'merch'].includes(tab) && <Products {...props} view={view} screen={screen} />}
     {tab === 'stock' && <Pantry {...props} />}
     {tab === 'staff' && <Staff {...props} />}

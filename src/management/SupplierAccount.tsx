@@ -54,7 +54,7 @@ export function SupplierAccount(props:Props){
   if(!game.supplierDebt&&!help&&game.money>=total)return null
   return <div className="mg-stack">
     {offer?<Agreement {...props} offer={offer}/>:<>
-      {help&&<p className="mg-callout mg-warn">{help.message}</p>}
+      {help&&help.tab!=='finance'&&<p className="mg-callout mg-warn">{help.message}</p>}
       {!!game.supplierDebt&&<div className="mg-stack mg-tight mg-callout" role="status">
         <h3>Supplier balance · {money(game.supplierDebt)}</h3>
         {planning&&!!game.today.supplierDrawn&&!help&&<strong>Delivery received. You have stock to open.</strong>}

@@ -251,7 +251,7 @@ function App(){
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{
    const help=openingHelp(g)
-   if(help){go(help.tab);if(!help.offer)msg(help.message);return}
+   if(help){go(help.tab);return}
    if(change(()=>openDay(g))){pause(false);sound.door();select('')}
  }} show={show} controls={controls}/>
  </div>}

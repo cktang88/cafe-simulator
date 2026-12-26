@@ -13,7 +13,10 @@ import {key} from '../src/state.ts'
 const out=process.env.FRAME_DIR||'frames'
 mkdirSync(out,{recursive:true})
 const ok=result=>assert.equal(result,null)
-const server=await createServer({cacheDir:'node_modules/.vite-recovery',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
+const server=await createServer({cacheDir:'node_modules/.vite-recovery',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'},
+  plugins:[{name:'skip-recovery-webgl',enforce:'pre',load(id){
+    if(id.endsWith('/src/World.tsx'))return 'export function World(){return null} export {World as CupPreview}'
+  }}]})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
 const errors=[]
@@ -54,12 +57,52 @@ async function load(game,width,height){
 
 async function capture(page,name){
   await page.evaluate(()=>document.fonts.ready)
-  const problems=await page.evaluate(()=>[...document.querySelectorAll('.desk,.mg,.roaster-letter,.roaster-invoice,.report,.morning')].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className))
+  const problems=await page.evaluate(()=>[...document.querySelectorAll('.desk,.mg,.roaster-letter,.roaster-invoice,.report,.morning,.opening-slip')].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className))
   assert.deepEqual(problems,[],name)
   await page.screenshot({path:join(out,name+'.jpg'),quality:92})
 }
 
 try{
+  for(const [width,height] of [[1280,800],[390,844],[320,568]]){
+    for(const route of ['menu','stock','finance']){
+      const g=structuredClone(empty)
+      if(route==='finance'){g.loan-=10;g.money=-1.36}
+      else{
+        const full=createGame()
+        g.inventory.cups=full.inventory.cups
+        if(route==='menu')g.inventory.decaf=full.inventory.decaf
+        else g.money=5.15
+      }
+      const help=openingHelp(g)
+      assert.equal(help.tab,route)
+      const page=await load(g,width,height)
+      const click=name=>page.getByRole('button',{name,exact:typeof name==='string'}).last().click()
+      const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
+      await click('Open café')
+      const plan=page.getByRole('region',{name:'Opening plan'})
+      await plan.waitFor()
+      assert.ok((await plan.innerText()).includes(help.starter.item.name))
+      await capture(page,'open-'+route+'-'+width)
+      if(route==='finance'){
+        await click('Review plan')
+        await click('Cancel')
+        assert.equal((await state()).loan,g.loan)
+        await click('Review plan')
+        await plan.getByRole('button',{name:'Borrow $7.36 & list'}).click()
+      }else await plan.getByRole('button',{name:route==='menu'?'List on menu':'Order & list · $5.15'}).click()
+      await page.getByText('Ready to open',{exact:true}).waitFor()
+      const result=await state()
+      assert.ok(validateGame(result))
+      assert.equal(openingHelp(result),null)
+      assert.equal(result.money,route==='menu'?g.money:0)
+      assert.equal(result.loan,route==='finance'?MAX_LOAN-2.64:g.loan)
+      await click('Back to café')
+      await click('Open café')
+      assert.equal((await state()).phase,'open')
+      await page.close()
+    }
+    console.log(width,'menu, stock and bank opening plans verified')
+  }
   for(const [width,height] of [[1280,800],[393,810],[320,568],[667,375]]){
     const page=await load(empty,width,height)
     const click=name=>page.getByRole('button',{name,exact:true}).click()
