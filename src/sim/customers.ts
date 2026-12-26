@@ -37,6 +37,14 @@ const rosters=[people,...'BCHKPST'.split('').map(initial=>people.map(person=>({
   ...person,name:person.name+' '+initial+'.',
 })))]
 const known=new Map(rosters.flat().map(p=>[p.name,p]))
+// Stable index among people sharing one portrait, including the larger
+// rosters unlocked later. This is derived from the existing save's name.
+export function neighborhoodIndex(name:string){
+  const guest=known.get(name)
+  if(!guest)return
+  const block=rosters.findIndex(row=>row.includes(guest))
+  return block*12+rosters[block].indexOf(guest)%12
+}
 
 // A named contact collects a quoted order on behalf of other people.
 // Keep these accounts outside the walk-in roster so a hotel's three

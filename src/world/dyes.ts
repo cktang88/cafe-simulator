@@ -1,0 +1,96 @@
+import * as T from 'three'
+import {preferenceRoll} from '../sim/house'
+import {neighborhoodIndex} from '../sim/customers'
+
+// Jacket fronts, backs and sleeves share the body texture with bare hands,
+// the neck, shoes and trousers. Cut the panels once in the source A-pose.
+// The same one-byte mask follows the skinning on every instance.
+export function cutPanels(geometry:T.BufferGeometry,id:number){
+  if(id===2)return // This visitor has a separate canvas coat.
+  const uv=geometry.getAttribute('uv'),p=geometry.getAttribute('position')
+  if(!uv||!p)return
+  const masks=new Uint8Array(p.count)
+  const male='ffffmmmmffmmfmfm'[id]==='m'
+  for(let i=0;i<p.count;i++){
+    const side=Math.abs(uv.getX(i)-.5),v=uv.getY(i),y=p.getY(i)
+    if(id===3){
+      if(side<.161||v>.36&&v<.62)masks[i]=255
+    }else if(male){
+      // The roll-up on one or both forearms exposes a longer skin island.
+      const rolled=id===4||id===15&&uv.getX(i)<.5
+      const sleeve=v>.432&&v<(rolled?.706:.833)
+      if(id===11&&v>.852)continue // tie
+      if(id===7&&side<.053&&v>.424&&v<.589)continue // printed jersey
+      if(id===13&&(side>.204||v>.786))continue // canvas vest over a dark knit
+      if(y>.76&&(side<.193||sleeve))masks[i]=255
+    }else{
+      if(id===0&&y<1.033)continue
+      if((id===1||id===14)&&side<.064&&v>.425&&v<.543)continue
+      if(id===0&&side<.046&&v>.484&&v<.609)continue
+      if(id===9&&v>.796)continue // roll neck
+      if(y>.75&&(side<.193||v>.278&&v<.533))masks[i]=255
+    }
+  }
+  geometry.setAttribute('clothPanel',new T.Uint8BufferAttribute(masks,1,true))
+}
+
+// In linear light. Each swatch sets a new midtone, allowing the scan's dye
+// irregularities, creases, stitching, normal and specular maps to show through.
+const swatches=[0x5383a1,0x316660,0x664f70,0x293c59,0x956040,0xa69f98,
+  0x666e4e,0x833647,0x8689a9,0x37444a,0x627a76]
+const midtones=[.041,.027,1,.11,.024,.051,.52,.015,.21,.02,.046,.016,.008,.34,.016,.081]
+const strength=[1,.45,1,1,.91,1,1.14,.53,1,.54,.83,.4,.46,1,.46,1]
+
+type Layer=T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
+function localMaterial(mesh:Layer){
+  const shared=mesh.material
+  const own=shared.clone()
+  own.onBeforeCompile=shared.onBeforeCompile
+  own.customProgramCacheKey=shared.customProgramCacheKey
+  mesh.material=own
+  // build.dispose releases a local material without touching the GLB's maps.
+  mesh.userData.localPaint=true
+  return own
+}
+
+function tintBody(mesh:Layer,id:number,color:T.Color){
+  const m=localMaterial(mesh)
+  const base=m.onBeforeCompile,key=m.customProgramCacheKey()
+  m.customProgramCacheKey=()=>key+'-dyed'
+  m.onBeforeCompile=(shader,renderer)=>{
+    base.call(m,shader,renderer)
+    shader.uniforms.clothTone={value:new T.Vector4(color.r,color.g,color.b,midtones[id])}
+    shader.vertexShader='in float clothPanel; varying float panel;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n panel=clothPanel;')
+    shader.fragmentShader='varying float panel; uniform vec4 clothTone;\n'+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`
+        float ink=dot(diffuseColor.rgb, vec3(.30,.59,.11));
+        float fabric=panel*(1.-smoothstep(.13,.37,ink)*(1.-step(.16,clothTone.a)));
+        vec3 dyed=clothTone.rgb*min(2.35,ink/clothTone.a);
+        diffuseColor.rgb=mix(diffuseColor.rgb,dyed,.92*fabric);
+        #include <roughnessmap_fragment>
+      `)
+  }
+}
+
+// Outfit choice is stable through reload, re-entry, or a different chair.
+// Companions have their own key. No simulation random numbers are consumed.
+export function dressGuest(root:T.Group,portrait:number,name:string,member:number){
+  const body=root.getObjectByName('actor_body') as Layer|undefined
+  if(!body||root.userData.dressed)return
+  root.userData.dressed=true
+  const options=swatches.length+1
+  const index=member?undefined:neighborhoodIndex(name)
+  const selection=index===undefined?Math.floor(preferenceRoll(name,607+member*313)*options):
+    (index+portrait*5+Math.floor(index/options)*4)%options
+  if(selection===swatches.length)return // The original garment.
+  const color=new T.Color(swatches[selection]).multiplyScalar(strength[portrait])
+  if(body.geometry.hasAttribute('clothPanel'))tintBody(body,portrait,color)
+  // Separate knitted layers already carry their own color in the vertex data.
+  for(const [label,tint] of [['field jacket',0xa86234],['newsboy cap',0x635d49],['wool cap',0x98743b]] as const){
+    const layer=root.getObjectByName(label) as Layer|undefined
+    if(!layer)continue
+    const base=new T.Color(tint)
+    localMaterial(layer).color.setRGB(color.r/base.r,color.g/base.g,color.b/base.b)
+  }
+}

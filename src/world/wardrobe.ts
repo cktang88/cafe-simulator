@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {fieldJacket} from './outerwear'
 import {headwear} from './headwear'
+import {cutPanels} from './dyes'
+export {dressGuest} from './dyes'
 
 type Tartan = { colors:[number,number,number,number], length:number, width:number, pattern?:'check'|'stripe'|'silk', coat?:boolean }
 const scarves:Record<string,Tartan>={
@@ -127,6 +129,7 @@ function scarf(skin:T.SkinnedMesh,style:Tartan,male:boolean) {
 export function wardrobe(scene:T.Group,key:string) {
   const style=scarves[key]
   const body=scene.getObjectByName('actor_body') as T.SkinnedMesh
+  if(key.startsWith('guest'))cutPanels(body.geometry,Number(key.slice(5)))
   if(key==='guest10'||key==='guest13')scene.add(headwear(body,key==='guest13'))
   if(!style)return
   if(style.coat)scene.add(fieldJacket(body))
