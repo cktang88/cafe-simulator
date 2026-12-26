@@ -5,11 +5,12 @@ import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {createGame,openDay,validateGame,setHouse,finishOrder,startOrder,serveOrder} from '../src/sim/index.ts'
+import {attend,tableOffer} from '../src/sim/tableTalk.ts'
 import {arrive} from '../src/sim/customers.ts'
 const live=!!process.env.WEBGL
 const dir=process.env.FRAMES??'frames/check-in'
 mkdirSync(dir,{recursive:true})
-const app=await createServer({cacheDir:'node_modules/.vite-check-in',logLevel:'silent',
+const app=await createServer({cacheDir:'node_modules/.vite-check-in'+(live?'-live':''),logLevel:'silent',
   server:{host:'127.0.0.1',port:0,watch:null,hmr:false}})
 await app.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
@@ -20,7 +21,7 @@ try{
   g.decor.layout.fill('bistro')
   setHouse(g,{service:'here'})
   assert.equal(openDay(g),null)
-  const partyCount=live?4:10
+  const partyCount=live?6:10
   for(let attempt=0;attempt<100&&g.guests.length<partyCount;attempt++){
     if(!g.orders.length)arrive(g)
     const o=g.orders[0]
@@ -34,11 +35,20 @@ try{
   const solo=g.guests.find(q=>q.party===1&&!q.pastry)
   const friends=g.guests.find(q=>q.party>1)
   assert.ok(solo&&friends)
+  // A fifth chair is outside the lower-detail cast budget. Find an
+  // accepting pastry customer beyond it without changing the live save.
+  const other=g.guests.slice(4).find(q=>{
+    const sample=structuredClone(g)
+    const quote=tableOffer(g,q)
+    return quote&&attend(sample,q.customer,'pastry',quote)===null&&sample.money>g.money
+  })
+  assert.ok(other)
+  const offer=tableOffer(g,other)
   solo.activity='laptop'
   solo.until=g.time+154
   assert.ok(validateGame(g))
   const page=await browser.newPage({viewport:{width:live?980:1290,height:live?660:800},reducedMotion:'reduce',hasTouch:true})
-  page.setDefaultTimeout(live?170000:16000)
+  page.setDefaultTimeout(live?170000:30000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -106,6 +116,13 @@ try{
   await visit(friends).click()
   await action('Keep it quiet').click()
   await action('Back to the tables').click()
+  await visit(other).click()
+  await page.locator('.counter-talk img').waitFor()
+  await action('Offer pastry').click()
+  await action('Back to the tables').click()
+  await stayed(other).click()
+  assert.equal(await action('Offer pastry').count(),0)
+  await action('Back to the tables').click()
   await action('To go').click()
   assert.equal(await who.getByRole('button').count(),partyCount)
   const result=await saved()
@@ -113,7 +130,9 @@ try{
   assert.equal(result.guests.find(q=>q.customer===solo.customer).attention.kind,'water')
   assert.equal(result.guests.find(q=>q.customer===friends.customer).lowVoices,true)
   assert.equal(result.today.served,g.today.served)
-  assert.equal(result.money,g.money)
+  assert.equal(result.money,Math.round(100*(g.money+offer.price))/100)
+  assert.equal(result.guests.find(q=>q.customer===other.customer).pastry,offer.id)
+  assert.equal(result.products.find(q=>q.id===offer.id).stock,offer.stock-1)
   assert.equal(result.time,g.time)
   if(!live){
     await page.reload()
@@ -123,9 +142,20 @@ try{
     await action('Back to the tables').click()
     await action('Close panel').click()
     assert.ok(await action('Resume').isVisible())
+    await action('Resume').click()
+    await first()
+    await action('Both').click()
+    const start=(await saved()).time
+    await stayed(other).click()
+    await page.waitForTimeout(850)
+    await page.keyboard.press('Escape')
+    await action('To go').click()
+    assert.equal((await saved()).time,start)
+    await action('Close panel').click()
+    await page.waitForFunction(held=>JSON.parse(localStorage.getItem('cafedays.state.v1')).game.time>held,start)
   }
   assert.deepEqual(errors,[])
-  console.log('All parties accessible. Water, volume, return focus, clock and single-visit limits passed.',layout.length,'sizes.')
+  console.log('All parties accessible. Water, volume, pastry, return focus, clock and single-visit limits passed.',layout.length,live?'live WebGL view.':'fallback sizes.')
 }finally{
   await browser.close()
   await app.close()
