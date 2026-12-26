@@ -1,0 +1,92 @@
+import * as T from 'three'
+import type {Game} from '../sim'
+import type {Plan} from '../sim/renovation'
+import type {Detail,InteriorDesign} from '../sim/design'
+import {light} from './light'
+import {architecture,surfaces,street} from './interior'
+import {storefront} from './storefront'
+import {makeBar,makeTea} from './bar'
+import {enamel} from './enamel'
+import {applyAOBytes,bounceData} from './backAO'
+import {furnish} from './furnish'
+import {lampColor} from './finishes'
+import {dispose,place,group} from './build'
+import {ready} from './readiness'
+import {fixtures,props,barX,barY,teaX,teaY,teaZ} from './shop'
+import {retail} from './retail'
+import type {Lens} from './lens'
+
+// Cache the expensive station models, street and product displays separately.
+// A chair edit should never reload the kitchen, change the menu, or start a
+// fresh renderer. Static block order matches tools/bakeRoom.mts exactly.
+const common:Detail[]=['wood','trim','timber','sheen','fittings','iron','metal','ceramic','panels','paper','accent']
+const walls:Detail[]=[...common,'ceiling','wall','walls','overhead','mullions','windowArc','floor','tile','contrast',
+  'grout','tileWidth','joint','tileAngle','art','retail','bulb','brightness','shade','diameter','drop','motif','ink','lettering']
+const cabinetry:Detail[]=[...common,'facing','worktop','backsplash','contrast','grout','tileWidth','joint',
+  'counter','edge','rug','board','ink','lettering','motif']
+const furnishings:Detail[]=[...common,'chair','base','bend','corner','thickness','table','textile','upholstery',
+  'arrangement','quilting','bulb','brightness','shade','diameter']
+const printing:Detail[]=[...common,'retail','ink','lettering','motif']
+
+function update(root:T.Group,child:T.Group){
+  for(const prev of [...root.children])dispose(prev)
+  root.add(child)
+}
+export function fitOut(lens:Lens,g:Game){
+  const root=lens.staticRoot
+  const lighting=light(lens.scene)
+  const sun=lighting.then(l=>{
+    l.sun.position.set(5,1.79,-2.24).multiplyScalar(3.8)
+    return l
+  })
+  const baking=bounceData('mat/house.ao').catch(()=>null)
+  const building=group(root)
+  const shell=group(building),bar=group(building)
+  const seats=group(root),plants=group(root),display=group(root),facade=group(root)
+  const machine=place(root,makeBar(),barX,barY,0)
+  place(root,makeTea(),teaX,teaY,teaZ,Math.PI)
+  root.add(street())
+  const fill=new T.PointLight(0xfff2e8,.86,3,1.65)
+  fill.position.set(.68,1.87,.257)
+  lens.scene.add(fill)
+  let previous:Plan|undefined
+  let previousDesign:InteriorDesign|undefined
+  let closed=false
+  async function apply(plan:Plan){
+    if(closed||previous===plan)return false
+    const d=plan.design
+    const changed=(keys:Detail[])=>!previousDesign||keys.some(k=>d[k]!==previousDesign![k])
+    const sameSeats=previous?.layout===plan.layout&&previous?.pieces===plan.pieces
+    const m=surfaces(g.decor.theme,d)
+    const jobs:Promise<unknown>[]=[]
+    const replace=(target:T.Group,obj:T.Group)=>closed?dispose(obj):update(target,obj)
+    if(changed(walls))replace(shell,architecture(m))
+    if(changed(cabinetry))replace(bar,fixtures(m,g))
+    if(changed([...printing,'wall','awning','windowArc']))replace(facade,storefront(m,g))
+    if(changed(['enamel','sheen']))enamel(machine,d)
+    if(!sameSeats||changed(furnishings))
+      jobs.push(furnish(plan.layout,m,plan.pieces,true).then(f=>replace(seats,f.root)))
+    if(changed(['foliage','ceramic','wood','trim','timber','metal','accent']))
+      jobs.push(props(m).then(f=>replace(plants,f)))
+    if(changed(printing))jobs.push(retail(m,g).then(d=>replace(display,d.root)))
+    const [lights,bytes]=await Promise.all([sun,baking,...jobs])
+    if(closed)return false
+    if(bytes&&(changed(walls)||changed(cabinetry)))applyAOBytes(building,bytes)
+    lights.bounce.color.copy(lampColor(d.bulb))
+    lights.bounce.intensity=.0069*d.brightness
+    previous=plan
+    previousDesign=d
+    await ready()
+    return true
+  }
+  function pick(x:number,y:number){
+    const ray=new T.Raycaster()
+    ray.setFromCamera(new T.Vector2(x,y),lens.camera)
+    const hit=ray.intersectObject(seats,true)[0]
+    for(let o:T.Object3D|null=hit?.object;o;o=o.parent){
+      if(typeof o.userData.slot==='number')return o.userData.slot as number
+    }
+    return -1
+  }
+  return {apply,pick,close:()=>{closed=true}}
+}
