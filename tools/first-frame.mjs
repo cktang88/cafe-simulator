@@ -38,7 +38,7 @@ const marks={
   'world/lens.ts':[
     ['if(visible&&shadow)castShadows(r,this.scene,this.camera)','shadows'],
     ['visible.trim(this.camera,this.raw.width,this.raw.height)','trim'],
-    ['const c=this.camera\n    this.config.eye','room',true],
+    ['this.projection()\n    this.pass(this.post','room',true],
     ['const live=this.actors.children.length','optics',true],
   ],
 }

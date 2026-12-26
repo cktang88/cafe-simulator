@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {visibleGeometry} from './visibility'
 import {edgeLight} from './edgeLight'
+import {roomFrames} from './roomFrames'
 import {pendantLight} from './pendantLight'
 import {projection,streetWeather,windowRain} from './weather'
 import {MovingSun,liveOptics} from './liveLight'
@@ -170,6 +171,7 @@ export class Lens {
  }
  readonly software:boolean
  quality=true
+ private frames=roomFrames()
  private raw:T.WebGLRenderTarget
  private cached:T.WebGLRenderTarget
  private composed:T.WebGLRenderTarget
@@ -226,7 +228,8 @@ export class Lens {
   const scale=Math.min(dpr,this.quality?1.55:1,Math.sqrt(pixelBudget/(w*h)))*density
   const x=Math.max(1,Math.round(w*scale)),y=Math.max(1,Math.round(h*scale))
   this.camera.aspect=w/h;this.camera.updateProjectionMatrix()
-  this.renderer.setSize(x,y,false)
+  if(x!==this.raw.width||y!==this.raw.height)this.frames.clear()
+  if(this.renderer.domElement.width!==x||this.renderer.domElement.height!==y)this.renderer.setSize(x,y,false)
   this.raw.setSize(x,y);this.cached.setSize(x,y);this.composed.setSize(x,y)
   this.config.pixel.value.set(1/x,1/y)
   this.config.quality.value=+this.quality
@@ -238,10 +241,23 @@ export class Lens {
    this.renderer.setRenderTarget(to)
    this.renderer.render(this.full,this.ortho)
  }
- render(refresh=true,shadow=true,travel=false,present=true){
+ forgetRoom(id=this.scene.uuid){this.frames.invalidate(id)}
+ // Only the software service camera needs to retain the extra targets.
+ // Hardware, studio and preparation keep the single-buffer path.
+ render(refresh=true,shadow=true,travel=false,present=true,remember?:string){
    const r=this.renderer
    this.actors.visible=false
    this.staticRoot.visible=true
+   if(refresh&&this.software&&remember!==undefined){
+     const next=this.frames.select({raw:this.raw,cached:this.cached},this.scene.uuid,remember,
+       ()=>({raw:this.raw.clone(),cached:this.cached.clone()}))
+     this.raw=next.raw;this.cached=next.cached
+     if(next.hit){
+       this.camera.updateMatrixWorld()
+       this.projection()
+       refresh=false
+     }
+   }
    if(refresh){
     // The blur kernel never requests mip levels for normal room views.
     // Keep the pyramid on wide-aperture close-ups of drinks and tools.
@@ -270,10 +286,7 @@ export class Lens {
         r.render(this.scene,this.camera)
       }finally{visible.restore()}
     }else r.render(this.scene,this.camera)
-    const c=this.camera
-    this.config.eye.value.setFromMatrixPosition(c.matrixWorld)
-    this.config.toWorld.value.multiplyMatrices(c.matrixWorld,c.projectionMatrixInverse)
-    this.config.toScreen.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
+    this.projection()
     this.pass(this.post,this.raw,this.cached)
    }
    const live=this.actors.children.length>0
@@ -309,6 +322,12 @@ export class Lens {
 
    this.staticRoot.visible=true;this.actors.visible=true
  }
+ private projection(){
+   const c=this.camera
+   this.config.eye.value.setFromMatrixPosition(c.matrixWorld)
+   this.config.toWorld.value.multiplyMatrices(c.matrixWorld,c.projectionMatrixInverse)
+   this.config.toScreen.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
+ }
  private finish?:T.ShaderMaterial
  private finishTarget?:T.WebGLRenderTarget
  // An idle rainy day can animate the glass without submitting the café,
@@ -317,6 +336,7 @@ export class Lens {
    if(this.finish&&this.finishTarget)this.pass(this.finish,this.finishTarget,null)
  }
  dispose(){
+  this.frames.clear()
   this.raw.dispose();this.cached.dispose();this.composed.dispose()
   this.castSun.dispose();this.castOutput.dispose()
   this.screen.geometry.dispose();this.blit.dispose();this.post.dispose();this.output.dispose()

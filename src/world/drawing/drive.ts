@@ -106,9 +106,15 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       focusBack(l,v,host.frame().backFocus,w,host.reduced())
       lastView=newView;refresh=true
     }
-    const bucket=g.weather+Math.floor(g.time/30)
+    // Use a fixed light position per half hour so returning to the bar
+    // cannot change the direction of an existing shadow in the same room.
+    const bucket=g.day+'/'+g.weather+'/'+Math.floor(g.time/30)
     if(bucket!==lit){
-      r.setSun()
+      if(stage.scene.userData.sunBucket!==bucket){
+        l.forgetRoom()
+        stage.scene.userData.sunBucket=bucket
+      }
+      r.setSun(Math.floor(g.time/30)*.5)
       simpler?.update()
       travel.relight()
       lit=bucket;refresh=shadows=true
@@ -119,7 +125,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     if(moved){refresh=true;settle=ms+(fast?450:260)}
     if(!active)settle=0
     const quick=active&&(moved||ms<settle)
-    if(r.syncDisplays()){travel.leave();refresh=shadows=true}
+    if(r.syncDisplays()){l.forgetRoom();travel.leave();refresh=shadows=true}
     if(active)travel.enter()
     r.sync(o)
     const moving=r.animate(dt,!paused,speed,speaker,refresh)||pendingActors
@@ -169,7 +175,12 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       // the whole page. Keep the first frame in the existing targets
       // until a fence signals. This leaves the UI and audio responsive.
       const defer=transition&&l.software&&(refresh||moving)
-      if(refresh||moving)l.render(refresh,shadows,quick&&l.software,!defer)
+      // Never keep the moving walk camera, special close-ups and workroom
+      // mechanisms in the cache. Fresh cast and receipt draws still use
+      // the cached view's exact depth for occlusion and moving shadows.
+      const fixed=!free&&!speaker&&!bay&&v!=='kitchen'&&v!=='stock'
+      const keep=refresh&&fixed?[lastView,w,h].join('/'):''
+      if(refresh||moving)l.render(refresh,shadows,quick&&l.software,!defer,keep)
       else l.present()
       rainDraw=ms
       fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()

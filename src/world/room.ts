@@ -113,8 +113,8 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  const cast=back
    ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{}}
    :createCast(l,g,seats,undefined,field)
- function setSun(){
-   relight(l,lighting,g.time/60,g.weather,back)
+ function setSun(hour=g.time/60){
+   relight(l,lighting,hour,g.weather,back)
  }
  setSun()
  const outside=back?null:passers(l,g)

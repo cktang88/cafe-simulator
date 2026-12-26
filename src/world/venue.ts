@@ -21,6 +21,7 @@ async function assemble(lens:Lens,g:Game,view:View){
     return {
       stage,room:cast,simpler,
       dispose(){
+        lens.forgetRoom(stage.scene.uuid)
         stage.visibility?.dispose()
         simpler?.dispose()
         cast?.dispose()
