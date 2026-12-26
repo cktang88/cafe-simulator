@@ -171,6 +171,8 @@ test('manage a café from setup to the next morning', { timeout: 180_000 }, asyn
   assert.equal(saved.campaigns[0].id, 'flyers')
   await click('Gear')
   const oven = role('article', 'Bakery oven')
+  const before = (await state()).equipment.oven.condition
+  assert.equal(await oven.getByRole('meter').getAttribute('aria-valuenow'),String(Math.floor(before)))
   await oven.getByRole('button', {name:/^Service/}).click()
   assert.equal((await state()).equipment.oven.condition, 100)
   const drinks = role('article', 'Drink station')

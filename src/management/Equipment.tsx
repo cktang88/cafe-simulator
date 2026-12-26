@@ -19,6 +19,12 @@ function StationCard({station, game, change}: Pick<PanelProps,'game'|'change'> &
   const next = levels[level + 1]
   const time = timeFactor(game, id)
   const worn = condition < 50
+  // A 99.55% drink station can be serviced, and 49.8% is already slow.
+  // Rounding those values to 100 or 50 contradicts the service controls.
+  const shown = Math.floor(condition)
+  const changeInTime = Math.abs(1-time)
+  const rate = changeInTime < .005 ? '<1%' : percent(changeInTime)
+  const serviceExcess = overBudget(game,serviceCost)
   const canUpgrade = game.phase === 'planning' && next && game.money >= next.cost
   const excess=overBudget(game,next?.cost ?? 0)
   const install = () => change(() => {
@@ -39,17 +45,22 @@ function StationCard({station, game, change}: Pick<PanelProps,'game'|'change'> &
       <div className="mg-stack mg-tight">
         <div className="mg-between">
           <span className="mg-small">Condition</span>
-          <strong className={worn ? 'mg-warn' : 'mg-green'}>{percent(condition / 100)}</strong>
+          <strong className={worn ? 'mg-warn' : 'mg-green'}>{shown}%</strong>
         </div>
-        <Meter name={name + ' condition'} value={condition / 100} warn={worn}/>
+        <Meter name={name + ' condition'} value={shown / 100} warn={worn}/>
         <small className={worn ? 'mg-warn' : ''}>
-          {time === 1 ? 'Standard prep time' : percent(Math.abs(1 - time)) + (time < 1 ? ' less' : ' more') + ' time than starter gear'}
+          {time === 1 ? 'Standard prep time' : rate + (time < 1 ? ' less' : ' more') + ' time than starter gear'}
         </small>
       </div>
-      <button type="button" className="mg-button" data-purchase disabled={condition === 100 || serviceCost > game.money}
-        onClick={() => change(() => serviceEquipment(game, id))}>
-        {condition === 100 ? <><Check size={16}/> Fully serviced</> : <><Wrench size={16}/> Service · {cash(serviceCost)}</>}
-      </button>
+      <div className="mg-stack mg-tight">
+        <button type="button" className="mg-button" data-purchase disabled={condition === 100 || serviceCost > game.money}
+          onClick={() => change(() => serviceEquipment(game, id))}>
+          {condition === 100 ? <><Check size={16}/> Fully serviced</> : <><Wrench size={16}/> Service · {cash(serviceCost)}</>}
+        </button>
+        {condition<100 && (serviceCost>game.money ?
+          <small className="mg-warn">Need {cash(serviceCost-game.money)} more cash</small> :
+          serviceExcess>0&&<small className="mg-warn">Service puts you {cash(serviceExcess)} over budget</small>)}
+      </div>
       <hr className="mg-rule"/>
       {next ? <>
         <div className="mg-stack mg-tight">
