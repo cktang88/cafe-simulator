@@ -22,7 +22,8 @@ export function staticMeshes(root: T.Object3D): BakeMesh[] {
 
 const tinted = new WeakSet<T.BufferGeometry>()
 
-export function applyAOBytes(root: T.Object3D, bytes: ArrayBuffer): boolean {
+export function applyAOBytes(root: T.Object3D, bytes: ArrayBuffer,
+  local=new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>()): boolean {
   const meshes = staticMeshes(root)
   const offset = (2 + meshes.length) * 4
   if (bytes.byteLength < offset) return false
@@ -46,7 +47,6 @@ export function applyAOBytes(root: T.Object3D, bytes: ArrayBuffer): boolean {
   // a missing attribute. Only clone materials which need that flag changed.
   // Station templates already consume vertex colors and retain their shared
   // geometry/material references when lighting arrives after cloning.
-  const local = new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>()
   for (const mesh of meshes) {
     if (repeated.has(mesh.geometry)) mesh.geometry = mesh.geometry.clone()
     const source = mesh.material

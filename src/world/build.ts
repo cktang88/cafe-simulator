@@ -148,12 +148,12 @@ export function batchContacts(root:T.Group){
 
 // Collapse static meshes by material. Preserve independent transforms and
 // lifetime for instanced models, lights, interactive parts and transparent glass.
-export function batch(root:T.Group){
+export function batch(root:T.Group,withTint=false){
  root.updateWorldMatrix(true,true)
  const inv=root.matrixWorld.clone().invert()
  const buckets=new Map<T.Material,T.Mesh[]>()
  root.traverseVisible(o=>{
-  if(!(o instanceof T.Mesh)||Array.isArray(o.material)||o.material.transparent||o.userData.shared||o instanceof T.SkinnedMesh||o instanceof T.InstancedMesh||o.geometry.attributes.color)return
+  if(!(o instanceof T.Mesh)||Array.isArray(o.material)||o.material.transparent||o.userData.shared||o instanceof T.SkinnedMesh||o instanceof T.InstancedMesh||o.geometry.attributes.color&&(!withTint||!o.material.vertexColors))return
   if(!buckets.has(o.material))buckets.set(o.material,[])
   buckets.get(o.material)!.push(o)
  })
@@ -169,7 +169,10 @@ export function batch(root:T.Group){
       for(let i=0;i<n;i++)indices[i]=i
       geo.setIndex(new T.BufferAttribute(indices,1))
     }
-    for(const attr of Object.keys(geo.attributes))if(!['position','normal','uv'].includes(attr))geo.deleteAttribute(attr)
+    for(const attr of Object.keys(geo.attributes)){
+      if(withTint&&attr==='color'&&m.vertexColors)continue
+      if(!['position','normal','uv'].includes(attr))geo.deleteAttribute(attr)
+    }
     return geo.applyMatrix4(inv.clone().multiply(mesh.matrixWorld))
   })
   const joined=mergeGeometries(geos)

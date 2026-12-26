@@ -59,7 +59,21 @@ export function turnedLeg(g:T.Group,m:Palette,foot:[number,number],shoulder:[num
   const axis=new T.Matrix4().makeShear(0,0,(end-x)/height,(back-z)/height,0,0)
   const leg=group(g,x,0,z)
   function part(finish:T.Material,low:number,high:number,r0:number,r1:number) {
-    const body=new T.CylinderGeometry(r1,r0,high-low,12)
+    // Put extra rings close to both joints. Two endpoint rings alone
+    // would spread the darkness at a joint along the whole spindle.
+    const knots=high-low>.14?[0,.046,.19,.48,.78,.94,1]:[0,.32,.76,1]
+    const body=new T.CylinderGeometry(r1,r0,high-low,10,knots.length-1)
+    const {position,uv}=body.attributes
+    for(let i=0;i<knots.length;i++){
+      const t=knots[i]
+      const radius=r1+t*(r0-r1)
+      for(let j=0;j<=10;j++){
+        const angle=j*Math.PI*.2
+        const k=i*11+j
+        position.setXYZ(k,radius*Math.sin(angle),(.5-t)*(high-low),radius*Math.cos(angle))
+        uv.setXY(k,high-t*(high-low),.27+j*.018)
+      }
+    }
     body.translate(0,(high+low)*.5,0).applyMatrix4(axis)
     return shape(leg,body,finish)
   }
