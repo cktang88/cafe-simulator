@@ -318,3 +318,21 @@ test('booked chair order determines where the lead, companion and last shared pa
   assert.ok(!lead.userData.drink)
   cast.dispose()
 })
+
+test('a chair booked during turnover waits for the old occupant instead of switching tables',async()=>{
+  const {g,cast,find,run,seen}=fixture()
+  openDay(g)
+  g.orders=[]
+  const first={customer:'Jan',party:1,portrait:6,until:500,chairs:['9-0']}
+  g.guests=[first]
+  await run(.15)
+  assert.equal(find('Jan').userData.seat,'9-0')
+  g.guests=[{...first,customer:'Ken',portrait:5}]
+  for(let i=0;i<300;i++){
+    await run(.05)
+    assert.ok(seen().filter(a=>a.userData.seat==='9-0').length<=1)
+  }
+  assert.equal(find('Ken').userData.seat,'9-0')
+  assert.equal(find('Ken').userData.activity,'seated')
+  cast.dispose()
+})

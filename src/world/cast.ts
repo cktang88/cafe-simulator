@@ -156,14 +156,17 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const occupied=new Set([...people.values()].map(a=>a.chair?.id))
     for(const name of tables.keys())if(!party.some(s=>s.customer===name))tables.delete(name)
     for(const seats of tables.values())for(const s of seats)occupied.add(s.id)
-    const seatLimit=l.quality?(l.software?5:7):3
+    // A party that paid just as a previous guest stood up can walk to
+    // the booked chair and wait for it. Legacy bookings must never take
+    // that chair as an alternative while the previous guest is rising.
+    for(const q of party)for(const id of q.chairs??[])occupied.add(id)
+    const seatLimit=l.quality?(l.software?6:14):4
     let bookings=[...tables.values()].reduce((sum,s)=>sum+s.length,0)
     for(const q of party) {
       if(tables.has(q.customer) || bookings+q.party>seatLimit)continue
-      const available=seats.filter(s=>!occupied.has(s.id))
-      if(available.length<q.party)continue
-      const booked=(q.chairs??[]).map(id=>available.find(s=>s.id===id)).filter((s):s is Seat=>!!s)
-      const group=booked.length===q.party?booked:chooseSeats(available,q.party,g,q.activity)
+      const booked=(q.chairs??[]).map(id=>seats.find(s=>s.id===id)).filter((s):s is Seat=>!!s)
+      const group=booked.length===q.party?booked:chooseSeats(seats.filter(s=>!occupied.has(s.id)),q.party,g,q.activity)
+      if(group.length!==q.party)continue
       for(const s of group)occupied.add(s.id)
       tables.set(q.customer,group)
       bookings+=group.length
@@ -248,6 +251,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       nextStage(a,'outside')
       a.route=[{x:.386,z:-8.21},{x:.334,z:-9.33},{x:.548,z:-9.87},{x:5.96,z:-9.62}]
     } else if(a.goal.seat){
+      for(const b of people.values())if(b!==a&&b.chair===a.goal.seat)return
       a.chair=a.goal.seat
       nextStage(a,'lowering')
     } else {
