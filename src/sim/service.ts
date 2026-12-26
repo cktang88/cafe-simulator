@@ -202,6 +202,7 @@ export function serveOrder(g: Game, id: string): Result {
   }
   if (employee) {
     employee.served++
+    if(daily.byEmployee)daily.byEmployee[employee.id]=(daily.byEmployee[employee.id]??0)+1
     // Practice teaches routine service gradually. Training can exceed the
     // experience ceiling and is much faster than relying on shift time.
     if(employee.served%90===0 && employee.speed<88){

@@ -1,8 +1,40 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
-import {createGame,dismissOrder,hire,openDay,schedule,tick,validateGame} from './index'
+import {closeDay,createGame,dismissOrder,finishOrder,hire,nextDay,openDay,schedule,serveOrder,startOrder,tick,validateGame} from './index'
 import {bookPickup} from './customers'
 import {planStaff,processOrders} from './service'
+
+test('daily staff counts record only completed staff handoffs, and old saves retain career counts',()=>{
+  const g=createGame(24)
+  hire(g,'jo')
+  openDay(g)
+  const first=g.orders[0]
+  assert.equal(startOrder(g,first.id),null)
+  assert.equal(finishOrder(g,first.id,.92),null)
+  assert.equal(serveOrder(g,first.id),null)
+  assert.deepEqual(g.today.byEmployee,{})
+  assert(bookPickup(g,'matcha'))
+  assert.equal(closeDay(g),null)
+  tick(g,1.6)
+  assert.deepEqual(g.today.byEmployee,{})
+  const old=structuredClone(g)
+  delete old.today.byEmployee
+  for(const shop of [g,old]){
+    tick(shop,120)
+    assert.equal(shop.today.served,2)
+    assert.equal(shop.staff[0].served,1)
+    assert.ok(validateGame(shop))
+  }
+  assert.deepEqual(g.today.byEmployee,{jo:1})
+  assert.equal(old.today.byEmployee,undefined)
+  for(const bad of [{jo:-1},{jo:2,mei:1},{jo:1.2},{unknown:1},null]){
+    assert.equal(validateGame({...g,today:{...g.today,byEmployee:bad}}),false)
+  }
+  assert.equal(nextDay(g),null)
+  assert.deepEqual(g.today.byEmployee,{})
+  assert.deepEqual(g.history[0].byEmployee,{jo:1})
+  assert.ok(validateGame(g))
+})
 
 test('staff preview lets the team move ahead of a ticket without taking it from the player',()=>{
   const g=createGame(24)

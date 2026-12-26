@@ -199,6 +199,7 @@ export interface Incident {
   options: {label: string; detail: string; cost: number}[]
 }
 export interface Ledger {
+  byEmployee?: Record<string,number> // completed handoffs by staff, absent on older shifts
   dining?: {here:number;away:number;cups:number;ceramics:number}
   day: number
   sales: number

@@ -94,6 +94,9 @@ function validPantry(g: Game): boolean {
 
 function validLedger(g: Game, l: Ledger, day: number): boolean {
   return plain(l) && l.day === day && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+    (l.byEmployee===undefined||plain(l.byEmployee)&&
+      Object.entries(l.byEmployee).every(([id,n])=>employees.some(e=>e.id===id)&&integer(n,1,l.served))&&
+      Object.values(l.byEmployee).reduce((a,b)=>a+b,0)<=l.served)&&
     (l.dining===undefined || plain(l.dining) && integer(l.dining.here,0,l.served) &&
       integer(l.dining.away,0,l.served-l.dining.here) && integer(l.dining.cups,0,l.dining.away*3) &&
       integer(l.dining.ceramics,0,l.dining.here*3)) &&

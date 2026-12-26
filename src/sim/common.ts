@@ -56,7 +56,7 @@ export function planningOnly(g: Game): Result {
 }
 
 export function ledger(day: number): Ledger {
-  return {day, sales:0, tips:0, wages:0, rent:0, supplies:0, advertising:0,
+  return {day, byEmployee:{}, sales:0, tips:0, wages:0, rent:0, supplies:0, advertising:0,
     improvements:0, other:0, served:0, lost:0, waste:0, costOfGoods:0, ratings:[], byProduct:{}, productNames:{}, lostByReason:{}}
 }
 
