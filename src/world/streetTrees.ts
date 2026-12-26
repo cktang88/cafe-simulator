@@ -7,7 +7,7 @@ const {sin,cos} = Math
 
 // Tree wells line the two curbs. Keep the door axis and customer walk clear.
 export const curbTrees:Point[] = [
-  [-3.91,4.92,-10.55],[3.12,5.36,-10.61],
+  [-4.03,4.92,-10.55],[3.34,5.36,-10.61],
   [7.42,5.08,-8.24],[7.38,5.57,-3.22],[7.42,5.06,2.31],
 ]
 export const distant:Point[] = [
@@ -42,6 +42,20 @@ export function spray(leaves:StreetMesh, rng:()=>number, tip:Point, reach:number
   }
 }
 
+// Curved joints matter on the five trees seen at arm's length. Split
+// each sharp bend in two while keeping end rings aligned with the forks.
+function rounded(points:Point[]):Point[] {
+  const out:Point[]=[points[0]]
+  for(let j=1;j<points.length-1;j++){
+    const [x,y,z]=points[j]
+    for(const [a,b,c] of [points[j-1],points[j+1]]){
+      out.push([x*.74+a*.26,y*.74+b*.26,z*.74+c*.26])
+    }
+  }
+  out.push(points[points.length-1])
+  return out
+}
+
 function tree(bark:StreetMesh,leaves:StreetMesh,point:Point,seed:number,near:boolean) {
   const [x,h,z] = point
   bark.frame(x,z)
@@ -68,7 +82,10 @@ function tree(bark:StreetMesh,leaves:StreetMesh,point:Point,seed:number,near:boo
     const joint:Point = [.71*d*sin(theta-.1),high-.45-.21*rng(),.71*d*cos(theta-.1)]
     const elbow:Point = [shoulder[0]*.39+joint[0]*.61+.069*sin(theta*2),
       shoulder[1]*.54+joint[1]*.46-.081,shoulder[2]*.39+joint[2]*.61+.083*cos(theta*3)]
-    bark.tube(trunk,[anchor,shoulder,elbow,joint],[.064-.021*i/arms,.046,.037,.029],near ? 6 : 4)
+    const limb=[anchor,shoulder,elbow,joint]
+    const start=.064-.021*i/arms
+    if(near)bark.tube(trunk,rounded(limb),[start,.051,.044,.038,.035,.029],6)
+    else bark.tube(trunk,limb,[start,.046,.037,.029],4)
     const forks = near ? 3 : 2
     for (let k=0;k<forks;k++) {
       const a = theta+(k/(forks-1)-.5)*.91 + .17*(rng()-.5)
@@ -76,7 +93,8 @@ function tree(bark:StreetMesh,leaves:StreetMesh,point:Point,seed:number,near:boo
       const end:Point = [r*sin(a),high+(rng()-.5)*.68,r*cos(a)]
       const step:Point = [(end[0]+joint[0])*.5+.18*rng()-.09,(end[1]+joint[1])*.5-.075,
         (end[2]+joint[2])*.5+.23*rng()-.115]
-      bark.tube(twig,[joint,step,end],[.026,.016,.006],near ? 5 : 4)
+      if(near)bark.tube(twig,rounded([joint,step,end]),[.026,.019,.014,.006],5)
+      else bark.tube(twig,[joint,step,end],[.026,.016,.006],4)
       const shadow = .81+.56*i/arms+.15*rng()
       for (const sign of [-1,1]) {
         const dir = a+sign*(.78+rng()*.63)
@@ -92,19 +110,29 @@ function tree(bark:StreetMesh,leaves:StreetMesh,point:Point,seed:number,near:boo
 // The folded mesh runs along the diagonal of this tiny shared cutout.
 // A restrained lobed margin and veins keep the silhouette soft up close.
 function leafMap() {
-  const n=96, pixels=new Uint8Array(n*n*4)
+  const margin=[
+    [-1,0],[-1,.016],[-.62,.025],[-.71,.172],[-.58,.16],[-.535,.397],
+    [-.404,.309],[-.41,.457],[-.315,.37],[-.273,.617],[-.176,.583],[-.128,.817],
+    [.009,.624],[.096,.689],[.11,.491],[.193,.403],[.255,.596],[.314,.52],
+    [.405,.531],[.47,.402],[.644,.319],[.505,.299],[.475,.209],[.413,.169],
+    [.628,.182],[.596,.122],[.788,.086],[.756,.057],[.973,.013],[1,0],
+  ]
+  const n=128,pixels=new Uint8Array(n*n*4)
   const rng=random(110)
-  for (let y=0;y<n;y++) for (let x=0;x<n;x++) {
-    const along=(x+y+1)/n-1, across=(x-y)/n
-    const angle=Math.atan2(across,along)
-    const width=.79+.115*cos(5*angle)+.042*cos(9*angle)+.033*sin(29*angle)
-    const vein=Math.min(Math.abs(across),Math.abs((along-.67*Math.abs(across)+.83)%.27))
-    const light=.79+.12*rng()+.066*sin(13*along)+.18*Math.exp(-87*vein)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const along=(x+y+1)/n-1,across=Math.abs(x-y)/n
+    let inside=false
+    for(let j=1;j<margin.length;j++){
+      const [u,v]=margin[j-1], [w,h]=margin[j]
+      if((across>=v)!==(across>=h) && along<u+(w-u)*(across-v)/(h-v))inside=!inside
+    }
+    const vein=Math.min(across,Math.abs(along+.53-.51*across),Math.abs(along+.31-1.8*across))
+    const light=.68+.115*rng()+.112*along+.103*sin(14*(along-across))+.31*Math.exp(-81*vein)
     const i=(y*n+x)*4
     pixels[i]=Math.min(255,light*255)
     pixels[i+1]=Math.min(255,light*249)
     pixels[i+2]=Math.min(255,light*231)
-    pixels[i+3]=Math.hypot(along,across)<width || Math.abs(across)<.024 ? 255 : 0
+    pixels[i+3]=inside ? 255 : 0
   }
   const t=new T.DataTexture(pixels,n,n)
   t.generateMipmaps=true
@@ -115,7 +143,7 @@ function leafMap() {
 }
 
 function foliage() {
-  const m = new T.MeshLambertMaterial({side:T.DoubleSide,map:leafMap(),alphaTest:.47})
+  const m = new T.MeshLambertMaterial({side:T.DoubleSide,map:leafMap(),alphaTest:.39})
   m.shadowSide = T.DoubleSide
   // Thin leaves transmit the warm sunlight that strikes their reverse side.
   m.onBeforeCompile = shader => {
