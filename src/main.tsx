@@ -23,7 +23,6 @@ import {clearSketch} from './identity/sketch'
 import {clearRecipe,recoverRecipe} from './management/recipeDraft'
 import {Desk,Journal,Report,Settings,Situation,tabs} from './menus'
 import {Guide} from './FirstShift'
-import {art} from './Art'
 import {Floor} from './Floor'
 import {Conversation} from './Conversation'
 import {stockFocus,type BackFocus} from './world/backView'
@@ -332,9 +331,8 @@ function App(){
  {edit&&<button className="glass cancel-brand" onClick={cancelBrand}>Cancel</button>}
  <BrandEditor initial={g.brand} seed={g.seed} edit={edit} save={b=>{g.brand=b;if(!edit){save.stage='menu';setTab('menu')}setEdit(false);persist();draw()}}/>
  </>}
- {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
- {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
- <Floor game={g} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} quick={quick} manual={()=>{
+ {(playing||setup)&&<div className={"world"+(prep?" making-by-hand":"")} inert={setup||!!tab||!!prep}>
+ <Floor game={g} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{

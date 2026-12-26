@@ -270,8 +270,12 @@ export function Floor(props:Props){
    window.addEventListener('keydown',key,true)
    return ()=>window.removeEventListener('keydown',key,true)
  },[explore,planning,props.tab,go,back,unavailable,floor,o,position,g.orders.length])
+ // Mount the shop as soon as the owner signs the lease. The setup
+ // book obscures controls and the simulation stays in planning.
+ const world=<World speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ if(props.setup)return <div className="floor setup-view">{world}</div>
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
- <World speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ {world}
  <div className="vignette"/>
  {explore&&props.notice&&<Feedback notice={props.notice} walking/>}
  {explore?<WalkPad {...props} g={g} spot={spot} checkIn={name=>show('table:'+name)} close={()=>walk(false)}/>:<>
