@@ -357,10 +357,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       reached(a)
       return
     }
-    if(a.stage==='outside' && a.z< -9.81 && a.route.length>1){
-      // Once on the pavement, continue down the street. Backtracking to
-      // a corner missed by a sidestep can strand the next guest in the door.
-      a.route.splice(0,a.route.length-1)
+    if(a.stage==='outside' && a.z<next.z && a.route.length>1){
+      // Once past a waypoint in the exit lane, keep moving forward even
+      // if a sidestep missed the turn. Backtracking jams the doorway.
+      a.route.shift()
       return
     }
     if((a.stage==='entering' || a.stage==='outside') && a.route.length>1 && d<.24) {

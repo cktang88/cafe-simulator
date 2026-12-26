@@ -7,7 +7,7 @@ import {distance,lane} from './castPath'
 import type {Role} from './people'
 import {seating} from './seating'
 
-function fixture(g:Game=createGame(),quality=true) {
+function fixture(g:Game=createGame(),quality=true,rigs='fmfmfmfmfmfmfmfm') {
   const camera=new T.PerspectiveCamera()
   camera.position.set(0,1.5,.89)
   camera.lookAt(0,1.3,-5)
@@ -20,7 +20,7 @@ function fixture(g:Game=createGame(),quality=true) {
   const seats=seating(g.decor.layout).flatMap(f=>f.seats)
   const load=async(id:number,role:Role)=>{
     const root=new T.Group()
-    root.userData.rig=id%2?'m':'f'
+    root.userData.rig=rigs[id]
     root.userData.family=role
     return {
       root,
@@ -372,4 +372,26 @@ test('a friend arrives with the ticket and keeps the same face after a sale and 
   }
   live.cast.dispose()
   restored.cast.dispose()
+})
+
+test('a full room can clear the door after everyone stands at closing',async()=>{
+  // A visitor who sidestepped past the first pavement turn used to turn
+  // back across the flow, trapping everyone still in the exit lane.
+  const {cast,g,seats,seen}=fixture(createGame(7),true,'ffffmmmmffmmfmfm')
+  openDay(g)
+  g.orders=[]
+  g.guests=seats.slice(0,14).map((s,i)=>({
+    customer:'A'+i,chairs:[s.id],portrait:(5+i*5)%16,party:1,until:500,
+  }))
+  async function step(){
+    cast.sync()
+    await Promise.resolve()
+    cast.animate(.2,true,1)
+  }
+  await step()
+  assert.equal(seen().length,14)
+  g.guests=[]
+  for(let i=0;i<100;i++)await step()
+  assert.equal(seen().length,0)
+  cast.dispose()
 })
