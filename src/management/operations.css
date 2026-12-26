@@ -215,3 +215,78 @@
  .crew.staffed .crew-slip{grid-column:1;grid-row:1/3}
  .crew.staffed .owner-plan{grid-column:2;grid-row:1}
 }
+
+/* The current shift reads like a pass-down note next to the footfall sketch. */
+.mg .live-hours{display:grid;align-items:start;gap:18px 28px}
+.mg .hours-now{color:var(--book);min-width:0}
+.hours-now .live-counter{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ border-bottom:1px solid var(--rule);padding-bottom:12px
+}
+.hours-now .live-counter>div{display:block}
+.mg .hours-staff{
+ display:flex;align-items:center;gap:10px;text-align:left;width:100%;justify-content:flex-start;
+ padding:15px 0;font:520 14px/1.4 var(--sans)
+}
+.mg .hours-staff strong{display:block;font:650 23px/1.08 var(--display);margin-bottom:4px}
+.mg .hours-staff svg{margin-left:auto}
+.mg .hours-staff img{
+ width:45px;height:53px;object-fit:cover;object-position:50% 20%;border:3px solid var(--leaf);
+ box-shadow:0 1px 3px #4c361445;transform:rotate(-2deg)
+}
+.mg button.hours-staff:hover strong{text-decoration:underline;text-underline-offset:3px}
+.mg .hours-now .extra-terms{margin-top:0}
+.mg .hours-now .extra-hour{
+ display:flex;width:100%;justify-content:flex-start;color:var(--mg-clay);
+ border-block:1px dashed var(--rule)
+}
+.mg .hours-now .extra-hour:hover{text-decoration:underline;text-underline-offset:4px}
+.mg .live-hours .mg-chart span{max-width:50px}
+.mg .live-hours .mg-chart small{font-size:12px}
+.mg .live-hours .last-call{
+ padding:20px;background:linear-gradient(150deg,#fffaf09c,#e8ca9438);border:1px solid var(--rule)
+}
+.mg .last-call p{margin-top:7px}
+.mg .hours-summary{grid-column:1/-1;border-top:1px solid var(--rule);color:var(--book);padding:6px 0}
+.hours-summary .mg-between{font-weight:600}
+@container desk (min-width:650px){
+ .mg .live-hours{grid-template-columns:minmax(283px,0.8fr) minmax(0,1.2fr);padding-top:9px}
+ .mg .live-hours .traffic{padding:20px}
+ .mg .hours-now .live-counter h3{font-size:30px}
+}
+@container desk (max-width:649px){
+ .mg .live-hours{gap:12px}
+ .hours-now .live-counter{padding-bottom:9px}
+ .mg .hours-staff{padding:10px 0;font-size:13px}
+ .mg .hours-staff strong{font-size:21px}
+ .mg .hours-staff img{width:38px;height:45px}
+ .mg .live-hours .mg-chart small{font-size:11px}
+ .hours-summary .mg-between{gap:0 8px;font-size:13px}
+}
+@media (max-height:620px) and (orientation:portrait){
+ .mg .live-hours{gap:9px}
+ .mg .live-hours .mg-chart{height:80px;margin:5px 0}
+ .mg .live-hours .traffic{padding-block:7px}
+ .mg .hours-staff{padding-block:7px}
+ .mg .hours-staff img{width:34px;height:40px}
+ .mg .hours-staff strong{font-size:19px;margin-bottom:2px}
+}
+@media (max-height:450px) and (orientation:landscape){
+ @container desk (min-width:490px){
+  .mg .live-hours{grid-template-columns:minmax(226px,.94fr) minmax(0,1.06fr);gap:6px 16px;padding-top:0}
+  .mg .live-hours .traffic{padding:6px 9px}
+  .mg .live-hours .mg-chart{height:clamp(67px,21dvh,98px);margin-block:4px}
+  .mg .live-hours .mg-chart span{max-height:calc(100% - 24px)}
+  .mg .live-hours .mg-chart small{font-size:10px}
+  .mg .live-hours .traffic-hour output{font-size:13px}
+  .mg .live-hours .traffic-hour b{font-size:14px}
+  .mg .live-hours .traffic-hour small{font-size:11px}
+  .mg .hours-staff{padding:8px 0;font-size:12px;gap:7px}
+  .mg .hours-staff img{width:32px;height:39px}
+  .mg .hours-staff strong{font-size:19px}
+  .mg .hours-now .live-counter{padding-bottom:6px}
+  .mg .hours-now .live-counter h3{font-size:22px}
+  .mg .hours-now .live-counter .mg-primary{padding:6px 8px}
+  .hours-now .live-counter>div span{font-size:12px}
+ }
+}

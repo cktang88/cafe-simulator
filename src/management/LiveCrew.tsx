@@ -1,5 +1,5 @@
 import {ArrowRight,Clock3} from 'lucide-react'
-import {useState,type ReactNode} from 'react'
+import {useRef,useState,type ReactNode} from 'react'
 import {extendShift,formatTime,projectedWages,type Game} from '../sim'
 import {cash,LinkButton,timeLabel,useQuote,type PanelProps} from './common'
 import {liveShift} from './liveShift'
@@ -9,7 +9,8 @@ import './liveCrew.css'
 type Assignment=ReturnType<typeof liveShift>['assignments'][number]
 const job={barista:'Barista',cashier:'Cashier','all-rounder':'All-rounder'}
 
-export function Relief({game,change,assignment}:{game:Game,change:PanelProps['change'],assignment:Assignment}){
+export function Relief({game,change,assignment,children}:{game:Game,change:PanelProps['change'],assignment:Assignment,children?:ReactNode}){
+  const button=useRef<HTMLButtonElement>(null)
   const [review,ask]=useState('')
   const {quote,person}=assignment
   const accept=useQuote(quote?.confirmation??'',()=>{
@@ -19,16 +20,20 @@ export function Relief({game,change,assignment}:{game:Game,change:PanelProps['ch
   const first=person.name.split(' ')[0]
   const when=timeLabel(quote.until)
   return review!==quote.confirmation?
-    <button className="extra-hour" onClick={()=>ask(quote.confirmation)}>
+    <button ref={button} className="extra-hour" onClick={()=>ask(quote.confirmation)}>
       <Clock3 size={16}/>Ask {first} to stay 1h · +{cash(quote.cost)}
     </button>:
     <div className="extra-terms" role="group" aria-label={'Extra hour for '+first}>
-      <strong>Until {when} today · +{cash(quote.cost)} at close</strong>
+      <strong>{first} until {when} · +{cash(quote.cost)} at close</strong>
+      {children}
       <p>Wages today {cash(quote.wages)}. Usual finish tomorrow.</p>
       {quote.overBudget>0&&<p className="mg-warn">{cash(quote.overBudget)} over budget.</p>}
       {quote.cashGap>0&&<p className="mg-warn">Need {cash(quote.cashGap)} in sales to cover bills.</p>}
       <div className="mg-row">
-        <button autoFocus className="mg-button" onClick={()=>ask('')}>Cancel</button>
+        <button autoFocus className="mg-button" onClick={()=>{
+          ask('')
+          requestAnimationFrame(()=>button.current?.focus())
+        }}>Cancel</button>
         <button className="mg-primary" data-purchase {...accept}>Add hour · {cash(quote.cost)}</button>
       </div>
     </div>

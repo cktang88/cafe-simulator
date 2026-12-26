@@ -3,14 +3,15 @@ import {
 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
-  campaigns, fire, hire, launchCampaign, MAX_HOUR, MAX_STAFF, MIN_HOUR, onDuty,
+  campaigns, fire, formatTime, hire, launchCampaign, MAX_HOUR, MAX_STAFF, MIN_HOUR, onDuty,
   projectedWages, schedule, setHours, setOwnerFocus, train, TRAIN_COST, weekday, type Employee, type Game, type OwnerFocus, type Role,
 } from '../sim'
 import { cash, LinkButton, Meter, Metric, percent, Picker, timeLabel, type PanelProps } from './common'
 import {tradingTarget} from '../sim/business'
 import {Logo} from '../Art'
-import {budgetLeft, campaignEstimate, extraItems, hoursForecast, rushShift} from './shiftPlan'
-import {LiveCrew} from './LiveCrew'
+import {budgetLeft, campaignEstimate, extraItems, hoursForecast, nextHandoff, rushShift} from './shiftPlan'
+import {CounterLink, LiveCrew, Relief} from './LiveCrew'
+import {liveShift} from './liveShift'
 import './operations.css'
 
 const roles: {id: Role; name: string; description: string}[] = [
@@ -123,26 +124,41 @@ function OwnerPlan({game:g,change,go}:Pick<PanelProps,'game'|'change'|'go'>){
   </section>
 }
 
-function Coverage({game}:{game:Game}){
-  const {values,busiest}=hoursForecast(game)
+type Forecast=ReturnType<typeof hoursForecast>
+const names=(staff:Employee[])=>staff.map(p=>p.name.split(' ')[0]).join(' & ')
+
+function handoffNote(plan:Forecast){
+  const next=nextHandoff(plan)
+  const current=plan.values[0].staff
+  if(!next)return current.length ? names(current)+' until close.' : 'Solo until close.'
+  const {leaving,joining,staff,hour}=next
+  const at=' at '+timeLabel(hour)+'.'
+  if(!staff.length)return 'You’ll be solo'+at
+  if(!joining.length)return names(leaving)+' off'+at+' Then it’s you and '+names(staff)+'.'
+  if(!leaving.length)return names(joining)+(joining.length>1?' join':' joins')+' you'+at
+  return names(joining)+(joining.length>1?' take':' takes')+' over for '+names(leaving)+at
+}
+
+function Coverage({game,go}:{game:Game,go?:PanelProps['go']}){
+  const now=game.phase==='open'
+  const plan=hoursForecast(game,now)
+  const {values,busiest}=plan
   const open=values.filter(v=>v.open)
-  const now=game.phase==='open'||game.phase==='closing'
-  const later=open.find(h=>h.hour>game.time/60&&!h.staff.length)
-  const soon=open.find(h=>h.hour>game.time/60&&h.staff.some(p=>p.startHour===h.hour))
   const solo=open.filter(v=>!v.staff.length).length
   const stretch=game.staff.filter(p=>p.hired&&p.endHour-p.startHour>5)
   return <div className="coverage">
     <div className="mg-between">
       <h3>Shift cover</h3>
-      <small>{now?later?'Solo at '+timeLabel(later.hour):'To '+timeLabel(game.closeHour):solo?solo+'h solo':'All hours covered'}</small>
+      {now&&go?<LinkButton onClick={()=>go('hours')}>Busy hours</LinkButton>:
+        <small>{solo?solo+'h solo':'All hours covered'}</small>}
     </div>
     <div className="cover-times" aria-hidden="true">
       {open.map(h=><span key={h.hour} data-peak={h.hour===(now?Math.floor(game.time/60):busiest.hour)||undefined}>
         {Array.from({length:MAX_STAFF},(_,i)=><i key={i} data-work={h.staff.length>=MAX_STAFF-i||undefined}/>)}
-        <small>{h.hour%12||12}</small>
+        <small>{now&&h===open[0]&&open.length<9?'Now':h.hour%12||12}</small>
       </span>)}
     </div>
-    {now?<p className="mg-copy">{soon?soon.staff.filter(p=>p.startHour===soon.hour).map(p=>p.name.split(' ')[0]).join(' & ')+' in at '+timeLabel(soon.hour)+'.':'No more shifts starting today.'}</p>:
+    {now?<p className="mg-copy">{handoffNote(plan)}</p>:
     <p className="mg-copy">Peak at {timeLabel(busiest.hour)} · {busiest.staff.length?
       busiest.staff.map(p=>p.name.split(' ')[0]).join(', '):'You solo'}</p>
     }
@@ -159,7 +175,7 @@ export function Staff({game, change, go}: PanelProps) {
   const candidates = useRef<HTMLDivElement>(null)
   const current = hired.find(p=>p.id===selected) ?? hired[0]
   const remaining = budgetLeft(game)
-  const cover = !current ? rushShift(game,'') : undefined
+  const cover = !current && game.phase==='planning' ? rushShift(game,'') : undefined
   const pending = useRef<string | null>(null)
   const recruit = (person: Employee) => {
     change(() => {
@@ -183,7 +199,7 @@ export function Staff({game, change, go}: PanelProps) {
   }, [hired.length])
   if(game.phase==='open'||game.phase==='closing')return <LiveCrew game={game} change={change} go={go}
     roles={game.phase==='open'&&<OwnerPlan game={game} change={change} go={go}/>}
-    coverage={game.phase==='open'&&<Coverage game={game}/>}/>
+    coverage={game.phase==='open'&&<Coverage game={game} go={go}/>}/>
   return <div className="team-book" ref={list}>
     <div className="staff-cost" role="status">
       <span>{hired.length} of {MAX_STAFF} hired</span>
@@ -230,25 +246,34 @@ const presets=[
   ['Breakfast',6,12],['Daytime',7,15],['Afternoon',11,19],['Late',14,22],
 ] as const
 
-function Traffic({game}: {game:Game}) {
-  const {values, peak, busiest, total} = hoursForecast(game)
+function partyCount(n:number) {
+  const count=Math.round(n)
+  return !n ? 'No parties' : count===0 ? '<1 party' : count===1 ? '~1 party' : '~'+count+' parties'
+}
+
+function Traffic({plan,live=false}: {plan:Forecast,live?:boolean}) {
+  const {values, peak, busiest, total} = plan
+  const first=values[0].hour
+  const last=values[values.length-1].hour
   const [hour, setHour] = useState<number | null>(null)
   const selected = values.find(v => v.hour === hour) ?? busiest
-  const staff = selected.staff.map(p=>p.name.split(' ')[0]).join(', ')
+  const staff = names(selected.staff)
   const crew = !selected.open ? 'Closed' : staff ? 'With '+staff : 'You solo'
-  const parties = selected.expected.toFixed(1)+' parties'
-  const move = (h:number) => setHour(Math.max(MIN_HOUR,Math.min(MAX_HOUR-1,h)))
+  const parties = live ? partyCount(selected.expected) : selected.expected.toFixed(1)+' parties'
+  const label = live&&selected.hour===first ? 'By '+timeLabel(first+1) : timeLabel(selected.hour)
+  const detail=live ? (selected===busiest?'Busiest · ':'')+crew : selected.open?'Open · '+crew:'If you opened · Currently closed'
+  const move = (h:number) => setHour(Math.max(first,Math.min(last,h)))
   const scrub = (e:React.PointerEvent<HTMLDivElement>) => {
     const r=e.currentTarget.getBoundingClientRect()
-    move(MIN_HOUR+Math.floor(values.length*(e.clientX-r.x)/r.width))
+    move(first+Math.floor(values.length*(e.clientX-r.x)/r.width))
   }
   return <section className="traffic">
     <div className="mg-between">
-      <h3>Foot traffic</h3><span>~{Math.round(total)} parties this shift</span>
+      <h3>{live?'Still to come':'Foot traffic'}</h3><span>{partyCount(total)}{live?'':' this shift'}</span>
     </div>
     <div className="mg-chart" role="slider" aria-label="Expected parties by hour" tabIndex={0}
-      aria-valuemin={MIN_HOUR} aria-valuemax={MAX_HOUR-1} aria-valuenow={selected.hour}
-      aria-valuetext={timeLabel(selected.hour)+', '+parties+', '+crew}
+      aria-valuemin={first} aria-valuemax={last} aria-valuenow={selected.hour}
+      aria-valuetext={label+', '+parties+', '+detail}
       onPointerDown={e=>{
         if(!e.isPrimary||e.button!==0)return
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -257,8 +282,8 @@ function Traffic({game}: {game:Game}) {
       onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))scrub(e)}}
       onKeyDown={e=>{
         const keys:Record<string,number>={
-          ArrowLeft:selected.hour-1, ArrowDown:selected.hour-1, Home:MIN_HOUR,
-          ArrowRight:selected.hour+1, ArrowUp:selected.hour+1, End:MAX_HOUR-1,
+          ArrowLeft:selected.hour-1, ArrowDown:selected.hour-1, Home:first,
+          ArrowRight:selected.hour+1, ArrowUp:selected.hour+1, End:last,
         }
         if(!Object.hasOwn(keys,e.key))return
         e.preventDefault()
@@ -267,23 +292,85 @@ function Traffic({game}: {game:Game}) {
       {values.map(v => <div key={v.hour} className={v.open?'mg-open-hour':''}
         data-active={v.hour===selected.hour || undefined} aria-hidden="true">
         <span style={{height:percent(.79 * v.expected / (peak.expected || 1))}}></span>
-        <small>{v.hour % 12 || 12}</small>
+        <small>{live&&v.hour===first&&values.length<9?'Now':v.hour % 12 || 12}</small>
       </div>)}
     </div>
     <div className="traffic-hour">
       <button type="button" className="mg-button" aria-label="Previous hour"
-        disabled={selected.hour===MIN_HOUR} onClick={()=>move(selected.hour-1)}><ChevronLeft size={18}/></button>
+        disabled={selected.hour===first} onClick={()=>move(selected.hour-1)}><ChevronLeft size={18}/></button>
       <output aria-live="polite">
-        <b>{timeLabel(selected.hour)}</b> · {parties}
-        <small>{selected.open?'Open · '+crew:'If you opened · Currently closed'}</small>
+        <b>{label}</b> · {parties}
+        <small>{detail}</small>
       </output>
       <button type="button" className="mg-button" aria-label="Next hour"
-        disabled={selected.hour===MAX_HOUR-1} onClick={()=>move(selected.hour+1)}><ChevronRight size={18}/></button>
+        disabled={selected.hour===last} onClick={()=>move(selected.hour+1)}><ChevronRight size={18}/></button>
     </div>
   </section>
 }
 
-export function Hours({game, change, go}: PanelProps) {
+function LiveHours({game,change,go}:PanelProps){
+  const shift=liveShift(game)
+  const {working,waiting,assignments}=shift
+  const closing=game.phase==='closing'
+  const plan=closing?null:hoursForecast(game,true)
+  const next=plan&&nextHandoff(plan)
+  const offer=working.find(a=>a.quote)
+  const overlap=offer&&plan?.values.find(row=>row.hour===offer.person.endHour)
+  const count=tradingTarget(game).remaining
+  const close=timeLabel(game.closeHour)
+  const hasCrew=!!assignments.length
+  const today=working.map(a=>a.person)
+  const focus=useRef<HTMLButtonElement>(null)
+  const note=closing?'Doors closed. Finish the last '+(game.orders.length===1?'ticket':'tickets')+' to settle up.':
+    plan&&next?handoffNote(plan):hasCrew?'No more shift changes today.':'Hire before opening tomorrow.'
+  const headline=closing?'Last orders':!today.length?next?'Working solo':'Solo until close':
+    today.length===1 ? names(today)+' until '+timeLabel(today[0].endHour) : 'With '+names(today)
+  const person=today.length===1?today[0]:null
+  const tickets=game.orders.length
+  return <div className="hour-book live-hours">
+    <section className="hours-now">
+      <div className="live-counter">
+        <div>
+          <h3>{closing?'Closing up':'Close at '+close}</h3>
+          <span>{formatTime(game.time)} · {closing?tickets+(tickets===1?' ticket':' tickets'):waiting.length+' waiting'}</span>
+        </div>
+        <CounterLink shift={shift} go={go}/>
+      </div>
+      {hasCrew?<button type="button" className="hours-staff" ref={focus} onClick={()=>go('staff')} aria-label="Review shifts">
+        {person&&<img alt="" src={import.meta.env.BASE_URL+'people/staff-portrait'+game.staff.indexOf(person)+'.webp'}/>}
+        <span role="status"><strong>{headline}</strong>{note}</span><ChevronRight size={17}/>
+      </button>:<div className="hours-staff"><span><strong>{headline}</strong>{note}</span></div>}
+      {offer&&overlap&&<Relief key={offer.person.id} assignment={offer} game={game}
+        change={fn=>change(()=>{
+          const error=fn()
+          if(!error)requestAnimationFrame(()=>focus.current?.focus())
+          return error
+        })}>
+        <p>{timeLabel(overlap.hour)} · {partyCount(overlap.expected)}{overlap.staff.length?
+          ' with '+names(overlap.staff)+' already on shift.':'. You’d be solo.'}</p>
+      </Relief>}
+    </section>
+    {plan&&plan.total>0?plan.values.length>1?<Traffic plan={plan} live/>:
+      <section className="last-call"><h3>Last hour</h3><p>{partyCount(plan.total)} by {close}.</p></section>:
+      <section className="last-call"><h3>No more walk-ins</h3>
+        <p>{closing?hasCrew?'Staff earn overtime for tickets past their shift.':'Head back to the counter for the last handoff.':hasCrew?'You can wrap up early. Scheduled wages are still due.':'You can wrap up early.'}</p>
+      </section>}
+    <div className="hours-summary">
+      <div className="mg-between">
+        <span>{hasCrew&&cash(projectedWages(game)+game.today.wages)+' wages · '}
+          {Number.isFinite(count)?count===0?'Break-even met':'~'+count+(count===1?' item':' items')+' to break even':'No margin'}</span>
+        <LinkButton onClick={()=>go('finance')}>Review bills</LinkButton>
+      </div>
+      <p className="mg-copy">{timeLabel(game.openHour)} – {close} · {game.weather}. Change hours before opening tomorrow.</p>
+    </div>
+  </div>
+}
+
+export function Hours(props:PanelProps){
+  return props.game.phase==='open'||props.game.phase==='closing'?<LiveHours {...props}/>:<PlanHours {...props}/>
+}
+
+function PlanHours({game, change, go}: PanelProps) {
   const {openHour, closeHour} = game
   const locked = game.phase !== 'planning'
   const [prior, remember] = useState<{open:number;close:number;staff:Employee[]}|null>(null)
@@ -338,7 +425,7 @@ export function Hours({game, change, go}: PanelProps) {
       <span>Shift changed for {changed.map(p=>p.name.split(' ')[0]).join(', ')}.</span>
       <button type="button" className="mg-link" onClick={restore}><Undo2 size={15}/>Undo hours</button>
     </div>}
-    <Traffic key={openHour+'-'+closeHour} game={game}/>
+    <Traffic key={openHour+'-'+closeHour} plan={hoursForecast(game)}/>
     <div className="hours-bill">
       <Metric name="Open">{closeHour - openHour}h</Metric>
       <Metric name="Wages">{cash(projectedWages(game))}</Metric>
