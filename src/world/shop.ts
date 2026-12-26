@@ -1,3 +1,4 @@
+import type {OnPrint} from './liveSigns'
 import {readable} from '../design/contrast'
 import {washup} from './washup'
 import {casework,menuTexture} from './casework'
@@ -49,7 +50,7 @@ function brassCase(g:T.Group,m:Palette){
  }
 }
 
-function rearCounter(g:T.Group,m:Palette,state:Game){
+function rearCounter(g:T.Group,m:Palette,state:Game,watch?:OnPrint){
  const rear=group(g,0,0,4.32,Math.PI)
  box(rear,m.panels,0,.364,.388,9.88,.728,.788)
  washup(rear,m)
@@ -59,14 +60,14 @@ function rearCounter(g:T.Group,m:Palette,state:Game){
   box(rear,m.wood,x,.451,.81,.569,.723,.021,.009)
   box(rear,m.brass,x,.763,.838,.22,.017,.036,.006)
  }
- const board=menuTexture(m,state)
+ const board=menuTexture(m,state,watch)
  box(rear,m.trim,0,2.22,.096,2.65,1.53,.116)
  plane(rear,new T.MeshStandardMaterial({map:board}),0,2.22,.16,2.55,1.428)
 }
 
-export function fixtures(m:Palette,state:Game){
+export function fixtures(m:Palette,state:Game,watch?:OnPrint){
  const g=new T.Group()
- rearCounter(g,m,state)
+ rearCounter(g,m,state,watch)
  // Service well. Cabinet face is recessed behind the bullnose.
  box(g,m.panels,-1.26,.475,0,7.2,.95,.809)
  for(let j=0;j<10;j++){

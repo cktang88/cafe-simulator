@@ -1,3 +1,4 @@
+import {sign,type OnPrint} from './liveSigns'
 import {readable,printColors} from '../design/contrast'
 import * as T from 'three'
 import {formatTime,money,type Game} from '../sim'
@@ -74,9 +75,9 @@ function sketch(c:Context,game:Game,ink:string) {
   c.restore()
 }
 
-function board(game:Game,d:Design) {
-  const copy=boardCopy(game)
-  return canvasTex(512,768,c=>{
+function board(game:Game,d:Design,watch?:OnPrint) {
+  return sign(512,768,c=>{
+    const copy=boardCopy(game)
     const chalk=d.board==='chalk'
     const {ground:bg,ink,accent}=printColors(d)
     c.fillStyle=bg;c.fillRect(0,0,512,768)
@@ -108,14 +109,14 @@ function board(game:Game,d:Design) {
     })
     ornament(c,d,256,634,accent,.69)
     c.font='bold 30px '+sans;c.fillStyle=ink;c.fillText(copy.hours,256,707,403)
-  })
+  },watch)
 }
 
 function foil(map:T.Texture,color:string) {
   return new T.MeshStandardMaterial({map,color,alphaTest:.39,roughness:.39,metalness:.19})
 }
 
-export function printSigns(game:Game,d:Design) {
+export function printSigns(game:Game,d:Design,watch?:OnPrint) {
   const logo=canvasTex(512,512,c=>stamp(c,{...game.brand,color:'#ffffff'},256,256,252))
   const brand=game.brand.color
   const gold=readable(d.panels,d.paper)
@@ -124,6 +125,6 @@ export function printSigns(game:Game,d:Design) {
     blade:foil(logo,brand),
     ground:readable(brand,d.paper),
     decal:foil(logo,'#edc780'),
-    board:new T.MeshStandardMaterial({map:board(game,d),roughness:.87}),
+    board:new T.MeshStandardMaterial({map:board(game,d,watch),roughness:.87}),
   }
 }

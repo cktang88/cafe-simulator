@@ -1,3 +1,4 @@
+import {liveSigns} from './liveSigns'
 import {dressedShelves} from './larder'
 import {stationLOD} from './stationLOD'
 import {storefront} from './storefront'
@@ -60,15 +61,18 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    const m=surfaces(g.decor.theme,g.decor.design)
    lighting.bounce.color.copy(lampColor(m.design.bulb))
    lighting.bounce.intensity=.0069*m.design.brightness
-   const building=group(root)
-   building.add(architecture(m,l.actors,g.brand),fixtures(m,g))
+   const building=group(root),signs=liveSigns(g)
+   building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
-   root.add(street(),storefront(m,g),dressedShelves(m,g.brand))
+   root.add(street(),storefront(m,g,signs.watch),dressedShelves(m,g.brand))
    place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
    place(root,stationLOD(l,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
    const [decor,small,display]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces),props(m),retail(m,g),baking])
    root.add(decor.root,small,display.root)
-   syncDisplays=display.sync
+   syncDisplays=()=>{
+     const reprinted=signs.sync()
+     return display.sync()||reprinted
+   }
    seats=decor.seats
    colliders=[...decor.boxes,
      new T.Box3(vec(-5,0,-.53),vec(2.46,1.47,.54)),

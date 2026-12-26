@@ -1,3 +1,4 @@
+import type {OnPrint} from './liveSigns'
 import * as T from 'three'
 import type {Game} from '../sim'
 import {ball,batch,box,cyl,group,mat,pbr,plane,rod,shade,type Point} from './build'
@@ -248,9 +249,9 @@ function sconce(parent:T.Group,m:Palette,x:number) {
   cyl(a,m.brass,0,-.23,.244,.027,.043,.052,12)
 }
 
-export function storefront(m:Palette,game:Game):T.Group {
+export function storefront(m:Palette,game:Game,watch?:OnPrint):T.Group {
   const g=new T.Group(),joinery=new Joinery(m)
-  const signage=new T.Group(),signs=printSigns(game,m.design)
+  const signage=new T.Group(),signs=printSigns(game,m.design,watch)
   const front=group(signage,0,0,frontZ,pi)
   joinery.frame(0,frontZ,pi)
   joinery.cornice(10.54)

@@ -43,7 +43,7 @@ export function World(props:WorldProps){
  const current=useRef(props);current.current=props
  const owner=useRef<Promise<Venue|null>|null>(null)
  const zone=view==='stock'||view==='kitchen'?view:'shop'
- const stamp=zone==='shop'?[JSON.stringify(g.decor),g.openHour,g.closeHour,JSON.stringify(g.brand),JSON.stringify(g.products.filter(p=>p.enabled).map(p=>[p.id,p.base,p.name,p.price,p.special,p.color,p.topping,p.flavor,p.temp,p.milk,p.decaf]))].join('|'):''
+ const stamp=zone==='shop'?JSON.stringify([g.decor,g.brand]):''
  useEffect(()=>{
    const el=canvas.current!
    let closed=false
@@ -89,7 +89,7 @@ export function World(props:WorldProps){
     const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!current.current.paused)
     let resized=true
     const observer=new ResizeObserver(()=>{if(el.clientWidth!==w||el.clientHeight!==h)resized=true})
-    let last=0,refresh=true,lastView='',lit=-1,w=0,h=0
+    let last=0,refresh=true,lastView='',lit='',w=0,h=0
     let shadows=true,walking=false,settle=0
     let offer:ReturnType<typeof offerRenderer>|undefined
     const resume=()=>{
@@ -123,7 +123,7 @@ export function World(props:WorldProps){
         focusBack(l,v,current.current.backFocus)
         lastView=newView;refresh=true
       }
-      const bucket=Math.floor(g.time/30)
+      const bucket=g.weather+Math.floor(g.time/30)
       if(bucket!==lit){
         r.setSun()
         simpler?.update()

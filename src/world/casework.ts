@@ -1,3 +1,4 @@
+import {sign,type OnPrint} from './liveSigns'
 import {readable,printColors} from '../design/contrast'
 import * as T from 'three'
 import type {Game} from '../sim'
@@ -7,9 +8,9 @@ import {stamp} from './brand'
 import {lettering} from './retailCards'
 import type {Palette} from './interior'
 
-export function menuTexture(m:Palette,g:Game){
+export function menuTexture(m:Palette,g:Game,watch?:OnPrint){
   const d=m.design
-  return canvasTex(1536,864,c=>{
+  return sign(1536,864,c=>{
     const slats=d.board==='slats'
     const {ground,ink:color,accent}=printColors(d)
     c.fillStyle=ground;c.fillRect(0,0,1536,864)
@@ -43,7 +44,7 @@ export function menuTexture(m:Palette,g:Game){
         c.lineWidth=2;c.strokeRect(x-15,y-42,634,55)
       }
     })
-  })
+  },watch)
 }
 function runner(g:T.Group,m:Palette,state:Game){
   const d=m.design
