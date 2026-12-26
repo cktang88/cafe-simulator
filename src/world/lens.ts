@@ -58,7 +58,7 @@ void main(){
      vec2 q=uv+dir*pixel*sqrt(s)*max(.6,coc);
      float ds=dist(q);
      float k=1.-smoothstep(.33,.97,(z-ds)/max(.001,z));
-     vec3 sampleColor=textureLod(src,q,max(0.,log2(max(.5,coc)*.41))).rgb;
+     vec3 sampleColor=textureLod(src,q,lod).rgb;
      k*=1.+min(2.6,max(sampleColor.r-1.,0.));
      sum+=sampleColor*k;weight+=k;
      vec2 p=uv+dir*pixel*(1.+s*s*min(24.,34./z));
@@ -140,8 +140,8 @@ export class Lens {
   this.quality=quality
   const type=gl.getExtension('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
   this.raw=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),samples:this.software||!quality?0:2})
-  this.raw.texture.generateMipmaps=!this.software
-  this.raw.texture.minFilter=this.software?T.LinearFilter:T.LinearMipMapLinearFilter
+  this.raw.texture.generateMipmaps=false
+  this.raw.texture.minFilter=T.LinearFilter
   this.cached=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
   this.composed=new T.WebGLRenderTarget(1,1,{type,samples:this.software||!quality?0:2})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -156,6 +156,7 @@ export class Lens {
   if(!existing)this.resize()
  }
  resize(w=innerWidth,h=innerHeight,density=1,pixelBudget=this.software?900000:this.quality?2800000:1200000){
+  w=Math.max(1,w);h=Math.max(1,h)
   const scale=Math.min(devicePixelRatio,this.quality?1.55:1,Math.sqrt(pixelBudget/(w*h)))*density
   const x=Math.max(1,Math.round(w*scale)),y=Math.max(1,Math.round(h*scale))
   this.camera.aspect=w/h;this.camera.updateProjectionMatrix()
@@ -178,14 +179,14 @@ export class Lens {
    if(refresh){
     // The blur kernel never requests mip levels for normal room views.
     // Keep the pyramid on wide-aperture close-ups of drinks and tools.
-    if(this.software){
-      const mips=this.config.quality.value>.1&&this.config.aperture.value*.41>1
-      if(this.raw.texture.generateMipmaps!==mips){
-        this.raw.dispose()
-        this.raw.texture.generateMipmaps=mips
-        this.raw.texture.minFilter=mips?T.LinearMipMapLinearFilter:T.LinearFilter
-        // Keep the full disk on close-ups where broad highlights reveal
-        // the sampling pattern. Ordinary rooms can use the shorter kernel.
+    const mips=this.config.quality.value>.1&&this.config.aperture.value*.41>1
+    if(this.raw.texture.generateMipmaps!==mips){
+      this.raw.dispose()
+      this.raw.texture.generateMipmaps=mips
+      this.raw.texture.minFilter=mips?T.LinearMipMapLinearFilter:T.LinearFilter
+      // Keep the full disk on close-ups where broad highlights reveal
+      // the sampling pattern. Ordinary CPU views can use a shorter kernel.
+      if(this.software){
         this.post.defines=mips?{}:{SOFTWARE_OPTICS:1}
         this.post.needsUpdate=true
       }
