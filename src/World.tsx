@@ -4,6 +4,7 @@ import {art} from './Art'
 import type {Game,Order,Brand} from './sim'
 import type {View} from './world/room'
 import type {Lens} from './world/lens'
+import {offerRenderer} from './world/rendererLease'
 
 function release(lens:Lens){
  lens.dispose()
@@ -58,10 +59,19 @@ export function World(props:WorldProps){
     const observer=new ResizeObserver(()=>{if(el.clientWidth!==w||el.clientHeight!==h)resized=true})
     let last=0,refresh=true,lastView='',lit=-1,w=0,h=0,frames=0
     let shadows=true
+    let offer:ReturnType<typeof offerRenderer>|undefined
+    const resume=()=>{
+      if(dead)return
+      // A borrowed renderer has independent targets. The shop plate and
+      // shadow map are still valid and can be presented immediately.
+      l.render(false,false)
+      last=performance.now()
+    }
     observer.observe(el)
     const tick=(ms:number)=>{
       if(dead)return
       raf=requestAnimationFrame(tick)
+      if(offer?.borrowed)return
       const {paused,ticket:o,view:v,explore:free}=current.current
       if(document.hidden||ms-last<(l.software?160:quality?1000/45:1000/24))return
       const dt=Math.min(.19,(ms-last)/1000);last=ms
@@ -87,11 +97,12 @@ export function World(props:WorldProps){
       if(refresh||moving||frames===1){
         l.render(refresh,shadows)
         el.classList.add('shown');el.dataset.view=v
+        offer??=offerRenderer(l,resume)
         frames++;refresh=shadows=false
       }
     }
     const lateRefresh=window.setTimeout(()=>{refresh=shadows=true},1800)
-    cleanup=()=>{clearTimeout(lateRefresh);observer.disconnect();r.dispose();controls.dispose()}
+    cleanup=()=>{offer?.withdraw();clearTimeout(lateRefresh);observer.disconnect();r.dispose();controls.dispose()}
     raf=requestAnimationFrame(tick)
    }
    void world().catch(err=>{console.error('Could not initialize world',err);fail(true)})

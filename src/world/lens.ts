@@ -122,8 +122,10 @@ export class Lens {
    focus:{value:2},aperture:{value:1.6},exposure:{value:.82},quality:{value:1},
    night:{value:0},rain:{value:0}
  }
- constructor(canvas:HTMLCanvasElement,quality=true){
-  const renderer=this.renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true})
+ private readonly borrowed:boolean
+ constructor(canvas:HTMLCanvasElement,quality=true,existing?:T.WebGLRenderer){
+  this.borrowed=!!existing
+  const renderer=this.renderer=existing??new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true})
   const gl=renderer.getContext()
   const ext=gl.getExtension('WEBGL_debug_renderer_info')
   this.software=!!ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
@@ -141,7 +143,7 @@ export class Lens {
   this.scene.add(this.staticRoot,this.actors)
   const make=(code:string,depthWrite=false)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:code,uniforms:this.config,depthWrite,depthTest:depthWrite})
   this.post=make(optics);this.blit=make(composite,true);this.output=make(show)
-  this.resize()
+  if(!existing)this.resize()
  }
  resize(w=innerWidth,h=innerHeight,density=1){
   const scale=Math.min(devicePixelRatio,this.quality?1.55:1,Math.sqrt((this.software?900000:this.quality?2800000:1200000)/(w*h)))*density
@@ -186,6 +188,6 @@ export class Lens {
  dispose(){
   this.raw.dispose();this.cached.dispose();this.composed.dispose()
   this.screen.geometry.dispose();this.blit.dispose();this.post.dispose();this.output.dispose()
-  this.renderer.dispose()
+  if(!this.borrowed)this.renderer.dispose()
  }
 }
