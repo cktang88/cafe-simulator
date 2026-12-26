@@ -57,6 +57,13 @@ try{
             const start=performance.now()
             document.querySelector(selector).click()
             await Promise.resolve()
+            // The office is lazy-loaded. Warm it on the untimed pass so
+            // the following nine samples measure repeat panel opening.
+            if(!i){
+              for(let frame=0;frame<300&&!document.querySelector(scope);frame++){
+                await new Promise(requestAnimationFrame)
+              }
+            }
             const node=document.querySelector(scope)
             if(!node?.offsetHeight)throw Error('Missing '+scope)
             if(i)samples.push(performance.now()-start)
