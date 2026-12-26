@@ -26,3 +26,14 @@
 @media(max-width:760px){.identity{display:block;background:linear-gradient(#100805,#27170f)}.cover-art{position:absolute;left:50%;top:-4%;transform:translate(-71.8%,0);width:auto;height:max(49%,290px);background-size:100% 100%}.scrim{position:absolute;bottom:auto;height:max(46%,275px);background:linear-gradient(180deg,#10090585,transparent 23%,transparent 75%,#170e09 98%)}.brand-form{margin:max(36dvh,205px) auto 0;width:min(90%,440px);padding:18px 0 26px;position:relative}.brand-form h1{font-size:clamp(34px,10.4vw,49px);margin:9px 0 14px}.namefield{height:46px}.namefield input{font-size:17px}.formlabel{font-size:10px;margin:17px 0 8px}.options{gap:5px}.options button{border-radius:9px}.options svg{max-width:65%}.swatches{gap:3.1vw}.swatches button{border-radius:50%}.hero-button{padding:15px;margin-top:24px}.steps{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}
 .product-art svg{width:100%;height:auto}
+.product-photo,.product-photo img,.turntable,.turntable canvas,.product-photo .tint{position:absolute;inset:0;display:block;width:100%;height:100%}
+.product-photo{pointer-events:none;transition:opacity .14s ease-in-out}
+.product-photo .tint{mix-blend-mode:multiply;opacity:.86;mask-size:contain;mask-repeat:no-repeat}
+.product-photo .printed{position:absolute;transform:translate(-50%,-50%);background:#faf0d9;aspect-ratio:1;border-radius:50%;box-shadow:0 1px 1px #391f121a}
+.turntable{opacity:0;transition:opacity .3s}
+.turntable.loaded{opacity:1}
+.turntable canvas{cursor:grab;touch-action:none}
+.turntable canvas:active{cursor:grabbing}
+.turntable canvas:focus-visible{outline:2px solid #936633;outline-offset:3px}
+.product-art .turntable svg{width:17px;height:17px;position:absolute;bottom:0;right:1%;color:#614728;opacity:.72;pointer-events:none}
+.product-art:has(.turntable.loaded)>.product-photo{opacity:0}

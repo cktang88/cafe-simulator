@@ -1,5 +1,6 @@
 import { useId } from 'react'
-import { Cat, ShoppingBag, GlassWater, Coffee, Croissant, Flower2, Leaf, Mountain, Sunrise, Wheat } from 'lucide-react'
+import {Turntable} from './Turntable'
+import { Cat, Coffee, Croissant, Flower2, Leaf, Mountain, Sunrise, Wheat } from 'lucide-react'
 import type { Brand,ProductDesign } from './sim'
 function Morning({size=24,strokeWidth=1.65,...props}:React.ComponentProps<typeof Sunrise>){
  return <svg width={size} height={size} {...props as React.SVGProps<SVGSVGElement>} viewBox="0 0 24 24" strokeWidth={strokeWidth} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
@@ -28,10 +29,33 @@ export function Logo({brand,size=44}:{brand:Brand,size?:number}) {
  </svg>
 }
 
-const merch=new Set(['cup','mug','bottle','shirt','hat','tote'])
+const catalogue=new Map<string,string>()
+const goods=new Set(['cup','mug','bottle','shirt','hat','tote'])
+const placements:Record<string,number[]>={
+ cup:[50,51,27],mug:[43,52,36],bottle:[50,52,19],shirt:[50,45,25],hat:[51,49,30],tote:[50,64,31],
+}
+export function productImage(p:ProductDesign){
+ return import.meta.env.BASE_URL+'catalog/'+p.base+(p.temp?'-'+p.temp:'')+'.webp'
+}
+function remember(signature:string,url:string){
+ if(catalogue.size>=90)catalogue.delete(catalogue.keys().next().value!)
+ catalogue.set(signature,url)
+}
 export function ProductArt({product:p,brand,size=56}:{product:ProductDesign,brand:Brand,size?:number}){
- const Icon=merch.has(p.base)?ShoppingBag:p.temp==='iced'?GlassWater:p.temp?Coffee:Croissant
- return <span className="product-art" style={{width:size,height:size,color:brand.color,display:'inline-grid',placeItems:'center'}} role="img" aria-label={p.name}>
- <span style={{width:'63%'}}><Icon strokeWidth={1.3}/></span>
+ const merch=goods.has(p.base)
+ const signature=JSON.stringify([p.base,p.temp,p.milk,p.flavor,p.topping,merch&&p.color,merch&&brand])
+ const cached=catalogue.get(signature)
+ const src=cached??productImage(p)
+ const [x,y,d]=placements[p.base]??[0,0,0]
+ const live=size>=150
+ return <span className="product-art" style={{width:size,height:size}} role={live?'group':'img'} aria-label={p.name}>
+  <span className="product-photo">
+   <img draggable="false" src={src} alt=""/>
+   {merch&&!cached&&<>
+    <span className="tint" style={{background:p.color,maskImage:'url('+src+')'}}/>
+    <span className="printed" style={{left:x+'%',top:y+'%',width:d+'%'}}><Logo brand={brand} size={size*d/100}/></span>
+   </>}
+  </span>
+  {live&&<Turntable design={p} brand={brand} signature={signature} onPreview={src=>remember(signature,src)}/>}
  </span>
 }
