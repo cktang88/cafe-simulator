@@ -20,7 +20,7 @@ export function aim(l:Lens,mode:View,guest=false){
  c.near=.014
  l.config.clip.value.set(.014,70)
  l.config.focus.value=mode==='floor'?1.85:1
- l.config.aperture.value=guest?3.5:1.1
+ l.config.aperture.value=guest?1.8:1.1
  if(mode==='floor'){
   c.position.set(.004,guest?1.545:1.514,guest?.887:1.386)
   c.lookAt(.005,guest?1.39:1.34,-5)
@@ -48,14 +48,14 @@ export async function room(l:Lens,g:Game,mode:View){
    colliders=r.userData.colliders
    root.add(r)
  }else{
-   const m=surfaces(g.decor.theme)
+   const m=surfaces(g.decor.theme,g.decor.design)
    const building=group(root)
    building.add(architecture(m,l.actors),fixtures(m,g))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
    root.add(street())
    place(root,makeBar(),barX,barY,0)
    place(root,makeTea(),teaX,teaY,teaZ,Math.PI)
-   const [decor,small]=await Promise.all([furnish(g.decor.layout,m),props(m),baking])
+   const [decor,small]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces),props(m),baking])
    root.add(decor.root,small)
    seats=decor.seats
    colliders=[...decor.boxes,

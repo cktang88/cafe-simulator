@@ -99,25 +99,24 @@ export function bookshelf(g:T.Group,m:Palette){
    }
  }
 }
-export async function furnish(layout:Game['decor']['layout'],m:Palette){
+export async function furnish(layout:Game['decor']['layout'],m:Palette,pieces?:Game['decor']['pieces']){
  const root=new T.Group()
  const seats:Seat[]=[],boxes:T.Box3[]=[]
  const foliage=layout.includes('plant')?await model('potted_plant_04'):null
  const shared=new T.Group()
  root.add(shared)
- for(const {slot:i,item,x,z,yaw:face,seats:spots} of seating(layout)){
-   const f=group(shared,x,0,z)
+ for(const {slot:i,item,x,z,yaw:face,seats:spots} of seating(layout,pieces)){
+   const f=group(shared,x,0,z,face)
    seats.push(...spots)
    if(item==='bistro'||item==='communal'){
      const big=item==='communal'
      table(f,m,.369,big,i)
-     f.rotation.y=face
      for(const side of [-1,1])for(const k of big?[-.355,.355]:[0]){
        const d=side*.603,yaw=side===1?Math.PI:0
        chairs(f,m,k,d,yaw)
      }
    }else if(item==='plant'&&foliage){
-     const plant=place(root,foliage.clone(),x,.004,z,i)
+     const plant=place(root,foliage.clone(),x,.004,z,i+face)
      plant.scale.setScalar(2.33)
      shade(f,0,.002,0,.88,.88,.6)
    }else if(item==='lamp'){
@@ -127,16 +126,13 @@ export async function furnish(layout:Game['decor']['layout'],m:Palette){
      cyl(f,m.brass,0,1.784,0,.279,.19,.119)
      shade(f,0,0,0,.68,.68)
    }else if(item==='shelf'){
-     f.rotation.y=face
      bookshelf(f,m)
    }else if(item==='stool'){
-     f.rotation.y=face
      chairs(f,m,0,-.335,0,true)
      box(f,m.wood,0,.974,.062,1.2,.052,.44,.018)
      for(const sign of [-1,1])box(f,m.iron,sign*.5,.47,.064,.076,.94,.22)
      smallVase(f,m,.388,1,.068,i)
    }else if(item==='sofa'||item==='bench'){
-     f.rotation.y=face
      couch(group(f,0,0,-.396),m,item==='bench')
      const pos=group(f,0,0,.328)
      table(pos,m,.322,false,i)
