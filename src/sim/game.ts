@@ -65,7 +65,9 @@ export function closeDay(g: Game): Result {
   return null
 }
 
-export function nextDay(g: Game): Result {
+// Holds are one opening only. Saved refill targets and standing service
+// instructions are independent of the day's cash decisions.
+export function nextDay(g: Game, holds?: ReadonlySet<string>): Result {
   if (g.phase !== 'report') return 'Finish the current shift first.'
   g.phase = 'planning'
   g.day++
@@ -74,9 +76,9 @@ export function nextDay(g: Game): Result {
   g.today = ledger(g.day)
   g.campaigns = g.campaigns.filter(c => c.untilDay >= g.day)
   g.delay = g.demand = 1
-  if (g.autoRestock && restock(g)) log(g, 'Automatic order skipped. Not enough cash to refill to par.', 'loss')
-  maintainEquipment(g)
-  prepareMorning(g)
+  if (g.autoRestock && !holds?.has('pantry') && restock(g)) log(g, 'Automatic order skipped. Not enough cash to refill to par.', 'loss')
+  if (!holds?.has('service')) maintainEquipment(g)
+  prepareMorning(g,holds)
   return null
 }
 

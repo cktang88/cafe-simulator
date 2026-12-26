@@ -206,9 +206,9 @@ export function setRefill(g: Game, productId: string, qty: number): Result {
   return null
 }
 
-export function prepareMorning(g: Game): void {
+export function prepareMorning(g: Game, holds?: ReadonlySet<string>): void {
   for (const product of g.products) {
-    if (!product.enabled || !product.refill) continue
+    if (!product.enabled || !product.refill || holds?.has(product.id)) continue
     const order = product.refill - product.stock
     const error = product.category === 'bakery' ? bake(g, product.id, product.refill)
       : order > 0 ? orderMerch(g, product.id, order) : null
