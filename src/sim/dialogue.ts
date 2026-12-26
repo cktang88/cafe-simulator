@@ -1,3 +1,4 @@
+import {lineRequest} from './round'
 import {recognitionLine,remembers} from './familiar'
 import {cents,clamp,log} from './common'
 import {cupProblem,followUp,spoken} from './cupCheck'
@@ -18,14 +19,26 @@ export function hurry(o:Order){
   return o.persona==='Commuter'||o.persona==='Office run'||o.persona==='Shift worker'||character(o)==='brisk'
 }
 function readBack(g:Game,o:Order){
+  const mixed=o.items[0].qty<o.party
   const items=o.items.map((item,i)=>{
     const p=g.products.find(product=>product.id===item.productId)
-    const request=i===0?o.modifier.toLowerCase():''
+    const request=lineRequest(o,i).toLowerCase()
     const preparation=[request,p?.decaf&&request!=='decaf'&&'decaf',
       p?.milk==='oat'&&request!=='oat milk'&&'oat milk',
       !request&&p?.temp==='iced'&&!/iced|cold brew/i.test(item.name)&&'over ice'].filter(Boolean).join(', ')
-    const count=item.qty>1?item.qty+' × ':''
-    return count+item.name+(preparation?', '+preparation:'')
+    const count=item.qty>1?item.qty+' × ':mixed?(i?'one ':'One '):''
+    const sharing=p?.category==='bakery'&&item.qty===1&&o.party>1&&i>0&&!o.takeaway
+    if(mixed){
+      const duplicate=o.items.some((line,k)=>k!==i&&line.productId===item.productId)
+      const standard=duplicate&&!request?'regular ':''
+      const decaf=request==='decaf'||p?.decaf?'decaf ':''
+      const heat=request==='extra hot'||request==='half sweet'?request+' ':''
+      const ice=p?.temp==='iced'&&!/iced|cold brew/i.test(item.name)?'iced ':''
+      const extras=[request==='oat milk'||p?.milk==='oat'?'oat milk':'',
+        request==='extra shot'?'an extra shot':request==='light ice'?'light ice':''].filter(Boolean)
+      return count+standard+heat+decaf+ice+item.name+(extras.length?' with '+extras.join(' and '):'')+(sharing?' to share':'')
+    }
+    return count+item.name+(preparation?', '+preparation:'')+(sharing?' to share':'')
   })
   const list=items.length===1?items[0]:items.length===2?items.join(' and '):
     items.slice(0,-1).join(', ')+', and '+items.at(-1)
@@ -170,7 +183,7 @@ export function counterLine(g:Game,o:Order){
 
 export function satisfaction(o:Order):number{
   const trait=character(o)
-  if(o.reply==='confirm')return trait==='particular'||o.modifier?.26:.09
+  if(o.reply==='confirm')return trait==='particular'||o.modifier||o.items.some(item=>item.modifier)?.26:.09
   if(o.reply==='quick')return hurry(o)||trait==='reserved'?.21:.06
   if(o.reply==='chat'){
     if(!o.engaged)return -.05
@@ -206,9 +219,16 @@ export function respond(g:Game,id:string,reply:Reply):Result{
       'Half sweet':'Exactly. Half the syrup is plenty for me.',
     }
     const previous=g.visits[o.customer]
+    const friend=o.items.find(item=>item.modifier)
+    const other=friend?.modifier&&friend.modifier!==o.modifier?
+      friend.modifier==='Decaf'?'Yes, '+(friend.qty===1?'one':'two')+' decaf. Thanks for checking.':
+      friend.modifier==='Extra hot'?'Yes, extra hot for the '+friend.name+'.':
+      friend.modifier==='Half sweet'?'Yes, half sweet for the '+friend.name+'.':
+      friend.modifier==='Extra shot'?'Yes, the extra shot goes in the '+friend.name+'.':
+      'Yes, '+friend.modifier.toLowerCase()+' for the '+friend.name+'.':undefined
     answer=o.regular&&previous?.concern&&previous.favorite===o.items[0].productId?
       'Yes, thanks for remembering. I appreciate you checking.':
-      detail[o.modifier]??(trait==='particular'?'That’s exactly right. Thank you for checking.':
+      other??detail[o.modifier]??(trait==='particular'?'That’s exactly right. Thank you for checking.':
       o.party>1?'Yes, that’s all of us.':'Yes, that’s it. Thanks.')
   }else{
     answer=hurry(o)||urgent?'Thank you! Every minute helps.':trait==='reserved'?'Thanks, I appreciate it.':'There’s no rush, but thanks.'

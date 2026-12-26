@@ -143,3 +143,18 @@ test('readback preserves oat and decaf in a customized recipe with a third reque
   assert.equal(respond(g,o.id,'confirm'),null)
   assert.match(o.answer!,/Half the syrup/)
 })
+
+test('one readback distinguishes a regular coffee, a decaf and a pastry to share',()=>{
+  const {g,o}=fixture()
+  o.party=2
+  o.modifier=''
+  o.takeaway=false
+  o.items=[
+    {productId:'latte-hot',name:'Latte',qty:1,price:4.75},
+    {productId:'latte-hot',name:'Latte',qty:1,price:4.75,modifier:'Decaf'},
+    {productId:'cookie',name:'Cookie',qty:1,price:3.25},
+  ]
+  assert.equal(prompts(g,o).confirm,'One regular Latte, one decaf Latte, and one Cookie to share. All for here, right?')
+  assert.equal(respond(g,o.id,'confirm'),null)
+  assert.match(o.answer!,/decaf/)
+})
