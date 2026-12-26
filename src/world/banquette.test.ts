@@ -113,7 +113,8 @@ test('wide shades clear seated shoulders, sills, outlets, trees and hanging vine
       assert.ok(bounds.min.x> -4.49&&bounds.max.x<4.77&&bounds.min.z> -7.74)
       for(const {x,z} of outlets)assert.ok(bounds.distanceToPoint(v.set(x,.363,z))>.55)
       for(const seat of f.seats)assert.ok(bounds.distanceToPoint(v.set(seat.x,1.09,seat.z))>.259)
-      for(const leaf of leaves)assert.ok(bounds.distanceToPoint(leaf)>.035)
+      for(const leaf of leaves)if(bounds.distanceToPoint(leaf)<=.035)
+        assert.fail(JSON.stringify({slot:f.slot,shade,bounds,leaf}))
       dispose(root)
     }
   }

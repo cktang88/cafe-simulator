@@ -54,7 +54,7 @@ export function tableCards(m:Palette,brand?:Brand){
 
 // A soft, short pool lands only on the table. It costs one translucent
 // polygon and follows the shade, bulb colour and dimmer without a point light.
-function pool(g:T.Group,m:Palette,size:number,intensity:number){
+function pool(g:T.Group,m:Palette,depth:number,intensity:number,width=depth){
   const warm=m.lamp.emissive.clone().multiplyScalar(intensity*m.lamp.emissiveIntensity)
   const wash=new T.ShaderMaterial({
     uniforms:{warm:{value:warm}},transparent:true,depthWrite:false,
@@ -68,7 +68,7 @@ function pool(g:T.Group,m:Palette,size:number,intensity:number){
         gl_FragColor=vec4(warm,fall*fall);
       }`,
   })
-  const glow=plane(g,wash,0,.00061,0,size,size,-Math.PI/2)
+  const glow=plane(g,wash,0,.00061,0,width,depth,-Math.PI/2)
   glow.name='pool of light'
   glow.renderOrder=1
   glow.castShadow=glow.receiveShadow=false
@@ -102,7 +102,8 @@ export function readingLight(g:T.Group,m:Palette,table=true){
     ring.rotation.x=Math.PI/2
   }
   shade(g,0,0,0,.16,.16,.695,.433)
-  pool(g,m,table?.335:.196,table?.128:.115)
+  if(table)pool(g,m,.335,.128)
+  else pool(g,m,.204,.34,.418)
 }
 
 export function votive(g:T.Group,m:Palette,seed:number,poolSize=.264){

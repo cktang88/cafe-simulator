@@ -8,7 +8,7 @@ type Span=ReturnType<typeof benchSpan>
 
 // One continuous slipcover over the back. The dimples deform the fabric
 // around the actual buttons. Keep UVs in metres across all the channels.
-function quilt(g:T.Group,m:Palette,width:number){
+function quilt(g:T.Group,m:Palette,width:number,lampX?:number){
   const channels=m.design.quilting==='channel'
   const tufted=m.design.quilting==='buttons'
   const cloth=m.seat
@@ -34,14 +34,30 @@ function quilt(g:T.Group,m:Palette,width:number){
     const k=(cols+1)*j+i
     const x=p.getX(k),y=p.getY(k)
     const fold=channels?Math.pow(Math.abs(Math.sin(i*Math.PI/6)),.58):1
-    const edge=Math.min(1,(w*.5-Math.abs(x))*.27*100,(h*.5-Math.abs(y))*22)
+    const edge=Math.min(1,(w*.5-Math.abs(x))*27,(h*.5-Math.abs(y))*22)
     const roll=1-(1-edge)**2
     const depth=tufted?.09-.039*press(x,y):.060+.036*fold
     p.setZ(k,.006+roll*(depth-.006))
     uv.setXY(k,x+.5,y+.5)
   }
   cover.computeVertexNormals()
-  shape(back,cover,cloth)
+  if(lampX===undefined)shape(back,cover,cloth)
+  else{
+    // Reflected colour from the cap reaches the top folds. The overhang
+    // shields the lower cushion. Keep the user-selected cloth and its grain.
+    const lit=cloth.clone()
+    lit.onBeforeCompile=cloth.onBeforeCompile
+    lit.vertexColors=true
+    const warm=m.lamp.emissive.clone().multiplyScalar(.99*m.lamp.emissiveIntensity)
+    const colors=new T.Float32BufferAttribute(new Float32Array(p.count*3),3)
+    for(let k=0;k<p.count;k++){
+      const dx=p.getX(k)-lampX,dy=h*.5-p.getY(k)
+      const gain=Math.exp(-18*dx*dx-10*dy)
+      colors.setXYZ(k,1+warm.r*gain,1+warm.g*gain,1+warm.b*gain)
+    }
+    cover.setAttribute('color',colors)
+    shape(back,cover,lit)
+  }
   if(tufted)for(let i=-1;i<=1;i++){
     const count=bays-((bays%2===0)===(i===0)?1:0)
     for(let j=0;j<count;j++){
@@ -52,13 +68,13 @@ function quilt(g:T.Group,m:Palette,width:number){
   }
 }
 
-function slipSeat(g:T.Group,m:Palette,w:number){
+function slipSeat(g:T.Group,m:Palette,w:number,lampX?:number){
   box(g,m.seat,0,.388,.018,w-.005,.154,.542,.05)
   // Rolled welt around the front of the cushion, along its two eased corners.
   const end=w*.5-.004
   line(g,m.seat,[[-end,.419,.223],[-end+.007,.419,.265],[-end+.04,.419,.288],
     [0,.419,.289],[end-.04,.419,.288],[end-.007,.419,.265],[end,.419,.223]],.004,6,24)
-  quilt(g,m,w)
+  quilt(g,m,w,lampX)
   shade(g,0,0,0,w*1.37,1.19,.63,.491)
 }
 
@@ -90,10 +106,11 @@ export function banquette(g:T.Group,m:Palette,span:Span){
   box(cabinet,m.trim,0,.488,-.356,length,.836,.108,radius)
   box(cabinet,m.wood,0,.909,-.311,length,.036,.216,.004)
   box(cabinet,m.brass,0,.906,-.203,length,.004,.003)
-  slipSeat(cabinet,m,length)
-  if(wall&&m.design.arrangement!=='lamp'){
+  const lampX=wall&&m.design.arrangement!=='lamp'?length*.5-.30:undefined
+  slipSeat(cabinet,m,length,lampX)
+  if(lampX!==undefined){
     // Align with the near end of this panel. Even the last seat has enough
     // shoulder room to lean back under the largest shade.
-    readingLight(group(cabinet,length*.5-.169,.9271,-.311),m,false)
+    readingLight(group(cabinet,lampX,.9271,-.311),m,false)
   }
 }
