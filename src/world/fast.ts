@@ -4,6 +4,7 @@
 import * as T from 'three'
 import {fastLight,type FastLight} from './fastLight'
 import {fastVertex,fastFragment} from './fastShader'
+import {fastTextures,type FastTextures} from './fastTextures'
 
 type Surface=T.MeshStandardMaterial|T.MeshBasicMaterial|T.MeshLambertMaterial
 type Draw=T.Material|T.Material[]
@@ -16,7 +17,7 @@ const matrix=(tex?:T.Texture|null)=>{
 const precision='precision highp float;\nprecision highp int;\n'
 const slots=/#include <(?:begin_vertex|map_fragment|emissivemap_fragment|opaque_fragment)>/g
 
-function surface(source:Surface,mode:number,light:FastLight){
+function surface(source:Surface,mode:number,light:FastLight,{sampler}:FastTextures){
   const m=source as T.MeshStandardMaterial
   const uniforms={
     ...light.uniforms,
@@ -64,10 +65,10 @@ function surface(source:Surface,mode:number,light:FastLight){
     last=frame
     const {map,color,normalMap,roughnessMap,metalnessMap,normalScale,bumpMap}=m
     const surface=roughnessMap??metalnessMap
-    uniforms.uMap.value=map
-    uniforms.uNormal.value=normalMap??null
-    uniforms.uSurface.value=roughnessMap??null
-    uniforms.uMetal.value=metalnessMap??null
+    uniforms.uMap.value=sampler(map)
+    uniforms.uNormal.value=sampler(normalMap)
+    uniforms.uSurface.value=sampler(roughnessMap)
+    uniforms.uMetal.value=sampler(metalnessMap)
     uniforms.bumpMap.value=bumpMap??null
     uniforms.uMapTransform.value=matrix(map)
     uniforms.uNormalTransform.value=matrix(normalMap)
@@ -87,6 +88,7 @@ function surface(source:Surface,mode:number,light:FastLight){
 
 export function fast(scene:T.Scene,root:T.Object3D=scene){
   const light=fastLight(scene)
+  const textures=fastTextures()
   const cache=new Map<Surface,Map<number,ReturnType<typeof surface>>>()
   const release=(event:{target:T.Material})=>{
     const source=event.target as Surface
@@ -103,7 +105,7 @@ export function fast(scene:T.Scene,root:T.Object3D=scene){
       cache.set(m,variants=new Map())
     }
     let entry=variants.get(mode)
-    if(!entry)variants.set(mode,entry=surface(m,mode,light))
+    if(!entry)variants.set(mode,entry=surface(m,mode,light,textures))
     return entry.refresh(frame)
   }
   const meshes:T.Mesh[]=[],originals:Draw[]=[]
@@ -136,6 +138,7 @@ export function fast(scene:T.Scene,root:T.Object3D=scene){
       scene.onBeforeRender=before
       scene.onAfterRender=after
       for(const source of cache.keys())release({target:source})
+      textures.clear()
       light.dispose()
     },
   }

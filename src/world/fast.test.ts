@@ -121,3 +121,28 @@ test('local lighting hooks, transparency and instanced alpha-cutout shadows surv
   assert.equal(b.material,steel)
   f.dispose()
 })
+
+test('repeated wood scans share storage while retaining per-surface UV matrices',()=>{
+  const scene=new T.Scene()
+  function panel(repeat:number,srgb=true){
+    const map=new T.Texture()
+    map.name='oak-d'
+    map.image={src:'https://example.org/mat/oak-d.webp'}
+    if(srgb)map.colorSpace=T.SRGBColorSpace
+    map.repeat.set(repeat,1)
+    const mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({map}))
+    scene.add(mesh)
+    return mesh
+  }
+  const wide=panel(3),narrow=panel(.5),relief=panel(3,false)
+  const f=fast(scene)
+  begin(scene)
+  const a=converted(wide).uniforms,b=converted(narrow).uniforms,c=converted(relief).uniforms
+  assert.equal(a.uMap.value,b.uMap.value)
+  assert.notEqual(a.uMap.value,c.uMap.value)
+  assert.equal(a.uMapTransform.value.elements[0],3)
+  assert.equal(b.uMapTransform.value.elements[0],.5)
+  end(scene)
+  assert.notEqual(wide.material.map,narrow.material.map)
+  f.dispose()
+})
