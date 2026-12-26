@@ -3,7 +3,7 @@ import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { buyStock, restock, restockQuote, setAutoRestock, setPar, type Result } from '../sim'
 import { cents, spending } from '../sim/common'
 import { prepCue } from '../audio'
-import { money, Stepper, useQuote, type PanelProps } from './common'
+import { clearSearch, money, Stepper, useQuote, type PanelProps } from './common'
 import { inventoryLines, qty, shelfGroups, supplyAlert, type Count, type Filter } from './shelves'
 import { SupplyArt } from './SupplyArt'
 import './pantry.css'
@@ -53,7 +53,7 @@ function OrderSlip({game:g,change,go,line,close,receive,setup}:SlipProps){
           <Stepper name={item.name+' packs'} value={packs} min={1} max={100} onChange={adjust}/>
           {bought?<button className="mg-button" onClick={()=>mark(0)}><Check size={16}/>Order again</button>:
             <button className="mg-primary" aria-label={'Buy '+packs+' pack'+(packs===1?'':'s')+' of '+item.name+' for '+money(cost)}
-              disabled={cost>g.money} {...buy}>Buy · {money(cost)}</button>}
+              data-purchase disabled={cost>g.money} {...buy}>Buy · {money(cost)}</button>}
         </div>
         {bought?<small className="mg-green">Received {qty(item.pack*bought,item)} · {money(item.cost*bought)}</small>:
           cost>g.money?<small className="mg-warn">Need {money(cost-g.money)} more cash</small>:
@@ -151,7 +151,7 @@ export default function Pantry(props:PanelProps){
         {!setup&&<button className="supply-tour" onClick={()=>go('visit:stock')}><Boxes size={16}/> Visit stockroom <ArrowRight size={15}/></button>}
       </div>
       <div className="refill">
-        <button className={quote?'mg-primary':'stocked'} disabled={!quote||quote>g.money} {...refill}>
+        <button className={quote?'mg-primary':'stocked'} data-purchase disabled={!quote||quote>g.money} {...refill}>
           {quote?<><ShoppingBasket size={17}/>Refill all · {money(quote)}</>:<><Check size={16}/>All at target</>}
         </button>
         <label className="mg-check">
@@ -172,7 +172,7 @@ export default function Pantry(props:PanelProps){
       </div>
       <label className="supply-search">
         <Search size={16} aria-hidden/>
-        <input type="search" placeholder="Find supplies" aria-label="Search supplies" value={query}
+        <input type="search" placeholder="Find supplies" aria-label="Search supplies" value={query} onKeyDown={clearSearch(()=>search(''))}
           onChange={e=>{search(e.target.value);select('')}}/>
       </label>
     </div>
