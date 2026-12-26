@@ -5,7 +5,7 @@ import {
 import { resolveDesign } from './design'
 import { canSpend, cents, clamp, log, money, planningOnly, spend } from './common'
 import { available } from './products'
-import { freeQty } from './inventory'
+import { freeQty, ingredientCost } from './inventory'
 import { marketShares, withinReach } from './market'
 import type { Employee, Game, Result, Role } from './types'
 
@@ -140,16 +140,28 @@ export function fixedCosts(g: Game) {
   return {wages, interest, total:cents(RENT + wages + interest)}
 }
 
-// Use the same mix as the footfall model. One expensive souvenir shouldn't
-// outweigh a whole coffee board, even when there are few listed drinks.
-export function breakEven(g: Game): number {
+// Match the trading profit shown at close. Stock purchases and capital
+// spending affect cash, but we only charge ingredients as they sell or spoil.
+// Scheduled wages, interest and rent post on settlement. Any earlier wages
+// are overtime already paid to employees finishing their last ticket.
+export function tradingTarget(g: Game) {
+  const l = g.today
+  const due = g.phase === 'report' ? 0 : fixedCosts(g).total
+  const overhead = cents(due + l.wages + l.rent + l.advertising + l.other + l.waste)
+  const earned = cents(l.sales + l.tips - l.costOfGoods)
+  const balance = cents(earned - overhead)
+
+  // Use the same mix as the footfall model. One expensive souvenir shouldn't
+  // outweigh a whole coffee board, even when there are few listed drinks.
   const sums = [0,0,0], weights = [0,0,0]
-  const canServeDrinks = seats(g) > 0 || freeQty(g,'cups') > 0
+  const mustPack = !seats(g)
+  const canServeDrinks = !mustPack || freeQty(g,'cups') > 0
+  const cupCost = mustPack ? ingredientCost({cups:1}) : 0
   for (const p of g.products) {
     if (!p.enabled || !withinReach(p) || (p.temp && !canServeDrinks) || available(g,p) < 1) continue
     const group = p.temp ? 0 : p.category === 'bakery' ? 1 : 2
     const weight = (p.special ? 1.6 : 1) * clamp(1.25 - (p.price/p.suggested - 1)*2, .05, 2.5)
-    sums[group] += (p.price - p.cost) * weight
+    sums[group] += (p.price - p.cost - (p.temp ? cupCost : 0)) * weight
     weights[group] += weight
   }
   let share = 0, contribution = 0
@@ -158,8 +170,17 @@ export function breakEven(g: Game): number {
     share += fraction
     contribution += fraction * sums[i] / weights[i]
   }
-  if (contribution <= 0) return Infinity
-  return Math.ceil(fixedCosts(g).total / (contribution / share) - 1e-9)
+  const average = share ? contribution / share : 0
+  const count = (amount: number) => amount <= 0 ? 0 : average <= 1e-9 ? Infinity :
+    Math.ceil(amount / average - 1e-9)
+  return {
+    overhead, earned, balance, average, available: share > 0, cupCost,
+    items: count(overhead), remaining: count(-balance),
+  }
+}
+
+export function breakEven(g: Game): number {
+  return tradingTarget(g).items
 }
 
 export function launchCampaign(g: Game, id: string): Result {
