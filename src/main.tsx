@@ -244,7 +244,8 @@ function App(){
    return change(fn)
  }} close={cancel}/>
  else if(tableTalk)sheet=<TableTalk fromBook={tab==='policies'} g={g} name={popup.slice(6)} change={change} close={cancel}/>
- else if(popup==='settings')sheet=<Settings save={save} notify={msg} render={draw} close={cancel} replace={replace} state={saveState.current} recovery={store.recovery} quality={quality} setQuality={setQuality}/>
+ else if(popup==='settings')sheet=<Settings save={save} notify={msg} render={draw} close={cancel} replace={replace} state={saveState.current} recovery={store.recovery} quality={quality} setQuality={setQuality}
+   inside={playing} speakers={playing&&!manual&&!tab&&!g.event&&(g.phase==='open'||g.phase==='planning')?()=>{cancel();go('policies')}:undefined}/>
  else if(popup==='journal'||popup==='reviews')sheet=<Journal g={g} reviews={popup==='reviews'}/>
  else if(popup==='guide')sheet=<Guide game={g} ticket={ticket} close={cancel}/>
  else if(popup==='closing')sheet=<><DoorClosed/><h2>Close early?</h2><p>New arrivals stop. Finish serving everyone in line. Rent and scheduled wages are still due.</p><button className="solid wide" onClick={()=>{change(()=>closeDay(g));cancel();pause(false)}}>Close doors</button></>
@@ -283,7 +284,7 @@ function App(){
  </Suspense>:(setup||tab)&&<Desk game={g} go={go} checkIn={checkIn} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} onDirty={setDirty} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
  </div>
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
- {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='guide'?'shift-guide-title':popup==='talk'||tableTalk?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':undefined}>
+ {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='guide'?'shift-guide-title':popup==='talk'||tableTalk?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':popup==='settings'?'settings-title':undefined}>
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
  </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={(holds,repeats,pickup)=>{change(()=>nextDay(g,holds,repeats,pickup));visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}

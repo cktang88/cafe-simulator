@@ -24,6 +24,25 @@
 }
 .modal .sheet .danger{color:#943817;border-color:#9438177d}
 .modal .sheet .round:hover,.modal .sheet .mini:hover{background-color:#77482810}
+.modal .sheet .personal-mix{border-bottom:1px solid var(--impression)}
+.modal .sheet .personal-mix .row{padding:4px 0;min-height:44px}
+.modal .sheet .personal-mix button{min-height:40px;min-width:40px;gap:7px}
+.modal .sheet .personal-mix .mini{min-width:88px}
+.modal .sheet .personal-mix .mini[aria-pressed=true]{color:#fff8e8;background:#204738}
+.personal-mix .song{flex:1}
+.personal-mix label input[type=range]{min-width:0;margin:0 0 0 auto;width:47%;height:36px}
+.personal-mix label span{font:500 13px/1 var(--mono);width:4ch;text-align:right}
+.modal .sheet .speaker-policy{font-size:13px;color:#665343}
+.modal .sheet .speaker-policy button{color:#254837;font-weight:610;gap:4px}
+.speaker-policy b{text-transform:capitalize}
+.speaker-policy button:hover{text-decoration:underline}
+@media(max-height:450px) and (orientation:landscape){
+  .modal .sheet:has(>.personal-mix){padding:12px 24px 18px}
+  .modal .sheet:has(>.personal-mix)>.eyebrow{display:none}
+  .modal .sheet:has(>.personal-mix)>.dismiss{top:7px;right:17px}
+  .modal .sheet #settings-title{margin:0 0 5px;font-size:28px}
+  .modal .sheet .personal-mix .row{padding:1px 0;min-height:42px}
+}
 .modal .sheet .solid{
   color:#fff7e8;background:linear-gradient(#285144,#193c32);border:1px solid #132f26;
   outline:1px solid #deb07080;outline-offset:-4px;min-height:47px;font-size:15px
