@@ -55,11 +55,13 @@ Each link leads to the source directory containing the facial FBX export and tex
 ## Changes for the game
 
 - The assets use meters, Y up and local positive Z forward. They preserve the highest-detail source geometry, 80 joints per person and up to four normalized influences per vertex. The walking clips retain vertical motion and stride variation. Their original speeds were approximately 1.29 and 1.40 meters per second for rigs F and M. The room controls horizontal travel.
-- Ten sparse facial targets combine the source left and right expressions for smiles, cheek movement, squint, brows, eyelids and three speech shapes. The game blends them with the body animation. Ordering gestures have approximate mouth timing.
+- Ten sparse facial targets combine the source left and right expressions for smiles, cheek movement, squint, brows, eyelids and three speech shapes. The game blends them with the body animation. Register guests turn their heads and converge their eyes toward the barista. Ordering gestures have approximate syllable timing. Table companions take turns talking after they sit down.
 - Color and detail maps are compressed as WebP inside each GLB. The converter changes the normal-map convention, derives an approximate roughness from the source specular maps and exports per-vertex tangent vectors. The eye surfaces have their own material. Hair cards retain alpha. The renderer adds view-dependent corneal highlights and a wrapped diffuse term to approximate light scattering through skin.
 - The aprons were constructed for this game. Each bib, waist tape, folded hem, pocket, tabs and straps form an additional skinned primitive. Their weights follow nearby torso and leg vertices with a smoother transition across the front panel. This allows the uniform to move without running a cloth simulation.
+- The original café wardrobe is built at load time from the rig in [wardrobe.ts](../src/world/wardrobe.ts). Five scarves have separate woven textures, folded collars and fringes. The field jacket has articulated sleeves, a placket, stitching, buttons and side pockets. Two caps follow the head bone. These layers share the character's existing skinning matrices. Knit patterns and the uniform's cotton weave use the garment's rest coordinates.
+- Seating adjusts both knees and ankles to fit the chair and keep the soles on the floor. A separate lightweight shadow under each heel and toe fades as a foot rises. The four employee duties use different captures with two-bone constraints on the wrists during mixing and brewing. The station receives a blend fraction to time the appearance of the vessel.
 - The motion files are shared across characters. Each person has independent joint transforms, a single shared skeleton for all their skinned parts and an animation mixer. Disposing a person releases that instance's bone texture. A bounded cache keeps recently used geometry and materials available while protecting characters still in use.
-- These are real-time crowd models designed for a counter about 1.4 m away. Extreme close-ups reveal the limits of the original geometry and thin hair cards. Work gestures are general movements. Hands and fabric can intersect nearby objects at some angles.
+- These are real-time crowd models designed for a counter about 1.4 m away. Extreme close-ups reveal the limits of the original geometry and thin hair cards. The sleeves and scarves use skeletal deformation. Hands, garments and nearby objects can intersect during transitions.
 
 ## Portraits
 
@@ -88,3 +90,16 @@ node tools/people/portraits.mjs --role staff --id 1 --out /tmp/portraits
 ```
 
 The first command exercises every portrait without writing files. The second renders a single team member. WebGL device, renderer and compression differences can affect the final pixels.
+
+
+### Lightweight character checks
+
+These checks use local resources and skip the complete room. The pose checks load the shipped skeletons and animations in headless Chromium. They do not render a frame.
+
+```sh
+node --import tsx --test src/world/wardrobe.test.ts src/world/footContact.test.ts
+node tools/people/check-expression.mjs
+node tools/people/check-posture.mjs
+```
+
+The checks cover headwear and garment weights, bobbing foot shadows, eye convergence, blinks, gestures, alternating speech, duty changes and palm placement. The posture test checks the deformed shoe vertices of all 16 guest models at both chair and sofa heights.
