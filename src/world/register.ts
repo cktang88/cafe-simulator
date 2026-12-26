@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {formatTime,money,type Game,type Order} from '../sim'
 import {cents} from '../sim/common'
+import {amountDue,discount} from '../sim/cupCheck'
 import type {InteriorDesign} from '../sim/design'
 import {readable} from '../design/contrast'
 import {stamp} from './brand'
@@ -15,6 +16,7 @@ export function registerLines(o:Order){
     const amount=o.total-lines.reduce((sum,row)=>sum+row.price,0)
     lines.splice(1,0,{qty:0,name:o.modifier,price:cents(Math.max(0,amount))})
   }
+  if(o.remedy==='credit')lines.push({qty:0,name:'25% off one drink',price:-discount(o)})
   return lines
 }
 
@@ -42,9 +44,9 @@ function print(c:CanvasRenderingContext2D,g:Game,d:InteriorDesign,ticket?:Order)
     c.fillText(ticket.takeaway?'To go':'For here',734,69,209)
     const lines=registerLines(ticket)
     for(const [i,{qty,name,price}] of lines.entries()){
-      const y=lines.length===4?162+i*61:174+i*73
+      const y=lines.length===5?145+i*49:lines.length===4?162+i*61:174+i*73
       c.fillStyle=qty?ink:readable(paper,d.accent)
-      c.font=(!qty?'550 37px ':lines.length===4?'630 44px ':'630 51px ')+sans
+      c.font=(!qty?'550 37px ':lines.length===5?'630 39px ':lines.length===4?'630 44px ':'630 51px ')+sans
       c.textAlign='left'
       if(qty)c.fillText(''+qty,30,y,55)
       c.fillText(name,qty?99:124,y,qty?435:410)
@@ -57,7 +59,7 @@ function print(c:CanvasRenderingContext2D,g:Game,d:InteriorDesign,ticket?:Order)
     c.fillText(({waiting:'Total',making:'Preparing',ready:'Ready'})[ticket.status],30,438,330)
     c.textAlign='right'
     c.font='bold 87px '+sans
-    c.fillText(money(ticket.total),737,452,354)
+    c.fillText(money(amountDue(ticket)),737,452,354)
   }
   c.restore()
 }
@@ -70,7 +72,7 @@ export function register(pos:T.Group,g:Game,d:InteriorDesign,live?:T.Group,selec
     return (id&&g.orders.find(o=>o.id===id))||g.orders.find(o=>o.assigned==='player'&&o.status==='ready')
       ||g.orders.find(o=>o.status==='waiting')||g.orders[0]
   }
-  let order=lead(),status=order?.status,open=g.openHour,close=g.closeHour
+  let order=lead(),status=order?.status,remedy=order?.remedy,open=g.openHour,close=g.closeHour
   const map=canvasTex(768,480,c=>print(c,g,d,order))
   const display=new T.MeshStandardMaterial({map,color:0x1b1c1c,roughness:.21,
     emissive:0xffffff,emissiveMap:map,emissiveIntensity:.82})
@@ -83,8 +85,8 @@ export function register(pos:T.Group,g:Game,d:InteriorDesign,live?:T.Group,selec
   live?.attach(face)
   face.onBeforeRender=()=>{
     const next=lead()
-    if(next===order&&next?.status===status&&(next||g.openHour===open&&g.closeHour===close))return
-    order=next;status=next?.status;open=g.openHour;close=g.closeHour
+    if(next===order&&next?.status===status&&next?.remedy===remedy&&(next||g.openHour===open&&g.closeHour===close))return
+    order=next;status=next?.status;remedy=next?.remedy;open=g.openHour;close=g.closeHour
     print((map.image as HTMLCanvasElement).getContext('2d')!,g,d,order)
     map.needsUpdate=true
   }

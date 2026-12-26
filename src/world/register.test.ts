@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
 import * as T from 'three'
 import {createGame,openDay} from '../sim'
+import {amountDue} from '../sim/cupCheck'
+import {cents} from '../sim/common'
 import {oak} from '../sim/design'
 import {register,registerLines} from './register'
 import {registerPosition} from './places'
@@ -19,6 +21,14 @@ test('subtotal, pastry and oat milk surcharge reconcile with the original sale',
   o.modifier='Oat milk'
   g.products.find(p=>p.id===o.items[0].productId)!.price=7
   assert.deepEqual(registerLines(o).map(row=>row.price),[10.2,1.5,3.77])
+  o.remedy='credit'
+  o.items.push({name:'Mug',qty:1,productId:'mug',price:14.5})
+  o.total=29.97
+  const prices=registerLines(o).map(row=>row.price)
+  assert.deepEqual(prices,[10.2,1.5,3.77,14.5,-1.46])
+  assert.equal(cents(prices.reduce((a,b)=>a+b)),amountDue(o))
+  o.items.pop()
+  delete o.remedy
   o.total=13.97
   o.modifier='Extra hot'
   assert.equal(registerLines(o)[1].price,0)
@@ -62,6 +72,9 @@ test('the register stays attached to its stand and repaints once per lead ticket
   assert.equal(paint(),0)
   g.orders[0].assigned='player'
   assert.equal(paint(),1,'player pickup becomes the default')
+  g.orders[0].remedy='credit'
+  assert.equal(paint(),1,'a price adjustment on a ready order repaints immediately')
+  assert.equal(paint(),0)
   selected=g.orders[1].id
   assert.equal(paint(),1)
   g.orders.pop()
