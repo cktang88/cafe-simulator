@@ -60,6 +60,7 @@ Each link leads to the source directory containing the facial FBX export and tex
 - The aprons were constructed for this game. Each bib, waist tape, folded hem, pocket, tabs and straps form an additional skinned primitive. Their weights follow nearby torso and leg vertices with a smoother transition across the front panel. This allows the uniform to move without running a cloth simulation.
 - The original café wardrobe is built at load time from the rig in [wardrobe.ts](../src/world/wardrobe.ts). Five scarves have separate woven textures, folded collars and fringes. The field jacket has articulated sleeves, a placket, stitching, buttons and side pockets. Two caps follow the head bone. These layers share the character's existing skinning matrices. Knit patterns and the uniform's cotton weave use the garment's rest coordinates.
 - Each named guest keeps a consistent outfit across saves and visits. [Garment panels](../src/world/dyes.ts) are marked once on the source body geometry with a one-byte mask per vertex. Eleven paired dyes and the original outfit distinguish the first twelve names assigned to each portrait. Additional neighborhoods reuse those colors. The skinned jacket, cap and scarf share the original maps. Only the local material changes when two people use the same model.
+- At the till, [queue poses](../src/world/queuePose.ts) turn the shoulders according to the guest's personality and favor one hand while talking. Guests waiting their turn may look down at a phone or check a wristwatch. The camera searches both sides of a busy queue for a clear view of the person being addressed. The standing pose and eye aim use the same camera position.
 - During a table visit the [conversation camera](../src/world/conversationView.ts) looks past other guests from either side of the table and stays inside the room, including at rotated window seats. The guest turns and focuses both eyes on the owner while keeping their hands on the keyboard, book or phone. An active call or sip takes priority over eye contact. Leaving the conversation restores the previous view.
 - Seating adjusts both knees and ankles to fit the chair and keep the soles on the floor. A separate lightweight shadow under each heel and toe fades as a foot rises. The four employee duties use different captures with two-bone constraints on the wrists during mixing and brewing. The station receives a blend fraction to time the appearance of the vessel.
 - The motion files are shared across characters. Each person has independent joint transforms, a single shared skeleton for all their skinned parts and an animation mixer. Disposing a person releases that instance's bone texture. A bounded cache keeps recently used geometry and materials available while protecting characters still in use.
@@ -101,12 +102,16 @@ These checks use local resources and skip the complete room. The pose checks loa
 ```sh
 node --import tsx --test src/world/wardrobe.test.ts src/world/dyes.test.ts src/world/footContact.test.ts src/world/conversationView.test.ts
 node tools/people/check-expression.mjs
+node tools/people/check-queue.mjs
+READY=1 node --import tsx tools/people/check-till.mjs
 node tools/people/check-gaze.mjs
 node tools/people/check-posture.mjs
 ```
 
 The checks cover headwear and garment weights, bobbing foot shadows, eye convergence, eyelash motion, blinks, greetings, reactions to small talk, gestures, alternating speech, duty changes and palm placement. The gaze test checks both eyes against the owner’s position across six poses, both approaches and all 16 rigs. The posture test checks the deformed shoe vertices of all 16 guest models at both chair and sofa heights.
 
+
+The queue check measures elbows, gestures, phone and watch grips. The till check projects the actual eye positions into the running interface to catch overlapping tickets, buttons and speech. With `READY=1` it also scrolls the queue by touch and taps the fourth guest on a 320 × 568 screen. Set `WEBGL=1` to load the shop and save review frames in `frames/till-ui`. To test just the counter poses and materials, run `FAST=1 SHADOWS=1 node tools/people/till-study.mjs 5:Ethan 2:Nia 4:Eli`.
 
 To isolate the faces, render a small cast strip under the café's register lights. These runs use the same GLBs, motions, lens, reflection probe and materials as the game. The first uses the ordinary Three.js materials. The second exercises the software renderer's material substitutions. Set `WIDTH=.24` for a tight crop or `SHADOWS=1 SUN=.3` for stronger side light with dynamic shadows. Set `ANGLE` in radians and `HOUR` in 24-hour time to compare lighting and silhouette changes.
 
