@@ -15,6 +15,7 @@ import {Speaker} from './Conversation'
 import {guestLine} from './sim/dialogue'
 
 type Props=PanelProps&{
+ speaker?:string,
  room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
  pause:()=>void,paused:boolean,speed:number,setSpeed:(s:number)=>void,open:()=>void,show:(s:string)=>void,controls:ReactNode
 }
@@ -124,7 +125,7 @@ export function Floor(props:Props){
    return ()=>window.removeEventListener('keydown',key,true)
  },[explore,planning,props.tab,go,back,unavailable,floor,o])
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
- <World onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ <World speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  <div className="vignette"/>
  {explore?<WalkPad {...props} g={g} spot={spot} checkIn={name=>show('table:'+name)} close={()=>walk(false)}/>:<>
  <header className="hud">

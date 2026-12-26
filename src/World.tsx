@@ -1,4 +1,5 @@
 import {useRef,useEffect,useState} from 'react'
+import {conversationView} from './world/conversationView'
 import {makePicker,type Spot} from './world/places'
 import {art,Logo} from './Art'
 import {focusBack,type BackFocus} from './world/backView'
@@ -35,7 +36,7 @@ export function CupPreview({brand}:{brand:Brand}){
    {failed&&<small>3D rotation unavailable</small>}
  </div>
 }
-interface WorldProps {onSpot:(spot:Spot|null)=>void,speed:number,backFocus:BackFocus|null,setUnavailable:(v:boolean)=>void,g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
+interface WorldProps {speaker?:string,onSpot:(spot:Spot|null)=>void,speed:number,backFocus:BackFocus|null,setUnavailable:(v:boolean)=>void,g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
 export function World(props:WorldProps){
  const {g,view,explore,quality}=props
  const [restore,rebuild]=useState(0)
@@ -87,6 +88,7 @@ export function World(props:WorldProps){
     const gl=l.renderer.getContext() as WebGL2RenderingContext
     let fence:WebGLSync|null=null
     const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!el.closest('[inert]'))
+    const conversation=conversationView(l)
     const picker=makePicker(view,g)
     const heading=l.camera.position.clone()
     let previousSpot:Spot|null=null
@@ -115,6 +117,7 @@ export function World(props:WorldProps){
       if(document.hidden||ms-last<(l.software?160:quality?1000/45:1000/24))return
       const dt=Math.min(.19,(ms-last)/1000);last=ms
       if(resized){
+        conversation.restore()
         walking=false;settle=0
         w=el.clientWidth;h=el.clientHeight
         l.resize(w,h,l.software?.87:1)
@@ -124,6 +127,7 @@ export function World(props:WorldProps){
       }
       const newView=[v,!free&&!!o,free,JSON.stringify(current.current.backFocus)].join()
       if(lastView!==newView){
+        conversation.restore()
         aim(l,v,!free&&!!o)
         if(free){
           l.camera.position.y=1.615
@@ -141,6 +145,8 @@ export function World(props:WorldProps){
         simpler?.update()
         lit=bucket;refresh=shadows=true
       }
+      const speaker=current.current.speaker
+      if(conversation.frame(speaker,w,h,free))refresh=true
       const moved=controls.step(dt)
       if(moved){refresh=true;settle=ms+260}
       // Preserve full-resolution workstations. When moving, save the
@@ -154,8 +160,8 @@ export function World(props:WorldProps){
       }
       if(r.syncDisplays())refresh=shadows=true
       r.sync(o)
-      const moving=r.animate(dt,!paused,speed)
-      if(free||previousSpot){
+      const moving=r.animate(dt,!paused,speed,speaker)
+      if(!speaker&&(free||previousSpot)){
         const currentSpot=free?picker(l.camera.position,l.camera.getWorldDirection(heading),l.actors.children):null
         if(currentSpot!==previousSpot){
           previousSpot=currentSpot
@@ -172,6 +178,7 @@ export function World(props:WorldProps){
       }
     }
     cleanup=()=>{
+      conversation.restore()
       current.current.onSpot(null)
       offer?.withdraw()
       if(fence)gl.deleteSync(fence)

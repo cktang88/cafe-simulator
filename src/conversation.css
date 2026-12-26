@@ -69,15 +69,15 @@
  animation:none;backdrop-filter:none;background:linear-gradient(90deg,#25160829,transparent 42%,#190c057d);
  place-items:center end;padding:clamp(14px,3vw,54px)
 }
-@media(min-width:901px) and (min-height:561px){
- .game .modal .sheet:has(.counter-talk){width:min(434px,42vw);padding:26px 28px 24px;max-height:94dvh}
+@media(min-width:741px) and (min-height:561px){
+ .game .modal .sheet:has(.counter-talk){width:min(434px,44vw);padding:22px clamp(16px,2.5vw,28px) 18px;max-height:94dvh}
  .modal .counter-talk .caller{padding-right:32px}
  .modal .counter-talk .caller h2{font-size:40px}
  .modal .counter-talk .caller img{width:52px;height:58px}
  .game:has(.viewport .shown) .counter-talk .caller img{display:none}
- .game .counter-talk .replies button{padding-block:14px}
+ .game .counter-talk .replies button{padding-block:12px}
 }
-@media(max-width:900px) and (min-height:561px){
+@media(max-width:740px) and (min-height:561px){
  .game .overlay.modal:has(.counter-talk){padding:14px;place-items:end center;background:linear-gradient(transparent 25%,#180d0680)}
  .game .modal .sheet:has(.counter-talk){padding:20px 22px 14px;width:min(100%,510px);max-height:calc(100dvh - 30px)}
  .modal .counter-talk .caller{padding-right:36px}

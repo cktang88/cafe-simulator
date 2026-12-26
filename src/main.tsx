@@ -201,7 +201,7 @@ function App(){
  </>}
  {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
  {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
- <Floor game={g} go={go} change={change} tab={tab} quality={quality} visit={visit} room={room} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} quick={quick} manual={()=>{
+ <Floor game={g} speaker={popup==='talk'?ticket?.customer:popup.startsWith('table:')?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={room} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{

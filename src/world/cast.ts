@@ -435,6 +435,9 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     walk(a,dt)
   }
 
+  // Conversation pauses the simulated clock and the queue, but the person
+  // speaking can still look up, blink and answer at normal speed.
+  let dialogue='',spoken='',dialogueAge=0,utterance=0
   function display(a:Actor,dt:number,playing:boolean) {
     const person=a.person
     if(!person || a.appear>now)return false
@@ -477,8 +480,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.stride=a.stride
     data.seated=pose
     data.main=a.main
+    const talkingTo=!a.staff&&!a.member&&a.name===dialogue&&(a.stage==='seated'||a.stage==='waiting')
+    const yaw=Math.atan2(-dx,-dz)-a.yaw
+    data.lookYaw=talkingTo?T.MathUtils.clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-1.21,1.21):0
+    data.checking=talkingTo
     data.pastime=a.stage==='seated'?a.pastime:undefined
-    data.quiet=g.house?.sound==='quiet'
+    data.quiet=g.house?.sound==='quiet'||!!(a.chair&&g.guests.find(q=>q.customer===a.name)?.lowVoices)
     data.furniture=a.chair?g.decor.layout[a.chair.slot]:undefined
     data.company=false
     const group=tables.get(a.name)
@@ -496,8 +503,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.seatHeight=a.chair?.height??.48
     if(a.staff)data.work=a.stage==='waiting'&&a.job?a.job.work:'idle'
     if(!visible)return changed
-    // Wait for the dialogue menu to close and the selected guest to
-    // reach the till. No gesture time is spent on a paused frame.
+    // A response can also play after closing the slip quickly.
     const answering=!!a.reply&&a.main&&a.stage==='waiting'&&a.replyAge<a.replyLength
     const recovering=!!a.reply&&a.replyAge>=a.replyLength&&a.replyAge<a.replyLength+.65
     if((answering||recovering)&&playing)a.replyAge+=dt
@@ -510,7 +516,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     a.steps+=dt
     if(!dirty && !changed && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false
     const greeting=l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
-    const talk=answering?playing&&data.replyStrength>.15:greeting&&!a.reply
+    const talk=talkingTo?dialogueAge<utterance&&dialogueAge>.1:
+      answering?playing&&data.replyStrength>.15:greeting&&!a.reply
     person.update(playing?Math.min(.51,a.steps):0,a.moving,talk)
     if(a.staff){
       const p=a.job?.product
@@ -533,8 +540,24 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     return true
   }
 
-  function animate(dt:number,playing=true,speed?:number) {
+  function animate(dt:number,playing=true,speed?:number,visitor?:string) {
     if(!alive)return false
+    const faceTime=l.quality&&visitor?dt:0
+    if(visitor){
+      const o=g.orders.find(o=>o.customer===visitor)
+      const table=g.guests.find(q=>q.customer===visitor)
+      const line=o?.answer??o?.quote??table?.attention?.line??''
+      if(visitor!==dialogue||line!==spoken){
+        dialogue=visitor
+        spoken=line
+        dialogueAge=0
+        utterance=T.MathUtils.clamp((line.length||39)*.052+.42,1.22,4.19)
+        dirty=true
+      }else dialogueAge+=faceTime
+    }else if(dialogue){
+      dialogue=spoken=''
+      dirty=true
+    }
     dt=elapsed(g.time,dt,playing,speed)
     if(!playing)reducedClock=0
     if(!l.quality){
@@ -559,7 +582,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
         }
       }
     }
-    for(const a of people.values())if(display(a,dt,playing))changed=true
+    for(const a of people.values()){
+      const speaking=faceTime>0&&a.name===dialogue&&!a.member&&!a.staff&&
+        (a.stage==='seated'||a.stage==='waiting')
+      if(display(a,speaking?faceTime:dt,playing||speaking))changed=true
+    }
     for(const door of leaves){
       if(!door.leaf)continue
       let open=false

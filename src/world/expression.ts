@@ -5,7 +5,7 @@ import {bowl,tray} from './workPose'
 import type {GuestLook} from './guestPose'
 import {speechAt,type TableMoment} from './guestMotion'
 
-type Mood = TableMoment & {customer?:string, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
+type Mood = TableMoment & {customer?:string, checking?:boolean,lookYaw?:number, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
 
 // Eyelashes are part of the hair cutout mesh. They have their own shape
 // deltas for blink, squint and cheek rise, with a different target order.
@@ -57,12 +57,17 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   const smooth = T.MathUtils.smoothstep
   let welcome = 1, attention = role === 'guest' ? 1 : 0
   let visitor:string|undefined, tone:ReturnType<typeof character>|undefined
-  let sociable=.19,gratitude=0
+  let sociable=.19,gratitude=0,listening=0,barista=0
 
   return (dt:number, time:number, step:number, speech:number, standing:number, mood:Mood, desk?:GuestLook) => {
     const seated = role === 'seated' ? 1 : 1 - standing
     const sip=desk?.sip??0,lift=desk?.lift??0
-    const company = mood.company ? smooth(seated, .55, 1)*(1-sip) : 0
+    // Look toward the owner only when addressed. Continue respecting a
+    // lift to the lips or a call rather than pulling the head out of a grip.
+    listening=T.MathUtils.damp(listening,mood.checking?1:0,8,dt)
+    if(mood.checking)barista=T.MathUtils.damp(barista,mood.lookYaw??0,9,dt)
+    const contact=listening*(1-sip)*(1-(desk?.call??0)*.84)
+    const company = mood.company ? smooth(seated, .55, 1)*(1-sip)*(1-contact) : 0
     if (seated>.6) speech=Math.max(speech,speechAt(mood,time-seed*9,seed)*smooth(seated,.6,1))
     speech*=1-sip
     if(role!=='staff')partner=T.MathUtils.damp(partner,company?mood.partner??0:0,6,dt)
@@ -126,21 +131,23 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       task=T.MathUtils.damp(task,active?1-step:0,9,dt)
       if(active)station=T.MathUtils.damp(station,mood.work==='mix'?1:0,9,dt)
     }
-    if(desk)task=desk.down
+    if(desk)task=desk.down*(1-contact)
     const call=desk?.call??0
     const focus = (role==='seated'?1:attention) * (1 - step) *
-      ((role==='seated'?0:standing) + company + call + sip)
+      Math.min(1,Math.max(contact,(role==='seated'?0:standing)+company+call+sip))
     const glance = Math.tanh(5 * Math.sin(time * 1.34))
     // A guest behind the person ordering may glance at the menu or
     // someone moving in the room. Keep the speaker's gaze on the till.
     const waiting=role==='guest'&&mood.main===false&&!mood.ready&&seated<.01
     const scan=waiting?smooth(Math.sin(time*.89),.08,.87):0
-    const aside = (1 - welcome) * .26 * Math.cos(time * 1.65)
+    const other = (1 - welcome) * .26 * Math.cos(time * 1.65)
       + reluctant*(.084+.139*Math.sin(responseTime*6.86))
       + scan*(seed>.5?.24:-.31)+T.MathUtils.clamp(partner,-1.36,1.36)
+    const aside=T.MathUtils.lerp(other,barista,contact)
     const nodAtTable=company*(.061+.046*Math.sin(time*1.43)
       +.05*smooth(Math.sin(time*2.17),.28,.87)*Math.sin(time*5.97))
-    const elevation=pitch*(1-company)+nodAtTable-.17*scan+.089*call+sip*(.524-.47*lift)
+    const elevation=T.MathUtils.lerp(pitch*(1-company)+nodAtTable-.17*scan+.089*call+sip*(.524-.47*lift),
+      .039-.262*seated,contact)
     if (focus > .001 || task > .001) {
       origin.set(0,0,0)
       joint.identity()
