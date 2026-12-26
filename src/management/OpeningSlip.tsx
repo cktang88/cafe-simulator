@@ -1,14 +1,44 @@
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { ProductArt } from '../Art'
-import { BATCH_SIZE, money, openingHelp } from '../sim'
+import { BATCH_SIZE, formatTime, money, openingHelp } from '../sim'
+import { cancelPreorder, preorderPlan, supplyPreorder } from '../sim/preorder'
 import { prepareToOpen } from '../sim/recovery'
 import { useQuote, type PanelProps } from './common'
 import './openingSlip.css'
 
+function TeamPickup({game,go,change}:PanelProps){
+  const [asked,ask]=useState(false)
+  const info=preorderPlan(game)!
+  const {ticket,plan,cost,issue,policy,charge,confirmation}=info
+  const recipe=game.products.find(p=>p.id===plan.productId)!
+  const buy=useQuote(confirmation,()=>change(()=>supplyPreorder(game,confirmation)))
+  return <section className="opening-slip" aria-label="Team pickup">
+    <div className="slip-recipe">
+      <ProductArt product={recipe} brand={game.brand} size={54}/>
+      <div>
+        <span className="mg-eyebrow">{plan.customer} · {formatTime(game.openHour*60)} pickup</span>
+        <h3>3 × {plan.name}{plan.modifier?' · '+plan.modifier:''}</h3>
+        <p>{money(ticket.total)} due · {money(cost)} in supplies · ~{Math.ceil(ticket.duration)} min</p>
+        {issue?<p className="mg-warn">{issue}</p>:<small>Ready for prep at opening · {plan.until-game.day+1} left</small>}
+      </div>
+    </div>
+    {asked?<div className="slip-accept">
+      <button className="mg-button" autoFocus onClick={()=>ask(false)}>Keep pickups</button>
+      <button className="mg-danger" data-purchase onClick={()=>change(()=>cancelPreorder(game))}>Cancel remaining</button>
+    </div>:<div className="slip-accept">
+      <button className="mg-link" onClick={()=>ask(true)}>Cancel series</button>
+      {policy?<button className="mg-primary" onClick={()=>go(game.house?.service==='here'?'policies':'hours')}>Review {game.house?.service==='here'?'rules':'hours'}</button>:
+        charge?<button className="mg-primary" data-purchase disabled={charge>game.money} {...buy}>Buy packs · {money(charge)}</button>:
+        <button className="mg-button" onClick={()=>go('')}>Back to café</button>}
+    </div>}
+  </section>
+}
+
 // Stay on the relevant page so the owner can always choose another item,
 // a different quantity or a different source of credit.
-export function OpeningSlip({game,tab,change,go}:PanelProps) {
+export function OpeningSlip(props:PanelProps) {
+  const {game,tab,change,go}=props
   const [review,confirm]=useState('')
   const [receipt,record]=useState('')
   const help=openingHelp(game)
@@ -22,6 +52,7 @@ export function OpeningSlip({game,tab,change,go}:PanelProps) {
       return error
     })
   })
+  if(game.preorder&&tab==='menu')return <TeamPickup {...props}/>
   if(!help)return receipt?<div className="opening-slip mg-between" role="status">
     <div className="mg-stack mg-tight">
       <strong className="mg-row"><Check size={16}/> Ready to open</strong>

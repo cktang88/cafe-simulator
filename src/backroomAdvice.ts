@@ -112,12 +112,14 @@ export function openingAction(g:Game){
   if(g.phase!=='planning')return
   const help=openingHelp(g)
   if(help){
+    if(help.pickup)return {note:'To open',label:'Team pickup',target:'menu'}
     const labels={policies:'Set service',menu:'Check menu',stock:'Restock',bakery:'Bake a tray',merch:'Order goods',finance:'Check credit'}
     return {note:'To open',label:labels[help.tab],target:help.tab}
   }
   const bills=fixedCosts(g)
   if(bills.wages&&g.money<bills.total&&(g.supplierDebt||g.money<=0))
     return {note:'Low cash',label:'Check shifts',target:'staff'}
+  if(g.preorder)return {note:'At opening',label:'Team pickup',target:'menu'}
   const aging=ingredients.filter(item=>g.inventory[item.id].lots[0]?.expires===g.day+1)
   const atRisk=(item:typeof ingredients[number])=>agingLot(g,item.id,1)*item.cost/item.pack
   for(const item of aging.sort((a,b)=>atRisk(b)-atRisk(a))){

@@ -86,7 +86,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass}:
  return <div className="order-slip">
  <div className="check-clip" aria-hidden="true"/>
  <section className="ticket" data-owner={until?true:undefined} data-issue={issue?true:undefined} data-length={o.items.length} aria-label="Selected ticket">
- <div className="order-id"><span>ORDER Nº {number}</span><span>{formatTime(o.arrivedAt)}</span></div>
+ <div className="order-id"><span>{o.preorder?'TEAM PICKUP':'ORDER Nº '+number}</span><span>{formatTime(o.arrivedAt)}</span></div>
  <div className="ticket-heading"><div><span className="eyebrow">{o.regular?'Visit '+((g.regulars[o.customer]??0)+1)+' · ':''}{o.persona}</span><h2><Speaker order={o} open={()=>show('talk')}/></h2></div>
  <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
 

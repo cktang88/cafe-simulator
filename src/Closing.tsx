@@ -3,6 +3,7 @@ import {ArrowRight,Star} from 'lucide-react'
 import {cashChange,margin,money,profit,weekday,type Game} from './sim'
 import {openingPlan,wasteNote} from './sim/opening'
 import {repeatCandidates} from './sim/products'
+import {neighborhoodOffer,preorderPlan} from './sim/preorder'
 import {Logo} from './Art'
 
 function toggle(set:ReadonlySet<string>,id:string){
@@ -12,12 +13,14 @@ function toggle(set:ReadonlySet<string>,id:string){
  return next
 }
 
-export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<string>,repeats:ReadonlySet<string>)=>void}){
+export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<string>,repeats:ReadonlySet<string>,pickup:boolean)=>void}){
  const l=g.today
  const [held,hold]=useState<Set<string>>(()=>new Set())
  const [daily,repeat]=useState<Set<string>>(()=>new Set())
  const offers=repeatCandidates(g)
- const morning=useMemo(()=>openingPlan(g,held,daily),[g,held,daily])
+ const [booked,book]=useState(!!g.preorder)
+ const morning=useMemo(()=>openingPlan(g,held,daily,booked),[g,held,daily,booked])
+ const invite=useMemo(()=>preorderPlan(g,g.preorder??neighborhoodOffer(g)),[g])
  const scheduled=morning.lines.filter(line=>!daily.has(line.id))
  const best=Object.entries(l.byProduct).sort((a,b)=>b[1]-a[1])[0]
  const review=g.log.find(x=>x.day===g.day&&x.kind==='review')
@@ -57,7 +60,18 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
    {l.lost>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>reason+' '+n).join(' · ')}</p>}
    {best&&<p>Best seller · {l.productNames[best[0]]??g.products.find(p=>p.id===best[0])?.name} × {best[1]}</p>}
    {!!l.waste&&<p>{wasteNote(l)}</p>}
-   {review&&<blockquote>{review.text}</blockquote>}
+   {invite?<label className="pickup-note">
+     <span className="eyebrow">{invite.plan.customer} · {g.regulars[invite.plan.customer]} visits</span>
+     <blockquote>{g.preorder?'“See you at opening for the team order.”':'“Can I pick up three of my usual for the team each morning, Wednesday to Friday?”'}</blockquote>
+     <strong>3 × {invite.plan.name}{invite.plan.modifier?' · '+invite.plan.modifier:''}</strong>
+     <small>{money(invite.ticket.total)} at pickup · {money(invite.cost)} in supplies · ~{Math.ceil(invite.ticket.duration)} min</small>
+     <span className="pickup-check">
+       <input type="checkbox" checked={booked} onChange={e=>book(e.target.checked)}/>
+       {g.preorder?'Keep':'Book'} {invite.plan.until-g.day} {invite.plan.until-g.day===1?'pickup':'pickups'} at opening
+     </span>
+     {!booked&&g.preorder&&<small>Remaining pickups will be canceled.</small>}
+     {booked&&<small>{morning.pickup?.issue?'Check supplies before opening. ':'Payment after service. '}Manage in Menu.</small>}
+   </label>:review&&<blockquote>{review.text}</blockquote>}
   </div>
   <div className="morning">
     <span className="eyebrow">Day {g.day+1} · {weekday(g.day+1)}</span>
@@ -84,10 +98,10 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
      <div className="row">Rent &amp; wages{morning.fixed.interest>0?' + interest':''}<b>{money(morning.fixed.total)}</b></div>
      <div className="row">Planned spend<b>{money(morning.committed)}</b></div>
      {morning.overBudget>0&&<p className="issue">{money(morning.overBudget)} over your {money(g.budget)} daily budget.{morning.total>0?' Hold a delivery or service to reduce spending.':morning.fixed.wages?' Review shifts before opening.':' Check your target in Finance.'}</p>}
-     {morning.help&&<p className="issue">Nothing ready to sell. {morning.help.message}</p>}
+     {morning.help&&<p className="issue">{morning.help.pickup?'Team pickup. ':'Nothing ready to sell. '}{morning.help.message}</p>}
      {!morning.help?.offer&&morning.balance<morning.fixed.total&&<p className="issue">You’ll need {money(morning.fixed.total-morning.balance)} in sales or credit to cover closing costs.</p>}
     </div>
-    <button className="solid wide" onClick={()=>advance(held,daily)}>Start day {g.day+1} <ArrowRight size={18}/></button>
+    <button className="solid wide" onClick={()=>advance(held,daily,booked)}>Start day {g.day+1} <ArrowRight size={18}/></button>
   </div>
  </section>
 }

@@ -272,7 +272,7 @@ function App(){
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
  {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='talk'||tableTalk?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':undefined}>
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
- </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={(holds,repeats)=>{change(()=>nextDay(g,holds,repeats));visit('floor');setSpeed(1);pause(false);select('')}}/>}
+ </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={(holds,repeats,pickup)=>{change(()=>nextDay(g,holds,repeats,pickup));visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}
  {toast&&(!toast.service||live&&!locked&&room==='floor')&&
    <div role="status" className={toast.service?'toast service-toast':'toast'} data-paused={paused||undefined}>{toast.text}</div>}
