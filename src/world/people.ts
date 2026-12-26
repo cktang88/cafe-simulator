@@ -5,6 +5,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {dispose as disposeAttachments} from './build'
 import {expression} from './expression'
 import {skinLight} from './skinLight'
+import {handTone} from './handTone'
 import {workPose} from './workPose'
 import {seatPose} from './seatPose'
 import {guestPose} from './guestPose'
@@ -315,6 +316,8 @@ function prepare(scene: T.Group, key: string) {
     if (mat.map) mat.map.anisotropy = 4
     if (mat.name === 'head' || mat.name === 'body') complexion(mat,key)
     if (mat.name === 'body') {
+      handTone(mesh,key)
+      mat.vertexColors=true
       knit(mat,key)
       if(mesh.geometry.hasAttribute('clothPanel'))wovenPanels(mat)
     }
