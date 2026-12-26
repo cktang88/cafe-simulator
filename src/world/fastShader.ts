@@ -105,6 +105,14 @@ float max3(vec3 v){return max(v.r,max(v.g,v.b));}
 vec3 inverseTransformDirection(vec3 n,mat4 v){return normalize(n*mat3(v));}
 float saturate(float x){return clamp(x,0.,1.);}
 float square(float x){return x*x;}
+#ifdef FILTERED_CUBE
+uniform samplerCube uCube;
+uniform float uCubeLod;
+vec3 probe(vec3 n){return textureLod(uCube,n,uCubeLod).rgb;}
+vec3 reflectionMap(vec3 d,float rough){
+  return textureLod(uCube,d,uCubeLod*rough*(2.-rough)).rgb;
+}
+#else
 vec3 probe(vec3 n){
   return max(vec3(.0),uProbe[0]
    +n.x*(uProbe[1]+uProbe[4]*n.x+uProbe[7]*n.y+uProbe[8]*n.z)
@@ -115,6 +123,7 @@ vec3 reflectionMap(vec3 d,float rough){
   vec2 coord=vec2(atan(d.z,d.x)*.15915494,asin(clamp(d.y,-1.,1.))*.31830989)+.5;
   return textureLod(uEnv,coord,log2(1.+square(rough)*317.)).rgb;
 }
+#endif
 float visibility(){
   if(uReceive==0. || any(lessThan(vShadow,vec3(0.))) || any(greaterThan(vShadow,vec3(1.))))return 1.;
   vec2 a=uShadowSettings.zw*vec2(.47,.17);
@@ -232,7 +241,9 @@ void main() {
       vec3 irradiant=probe(uOrientation*n)*uEnvPower;
       vec3 R=normalize(mix(reflect(-v,n),n,square(square(microRough))));
       vec3 rad=reflectionMap(uOrientation*R,microRough)*uEnvPower;
-      rad=mix(rad,irradiant,smoothstep(.31,1.,microRough));
+      #ifndef FILTERED_CUBE
+        rad=mix(rad,irradiant,smoothstep(.31,1.,microRough));
+      #endif
       vec4 fit=vec4(-1.,-.0275,-.572,.022)*microRough+vec4(1.,.0425,1.04,-.04);
       float t=min(square(fit.x),exp2(-9.28*NV))*fit.x+fit.y;
       vec2 brdf=vec2(-1.04,1.04)*t+fit.zw;

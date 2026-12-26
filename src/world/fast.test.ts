@@ -174,7 +174,7 @@ test('body and facial variants preserve bone, blink and smile inputs on a shared
   f.dispose()
 })
 
-test('a prefiltered cube stays on the native pipeline, including a mid-session probe replacement',()=>{
+test('an unsupported cube stays on the native pipeline, including a mid-session probe replacement',()=>{
   const scene=new T.Scene(),material=new T.MeshStandardMaterial()
   const mesh=new T.Mesh(new T.BoxGeometry(),material)
   const cube=new T.CubeTexture()
@@ -207,4 +207,36 @@ test('a bright one-texel window contributes equally on odd and even panorama col
   }
   assert.ok(light(25)>0)
   assert.equal(light(25),light(26))
+})
+
+test('the prefiltered café cube shares its native upload, handedness and roughness levels with the software shader',()=>{
+  const faces=Array.from({length:6},()=>({
+    width:2,height:2,
+    mipmaps:[{width:2,height:2,data:new Uint16Array(16)},{width:1,height:1,data:new Uint16Array(4)}],
+  }))
+  const cube=new T.CompressedCubeTexture(faces,undefined,T.HalfFloatType)
+  cube.isPMREMTexture=true
+  let released=0
+  cube.addEventListener('dispose',()=>released++)
+  const scene=new T.Scene(),mesh=new T.Mesh(new T.SphereGeometry(),new T.MeshStandardMaterial())
+  scene.add(mesh)
+  scene.environment=cube
+  const f=fast(scene)
+  begin(scene)
+  const material=converted(mesh)
+  assert.equal(material.defines.FILTERED_CUBE,1)
+  const u=material.uniforms
+  assert.equal(u.uCube.value,cube)
+  assert.equal(u.uCubeLod.value,1)
+  assert.equal(u.uEnv.value,null)
+  assert.equal(u.uOrientation.value.elements[0],-1)
+  end(scene)
+  scene.environment=hdr()
+  f.update()
+  begin(scene)
+  assert.equal(converted(mesh).defines.FILTERED_CUBE,undefined)
+  assert.notEqual(converted(mesh),material)
+  end(scene)
+  f.dispose()
+  assert.equal(released,0)
 })

@@ -50,6 +50,7 @@ function surface(source:Surface,key:string,light:FastLight,{sampler}:FastTexture
     if(Number(stride)>1)defines.USE_MORPHNORMALS=1
   }
   if(m.alphaTest>0)defines.CUTOUT=1
+  if(uniforms.uCube.value)defines.FILTERED_CUBE=1
   const proxy=new T.RawShaderMaterial({
     name:'Café surface',glslVersion:T.GLSL3,uniforms,defines,
     vertexShader:fastVertex,fragmentShader:fastFragment,
@@ -149,7 +150,11 @@ export function fast(scene:T.Scene,root:T.Object3D=scene){
     after.apply(this,args)
   }
   return {
-    update:light.update,
+    update(){
+      const wasCube=!!light.uniforms.uCube.value
+      light.update()
+      if(wasCube!==!!light.uniforms.uCube.value)for(const source of cache.keys())release({target:source})
+    },
     dispose(){
       restore()
       scene.onBeforeRender=before

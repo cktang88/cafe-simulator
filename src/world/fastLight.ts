@@ -1,9 +1,17 @@
-// Lighting for constrained WebGL2 devices. Integrate diffuse irradiance once
-// on the CPU, then use the HDR's native mip chain for rough reflections.
+// Use a shared, prefiltered café cube directly, with an equirectangular
+// fallback for devices that cannot decompress the offline probe.
 import * as T from 'three'
 
 const probes=new WeakMap<T.Texture,T.Vector3[]>()
 const scale=1/Math.PI
+const importedCube=new T.Matrix3().set(-1,0,0,0,1,0,0,0,1)
+function cubeLod(t:T.CompressedCubeTexture){
+  const face=t.image[0]
+  const levels=face&&'mipmaps' in face?face.mipmaps:null
+  return Array.isArray(levels)?levels.length-1:-1
+}
+const filtered=(t:T.Texture|null):t is T.CompressedCubeTexture=>
+  t instanceof T.CompressedCubeTexture&&t.isPMREMTexture&&cubeLod(t)>=0
 export function environmentProbe(texture:T.Texture){
   const existing=probes.get(texture)
   if(existing)return existing
@@ -68,6 +76,7 @@ export function fastLight(scene:T.Scene){
   let source:T.Texture|null=null
   const uniforms={
     uEnv:{value:null as T.Texture|null},
+    uCube:{value:null as T.CompressedCubeTexture|null},uCubeLod:{value:0},
     uOrientation:{value:new T.Matrix3()},
     uProbe:{value:Array.from({length:10},()=>new T.Vector3())},
     uEnvPower:{value:0},
@@ -85,14 +94,19 @@ export function fastLight(scene:T.Scene){
   }
   // The prefiltered hardware probe is already GPU-ready. Its six compressed
   // faces cannot be cloned or sampled as a 2D radiance map.
-  const enabled=()=>!scene.environment?.isPMREMTexture&&!Array.isArray(scene.environment?.image)
+  const enabled=()=>filtered(scene.environment)
+    ||(!scene.environment?.isPMREMTexture&&!Array.isArray(scene.environment?.image))
   function update(){
     const next=enabled()?scene.environment:null
     if(source!==next){
       source=next
       uniforms.uEnv.value?.dispose()
       uniforms.uEnv.value=null
-      if(source){
+      uniforms.uCube.value=null
+      if(filtered(source)){
+        uniforms.uCube.value=source
+        uniforms.uCubeLod.value=cubeLod(source)
+      }else if(source){
         const map=source.clone()
         map.mapping=T.UVMapping
         map.generateMipmaps=true
@@ -106,6 +120,8 @@ export function fastLight(scene:T.Scene){
     }
     uniforms.uEnvPower.value=source?scene.environmentIntensity:0
     uniforms.uOrientation.value.setFromMatrix4(new T.Matrix4().makeRotationFromEuler(scene.environmentRotation)).transpose()
+    // Imported cube textures use opposite X handedness to render targets.
+    if(uniforms.uCube.value)uniforms.uOrientation.value.premultiply(importedCube)
     if(sun){
       unit(sun,uniforms.uSun.value)
       uniforms.uSunLight.value.copy(sun.color).multiplyScalar(sun.intensity)
