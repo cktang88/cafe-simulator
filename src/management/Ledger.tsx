@@ -1,3 +1,4 @@
+import {onRota} from '../sim/week'
 import {useRef,useState,type MouseEvent} from 'react'
 import {listedPortions} from './sellable'
 import {ArrowRight,BookMarked,ChevronLeft,ScrollText,SwatchBook,X} from 'lucide-react'
@@ -25,6 +26,7 @@ function Directory({game:g,go}:PanelProps){
    merch:listed.filter(p=>p.category==='merch').length+' listed',
    stock:stock?cash(stock)+' to refill':'Stocked',
    staff:live?g.staff.filter(p=>onDuty(g,p)).length+' on duty':
+     staff.some(p=>!onRota(g,p))?staff.filter(p=>onRota(g,p)).length+' working today':
      g.today.relief?.cover?.trial?staff.length-1+' hired · 1 trial':staff.length+' of '+MAX_STAFF+' hired',
    decor:seats(g)+' seats',
    marketing:g.campaigns.length+' running',
