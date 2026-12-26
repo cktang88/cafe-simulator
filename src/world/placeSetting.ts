@@ -32,7 +32,7 @@ export function platePlace(item:string,seat:Seat,activity?:Activity){
     const [x,z]=offsets[index]
     return {...local(seat,x-dx,z+.635),y:.753}
   }
-  return {...local(seat,side,item==='stool'?.455:.493),y:item==='stool'?1:.753}
+  return {...local(seat,side,item==='stool'?.398:working?.437:.469),y:item==='stool'?1:.753}
 }
 
 // A half-full tumbler on a folded napkin sits between existing dishes.

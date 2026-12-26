@@ -72,7 +72,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const visiting=contact>.001?mood.ownerPoint:undefined
     const company = mood.company ? smooth(seated, .55, 1)*(1-sip)*(1-contact) : 0
     if (seated>.6) speech=Math.max(speech,speechAt(mood,time-seed*9,seed)*smooth(seated,.6,1)*(1-contact))
-    speech*=1-sip
+    const bite=desk?.snack
+    speech*=(1-sip)*(1-(bite?.chew??0))
     if(role!=='staff')partner=T.MathUtils.damp(partner,company?mood.partner??0:0,6,dt)
     const phase = (time + .18 * Math.sin(time * .91) + .09 * Math.cos(time * 1.39)) % lidInterval - 1.5
     const blink = smooth(phase, -.093, -.012) * (1 - smooth(phase, .01, .136))
@@ -126,8 +127,15 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     if(sip){
       shape[morph.smile]*=1-.82*sip
       shape[morph.bigSmile]*=1-.92*sip
-      shape[morph.oh]+=.266*lift
+      if(bite?.reach)shape[morph.aa]+=.458*bite.open
+      else shape[morph.oh]+=.266*lift
       shape[morph.blink]+=.17*lift*(1-shape[morph.blink])
+    }
+    if(bite?.chew){
+      const jaw=.5+.5*Math.cos(10.8*time+.49*Math.sin(time*3.6))
+      shape[morph.aa]+=.069*jaw*bite.chew
+      shape[morph.cheek]+=(.087+.154*(1-jaw))*bite.chew
+      shape[morph.smile]*=1-.54*bite.chew
     }
     if (role === 'staff') {
       const greet = mood.work === 'cash' || mood.work === 'idle'
@@ -151,6 +159,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const nodAtTable=company*(.061+.046*Math.sin(time*1.43)
       +.05*smooth(Math.sin(time*2.17),.28,.87)*Math.sin(time*5.97))
     let elevation=pitch*(1-company)+nodAtTable-.17*scan+.089*call+sip*(.524-.47*lift)
+    if(bite?.reach)aside+=bite.side*.263*bite.reach*(1-bite.lift)
     if (focus > .001 || task > .001 || visiting) {
       origin.set(0,0,0)
       joint.identity()

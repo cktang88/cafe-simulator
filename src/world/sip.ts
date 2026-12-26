@@ -13,8 +13,12 @@ const lips=[
   [44,119],[43,121],[42,108],[36,115],
 ]
 
+export function lipPoint(index:number){
+  return new T.Vector3(lips[index][0],lips[index][1],0).multiplyScalar(.001)
+}
+
 export function drinking(root:T.Group,index:number,seed:number){
-  const lip=new T.Vector3(lips[index][0],lips[index][1],0).multiplyScalar(.001)
+  const lip=lipPoint(index)
   const start=new T.Vector3(),end=new T.Vector3(),rim=new T.Vector3()
   const horizontal=new T.Vector3(1,0,0)
   const table=new T.Quaternion(),local=new T.Quaternion()

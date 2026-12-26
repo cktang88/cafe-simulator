@@ -6,6 +6,7 @@ import {atTable,deskHeight,deskReach,speechAt,type TableMoment} from './guestMot
 import {guestProp,type TableProp} from './guestProps'
 import {dispose} from './build'
 import {drinking} from './sip'
+import {eating} from './eating'
 
 const {smoothstep,damp}=T.MathUtils
 // The actor index determines cuff width, earring depth and hairstyle.
@@ -17,6 +18,7 @@ export interface GuestLook {
   call:number
   sip:number
   lift:number
+  snack?:ReturnType<typeof eating>['state']
 }
 
 export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:number){
@@ -30,6 +32,8 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   const phone=new T.Vector3(),rotation=new T.Quaternion(),euler=new T.Euler()
   const look:GuestLook={target:new T.Vector3(),down:0,call:0,sip:0,lift:0}
   const sip=drinking(root,id,seed)
+  const bite=eating(root,id,seed,rig)
+  const meal=look.snack=bite.state
   let prop:T.Group|undefined,last:TableProp|undefined
   let weight=0,height=0,reach=0,typing=false,reading=false,mobile=false
   let speaking=0,lap=false,tilt=0
@@ -38,9 +42,10 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   function prepare(dt:number,time:number,seated:number,data:TableMoment){
     const {pastime,furniture,seatHeight}=data
     weight=smoothstep(seated,.41,.94)
-    sip.prepare(dt,data)
-    look.sip=sip.state.grip
-    look.lift=sip.state.lift
+    sip.prepare(bite.busy?0:dt,data)
+    bite.prepare(dt,data,!!sip.state.grip)
+    look.sip=Math.max(meal.reach,sip.state.grip)
+    look.lift=Math.max(meal.lift,sip.state.lift)
     data.drinking=look.sip
     typing=pastime==='laptop'
     reading=pastime==='read'
@@ -65,7 +70,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     look.down=focusing*weight*(1-look.sip)
     height=deskHeight(furniture,rig,seatHeight)
     reach=deskReach(furniture)
-    speaking=speechAt(data,time-seed*9,seed)*(1-look.sip)
+    speaking=speechAt(data,time-seed*9,seed)*(1-look.sip)*(1-meal.chew)
     data.tableVoice=speaking
     // Tilt primarily at the waist. The preserved spine curve and shoulder
     // motion keep the hands from moving the entire torso like a rigid lever.
@@ -130,7 +135,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         hand.slerpQuaternions(forward,up,gesture)
         if(gesture>.3)pose='chat'
       }
-      const hold=i?0:look.sip
+      const hold=i?0:sip.state.grip
       if(hold){
         const {angle,at,iced,size}=sip.state
         cupPosition.set((iced?.04:.046)*size+(tall?.0465:.0405)-(iced?.001:0),iced?.066:.024,-.078)
@@ -141,9 +146,18 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       }
       if(!i)pole.set(.64+.25*look.lift,-1-.29*look.lift,-.2+.37*look.lift)
       if(i)pole.set(mobile?-.49+.32*look.call:-.64,-1,mobile?-.31+1.37*look.call:-.2)
+      const pinch=meal.side===sign?meal.reach:0
+      if(pinch){
+        aiming.lerp(meal.at,pinch)
+        // Carry the hand over the rim of the plate. A straight blend
+        // between a flat and a curled finger drags the tips on the table.
+        aiming.y+=.053*Math.sin(Math.PI*pinch)
+        hand.slerp(meal.hand,pinch)
+        pole.set(sign*(.67+.23*meal.lift),-1-.24*meal.lift,-.14+.44*meal.lift)
+      }
       bend(weight,aiming,pole,hand)
       untwist(weight,!!i&&mobile)
-      curl(weight,pose,time,hold)
+      curl(weight,pose,time,hold,pinch)
     }
   })
 
@@ -157,6 +171,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         q.multiply(bone.quaternion)
       }
       sip.move(headPosition,q)
+      bite.move(headPosition,q)
     }
     if(mobile){
       rotation.setFromEuler(euler.set(tilt,-.061,.052,'YXZ'))
