@@ -53,6 +53,12 @@ export function neighborhoodIndex(name:string){
 // gifts or a class's dairy matchas never become a guest's personal usual.
 const groupContacts='Aiko Faye Simone Iman Enzo Hiro Gavin Isaac Lucia Chloe Norman Victor Yara Graham Neha Louis'
   .split(' ').map((name,portrait)=>({name,portrait}))
+// Input to the offline 3D portrait studio. Later roster blocks reuse
+// these outfits with small dye variations for the same underlying rig.
+export function portraitRoster():readonly Readonly<(typeof people)[number]>[]{
+  return people.concat(groupContacts)
+}
+
 function distinctFaces(rank:number[],choices:typeof people){
   const best=Math.min(...choices.map(p=>rank[p.portrait]))
   return choices.filter(p=>rank[p.portrait]===best)
