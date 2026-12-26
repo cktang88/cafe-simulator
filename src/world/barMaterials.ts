@@ -179,6 +179,40 @@ function millMarkings() {
   })
 }
 
+function blenderControls() {
+  return canvas(768,372,c=>{
+    c.fillStyle = '#211f1f'
+    c.fillRect(0,0,768,372)
+    c.fillStyle = '#ecdfc8'
+    c.textBaseline = 'middle'
+    c.textAlign = 'center'
+    c.font = 'bold 21px sans-serif'
+    for(const x of [106,662]) {
+      c.fillText(x<384?'POWER':'PULSE',x,67)
+      c.fillText(x<384?'OFF':'HOLD',x,328)
+    }
+    c.translate(384,206)
+    for(let i=0;i<10;i++) {
+      const a = Math.PI*(i/9-.5)*1.34
+      c.fillText(String(i+1),148*Math.sin(a),-148*Math.cos(a))
+    }
+  })
+}
+
+function jugScale() {
+  const map = canvas(160,720,c=>{
+    c.fillStyle = '#282621'
+    c.font = 'bold 34px sans-serif'
+    c.fillText('ml',18,39)
+    for(let i=0;i<=20;i++) {
+      const y=62+i*32
+      c.fillRect(126,y,i%4?19:32,3)
+      if(!(i%4)) c.fillText(String(1500-i*50),18,y+10)
+    }
+  })
+  return new THREE.MeshStandardMaterial({map,alphaTest:.4,roughness:.54,vertexColors:true})
+}
+
 function contact(box: boolean) {
   const map = canvas(128,128,c => {
     const data = c.createImageData(128,128)
@@ -235,6 +269,7 @@ function makeFinishes() {
     dry:standard(.865,.01), satin:standard(.43,.1), glossy:standard(.16,.09),
     wood:timber, glaze:speckle, powder, cloth,
     glass:glass(.12), crystal:glass(.28), ice:glass(.42),
+    controls:printed(blenderControls(),.36), graduation:jugScale(),
     gauge, sack:printed(coffeeBag(),.82), display,
     markings:printed(millMarkings(),.42),
     light:new THREE.MeshBasicMaterial({vertexColors:true}),
