@@ -1,0 +1,87 @@
+import * as T from 'three'
+import {formatTime,money,type Game,type Order} from '../sim'
+import {cents} from '../sim/common'
+import type {InteriorDesign} from '../sim/design'
+import {readable} from '../design/contrast'
+import {stamp} from './brand'
+import {canvasTex,plane} from './build'
+import {lettering} from './retailCards'
+
+// Menu edits should never reprice an active ticket. Show the upcharge for
+// an extra shot or substituted milk as a separate receipt line.
+export function registerLines(o:Order){
+  const lines=o.items.map(({qty,name,price})=>({qty,name,price:cents(qty*price)}))
+  if(o.modifier){
+    const amount=o.total-lines.reduce((sum,row)=>sum+row.price,0)
+    lines.splice(1,0,{qty:0,name:o.modifier,price:cents(Math.max(0,amount))})
+  }
+  return lines
+}
+
+const sans='"DM Sans Variable", sans-serif'
+function print(c:CanvasRenderingContext2D,g:Game,d:InteriorDesign,ticket?:Order){
+  c.save()
+  const paper=d.paper,ink=readable(paper,d.ink),color=readable(ink,g.brand.color)
+  c.fillStyle=ink;c.fillRect(0,0,768,480)
+  c.textAlign='center'
+  if(!ticket){
+    stamp(c,{...g.brand,color},384,161,131)
+    c.fillStyle=paper
+    c.font='bold 72px '+lettering(d)
+    c.fillText(g.brand.name,384,369,718)
+    c.font='540 35px '+sans
+    c.fillText(formatTime(g.openHour*60)+'  –  '+formatTime(g.closeHour*60),384,433)
+  }else{
+    c.fillStyle=paper
+    c.fillRect(0,99,768,266)
+    c.textAlign='left'
+    c.font='bold 62px '+sans
+    c.fillText(ticket.customer,30,71,444)
+    c.textAlign='right'
+    c.font='640 45px '+sans
+    c.fillText(ticket.takeaway?'To go':'For here',734,69,209)
+    const lines=registerLines(ticket)
+    for(const [i,{qty,name,price}] of lines.entries()){
+      const y=lines.length===4?162+i*61:174+i*73
+      c.fillStyle=qty?ink:readable(paper,d.accent)
+      c.font=(!qty?'550 37px ':lines.length===4?'630 44px ':'630 51px ')+sans
+      c.textAlign='left'
+      if(qty)c.fillText(''+qty,30,y,55)
+      c.fillText(name,qty?99:124,y,qty?435:410)
+      c.textAlign='right'
+      if(qty||price)c.fillText(money(price),737,y,185)
+    }
+    c.fillStyle=paper
+    c.textAlign='left'
+    c.font='640 41px '+sans
+    c.fillText(({waiting:'Total',making:'Preparing',ready:'Ready'})[ticket.status],30,438,330)
+    c.textAlign='right'
+    c.font='bold 87px '+sans
+    c.fillText(money(ticket.total),737,452,354)
+  }
+  c.restore()
+}
+
+export function register(pos:T.Group,g:Game,d:InteriorDesign,live?:T.Group){
+  // The next person at the till takes priority over those waiting for pickup.
+  const lead=()=>g.orders.find(o=>o.status==='waiting')??g.orders[0]
+  let order=lead(),status=order?.status,open=g.openHour,close=g.closeHour
+  const map=canvasTex(768,480,c=>print(c,g,d,order))
+  const display=new T.MeshStandardMaterial({map,color:0x1b1c1c,roughness:.21,
+    emissive:0xffffff,emissiveMap:map,emissiveIntensity:.82})
+  const face=plane(pos,display,0,.211,.011,.271,.169,-.32)
+  face.name='Register display'
+  face.userData.noBake=true
+  face.castShadow=face.receiveShadow=false
+  // Repainting a sale should cost one texture upload and one small quad,
+  // without re-rendering the static room, its depth of field or shadow map.
+  live?.attach(face)
+  face.onBeforeRender=()=>{
+    const next=lead()
+    if(next===order&&next?.status===status&&(next||g.openHour===open&&g.closeHour===close))return
+    order=next;status=next?.status;open=g.openHour;close=g.closeHour
+    print((map.image as HTMLCanvasElement).getContext('2d')!,g,d,order)
+    map.needsUpdate=true
+  }
+  return face
+}

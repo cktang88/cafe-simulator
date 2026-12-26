@@ -83,6 +83,7 @@ try{
   },{theme:THEME,fast:!!FAST,only:process.argv.slice(2)})
   assert.deepEqual(errors,[])
   assert(Object.keys(pictures).length,'unknown counter view')
+  if(pictures.sale&&pictures.idle)assert(pictures.sale!==pictures.idle,'stale register')
   for(const [name,data] of Object.entries(pictures)){
     const path=OUT+'/'+THEME+'-'+name+'.jpg'
     await writeFile(path,Buffer.from(data.split(',')[1],'base64'))

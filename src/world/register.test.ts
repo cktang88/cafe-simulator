@@ -1,0 +1,64 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createCanvas,Path2D} from '@napi-rs/canvas'
+import * as T from 'three'
+import {createGame,openDay} from '../sim'
+import {oak} from '../sim/design'
+import {register,registerLines} from './register'
+import {staticMeshes} from './backAO'
+
+test('subtotal, pastry and oat milk surcharge reconcile with the original sale',()=>{
+  const g=createGame()
+  openDay(g)
+  const o=g.orders[0]
+  o.items[0].qty=2
+  o.items[0].price=5.1
+  o.items.push({name:'Roll',qty:1,productId:'roll',price:3.77})
+  o.total=15.47
+  o.modifier='Oat milk'
+  g.products.find(p=>p.id===o.items[0].productId)!.price=7
+  assert.deepEqual(registerLines(o).map(row=>row.price),[10.2,1.5,3.77])
+  o.total=13.97
+  o.modifier='Extra hot'
+  assert.equal(registerLines(o)[1].price,0)
+})
+
+test('the register stays attached to its stand and repaints once per lead ticket change',t=>{
+  Object.assign(globalThis,{Path2D,document:{createElement:()=>createCanvas(1,1)}})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'Path2D');Reflect.deleteProperty(globalThis,'document')})
+  const g=createGame(),stand=new T.Group(),live=new T.Group()
+  stand.position.set(.98,1.036,.025)
+  stand.rotation.y=-.42
+  const screen=register(stand,g,oak,live)
+  assert.equal(screen.parent,live)
+  assert.equal(staticMeshes(live).length,0)
+  assert.equal(screen.castShadow,false)
+  const at=stand.localToWorld(new T.Vector3(0,.211,.011))
+  assert.ok(at.distanceTo(screen.position)<1e-8)
+  const texture=(screen.material as T.MeshStandardMaterial).map!
+  const idle=(texture.image as HTMLCanvasElement).toDataURL()
+  const paint=()=>{
+    const version=texture.version
+    ;(screen.onBeforeRender as ()=>void)()
+    return texture.version-version
+  }
+  assert.equal(paint(),0)
+  openDay(g)
+  assert.equal(paint(),1)
+  assert.ok((texture.image as HTMLCanvasElement).toDataURL()!==idle)
+  assert.equal(paint(),0)
+  g.orders.push({...g.orders[0],id:'order-2',customer:'Sam'})
+  assert.equal(paint(),0)
+  g.orders[0].status='making'
+  assert.equal(paint(),1)
+  g.orders[0].status='ready'
+  assert.equal(paint(),0)
+  g.orders.pop()
+  assert.equal(paint(),1)
+  g.orders.pop()
+  assert.equal(paint(),1)
+  assert.ok((texture.image as HTMLCanvasElement).toDataURL()===idle)
+  g.closeHour--
+  assert.equal(paint(),1)
+  assert.equal(paint(),0)
+})

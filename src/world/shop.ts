@@ -2,15 +2,14 @@ import {fernBed,fernStand} from './ferns'
 import {cornerTree} from './cornerTree'
 import {planters} from './planting'
 import type {OnPrint} from './liveSigns'
-import {readable} from '../design/contrast'
+import {register} from './register'
 import {washup} from './washup'
 import {casework,menuTexture} from './casework'
 import {counterMaterial} from './finishes'
 import * as T from 'three'
-import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,shade,shape,vec,canvasTex,type Point} from './build'
+import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,shade,shape,vec,type Point} from './build'
 import {grid,type Palette} from './interior'
 import {smallVase,bookshelf} from './furnish'
-import {stamp} from './brand'
 import {type Game} from '../sim'
 
 const tau=2*Math.PI
@@ -68,7 +67,7 @@ function rearCounter(g:T.Group,m:Palette,state:Game,watch?:OnPrint){
  plane(rear,new T.MeshStandardMaterial({map:board}),0,2.22,.16,2.55,1.428)
 }
 
-export function fixtures(m:Palette,state:Game,watch?:OnPrint){
+export function fixtures(m:Palette,state:Game,watch?:OnPrint,live?:T.Group){
  const g=new T.Group()
  rearCounter(g,m,state,watch)
  // Service well. Cabinet face is recessed behind the bullnose.
@@ -96,12 +95,7 @@ export function fixtures(m:Palette,state:Game,watch?:OnPrint){
  box(pos,m.iron,0,.016,0,.156,.028,.139,.008)
  box(pos,m.iron,0,.093,-.015,.06,.156,.038)
  box(pos,m.black,0,.207,0,.296,.195,.02,.009).rotation.x=-.32
- const screen=canvasTex(640,400,c=>{
-   c.fillStyle=m.design.paper;c.fillRect(0,0,640,400)
-   stamp(c,{...state.brand,color:readable(m.design.paper,state.brand.color)},320,184,130)
-   c.font='25px sans-serif';c.fillStyle=readable(m.design.paper,m.design.ink);c.textAlign='center';c.fillText('Tap to pay',320,358)
- })
- plane(pos,new T.MeshBasicMaterial({map:screen}),0,.211,.011,.271,.169,-.32)
+ register(pos,state,m.design,live)
  batch(g)
  g.add(casework(m,state))
  return g
