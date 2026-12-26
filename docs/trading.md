@@ -24,6 +24,15 @@ Trading profit counts the cost of everything sold or wasted during the shift, al
 
 **Repeat each morning** offers up to three orders based on that day's sales. Check a box to start recurring prep, with the first run on the next morning. Uncheck it before advancing to cancel. Pastries use pantry stock and retail refills are quoted at wholesale. Future receipts let you skip one morning. Change the ongoing target or turn it off under **Bakery** or **Merch**. If the order would run out of stock or cash, the forecast shows the shortfall before you start the next day.
 
+## Team pickups
+
+At Tuesday close, a regular who visited that day and gave at least four stars may ask for three of their usual drink each morning through Friday. The café needs to offer takeaway and open by 10 AM. The invitation on the receipt shows the price, ingredient cost and estimated prep time for each collection.
+
+- Check **Book 3 pickups at opening** to accept. The café promises the current price and the guest’s usual adjustments. Other customers will see any later changes to the menu. There is no upfront sale or delivery charge for booking.
+- Check **Menu** before opening. The order shows missing supplies, the pack price and any conflict with house rules or hours. You can buy missing packs, adjust your hours or cancel the series. Uncheck **Keep** at closing to cancel the remaining mornings.
+- Opening creates a single ticket with a short lead over the first walk-in. It reserves three cups and their ingredients. Start the batch by hand, use quick prep or let staff take it. Prep uses inventory and equipment time. Payment arrives at handoff.
+- A declined, timed-out or poorly rated pickup ends the series. Conversation and drink feedback carry forward. The guest’s own group size and seating preference stay the same on later personal visits.
+
 ## Reproducible review
 
 Run `node --import tsx tools/shift-audit.mjs` to replay 560 shifts in the simulator without a renderer. Each group uses seeds 23, 42, …, 194, 14 full days, the default shop, Jo Silva covering all hours, automatic ingredient delivery and the first free choice at incidents. Each trial validates its save at every close. The following values are means per shop over two weeks.
@@ -37,12 +46,20 @@ Run `node --import tsx tools/shift-audit.mjs` to replay 560 shifts in the simula
 
 These figures describe a specific strategy. Serving more orders changes the random sequence, so the groups can meet different guests. The trial excludes owner wages and active hand preparation. It does not predict a return for another café.
 
+Run `node --import tsx tools/shift-audit.mjs --pickups` for the same staffing and incident choices over five days with 120 seeds, from 23 to 2,284 in steps of 19. Each of the 120 accepting shops served all three pickups. The trial counted payment after any drink credit and excluded tips from pickup receipts.
+
+| Tuesday decision | Mean pickup receipts | Closing cash | Trading profit | Orders lost |
+|---|---:|---:|---:|---:|
+| Decline | $0.00 | $1,848.15 | $636.97 | 3.91 |
+| Accept | $40.65 | $1,866.97 | $655.13 | 3.81 |
+
 ### Additional checks
 
 ```sh
-node --import tsx --test src/sim/opening.test.ts src/sim/recovery.test.ts src/backroomAdvice.test.ts
+node --import tsx --test src/sim/opening.test.ts src/sim/preorder.test.ts src/sim/recovery.test.ts src/backroomAdvice.test.ts
 node --import tsx tools/closing.mjs
 node --import tsx tools/pantry.mjs
+node --import tsx tools/preorder.mjs
 node --import tsx tools/recovery.mjs
 node --import tsx tools/delegation.mjs
 ```
