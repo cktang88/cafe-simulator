@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Brand, ProductDesign} from '../sim'
 import {ball, mat} from './build'
+import {hat, tote} from './merchFabric'
 import {decorate, finishGrain, panel, tau, type Sample} from './merchSurface'
 
 type Section = [radius:number, y:number, light?:number]
@@ -119,6 +120,8 @@ export async function makeMerch(p:ProductDesign, brand:Brand, detail = true):Pro
     case 'mug': mug(g, color, brand, detail); break
     case 'bottle': bottle(g, color, brand, detail); break
     case 'cup': travel(g, color, brand, detail); break
+    case 'hat': hat(g, color, brand, detail); break
+    case 'tote': tote(g, color, brand, detail); break
     default: throw new RangeError('Unknown merchandise base ' + p.base)
   }
   return root
