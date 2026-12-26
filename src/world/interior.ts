@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {ball,batch,box,cyl,glass,group,lathe,line,lit,mat,model,pbr,place,plane,random,rod,shade,shape,vec,canvasTex,type Point} from './build'
-import type {Game} from '../sim'
+import {resolveDesign, type InteriorDesign} from '../sim/design'
 
 export const ceiling=3.92
-export function surfaces(theme:string){
+export function surfaces(theme:string, custom?:InteriorDesign){
+ const design=resolveDesign(theme,custom)
  const dark=theme==='walnut',green=theme==='fern'
  const wood=pbr(dark?'walnut':'oak',dark?0x643626:green?0xffedae:0xa25f32,1,1,.33,.84)
  const trim=pbr('walnut',dark?0x684333:green?0xfce4ac:0xa56648,.82,1,.28,.78)
@@ -18,7 +19,7 @@ export function surfaces(theme:string){
   `)
  }
  plaster.color.multiplyScalar(dark?.95:2.75)
- return {wood,trim,plaster,dark,green,
+ return {wood,trim,plaster,dark,green,design,
  panels:mat(dark?0x203530:green?0x828a68:0x3c3025,.48),
  seat:pbr('hide',dark?0x307567:green?0xf6efb9:0xb5af6e,1,1,.48,.9),
  brass:mat(0xc69652,.285,.84),iron:mat(dark?0xb68849:0x231e19,.36,.67),silver:mat(0xbab3a6,.2,.89),

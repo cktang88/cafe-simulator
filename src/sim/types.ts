@@ -76,6 +76,8 @@ export interface Employee {
   served: number
 }
 export interface Decor {
+  design?: import('./design').InteriorDesign
+  pieces?: import('./design').Pieces
   theme: string
   layout: (string | null)[] // decor IDs, row-major
   unlocked: string[] // owned theme IDs
