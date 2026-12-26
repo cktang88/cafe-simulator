@@ -1,7 +1,7 @@
 import { Boxes, ChevronDown, ChevronUp, PackagePlus, Search, ShoppingBasket } from 'lucide-react'
 import { useState } from 'react'
 import {
-  buyStock, ingredients, restock, restockQuote, setAutoRestock, setPar,
+  BATCH_SIZE, buyStock, freeQty, ingredients, restock, restockQuote, setAutoRestock, setPar,
   type Game, type Ingredient,
 } from '../sim'
 import { Choices, Meter, money, Stepper, type PanelProps } from './common'
@@ -11,16 +11,22 @@ function stockInfo(game: Game, item: Ingredient) {
   const stock = game.inventory[item.id]
   const due = stock.lots[0]?.expires || 0
   const expiring = !!due && due <= game.day + 2
-  const reserved = game.orders.reduce((sum, order) => order.status === 'waiting' ? sum + (order.ingredients[item.id] || 0) : sum, 0)
-  const low = stock.par > 0 && stock.qty - reserved <= stock.par * .25
+  const free = freeQty(game,item.id)
+  const reserved = stock.qty - free
+  // Turning off automatic orders does not turn off shortage warnings.
+  const low = (stock.par > 0 && free <= stock.par * .25) || game.products.some(product => {
+    if (!product.enabled) return false
+    if (item.id === 'cups') return !!product.temp && free < 1
+    return (product.ingredients[item.id] || 0) * (product.temp ? 1 : BATCH_SIZE) > free
+  })
   const short = Math.max(0, Math.ceil((stock.par - stock.qty) / item.pack))
-  return {stock, due, expiring, reserved, low, short}
+  return {stock, due, expiring, reserved, free, low, short}
 }
 
 const qtyLabel = (value: number, item: Ingredient) => `${Math.round(value * 100) / 100} ${item.unit}`
 
 function IngredientCard({game, item, change}: Pick<PanelProps, 'game'|'change'> & {item: Ingredient}) {
-  const {stock, due, expiring, reserved, low, short} = stockInfo(game, item)
+  const {stock, due, expiring, reserved, free, low, short} = stockInfo(game, item)
   const [packs, setPacks] = useState(1)
   const [expanded, setExpanded] = useState(false)
   const needed = game.products.filter(p => p.enabled && p.ingredients[item.id])
@@ -38,7 +44,7 @@ function IngredientCard({game, item, change}: Pick<PanelProps, 'game'|'change'> 
       <div className="mg-stack mg-tight mg-supply">
         <div className="mg-between">
           <strong className={low ? 'mg-warn' : ''}>{qtyLabel(stock.qty, item)}</strong>
-          {low && <span className="mg-badge mg-warn">{stock.qty ? 'Low' : 'Empty'}</span>}
+          {low && <span className="mg-badge mg-warn">{!stock.qty ? 'Empty' : !free ? 'Reserved' : 'Low'}</span>}
         </div>
         <Meter value={stock.qty / (stock.par || item.pack)} name={item.name + ' to target'} warn={low}/>
         <small className={expiring ? 'mg-warn' : ''}>{expiring ? `Use by day ${due - 1}` : stock.par ? `Target ${qtyLabel(stock.par, item)}` : 'No target'}</small>
@@ -71,7 +77,8 @@ function IngredientCard({game, item, change}: Pick<PanelProps, 'game'|'change'> 
           <span>Use by day {lot.expires - 1}</span>
         </div>)}
       </div>}
-      {reserved > 0 && <p className="mg-small">{qtyLabel(reserved, item)} reserved for guests in line.</p>}
+      {reserved > 0 && <p className="mg-small">{qtyLabel(reserved, item)} reserved for guests in line. {qtyLabel(free,item)} available.</p>}
+      {item.id === 'cups' && <p className="mg-small">Each takeaway drink uses one cup and lid.</p>}
       {needed.length > 0 && <p className="mg-small">Used in {needed.map(p => p.name).join(', ')}.</p>}
     </div>}
   </div>
@@ -82,6 +89,7 @@ export default function Pantry({game, change}: PanelProps) {
   const [search, setSearch] = useState('')
   const quote = restockQuote(game)
   const low = ingredients.filter(i => stockInfo(game,i).low)
+  const manual = low.filter(i => !game.inventory[i.id].par)
   const expiring = ingredients.filter(i => stockInfo(game,i).expiring)
   const short = ingredients.filter(i => stockInfo(game,i).short)
   const shown = (filter === 'low' ? low : filter === 'soon' ? expiring : filter === 'short' ? short : ingredients)
@@ -102,6 +110,9 @@ export default function Pantry({game, change}: PanelProps) {
       </div>
     </div>
     {quote > game.money && <p className="mg-callout mg-warn">Cash is short for a full refill. Order individual packs below.</p>}
+    {manual.length > 0 && <p className="mg-callout mg-warn">
+      {manual.map(i => i.name).join(', ')} · Low with no refill target. Buy packs below or set a target.
+    </p>}
     <div className="mg-between mg-stock-tools">
       <Choices name="Pantry filter" value={filter} options={[
         {id:'all', name:'All'}, {id:'low', name:'Low · ' + low.length},
