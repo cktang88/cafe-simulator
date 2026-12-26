@@ -15,8 +15,9 @@ test('window plantings and keepsakes follow the design without entering the door
   }})
   try{
     const collections=[
-      ['none','bare','line'],['none','candle','botanical'],['spare','card','check'],
+      ['none','bare','line'],['none','candle','botanical'],['spare','card','check'],['spare','lamp','line'],
       ['garden','flowers','line'],['garden','flowers','botanical'],['garden','bare','botanical'],
+      ['garden','lamp','botanical'],['garden','candle','botanical'],
     ] as const
     let gardenLeaves=0
     for(const [foliage,arrangement,motif] of collections) {
@@ -26,6 +27,9 @@ test('window plantings and keepsakes follow the design without entering the door
       batch(g).updateMatrixWorld()
       assert.equal(g.children.length===0,foliage==='none'&&arrangement==='bare')
       assert.equal(!!g.getObjectByName('window ivy'),foliage!=='none')
+      assert.equal(!!g.getObjectByName('bud vase'),arrangement==='flowers')
+      assert.equal(!!g.getObjectByName('reading lamp'),arrangement==='lamp')
+      assert.equal(!!g.getObjectByName('votive'),arrangement==='candle')
       if(foliage==='garden'){
         const ivy=g.getObjectByName('window ivy') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
         const leaves=ivy.geometry.attributes.position.count

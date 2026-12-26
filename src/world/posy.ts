@@ -135,7 +135,7 @@ function bouquet(parent:T.Group,m:Palette,seed:number,lip:number){
 
 // Three thrown profiles, all with a foot ring, contrasting slip and a deep
 // mouth. The widest base stays under 85 mm even on the smaller café tables.
-export function smallVase(parent:T.Group,m:Palette,x:number,y:number,z:number,seed:number,low=false){
+export function smallVase(parent:T.Group,m:Palette,x:number,y:number,z:number,seed:number,low=false,sides=20){
   const vase=group(parent,x,y,z)
   vase.name='bud vase'
   const type=low?0:seed%3
@@ -148,7 +148,7 @@ export function smallVase(parent:T.Group,m:Palette,x:number,y:number,z:number,se
     [neck+.004,lip*.78],[neck,lip*.82],[neck,lip-.006],[neck+.002,lip-.003],[neck+.001,lip],
     [neck-.003,lip],[neck-.004,lip-.004],[neck-.004,lip-.015],[0,lip-.016]]
   const glaze=m.ceramic.clone()
-  const body=lathe(vase,glaze,profile,20)
+  const body=lathe(vase,glaze,profile,sides)
   const attr=body.geometry.attributes.position
   const colors=new T.Float32BufferAttribute(new Float32Array(attr.count*3),3)
   const clay=new T.Color(0x865831)
@@ -160,7 +160,7 @@ export function smallVase(parent:T.Group,m:Palette,x:number,y:number,z:number,se
     const step=i%profile.length
     const c=step<4?clay:step===11||step===12||type===0&&step===5?slip:base
     // Gentle throwing marks in the glaze, keeping the foot entirely flat.
-    const angle=tau*Math.floor(i/profile.length)/20
+    const angle=tau*Math.floor(i/profile.length)/sides
     if(step>5&&step<=12)attr.setY(i,attr.getY(i)+.00052*sin(3*angle+step*.65))
     const k=step>=15?.16:step===13?1.1:.976+.031*cos(5*angle+step*2.7)
     colors.setXYZ(i,c.r*k,c.g*k,c.b*k)
