@@ -25,6 +25,7 @@ try{
     const {relight}=await import('/src/world/daylight.ts')
     const {surfaces}=await import('/src/world/interior.ts')
     const {palm}=await import('/src/world/palm.ts')
+    const {dressSills}=await import('/src/world/windowSills.ts')
     const {box,plane,group,dispose}=await import('/src/world/build.ts')
     const {ready}=await import('/src/world/readiness.ts')
     const {lampColor}=await import('/src/world/finishes.ts')
@@ -63,6 +64,16 @@ try{
     render('palm',[.32,1.235,1.236],[0,1.205,.066],44,13.4,'Overcast')
     render('fan',[.41,1.68,.549],[0,1.338,.116],40,13.52)
     render('planter',[-.114,.664,.89],[0,.352,0],45,14)
+    if(!only.length||only.includes('vines')||only.includes('ivy')){
+      const garden=surfaces('canopy')
+      const mount=group(root,4.935,-1.595,4.414,Math.PI/2)
+      dressSills(mount,garden)
+      for(const node of root.children)node.visible=node===mount||node.position.z<-.55
+      box(root,m.iron,0,1,-.577,.17,4,.059)
+      await ready()
+      render('vines',[.12,.867,1.69],[0,1.06,-.31],49,14.13)
+      render('ivy',[-.331,1.158,.62],[0,1.006,-.38],47,11.5,'Overcast')
+    }
     quick?.dispose()
     dispose(root)
     l.dispose()

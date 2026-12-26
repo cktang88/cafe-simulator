@@ -14,13 +14,26 @@ test('window plantings and keepsakes follow the design without entering the door
     createElementNS:()=>({addEventListener(){}}),
   }})
   try{
-    for(const [foliage,arrangement] of [['none','bare'],['none','candle'],['spare','card'],['garden','flowers']] as const) {
-      const m=surfaces('oak',{...oak,foliage,arrangement})
+    const collections=[
+      ['none','bare','line'],['none','candle','botanical'],['spare','card','check'],
+      ['garden','flowers','line'],['garden','flowers','botanical'],['garden','bare','botanical'],
+    ] as const
+    let gardenLeaves=0
+    for(const [foliage,arrangement,motif] of collections) {
+      const m=surfaces('oak',{...oak,foliage,arrangement,motif})
       const g=new T.Group()
       dressSills(g,m,{name:'Dawn',color:'#3a6041',logo:'cup'})
       batch(g).updateMatrixWorld()
       assert.equal(g.children.length===0,foliage==='none'&&arrangement==='bare')
       assert.equal(!!g.getObjectByName('window ivy'),foliage!=='none')
+      if(foliage==='garden'){
+        const ivy=g.getObjectByName('window ivy') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+        const leaves=ivy.geometry.attributes.position.count
+        if(motif==='line')gardenLeaves=leaves
+        else assert.ok(leaves>gardenLeaves*1.6,'botanical scheme loses clustered runners')
+        assert.equal(ivy.material.side,T.DoubleSide)
+        assert(ivy.castShadow)
+      }
       let count=0
       const v=new T.Vector3()
       g.traverse(mesh=>{
