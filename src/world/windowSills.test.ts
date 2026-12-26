@@ -18,10 +18,12 @@ test('window plantings and keepsakes follow the design without entering the door
       ['none','bare','line'],['none','candle','botanical'],['spare','card','check'],['spare','lamp','line'],
       ['garden','flowers','line'],['garden','flowers','botanical'],['garden','bare','botanical'],
       ['garden','lamp','botanical'],['garden','candle','botanical'],
+      ['spare','card','check','linen'],['garden','flowers','line','shutters'],
+      ['garden','flowers','botanical','linen'],
     ] as const
     let gardenLeaves=0
-    for(const [foliage,arrangement,motif] of collections) {
-      const m=surfaces('oak',{...oak,foliage,arrangement,motif})
+    for(const [foliage,arrangement,motif,dressing='open'] of collections) {
+      const m=surfaces('oak',{...oak,foliage,arrangement,motif,dressing})
       const g=new T.Group()
       dressSills(g,m,{name:'Dawn',color:'#3a6041',logo:'cup'})
       batch(g).updateMatrixWorld()
@@ -38,7 +40,7 @@ test('window plantings and keepsakes follow the design without entering the door
         assert.equal(ivy.material.side,T.DoubleSide)
         assert(ivy.castShadow)
       }
-      let count=0
+      let count=0,sidePots=false
       const v=new T.Vector3()
       g.traverse(mesh=>{
         if(!(mesh instanceof T.Mesh))return
@@ -48,11 +50,18 @@ test('window plantings and keepsakes follow the design without entering the door
           v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld)
           assert.ok(v.x<5.01&&v.z> -8.01,'exterior object '+v.toArray())
           assert.ok(Math.abs(v.x)>1.03||v.y>2.35,'blocked entrance '+v.toArray())
-          if(mesh.name==='window ivy'&&v.y>1.5){
-            assert.ok(v.y>1.93,'a hanging vine enters the walking path at '+v.toArray())
+          if(mesh.name==='window ivy'){
+            if(v.y>1.5)assert.ok(v.y>1.93,'a hanging vine enters the walking path at '+v.toArray())
+            else{
+              const depth=Math.min(v.z+8,5-v.x)
+              assert.ok(depth>(dressing==='open'?.07:.124),'leaf through sash or curtain '+v.toArray())
+              assert.ok(depth<.44,'leaf over bench '+v.toArray())
+              if(v.z> -4.74&&v.z< -2.1)sidePots=true
+            }
           }
         }
       })
+      assert.equal(sidePots,foliage==='garden')
       assert.ok(count<18500,String(count))
       dispose(g)
     }

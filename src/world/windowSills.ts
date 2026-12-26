@@ -15,7 +15,7 @@ const sill=.785
 function demitasse(parent:T.Group,m:Palette) {
   const a=group(parent,-.132,0,0,-.55)
   lathe(a,m.ceramic,[[0,0],[.036,.002],[.065,.01],[.068,.014],[.065,.015],
-    [.036,.006],[.023,.006],[.021,.012],[.039,.034],[.042,.064],[.039,.064],[.037,.033],[0,.021]],18)
+    [.036,.006],[.023,.006],[.021,.012],[.039,.034],[.042,.064],[.039,.064],[.037,.033],[0,.021]],15)
   line(a,m.ceramic,[[.036,.051,0],[.059,.049,0],[.057,.034,0],[.029,.025,0]],.004,5,8)
   rod(a,m.brass,[-.016,.009,.047],[.055,.016,.046],.002,.0025,5)
   ball(a,m.brass,-.023,.011,.046,.009,8).scale.set(1.51,.24,.84)
@@ -34,7 +34,7 @@ export function dressSills(parent:T.Group,m:Palette,brand?:Brand) {
     if(i!==2&&dressed(m.design))shelf.translateZ(.044)
     if(i!==1)demitasse(shelf,m)
     if(mode==='flowers'){
-      if(m.design.foliage!=='none')smallVase(shelf,m,0,0,0,i+3,false,14).scale.setScalar(1.13)
+      if(m.design.foliage!=='none')smallVase(shelf,m,0,0,0,i+3,false,12).scale.setScalar(i===1?1.28:1.13)
     }else if(mode==='candle'){
       votive(group(shelf),m,i,.19)
     }else if(mode==='lamp'){
