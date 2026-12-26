@@ -293,3 +293,82 @@
   .ledger .mg .mg-menu-row .mg-product-link strong { font-size:17px }
   .ledger .mg .mg-menu-row .mg-product-link small { font-size:10px }
 }
+
+/* One bake sheet or wholesale order stays by the stock on the shelf. */
+.mg .product-shelf { gap:12px }
+.mg .production-split {
+  display:grid;
+  grid-template-columns:minmax(0,1.27fr) minmax(304px,1fr);
+  grid-template-rows:repeat(var(--shelf-rows),auto);
+  column-gap:clamp(19px,3cqi,36px);align-items:start;
+}
+.production-split .shelf-row {
+  grid-column:1;min-width:0;position:relative;
+  padding-inline:6px;border-block-start:1px solid var(--rule);height:100%;
+}
+.production-split .shelf-row[data-open=true] {
+  background:linear-gradient(105deg,#af784224,#f8deaf4a);
+  box-shadow:inset 3px 0 #84623d;
+}
+.production-split .shelf-row[data-open=true] .mg-menu-price svg { opacity:1;color:var(--book) }
+.ledger .production-split .shelf-row .mg-menu-price { gap:2px }
+.ledger .production-split .shelf-row .mg-product-link small { line-height:1.2 }
+.mg .mg-production,.mg .shelf-hint {
+  grid-column:2;grid-row:1 / -1; position:sticky; top:0; min-width:0; width:100%;
+  background-color:#fff9ed;background-image:var(--grain);background-size:250px;background-blend-mode:multiply;
+  box-shadow:0 3px 5px #45270525; border:1px solid var(--rule); padding:15px 18px;
+}
+.mg .mg-production:before {
+  content:''; display:block; height:11px; margin:-6px 0 8px;
+  background:radial-gradient(circle,#6f513953 2px, transparent 3px) center /18px 100% repeat-x;
+}
+.mg .shelf-hint { font:600 20px/1.1 var(--display);color:var(--book) }
+.ledger .mg .order-slip-page { gap:10px }
+.order-slip-page .slip-product h3 { font-size:27px; margin-top:4px }
+.order-slip-page .slip-product .mg-link { gap:4px;min-height:30px;font-size:12px }
+.order-slip-page .slip-product .mg-eyebrow { font-size:9px }
+.order-slip-page .slip-count {
+  padding-block:8px;border-block:1px solid var(--rule); gap:2px 12px;
+  font-size:13px; font-weight:650;
+}
+.order-slip-page .slip-count small { font-size:12px; font-weight:540 }
+.order-slip-page .slip-list { gap:0 12px }
+.order-slip-page .slip-list button { overflow-wrap:anywhere }
+.order-slip-page .slip-list small { font-weight:650 }
+.order-slip-page :is(.slip-quantity,.slip-auto) { font-size:13px; gap:8px }
+.order-slip-page :is(.slip-quantity,.slip-auto) .mg-stack { gap:1px;flex:1; min-width:105px }
+.order-slip-page .slip-receipt { font:600 20px/1.1 var(--written); color:var(--book) }
+.order-slip-page .slip-auto { padding-top:12px;border-top:1px dashed #7f5e3b67 }
+.order-slip-page .slip-quantity+.mg-primary { min-height:41px }
+@container desk (max-width:780px){
+  .ledger .mg .production-split { grid-template-columns:1fr;grid-template-rows:auto; }
+  .ledger .mg .mg-production { grid-area:auto; position:static; margin-bottom:12px; }
+  .ledger .mg .mg-production::before,.ledger .mg .shelf-hint { display:none }
+  .production-split .shelf-row[data-open=true] .mg-menu-price svg { transform:rotate(90deg) }
+  .ledger .mg .shelf-row[data-open=true] { box-shadow:none }
+  .ledger .mg .order-slip-page .slip-product { gap:0 }
+  .ledger .mg .order-slip-page .slip-product :is(h3,.mg-eyebrow,.product-art) { display:none }
+  .ledger .mg .order-slip-page .slip-product .mg-link { font-size:13px;min-height:35px }
+  .ledger .mg .mg-production { padding:10px 15px 14px }
+  .ledger .mg .slip-count { border-top:none; padding-top:0 }
+  .ledger .mg .product-shelf { gap:10px }
+}
+@container desk (max-width:440px) {
+  .ledger .mg .shelf-row { padding-inline:0 }
+  .ledger .mg .mg-production { padding-inline:10px }
+  .ledger .mg .product-shelf .mg-menu-heading h3 { font-size:22px }
+  .ledger .mg .product-shelf .mg-menu-heading .mg-copy { font-size:12px;line-height:1.3 }
+  .ledger .mg .slip-count { gap:2px 5px }
+  .ledger .mg .shelf-row .mg-menu-price svg { display:block }
+}
+@container desk (max-width:360px){
+  .ledger .mg .shelf-row .mg-menu-price svg { width:12px }
+  .ledger .mg .shelf-row .mg-menu-price { font-size:11px }
+  .ledger .mg .product-shelf .mg-menu-heading h3 { font-size:20px }
+  .ledger .mg .product-shelf .mg-menu-heading .mg-copy { font-size:11px }
+  .ledger .mg .order-slip-page :is(.slip-quantity,.slip-auto) strong { font-size:12px }
+  .ledger .mg .order-slip-page :is(.slip-quantity,.slip-auto) small { font-size:11px }
+}
+@media(max-height:625px){
+ .mg .mg-production { position:static }
+}
