@@ -1,0 +1,121 @@
+import {useRef,useEffect,useState} from 'react'
+import {ChevronDown,ChevronLeft,ChevronRight,ChevronUp, X} from 'lucide-react'
+import {art} from './Art'
+import type {Game,Order,Brand} from './sim'
+import type {View} from './world/room'
+import type {Lens} from './world/lens'
+
+function release(lens:Lens){
+ lens.dispose()
+ void import('./world/build').then(({dispose})=>dispose(lens.scene))
+}
+
+export function CupPreview({brand}:{brand:Brand}){
+ const canvas=useRef<HTMLCanvasElement>(null)
+ const ref=useRef(brand);ref.current=brand
+ const redraw=useRef<()=>void>(()=>{})
+ const [failed,fail]=useState(false)
+ useEffect(()=>{
+  let dead=false,lens:Lens|undefined
+  let observer:ResizeObserver|undefined,timeout=0
+  async function show(){
+    const [{Lens},{frameIntro,intro}]=await Promise.all([import('./world/lens'),import('./world/intro')])
+    if(dead)return
+    const el=canvas.current!
+    const l=lens=new Lens(el,true)
+    const label=await intro(l,ref.current)
+    if(dead)return
+    let resized=true
+    const apply=()=>{
+     if(dead)return
+     if(resized){
+       l.resize(el.clientWidth,el.clientHeight)
+       frameIntro(l)
+     }
+     label(ref.current)
+     l.render(true,resized);resized=false
+     el.classList.add('shown')
+    }
+    redraw.current=()=>{clearTimeout(timeout);timeout=window.setTimeout(apply,l.software?115:24)}
+    observer=new ResizeObserver(()=>{resized=true;redraw.current()})
+    observer.observe(el)
+    void document.fonts.ready.then(()=>{if(!dead)redraw.current()})
+  }
+  void show().catch(e=>{console.error('Cup preview',e);fail(true)})
+  return ()=>{dead=true;observer?.disconnect();clearTimeout(timeout);if(lens)release(lens)}
+ },[])
+ useEffect(()=>redraw.current(),[brand])
+ return <div className="hero-world" style={{backgroundImage:'url('+art('intro')+')'}}><canvas ref={canvas}/>{failed&&<small>Enable WebGL 2 for live 3D</small>}</div>
+}
+
+interface WorldProps {g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
+export function World(props:WorldProps){
+ const {g,view,explore,quality}=props
+ const [error,fail]=useState(false)
+ const canvas=useRef<HTMLCanvasElement>(null)
+ const current=useRef(props);current.current=props
+ const signature=[view==='stock'||view==='kitchen'?view:'shop',g.decor.theme,g.decor.layout.join(),g.brand.name,g.brand.color,g.brand.logo,g.products.filter(p=>p.enabled).map(p=>p.base+p.name+p.price+p.special+p.color+p.topping+p.flavor).join('/')].join('|')
+ useEffect(()=>{
+   let dead=false,raf=0,lens:Lens|undefined
+   let cleanup=()=>{}
+   const el=canvas.current!
+   el.classList.remove('shown')
+   const world=async()=>{
+    const [{Lens},{room,aim},{walk}]=await Promise.all([import('./world/lens'),import('./world/room'),import('./world/walk')])
+    if(dead)return
+    const l=lens=new Lens(el,quality)
+    const r=await room(l,g,current.current.view)
+    if(dead){r.dispose();return}
+    const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!current.current.paused)
+    let resized=true
+    const observer=new ResizeObserver(()=>{if(el.clientWidth!==w||el.clientHeight!==h)resized=true})
+    let last=0,refresh=true,lastView='',lit=-1,w=0,h=0,frames=0
+    let shadows=true
+    observer.observe(el)
+    const tick=(ms:number)=>{
+      if(dead)return
+      raf=requestAnimationFrame(tick)
+      const {paused,ticket:o,view:v,explore:free}=current.current
+      if(document.hidden||ms-last<(l.software?160:quality?1000/45:1000/24))return
+      const dt=Math.min(.19,(ms-last)/1000);last=ms
+      if(resized){
+        w=el.clientWidth;h=el.clientHeight
+        l.resize(w,h,l.software?.87:1)
+        resized=false;lastView=''
+      }
+      const newView=[v,!!o,free].join()
+      if(lastView!==newView){
+        aim(l,v,!!o)
+        lastView=newView;refresh=true
+      }
+      const bucket=Math.floor(g.time/30)
+      if(bucket!==lit){
+        r.setSun()
+        lit=bucket;refresh=shadows=true
+      }
+      if(controls.step(dt))refresh=true
+      r.sync(o)
+      const moving=r.animate(dt,!paused&&quality)
+      if(refresh||moving||frames===1){
+        l.render(refresh,shadows)
+        el.classList.add('shown');el.dataset.view=v
+        frames++;refresh=shadows=false
+      }
+    }
+    const lateRefresh=window.setTimeout(()=>{refresh=shadows=true},1800)
+    cleanup=()=>{clearTimeout(lateRefresh);observer.disconnect();r.dispose();controls.dispose()}
+    raf=requestAnimationFrame(tick)
+   }
+   void world().catch(err=>{console.error('Could not initialize world',err);fail(true)})
+   return ()=>{dead=true;cancelAnimationFrame(raf);cleanup();if(lens)release(lens)}
+ },[g,signature,quality])
+ const still=art(view==='floor'?g.decor.theme:view)
+ return <div className={'viewport'+(explore?' exploring':'')} style={{backgroundImage:'url('+still+')'}}><canvas ref={canvas}/>{error&&<span className="world-error">3D unavailable · Check WebGL 2</span>}</div>
+}
+export function WalkPad({close}:{close:()=>void}){
+ const key=(key:string,held:boolean)=>window.dispatchEvent(new CustomEvent('walk-key',{detail:{key,held}}))
+ return <div className="walk-controls">
+ <div className="walk-hint glass">Drag to look · WASD to walk<button className="round" onClick={close} aria-label="Exit walk mode"><X size={18}/></button></div>
+ <div className="walk-pad">{([['W',ChevronUp],['A',ChevronLeft],['S',ChevronDown],['D',ChevronRight]] as const).map(([code,Icon])=><button className="glass" key={code} aria-label={'Walk '+code} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);key('Key'+code,true)}} onLostPointerCapture={()=>key('Key'+code,false)}><Icon/></button>)}</div>
+ </div>
+}
