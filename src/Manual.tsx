@@ -143,7 +143,7 @@ export function Manual({g,order,quality,skip,finish}:Props){
           {feedback===null?<><span>{action}<span className="timing-hint">Tap in the green</span></span><kbd>Space</kbd></>:feedback===1?<><Check size={18}/>Perfect timing</>:Math.round(feedback*100)+'% accuracy'}
         </button>
       </div>
-      <small><Pause size={12} fill="currentColor"/>Time paused <i/>{!p.temp?'Pack the full ticket':order.modifier||(order.takeaway?'To go':'Dine in')}</small>
+      <small><Pause size={12} fill="currentColor"/>Time paused <i/>{[order.takeaway?'To go':'Dine in',order.modifier].filter(Boolean).join(' · ')}</small>
     </section>
   </div>
 }

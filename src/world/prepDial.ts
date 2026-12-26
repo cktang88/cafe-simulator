@@ -44,7 +44,8 @@ export function mountDial(host:HTMLElement,d:Dial,projection:T.Matrix4,unit:stri
   face.style.height=d.h+'px'
   face.style.transform='matrix3d('+projection.elements.join(',')+')'
   const timer=document.createElement('span'),value=document.createElement('span')
-  if(d.kind==='scale')face.append(timer)
+  const showTimer=d.kind==='scale'&&unit!=='s'
+  if(showTimer)face.append(timer)
   face.append(value)
   host.append(face)
   let last='',second=-1
@@ -52,7 +53,7 @@ export function mountDial(host:HTMLElement,d:Dial,projection:T.Matrix4,unit:stri
     read(n:number,time:number){
       const current=prepReading(n,unit)
       if(current!==last){value.textContent=current;last=current}
-      if(d.kind==='scale'&&Math.floor(time)!==second){
+      if(showTimer&&Math.floor(time)!==second){
         second=Math.floor(time)
         timer.textContent=String(Math.floor(second/60)%100).padStart(2,'0')+':'+String(second%60).padStart(2,'0')
       }

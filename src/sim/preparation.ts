@@ -75,7 +75,7 @@ export function preparation(p:Product, order: Pick<Order,'modifier'|'takeaway'>)
     s.push(step('finish','Pour the blend','Keep a steady stream and stop just below the rim.',310,'ml',0,400,31))
   }else if(iced&&s.length<4){
     const light=modifier==='Light ice'
-    s.push(step('finish',light?'Add light ice':'Finish with ice','Leave enough headroom to fit the lid.',light?45:94,'g',0,light?84:145,light?9:18))
+    s.push(step('finish',light?'Add light ice':'Finish with ice',takeaway?'Leave enough headroom to fit the lid.':'Leave space below the rim to carry the glass.',light?45:94,'g',0,light?84:145,light?9:18))
   }else if(!iced&&milk&&s.length<4){
     s.push(step('finish',p.topping?'Finish the topping':'Pour the milk','Lower the spout and finish at the center of the cup.',50,'%',0,100,11))
   }
