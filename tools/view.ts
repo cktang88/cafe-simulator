@@ -1,0 +1,30 @@
+import {Lens} from '../src/world/lens'
+import {intro} from '../src/world/intro'
+import {createGame,openDay} from '../src/sim'
+import {room,aim,type View} from '../src/world/room'
+import * as T from 'three'
+const mode=location.search.slice(1)
+async function inspect(){
+ const g=createGame()
+ const lens=new Lens(document.body.appendChild(document.createElement('canvas')),true)
+ lens.renderer.domElement.style.cssText='display:block;width:100vw;height:100dvh'
+ const start=performance.now()
+ const loaded=new Promise<void>(resolve=>{T.DefaultLoadingManager.onLoad=()=>resolve()})
+ if(mode==='intro')await intro(lens,g.brand)
+ else{
+   const service=mode==='service'
+   const view=['bar','tea','stock','kitchen'].includes(mode)?mode as View:'floor'
+   if(['fern','walnut'].includes(mode))g.decor.theme=mode
+   if(service)openDay(g)
+   const r=await room(lens,g,view)
+   aim(lens,view,service)
+   if(service){r.sync(g.orders[0]);await new Promise(r=>setTimeout(r,1100));r.animate(.3,false)}
+ }
+ await loaded
+ await new Promise(r=>setTimeout(r,300))
+ console.log('Built in',performance.now()-start)
+ lens.render()
+ console.log('Rendered in',performance.now()-start)
+ ;(window as any).rendered=true
+}
+inspect()

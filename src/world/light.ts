@@ -1,13 +1,13 @@
 import * as T from 'three'
-import {environment,vec} from './build'
+import {environment} from './build'
 export async function light(scene:T.Scene,back=false){
  scene.background=new T.Color(0xffe8b7).multiplyScalar(3.3)
  scene.environment=await environment()
- scene.environmentIntensity=back?.65:.54
+ scene.environmentIntensity=back?.48:.54
  scene.environmentRotation.y=.61
  scene.fog=new T.FogExp2(0xffdfb5,.026)
- const sun=new T.DirectionalLight(0xffdfb1,back?3.3:6.9)
- sun.position.set(5,back?4:1.82,back?2:-2.1).multiplyScalar(3.8)
+ const sun=new T.DirectionalLight(0xffdfb1,back?6.5:6.9)
+ sun.position.set(5,back?2.55:1.82,back?3.25:-2.1).multiplyScalar(3.8)
  sun.castShadow=true
  const radius=back?4.5:8.5
  Object.assign(sun.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:.2,far:44})
