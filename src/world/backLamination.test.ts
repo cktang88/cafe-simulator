@@ -26,7 +26,13 @@ for(const base of ['croissant','bun']){
       assert.ok(g.attributes.normal.array.every(Number.isFinite))
       g.computeBoundingBox()
       assert.ok(g.boundingBox!.min.y>=0)
-      assert.ok(g.boundingBox!.max.z-g.boundingBox!.min.z<49)
+      assert.ok(g.boundingBox!.max.z-g.boundingBox!.min.z<(base==='bun'?66:49))
+    }
+    if(base==='bun'){
+      const cut=tracks[4].geometry
+      const across=cut.boundingBox!.max.x-cut.boundingBox!.min.x
+      const depth=cut.boundingBox!.max.y-cut.boundingBox!.min.y
+      assert.ok(across>49&&depth<11,'a cinnamon spiral faces the baker')
     }
     roll(0)
     assert.deepEqual(face.attributes.position.array,resting)

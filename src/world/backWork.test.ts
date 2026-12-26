@@ -96,3 +96,41 @@ test('contact darkening follows dough, replays exactly and leaves empty parchmen
     clear()
   }
 })
+
+test('the final turn exposes the chosen heat-safe inclusions on laminated recipes',()=>{
+  for(const base of ['croissant','bun']){
+    const recipe=game.products.find(p=>p.base===base)!
+    for(const topping of ['chips','nuts','sesame','cream','berries']){
+      const {group,shape,clear}=workSheet({...recipe,topping},game.brand)
+      const extras=group.getObjectByName('Inclusions')
+      if(topping==='berries'||topping==='cream')assert.equal(extras,undefined)
+      else{
+        assert.ok(extras)
+        assert.equal(extras.visible,false)
+        shape(.75)
+        assert.equal(extras.visible,false)
+        shape(1)
+        assert.equal(extras.visible,true)
+        shape(0)
+        assert.equal(extras.visible,false)
+      }
+      clear()
+    }
+  }
+})
+
+test('a scoring gesture leaves the right cut intact until the blade reaches it',()=>{
+  const loaf=game.products.find(p=>p.base==='bread')!
+  const {group,shape,clear}=workSheet(loaf,game.brand)
+  const {position,color}=(group.getObjectByName('Dough') as T.Mesh).geometry.attributes
+  const initial=Array.from(color.array)
+  const changed=(left:boolean)=>initial.some((v,i)=>v!==color.array[i]&&(position.getX(Math.floor(i/3))<0)===left)
+  shape(.49)
+  assert.ok(changed(true))
+  assert.ok(!changed(false))
+  shape(1)
+  assert.ok(changed(false))
+  shape(0)
+  assert.deepEqual(Array.from(color.array),initial)
+  clear()
+})

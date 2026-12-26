@@ -46,7 +46,13 @@ export function workSheet(recipe:Product,brand:Brand){
   else if(cookie)rawCookie(k)
   else if(scone)cutRound(k)
   else if(filled)bottom=portion(mould,k)
-  if(!rolled)finish(extras,k.survey(),true)
+  // Chips, nuts and fruit land on the finished roll before it is baked.
+  // Cold garnishes still wait until the tray reaches the cooling rack.
+  if(!rolled || recipe.flavor==='berry'||['chips','nuts','sesame'].includes(recipe.topping)){
+    curl?.roll(1)
+    finish(extras,k.survey(),true)
+    curl?.roll(0)
+  }
 
   function layer(source:Dough,label:string,pose:Pose,material:T.MeshStandardMaterial){
     const pieces=source.piecesForTray()
@@ -75,6 +81,7 @@ export function workSheet(recipe:Product,brand:Brand){
     let x=(col-1)*183+4*Math.sin(i*2.3),z=(row-.5)*191+4*Math.sin(i)
     let y=1
     let theta=round?i*2.39996:(rolled?.049:.135)*Math.sin(5*i+2)
+    if(spiral)theta+=smooth(progress,.9,1)*1.22*Math.cos(i*5)
     let sx=1,sy=1,sz=1
     if(scone){
       theta=(i-.5)*Math.PI/3
@@ -102,6 +109,7 @@ export function workSheet(recipe:Product,brand:Brand){
   if(curl){
     updates.unshift(progress=>{
       curl.roll(progress)
+      if(chips)chips.visible=progress===1
       const geometry=dough.geometry
       let offset=0
       for(const {geometry:g} of curl.tracks){
@@ -122,6 +130,8 @@ export function workSheet(recipe:Product,brand:Brand){
     const {geometry}=mesh
     const p=geometry.attributes.position
     const initial=Float32Array.from(p.array)
+    const color=geometry.attributes.color
+    const flour=bread&&mesh===dough?Float32Array.from(color.array):undefined
     updates.unshift(progress=>{
       for(let i=0;i<p.count;i++){
         const x=initial[i*3],y=initial[i*3+1],z=initial[i*3+2]
@@ -132,13 +142,22 @@ export function workSheet(recipe:Product,brand:Brand){
           p.setXYZ(i,x*stretch,y*(1.24-.24*progress),z*stretch)
         }else{
           const slit=Math.abs(x+.21*z)-28-z*z*.012
-          const close=(1-progress)*smooth(y,30,52)*(1-smooth(Math.abs(z),17,36))
+          // The leading edge of the blade moves across each loaf. As it
+          // reaches a cut, reveal the interior below the flour and raised lip.
+          const cutAt=.5+x/151
+          const score=smooth(progress,cutAt-.119,cutAt+.119)
+          const crust=smooth(y,30,52)*(1-smooth(Math.abs(z),17,36))
           const lip=1-smooth(Math.abs(slit+4.9),.61,4.72)
           const cut=1-smooth(Math.abs(slit),1.72,5.31)
-          p.setY(i,y+close*(4.71*cut-2.92*lip))
+          p.setY(i,y+crust*((1-score)*(4.71*cut-2.92*lip)-score*1.58*cut))
+          if(flour){
+            const groove=score*crust*cut
+            color.setXYZ(i,flour[3*i]*(1-.57*groove),flour[3*i+1]*(1-.77*groove),flour[3*i+2]*(1-.83*groove))
+          }
         }
       }
       p.needsUpdate=true
+      if(flour)color.needsUpdate=true
       geometry.computeVertexNormals()
       geometry.computeBoundingSphere()
     })
