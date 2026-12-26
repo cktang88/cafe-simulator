@@ -3,6 +3,7 @@ import {chromium} from 'playwright'
 import {writeFileSync, mkdirSync} from 'node:fs'
 // Reproducible service lineup with seated party, separate bar and tea shifts.
 // FAST=1 FACE=2 node tools/cast-study.mjs main:4 face:3 staff:6 tea:4 in:42
+// CUSTOMER=Ethan FACE=5 LINE=4 FAST=1 node tools/cast-study.mjs main:20 talk:17 queue1:12 queue2:12
 const dir=process.env.FRAMES??'frames/cast-study'
 mkdirSync(dir,{recursive:true})
 const app=await createServer({cacheDir:'node_modules/.vite-cast-review',server:{host:'127.0.0.1',watch:null,hmr:false,port:0},plugins:[{
@@ -21,8 +22,9 @@ try {
  page.on('pageerror',e=>{console.error(e.message);process.exitCode=1})
  page.on('console',m=>{if(['log','error','warning'].includes(m.type()))console.log(m.text().slice(0,1200));if(m.type()==='error')process.exitCode=1})
  await page.goto(app.resolvedUrls.local[0]+'TEST')
- await page.evaluate(async({id,weather,fast,study})=>{
+ await page.evaluate(async({id,weather,fast,study,customer,line})=>{
  const {Lens}=await import('/src/world/lens.ts')
+ const {conversationView}=await import('/src/world/conversationView.ts')
  const {room,aim}=await import('/src/world/room.ts')
  const {createGame,openDay,hire,onDuty}=await import('/src/sim/index.ts')
  const g=createGame()
@@ -30,7 +32,7 @@ try {
  openDay(g)
  g.weather=weather
  const order=g.orders[0]
- order.customer='Nia'
+ order.customer=customer
  order.portrait=id
  order.takeaway=true
  order.party=1
@@ -56,7 +58,10 @@ try {
    g.guests[1].pastry='croissant'
    g.guests[1].portions=1
  }
+ const lineCount=Math.min(5,Math.max(0,line-1))
+ for(let i=0;i<lineCount;i++)g.orders.push({...order,id:'line-'+i,portrait:[0,11,9,7,13][i],customer:['June','Ian','Nori','Miles','Adam'][i]})
  const l=new Lens(document.querySelector('#c'),true)
+ const talk=conversationView(l)
  l.resize(innerWidth,innerHeight)
  window.world=l
  const r=await room(l,g,'floor',fast)
@@ -70,12 +75,13 @@ try {
      await new Promise(ok=>setTimeout(ok,60))
    }
  }
- await waitFor(3+crew.length*2+(study?3:0))
+ await waitFor(3+crew.length*2+(study?3:0)+lineCount)
  const run=n=>{for(let i=0;i<n;i++){r.sync(g.orders[0]);r.animate(.05,true)}}
  run(3)
  let last
  window.renderView=async ([view,n,fovOffset])=>{
    const c=l.camera
+   talk.restore()
    let at=[.004,1.545,.887],target=[.005,1.39,-5],fov=52
    c.clearViewOffset()
    if(view==='staff'){at=[-.67,1.61,.63];target=[-1.61,1.31,.87];fov=59}
@@ -113,13 +119,18 @@ try {
    c.position.set(...at);c.lookAt(...target);c.fov=fov+(fovOffset||0);c.updateProjectionMatrix()
    l.config.focus.value=c.position.distanceTo(c.position.clone().set(...target))
    l.config.aperture.value=1.4
-   if(view==='main')aim(l,'floor',true)
-   run(n)
+   if(view==='main'||view==='talk'||view.startsWith('queue'))aim(l,'floor',true)
+   if(view==='talk'||view.startsWith('queue')){
+     const guest=view==='talk'?order:g.orders.find(o=>o.id==='line-'+(+view.slice(5)-1))
+     if(!guest||!talk.frame(guest.customer,innerWidth,innerHeight,false))throw Error('Guest is not ready')
+     r.sync(guest)
+     for(let i=0;i<n;i++)r.animate(.05,false,1,guest.customer)
+   }else run(n)
    l.render(last!==view,!last)
    last=view
    return {image:l.renderer.domElement.toDataURL('image/jpeg',.97),actors:l.actors.children.filter(q=>q.userData.customer).map(q=>[q.userData.customer,q.userData.activity,q.position.x.toFixed(2),q.position.z.toFixed(2),q.userData.task,q.userData.work,q.userData.pastime,q.visible])}
  }
- },{study:process.env.DESK,id:+(process.env.FACE||2),weather:process.env.SKY||'Sunny',fast:!!process.env.FAST})
+ },{line:+process.env.LINE||1,customer:process.env.CUSTOMER||'Nia',study:process.env.DESK,id:+(process.env.FACE||2),weather:process.env.SKY||'Sunny',fast:!!process.env.FAST})
  await page.waitForLoadState("networkidle")
  let last=''
  const views=process.argv.length>2?process.argv.slice(2).map(v=>{

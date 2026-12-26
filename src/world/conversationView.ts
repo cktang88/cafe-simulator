@@ -31,6 +31,36 @@ function tableAngle(actors:Object3D[],speaker:Subject,side:number,range:number){
  return {angle,distance}
 }
 
+// Keep the guest clear of the central door stile. People deeper in a
+// queue are approached from beside the line so the lens never peers
+// through the preceding customer's body.
+function counterAngle(actors:Object3D[],speaker:Subject,offset:number){
+ const {x,z}=speaker.position
+ const atBar=z> -1.3
+ // Retain a deliberate walk-up from either side of the guest.
+ const favored=Math.abs(offset)>.31?offset:atBar?-.205:.67
+ const preferred=Math.sign(favored)
+ let best=Infinity,sx=0,sz=0
+ for(const angle of [favored,preferred*.417,-preferred*.205,-preferred*.46,.89,-.89,.68,-.68]){
+   const s=Math.sin(angle),c=Math.cos(angle)
+   const range=atBar?Math.max(1.49,(.658-z)/Math.max(.67,c)):1.17
+   const u=x+range*s,v=z+range*c
+   if(!atBar&&v>-.627&&v<.659)continue
+   if(Math.abs(u)>4.51||v< -7.62)continue
+   let score=Math.abs(favored-angle)
+   for(const a of actors){
+     if(a===speaker||!a.userData.customer)continue
+     const dx=a.position.x-x,dz=a.position.z-z
+     const depth=dx*s+dz*c
+     if(depth<.19||depth>range+.28)continue
+     const overlap=.39-Math.abs(dx*c-dz*s)
+     if(overlap>0)score+=18*overlap
+   }
+   if(score<best){best=score;sx=u;sz=v}
+ }
+ return {x:sx,z:sz}
+}
+
 /** Hold a conversational composition for the active speaker without losing
  * where the owner left their feet. Restore the view even after rotating a
  * phone or switching between a barista interaction and a table visit. */
@@ -73,12 +103,9 @@ export function conversationView(l:CameraRig){
    const lounge=seated&&(fixture==='bench'||fixture==='sofa')
    const index=Number(actor.userData.seat?.split('-')[1]??0)
    const inset=lounge?(fixture==='bench'?1-index:.5-index):0
-   const distance=1.42
    const yaw=actor.rotation.y
    const eye=actor.position.y+(seated?tall?1.344:1.269:tall?1.638:1.573)
    target.set(actor.position.x,eye-.066,actor.position.z)
-   // At a table, lean in from the aisle the player chose. At a till the
-   // cashier faces the paying guest squarely, including in wide queues.
    if(seated){
       // Approach from the same side as the player but keep a three-quarter
       // view of the speaker. A cross-table shot can hide another diner
@@ -91,14 +118,10 @@ export function conversationView(l:CameraRig){
       target.x+=reach*Math.sin(yaw)+cross*Math.cos(yaw)
       target.z+=reach*Math.cos(yaw)-cross*Math.sin(yaw)
       target.y=eye-(lounge?.286:.193)
-   }else if(walking){
-      from.subVectors(previous.position,target)
-      const radius=Math.max(.01,Math.hypot(from.x,from.z))
-      from.multiplyScalar(Math.min(1,distance/radius))
-      from.add(target)
    }else{
-      from.set(target.x+Math.sin(yaw)*distance+.08,eye,target.z+distance)
-      from.z=Math.max(.665,from.z)
+      const bearing=walking?Math.atan2(previous.position.x-target.x,previous.position.z-target.z):0
+      const at=counterAngle(l.actors.children,actor,Math.max(-.93,Math.min(.93,bearing)))
+      from.set(at.x,eye,at.z)
    }
    from.y=eye+(seated?.312:.049)
    c.position.copy(from)

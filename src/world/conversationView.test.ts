@@ -160,3 +160,67 @@ test('wall seats and busy corner tables keep a clear view inside the building',a
    }
  }
 })
+
+test('the barista can address a guest at any place in a busy queue or at pickup',async()=>{
+ const {lane}=await import('./castPath')
+ const camera=new T.PerspectiveCamera(65,1.55,.014,70)
+ camera.position.set(-.329,1.566,.893)
+ const config={focus:{value:1.85},aperture:{value:1.8}} as Lens['config']
+ const actors=new T.Group(),view=conversationView({camera,actors,config})
+ for(let i=0;i<8;i++){
+   const a=new T.Group()
+   const {x,z,yaw}=lane(i)
+   a.position.set(x,0,z)
+   a.rotation.y=yaw
+   a.userData={customer:'Guest '+i,member:0,activity:'waiting',rig:i%2?'m':'f'}
+   actors.add(a)
+ }
+ const line=[...actors.children]
+ function extra(customer:string,x:number,z:number,rig:string){
+   const a=new T.Group()
+   a.userData={customer,member:0,activity:'waiting',rig}
+   a.position.set(x,0,z)
+   actors.add(a)
+   return a
+ }
+ for(const pickup of [false,true]){
+   if(pickup){
+     line.push(extra('Picking up',.624,-.91,'f'))
+     extra('Cashier',.805,.994,'m')
+     extra('Milk',-.819,.994,'f')
+   }
+   for(const guest of line)for(const [w,h] of [[900,600],[393,852],[1280,720],[741,561],[667,375]]){
+     camera.aspect=w/h
+     const who=guest.userData.customer
+     assert.ok(view.frame(who,w,h,false))
+     camera.updateMatrixWorld()
+     const start=guest.position.clone()
+     const ray=camera.position.clone().sub(start)
+     ray.y=0
+     const distance=ray.length()
+     ray.normalize()
+     const at=camera.position
+     const reason=JSON.stringify({who,pickup,w,h,eye:at.toArray()})
+     assert.ok(at.z> -7.61&&Math.abs(at.x)<4.61&&Math.abs(at.z)>.62,reason)
+     assert.ok(distance>=1.16&&distance<2.1,reason)
+     for(const other of actors.children){
+       if(other===guest)continue
+       const delta=other.position.clone().sub(start)
+       const range=delta.dot(ray)
+       if(range>.19&&range<distance+.28){
+         assert.ok(Math.abs(delta.x*ray.z-delta.z*ray.x)>.371,reason)
+       }
+     }
+     const eye=guest.userData.rig==='m'?1.638:1.573
+     for(const side of [-.104,.104]){
+       const p=new T.Vector3(start.x+side,eye,start.z+.099).project(camera)
+       const x=(p.x+1)*.5,y=(1-p.y)*.5
+       const narrow=w<741||h<=560
+       assert.ok(x>.055&&x<(narrow?.945:.514),reason)
+       assert.ok(y>.095&&y<(narrow?.39:.55),reason)
+     }
+     if(guest===line[0])assert.ok(Math.abs(at.x)>.289,reason)
+     view.restore()
+   }
+ }
+})

@@ -486,7 +486,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.main=a.main
     const talkingTo=!a.staff&&!a.member&&a.name===dialogue&&(a.stage==='seated'||a.stage==='waiting')
     data.checking=talkingTo
-    if(talkingTo){
+    // The normal ticket view is also off axis. A guest at the front of
+    // the queue follows the cashier until they turn to another task.
+    data.atTill=a.main&&a.stage==='waiting'&&!a.staff&&a.goal.kind==='line'&&a.z> -1.3&&
+      camera.z>.61&&camera.z<1.64&&Math.abs(camera.x)<.49
+    if(talkingTo||data.atTill){
       // Lens position relative to the pelvis in the actor's space. A guest
       // leaning over a book and a standing customer have different eye lines.
       const aim=data.ownerPoint??=new T.Vector3()

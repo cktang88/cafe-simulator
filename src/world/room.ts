@@ -32,8 +32,10 @@ export function aim(l:Lens,mode:View,guest=false){
  l.config.focus.value=mode==='floor'?1.85:1
  l.config.aperture.value=guest?1.8:1.1
  if(mode==='floor'){
-  c.position.set(guest?.004:-.103,guest?1.545:1.624,guest?.887:1.38)
-  if(guest)c.lookAt(.005,1.39,-5)
+  // Aim past the guest's right shoulder. The door stile passes beside
+  // their face and the next customer remains visible to the left.
+  c.position.set(guest?-.329:-.103,guest?1.566:1.624,guest?.893:1.38)
+  if(guest)c.lookAt(narrow?.008:.043,1.477,-.884)
   else c.lookAt(.238,1.35,-4.25)
   c.fov=off?57:narrow?74:guest?52:54
   if(off)c.setViewOffset(1000*c.aspect,1000,0,177,1000*c.aspect,1000)

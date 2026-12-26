@@ -5,7 +5,7 @@ import {bowl,tray} from './workPose'
 import type {GuestLook} from './guestPose'
 import {speechAt,type TableMoment} from './guestMotion'
 
-type Mood = TableMoment & {customer?:string, checking?:boolean,ownerPoint?:T.Vector3, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
+type Mood = TableMoment & {customer?:string, checking?:boolean,atTill?:boolean,ownerPoint?:T.Vector3, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
 
 // Eyelashes are part of the hair cutout mesh. They have their own shape
 // deltas for blink, squint and cheek rise, with a different target order.
@@ -65,7 +65,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     // Look toward the owner only when addressed. Continue respecting a
     // lift to the lips or a call rather than pulling the head out of a grip.
     // A held reduced-motion frame still needs a single focused pose.
-    listening=dt?T.MathUtils.damp(listening,mood.checking?1:0,10,dt):mood.checking?1:0
+    const address=mood.checking?1:mood.atTill?.87*(1-(desk?.down??0)):0
+    listening=dt?T.MathUtils.damp(listening,address,10,dt):address
     const contact=listening*(1-sip)*(1-(desk?.call??0)*.84)
     const visiting=contact>.001?mood.ownerPoint:undefined
     const company = mood.company ? smooth(seated, .55, 1)*(1-sip)*(1-contact) : 0
