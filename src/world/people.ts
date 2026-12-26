@@ -4,6 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {dispose as disposeAttachments} from './build'
 import {expression} from './expression'
 import {workPose} from './workPose'
+import {seatPose} from './seatPose'
 
 export type Role = 'guest' | 'staff' | 'seated'
 export type Work = 'idle' | 'cash' | 'brew' | 'mix'
@@ -229,6 +230,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     mix: 0, brew: 0,
     fallback: index % 2 ? 'brew' : 'mix',
   } : undefined
+  const fitLegs = role === 'staff' ? undefined : seatPose(actor, rig, seed)
   const animateFace = expression(actor, role, rig, seed)
   let age = 0, speech = 0, step = 0, done = false
 
@@ -283,6 +285,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
       duties.aim(mix, brew, time)
       root.userData.workBlend = root.userData.work === 'mix' ? mix : root.userData.work === 'brew' ? brew : 0
     }
+    fitLegs?.(role === 'seated' ? 1 : 1 - standing, root.userData.seatHeight)
     animateFace(dt, time, step, speech, standing, root.userData)
   }
 
