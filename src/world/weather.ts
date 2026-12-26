@@ -69,6 +69,14 @@ vec3 streetAir(vec3 c,vec3 p) {
   vec3 afternoon=mix(vec3(.71,.71,.68),vec3(.39,.48,.58),cloud);
   vec3 air=mix(afternoon,vec3(.012,.028,.068),night);
   vec3 glow=mix(vec3(1.19,1.19,1.21),vec3(.37,.52,.81),night);
+  // Out from under the awning, the pavement and passersby see
+  // an unobstructed sky. Preserve the black reveals at each window.
+  if(exterior<1.5){
+    float sun=(1.-cloud)*(1.-night);
+    float clear=sun*smoothstep(.43,3.63,outside);
+    glow+=vec3(.53,.53,.609)*clear;
+    air+=vec3(.236,.29,.464)*sun;
+  }
   vec3 street=mix(c*glow,air,haze);
   if(night>.001&&exterior<1.5)street=mix(street,nightStreet(street,p),night);
   return mix(c,street,onStreet);

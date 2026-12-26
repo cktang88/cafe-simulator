@@ -493,8 +493,13 @@ class Block {
           float daylight=.17+.83*clamp(keyLight*.167,0.,1.);
           vec3 outsideNormal=inverseTransformDirection(normal,viewMatrix);
           float skyFactor=.75+.25*outsideNormal.y;
+          float openSky=smoothstep(.9,6.35,keyLight)*skyFactor;
+          // The room probe is too dark across the road. Upper moldings
+          // and projecting sills see a much larger patch of blue sky than
+          // the undersides of a canopy or a display shelf.
+          vec3 daylightFill=vec3(.52,.67,.88)+vec3(1.13,1.16,1.22)*openSky;
           outgoingLight+=daylight*(vec3(.013,.016,.021)+
-            diffuseColor.rgb*vec3(.52,.67,.88)*skyFactor);
+            diffuseColor.rgb*daylightFill*skyFactor);
           ${glow?displayLighting:''}
           ${pane?plateGlass:''}
           #include <opaque_fragment>

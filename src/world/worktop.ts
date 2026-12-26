@@ -70,14 +70,23 @@ const glint=/* glsl */`
   vec3 reflected=reflect(-eye,grainNormal);
   float blur=roughnessFactor*roughnessFactor;
   float sky=counterSky(bench,reflected,blur*.71);
+  // Polished patches return a broad, cool image of the arched panes.
+  // Blend the rough part of the grain separately from the waxy glints.
+  vec3 rising=normalize(vec3(reflected.x,.538*reflected.y,reflected.z));
+  float broadSky=counterSky(bench,rising,.029+blur*.354);
+  float blue=.0;
   float grazing=pow(1.-clamp(dot(grainNormal,eye),0.,1.),5.);
   vec3 tint=vec3(.18,.20,.26);
   #if NUM_DIR_LIGHTS > 0 || defined(CAFE_SUN)
     tint+=directionalLights[0].color*.142;
+    blue=smoothstep(.7,6.75,directionalLights[0].color.g);
   #endif
   float glow=counterLight(bench,reflected,blur*.95);
   outgoingLight+=uBulb*glow*(.31+1.49*grazing);
-  outgoingLight+=tint*sky*(.076+1.08*grazing)*(.96+.62*marks.b*apron);
+  float sheen=.96+.62*marks.b*apron;
+  vec3 skyColor=vec3(.694,.84,.977)*blue;
+  outgoingLight+=tint*sky*(.076+1.08*grazing)*sheen;
+  outgoingLight+=skyColor*(.072*sky+.185*broadSky)*(.338+1.55*grazing)*sheen;
 `
 
 export function worktop(d:InteriorDesign){
