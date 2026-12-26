@@ -20,6 +20,7 @@ import {amountDue,discount} from './sim/cupCheck'
 import {remedies} from './sim/remake'
 
 type Props=PanelProps&{
+ setup?:boolean
  speaker?:string,notice?:{text:string;receipt?:Receipt},
  handoff:(order:Order,asIs?:boolean)=>void,pass:(order:Order)=>void,
  room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
