@@ -127,3 +127,28 @@ test('no seats or cups routes the owner to a way to reopen',()=>{
   assert.equal(g.orders[0].takeaway,false)
   assert.ok(validateGame(g))
 })
+
+test('table service remembers the number of real pastries on the side of a drink',()=>{
+  const g=createGame(954)
+  for(const p of g.products){p.enabled=['latte-hot','croissant'].includes(p.id);p.special=false}
+  setHouse(g,{service:'here'})
+  openDay(g)
+  for(let i=0;i<400;i++){
+    g.orders=[]
+    arrive(g)
+    const order=g.orders[0]
+    if(order?.items[1]?.productId!=='croissant')continue
+    serve(g,order)
+    const q=g.guests[0]
+    assert.equal(q.pastry,'croissant')
+    assert.equal(q.portions,order.items[1].qty)
+    assert.ok(validateGame(g))
+    q.portions=q.party+1
+    assert.ok(!validateGame(g))
+    q.portions=1
+    q.pastry='latte-hot'
+    assert.ok(!validateGame(g))
+    return
+  }
+  assert.fail('Could not find a seated breakfast order')
+})

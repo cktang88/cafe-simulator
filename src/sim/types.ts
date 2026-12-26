@@ -143,6 +143,8 @@ export interface Order {
   ingredients: Record<string, number>
 }
 export interface Guest {
+  pastry?: string
+  portions?: number
   activity?: Activity
   since?: number
   shortened?: boolean

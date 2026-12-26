@@ -21,7 +21,7 @@ try {
  page.on('pageerror',e=>{console.error(e.message);process.exitCode=1})
  page.on('console',m=>{if(['log','error','warning'].includes(m.type()))console.log(m.text().slice(0,1200));if(m.type()==='error')process.exitCode=1})
  await page.goto(app.resolvedUrls.local[0]+'TEST')
- await page.evaluate(async({id,weather,fast})=>{
+ await page.evaluate(async({id,weather,fast,study})=>{
  const {Lens}=await import('/src/world/lens.ts')
  const {room,aim}=await import('/src/world/room.ts')
  const {createGame,openDay,hire,onDuty}=await import('/src/sim/index.ts')
@@ -34,7 +34,12 @@ try {
  order.portrait=id
  order.takeaway=true
  order.party=1
- g.guests=[{customer:'Eli',portrait:4,party:2,until:500}]
+ g.guests=[{customer:'Eli',portrait:4,party:2,until:500,activity:'chat'}]
+ if(study){
+   g.guests.push(...['laptop','call',study==='read'?'read':'phone'].map((activity,i)=>({
+     activity,customer:['Alice','Luca','Ivy'][i],portrait:[1,6,0][i],party:1,until:510,since:g.time,
+   })))
+ }
  const crew=g.staff.filter(e=>e.hired&&onDuty(g,e))
  for(const [i,worker] of crew.entries()){
    const id=i?'matcha-iced':'latte-hot'
@@ -44,6 +49,13 @@ try {
    g.orders.push(o)
  }
  g.visits.Eli={day:1,rating:5,favorite:'matcha-iced'}
+ if(study){
+   g.visits.Alice={day:1,rating:5,favorite:'latte-hot'}
+   g.visits.Luca={day:1,rating:5,favorite:'matcha-iced'}
+   g.visits.Ivy={day:1,rating:5,favorite:'croissant'}
+   g.guests[1].pastry='croissant'
+   g.guests[1].portions=1
+ }
  const l=new Lens(document.querySelector('#c'),true)
  l.resize(innerWidth,innerHeight)
  window.world=l
@@ -58,7 +70,7 @@ try {
      await new Promise(ok=>setTimeout(ok,60))
    }
  }
- await waitFor(3+crew.length*2)
+ await waitFor(3+crew.length*2+(study?3:0))
  const run=n=>{for(let i=0;i<n;i++){r.sync(g.orders[0]);r.animate(.05,true)}}
  run(3)
  let last
@@ -74,6 +86,17 @@ try {
      at=[x+Math.sign(x)*1.74,1.31,z-.52]
      target=[x,1.016,z-.49]
      fov=58
+   }
+   if(view==='room'){at=[.158,1.42,-.81];target=[.3,1.16,-6];fov=63}
+   if(['laptop','read','call','phone','keyboard','pages','screen','ear'].includes(view)){
+     const name=['laptop','keyboard','screen'].includes(view)?'Alice':['call','ear'].includes(view)?'Luca':'Ivy'
+     const sitter=l.actors.children.find(x=>x.userData.customer===name)
+     const {x,y,z}=sitter.position,a=sitter.rotation.y
+     const front=['keyboard','screen','pages'].includes(view)?-.42:1.05
+     const side=view==='ear'?-.92:['screen','keyboard','pages'].includes(view)?.72:.81
+     at=[x+side*Math.cos(a)+front*Math.sin(a),1.374+y,z+front*Math.cos(a)-side*Math.sin(a)]
+     target=[x+.27*Math.sin(a),y+(front<0?.89:1.025),z+.27*Math.cos(a)]
+     fov=front<0?43:47
    }
    if(view==='seats'){at=[.475,1.40,-2.68];target=[-1.54,.995,-2.35];fov=57}
    if(view==='low'){at=[.35,.651,-2.53];target=[-1.54,.635,-2.31];fov=50}
@@ -94,9 +117,9 @@ try {
    run(n)
    l.render(last!==view,!last)
    last=view
-   return {image:l.renderer.domElement.toDataURL('image/jpeg',.97),actors:l.actors.children.filter(q=>q.userData.customer).map(q=>[q.userData.customer,q.userData.activity,q.position.x.toFixed(2),q.position.z.toFixed(2),q.userData.task,q.userData.work,q.visible])}
+   return {image:l.renderer.domElement.toDataURL('image/jpeg',.97),actors:l.actors.children.filter(q=>q.userData.customer).map(q=>[q.userData.customer,q.userData.activity,q.position.x.toFixed(2),q.position.z.toFixed(2),q.userData.task,q.userData.work,q.userData.pastime,q.visible])}
  }
- },{id:+(process.env.FACE||2),weather:process.env.SKY||'Sunny',fast:!!process.env.FAST})
+ },{study:process.env.DESK,id:+(process.env.FACE||2),weather:process.env.SKY||'Sunny',fast:!!process.env.FAST})
  await page.waitForLoadState("networkidle")
  let last=''
  const views=process.argv.length>2?process.argv.slice(2).map(v=>{

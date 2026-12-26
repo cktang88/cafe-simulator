@@ -200,7 +200,10 @@ export function serveOrder(g: Game, id: string): Result {
   if (!order.takeaway) {
     const activity=order.activity??(order.party>1?'chat':'break')
     const until=g.time+seatingTime(order.persona,activity,random(g),order.tableLimit)
-    g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until})
+    const side=product.temp?order.items.slice(1).find(item=>g.products.some(p=>p.id===item.productId&&p.category==='bakery')):undefined
+    g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until,
+      ...(side?{pastry:side.productId,portions:side.qty}:{}),
+    })
   }
   removeTicket(g, order)
   respondToNoise(g)

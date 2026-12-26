@@ -225,6 +225,9 @@ function validService(g: Game): boolean {
   if (!Array.isArray(g.guests) || g.guests.length > 48 || !g.guests.every(s =>
     plain(s) && (s.activity===undefined||activities.includes(s.activity)) &&
     (s.since===undefined||numeric(s.since,g.openHour*60,g.time)) &&
+    (s.pastry===undefined?s.portions===undefined:
+      productId(g,s.pastry)&&s.portions!==undefined&&integer(s.portions,1,s.party)&&
+      (!starterIds.has(s.pastry)||bases.some(b=>b.id===s.pastry&&b.category==='bakery'))) &&
     (s.shortened===undefined||typeof s.shortened==='boolean') && named(s.customer,32) && integer(s.portrait,0,15) && integer(s.party,1,4) && numeric(s.until,g.time,g.time+180)
   ) || occupied(g) > seats(g)) return false
   if (!plain(g.regulars) || !plain(g.visits) || Object.keys(g.regulars).length !== Object.keys(g.visits).length ||
