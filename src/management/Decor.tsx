@@ -7,6 +7,7 @@ import {
   seats, setComfort, comfortQuote, swapFurniture, themes, type Game,
 } from '../sim'
 import { cash, Choices, Metric, type PanelProps } from './common'
+import { overBudget } from './shiftPlan'
 import './decor.css'
 
 const furnishing = (id: string | null) => decorCatalog.find(d => d.id === id)
@@ -103,6 +104,7 @@ function Installations({game, change}: PanelProps) {
   const selected = themes.find(t => t.id === id)!
   const active = id === game.decor.theme
   const charge = comfortQuote(game,id)
+  const excess = overBudget(game,charge)
   const after = comfort({...game,decor:{...game.decor,theme:id}})
   return <div className="mg-stack">
     <h3>Comfort upgrades</h3>
@@ -125,7 +127,8 @@ function Installations({game, change}: PanelProps) {
         {active ? <><Check size={15}/> In use</> : !charge ? 'Use installation' : 'Buy & apply · ' + cash(charge)}
       </button>
     </div>
-    {charge>Math.max(0,game.money)&&<p className="mg-copy">You need {cash(charge-game.money)} more for this work.</p>}
+    {charge>Math.max(0,game.money)?<p className="mg-copy">You need {cash(charge-game.money)} more for this work.</p>:
+      excess>0&&game.phase==='planning'&&<small className="mg-warn">{cash(excess)} over today's budget</small>}
   </div>
 }
 
@@ -155,6 +158,7 @@ function Layout({game, change}: PanelProps) {
   const current = layout[slot]
   const changed = candidate !== current
   const cost = furnitureQuote(game, slot, candidate)
+  const excess = overBudget(game,cost)
   const draft: Game = {...game, decor: {...game.decor, layout: layout.map((id,i) => i === slot ? candidate : id)}}
   const select = (i: number) => {
     if (moving) {
@@ -191,6 +195,9 @@ function Layout({game, change}: PanelProps) {
         {moving ? <p className="mg-callout">Select a destination to move or swap furniture for free.</p>
           : changed ? <div className="mg-stack mg-tight">
             <p className="mg-copy">{seats(draft)} seats · {comfort(draft)} comfort after change{current ? ' · 50% trade-in on ' + furnishing(current)?.name : ''}</p>
+            {game.phase==='planning'&&(cost>Math.max(0,game.money)?
+              <small className="mg-warn">Need {cash(cost-game.money)} more cash</small>:
+              excess>0&&<small className="mg-warn">{cash(excess)} over today's budget</small>)}
             <div className="mg-row">
               <button type="button" className="mg-button" onClick={() => choose(current)}>Cancel</button>
               <button type="button" className="mg-primary mg-grow" data-purchase disabled={game.phase !== 'planning' || (cost > 0 && cost > game.money)}

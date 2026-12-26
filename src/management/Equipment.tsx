@@ -6,6 +6,7 @@ import {
   type EquipmentSpec,
 } from '../sim'
 import { cash, Meter, percent, type PanelProps } from './common'
+import { overBudget } from './shiftPlan'
 import './equipment.css'
 
 const rooms = {espresso:'bar', prep:'tea', oven:'kitchen'}
@@ -19,6 +20,7 @@ function StationCard({station, game, change}: Pick<PanelProps,'game'|'change'> &
   const time = timeFactor(game, id)
   const worn = condition < 50
   const canUpgrade = game.phase === 'planning' && next && game.money >= next.cost
+  const excess=overBudget(game,next?.cost ?? 0)
   const install = () => change(() => {
     const error = upgradeEquipment(game, id)
     if (!error) setConfirm(false)
@@ -57,6 +59,7 @@ function StationCard({station, game, change}: Pick<PanelProps,'game'|'change'> &
         </div>
         {confirm ? <div className="mg-stack mg-tight">
           <small>{cash(game.money - next.cost)} cash after purchase</small>
+          {excess>0&&<small className="mg-warn">{cash(excess)} over today's budget</small>}
           <div className="mg-row">
             <button type="button" className="mg-button" onClick={() => setConfirm(false)}>Cancel</button>
             <button type="button" className="mg-primary mg-grow" data-purchase disabled={!canUpgrade} onClick={install}>Install · {cash(next.cost)}</button>
