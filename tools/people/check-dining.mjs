@@ -38,12 +38,19 @@ try{
       const q=root.quaternion.clone(),angle=q.clone()
       const eyes=['LEye','REye'].map(k=>root.getObjectByName(k))
       const elbow=root.getObjectByName('LForearm'),wrist=root.getObjectByName('LHand')
+      const forearms=[elbow,root.getObjectByName('RForearm')]
+      const trackRoll=()=>{
+        for(const {quaternion:{x,w}} of forearms){
+          const roll=Math.abs(Math.atan(x/w))*360/Math.PI
+          row.roll=Math.max(row.roll,roll)
+        }
+      }
       const knuckle=root.getObjectByName('LFinger2')
       const rise=root.userData.rig==='f'?.018:.007
       root.position.y=rise
       Object.assign(root.userData,{seatHeight:.48,seated:1,furniture:'bistro',ready:true})
       const top=deskHeight('bistro',root.userData.rig,.48)
-      const row={id,slip:0,wall:1,lipGap:0,face:1,bend:0,low:1,drink:1,eyes:0,hand:1,contacts:0}
+      const row={id,slip:0,wall:1,lipGap:0,face:1,bend:0,low:1,drink:1,eyes:0,hand:1,contacts:0,roll:0}
       for(const kind of ['laptop','read','call','phone']){
         root.userData.pastime=kind
         const place=tablePlace('bistro',seat,kind)
@@ -52,6 +59,7 @@ try{
         for(let step=0;step<42;step++){
           p.update(.12,false,false)
           if(step<10)continue
+          trackRoll()
           root.updateMatrixWorld(true)
           const prop=root.getObjectByName('guest-'+(mobile?'phone':kind))
           q.copy(prop.quaternion).invert()
@@ -91,6 +99,7 @@ try{
         let faceGap=1,handGap=1
         for(let t=0;t<90;t++){
           p.update(.05,false,false)
+          trackRoll()
           root.updateMatrixWorld(true)
           dish.updateMatrixWorld(true)
           elbow.getWorldPosition(v)
@@ -140,6 +149,7 @@ try{
   for(const r of rows){
     const reason=JSON.stringify(r)
     assert(r.slip<.001&&r.wall>-.001&&r.bend<73,reason)
+    assert(r.roll<130,reason)
     assert(r.lipGap<.006&&r.face>-.002,reason)
     assert(r.hand>-.004&&r.drink>.006&&r.low>-.003,reason)
     assert(r.eyes<15&&r.contacts===7,reason)

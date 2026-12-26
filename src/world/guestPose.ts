@@ -138,6 +138,12 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     const sign=i?-1:1
     const bend=limb(actor,side+'UpperArm',side+'Forearm',side+'Hand')
     const curl=fingers(actor,side,sign)
+    const fore=actor.getObjectByName(side+'Forearm')!.quaternion
+    const end=actor.getObjectByName(side+'Hand')!.quaternion
+    const turn=new T.Quaternion()
+    const axis=new T.Vector3(1,0,0)
+    const restX=.218+.008*Math.sin(id*3.871+sign*1.14)
+    const restZ=.18+.008*Math.sin(id*5.24+sign*.82)
     const aiming=new T.Vector3(),hand=new T.Quaternion()
     const pole=new T.Vector3(.64*sign,-1,-.2)
     const palm=new T.Vector3(0,-1,0)
@@ -152,13 +158,13 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       let pose:'phone'|'type'|'rest'|'chat'|'page'='rest'
       if(typing){
         // Wider coat cuffs on these visitors need extra desk clearance.
-        const cuff=id===3?.021:id===9?.001:0
+        const cuff=id===3?.009:id===9?.001:0
         const t=time*3.771+sign
         aiming.set(sign*(.112-.009*Math.sin(t)),height+(tall?.064:.061)+cuff+.0023*Math.sin(t*3),reach-.135+.009*Math.cos(t*1.1))
         hand.copy(angled)
         pose='type'
       }else if(reading){
-        const cuff=id===3?.028:id===14?.008:0
+        const cuff=id===3?.018:id===14?.008:0
         aiming.set(sign*.151,height+(tall?.064:.061)+cuff,reach-.117)
         hand.copy(flat)
         pose='page'
@@ -168,7 +174,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         pose='phone'
       }else{
         const gesture=i?speaking*(.75+.25*Math.sin(time*4.23)):0
-        aiming.set(sign*(.218-.038*gesture),height+(tall?.037:.029)+.154*gesture,lap?.114:.179+.032*gesture)
+        aiming.set(sign*(restX-.038*gesture),height+(tall?.037:.029)+.154*gesture,lap?.114:restZ+.032*gesture)
         hand.slerpQuaternions(forward,up,gesture)
         if(gesture>.3)pose='chat'
       }
@@ -184,6 +190,19 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       if(!i)pole.set(.64+.25*look.lift,-1-.29*look.lift,-.2+.37*look.lift)
       if(i)pole.set(mobile?-.49+.32*look.call:-.64,-1,mobile?-.31+1.37*look.call:-.2)
       bend(weight,aiming,pole,hand)
+      // A captured roll near ±π can wind a sleeve around the elbow
+      // when the IK wrist points back at the table. Share the shortest
+      // axial rotation across forearm and wrist, preserving both the
+      // reach and the absolute orientation of the hand.
+      const a=2*Math.atan2(fore.x,fore.w),b=2*Math.atan2(end.x,end.w)
+      let twist=Math.atan2(Math.sin(a+b),Math.cos(a+b))
+      // Reaching toward the ear rolls the right palm inward. Stay on
+      // that branch when the screen tilt crosses 180 degrees.
+      if(i&&mobile&&twist<-.5)twist+=Math.PI*2
+      const delta=.56*twist-a
+      turn.setFromAxisAngle(axis,weight*Math.atan2(Math.sin(delta),Math.cos(delta)))
+      fore.multiply(turn)
+      end.premultiply(turn.invert())
       curl(weight,pose,time,hold)
     }
   })
