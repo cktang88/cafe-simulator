@@ -1,11 +1,13 @@
 // Compare staffing, menu and investment decisions without mounting the shop.
 // node --import tsx tools/economy/seasons.mts
 // SEEDS=4 DAYS=70 node --import tsx tools/economy/seasons.mts jo office busy
+// LOCAL=1 also verifies browser autosaves against the portable JSON file at each weekly reload.
 // WEEKLY=1 JSON=1 ... emits a mean per strategy per week, including partial weeks.
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {decodeSave, fresh} from '../../src/state.ts'
+import {localSave} from '../../src/shiftArchive.ts'
 import {
   acceptSupplierCredit, addProduct, borrow, campaigns, cashChange, chooseEvent, editProduct, fixedCosts,
   hire, launchCampaign, margin, MINUTES_PER_SECOND, nextDay, openDay, openingHelp,
@@ -161,9 +163,11 @@ function run(name:string,seed:number,days:number) {
       pantry:l.wasteAtClose?.pantry??0,noCups:reasons['No cups']??0,soldOut:reasons['Sold out']??0,
     })
     if(day%7===0||day===days){
-      const text=JSON.stringify({game:g,stage:'play'})
-      const loaded=decodeSave(text)
+      const save={game:g,stage:'play'} as const
+      const text=JSON.stringify(save)
+      const loaded=decodeSave(process.env.LOCAL?localSave(save):text)
       assert.ok(loaded,'Failed to load week ending on day '+day)
+      if(process.env.LOCAL)assert.ok(JSON.stringify(loaded)===text,'Reload changed day '+day)
       g=loaded.game
     }
   }
