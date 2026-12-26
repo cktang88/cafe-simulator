@@ -96,12 +96,12 @@ function pool(parent:T.Group, p:ProductDesign, blend:Blend, detail:boolean,
 }
 
 /** A finished recipe at table height. Keep this root when animating a pour. */
-export function makeDrink(p:ProductDesign, detail = true, serving?:{counter?:boolean}) {
+export function makeDrink(p:ProductDesign, detail = true, serving?:{counter?:boolean;takeaway?:boolean}) {
   const root = new T.Group()
   root.name = 'drink-'+p.base+'-'+p.temp
   const inside = group(root)
   inside.scale.setScalar(.001)
-  const cup = vessel(p), blend = drinkBlend(p,serving?.counter)
+  const cup = vessel(p,serving?.takeaway), blend = drinkBlend(p,serving?.counter)
   makeVessel(inside,cup,detail)
   const body = group(inside)
   const column = cup.clear ? fillColumn(body,cup,p,blend,detail) : undefined

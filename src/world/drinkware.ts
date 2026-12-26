@@ -14,9 +14,10 @@ export type Vessel = {
   glaze:number
   handled:boolean
   saucer:number
+  takeaway?:boolean
 }
 
-export function vessel(p:ProductDesign):Vessel {
+export function vessel(p:ProductDesign,takeaway=false):Vessel {
   const id = p.base
   // Floor height, lip height, inner radii at floor and lip, fill fraction.
   const tall = p.temp === 'iced'
@@ -25,6 +26,16 @@ export function vessel(p:ProductDesign):Vessel {
   const shot = id === 'espresso'
   const flat = id === 'flat-white'
   const chocolate = id === 'mocha'
+  if(takeaway){
+    // Uncoated paper in three sizes, or a taller clear cup with a thin
+    // wall. Leave space for foam and the underside of the snap-on lid.
+    const [floor,rim,a,b]=tall?[5,149,29.6,39.8]:shot?[5,62,21,29.5]:
+      flat||short?[6,87,26,37.4]:[6,109,29,42.3]
+    const radius=(t:number)=>a+(b-a)*t
+    const headroom=id==='cappuccino'?21:p.topping==='foam'?15:shot?14:tall?13:10
+    return {floor,rim,radius,level:rim-headroom,clear:tall,facets:0,handled:false,
+      saucer:0,glaze:0xfff1d7,takeaway}
+  }
   const clear = tall || tea || short || chocolate
   const [floor, rim, base, mouth, limit] = tall ? [9,149,29.4,38.8,.919]
     : shot ? [12,57,13.8,26.2,.746]
@@ -150,10 +161,24 @@ export function makeVessel(g:T.Group, cup:Vessel, detail:boolean) {
   const {floor, rim, radius, clear} = cup
   const n = detail ? (cup.facets ? 120 : 96) : cup.facets ? 40 : 36
   if (cup.saucer) saucer(g,cup,n)
-  const thickness = clear ? 2.04 : 4.18
+  if(cup.takeaway&&!clear){
+    const a=radius(0),b=radius(1)
+    const kraft=mat(cup.glaze,.83)
+    const wall=vesselWall(g,kraft,n,[
+      [0,3.2,.46],[a-1,3,.48],[a-.8,.34,.63],[a-.5,0,.73],[a+.1,0,.87],[a+.37,.62,.76],
+      [a+.43,2,.89],[a+.48,4,.95],[a+.64,floor],[b+.37,rim-4,.94],[b+.55,rim-2,.68],
+      [b+2.1,rim-2,.79],[b+2.45,rim-.72,.88],[b+1.8,rim+.3],[b+.66,rim+.19],
+      [b,rim-.35],[b,rim-3,.92],[radius(.56),floor+(rim-floor)*.56,.7],[a,floor,.31],[0,floor,.45],
+    ])
+    wall.name='paper-cup'
+    return
+  }
+  const thickness = cup.takeaway ? .86 : clear ? 2.04 : 4.18
   const m = clear ? crystal(cup) : mat(cup.glaze,.209)
   const bottom = cup.saucer ? 5.6 : 0, a = radius(0), r = radius(1)
-  const profile:Profile[] = clear ? [
+  const profile:Profile[] = cup.takeaway ? [
+    [0,2,.62],[a-4,2,.79],[a-1,0,.64],[a+.18,0,.72],[a+.5,.72,.8],[a+.6,3,.79],
+  ] : clear ? [
     [0,bottom+1.2,.52],[a-3,bottom+.85,.7],[a-.8,bottom,.57],[a+1,bottom,.63],
     [a+1.94,bottom+1.16,.81],[a+2.1,bottom+3],
   ] : [
@@ -178,9 +203,20 @@ export function makeVessel(g:T.Group, cup:Vessel, detail:boolean) {
   const wall = vesselWall(g,m,n,profile,cup.facets)
   if (clear) {
     wall.renderOrder = 5
-    // The thick foot and rolled upper bead catch the long window reflections.
     const edge = new T.MeshStandardMaterial({color:0x52483c,roughness:.124,metalness:.56,
       transparent:true,opacity:.37,depthWrite:false})
+    if(cup.takeaway){
+      // Snap beads at the lip and base catch narrow reflections on PET.
+      for(const [height,rad,width] of [[rim-.34,r+1.22,1.14],[rim-4,r+.93,.52],
+        [rim-6.4,r+.79,.43],[floor,a+.88,.6],[floor+2,a+1,.42]]){
+        const band=shape(g,new T.TorusGeometry(rad,width,6,n),edge,0,height,0)
+        band.rotation.x=Math.PI/2
+        band.renderOrder=6
+      }
+      wall.name='cold-cup'
+      return
+    }
+    // The thick foot and rolled upper bead catch the long window reflections.
     for (const [height,rad,width] of [[rim-.62,r+1.19,.43],[bottom+1.25,a+1.38,.58],[floor-.32,a,.38]]) {
       const rim = shape(g,new T.TorusGeometry(rad,width,6,n),edge,0,height,0)
       rim.rotation.x = Math.PI/2

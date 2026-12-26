@@ -8,7 +8,6 @@ import {steam,stream,vortex} from './prepFlow'
 import {serving,shot,type PrepRecipe,type PrepShot,type PrepStep} from './prepStage'
 import {drinkSurface,updateDrink} from './drink'
 import {drinkBlend,hex,liquidMap} from './drinkLiquid'
-import {vessel} from './drinkware'
 import {crystalShape,iceMaterial} from './drinkIce'
 
 const {sin,cos,PI}=Math
@@ -83,7 +82,7 @@ export const pour:PrepStep=(r,step)=>{
   s.center[1]+=hot?.016:.009
   const infuse=tea?infusion(cup):undefined
   const water=tea||p.base==='americano'||p.base==='lemonade'||(p.base==='cold-brew'&&step.action==='pour')
-  if(tea)place(s.live,instrument('infusion'),x,y+Math.max(.032,vessel(p).rim*.001-.056),z,1.12)
+  if(tea)place(s.live,instrument('infusion'),x,y+Math.max(.032,cup.userData.rim-.056),z,1.12)
   const flavor=step.action==='dose'&&!tea||p.base==='chai'&&step.action==='pour'||p.base==='matcha-tonic'
   const milk=!water&&!flavor
   const color=water?0xb8d6dc:flavor?hex(drinkBlend(p).high)
@@ -92,7 +91,7 @@ export const pour:PrepStep=(r,step)=>{
   const tool=pourTool(s,water,color)
   const run=stream(s.live,color,water?.0037:.0046,water)
   const plume=steam(s.live,.041)
-  const rim=vessel(p).rim*.001+y
+  const rim=cup.userData.rim+y
   const garnish=cup.getObjectByName('recipe-finish')
   const ice=cup.getObjectByName('floating-ice')
   s.pose=({time,fill,flow,finish})=>{
@@ -116,7 +115,7 @@ export const pour:PrepStep=(r,step)=>{
 export const steep:PrepStep=r=>{
   const {s,cup,x,y,z}=cupStation(r,[.295,.209])
   s.eye=[-.156,.312,.382]
-  const level=y+Math.max(.032,vessel(r.product).rim*.001-.056)
+  const level=y+Math.max(.032,cup.userData.rim-.056)
   const infuse=infusion(cup),hot=r.product.temp==='hot'
   const infuser=place(s.live,instrument('infusion'),x,level,z,1.12)
   hold(infuser,'handle',0,.098,0,.26,.5*PI)
@@ -133,7 +132,7 @@ export const steep:PrepStep=r=>{
 
 export const dripper:PrepStep=(r,step)=>{
   const {s,cup,x,y,z}=cupStation(r,[.351,.295],true,'filter')
-  const height=y+.088
+  const height=y+cup.userData.rim
   const bloom=step.action==='brew'
   const cone=place(s.still,instrument('filterCone'),x,height,z,.12)
   const tip=vec(x,.251,z),impact=vec(x,height+.06,z)
@@ -257,7 +256,7 @@ export const pourBlend:PrepStep=r=>{
   volume.frustumCulled=false
   const position=body.attributes.position
   const rest=position.clone()
-  const rim=vessel(r.product).rim*.001+y
+  const rim=cup.userData.rim+y
   const lip=vec(-.087,.256,0),tip=vec(0,0,0),impact=vec(x,0,z)
   const syrup=stream(s.live,hex(blend.high),.0087)
   const garnish=cup.getObjectByName('recipe-finish')

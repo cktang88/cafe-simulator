@@ -4,6 +4,8 @@ import type {Step} from '../sim/preparation'
 import {dispose,shade,type Point} from './build'
 import type {CarriedTool} from './barGeometry'
 import type {dial} from './prepDial'
+import {vessel} from './drinkware'
+import {labelCup} from './prepCup'
 import {makeDrink} from './drink'
 
 export interface PrepRecipe {
@@ -52,9 +54,15 @@ export function serving(r:PrepRecipe,base?:string) {
   const p=r.product
   const product=base?{...p,temp:'hot' as const,base,flavor:'',topping:''}
     :r.order.modifier==='Oat milk'?{...p,milk:'oat' as const}:p
-  const cup=makeDrink(product,r.detail,{counter:true})
+  // A demitasse or carafe used to transfer espresso or filter coffee
+  // stays on the bar. Print only the vessel that leaves with the guest.
+  const takeaway=r.order.takeaway&&(!base||base===p.base&&p.temp==='hot')
+  const profile=vessel(product,takeaway)
+  const cup=makeDrink(product,r.detail,{counter:true,takeaway})
+  cup.userData.rim=profile.rim*.001
+  if(takeaway)labelCup(cup,profile,r.brand)
   if(typeof document!=='undefined'){
-    const size=p.temp==='iced'&&!base?.12:product.base==='espresso'?.145:.215
+    const size=takeaway||p.temp==='iced'&&!base?.12:product.base==='espresso'?.145:.215
     shade(cup,.034,.00006,-.014,size*1.43,size*1.16,.38,.38)
     shade(cup,0,.00014,0,size,size,.76,.61)
   }
