@@ -40,7 +40,10 @@ static V3 special(V3 result,V3 color,V3 p,V3 v,V3 n,float rough,u32 flags,float 
   float facing=sat(dot(v,n));
   if(flags&64){
     float daylight=.17f+.83f*sat(env->key.y*.167f);
-    V3 sky=add((V3){.013f,.016f,.021f},scale(mul(color,(V3){.52f,.67f,.88f}),.75f+.25f*n.y));
+    float factor=.75f+.25f*n.y;
+    float skyView=smooth(.9f,6.35f,env->key.y)*factor;
+    V3 fill=add((V3){.52f,.67f,.88f},scale((V3){1.13f,1.16f,1.22f},skyView));
+    V3 sky=add((V3){.013f,.016f,.021f},scale(mul(color,fill),factor));
     return add(result,scale(sky,daylight));
   }
   if(flags&128){
@@ -55,7 +58,15 @@ static V3 special(V3 result,V3 color,V3 p,V3 v,V3 n,float rough,u32 flags,float 
     V3 tint=add((V3){.18f,.20f,.26f},scale(env->key,.142f));
     float glow=reflections(p,r,blur*.95f);
     result=add(result,scale(env->lampTint,glow*(.31f+1.49f*grazing)));
-    return add(result,scale(tint,sky*(.076f+1.08f*grazing)));
+    result=add(result,scale(tint,sky*(.076f+1.08f*grazing)));
+    float clear=smooth(.7f,6.75f,env->key.y);
+    if(clear>0){
+      V3 rising=normal((V3){r.x,r.y*.538f,r.z});
+      float broad=shopSky(p,rising,.029f+.354f*blur);
+      float glint=(.072f*sky+.185f*broad)*(.338f+1.55f*grazing);
+      result=add(result,scale((V3){.694f,.84f,.977f},clear*glint));
+    }
+    return result;
   }
   if(flags&8){
     float f=square(square(edge));

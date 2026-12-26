@@ -211,3 +211,32 @@ test('walking keeps both menu rows, pastry tickets and apron on the task-light c
   bright.forEach((value,i)=>assert.ok(value>dark[i]+12,'receiver '+i))
   assert.deepEqual(measure(0,2),measure(1,2))
 })
+
+test('direct skylight reaches the far side of the street without lifting the café or its entry trim',async()=>{
+  const sky=sun(),engine=processor(await kernel(),sky)
+  const sample=tri(-1.03,1,[.116,.116,.116])
+  engine.add(sample)
+  const pose=camera()
+  pose.moving=[1,0]
+  const c=new T.PerspectiveCamera(60,1,.014,70)
+  function probe(z:number,cloud:number,night=0){
+    c.position.z=z
+    c.updateMatrixWorld()
+    pose.eye=c.position.toArray()
+    pose.vp=new T.Matrix4().multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse).toArray()
+    pose.palettes=[Float32Array.from(new T.Matrix4().makeTranslation(0,0,z).elements)]
+    sky.values.splice(58,4,night,cloud,0,1)
+    engine.light(sky.values)
+    const start=(44*88+44)*4
+    return Array.from(engine.frame(pose).rgba.slice(start,start+3))
+  }
+  const inside=probe(-4,0)
+  assert.deepEqual(inside,probe(-4,1))
+  const trim=probe(-7.12,0)
+  assert.deepEqual(trim,probe(-7.12,1))
+  const sunlit=probe(-11,0)
+  const grey=probe(-11,1)
+  const evening=probe(-11,0,1)
+  assert.ok(sunlit[1]>trim[1]+21&&sunlit[2]>grey[2]+8)
+  assert.ok(grey[1]>evening[1]+15)
+})
