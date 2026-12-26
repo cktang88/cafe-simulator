@@ -1,6 +1,8 @@
 import {luminaire} from './lamps'
+import type {Brand} from '../sim'
+import {wallArt} from './wallArt'
 import * as T from 'three'
-import {ball,batch,box,cyl,glass,group,lathe,line,lit,mat,model,pbr,place,plane,random,rod,shade,shape,vec,canvasTex,type Point} from './build'
+import {batch,box,cyl,glass,group,line,mat,pbr,place,plane,rod,shape,type Point} from './build'
 import {resolveDesign, type InteriorDesign} from '../sim/design'
 
 import {flooring,plaster,furnitureMaterials,overhead} from './finishes'
@@ -102,35 +104,11 @@ export function doorway(m:Palette){
  return entrance
 }
 
-function painting(g:T.Group,m:Palette,x:number,y:number,z:number,w:number,h:number,angle:number,seed:number){
- const frame=group(g,x,y,z,angle),r=random(seed)
- const print=canvasTex(512,680,c=>{
-  c.fillStyle='#faecd1';c.fillRect(0,0,512,680)
-  c.translate(256,338)
-  const colors=['#d0aa76','#a34b2e','#364b3c','#685239','#daa16b']
-  for(let i=0;i<8;i++){
-   c.fillStyle=colors[(i+seed)%5];c.save();c.translate(r()*400-200,r()*460-230);c.rotate(r()*1.9-1)
-   c.beginPath();c.arc(0,0,45+r()*130,0,Math.PI*2);c.fill()
-   if(i%2)c.fillRect(-72,-90,144,345)
-   c.restore()
-  }
-  c.strokeStyle='#ecd9b4';c.lineWidth=4
-  for(let j=0;j<15;j++){c.beginPath();c.ellipse(55,97,70+j*9,184+j*9,.65,0,4.9);c.stroke()}
- })
- box(frame,m.trim,0,0,0,w,h,.045,.01)
- box(frame,m.white,0,0,.024,w-.045,h-.045,.009)
- plane(frame,new T.MeshStandardMaterial({map:print}),0,0,.03,w*.81,h*.81)
- for(const t of [-1,1]){
-  box(frame,m.brass,t*(w*.5-.013),0,.028,.009,h-.021,.012)
-  box(frame,m.brass,0,t*(h*.5-.013),.028,w-.021,.009,.012)
- }
-}
-
 export const pendants: [number,number,number,number][]=[
  ...[-1,1].flatMap(side=>[0,1,2].map(j=>[side*2.66,2.63+.06*(j%2),-2.12-j*2.19,.155] as [number,number,number,number])),
  [-2.52,2.32,-.18,.114],[-.61,2.32,-.18,.114],[1.29,2.32,-.18,.114],
 ]
-export function architecture(m:Palette,dynamic?:T.Group){
+export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  const g=new T.Group()
  grid(g,m.floor,0,0,-1.85,10,12.3,-Math.PI/2)
  const ceilingMat=overhead(m.design)
@@ -153,7 +131,6 @@ export function architecture(m:Palette,dynamic?:T.Group){
     box(front,m.plaster,side*x,ceiling/2,-.12,w,ceiling,.24)
     for(const y of [.14,3.64])box(front,m.trim,side*x,y,.015,w+.04,.16,.094)
   }
-  painting(transoms,m,side*4.56,1.97,.032,.66,.88,0,side+2)
  }
  const win=group(g,5,0,-8,-Math.PI/2),lights=group(details,5,0,-8,-Math.PI/2)
  for(let i=0;i<4;i++){
@@ -168,7 +145,7 @@ export function architecture(m:Palette,dynamic?:T.Group){
  box(g,m.panels,-4.94,.52,-1.85,.12,1.04,12.3)
  for(const y of [.07,.16,.97,1.044])box(g,m.trim,-4.87,y,-1.85,.058,.06,12.3)
  for(let j=0;j<19;j++)box(g,m.trim,-4.87,.56,-8+.672*j,.032,.72,.042)
- for(let i=0;i<(m.design.retail==='none'?4:2);i++)painting(details,m,-4.962,2.15,-6.94+i*1.54,.92,1.236,Math.PI/2,6+i)
+ wallArt(details,m,brand)
  for(const [x,y,z,r] of pendants)globe(details,m,x,y,z,r)
  box(g,m.trim,0,.098,4.235,10,.196,.12)
  box(g,m.trim,0,3.73,4.24,10,.198,.122)
