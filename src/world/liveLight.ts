@@ -162,23 +162,31 @@ vec3 finishCast(vec3 col,vec2 uv){
  float room=texture2D(depth,uv).r;
  bool moving=d<room-.00000015;
  float z=linearDepth(d);
- float bias=clamp(.0011*z,.002,.016);
- float radius=min(17.,max(2.,.05/(pixel.y*z)));
+ float bias=clamp(.0018*z,.0037,.016);
+ float radius=clamp(.035/(pixel.y*z),2.,12.);
  vec2 v=vec2(.968,.251);
  float ao=0.;
  float grain=.36;
+ if(moving){
+   // A fixed set of taps projects sharp copies of a collar onto the
+   // neck. Jitter radius and angle independently, locked to the screen
+   // so a stationary conversation has no flicker. Leave the room alone.
+   float phase=noise(gl_FragCoord.xy);
+   grain=.03+.94*fract(phase*11.73);
+   v+=.63*(phase-.5)*vec2(-.251,.968);
+ }
  #ifdef SOFTWARE_OPTICS
- const int samples=5;
+ const int samples=4;
  #else
  const int samples=10;
  #endif
  vec3 sum=vec3(0.);
  float w=0.;
  float blur=clamp(aperture*abs(focus-z)/z,0.,2.6);
- // Estimate the receiver's slope. Tilted cheeks and tabletops are not
- // occluders for themselves. Cap this at silhouettes with a depth jump.
+ // Allow for the slope of a tilted cheek or tabletop. Discard derivatives
+ // that straddle a silhouette, e.g. a strand of hair against a window.
  vec2 slope=vec2(dFdx(z),dFdy(z));
- vec2 grad=clamp(slope,vec2(-.009),vec2(.009));
+ vec2 grad=clamp(.74*slope,vec2(-.0066),vec2(.0066))*step(abs(slope),vec2(.026));
  for(int i=0;i<samples;i++){
    float t=(float(i)+grain)/float(samples);
    v=mat2(-.73737,.67549,-.67549,-.73737)*v;
@@ -187,12 +195,12 @@ vec3 finishCast(vec3 col,vec2 uv){
    float nearD=texture2D(peopleDepth,p).r;
    if(moving||nearD<texture2D(depth,p).r-.00000015){
      float delta=z-linearDepth(nearD)+clamp(dot(stepPx,grad),-.026,.026);
-     ao+=smoothstep(bias,bias*4.,delta)*(1.-smoothstep(.034,.158,delta));
+     ao+=smoothstep(bias,bias*4.,delta-.004*t)*(1.-smoothstep(.034,.158,delta));
    }
    if(moving){
-     vec2 tap=uv+v*pixel*sqrt(t)*max(.59,blur);
+     vec2 tap=uv+v*pixel*sqrt(t)*max(.81,blur);
      float gap=abs(z-linearDepth(texture2D(peopleDepth,tap).r));
-     float k=1.-.81*smoothstep(.014,.19,gap);
+     float k=1.-.61*smoothstep(.014,.19,gap);
      sum+=k*texture2D(src,tap).rgb;
      w+=k;
    }
@@ -207,6 +215,8 @@ vec3 finishCast(vec3 col,vec2 uv){
  float light=dot(col,vec3(.27,.67,.06));
  float strength=mix(.26,.79,smoothstep(.07,.63,light));
  col*=mix(vec3(1.),vec3(1.)-vec3(1.,.94,.84)*strength,castShade(uv,d));
- return col*max(.44,1.-.72*ao/float(samples));
+ // Skin and cloth already carry local shadows. Keep stronger contact
+ // where a guest meets the bench, floor or table.
+ return col*max(.44,1.-(moving?.42:.605)*ao/float(samples));
 }
 `
