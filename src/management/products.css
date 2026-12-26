@@ -254,3 +254,42 @@
   .recipe-page .mg-design .recipe-costs .mg-metric>strong { font-size:20px }
   .recipe-save .recipe-price .mg-stepper button { min-height:36px }
 }
+
+.ledger .mg .menu-leaf,.ledger .mg .mg-menu-pane>.mg-stack { gap:10px }
+.ledger .mg .menu-summary { display:flex;flex-wrap:wrap;gap:10px }
+.menu-summary button { font-size:13px;color:var(--mg-muted);font-weight:550;min-height:28px;gap:5px }
+.menu-summary button:hover { text-decoration:underline; text-underline-offset:4px }
+.menu-summary button svg { color:#a2631a }
+.menu-summary button+button { padding-left:10px; position:relative }
+.menu-summary button+button:before { content:'';width:3px;height:3px;background:#966942;position:absolute;left:-2px;transform:rotate(45deg) }
+.ledger .mg .mg-menu-list p { overflow-wrap:anywhere }
+.ledger .mg .mg-menu-search select { max-width:36% }
+.ledger .mg .mg-menu-search input { font-size:14px }
+.ledger .mg .mg-menu-search .mg-preview-toggle { width:auto; gap:5px; padding-inline:9px }
+@container desk (max-width:680px){
+  .ledger .mg .mg-menu-pane:has(.mg-previewing) .starter-menus,
+  .ledger .mg .mg-menu-pane:has(.mg-previewing) .menu-explore,
+  .ledger .mg .mg-menu-pane:has(.mg-previewing) .mg-menu-search :is(label,select){display:none}
+  .ledger .mg .mg-menu-search .mg-preview-toggle[aria-pressed=true]{width:100%}
+  .ledger .mg .mg-menu-search select { width:111px }
+}
+@container desk (max-width:440px){
+  .ledger .mg .mg-menu-search { gap:6px }
+  .ledger .mg .mg-menu-search .mg-preview-toggle { font-size:12px; padding-inline:5px }
+  .ledger .mg .mg-menu-search select { width:92px;font-size:12px;padding-inline:4px }
+  .ledger .mg .mg-menu-search svg { left:6px }
+  .ledger .mg .mg-menu-search input { padding-inline:25px 4px; font-size:13px }
+  .ledger .mg .menu-leaf,.ledger .mg .mg-menu-pane>.mg-stack { gap:7px }
+  .ledger .mg .mg-menu-heading { row-gap:1px }
+  .ledger .mg .menu-summary button { font-size:12px }
+}
+@container desk (max-width:365px){
+  .ledger .mg .mg-menu-search label svg { display:none }
+  .ledger .mg .mg-menu-search input { padding-inline:6px }
+  .ledger .mg .mg-menu-search .mg-preview-toggle:not([aria-pressed=true]) svg { display:none }
+  .ledger .mg .menu-summary { gap:7px }
+  .ledger .mg .menu-summary button { font-size:11px;gap:4px }
+  .ledger .mg .mg-menu-row .mg-product-link>.product-art { display:block;width:35px!important;height:35px!important }
+  .ledger .mg .mg-menu-row .mg-product-link strong { font-size:17px }
+  .ledger .mg .mg-menu-row .mg-product-link small { font-size:10px }
+}

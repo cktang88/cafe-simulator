@@ -3,7 +3,7 @@ import {ingredientCost} from '../sim/inventory'
 import {cents} from '../sim/common'
 import {StarterMenus} from './StarterMenus'
 import {printColors} from '../design/contrast'
-import { ArrowLeft, Check, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
 import {resolveDesign} from '../sim/design'
 import {pullTray} from '../sim/oven'
 import {unloadAt} from '../sim/products'
@@ -44,24 +44,32 @@ const newestFirst = (products: Product[]) => {
   return [...custom, ...products.filter(p => !p.id.startsWith('custom-'))]
 }
 
-function MenuSwitch({product, game, change}: ItemProps) {
+function MenuSwitch({product, game, change, onSwitch}: ItemProps & {onSwitch?:()=>void}) {
   const {enabled, special} = product
   return <div className="mg-switches">
     <button type="button" className="mg-icon mg-star" aria-pressed={special}
       title={special ? 'Remove from specials' : 'Feature on the menu'}
       aria-label={`${product.name} special`}
-      onClick={() => change(() => editProduct(game, product.id, {enabled: true, special: !special}))}>
+      onClick={() => change(() => {
+        const issue=editProduct(game, product.id, {enabled: true, special: !special})
+        if (!issue) onSwitch?.()
+        return issue
+      })}>
       <Star size={18} fill={special ? 'currentColor' : 'none'} />
     </button>
     <button type="button" className="mg-toggle" role="switch" aria-checked={enabled}
       title={enabled ? 'Take off the menu' : 'Add to the menu'} aria-label={`${product.name} on menu`}
-      onClick={() => change(() => editProduct(game, product.id, {enabled: !enabled}))}>
+      onClick={() => change(() => {
+        const issue=editProduct(game, product.id, {enabled: !enabled})
+        if (!issue) onSwitch?.()
+        return issue
+      })}>
       <span>{enabled ? <Check size={11}/> : <Minus size={11}/>}</span>
     </button>
   </div>
 }
 
-function MenuRow(props: ItemProps) {
+function MenuRow(props: ItemProps & {onSwitch:()=>void}) {
   const {product, game, screen} = props
   const count = listedPortions(game, product)
   return <div className="mg-menu-row">
@@ -69,11 +77,12 @@ function MenuRow(props: ItemProps) {
       <ProductArt brand={game.brand} product={product} size={54} />
       <span className="mg-grow">
         <strong>{product.name}</strong>
-        <small className={count ? '' : 'mg-warn'}>
+        <small className={!product.enabled || !count ? 'mg-warn' : ''}>
+          {!product.enabled && 'Off menu · '}
           {product.temp === 'iced' && <Snowflake size={12} />}
           {product.temp === 'hot' && <Flame size={12} />}
           {product.temp ? (product.temp === 'iced' ? 'Iced' : 'Hot') : product.category === 'merch' ? 'Merch' : 'Bakery'}
-          {' · '}{count ? count + (product.temp ? ' portions' : ' ready') : 'Sold out'}
+          {' · '}{count ? count + (product.temp ? ' portions' : ' ready') : product.enabled?'Sold out':'No stock'}
         </small>
       </span>
       <span className="mg-menu-price">{money(product.price)} <Pencil size={13}/></span>
@@ -112,45 +121,71 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
   const { game, screen, setup } = props
   const {filter, search, setFilter, setSearch} = props
   const [showBoard, setShowBoard] = useState(false)
+  // Don't let the next switch slide under a finger when the owner removes
+  // a listing. Keep that item in place until the user changes the filter.
+  const [touched,keep]=useState<Set<string>>(new Set())
   const listed = game.products.filter(p => p.enabled)
-  const products = newestFirst(game.products).filter(p => (
-    filter === 'all' || filter === 'listed' && p.enabled || p.category === filter
-  ) && p.name.toLowerCase().includes(search.toLowerCase().trim()))
+  const soldOut=listed.filter(p=>!listedPortions(game,p))
   const specials = listed.filter(p => p.special)
-  return <div className="mg-stack">
+  const query=search.toLowerCase().trim()
+  const products = newestFirst(game.products).filter(p => (
+    filter === 'all' || filter === 'listed' && p.enabled || filter==='special' && p.special ||
+    filter==='sold' && soldOut.includes(p) || p.category===filter || touched.has(p.id)
+  ) && p.name.toLowerCase().includes(query))
+  const browse=(next:string,term='')=>{
+    keep(new Set())
+    setSearch(term)
+    setFilter(next)
+    setShowBoard(false)
+  }
+  const starCount=specials.length+' of '+MAX_SPECIALS
+  return <div className="mg-stack menu-leaf">
     <div className="mg-between mg-menu-heading">
       <div className="mg-stack mg-tight">
         <h3>{setup ? 'Your opening menu' : 'On the board'}</h3>
-        <p className="mg-copy">{listed.length} listed · {specials.length} of {MAX_SPECIALS} specials · {listed.filter(p => !listedPortions(game, p)).length} sold out</p>
+        <div className="mg-copy menu-summary">
+          <button type="button" onClick={()=>browse('listed')}>{listed.length} listed</button>
+          <button type="button" onClick={()=>browse('special')}><Star size={13} fill="currentColor"/> {starCount} specials</button>
+          {!!soldOut.length&&<button type="button" className="mg-warn" onClick={()=>browse('sold')}>{soldOut.length} sold out</button>}
+        </div>
       </div>
       <button type="button" className="mg-primary" data-item="new" disabled={game.products.length >= MAX_PRODUCTS}
         onClick={() => screen('new')}><Plus size={17}/> New recipe</button>
     </div>
     <div className="mg-split mg-menu-pane">
       <div className="mg-stack">
-        {setup && <StarterMenus {...props} onApply={()=>{setFilter('listed');setSearch('')}}/>}
+        {setup && <StarterMenus {...props} onApply={()=>browse('listed')}/>}
         <div className="mg-menu-search">
           <label className="mg-field">
             <Search aria-hidden size={16}/>
-            <input type="search" placeholder="Find an item" value={search} aria-label="Search menu" onChange={e => setSearch(e.target.value)} />
+            <input type="search" placeholder="Find a recipe" value={search} aria-label="Search menu"
+              onChange={e=>browse('all',e.target.value)} />
           </label>
-          <select aria-label="Menu category" value={filter} onChange={e => setFilter(e.target.value)}>
-            <option value="all">All items</option>
+          <select aria-label="Menu category" value={filter} onChange={e => browse(e.target.value)}>
             <option value="listed">On menu</option>
+            <option value="all">All items</option>
+            <option value="special">Specials</option>
+            <option value="sold">Sold out</option>
             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
+          <button type="button" className="mg-button mg-preview-toggle" aria-pressed={showBoard}
+            aria-label={showBoard?'Edit selection':'Preview menu board'} onClick={() => setShowBoard(v => !v)}>
+            {showBoard ? <><Pencil size={15}/> Edit selection</> : <><BookOpen size={15}/> Board</>}
+          </button>
         </div>
-        <p className="mg-copy">Check to list a drink. Star a special or select a name to edit its price.</p>
-        <button type="button" className="mg-button mg-preview-toggle" aria-pressed={showBoard} onClick={() => setShowBoard(v => !v)}>
-          {showBoard ? 'Edit selection' : 'Preview menu board'}
-        </button>
         <div className={'mg-card mg-menu-list' + (showBoard ? ' mg-previewing' : '')}>
-          {products.map(product => <MenuRow key={product.id} {...props} product={product}/>)}
+          {products.map(product => <MenuRow key={product.id} {...props} product={product}
+            onSwitch={()=>keep(prev=>new Set(prev).add(product.id))}/>)}
           {!products.length && <div className="mg-stack">
-            <p>No recipes here yet.</p>
-            <button type="button" className="mg-button" onClick={() => {setFilter('all'); setSearch('')}}>Show all items</button>
+            <p>{filter==='special'?'Star any recipe to feature it.':filter==='sold'?'Everything on the board is in stock.':
+              query?'No matches for “'+search+'”.':'No recipes here yet.'}</p>
+            <button type="button" className="mg-button" onClick={()=>browse('all')}>Show all items</button>
           </div>}
         </div>
+        {products.length>0&&filter==='listed'&&listed.length<game.products.length&&
+          <button className="mg-button menu-explore" onClick={()=>browse('all')}>
+            <BookOpen size={16}/> Browse all {game.products.length} recipes &amp; goods
+          </button>}
       </div>
       <div className={'mg-board-wrap' + (showBoard ? ' mg-previewing' : '')} tabIndex={0} role="region" aria-label="Menu board preview">
         <MenuBoard game={game}/>
@@ -261,11 +296,11 @@ function Production(props: ProductProps) {
 
 export default function Products(props: ProductProps) {
   const {tab, game, view} = props
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState('listed')
   const [search, setSearch] = useState('')
   const [mode, id] = view.split('/')
   if (mode) return <Design key={view} {...props} existing={game.products.find(p => p.id === id)} copy={mode === 'copy'}
-    created={() => {setFilter('all'); setSearch(''); props.screen('', game.products.at(-1)!.id)}}/>
+    created={() => {setFilter('listed'); setSearch(''); props.screen('', game.products.at(-1)!.id)}}/>
   return tab === 'menu' ? <Menu {...props} filter={filter} search={search} setFilter={setFilter} setSearch={setSearch}/> : <Production {...props}/>
 }
 
