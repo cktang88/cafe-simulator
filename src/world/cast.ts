@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {onDuty,type Game,type Order} from '../sim'
-import {shade} from './build'
+import {dispose as clearSetting,shade} from './build'
+import {tableDrink} from './tableware'
 import {makePerson,type Person} from './people'
 import {FloorRoutes,distance,entry,exit,lane} from './castPath'
 import {local,type Point,type Pose,type Seat} from './seating'
@@ -9,7 +10,7 @@ import type {Lens} from './lens'
 type Stage='entering'|'moving'|'waiting'|'lowering'|'seated'|'rising'|'outside'|'finished'
 type Goal={kind:'line'|'pickup'|'seat'|'leave'|'work'|'off';at:Pose;seat?:Seat}
 type Actor=Pose & {
-  key:string; name:string; portrait:number; member:number; staff:boolean; person?:Person; shadow?:T.Mesh
+  key:string; name:string; portrait:number; member:number; staff:boolean; person?:Person; shadow?:T.Mesh; setting?:T.Group
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
   appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
   patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean
@@ -324,6 +325,20 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
   function display(a:Actor,dt:number,playing:boolean) {
     const person=a.person
     if(!person || a.appear>now)return false
+    if(a.stage==='seated' && a.served && a.chair){
+      if(!a.setting){
+        const product=g.products.find(p=>p.id===g.visits[a.name]?.favorite)
+        if(product?.temp){
+          a.setting=tableDrink(g.decor,a.chair,product)
+          l.actors.add(a.setting)
+          dirty=true
+        }
+      }
+    }else if(a.setting){
+      clearSetting(a.setting)
+      a.setting=undefined
+      dirty=true
+    }
     const root=person.root
     const camera=l.camera.position
     const dx=a.x-camera.x,dz=a.z-camera.z
@@ -402,7 +417,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
 
   function dispose() {
     alive=false
-    for(const a of people.values())a.person?.dispose()
+    for(const a of people.values()){
+      if(a.setting)clearSetting(a.setting)
+      a.person?.dispose()
+    }
     people.clear()
   }
   return {sync,animate,dispose}
