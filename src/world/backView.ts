@@ -30,7 +30,7 @@ const shots: Record<BackBay,View> = {
   produce: [[.12,1.36,-.26],[1.93,.91,-.17],49],
   desk: [[.27,1.62,-.78],[.27,1.042,-2.102],54],
   oven: [[.184,1.53,-.38],[1.962,1.35,-.09],69],
-  rack: [[-1.1,1.434,.59],[-1.844,1.329,-1.067],61],
+  rack: [[-1.1,1.73,.59],[-1.844,1.465,-1.067],61],
 }
 
 /** Called just after aim(), including on resize and when leaving a bay.

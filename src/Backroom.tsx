@@ -57,11 +57,11 @@ function Pins({game:g,room,onFocus,go}:Props) {
   </div>
 }
 
-function Count({name,value,set,min=1,max}:{name:string;value:number;set:(n:number)=>void;min?:number;max:number}){
+function Count({name,value,set,min=1,max,step=1}:{name:string;value:number;set:(n:number)=>void;min?:number;max:number;step?:number}){
   return <div className="boh-count">
-    <button type="button" disabled={value<=min} aria-label={'Fewer '+name} onClick={()=>set(value-1)}><Minus size={16}/></button>
+    <button type="button" disabled={value<=min} aria-label={'Fewer '+name} onClick={()=>set(Math.max(min,value-step))}><Minus size={16}/></button>
     <output aria-label={name}>{value}</output>
-    <button type="button" disabled={value>=max} aria-label={'More '+name} onClick={()=>set(value+1)}><Plus size={16}/></button>
+    <button type="button" disabled={value>=max} aria-label={'More '+name} onClick={()=>set(Math.min(max,value+step))}><Plus size={16}/></button>
   </div>
 }
 
@@ -72,7 +72,6 @@ function Supplies({game:g,focus,onFocus,run,go}:PadProps) {
   const [packs,set]=useState(1)
   const stock=g.inventory[id],held=stock.qty-freeQty(g,id)
   const price=Number((item.cost*packs).toFixed(2))
-  const target=Math.ceil(stock.par/item.pack)
   const need=Math.max(0,Math.ceil((stock.par-stock.qty)/item.pack))
   return <>
     <label className="boh-choice">
@@ -102,9 +101,9 @@ function Supplies({game:g,focus,onFocus,run,go}:PadProps) {
     }}>Receive {qty(item.pack*packs,item)} · {money(price)}</button>
     {price>g.money && <p className="boh-alert">Only {money(g.money)} available</p>}
     <div className="boh-line">
-      <div><strong>Target packs</strong><p>{qty(stock.par,item)} · {g.autoRestock?'Refill at dawn':'Auto order off'}</p></div>
-      <Count name="target packs" value={target} min={0} max={10}
-        set={n=>run(()=>setPar(g,id,n*item.pack),'Target set to '+qty(n*item.pack,item))}/>
+      <div><strong>Target · {item.unit}</strong><p>{g.autoRestock?'Refill at dawn':'Auto order off'}</p></div>
+      <Count name="target packs" value={stock.par} min={0} step={item.pack} max={item.pack*10}
+        set={n=>run(()=>setPar(g,id,n),'Target set to '+qty(n,item))}/>
     </div>
     <button type="button" className="boh-link" onClick={()=>go('stock')}>Full inventory <ArrowRight size={14}/></button>
   </>
@@ -166,7 +165,7 @@ function CoolingRack({game:g,focus,onFocus,run,go}:PadProps){
       <p>{available(g,selected)} available · {selected.stock-available(g,selected)} reserved</p>
       <button type="button" className="boh-link" onClick={()=>{
         const enabled=!selected.enabled
-        run(()=>editProduct(g,selected.id,{enabled}),enabled?'Added to the menu':'Removed from the menu')
+        run(()=>editProduct(g,selected.id,{enabled}),enabled?'Added to the menu':'Removed from the menu',{bay:'rack',item:selected.id})
       }}>{selected.enabled?'Take off menu':'Add to menu'} <ArrowRight size={14}/></button>
     </>:<p>The rack is empty. Your next batch will cool here.</p>}
     <button type="button" className="boh-buy" onClick={()=>onFocus({bay:'oven',item:selected?.id})}>
@@ -210,11 +209,10 @@ function Oven({game:g,focus,onFocus,run,paused,go}:PadProps){
             const done=b.readyAt<=g.time
             const name=g.products.find(p=>p.id===b.productId)!.name
             return <button type="button" key={i} disabled={!done} aria-pressed={done} onClick={()=>onFocus({bay:'oven',pull:b})}>
-              <span>{b.qty} × {name}</span><b>{done?'Open door':Math.ceil(b.readyAt-g.time)+' min'}</b>
+              <span>{b.qty} × {name}{done && <small className="boh-due">Auto at {formatTime(unloadAt(g,b))}</small>}</span><b>{done?'Open door':Math.ceil(b.readyAt-g.time)+' min'}</b>
             </button>
           })}
         </div>}
-        {!!ready.length && <p className="boh-alert">Ready to pull · Auto at {formatTime(unloadAt(g,ready[0]))}</p>}
       </>}
       {!(p&&quote)?<p>Add a recipe in the bakery book first.</p>:used<capacity&&<>
         {focus.load?<div className="boh-line"><strong>{p.name}</strong><b>{quote.units} pieces</b></div>:

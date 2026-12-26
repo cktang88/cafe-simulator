@@ -55,7 +55,7 @@ function shapes() {
   add(laminated(()=>.47,true),0xf8b461)
   const croissant=done()
   pastry([[.05,0],[.066,.003],[.069,.009],[.065,.016],[.05,.022],[0,.023]],0xd79042)
-  sprinkle(.059,.019,[0x4a2518,0x6e3420,0x422619],.011,15)
+  sprinkle(.058,.019,[0xd69350,0xa76530,0xe9a759],.006,15)
   const cookie=done()
   pastry([[.036,0],[.046,.052],[0,.052]],0xbc7541,40,.044)
   pastry([[.034,.042],[.056,.045],[.059,.054],[.049,.07],[.033,.08],[0,.084]],0xeaa34f)
@@ -146,7 +146,7 @@ export function ovenGoods(root:T.Group){
     color.setHex(flavor[p.flavor]??0xffffff)
     color.setRGB(color.r*(1.26-rise*.26),color.g*(2.53-rise*1.53),color.b*(4.1-rise*3.1))
     add(p.base,color)
-    if(cool && coatings[p.topping]){
+    if((cool || p.topping==='chips' || p.topping==='nuts') && coatings[p.topping]){
       const [type,tint]=coatings[p.topping]
       matrix.setPosition(x,y+top*yScale,z)
       add(type,color.setHex(tint))
