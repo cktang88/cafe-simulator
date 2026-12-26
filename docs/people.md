@@ -64,3 +64,16 @@ Each link leads to the source directory containing the facial FBX export and tex
 ## Portraits
 
 The ticket queue uses `portrait0.webp` through `portrait15.webp`. The team roster uses `staff-portrait0.webp` through `staff-portrait4.webp`. All 21 thumbnails were rendered from the corresponding GLBs in the game's Three.js lighting, with the crop centered near the eye bones and independent face poses. A small high-resolution WebGL render is downsampled to 144 × 144. At runtime the menu can display a thumbnail without loading the model or creating a WebGL context.
+
+## Rebuilding the 3D assets
+
+The game already includes the converted assets. The optional build uses Python 3.11 or later, Blender 4.3.2 with its bundled NumPy and FBX importer, and ImageMagick with WebP support. Run from the repository root with `blender` and either `convert` or `magick` on the path.
+
+```sh
+python3 tools/people/bake.py --cache /tmp/cafe-rocketbox --fetch
+python3 tools/people/bake.py --cache /tmp/cafe-rocketbox --verify
+```
+
+The first command downloads about 1.95 GB of source assets from the pinned revision, checks all 184 files against [the SHA-256 manifest](../tools/people/inputs.sha256) and writes the 23 GLBs to `public/people`. Keep the cache outside the checkout to avoid adding large FBX files and uncompressed textures to version control. The second command verifies an existing cache offline. Omit `--fetch` to rebuild from the local source files. Add `--out /tmp/people` to compare a fresh build without overwriting the shipped assets, or `--only guest0 staff1 motions-f` to rebuild selected outputs. The alternate output folder receives copies of the license and credits.
+
+The conversion first generates resized WebP maps. Blender then extracts skeletons, skin weights, expression deltas, clothing and motion tracks. The final writer packs those arrays into glTF 2.0 binary containers with embedded WebP maps. A complete local rebuild with the original tools reproduced all 23 shipped GLBs byte for byte. Texture codecs and FBX importers can vary across versions.
