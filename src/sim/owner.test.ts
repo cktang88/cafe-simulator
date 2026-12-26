@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {arrive,bookPickup} from './customers'
 import {planStaff,processOrders,teamPickupAt} from './service'
 import {
-  createGame,dismissOrder,editProduct,finishOrder,freeQty,hire,MINUTES_PER_SECOND,openDay,orderBlocker,ownerUntil,
+  chooseEvent,createGame,dismissOrder,editProduct,finishOrder,freeQty,hire,MINUTES_PER_SECOND,nextDay,openDay,orderBlocker,ownerUntil,
   passToTeam,schedule,serveOrder,setOwnerFocus,startOrder,tick,validateGame,type OwnerFocus,
 } from './index'
 
@@ -166,4 +166,45 @@ test('request mode holds only a guest modification and releases it for the end o
   g.time=478.5
   processOrders(g)
   assert.equal(request.assigned,'jo')
+})
+
+test('both owner roles work across a staffed day, a restock and a hands-off day',()=>{
+  for(const focus of ['specials','requests'] as const){
+    const g=createGame(121)
+    assert.equal(hire(g,'jo'),null)
+    assert.equal(setOwnerFocus(g,focus),null)
+    assert.equal(openDay(g),null)
+    let made=0
+    while(g.phase!=='report'){
+      if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
+      const preferred=g.orders.filter(o=>ownerUntil(g,o))
+      assert(preferred.length<=1)
+      const ready=g.orders.find(o=>o.assigned==='player'&&o.status==='ready')
+      if(ready){
+        assert.equal(serveOrder(g,ready.id),null)
+        made++
+      }else if(preferred.length){
+        const [order]=preferred
+        assert.equal(startOrder(g,order.id),null)
+        assert.equal(finishOrder(g,order.id,.91),null)
+      }
+      tick(g,1.25)
+    }
+    assert(made>0&&made<g.today.served)
+    assert.equal(g.today.served,made+g.staff[0].served)
+    assert.equal(nextDay(g),null)
+    assert.equal(g.ownerFocus,focus)
+    const prior=g.staff[0].served
+    assert.equal(openDay(g),null)
+    const copy=structuredClone(g)
+    for(const game of [g,copy]){
+      while(game.phase!=='report'){
+        if(game.event)assert.equal(chooseEvent(game,game.event.options.findIndex(o=>!o.cost)),null)
+        tick(game,game===g?1.5:1200)
+      }
+      assert(validateGame(game))
+      assert.equal(game.today.served,game.staff[0].served-prior)
+    }
+    assert.deepEqual(g.today,copy.today)
+  }
 })
