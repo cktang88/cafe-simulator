@@ -47,7 +47,7 @@ export function atmosphere(g:Game){
   for(const guest of g.guests){
     const action=activityNow(g,guest)
     seated+=guest.party
-    if(action==='chat')conversations+=Math.max(1,guest.party-1)
+    if(action==='chat')conversations+=Math.max(1,guest.party-1)*(guest.lowVoices?.27:1)
     if(action==='call')calls++
     if(action==='laptop')laptops++
   }

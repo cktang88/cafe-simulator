@@ -1,3 +1,4 @@
+import {validCheckIn} from './tableTalk'
 import { validReservations } from './tables'
 import { activities, validHouse } from './house'
 import { validPrint } from './print'
@@ -224,7 +225,8 @@ function validService(g: Game): boolean {
       !distinct(g.orders.map(o => o.id)) || !distinct(g.orders.map(o => o.customer)) ||
       !distinct(g.orders.filter(o => o.status === 'making').map(o => o.assigned))) return false
   if (!Array.isArray(g.guests) || g.guests.length > 48 || !g.guests.every(s =>
-    plain(s) && (s.activity===undefined||activities.includes(s.activity)) &&
+    plain(s) && validCheckIn(s) && (s.lowVoices===undefined||s.lowVoices===true&&s.attention?.kind==='volume'&&s.activity==='chat') &&
+    (s.activity===undefined||activities.includes(s.activity)) &&
     (s.since===undefined||numeric(s.since,g.openHour*60,g.time)) &&
     (s.pastry===undefined?s.portions===undefined:
       productId(g,s.pastry)&&s.portions!==undefined&&integer(s.portions,1,s.party)&&

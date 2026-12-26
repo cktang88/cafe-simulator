@@ -145,6 +145,8 @@ export interface Order {
   ingredients: Record<string, number>
 }
 export interface Guest {
+  attention?: {kind:import('./tableTalk').TableReply;line:string}
+  lowVoices?: boolean
   // Index of this sale's provisional rating. Dine-in feedback is only
   // published after the guest has had a chance to use the room.
   ratingIndex?: number
