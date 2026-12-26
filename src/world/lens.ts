@@ -91,6 +91,7 @@ void main(){
 }
 `
 const show=common+projection+windowRain+`
+uniform bool outsideActors;
 #ifdef LIVE_PEOPLE
  ${liveOptics}
 #endif
@@ -99,6 +100,16 @@ void main(){
  #ifdef LIVE_PEOPLE
  col=finishCast(col,vUv);
  #endif
+ if(outsideActors) {
+   float d=texture2D(visibleDepth,vUv).r;
+   if(d<texture2D(depth,vUv).r-.00000015) {
+     vec3 p=worldAt(vUv,d);
+     col=streetAir(col,p);
+     #ifndef LIVE_PEOPLE
+     if(pastWall(p)>.012)col*=max(.48,1.06-dot(vUv-.5,vUv-.5)*.89);
+     #endif
+   }
+ }
  if(exterior>.5&&rain>.0)col=onGlass(col);
  col=tone(col);
  gl_FragColor=vec4(col,1.);
@@ -160,7 +171,7 @@ export class Lens {
    src:{value:null as null|T.Texture},depth:{value:null as null|T.Texture},
    pixel:{value:new T.Vector2(1,1)},clip:{value:new T.Vector2(.014,70)},
    focus:{value:2},aperture:{value:1.6},exposure:{value:.82},quality:{value:1},
-   visibleDepth:{value:null as null|T.Texture},weatherTime:{value:0},
+   outsideActors:{value:false},visibleDepth:{value:null as null|T.Texture},weatherTime:{value:0},
    toWorld:{value:new T.Matrix4()},eye:{value:new T.Vector3()},toScreen:{value:new T.Matrix4()},
    ...this.stage.config
  }
@@ -265,6 +276,8 @@ export class Lens {
        this.staticRoot.visible=true
      }
    }
+   this.config.outsideActors.value=live&&this.config.exterior.value===1&&
+     this.actors.children.some(a=>a.visible&&(a.userData.street||a.userData.customer))
    this.config.visibleDepth.value=live?this.composed.depthTexture:this.raw.depthTexture
    this.finish=finish
    this.finishTarget=live?this.composed:this.cached

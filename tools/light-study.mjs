@@ -47,8 +47,8 @@ try{
    const sky=l.scene.children.find(o=>o.isHemisphereLight)
    const bounce=l.scene.children.find(o=>o.isDirectionalLight&&!o.castShadow)
    const foliage=l.scene.getObjectByName('autumn')
-   let prev=''
-   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps})=>{
+   let prev='',elapsed=0
+   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk})=>{
      g.time=hour*60;g.weather=weather
      r.setSun()
      if(lamps){
@@ -74,6 +74,24 @@ try{
      if(fov){l.camera.fov=fov;l.camera.updateProjectionMatrix()}
      l.config.weatherTime.value=seconds
      l.config.exposure.value=exposure
+     if(walk!=null){
+       g.phase='open'
+       // Use the live stream, including the real camera culling and pose
+       // updates. Load only the pedestrians at the instant of the shot.
+       if(walk<elapsed)throw Error('walking times must be nondecreasing')
+       while(elapsed+.3<walk){r.animate(.3,true,1);elapsed+=.3}
+       r.animate(walk-elapsed,true,1,undefined,true)
+       elapsed=walk
+       for(let i=0;i<120;i++){
+         r.animate(0,false,1,undefined,true)
+         if(l.actors.children.some(o=>o.userData.street&&o.visible))break
+         if(i===119)throw Error('No visible pedestrian at '+walk)
+         await new Promise(resolve=>setTimeout(resolve,50))
+       }
+     }else if(g.phase==='open'){
+       g.phase='closed'
+       r.animate(0,false,1,undefined,true)
+     }
      l.render(true,key!==prev)
      prev=key
      return {jpg:l.renderer.domElement.toDataURL('image/jpeg',.95),pos:light.position.toArray().map(v=>v.toFixed(2)),intensity:light.intensity}

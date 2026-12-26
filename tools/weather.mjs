@@ -45,6 +45,7 @@ try {
      const stage=new Stage()
      const anchor=new T.Group(),live=new T.Group()
      stage.staticRoot.add(anchor);stage.actors.add(live)
+     live.userData.street=true
      if(side){
        anchor.rotation.y=live.rotation.y=-Math.PI/2
        anchor.position.set(exterior===2?1.7:4,1.69,-3.3)
@@ -83,6 +84,33 @@ try {
      cases.push({name,actor,repeats,motion:delta(first,second),redraw:delta(second,full),wet:delta(clear,first)})
      for(const o of [far,ledge,guest])if(o){o.material.dispose();o.geometry.dispose()}
    }
+   // Compare an identical wall section on the static and animated layers.
+   // A figure moving from the door to the street must keep the same tint.
+   const stage=new Stage()
+   lens.select(stage)
+   camera.clearViewOffset()
+   camera.position.set(-1.64,1.1,-6.52)
+   camera.rotation.set(0,0,0)
+   camera.updateProjectionMatrix()
+   stage.config.exterior.value=1
+   lens.config.quality.value=0
+   const wall=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshBasicMaterial({color:0x925b38}))
+   wall.position.set(-1.64,1.1,-16.52)
+   wall.userData.street=true
+   for(const [night,cloud] of [[0,0],[0,1],[1,1]]){
+     stage.config.night.value=night
+     stage.config.cloud.value=cloud
+     stage.staticRoot.add(wall)
+     lens.render()
+     const plate=pixels()
+     stage.actors.add(wall)
+     lens.render()
+     const figure=pixels()
+     const i=(w*Math.floor(h*.5)+Math.floor(w*.5))*4
+     for(let j=i;j<i+3;j++)if(Math.abs(plate[j]-figure[j])>1)throw Error('Exterior layers differ in the center')
+     if(delta(plate,figure).some(x=>x>15))throw Error('Mismatched street lighting')
+   }
+   wall.material.dispose();wall.geometry.dispose()
    lens.dispose()
    return cases
  },viewport)
