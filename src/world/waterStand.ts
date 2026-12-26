@@ -80,7 +80,7 @@ export function waterStand(m:Palette,g:Game,watch?:OnPrint){
     c.fillStyle=ink
     c.font='bold 82px '+lettering(d)
     c.fillText(self?'Return dishes':'Fresh water',384,203,688)
-    c.font='600 52px "DM Sans Variable", sans-serif'
+    c.font='600 58px "DM Sans Variable", sans-serif'
     c.fillText(self?'Use the tray, please':'We clear tables',384,286,679)
   },watch)
   const notice=group(root,-.207,0,-.229)
