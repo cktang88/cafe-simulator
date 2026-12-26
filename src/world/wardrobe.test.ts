@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import * as T from 'three'
 import {wardrobe} from './wardrobe'
 import {dispose} from './build'
+import {apronFabric} from './textiles'
 
 test('woven layers use the same skeleton and a single folded, textured surface',()=>{
   for(const id of [0,2,10,12,14]){
@@ -26,4 +27,19 @@ test('woven layers use the same skeleton and a single folded, textured surface',
     assert(layer.material.map?.generateMipmaps)
     dispose(scene)
   }
+})
+
+
+test('uniform weave stays attached to the fabric as the bones move',()=>{
+  const geo=new T.PlaneGeometry(.4,.7,4,4),mat=new T.MeshStandardMaterial()
+  const apron=new T.SkinnedMesh(geo,mat)
+  apronFabric(apron,mat)
+  const u=geo.getAttribute('uv')
+  assert(u.getX(0)<u.getX(4) && u.getY(0)>u.getY(20))
+  assert.equal(mat.bumpMap,mat.map)
+  assert(mat.bumpScale>0 && mat.bumpScale<.001)
+  assert.equal(mat.map!.wrapS,T.RepeatWrapping)
+  assert.equal(mat.map!.wrapT,T.RepeatWrapping)
+  assert(mat.map!.generateMipmaps)
+  dispose(apron)
 })

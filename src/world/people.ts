@@ -6,6 +6,7 @@ import {expression} from './expression'
 import {workPose} from './workPose'
 import {seatPose} from './seatPose'
 import {wardrobe} from './wardrobe'
+import {apronFabric, knit} from './textiles'
 
 export type Role = 'guest' | 'staff' | 'seated'
 export type Work = 'idle' | 'cash' | 'brew' | 'mix'
@@ -122,6 +123,8 @@ function prepare(scene: T.Group, key: string) {
     const mat = materialOf(mesh)
     if (mat.map) mat.map.anisotropy = 4
     if (mat.name === 'head' || mat.name === 'body') complexion(mat)
+    if (mat.name === 'body') knit(mat, key)
+    if (mat.name === 'apron') apronFabric(mesh, mat)
     if (mat.name === 'eyes') cornea(mat)
     if (mat.name === 'opacity') {
       mat.roughness = .92
