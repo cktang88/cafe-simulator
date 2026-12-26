@@ -27,6 +27,14 @@ def master(name):
         seam=int(rate*1.4)
         w=np.linspace(0,np.pi*.5,seam)[:,None]
         y=np.concatenate([np.sin(w)*x[:seam]+np.cos(w)*x[-seam:],x[seam:-seam]],axis=0)
+        # Correct the inter-channel imbalance before panning in the game.
+        # The raw café capture has an unusually strong out-of-phase side.
+        # Preserve some width and move the voices back into the center.
+        if name in ("closed","conversation"):
+            y *= np.mean(np.std(y,axis=0))/np.std(y,axis=0)
+            if name=="conversation":
+                mid=y.mean(axis=1,keepdims=True)
+                y=(mid+.31*(y-mid))*1.54
         y*=10**(beds[name]/20)
         y=y/(1+(np.abs(y)/.87)**4)**.25
         subprocess.run(["ffmpeg","-y","-loglevel","error","-f","s16le","-ar",str(rate),"-ac",str(y.shape[1]),
