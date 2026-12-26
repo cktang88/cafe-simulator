@@ -57,14 +57,19 @@ export type StreetModel=typeof streetModels[number]
 export type Passing={id:StreetModel;lap:number;distance:number;reverse:boolean;speed:number}
 export function walkingRoute(day:number,elapsed:number,track:number):Passing{
   const seed=day*41+7*track
-  const speed=1.218+((seed*107)%19)*.009
   const reverse=track===1||track===3
+  // Same-direction walkers share a mean pace. A bounded swing lets them
+  // drift a few metres apart without overtaking at the end of a long shift.
+  const pace=1.218+(((day*41+(reverse?7:0))*107)%19)*.009
+  const swing=track<2?0:1.68
+  const speed=pace+swing*.066*Math.cos(elapsed*.066)
   // Deliberately offset their starts, speeds and direction. Join runs at
   // the outskirts of the block, leaving a gap before the next passer-by.
   const cycle=walkDistance(reverse)+14
-  const progress=elapsed*speed+[21,23,58,43][track]+(day*13%7)-6
+  const progress=elapsed*pace+swing*Math.sin(elapsed*.066)+[21,23,58,43][track]+(day*13%7)-6
   const lap=Math.floor(progress/cycle)
   const distance=progress-lap*cycle
-  const id=streetModels[(seed+lap*5)%streetModels.length]
+  // Use distinct models on all four tracks, including at lap boundaries.
+  const id=streetModels[(seed+lap*2)%streetModels.length]
   return {id,lap,distance,reverse,speed}
 }

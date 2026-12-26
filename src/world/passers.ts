@@ -112,7 +112,9 @@ export function passers(l:StreetView,g:Game,load=pedestrian){
           t.loaded=person
           l.actors.add(person.root)
           last=-1
-        }).catch(e=>console.warn('Pedestrian unavailable',e))
+        }).catch(e=>{
+          if(alive&&t.key===key)console.warn('Pedestrian unavailable',e)
+        })
       }
       if(!t.loaded)continue
       const {root,step}=t.loaded

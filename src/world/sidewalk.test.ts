@@ -60,6 +60,11 @@ test('opposing pedestrian streams keep distinct lanes and do not consume simulat
   for(let day=1;day<=30;day++)for(let second=0;second<720;second+=.5){
     for(let i=0;i<2;i++){
       const route=walkingRoute(day,second,i)
+      const next=walkingRoute(day,second,i+2)
+      const other=walkingRoute(day,second,1-i)
+      assert.notEqual(next.id,route.id)
+      assert.notEqual(other.id,route.id)
+      assert.ok(Math.abs(next.distance-route.distance)>17)
       const p=pavementAt(route.distance,route.reverse)
       if(route.distance>walkDistance(route.reverse))continue
       const q=pavementAt(walkDistance(!route.reverse)-route.distance,!route.reverse)
