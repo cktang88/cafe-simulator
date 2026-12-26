@@ -2,6 +2,7 @@ import * as T from 'three'
 import {preferenceRoll} from '../sim/house'
 import {neighborhoodIndex} from '../sim/customers'
 import {eyewear} from './eyewear'
+import {features} from './features'
 
 // Jacket fronts, backs and sleeves share the body texture with bare hands,
 // the neck, shoes and trousers. Cut the panels once in the source A-pose.
@@ -136,7 +137,9 @@ export function dressGuest(root:T.Group,portrait:number,name:string,member:numbe
   const options=swatches.length
   const index=member?undefined:neighborhoodIndex(name)
   const block=index===undefined?0:Math.floor(index/options)
-  eyewear(root,portrait,index===undefined?name:name.split(' ')[0],member)
+  const identity=index===undefined?name:name.split(' ')[0]
+  features(root,portrait,identity,member)
+  eyewear(root,portrait,identity,member)
   // Stagger the two tailored blazers and the two longest scarves that
   // otherwise repeat a swatch in the same part of the roster.
   const start=portrait===12?3:portrait*5+Math.floor(portrait/options)*7

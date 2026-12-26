@@ -1,4 +1,5 @@
 import {hairLight,scalpWeight} from './hair'
+import {featureTargets} from './features'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -120,11 +121,12 @@ function complexion(mat: T.MeshStandardMaterial,key:string) {
       // The source atlases vary in exposure. Scale the transition between
       // the two materials by the contrast at each model's hairline.
       shader.uniforms.rootContrast={value:key==='staff2'?.33:key==='guest7'?.69:1}
+      shader.uniforms.hairTone={value:new T.Color()}
       shader.vertexShader='in float scalp; varying float hairZone;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         hairZone=scalp;
       `)
-      shader.fragmentShader='#define FACE_PROFILE\nuniform float rootContrast;\nvarying float hairZone;\n'+hairLight+shader.fragmentShader
+      shader.fragmentShader='#define FACE_PROFILE\nuniform float rootContrast;\nuniform vec3 hairTone;\nvarying float hairZone;\n'+hairLight+shader.fragmentShader
     }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', 'float faceSkin;\n' + skinLight + physical)
@@ -200,7 +202,7 @@ function complexion(mat: T.MeshStandardMaterial,key:string) {
         #endif
         outgoingLight = mix(outgoingLight, soft, faceSkin);
         #ifdef FACE_PROFILE
-          vec3 hair=fiberLight(albedo,skin,totalSpecular,normal,normalize(vViewPosition),viewMatrix[1].xyz);
+          vec3 hair=fiberLight(albedo*hairTone,skin*hairTone,totalSpecular,normal,normalize(vViewPosition),viewMatrix[1].xyz);
           outgoingLight=mix(outgoingLight,hair,scalpMask);
         #endif
         #include <opaque_fragment>
@@ -285,6 +287,7 @@ function faceProfile(scene:T.Group,key:string) {
   eyes.geometry.computeBoundingBox()
   const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
   scalpWeight(head,center,key)
+  if(key.startsWith('guest'))featureTargets(head,center,Number(key.slice(5)))
   const {position,normal,uv}=head.geometry.attributes
   const shade=new T.Uint8BufferAttribute(new Uint8Array(position.count*3),3,true)
   const smooth=T.MathUtils.smoothstep
