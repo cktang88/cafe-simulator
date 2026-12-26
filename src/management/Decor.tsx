@@ -1,4 +1,4 @@
-import { floorNotes, placeFeatures } from '../sim/tables'
+import { floorNotes, placeFeatures, slotLabel } from '../sim/tables'
 import {symbolAngle} from '../world/seating'
 import { Check, Move, Plus, PlugZap, SwatchBook, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -11,7 +11,7 @@ import { overBudget } from './shiftPlan'
 import './decor.css'
 
 const furnishing = (id: string | null) => decorCatalog.find(d => d.id === id)
-export const slotLabel = (slot: number) => String.fromCharCode(65 + Math.floor(slot / LAYOUT_COLUMNS)) + (slot % LAYOUT_COLUMNS + 1)
+export {slotLabel}
 
 export function PowerMark({decor,i}:{decor:Game['decor'];i:number}){
   if(!placeFeatures(decor,i).power)return null

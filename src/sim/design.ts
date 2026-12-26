@@ -21,7 +21,7 @@ export const choices = {
   chair: ['hoop','spindle','panel','cane'],
   textile: ['leather','linen','velvet','timber'],
   quilting: ['channel','buttons','plain'],
-  arrangement: ['flowers','candle','card','bare'],
+  arrangement: ['flowers','candle','lamp','card','bare'],
   shade: ['globe','schoolhouse','bell','drum','cone','lantern'],
   mullions: ['classic','single','grid'],
   awning: ['stripe','canvas','none'],

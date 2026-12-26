@@ -28,7 +28,7 @@ const walls:Detail[]=[...common,'foliage','arrangement','ceiling','wall','walls'
 const cabinetry:Detail[]=[...common,'facing','worktop','backsplash','contrast','grout','tileWidth','joint',
   'counter','edge','rug','foliage','board','ink','lettering','motif','bulb','brightness','shade','diameter','drop']
 const furnishings:Detail[]=[...common,'chair','base','bend','corner','thickness','table','textile','upholstery',
-  'arrangement','quilting','bulb','brightness','shade','diameter']
+  'arrangement','quilting','bulb','brightness','shade','diameter','ink','lettering']
 const printing:Detail[]=[...common,'retail','ink','lettering','motif']
 
 function update(root:T.Group,child:T.Group){
@@ -83,7 +83,7 @@ export function fitOut(lens:Lens,g:Game){
     if(changed([...printing,'walls','foliage','board','bulb','brightness','wall','awning','windowArc']))replace(facade,storefront(m,g))
     if(changed(['enamel','sheen']))enamel(machine,d)
     if(!sameSeats||changed(furnishings))
-      jobs.push(furnish(plan.layout,m,plan.pieces,true).then(f=>replace(seats,f.root)))
+      jobs.push(furnish(plan.layout,m,plan.pieces,true,g.brand).then(f=>replace(seats,f.root)))
     if(changed(['foliage','ceramic','wood','trim','timber','metal','accent']))
       jobs.push(props(m).then(f=>replace(plants,f)))
     if(changed([...printing,'bulb','taskLight','shelving','wall','foliage']))replace(pantry,dressedShelves(m,g.brand))

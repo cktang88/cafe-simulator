@@ -20,7 +20,7 @@ export const labels:Record<Detail,string>={
 const pretty:Record<string,string>={
   pottery:'Potter’s studio',minimal:'Minimal',coffee:'Roastery',library:'Library',bakery:'Bakehouse',bagels:'Bagel shop',frame:'Framed',petal:'Petal tile',checker:'Check',diamond:'Diagonal',fishscale:'Scallop',subway:'Subway tile',
   schoolhouse:'Schoolhouse',bell:'Bell shade',globe:'Opal globe',hairpin:'Hairpin',
-  grid:'Fine grid',channel:'Channeled',type:'Lettering',script:'Handwritten',sans:'Sans serif',
+  lamp:'Table lamp',card:'Table card',grid:'Fine grid',channel:'Channeled',type:'Lettering',script:'Handwritten',sans:'Sans serif',
   board:'Wood panel',line:'Keyline',grain:'Wheat',slats:'Letter rails',timber:'Timber',paint:'Painted',
   hexagon:'Hex mosaic',racetrack:'Racetrack',tapered:'Tapered',cane:'Woven cane',buttons:'Tufted',
 }
@@ -120,7 +120,7 @@ export function forPiece(id:string|null):Detail[]{
     case 'plant':return ['ceramic','metal']
     case 'lamp':return ['shade','diameter','bulb','iron','metal']
     case 'shelf':return ['timber','wood','trim','metal','sheen']
-    case 'stool':return ['corner','thickness','textile','upholstery','timber','wood','trim','metal','iron','sheen','arrangement','ceramic']
+    case 'stool':return ['corner','thickness','textile','upholstery','timber','wood','trim','metal','iron','sheen','arrangement','ceramic','accent']
     case 'bench':case 'sofa':
       return ['table','base','corner','thickness','quilting','textile','upholstery','timber','wood','trim','metal','iron','sheen','arrangement','ceramic','accent']
     default:return ['table','base','corner','thickness','chair','bend','textile','upholstery','timber','wood','trim','metal','iron','sheen','arrangement','ceramic','accent']

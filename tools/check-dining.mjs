@@ -55,7 +55,7 @@ try{
       box(frame,m.panels,4.97,.4,-4.7,.066,.8,8)
       for(const y of [.097,.77])box(frame,m.trim,4.918,y,-4.7,.066,.078,8)
       batch(frame)
-      const {root,seats}=await furnish(g.decor.layout,m)
+      const {root,seats}=await furnish(g.decor.layout,m,undefined,false,g.brand)
       l.staticRoot.add(root)
       const cup=tableDrink(g.decor,seats.find(s=>s.slot===6),g.products.find(p=>p.id==='latte-hot'))
       l.staticRoot.add(cup)

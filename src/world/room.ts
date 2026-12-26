@@ -74,7 +74,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    root.add(street(),storefront(m,g,signs.watch),dressedShelves(m,g.brand))
    place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
    place(root,stationLOD(l,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
-   const [decor,small,display]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces),props(m),retail(m,g),baking])
+   const [decor,small,display]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),baking])
    root.add(decor.root,small,display.root)
    syncDisplays=()=>{
      const reprinted=signs.sync()

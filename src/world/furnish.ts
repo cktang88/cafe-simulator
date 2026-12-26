@@ -1,4 +1,4 @@
-import {smallVase} from './posy'
+import {dressTable,tableCards} from './tableSetting'
 import {palm} from './palm'
 import {chairBack,frame,tabletop,turnedLeg} from './joinery'
 import {designForPiece} from '../sim/design'
@@ -7,7 +7,7 @@ import {luminaire} from './lamps'
 import * as T from 'three'
 import {ball,batch,box,cyl,group,lathe,mat,random,shade,shape,vec} from './build'
 import type {Palette} from './interior'
-import type {Game} from '../sim'
+import type {Brand,Game} from '../sim'
 import {seating,type Seat} from './seating'
 export type {Seat} from './seating'
 
@@ -27,34 +27,12 @@ export function chairs(g:T.Group,m:Palette,x:number,z:number,yaw:number,stool=fa
  if(!stool)chairBack(f,m)
  shade(f,0,.0002,0,1.06,.93,.32)
 }
-function setting(g:T.Group,m:Palette,x:number,y:number,z:number,i:number){
- const kind=m.design.arrangement
- if(kind==='bare')return
- if(kind==='flowers')smallVase(g,m,x,y,z,i+1)
- if(kind==='candle'){
-   const jar=group(g,x,y,z)
-   lathe(jar,m.ceramic,[[0,0],[.044,0],[.049,.004],[.046,.072],[.044,.076],[.042,.076],[.04,.054],[0,.054]],26)
-   cyl(jar,m.white,0,.056,0,.04,.009)
-   cyl(jar,m.black,0,.065,0,.0015,.016)
-   ball(jar,m.lamp,0,.084,0,.007,11).scale.y=2.38
-   shade(jar,0,0,0,.18,.18,.62)
- }
- if(kind==='card'){
-  const menu=group(g,x,y,z,.45)
-  box(menu,m.trim,0,.02,0,.089,.039,.043,.006)
-  box(menu,m.white,0,.08,0,.079,.11,.004)
-  for(const face of [-1,1]){
-    for(let j=0;j<5;j++)box(menu,m.trim,0,.099-.011*j,face*.0024,.057,.002,.001)
-    box(menu,m.accent,0,.119,face*.0024,.045,.009,.001)
-  }
- }
-}
-function table(g:T.Group,m:Palette,size:number,shared:boolean,i:number){
+function table(g:T.Group,m:Palette,size:number,shared:boolean,i:number,print?:ReturnType<typeof tableCards>){
  const w=shared?1.42:size*2,depth=shared?.72:size*2
  const h=tabletop(g,m,.753,w,depth,shared)
  frame(g,m,w,depth,h,shared)
  shade(g,0,0,0,w*2.1,depth*2.3,.26)
- setting(g,m,.018,.754,.03,i)
+ dressTable(g,m,.018,.7531,.03,i,print)
 }
 function couch(g:T.Group,m:Palette,bench:boolean){
  const w=bench?1.57:1.42,leather=m.seat
@@ -96,22 +74,24 @@ export function bookshelf(g:T.Group,m:Palette){
    }
  }
 }
-export async function furnish(layout:Game['decor']['layout'],house:Palette,pieces?:Game['decor']['pieces'],separate=false){
+export async function furnish(layout:Game['decor']['layout'],house:Palette,pieces?:Game['decor']['pieces'],separate=false,brand?:Brand){
  const root=new T.Group()
  const seats:Seat[]=[],boxes:T.Box3[]=[]
  const shared=new T.Group()
+ let print:ReturnType<typeof tableCards>|undefined
  root.add(shared)
  for(const {slot:i,item,x,z,yaw:face,seats:spots} of seating(layout,pieces)){
    const custom=pieces?.[i]
    const m=custom&&Object.keys(custom).length>1?
      {...house,...furnitureMaterials(designForPiece(house.design,custom))}:house
+   if(m.design.arrangement==='card')print??=tableCards(house,brand)
    const f=group(shared,x,0,z,face)
    f.name='slot-'+i
    f.userData.slot=i
    seats.push(...spots)
    if(item==='bistro'||item==='communal'){
      const big=item==='communal'
-     table(f,m,.369,big,i)
+     table(f,m,.369,big,i,print)
      for(const side of [-1,1])for(const k of big?[-.355,.355]:[0]){
        const d=side*.603,yaw=side===1?Math.PI:0
        chairs(f,m,k,d,yaw)
@@ -134,11 +114,11 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
        box(f,m.iron,sign*.5,underside*.5,.064,.076,underside,.22)
        shade(f,sign*.5,0,.064,.174,.327,.51)
      }
-     setting(f,m,.388,1,.068,i)
+     dressTable(f,m,.388,1.0001,.068,i,print)
    }else if(item==='sofa'||item==='bench'){
      couch(group(f,0,0,-.396),m,item==='bench')
      const pos=group(f,0,0,.328)
-     table(pos,m,.322,false,i)
+     table(pos,m,.322,false,i,print)
    }
    if(separate)batch(f)
    const half=item==='lamp'||item==='plant'?.319:.823

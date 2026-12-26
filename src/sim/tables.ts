@@ -1,7 +1,10 @@
+import {LAYOUT_COLUMNS} from './catalog'
 import {seating,type Seat} from '../world/seating'
 import {clamp,preferenceRoll} from './common'
 import {resolveDesign} from './design'
 import type {Activity,Decor,Game,Guest,Order} from './types'
+
+export const slotLabel = (slot: number) => String.fromCharCode(65 + Math.floor(slot / LAYOUT_COLUMNS)) + (slot % LAYOUT_COLUMNS + 1)
 
 // Power is on the two side walls. A cord to one of the middle tables
 // would cross an aisle. Use the same ports in the 3D room and editor.
