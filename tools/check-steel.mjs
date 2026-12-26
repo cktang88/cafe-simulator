@@ -20,7 +20,7 @@ try{
   page.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_OPERATION'))errors.push(m.text().slice(0,850))})
   await page.route('**/steel',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="/bean.svg"><canvas></canvas>'}))
   await page.goto(server.resolvedUrls.local[0]+'steel')
-  await page.evaluate(async({fast})=>{
+  await page.evaluate(async({fast,fill,flow,time,lift})=>{
     const T=await import('/node_modules/three/build/three.module.js')
     const {Lens}=await import('/src/world/lens.ts')
     const {light}=await import('/src/world/light.ts')
@@ -74,8 +74,9 @@ try{
           lightVessels(shot)
           l.staticRoot.add(shot.still)
           l.actors.add(shot.live)
-          shot.pose({time:1.09,finish:0,fill:.82,flow:.96})
+          shot.pose({time,finish:0,fill,flow})
           const at=new T.Vector3(...shot.center),eye=new T.Vector3(...shot.eye)
+          if(lift)eye.y=lift
           if(name==='splash')eye.set(.227,.032,.254)
           camera.position.copy(at).add(eye)
           camera.lookAt(at)
@@ -93,7 +94,8 @@ try{
       return renderer.domElement.toDataURL('image/png').split(',')[1]
     }
     window.quit=()=>{optimized?.dispose();l.dispose()}
-  },{fast:!!process.env.FAST})
+  },{fast:!!process.env.FAST,fill:+(process.env.FILL??.82),flow:+(process.env.FLOW??.96),
+     time:+(process.env.SEC??1.09),lift:+process.env.LIFT||0})
   const names=process.argv.slice(2)
   for(const name of names.length?names:['full','side','latte','small','paper','splash']){
     const cases=[['base',0,false],['steel',1,true]]

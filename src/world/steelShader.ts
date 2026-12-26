@@ -79,6 +79,33 @@ vec3 localMetal(vec3 p,vec3 n,vec3 ray,float roughness,vec3 tint,vec3 original){
   float blend=mix(.44+.22*smoothstep(.12,.38,roughness),.47,back)*(1.-.74*shine);
   vec3 film=light/(1.+.31*light);
   vec3 reflected=tint*vec3(.85,1.05,1.23)*(film*1.74+min(light,vec3(5.))*.16);
-  return mix(original,reflected,blend*counterMix);
+  vec3 steel=mix(original,reflected,blend);
+  // The four downlights are under the hood. Let their overlapping pools
+  // reach the actual slats and bevels, with the saucer blocking the light.
+  if(inner>.01&&p.y<.083&&p.z<.272&&n.y>.02){
+    vec2 d=vec2(abs(p.x),p.z-.121);
+    vec2 left=vec2(d.x-.03,d.y);
+    vec2 right=vec2(d.x-.22,d.y);
+    float pool=exp(-85.*dot(left,left))+exp(-85.*dot(right,right));
+    float direct=n.y*n.y;
+    float shine=pow(max(0.,dot(ray,normalize(vec3(.03,-.2,-1.)))),16.);
+    float brush=clamp(1.23-roughness*1.9,.57,1.18);
+    if(shotCup.w>.0){
+      float radius=max(shotDetail.x,.84*shotShape.x);
+      float gap=distance(p.xz,shotCup.xz)-radius;
+      pool*=smoothstep(-.003,.024,gap);
+      steel*=.55+.45*smoothstep(-.007,.04,gap);
+    }
+    steel+=inner*tint*vec3(1.,.87,.66)*pool*(.035+.8*direct+.21*shine)*brush;
+  }else if(back>.0){
+    float shelf=exp(-27.*(p.y-.08));
+    steel+=tint*vec3(.68,.51,.33)*shelf*smoothstep(.0,.12,.34-abs(p.x));
+  }else if(inner>.5&&abs(abs(p.x)-.128)<.04&&p.y>.205&&p.y<.26&&p.z>.106&&p.z<.15){
+    // Thin silver rim on the underside of the split spout.
+    float lip=smoothstep(.39,.98,-n.y);
+    float stripe=exp(-84.*pow(abs(abs(ray.x)-.83),2.));
+    steel+=tint*vec3(1.,.93,.81)*(.06+.94*stripe+.28*lip);
+  }
+  return mix(original,steel,counterMix);
 }
 `
