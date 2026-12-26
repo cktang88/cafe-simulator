@@ -66,7 +66,8 @@ export function knit(m:T.MeshStandardMaterial,key:string){
           if(height<.84 && height>.18 && pattern.r>pattern.g*1.37)
             pattern=mix(pattern,vec3(.027,.022,.026)*(.5+value),.95);
         }else if(knitStyle==2.) {
-          if(height<.835 && height>.085 && pattern.r>pattern.g*1.16)
+          if(height>=.805 && height<1.062 && sleeve<.245)pattern=vec3(.029,.019,.016)*(.77+value*1.55);
+          else if(height<.805 && height>.085 && pattern.r>pattern.g*1.16)
             pattern=mix(pattern,vec3(.023,.019,.023)*(.56+value),.958);
         }else if(knitStyle==3. && height>1.017 && sleeve<.557 && value>.156){
           // A ring of stepped lozenges and double stripes around the yoke.

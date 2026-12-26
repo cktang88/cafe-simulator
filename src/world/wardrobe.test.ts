@@ -9,10 +9,25 @@ test('woven layers use the same skeleton and a single folded, textured surface',
   for(const id of [0,2,10,12,14]){
     const scene=new T.Group(),body=new T.SkinnedMesh()
     body.name='actor_body'
-    const bones=['Spine','Spine1','Spine2','Neck'].map(name=>Object.assign(new T.Bone(),{name}))
+    const bones=['Pelvis','Spine','Spine1','Spine2','Neck'].map(name=>Object.assign(new T.Bone(),{name}))
+    for(const side of ['L','R']){
+      for(const [i,part] of ['UpperArm','Forearm','Hand'].entries()){
+        const bone=new T.Bone()
+        bone.name=side+part
+        bone.position.set((side==='L'?1:-1)*(.172+i*.173),1.38-i*.159,0)
+        bones.push(bone)
+      }
+    }
     body.bind(new T.Skeleton(bones))
     scene.add(body)
     wardrobe(scene,'guest'+id)
+    if(id===2){
+      const coat=scene.getObjectByName('field jacket') as T.SkinnedMesh
+      assert.equal(coat.skeleton,body.skeleton)
+      assert(coat.geometry.index!.count/3<3800)
+      const attr=coat.geometry.getAttribute('skinIndex')
+      for(let i=0;i<attr.count;i++)assert(attr.getX(i)<bones.length && attr.getY(i)<bones.length)
+    }
     const layer=scene.getObjectByName('woven scarf') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
     assert.equal(layer.skeleton,body.skeleton)
     const g=layer.geometry

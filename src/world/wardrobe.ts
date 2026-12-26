@@ -1,9 +1,10 @@
 import * as T from 'three'
+import {fieldJacket} from './outerwear'
 
-type Tartan = { colors:[number,number,number,number], length:number, width:number, pattern?:'check'|'stripe'|'silk' }
+type Tartan = { colors:[number,number,number,number], length:number, width:number, pattern?:'check'|'stripe'|'silk', coat?:boolean }
 const scarves:Record<string,Tartan>={
   guest0:{colors:[0x76272d,0xf3d1a9,0x34313b,0xc0895b],length:.393,width:.113},
-  guest2:{colors:[0x3b483c,0xecab57,0x713020,0xaca278],length:.328,width:.108,pattern:'silk'},
+  guest2:{colors:[0x3b483c,0xecab57,0x713020,0xaca278],length:.328,width:.108,pattern:'silk',coat:true},
   guest10:{colors:[0x22352f,0x9d734a,0x1d2225,0x883829],length:.416,width:.103,pattern:'stripe'},
   guest12:{colors:[0x512845,0xf6cab4,0x392438,0xa96566],length:.156,width:.07,pattern:'check'},
   guest14:{colors:[0x8c2338,0xe4a364,0x812834,0xbf6673],length:.253,width:.083,pattern:'silk'},
@@ -78,10 +79,10 @@ function scarf(skin:T.SkinnedMesh,style:Tartan,male:boolean) {
     const front=Math.pow(.5+.5*cos(a),3)
     const x=sin(a)*radius
     const sag=small?.029:.056
-    const y=drape+(.06+(male?.004:0))*sin(q)+.012*sin(a+.5)+crumple
+    const y=drape+(style.coat?.014:0)+(.06+(male?.004:0))*sin(q)+.012*sin(a+.5)+crumple
       -front*sag+.014*cos(2*a-.8)
     const z=(male?-.008:-.046)+cos(a)*(radius+.006)
-      +front*((male?.018:.047)-.017*sin(q))
+      +front*((male?.018:style.coat?.063:.047)-.017*sin(q))
     return [x,y,z,.72*u,.302*v+.041*sin(a*2),.89+.13*cos(fold)+.085*sin(q)]
   })
   for(const sign of [-1,1]){
@@ -93,7 +94,7 @@ function scarf(skin:T.SkinnedMesh,style:Tartan,male:boolean) {
       const slant=style.pattern==='check'?.017:0
       const x=sign*(.08-.019*v+.007*sin(v*5.6+sign))+span*s+slant*v
       const ripple=sin(9*u+1.8*v+sign)
-      const chest=male?.167-.017*smooth(y,1.23,1.39):.134
+      const chest=male?.167-.017*smooth(y,1.23,1.39):style.coat?.155:.134
       const z=chest-(male?.012:.047)*smooth(y,drape-.119,drape+.005)
         -.012*s*sign+.006*ripple-.004*cos(9*v+sign)
         +.0045*(sign+1)+.009*Math.pow(v,4)+.20*fringe-.023*Math.abs(s)-.033*smooth(Math.abs(x),.086,.142)
@@ -126,5 +127,6 @@ export function wardrobe(scene:T.Group,key:string) {
   const style=scarves[key]
   if(!style)return
   const body=scene.getObjectByName('actor_body') as T.SkinnedMesh
+  if(style.coat)scene.add(fieldJacket(body))
   scene.add(scarf(body,style,key==='guest10'))
 }
