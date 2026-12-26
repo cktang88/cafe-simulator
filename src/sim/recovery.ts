@@ -79,7 +79,7 @@ function quote(g:Game, coffee:Product) {
 export type SupplierQuote = ReturnType<typeof quote>
 export interface OpeningHelp {
   message:string
-  tab:'menu'|'bakery'|'merch'|'stock'|'finance'
+  tab:'policies'|'menu'|'bakery'|'merch'|'stock'|'finance'
   offer?:SupplierQuote
 }
 
@@ -87,8 +87,12 @@ export interface OpeningHelp {
  * player's stock, menu, credit or random sequence while looking for a way out. */
 export function openingHelp(g:Game):OpeningHelp | null {
   if (g.phase!=='planning') return null
-  const needsCup = !seats(g) && !g.inventory.cups.qty
+  if (g.house?.service==='here'&&!seats(g)&&g.products.some(p=>p.enabled&&p.category!=='merch'))
+    return {tab:'policies',message:'Switch on takeaway or add seating before offering table service.'}
+  const needsCup = (!seats(g)||g.house?.service==='takeaway') && !g.inventory.cups.qty
   if (g.products.some(p=>p.enabled && !(p.temp && needsCup) && available(g,p)>0)) return null
+  if (needsCup && seats(g) && g.products.some(p=>p.enabled&&p.temp&&available(g,p)>0))
+    return {tab:'policies',message:'Allow dine-in service or restock takeaway cups in Stock.'}
   const {item,cost} = cheapestOpening(g,needsCup)
   const liquidity = cents(g.money+MAX_LOAN-g.loan)
   if (!cost || cost<=liquidity) {

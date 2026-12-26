@@ -48,3 +48,82 @@ test('a call ends and conversations shorten a reader’s stay once',()=>{
   assert.equal(reader.until,end)
   assert.equal(g.log.length,1)
 })
+
+import {arrive,pickupProduct} from './customers'
+import {openDay,finishOrder,startOrder,serveOrder,occupied,freeQty,type Game,type Order} from './index'
+
+function serve(g:Game,o:Order){
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(finishOrder(g,o.id,1),null)
+  assert.equal(serveOrder(g,o.id),null)
+}
+
+test('a handoff counts tickets and drink vessels separately and a posted change honors the existing deal',()=>{
+  const g=createGame(22)
+  assert.equal(setHouse(g,{service:'here',tables:45}),null)
+  assert.equal(openDay(g),null)
+  const first=g.orders[0],cups=g.inventory.cups.qty
+  assert.equal(first.takeaway,false)
+  assert.equal(occupied(g),1)
+  assert.equal(freeQty(g,'cups'),cups)
+  assert.equal(pickupProduct(g,'matcha'),undefined)
+  first.activity='laptop'
+  first.persona='Freelancer'
+  assert.equal(setHouse(g,{service:'takeaway',tables:0}),null)
+  serve(g,first)
+  assert.equal(g.guests[0].until,g.time+45)
+  assert.equal(occupied(g),1)
+  for(const p of g.products){p.enabled=p.id==='latte-hot';p.special=false}
+  for(let i=0;i<100&&!g.orders.some(o=>o.party>1);i++){
+    g.orders=[]
+    arrive(g)
+  }
+  const o=g.orders[0]
+  assert.ok(o.takeaway&&o.party>1)
+  assert.equal(freeQty(g,'cups'),cups-o.party)
+  serve(g,o)
+  assert.equal(g.inventory.cups.qty,cups-o.party)
+  assert.equal(g.guests.length,1)
+  assert.deepEqual(g.today.dining,{here:1,away:1,ceramics:1,cups:o.party})
+  assert.ok(validateGame(g))
+  g.today.dining!.cups=4
+  assert.ok(!validateGame(g))
+})
+
+test('different guests adapt to each posted rule or give a specific reason for leaving',()=>{
+  const g=createGame(541)
+  for(const p of g.products){p.enabled=p.id==='latte-hot';p.special=false}
+  for(const service of ['both','here','takeaway'] as const){
+    assert.equal(setHouse(g,{service,laptops:'never',calls:'outside'}),null)
+    let sat=0,went=0
+    for(let i=0;i<450;i++){
+      arrive(g)
+      const o=g.orders.shift()
+      if(!o)continue
+      assert.notEqual(o.activity,'laptop')
+      assert.notEqual(o.activity,'call')
+      if(o.takeaway)went++
+      else sat++
+    }
+    assert.equal(!sat,service==='takeaway')
+    assert.equal(!went,service==='here')
+  }
+  for(const cause of ['Dine-in only','To go only','Laptop policy'])assert.ok(g.today.lostByReason[cause]>1)
+})
+
+test('no seats or cups routes the owner to a way to reopen',()=>{
+  const g=createGame(55)
+  for(const p of g.products){p.enabled=p.id==='latte-hot';p.special=false}
+  g.decor.layout.fill(null)
+  assert.equal(setHouse(g,{service:'here'}),null)
+  assert.match(openDay(g)!,/takeaway/)
+  assert.equal(setHouse(g,{service:'takeaway'}),null)
+  g.inventory.cups={qty:0,par:0,lots:[]}
+  g.decor.layout[0]='bench'
+  for(const p of g.products)p.stock=0
+  assert.match(openDay(g)!,/cups/)
+  assert.equal(setHouse(g,{service:'both'}),null)
+  assert.equal(openDay(g),null)
+  assert.equal(g.orders[0].takeaway,false)
+  assert.ok(validateGame(g))
+})

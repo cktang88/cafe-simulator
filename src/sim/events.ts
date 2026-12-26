@@ -1,3 +1,4 @@
+import { respondToNoise } from './house'
 import { occupied, seats } from './business'
 import { adjustReputation, canSpend, cents, clamp, log, money, pick, random, spend } from './common'
 import { ingredients } from './catalog'
@@ -76,7 +77,7 @@ const scenarios: Scenario[] = [
   {
     id:'band', title:'Acoustic set',
     description:'A touring duo wants to play a short lunchtime set. They’d like two seats by the window for their gear.',
-    when:g => seats(g) - occupied(g) >= 2,
+    when:g => g.house?.service!=='takeaway' && seats(g) - occupied(g) >= 2,
     options:[
       {label:'Make room', detail:'Reserve 2 seats for 1 hour. Traffic +22% today.', cost:0, seats:2, traffic:1.22},
       {label:'Support the tour', detail:'Donate to their travel fund. Reputation +0.1.', cost:12, reputation:.1},
@@ -101,7 +102,7 @@ const scenarios: Scenario[] = [
   {
     id:'shelter', title:'Shelter from the rain',
     description:'Someone is shivering by the window. Two neighbors are organizing a collection of warm drinks.',
-    when:g => g.weather === 'Rain' || g.weather === 'Cold',
+    when:g => g.house?.service!=='takeaway' && (g.weather === 'Rain' || g.weather === 'Cold'),
     options:[
       {label:'Sponsor a round', detail:'Help the neighborhood. Reputation +0.15.', cost:16, reputation:.15},
       {label:'Offer seats', detail:'Let everyone take a break. Traffic +8% today.', cost:0, traffic:1.08},
@@ -128,7 +129,7 @@ const scenarios: Scenario[] = [
   {
     id:'party', title:'Book club',
     description:'A group of readers would like to use your cafe for their next few meetings. They’ll need a table today.',
-    when:g => seats(g) - occupied(g) >= 4,
+    when:g => g.house?.service!=='takeaway' && seats(g) - occupied(g) >= 4,
     options:[
       {label:'Save a table', detail:'Reserve 4 seats for 1 hour. Reputation +0.12.', cost:0, seats:4, reputation:.12},
       {label:'Hand out menus', detail:'Let them order to go. Traffic +12% today.', cost:0, traffic:1.12},
@@ -136,6 +137,7 @@ const scenarios: Scenario[] = [
   },
   {
     id:'return', title:'A leaky lid',
+    when:g=>g.house?.service!=='here',
     description:'A regular returns with a damaged cup and a coffee stain on their sleeve. The new lids may be the wrong size.',
     options:[
       {label:'Cover the cleaning', detail:'Make it right. Reputation +0.09.', cost:10, reputation:.09},
@@ -249,7 +251,8 @@ export function chooseEvent(g: Game, index: number): Result {
     g.nextArrival = g.time + (g.nextArrival - g.time) / response.traffic
   }
   if (response.seats) {
-    g.guests.push({customer:incident.title, portrait:9, party:response.seats, until:g.time+60})
+    g.guests.push({customer:incident.title, portrait:9, party:response.seats, since:g.time, activity:'chat', until:g.time+60})
+    respondToNoise(g)
   }
   if (response.patience) {
     for (const order of g.orders) order.patience = Math.max(1, order.patience + response.patience)

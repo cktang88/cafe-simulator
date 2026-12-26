@@ -1,3 +1,4 @@
+import { allowsLaptops, defaultHouse, intention, preferenceRoll, respondToNoise } from './house'
 import { bases, campaigns } from './catalog'
 import { comfort, occupied, onDuty, seats } from './business'
 import { cents, clamp, pick, random, recordLoss, weighted, type LossReason } from './common'
@@ -387,17 +388,56 @@ export function arrive(g: Game, tutorial = false): void {
   const count=familiar?previous.party??group:group
   const party=main.category==='merch'?1:Math.min(count,quantity(main))
   const wantsSeat=main.category!=='merch'&&(familiar&&previous.takeaway!==undefined?
-    !previous.takeaway:random(g)<profile.dineIn)
+    previous.wantsSeat??!previous.takeaway:random(g)<profile.dineIn)
+  const rule=g.house??defaultHouse
   const room = seats(g) - occupied(g) >= party
-  if (!tutorial && wantsSeat && !room && random(g) < .58) return walkAway(g, name, 'No seating', 'couldn’t find a seat.')
-  const needCups = !!main.temp && freeQty(g, 'cups') < party
   const inAHurry=profile.name==='Commuter'||profile.name==='Office run'||profile.name==='Shift worker'
-  if (needCups && (!room||!tutorial&&!wantsSeat&&random(g)<(inAHurry?.93:.54)))
-    return walkAway(g, name, 'No cups', 'needed a takeaway cup.')
-  const takeaway = !needCups && (!wantsSeat || !room)
+  let seat=wantsSeat
+  let context=''
+  let action=intention(g,name,profile.name,party)
+  if(main.category!=='merch'){
+    if(rule.service==='takeaway'&&seat){
+      if(!tutorial&&random(g)<(action==='laptop'?.89:party>1?.64:.46))
+        return walkAway(g,name,'To go only',party>1?'wanted a table for the group.':'wanted to stay for a while.')
+      context='Oh, just to go? I can take it with me.'
+      seat=false
+    }
+    if(rule.service==='here'){
+      if(!wantsSeat&&!tutorial&&random(g)<(inAHurry?.94:.55))
+        return walkAway(g,name,'Dine-in only','needed an order to go.')
+      if(!wantsSeat)context='I guess I can stay for a few minutes.'
+      seat=true
+    }
+    if(seat&&action==='laptop'&&!allowsLaptops(g)){
+      if(!tutorial&&random(g)<.68)return walkAway(g,name,'Laptop policy','needed a table to work at.')
+      if(rule.service!=='here'&&freeQty(g,'cups')>=party){
+        seat=false
+        context='I’ll set up my laptop at home, then. To go, please.'
+      }else{
+        action='read'
+        context='I can do some reading instead.'
+      }
+    }
+    if(seat&&!room){
+      if(rule.service==='here'||!tutorial&&random(g)<.58)
+        return walkAway(g,name,'No seating','couldn’t find a seat.')
+      seat=false
+      context='No tables? I’ll take it to go.'
+    }
+  }
+  if(main.temp&&!seat&&freeQty(g,'cups')<party){
+    if(!room||rule.service==='takeaway'||!tutorial&&random(g)<(inAHurry?.93:.54))
+      return walkAway(g,name,'No cups','needed a takeaway cup.')
+    seat=true
+    context='A real cup is fine. I’ll stay.'
+  }
+  if(action==='laptop'&&!allowsLaptops(g))action='read'
+  if(action==='call'&&rule.calls==='outside')action='phone'
+  const takeaway=!seat
   const regular = !!previous
   const modifier=choice(main)!
   const quote=changing?changing+' I’ll try the '+main.name+'.':
+      context?context:
       familiar&&previous.party!==undefined&&party!==previous.party?'I’ll take what you have left.':
       familiar&&previous.takeaway!==undefined&&previous.takeaway!==takeaway?
         (takeaway?'I’ll get it to go this time.':'I can stay for a bit today.'):
@@ -408,6 +448,17 @@ export function arrive(g: Game, tutorial = false): void {
       pick(g,profile.quotes)
   const patience=tutorial ? 60 : cents((profile.patience + (regular ? 3 : 0)) * (.87 + random(g)*.35))
   const order=beginTicket(g,visitor,profile.name,main,party,takeaway,quote,patience)
+  order.wantsSeat=wantsSeat
+  if(!takeaway){
+    order.activity=action
+    order.tableLimit=rule.tables
+  }else if(preferenceRoll(name,g.day*43)<.45)order.activity='phone'
+  if(!regular&&!context&&main.temp){
+    if(!seat&&profile.name==='Freelancer')order.quote='A quick stop before my next meeting.'
+    else if(action==='laptop'&&seat)order.quote=rule.tables?'I should be able to finish before my table time is up.':'Could I work near an outlet?'
+    else if(!seat&&profile.name==='Visitor'&&party>1)order.quote='We’re taking these on our walk.'
+    else if(seat&&inAHurry)order.quote='I’ve got a few minutes before I have to go.'
+  }
   if (!tutorial) {
     const cashier = g.staff.some(e => e.role === 'cashier' && onDuty(g,e))
     if (main.temp) {
@@ -445,6 +496,7 @@ function queueTicket(g:Game,order:Order,main:Product){
   if (main.temp) order.duration *= timeFactor(g,drinkStation(main))
   order.duration = cents(order.duration * g.delay)
   g.orders.push(order)
+  respondToNoise(g)
 }
 
 // A caller asks for three identical items. Check the same unreserved
@@ -452,6 +504,7 @@ function queueTicket(g:Game,order:Order,main:Product){
 // queue. Payment is collected only if it is finished and handed over.
 export type Pickup='bakery'|'matcha'|'merch'
 export function pickupProduct(g:Game,kind:Pickup) {
+  if(g.house?.service==='here'&&kind!=='merch')return
   if(g.orders.length>=7||kind==='matcha'&&freeQty(g,'cups')<3)return
   const listed=g.products.filter(p=>p.enabled&&p.category===kind&&p.price<=1.35*p.suggested&&available(g,p)>=3)
   return listed.find(p=>p.special)??listed[0]
@@ -473,6 +526,9 @@ export function bookPickup(g:Game,kind:Pickup) {
   return true
 }
 
+export function customerPortrait(name:string):number|undefined{
+  return known.get(name)?.portrait??groupContacts.find(p=>p.name===name)?.portrait
+}
 export function knownCustomer(name: string, portrait?: number): boolean {
   const person=known.get(name)??groupContacts.find(p=>p.name===name)
   return !!person&&(portrait===undefined||person.portrait===portrait)

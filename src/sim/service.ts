@@ -1,3 +1,4 @@
+import { atmosphere, respondToNoise, seatingTime } from './house'
 import { comfort, onDuty } from './business'
 import { adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
 import { drinkStation, useEquipment } from './equipment'
@@ -43,6 +44,7 @@ function start(g: Game, order: Order, employee?: Employee): void {
   if (employee) order.duration = staffMinutes(g,order,employee)
   order.startedAt = g.time
   order.readyAt = g.time + order.duration
+  respondToNoise(g)
 }
 
 export function startOrder(g: Game, id: string): Result {
@@ -106,15 +108,21 @@ function rate(g: Game, order: Order, employee?: Employee): number {
   // of each step produces an under-extracted or unfinished order.
   const rushed = order.precision===null?0:Math.max(0,1-order.precision/.68)
   const care = (hospitality - 65)/105 + (order.precision ?? 0)*.32 - 1.68*rushed*rushed
+  const conversation=order.takeaway?0:atmosphere(g).noise
+  const focus=order.activity==='laptop'||order.activity==='read'
+  const ambience=focus?clamp((.36-conversation)*1.4,-.85,.12):
+    order.party>1&&conversation>.2&&conversation<.8?.1:0
   const variation = (random(g) - .5)*1.18
-  return clamp(Math.round(4.6 + room + value + care - elapsed*elapsed*2.55 + variation), 1, 5)
+  return clamp(Math.round(4.6 + room + ambience + value + care - elapsed*elapsed*2.55 + variation), 1, 5)
 }
 
 function review(g: Game, order: Order, rating: number): void {
   const good = order.takeaway ? ['Packed up and ready in no time!', 'Best stop on my route.', 'Worth the detour.'] :
     ['Loved the atmosphere.', 'I could spend all day here.', 'The perfect place to catch up.']
   const fair = ['A good stop. I’d come back.', 'Nice little find on this block.', 'Friendly service.']
-  const bad = order.precision!==null && order.precision<.36 ?
+  const bad = !order.takeaway&&(order.activity==='laptop'||order.activity==='read')&&atmosphere(g).noise>.61?
+    ['A little noisy for me.', 'Beautiful spot, but I couldn’t concentrate.'] :
+    order.precision!==null && order.precision<.36 ?
     ['The order felt rushed.', 'I was hoping for more care with my order.'] :
     g.time-order.arrivedAt > .52*order.patience ?
       ['The wait was a little long.', 'I was hoping for faster service.', 'Too slow for my lunch break.'] :
@@ -138,6 +146,13 @@ export function serveOrder(g: Game, id: string): Result {
   daily.tips = cents(daily.tips + tips)
   daily.costOfGoods = cents(daily.costOfGoods + ticketCost(g, order))
   daily.served++
+  const dining=daily.dining??={here:0,away:0,cups:0,ceramics:0}
+  if(order.takeaway)dining.away++
+  else dining.here++
+  if(Object.keys(order.ingredients).length){
+    if(order.takeaway)dining.cups+=order.party
+    else dining.ceramics+=order.party
+  }
   daily.ratings.push(rating)
   for (const item of order.items) {
     const product = g.products.find(p => p.id === item.productId)!
@@ -170,17 +185,19 @@ export function serveOrder(g: Game, id: string): Result {
     day:g.day, favorite:main.productId, rating, itemName:main.name,
     base:product.base, temp:product.temp, persona:order.persona, party:order.party,
     takeaway:order.takeaway, modifier:order.modifier,
+    wantsSeat:order.wantsSeat, reply:order.reply,
     // Drink preferences outlast a visit for a pastry, souvenir or lemonade.
     oat:!!order.ingredients.oat||!!(prior?.oat&&!order.ingredients.milk),
     decaf:!!order.ingredients.decaf||!!(prior?.decaf&&!order.ingredients.beans),
   }
   adjustReputation(g, (rating - g.reputation) * .024)
   if (!order.takeaway) {
-    const stay = order.persona === 'Freelancer' ? 98 : order.persona === 'Student' ? 78 : 31
-    const until = g.time + stay * (.65 + random(g)*.75)
-    g.guests.push({customer:order.customer, portrait:order.portrait, party:order.party, until})
+    const activity=order.activity??(order.party>1?'chat':'break')
+    const until=g.time+seatingTime(order.persona,activity,random(g),order.tableLimit)
+    g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until})
   }
   removeTicket(g, order)
+  respondToNoise(g)
   if (random(g) < .18) review(g, order, rating)
   log(g, `${order.customer} paid ${money(order.total)}${tips ? ' + ' + money(tips) + ' tip' : ''}.`, 'sale')
   return null
