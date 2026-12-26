@@ -57,6 +57,7 @@ try{
     await click(/^Bookcase/)
     await shot('bookcase-'+w)
     await checkVisible(page.getByText('A3 · Bookcase',{exact:true}))
+    if(h>500)await checkVisible(role('button','Space A3, Bookcase'))
     await checkVisible(role('button',/^Place ·/))
     assert.equal((await state()).decor.layout[2],null)
     await click('Cancel')

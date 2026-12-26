@@ -134,10 +134,23 @@ function Layout({game, change}: PanelProps) {
   const [slot, setSlot] = useState(Math.max(0, layout.indexOf(null)))
   const [candidate, choose] = useState<string | null>(layout[slot])
   const [moving, move] = useState(false)
+  const plan = useRef<HTMLDivElement>(null)
   const quote = useRef<HTMLDivElement>(null)
   const preview = (id:string|null) => {
     choose(id)
-    requestAnimationFrame(()=>quote.current?.scrollIntoView({block:'nearest'}))
+    requestAnimationFrame(()=>{
+      // Keep the proposed piece in view with the quote. Small landscape
+      // windows may only have room for the quote and place/cancel buttons.
+      const area = plan.current
+      const book = area?.closest('.mg')
+      const bill = quote.current
+      if (!bill || !book || !area) return
+      const piece = area.querySelector<HTMLButtonElement>('.mg-tiles [aria-pressed=true]')
+      const fits = (el:Element) => bill.getBoundingClientRect().bottom - el.getBoundingClientRect().top <= book.clientHeight
+      const target = fits(area) ? area : piece && fits(piece) ? piece : bill
+      bill.scrollIntoView({block:'nearest'})
+      target.scrollIntoView({block:'nearest'})
+    })
   }
   const current = layout[slot]
   const changed = candidate !== current
@@ -152,7 +165,7 @@ function Layout({game, change}: PanelProps) {
     setSlot(i)
   }
   return <div className="mg-floor">
-    <div className="mg-stack">
+    <div className="mg-stack" ref={plan}>
       <div className="mg-plan">
         <div className="mg-counter-label">Entrance</div>
         <div className="mg-tiles" style={{gridTemplateColumns:`repeat(${LAYOUT_COLUMNS},minmax(0,1fr))`}}>
