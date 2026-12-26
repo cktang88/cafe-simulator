@@ -1,62 +1,13 @@
 import * as T from 'three'
-import {canvasTex,group,random,shape} from './build'
+import {group,random,shape,texture} from './build'
 import {scoredLoaf} from './shelfBread'
 import type {Stationery} from './shelfStationery'
 
 const tau=2*Math.PI
 const {sin,cos,abs,pow}=Math
 
-// Over-under strands use a repeating relief map. At a one-metre viewing
-// distance the weave is visible without a separate mesh for every fibre.
 function willow(){
-  const map=canvasTex(512,256,c=>{
-    const r=random(423)
-    c.fillStyle='#57351c'
-    c.fillRect(0,0,512,256)
-    for(let i=0;i<16;i++){
-      const x=32*i+16
-      const g=c.createLinearGradient(x-10,0,x+10,0)
-      g.addColorStop(0,'#664426')
-      g.addColorStop(.48,'#dbac72')
-      g.addColorStop(1,'#76502b')
-      c.fillStyle=g
-      c.fillRect(x-10,0,20,256)
-    }
-    for(let j=0;j<16;j++)for(let i=-1;i<=8;i++){
-      const x=64*i+(j%2?48:16),y=16*j+8
-      const g=c.createLinearGradient(0,y-8,0,y+8)
-      g.addColorStop(0,'#7c4927')
-      g.addColorStop(.2,'#e7bd83')
-      g.addColorStop(.38,'#f3ce94')
-      g.addColorStop(.7,'#bf8752')
-      g.addColorStop(1,'#744020')
-      c.save()
-      c.translate(x,y)
-      c.globalAlpha=.82+.18*r()
-      c.beginPath()
-      c.moveTo(-25,-6)
-      c.quadraticCurveTo(0,-9,25,-6)
-      c.lineTo(24,6)
-      c.quadraticCurveTo(0,8,-25,6)
-      c.closePath()
-      c.clip()
-      c.translate(-x,-y)
-      c.fillStyle=g
-      c.fillRect(x-28,y-8,56,16)
-      for(let s=-1;s<=1;s+=2){
-        const end=c.createLinearGradient(x,0,x+s*25,0)
-        end.addColorStop(0,'#66300800')
-        end.addColorStop(.7,'#66300826')
-        end.addColorStop(1,'#4d2c0da8')
-        c.fillStyle=end
-        c.fillRect(x,y-8,s*25,16)
-      }
-      c.fillStyle='#46170017'
-      for(let k=0;k<16;k++)c.fillRect(x-29+51*r(),y-7+14*r(),14*r(),.92)
-      c.restore()
-    }
-  })
-  map.wrapS=map.wrapT=T.RepeatWrapping
+  const map=texture('shelf-willow-d')
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.00085,roughness:.76,side:T.DoubleSide})
 }
 

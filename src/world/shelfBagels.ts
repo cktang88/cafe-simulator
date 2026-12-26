@@ -1,55 +1,15 @@
 import * as T from 'three'
-import {box,canvasTex,group,random,shape} from './build'
+import {box,group,random,shape,texture} from './build'
 import {grain} from './pastryKit'
 import type {Palette} from './interior'
 import type {Stationery} from './shelfStationery'
 
-const {PI,sin,cos,abs,max}=Math
+const {PI,sin,cos,max}=Math
 const tau=2*PI
 const rows=['classic','sesame','poppy','toast'] as const
-const w=576,h=224
 
-// Distant display samples share this texture. The crust is unwrapped along
-// the ring, so the small seeds follow the dough on both faces of the torus.
 function bake(){
-  const map=canvasTex(w,h*rows.length,c=>{
-    const r=random(317)
-    const img=c.createImageData(w,h*rows.length)
-    for(let y=0;y<img.height;y++)for(let x=0;x<w;x++){
-      const i=(x+y*w)*4
-      const a=(y%h)/h*tau-PI*.5
-      const u=x/w*tau
-      const band=Math.floor(y/h)
-      const freckles=grain(x*.181,y*.194,band)*.14+.18*(r()-.5)
-      const skin=grain(sin(u)*2.5+cos(a),cos(u)*2.5+sin(a),.014*y)*.38+
-        grain(x*.041,y*.064,band)*.19
-      const heat=1.04+.71*skin+freckles-.14*abs(cos(a))-.17*(1-max(sin(a),0))
-      const burnt=.17*max(.0,1.-abs((y%h)/h-.24)*20.)
-      img.data[i]=(201+band*3)*heat+27
-      img.data[i+1]=103*heat*heat+29-burnt*84
-      img.data[i+2]=39*heat**3+10-burnt*24
-      img.data[i+3]=255
-    }
-    c.putImageData(img,0,0)
-    for(let j=1;j<rows.length;j++) {
-      const count=j===2?1660:j===3?642:417
-      for(let i=0;i<count;i++){
-        const x=r()*w,y=h*(j+.5+(r()-.5)*.46)
-        const sesame=j===1||j===3&&r()>.54
-        const l=sesame?2.5+r()*1.58:1.14+r()*1.2
-        const b=sesame?.88+r()*.93:.91+r()*.72
-        const a=r()*PI
-        const tint=sesame?(r()>.33?'#f4d293':'#d9ac6c'):r()<.4?'#402619':'#312828'
-        for(const layer of [-1,0,1]){
-          c.fillStyle=layer<0?'#47180197':layer===0?tint:'#ffffff62'
-          c.beginPath()
-          c.ellipse(x,y-layer*.93,l*(layer>0?.77:1),b*(layer>0?.44:1),a,0,tau)
-          c.fill()
-        }
-      }
-    }
-  })
-  map.wrapS=T.RepeatWrapping
+  const map=texture('shelf-bagels-d')
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.00092,roughness:.43})
 }
 
