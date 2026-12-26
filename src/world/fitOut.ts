@@ -11,6 +11,7 @@ import {architecture,surfaces,street} from './interior'
 import {storefront} from './storefront'
 import {makeBar,makeTea} from './bar'
 import {enamel} from './enamel'
+import {polish} from './steel'
 import {applyAOBytes,bounceData} from './backAO'
 import {furnish} from './furnish'
 import {hangLamps} from './pendantLight'
@@ -55,6 +56,7 @@ export function fitOut(lens:Lens,g:Game){
   const pantry=group(root),seats=group(root),plants=group(root),display=group(root),facade=group(root)
   const machine=place(root,stationLOD(lens,makeBar(),'espresso'),barX,barY,0)
   place(root,stationLOD(lens,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
+  let mirror:ReturnType<typeof polish>|undefined
   root.add(street())
   const fill=new T.PointLight(0xfff2e8,.86,3,1.65)
   fill.position.set(.68,1.87,.257)
@@ -84,6 +86,8 @@ export function fitOut(lens:Lens,g:Game){
     if(changed(cabinetry))replace(bar,fixtures(m,g).add(waterStand(m,g)))
     if(changed([...printing,'walls','foliage','board','bulb','brightness','wall','awning','windowArc']))replace(facade,storefront(m,g))
     if(changed(['enamel','sheen']))enamel(machine,d)
+    mirror??=polish(machine,lens.config)
+    jobs.push(mirror)
     if(!sameSeats||changed(furnishings))
       jobs.push(furnish(plan.layout,m,plan.pieces,true,g.brand).then(f=>replace(seats,f.root)))
     if(changed(['foliage','ceramic','wood','trim','timber','metal','accent']))

@@ -6,6 +6,7 @@ import {dressedShelves} from './larder'
 import {stationLOD} from './stationLOD'
 import {storefront} from './storefront'
 import {enamel} from './enamel'
+import {polish,type Steel} from './steel'
 import {retail} from './retail'
 import {hangLamps} from './pendantLight'
 import * as T from 'three'
@@ -67,7 +68,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  const root=l.staticRoot,back=backroom(mode)
  l.config.exterior.value=back?2:1
  const lighting=await light(l.scene,back,softwareShaders)
- let field:RoomDaylight|undefined
+ let field:RoomDaylight|undefined,steel:Steel|undefined
  let selected:string|undefined
  let syncDisplays:()=>boolean=()=>false
  let seats:Seat[]=[],colliders:T.Box3[]=[]
@@ -84,9 +85,10 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch,l.actors,()=>selected))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
    root.add(waterStand(m,g,signs.watch),street(),storefront(m,g,signs.watch),dressedShelves(m,g.brand))
-   place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
+   const machine=place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
    place(root,stationLOD(l,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
-   const [decor,small,display,windows]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),readWindows(),baking])
+   const [decor,small,display,windows,finish]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),readWindows(),polish(machine,l.config),baking])
+   steel=finish
    if(windows)field=roomDaylight(windows,l.config)
    root.add(decor.root,small,display.root)
    syncDisplays=()=>{
@@ -129,5 +131,5 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    selected=order?.id
    cast.sync(order)
  }
- return {sync,animate,dispose,colliders,setSun,syncDisplays,field}
+ return {sync,animate,dispose,colliders,setSun,syncDisplays,field,steel}
 }

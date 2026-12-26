@@ -65,7 +65,7 @@ try{
      await ready()
      prev=''
    }
-   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false})=>{
+   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false,steel})=>{
      if(scale!==density){l.resize(innerWidth,innerHeight,scale,Infinity);density=scale}
      if(plan)await refit(plan)
      g.time=hour*60;g.weather=weather
@@ -113,6 +113,10 @@ try{
        r.animate(0,false,1,undefined,true)
      }
      l.config.edgeMix.value=edge
+     if(steel!=null){
+       if(!r.steel)throw Error('Missing bar reflections')
+       r.steel.strength.value=steel
+     }
      if(reuse){
        l.pass(l.post,l.raw,l.cached)
        l.render(false,false)

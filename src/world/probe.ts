@@ -24,13 +24,17 @@ async function loadProbe(){
   return decodeProbe(new Uint8Array(await new Response(stream).arrayBuffer()))
 }
 export function decodeProbe(bytes:Uint8Array){
-  if(bytes.length!==2096640)throw Error('Incomplete reflection probe')
+  return decodeCube(bytes,256)
+}
+export function decodeCube(bytes:Uint8Array,size:64|256){
+  const levels=Math.log2(size)-2
+  if(bytes.length!==8*(size*size*4-64))throw Error('Incomplete reflection probe')
   let i=0
   const power=Array.from({length:256},(_,i)=>2**(i-127)/255)
   const faces=Array.from({length:6},()=>({
-    width:256,height:256,
-    mipmaps:Array.from({length:6},(_,level)=>{
-      const w=256>>level
+    width:size,height:size,
+    mipmaps:Array.from({length:levels},(_,level)=>{
+      const w=size>>level
       const data=new Uint16Array(w*w*4)
       for(let j=0;j<data.length;j+=4,i+=4){
         const scale=power[bytes[i+3]]

@@ -1,0 +1,67 @@
+import * as T from 'three'
+import {decodeCube} from './probe'
+import type {Stage} from './lens'
+import type {PrepShot} from './prepStage'
+import {steelShader} from './steelShader'
+
+const size=130560 // six HDR faces at 64, 32, 16 and 8
+export function stationMaps(bytes:Uint8Array){
+  if(bytes.length!==2*size)throw Error('Incomplete station maps')
+  const [shop,group]=[bytes.subarray(0,size),bytes.subarray(size)].map(b=>decodeCube(b,64))
+  shop.name='Counter'
+  group.name='Brew chamber'
+  return {shop,group}
+}
+type Maps=ReturnType<typeof stationMaps>
+let shared:Promise<Maps>|undefined
+async function load(){
+  const res=await fetch(import.meta.env.BASE_URL+'bar/steel.bin')
+  if(!res.ok||!res.body)throw Error('Missing counter reflections')
+  const stream=res.body.pipeThrough(new DecompressionStream('gzip'))
+  return stationMaps(new Uint8Array(await new Response(stream).arrayBuffer()))
+}
+
+export function steelFinish(station:T.Group,maps:Maps,config:Pick<Stage['config'],'night'>){
+  const strength={value:1}
+  const details=new T.Vector4()
+  const shotCup=new T.Vector4(0,0,0,0),shotShape=new T.Vector4(),shotGlaze=new T.Color()
+  for(const mesh of station.children){
+    if(!(mesh instanceof T.Mesh)||!(mesh.material instanceof T.MeshStandardMaterial))continue
+    const source=mesh.material
+    if(source.customProgramCacheKey()!=='bar-steel'||source.metalness<.7)continue
+    const paint=source.onBeforeCompile
+    const material=mesh.material=source.clone()
+    mesh.userData.localPaint=true
+    material.customProgramCacheKey=()=>'bar-steel-local'
+    material.onBeforeCompile=(shader,renderer)=>{
+      paint.call(material,shader,renderer)
+      Object.assign(shader.uniforms,{counterLight:{value:maps.shop},groupLight:{value:maps.group},
+        counterNight:config.night,counterMix:strength,shotCup:{value:shotCup},
+        shotShape:{value:shotShape},shotDetail:{value:details},shotGlaze:{value:shotGlaze}})
+      shader.fragmentShader=steelShader+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        outgoingLight=localMetal(P,N,normalize(R),roughnessFactor,F,outgoingLight);
+        #include <opaque_fragment>
+      `)
+    }
+  }
+  function pour(shot?:Pick<PrepShot,'live'|'station'>){
+    shotCup.w=0
+    if(shot?.station!=='bar')return
+    const cup=shot.live.children.find(o=>o.userData.brew)
+    if(!cup||cup.position.y<.07||cup.position.z>.34)return
+    const {base,rim,curve,clear,glaze,saucer,handle}=cup.userData.brew
+    details.set(saucer,handle,Math.cos(cup.rotation.y),-Math.sin(cup.rotation.y))
+    shotCup.set(cup.position.x,cup.position.y,cup.position.z,cup.userData.rim)
+    shotShape.set(base,rim,curve,clear?.49:1)
+    shotGlaze.setHex(glaze)
+  }
+  return {strength,pour}
+}
+
+export type Steel=ReturnType<typeof steelFinish>
+export async function polish(station:T.Group,config:Pick<Stage['config'],'night'>){
+  if(typeof window==='undefined'||!import.meta.env?.BASE_URL||typeof DecompressionStream==='undefined')return
+  // Browsers without gzip support keep the material's analytic highlights.
+  try{shared??=load();return steelFinish(station,await shared,config)}
+  catch{shared=undefined;return}
+}
