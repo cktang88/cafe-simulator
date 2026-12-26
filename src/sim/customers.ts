@@ -1,3 +1,4 @@
+import { assignSeats, hasOutlet } from './tables'
 import { greeting } from './dialogue'
 import { allowsLaptops, defaultHouse, intention, preferenceRoll, respondToNoise } from './house'
 import { bases, campaigns } from './catalog'
@@ -452,11 +453,13 @@ export function arrive(g: Game, tutorial = false): void {
   order.wantsSeat=wantsSeat
   if(!takeaway){
     order.activity=action
+    order.chairs=assignSeats(g,party,action)
     order.tableLimit=rule.tables
   }else if(preferenceRoll(name,g.day*43)<.45)order.activity='phone'
   if(!regular&&!context&&main.temp){
     if(!seat&&profile.name==='Freelancer')order.quote='A quick stop before my next meeting.'
-    else if(action==='laptop'&&seat)order.quote=rule.tables?'I should be able to finish before my table time is up.':'Could I work near an outlet?'
+    else if(action==='laptop'&&seat)order.quote=rule.tables?'I should be able to finish before my table time is up.':
+      hasOutlet(g.decor,order)?'Could I work near an outlet?':'I’ll use my laptop until the battery runs out.'
     else if(!seat&&profile.name==='Visitor'&&party>1)order.quote='We’re taking these on our walk.'
     else if(seat&&inAHurry)order.quote='I’ve got a few minutes before I have to go.'
   }

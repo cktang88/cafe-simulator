@@ -113,6 +113,7 @@ export interface House {
 export type Activity = 'laptop' | 'phone' | 'chat' | 'call' | 'read' | 'break'
 export type Reply = 'chat' | 'confirm' | 'quick'
 export interface Order {
+  chairs?: string[]
   answer?: string
   engaged?: boolean
   // A returning guest can continue the last conversation they actually had.
@@ -143,6 +144,7 @@ export interface Order {
   ingredients: Record<string, number>
 }
 export interface Guest {
+  chairs?: string[]
   pastry?: string
   portions?: number
   activity?: Activity

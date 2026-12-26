@@ -1,3 +1,4 @@
+import { assignSeats } from './tables'
 import { respondToNoise } from './house'
 import { occupied, seats } from './business'
 import { adjustReputation, canSpend, cents, clamp, log, money, pick, random, spend } from './common'
@@ -251,7 +252,8 @@ export function chooseEvent(g: Game, index: number): Result {
     g.nextArrival = g.time + (g.nextArrival - g.time) / response.traffic
   }
   if (response.seats) {
-    g.guests.push({customer:incident.title, portrait:9, party:response.seats, since:g.time, activity:'chat', until:g.time+60})
+    const chairs=assignSeats(g,response.seats,'chat')
+    g.guests.push({chairs,customer:incident.title, portrait:9, party:response.seats, since:g.time, activity:'chat', until:g.time+60})
     respondToNoise(g)
   }
   if (response.patience) {

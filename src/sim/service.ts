@@ -1,3 +1,4 @@
+import { focusSpot } from './tables'
 import { character, satisfaction } from './dialogue'
 import { atmosphere, respondToNoise, seatingTime } from './house'
 import { comfort, onDuty } from './business'
@@ -109,7 +110,7 @@ function rate(g: Game, order: Order, employee?: Employee): number {
   // of each step produces an under-extracted or unfinished order.
   const rushed = order.precision===null?0:Math.max(0,1-order.precision/.68)
   const care = (hospitality - 65)/105 + (order.precision ?? 0)*.32 - 1.68*rushed*rushed
-  const conversation=order.takeaway?0:atmosphere(g).noise
+  const conversation=order.takeaway?0:focusSpot(g,order,atmosphere(g).noise).noise
   const focus=order.activity==='laptop'||order.activity==='read'
   const ambience=focus?clamp((.36-conversation)*1.4,-.85,.12):
     order.party>1&&conversation>.2&&conversation<.8?.1:0
@@ -199,9 +200,10 @@ export function serveOrder(g: Game, id: string): Result {
   adjustReputation(g, (rating - g.reputation) * .024)
   if (!order.takeaway) {
     const activity=order.activity??(order.party>1?'chat':'break')
-    const until=g.time+seatingTime(order.persona,activity,random(g),order.tableLimit)
+    const base=seatingTime(order.persona,activity,random(g))
+    const until=g.time+Math.min(order.tableLimit||180,base*focusSpot(g,order,0).stay)
     const side=product.temp?order.items.slice(1).find(item=>g.products.some(p=>p.id===item.productId&&p.category==='bakery')):undefined
-    g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until,
+    g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until,chairs:order.chairs,
       ...(side?{pastry:side.productId,portions:side.qty}:{}),
     })
   }

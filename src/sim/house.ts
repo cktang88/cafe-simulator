@@ -1,3 +1,4 @@
+import { floorNotes, focusSpot } from './tables'
 import {clamp,log} from './common'
 import type {Activity, Game, Guest, House, Result} from './types'
 
@@ -46,8 +47,9 @@ export function atmosphere(g:Game){
   }
   const queue=g.orders.length
   const prep=g.orders.filter(o=>o.status==='making').length
-  const voices=(conversations+.32*queue)*(quiet?.51:1)+calls*1.22
-  const noise=clamp((.16*seated+.44*queue+1.5*voices+1.34*prep+.23*laptops)/9,0,1)
+  const reflect=floorNotes(g.decor).reflect
+  const voices=((conversations+.32*queue)*(quiet?.51:1)+calls*1.22)*reflect
+  const noise=clamp((.16*seated+.44*queue+1.5*voices+1.34*prep*reflect+.23*laptops)/9,0,1)
   const label=noise<.18?'Quiet':noise<.4?'Low hum':noise<.71?'Lively':'Loud'
   return {seated,queue,voices,conversations,laptops,calls,prep,noise,label}
 }
@@ -85,12 +87,12 @@ export function seatingTime(persona:string,activity:Activity,variation:number,ta
 // frame, an opened menu or a change of clock speed must not end a visit.
 export function respondToNoise(g:Game){
   const {noise}=atmosphere(g)
-  if(noise<.66)return
+  if(noise<.51)return
   for(const guest of g.guests){
     const activity=activityNow(g,guest)
     if(guest.shortened||activity!=='laptop'&&activity!=='read')continue
     const tolerance=.66+.26*preferenceRoll(guest.customer,52)
-    if(noise<tolerance)continue
+    if(focusSpot(g,guest,noise).noise<tolerance)continue
     const packUp=g.time+8+9*preferenceRoll(guest.customer,54)
     if(guest.until<packUp+4)continue
     guest.until=packUp
