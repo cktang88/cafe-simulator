@@ -16,7 +16,7 @@ function picks(k:Dough,top:SurfaceMap,n:number,gap:number,radius=.9,margin=0) {
 
 function crumble(k:Dough,top:SurfaceMap,type:'nuts'|'dust'|'crumbs',color:number) {
   const crumbs=type==='crumbs', nuts=type==='nuts'
-  const n = crumbs?k.count(116,33):nuts?k.count(63,25):k.count(165,37)
+  const n = crumbs?k.count(116,33,14):nuts?k.count(63,25,16):k.count(165,37,14)
   const shape = nuts?new T.IcosahedronGeometry(1):new T.OctahedronGeometry(1)
   for(const point of picks(k,top,n,.4,.86)) {
     const r = (nuts?1.27:crumbs?.53:.17)+k.rand()**2*(nuts?2.4:crumbs?1.52:.59)
@@ -27,24 +27,31 @@ function crumble(k:Dough,top:SurfaceMap,type:'nuts'|'dust'|'crumbs',color:number
 }
 
 function chips(k:Dough,top:SurfaceMap,n:number) {
-  for(const [x,y,z] of picks(k,top,n,10,.83,6.3)) {
-    const r=3.15+k.rand()*2.05
-    const shade = tint(0x4c231a,.62+k.rand()*.72)
-    const baseY=y-r*(.51+k.rand()*.39)
+  for(const [x,y,z] of picks(k,top,n,10,.9,5.3)) {
+    const r=3.06+k.rand()*2.75
+    const shade = tint(0x48241b,.52+k.rand()*1.08)
+    const baseY=y-r*(.31+k.rand()*.47)
+    const stretch=.84+k.rand()*.48
+    const melt=.13+k.rand()*.26
     top.stain(x,y,z,r*1.73,0x532310,.84)
     const [dx,dz]=top.slope(x,z,r)
-    k.lathe('chocolate',[
+    k.lathe('chocolate',k.tray?[
+      [r*.75,0],[r,r*.59],[r*.71,r*1.19],[0,r*1.46],
+    ]:[
       [0,0],[r*.83,.07],[r,.84],[r*.97,r*.65],[r*.79,r],[r*.42,r*1.24],[0,r*1.49],
-    ],k.count(13,7),shade,(p)=>{
-      p.x+=.048*p.y*p.y
-      p.z+=.037*p.y*p.y
+    ],k.count(13,7,5),(_px,py)=>tint(shade,.72+.45*smooth(py,0,r)),(p,a)=>{
+      // Distort the shoulder, draw out the tip and flatten a little as
+      // chocolate melts. The lower half sinks into the measured crust.
+      p.x=p.x*stretch*(1+.12*Math.cos(3*a))+.041*p.y*p.y
+      p.z=(p.z+.017*p.y*p.y)/stretch
+      p.y-=melt*Math.max(0,p.y-r*.8)
       p.y+=.54*(dx*p.x+dz*p.z)-.053*p.x
     },[x,baseY,z])
   }
 }
 
 function chocolateCurls(k:Dough,top:SurfaceMap) {
-  for(const [x,y,z] of picks(k,top,k.count(18,8),3.4,.51,9)) {
+  for(const [x,y,z] of picks(k,top,k.count(18,8,5),3.4,.51,9)) {
     const rotation=k.rand()*tau
     const len=5+10*k.rand(),r=1.12+1.17*k.rand()
     const shade=tint(0x5b2c1e,.6+k.rand()*.72)
@@ -57,8 +64,8 @@ function chocolateCurls(k:Dough,top:SurfaceMap) {
       return [x+a*Math.cos(rotation)+b*Math.sin(rotation),
         y+r*.69+outer*Math.cos(angle)+a*.11,z+b*Math.cos(rotation)-a*Math.sin(rotation)]
     }
-    k.sheet('chocolate',k.count(17,10),2,spin,shade)
-    k.sheet('chocolate',k.count(17,9),2,(u,v)=>spin(1-u,v),tint(shade,.49))
+    k.sheet('chocolate',k.count(17,10,6),2,spin,shade)
+    k.sheet('chocolate',k.count(17,9,6),2,(u,v)=>spin(1-u,v),tint(shade,.49))
   }
 }
 
@@ -70,10 +77,11 @@ function blueberry(k:Dough,top:SurfaceMap,at:V,baked:boolean) {
   if(baked && k.design.base==='muffin') top.stain(x*.86,28,z*.86,16,0x4a2339,.88)
   const [dx,dz]=top.slope(x,z,r)
   const bottom=y-r*(baked?.83:.15)
-  k.lathe('fruit',[
+  k.lathe('fruit', (k.tray?
+    [[0,0],[.88,.4],[1,.97],[.73,1.47],[.33,1.65],[0,1.44]]:[
     [0,0],[.48,.06],[.82,.32],[.99,.7],[1,.92],[.91,1.23],[.68,1.55],
     [.41,1.71],[.28,1.72],[.21,1.66],[.19,1.53],[0,1.5],
-  ].map(([w,h])=>[w*r,h*r]),k.count(17,8),(dx,dy,dz)=>{
+  ]).map(([w,h])=>[w*r,h*r]),k.count(17,8,6),(dx,dy,dz)=>{
     const bloom=grain(dx*.3,dy*.6,dz*.34)
     return tint(c,(.48+.74*smooth(dy,0,r))*(1+bloom*.28))
   },(p,a,i)=>{
@@ -100,7 +108,7 @@ function strawberry(k:Dough,point:V,turn:number,size:number) {
     v3.set(w*11.55*(1-.33*q),q*16,depth).multiplyScalar(size).applyQuaternion(rot)
     return [x+v3.x,y+13.4*size+v3.y,z+v3.z]
   }
-  const n=k.count(54,21), rows=k.count(17,8)
+  const n=k.count(54,21,12), rows=k.count(17,8,4)
   k.sheet('fruit',n,rows,(u,v)=>shell(u,v,true),(_x,_y,_z,i)=>{
     const d=1-Math.floor(i/(n+1))/rows
     const a=(i%(n+1))*tau/n
@@ -108,7 +116,8 @@ function strawberry(k:Dough,point:V,turn:number,size:number) {
     const ruby=mix(0xf84120,0x9c0f0d,smooth(d,.35,1))
     return tint(mix(0xffdec4,ruby,smooth(d,.05,pale)),.91+.26*Math.cos(17*a+2*d))
   })
-  k.sheet('fruit',n,k.count(8,4),(u,v)=>shell(u,v,false),0xb91311)
+  k.sheet('fruit',n,k.count(8,4,3),(u,v)=>shell(u,v,false),0xb91311)
+  if(k.tray)return
   for(let j=0;j<k.count(25,9);j++) {
     const p=shell((j+.15)/k.count(25,9),.059+k.rand()*.071,true)
     k.ball('crumb',0xffc58d,p,[.41,.6,.23],4)
@@ -116,6 +125,14 @@ function strawberry(k:Dough,point:V,turn:number,size:number) {
 }
 
 function raspberry(k:Dough,[x,y,z]:V) {
+  if(k.tray){
+    k.lathe('fruit',[[0,0],[8,1],[9,6],[8,11],[5,14],[0,15]],9,
+      (dx,dy,dz)=>tint(0xd31926,.87+.31*grain(dx,dy,dz)),(v,a)=>{
+        const width=1+.14*Math.cos(5*a+v.y*.68)
+        v.x*=width;v.z*=width
+      },[x,y-1,z])
+    return
+  }
   for(let i=0;i<k.count(4,3);i++) {
     const level = i/k.count(4,3), width=6.8*(1-level**2)
     const count = Math.ceil(width*k.count(1.54,1.1))
@@ -154,8 +171,8 @@ function berries(k:Dough,top:SurfaceMap) {
 
 function pipedCream(k:Dough,at:V,r:number) {
   const [x,y,z]=at
-  k.ball('cream',0xfbe8c9,[x,y+r*.41,z],[r*.86,r*.72,r*.86],k.count(19,10))
-  k.sheet('cream',k.count(24,12),k.count(67,30),(u,v)=>{
+  k.ball('cream',0xfbe8c9,[x,y+r*.41,z],[r*.86,r*.72,r*.86],k.count(19,10,6))
+  k.sheet('cream',k.count(24,12,8),k.count(67,30,22),(u,v)=>{
     const angle=Math.PI+v*2.46*tau, a=-u*tau
     const ridge=1+.134*Math.cos(a*6+angle*.54)
     const width=r*(.32+.074*(1-v))*ridge*(1-v**9)*smooth(v,0,.067)
@@ -179,7 +196,7 @@ function cream(k:Dough,top:SurfaceMap,foam:boolean) {
   for(let i=0;i<Math.min(4,range.length);i++) {
     const [x,y,z]=range[i]
     const width=r*(.56+.16*k.rand())
-    k.ball('cream',0xffecd0,[x,y+2,z],[width,width*.54,width*.86],k.count(20,10))
+    k.ball('cream',0xffecd0,[x,y+2,z],[width,width*.54,width*.86],k.count(20,10,6))
     if(k.detail) for(let j=0;j<18;j++) {
       const a=tau*k.rand(), d=.8*k.rand(), radius=.27+k.rand()*.6
       k.ball('icing',0xf5e9d4,[x+Math.sin(a)*d*width,y+2+width*.54*Math.sqrt(1-d*d),z+.86*width*Math.cos(a)*d],
@@ -191,7 +208,7 @@ function cream(k:Dough,top:SurfaceMap,foam:boolean) {
 // Spread the sauce over the measured topography instead of running
 // a rigid rod across high spots. Both edges feather into the crumb.
 function ribbon(k:Dough,top:SurfaceMap,color:number,steps:number,trace:(u:number,v:number)=>[number,number],thickness:number) {
-  k.sheet('icing',steps,k.count(7,4),(u,v)=>{
+  k.sheet('icing',steps,k.count(7,4,2),(u,v)=>{
     const width=2*v-1
     const end=smooth(Math.min(u,1-u),0,.053)
     const [cx,cz]=trace(u,0)
@@ -203,7 +220,7 @@ function ribbon(k:Dough,top:SurfaceMap,color:number,steps:number,trace:(u:number
 }
 
 function drizzle(k:Dough,top:SurfaceMap,c:number,r:number,count:number) {
-  const steps=k.count(44,24)
+  const steps=k.count(44,24,16)
   for(let i=0;i<count;i++) {
     const trace=(t:number,w:number):[number,number]=>{
       const v=t-.5
@@ -227,12 +244,13 @@ function drizzle(k:Dough,top:SurfaceMap,c:number,r:number,count:number) {
 
 function glazedBun(k:Dough,top:SurfaceMap) {
   const glaze=0xffeed6
-  ribbon(k,top,glaze,k.count(171,77),(u,v)=>{
+  ribbon(k,top,glaze,k.count(171,77,52),(u,v)=>{
     const d=1.5+u*44.4
     const a=d*tau/15+.46-Math.PI
     const spread=4.4+.85*Math.sin(a*2)
     return [(d-v*spread)*Math.sin(a),(d-v*spread)*Math.cos(a)]
   },2.75)
+  if(k.tray)return
   for(const [a,low] of [[-.98,13],[.12,6],[.96,18],[-1.78,21],[2.12,9],[2.9,15]]) {
     const rim=(d:number,y:number):V=>[d*Math.sin(a),y,d*Math.cos(a)]
     const d=30+(a+Math.PI-.46)*15/tau
@@ -248,22 +266,23 @@ function glazedBun(k:Dough,top:SurfaceMap) {
   }
 }
 
-function flavor(k:Dough,top:SurfaceMap) {
+function flavor(k:Dough,top:SurfaceMap,hot:boolean) {
   const {base,flavor,topping}=k.design
   if(base==='scone' || base==='muffin') crumble(k,top,'crumbs',0xebba76)
   if(flavor==='berry') {
     for(const p of picks(k,top,base==='muffin'?6:4,15,.77,6)) blueberry(k,top,p,base!=='tart')
-  } else if(flavor==='chocolate') {
+  } else if(hot) return
+  else if(flavor==='chocolate') {
     if(base==='cake') chocolateCurls(k,top)
     else if(base==='croissant' || base==='bun') drizzle(k,top,0x4f2011,1.65,6)
     else if(topping!=='chips') chips(k,top,6)
   } else if(flavor==='caramel') {
     drizzle(k,top,0xb76022,1.22,topping==='drizzle'?4:5)
   } else if(flavor==='hazelnut') {
-    for(const p of picks(k,top,6,9,.68)) k.ball('crust',0x955323,p,[4.8,5.3,5.2],k.count(12,8))
+    for(const p of picks(k,top,6,9,.68)) k.ball('crust',0x955323,p,[4.8,5.3,5.2],k.count(12,8,5))
   } else if(flavor==='rose') {
     for(const p of picks(k,top,18,4,.82)) k.ball('cream',tint(0xd45571,.78+k.rand()*.71),p,
-      [2.3,.97,4.8],k.count(9,5),[.21,k.rand()*tau,.19])
+      [2.3,.97,4.8],k.count(9,5,4),[.21,k.rand()*tau,.19])
   } else if(flavor==='citrus') {
     for(const [x,y,z] of picks(k,top,19,3,.82)) {
       const a=tau*k.rand()
@@ -277,8 +296,11 @@ function flavor(k:Dough,top:SurfaceMap) {
   }
 }
 
-export function finish(k:Dough,top:SurfaceMap) {
-  flavor(k,top)
+export function finish(k:Dough,top:SurfaceMap,hot=false) {
+  flavor(k,top,hot)
+  // Batters and inclusions can go in the oven. Finish with cold fruit,
+  // icing and cream only after the sheet comes out.
+  if(hot && k.design.topping!=='chips' && k.design.topping!=='nuts')return
   switch(k.design.topping) {
     case 'chips': chips(k,top,14);break
     case 'nuts': crumble(k,top,'nuts',0xca8a41);break

@@ -75,7 +75,7 @@ function flecks(kind:Grain) {
   return maps.get(kind)!
 }
 
-function material(surface:Surface,detail:boolean) {
+export function pastryMaterial(surface:Surface,detail:boolean) {
   const [roughness,grain,depth] = surfaces[surface]
   const m = new T.MeshStandardMaterial({roughness,vertexColors:true})
   if (grain) {
@@ -98,13 +98,13 @@ export class Dough {
   private pieces = new Map<Surface,T.BufferGeometry[]>()
   readonly rand:()=>number
   readonly flavor:number
-  constructor(readonly design:ProductDesign,readonly detail:boolean) {
+  constructor(readonly design:ProductDesign,readonly detail:boolean,readonly tray=false) {
     const seed = Array.from(design.base).reduce((n,c)=>31*n+c.charCodeAt(0),1021)
     this.rand=seeded(seed)
     this.flavor=swatches[design.flavor]??0xffdda0
   }
 
-  count(close:number,shelf:number) { return this.detail ? close : shelf }
+  count(close:number,shelf:number,tray=shelf) { return this.tray ? tray : this.detail ? close : shelf }
 
   bake(plain:number,accent=.32) {
     if(!this.design.flavor) return new T.Color(plain)
@@ -173,8 +173,10 @@ export class Dough {
 
   // The measured top surface lets sauce hug a spiral, dome or scanned
   // croissant and keeps chips, fruit and crumbs seated on uneven dough.
+  piecesForTray() { return [...this.pieces.values()].flat() }
+
   survey() {
-    return new SurfaceMap([...this.pieces.values()].flat(),this.count(112,55))
+    return new SurfaceMap(this.piecesForTray(),this.count(112,55,41))
   }
 
   finish() {
@@ -183,7 +185,7 @@ export class Dough {
     for(const [surface,pieces] of this.pieces) {
       const geo=mergeGeometries(pieces)!
       geo.scale(.001,.001,.001)
-      const m = new T.Mesh(geo,material(surface,this.detail))
+      const m = new T.Mesh(geo,pastryMaterial(surface,this.detail))
       m.castShadow=m.receiveShadow=true
       m.name=surface
       group.add(m)
