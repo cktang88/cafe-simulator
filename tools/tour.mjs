@@ -72,8 +72,42 @@ const aim=async (from,to)=>{
 }
 const shot=async name=>{
  await page.evaluate(()=>document.fonts.ready)
+ if(live&&name!=='failure'){
+   // The simulation and DOM can be ready while the last GPU frame still
+   // shows the previous room. Wait for the submitted view to be displayed.
+   await page.evaluate(async()=>{
+     const gl=window.__lens.renderer.getContext()
+     const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+     if(!fence)return
+     gl.flush()
+     while(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)
+       await new Promise(resolve=>requestAnimationFrame(resolve))
+     gl.deleteSync(fence)
+   })
+   await tick()
+ }
  await page.screenshot({path:frames+'/'+name+'.jpg',quality:94})
  console.log(name,await page.locator('.walk-action').allTextContents())
+}
+const waitForSpeaker=async name=>{
+ if(!live)return
+ await page.waitForFunction(name=>{
+   const l=window.__lens
+   const actor=l.actors.children.find(a=>a.userData.customer===name&&a.userData.member===0)
+   return l.camera.view?.enabled&&actor?.userData.checking
+ },name)
+ // Let the guest finish turning from a screen or book to the visitor.
+ await page.waitForFunction(name=>{
+   const l=window.__lens
+   const guest=l.actors.children.find(a=>a.userData.customer===name&&a.userData.member===0)
+   return ['LEye','REye'].every(key=>{
+     const eye=guest?.getObjectByName(key)
+     if(!eye)return false
+     const axis=eye.position.clone().set(1,0,0).applyQuaternion(eye.getWorldQuaternion(eye.quaternion.clone()))
+     const toward=l.camera.position.clone().sub(eye.getWorldPosition(eye.position.clone()))
+     return axis.angleTo(toward)<.054
+   })
+ },name)
 }
 const pose=()=>page.evaluate(()=>[...window.__lens.camera.position.toArray(),...window.__lens.camera.quaternion.toArray()])
 const waitScene=async view=>page.locator('canvas.shown[data-view="'+view+'"]').waitFor()
@@ -111,7 +145,7 @@ try{
  const start=await pose()
  await page.keyboard.press('e')
  await button('Small talk').waitFor()
- if(live)await page.waitForFunction(()=>window.__lens.camera.view?.enabled)
+ await waitForSpeaker(ticket.customer)
  await shot('small-talk')
  if(live && process.env.PORTRAIT){
    await page.setViewportSize({width:393,height:852})
@@ -143,7 +177,7 @@ try{
  await shot('reader')
  await page.keyboard.press('e')
  await button('Bring water').waitFor()
- if(live)await page.waitForFunction(()=>window.__lens.camera.view?.enabled)
+ await waitForSpeaker(person.customer)
  await shot('check-in')
  if(!live){
    for(const [width,height] of [[320,568],[390,844],[667,375],[1280,800]]){
