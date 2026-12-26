@@ -181,17 +181,31 @@ export function workSheet(recipe:Product,brand:Brand){
 
 // No additional geometry is built on an ordinary visit to the kitchen.
 // Loading ingredients is a preview until the shared oven transaction runs.
-export function shapeBatch(b:Shop,g:Game) {
+export function shapeBatch(b:Shop,g:Game,now=()=>performance.now()) {
   // Ask for the small shared walnut scan alongside the room. Waiting until
   // the stroke starts can show an untextured handle for the first frame.
   if(typeof document!=='undefined')texture('walnut-d')
   let current:ReturnType<typeof workSheet>|undefined
-  const progress=()=>b.focus?.bay==='bench'?(b.focus.shaped?1:b.focus.drag??0):0
-  let drawn=0
+  let drawn=0,start:number|undefined,from=0
+  const target=()=>b.focus?.bay==='bench'?(b.focus.shaped?1:b.focus.drag??0):0
+  // A tap, keyboard shortcut or fast swipe also demonstrates the technique.
+  // Finish only the missing part of an actual stroke. The player can switch
+  // recipes or carry the dough to the oven immediately during the motion.
+  function progress(){
+    const t=target()
+    if(!current||!b.focus?.shaped||!b.root.userData.animateBack||drawn===1){
+      start=undefined
+      return t
+    }
+    const ms=now()
+    if(start===undefined){start=ms;from=drawn}
+    return Math.min(1,from+Math.floor(24*(ms-start)/790)/24)
+  }
   b.watch(()=>b.focus?.bay==='bench'?benchRecipe(g.products,b.focus.item).recipe:undefined,recipe=>{
     current?.clear()
     current=recipe?workSheet(recipe,g.brand):undefined
-    drawn=progress()
+    start=undefined
+    drawn=target()
     if(current){
       b.root.add(current.group)
       if(drawn)current.shape(drawn)

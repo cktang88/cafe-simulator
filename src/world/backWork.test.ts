@@ -170,3 +170,42 @@ test('the knives and press work on the dough and leave the bench after each gest
     clear()
   }
 })
+
+test('a tap animates only the missing part of a stroke and never holds the player',()=>{
+  const b=new Shop('kitchen')
+  let now=0
+  shapeBatch(b,game,()=>now)
+  const room=b.finish()
+  const state=room.userData
+  state.animateBack=true
+  state.backFocus={bay:'bench',item:'cookie',drag:0}
+  state.syncBack()
+  const press=room.getObjectByName('Shaping tool')!
+  assert.ok(!press.visible)
+  state.backFocus.shaped=true
+  state.syncBack()
+  now=370
+  assert.ok(state.syncBack())
+  assert.ok(press.visible)
+  now=799
+  assert.ok(state.syncBack())
+  assert.ok(!press.visible)
+  state.backFocus={bay:'bench',item:'cookie',drag:.75}
+  state.syncBack()
+  const start=press.position.y
+  state.backFocus.shaped=true
+  state.syncBack()
+  now+=105
+  state.syncBack()
+  assert.ok(press.visible&&press.position.y<start)
+  state.backFocus={bay:'oven',item:'cookie'}
+  state.syncBack()
+  assert.equal(room.children.length,0)
+  state.animateBack=false
+  state.backFocus={bay:'bench',item:'cookie'}
+  state.syncBack()
+  state.backFocus.shaped=true
+  state.syncBack()
+  assert.equal(room.getObjectByName('Shaping tool')!.visible,false)
+  assert.equal(state.syncBack(),false)
+})
