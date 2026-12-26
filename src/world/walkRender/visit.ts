@@ -1,10 +1,10 @@
 import type {Lens} from '../lens'
-import type {WalkView,walkView} from './view'
+import type {WalkView,walkView,ShowMovement} from './view'
 
 // Do not allocate a duplicate scene on hardware WebGL or constrained
 // devices. A failed optional worker simply leaves WebGL in charge.
 export function visit(l:Lens,refresh:()=>void,visible:()=>boolean,
-  loader=async():Promise<typeof walkView>=>(await import('./view')).walkView){
+  loader=async():Promise<typeof walkView>=>(await import('./view')).walkView,show?:ShowMovement){
   let view:WalkView|undefined
   let disabled=!l.software||((navigator as Navigator&{deviceMemory?:number}).deviceMemory??8)<4
   let token=0,loading=false
@@ -24,7 +24,7 @@ export function visit(l:Lens,refresh:()=>void,visible:()=>boolean,
       if(serial!==token)return
       loading=false
       if(!visible())return
-      view=build(l,refresh,visible)
+      view=build(l,refresh,visible,show)
     }).catch(()=>{
       if(serial!==token)return
       disabled=true

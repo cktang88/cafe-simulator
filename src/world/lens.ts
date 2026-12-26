@@ -219,11 +219,11 @@ export class Lens {
     this.post.defines.SOFTWARE_OPTICS=1
     this.castOutput.defines.SOFTWARE_OPTICS=1
   }
-  if(!existing)this.resize()
+  if(!existing&&typeof innerWidth!=='undefined')this.resize()
  }
- resize(w=innerWidth,h=innerHeight,density=1,pixelBudget=this.software?900000:this.quality?2800000:1200000){
+ resize(w=innerWidth,h=innerHeight,density=1,pixelBudget=this.software?900000:this.quality?2800000:1200000,dpr=globalThis.devicePixelRatio??1){
   w=Math.max(1,w);h=Math.max(1,h)
-  const scale=Math.min(devicePixelRatio,this.quality?1.55:1,Math.sqrt(pixelBudget/(w*h)))*density
+  const scale=Math.min(dpr,this.quality?1.55:1,Math.sqrt(pixelBudget/(w*h)))*density
   const x=Math.max(1,Math.round(w*scale)),y=Math.max(1,Math.round(h*scale))
   this.camera.aspect=w/h;this.camera.updateProjectionMatrix()
   this.renderer.setSize(x,y,false)

@@ -1,3 +1,4 @@
+import {asset} from '../../paint'
 import type {Lens} from '../lens'
 import {skyState,building,movement,transfers,sunState} from './data'
 import {surfaces} from './surfaces'
@@ -10,7 +11,8 @@ export function frameSize(w:number,h:number,budget:number){
 
 // One background renderer for a room visit. The same camera still drives
 // picking, sound and the WebGL lens. The overlay never takes pointer input.
-export function walkView(l:Lens,failed:()=>void,visible=()=>true){
+export type ShowMovement=(image?:ImageData)=>void
+function overlay(l:Lens):ShowMovement{
   const parent=l.renderer.domElement.parentElement!
   const canvas=document.createElement('canvas')
   const context=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
@@ -18,26 +20,37 @@ export function walkView(l:Lens,failed:()=>void,visible=()=>true){
   canvas.setAttribute('aria-hidden','true')
   canvas.className='walk-film'
   Object.assign(canvas.style,{opacity:'1',position:'absolute',inset:'0',pointerEvents:'none',transition:'none'})
+  return image=>{
+    if(!image){canvas.remove();return}
+    if(canvas.width!==image.width||canvas.height!==image.height){
+      canvas.width=image.width;canvas.height=image.height
+    }
+    context.putImageData(image,0,0)
+    if(!canvas.isConnected)parent.appendChild(canvas)
+  }
+}
+
+export function walkView(l:Lens,failed:()=>void,visible=()=>true,show=overlay(l)){
   const bank=surfaces(),collect=movement(l,bank)
   const sky=skyState(l)
-  const source=new URL(import.meta.env.BASE_URL+'engine/foot.wasm',document.baseURI).href
+  const source=new URL(asset('engine/foot.wasm'),typeof document==='undefined'?location.href:document.baseURI).href
   const worker=new Worker(new URL('./worker.ts',import.meta.url),{type:'module'})
   let active=true,warm=false,displayed=false,serial=0,cancelled=0,pending=0
   let budget=145000,average=0,frames=0,heap=0
-  let delay=0,abandon=0
+  let delay:ReturnType<typeof setTimeout>|undefined,abandon:ReturnType<typeof setTimeout>|undefined
   const send=(data:WalkRequest,transfers:Transferable[]=[])=>worker.postMessage(data,transfers)
   function hide(){
     // A frame requested before a talk prompt, camera resize or room change
     // must never appear again, even if the worker was halfway through it.
     cancelled=serial
-    if(displayed)canvas.remove()
+    if(displayed)show()
     displayed=false
   }
   function stop(){
     if(!active)return
     active=false;warm=false;pending=0
-    window.clearTimeout(delay)
-    window.clearTimeout(abandon)
+    clearTimeout(delay)
+    clearTimeout(abandon)
     worker.terminate()
     hide()
   }
@@ -48,25 +61,22 @@ export function walkView(l:Lens,failed:()=>void,visible=()=>true){
     failed()
   }
   function watch(){
-    window.clearTimeout(abandon)
-    abandon=window.setTimeout(()=>fail(warm?'Frame timed out':'Room upload timed out'),warm?6000:30000)
+    clearTimeout(abandon)
+    abandon=setTimeout(()=>fail(warm?'Frame timed out':'Room upload timed out'),warm?6000:30000)
   }
   worker.onerror=event=>{event.preventDefault();fail(event.message)}
   worker.onmessageerror=fail
   worker.onmessage=({data}:MessageEvent<Reply>)=>{
     if(!active)return
     if(data.kind==='failed'){fail(data.reason);return}
-    window.clearTimeout(abandon)
+    clearTimeout(abandon)
     heap=data.memory
     if(data.kind==='ready'){warm=true;return}
     pending=0
     if(data.id<=cancelled||!visible())return
     const {image,ms}=data
-    if(canvas.width!==image.width||canvas.height!==image.height){
-      canvas.width=image.width;canvas.height=image.height
-    }
-    context.putImageData(image,0,0)
-    if(!displayed){parent.appendChild(canvas);displayed=true}
+    show(image)
+    displayed=true
     average=average?average*.76+ms*.24:ms
     if(++frames%5===0){
       if(average>119)budget=Math.max(82500,Math.floor(budget*.78))
@@ -81,7 +91,7 @@ export function walkView(l:Lens,failed:()=>void,visible=()=>true){
       if(part.done){send({kind:'finish'});watch();return}
       send({kind:'geometry',data:part.value},transfers(part.value))
       watch()
-      delay=window.setTimeout(load,0)
+      delay=setTimeout(load,0)
     }catch(error){fail(error)}
   }
   try{send({kind:'start',url:source,sky});watch();load()}catch(error){fail(error)}

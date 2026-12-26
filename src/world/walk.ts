@@ -1,9 +1,17 @@
 import {MathUtils,Vector3,type Box3,type PerspectiveCamera} from 'three'
 
 const controls=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
-type Action={dt:number;forward:number;strafe:number;yaw:number;pitch:number}
+export type Action={dt:number;forward:number;strafe:number;yaw:number;pitch:number}
 
 export function walk(canvas:HTMLCanvasElement,camera:PerspectiveCamera,room:string,colliders:Box3[],active:()=>boolean,clock=()=>performance.now()){
+ const input=walkInput(canvas,active,clock)
+ const move=walker(camera,room,colliders)
+ return {step:()=>move(input.take()),dispose:input.dispose}
+}
+
+// Sample in the browser on each transition. The renderer can be busy
+// for several frames without losing a complete press and release.
+export function walkInput(canvas:HTMLCanvasElement,active:()=>boolean,clock=()=>performance.now()){
  const keys=new Set<string>(),touches=new Set<string>()
  const path:Action[]=[]
  let press:number|undefined,x=0,y=0
@@ -56,12 +64,34 @@ export function walk(canvas:HTMLCanvasElement,camera:PerspectiveCamera,room:stri
    path.push({dt:0,forward:0,strafe:0,yaw:(x-e.clientX)*scale,pitch:(y-e.clientY)*scale})
    x=e.clientX;y=e.clientY
  }
+ window.addEventListener('keydown',key)
+ window.addEventListener('keyup',up)
+ window.addEventListener('blur',reset)
+ window.addEventListener('walk-key',custom)
+ canvas.addEventListener('pointerdown',down)
+ canvas.addEventListener('pointermove',drag)
+ canvas.addEventListener('lostpointercapture',end)
+ function take(){
+   if(!active()){reset();return []}
+   sample()
+   return path.splice(0)
+ }
+ return {take,dispose:()=>{
+   window.removeEventListener('keydown',key)
+   window.removeEventListener('keyup',up)
+   window.removeEventListener('blur',reset)
+   window.removeEventListener('walk-key',custom)
+   canvas.removeEventListener('pointerdown',down)
+   canvas.removeEventListener('pointermove',drag)
+   canvas.removeEventListener('lostpointercapture',end)
+ }}
+}
+
+export function walker(camera:PerspectiveCamera,room:string,colliders:Box3[]){
  const dir=new Vector3(),left=new Vector3(),pos=new Vector3()
  const back=room==='kitchen'||room==='stock'
  const blocks=colliders.map(box=>box.clone().expandByScalar(.154))
- function step(){
-   if(!active()){reset();return false}
-   sample()
+ return (path:Action[])=>{
    if(!path.length)return false
    // After a driver stall bound the blind step to just over a metre.
    // Preserve the order and relative lengths of short steps and turns.
@@ -94,23 +124,6 @@ export function walk(canvas:HTMLCanvasElement,camera:PerspectiveCamera,room:stri
        }
      }
    }
-   path.length=0
    return changed
  }
- window.addEventListener('keydown',key)
- window.addEventListener('keyup',up)
- window.addEventListener('blur',reset)
- window.addEventListener('walk-key',custom)
- canvas.addEventListener('pointerdown',down)
- canvas.addEventListener('pointermove',drag)
- canvas.addEventListener('lostpointercapture',end)
- return {step,dispose:()=>{
-   window.removeEventListener('keydown',key)
-   window.removeEventListener('keyup',up)
-   window.removeEventListener('blur',reset)
-   window.removeEventListener('walk-key',custom)
-   canvas.removeEventListener('pointerdown',down)
-   canvas.removeEventListener('pointermove',drag)
-   canvas.removeEventListener('lostpointercapture',end)
- }}
 }
