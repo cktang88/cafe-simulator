@@ -1,0 +1,124 @@
+// node --test src/backroom.test.mjs
+// Mount the real work pad in isolation. The test never starts WebGL, loads
+// the main scene or touches a café save.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { existsSync } from 'node:fs'
+import { createServer } from 'vite'
+import { chromium } from 'playwright'
+
+const fixture = `
+  import '@fontsource-variable/dm-sans'
+  import '@fontsource-variable/cormorant-garamond'
+  import '@fontsource/ibm-plex-mono/latin-500.css'
+  import '/src/base.css'
+  import '/src/opening.css'
+  import '/src/floor.css'
+  import React from 'react'
+  import { createRoot } from 'react-dom/client'
+  import { Backroom } from '/src/Backroom.tsx'
+  import { createGame, openDay, tick, validateGame } from '/src/sim/index.ts'
+  const g=window.game=createGame()
+  let focus=null,room='stock'
+  const root=createRoot(document.getElementById('root'))
+  const draw=()=>root.render(React.createElement(Backroom,{
+    game:g,room,focus,onFocus:f=>{focus=f;draw()},
+    change:fn=>{const error=fn();if(error)throw Error(error);draw()},go:t=>window.opened=t,
+  }))
+  window.enter=v=>{room=v;focus=null;draw()}
+  window.openCafe=()=>{openDay(g);draw()}
+  window.advance=seconds=>{tick(g,seconds);draw()}
+  window.valid=()=>validateGame(g)
+  draw()
+`
+async function screen(t){
+  const server=await createServer({
+    cacheDir:'node_modules/.vite-boh-test',
+    server:{host:'127.0.0.1',port:0,watch:null,hmr:false},
+    plugins:[{
+      name:'work-pad-only',
+      resolveId(id){if(id==='/boh-fixture.js')return id},
+      load(id){if(id==='/boh-fixture.js')return fixture},
+    }],
+  })
+  await server.listen()
+  t.after(()=>server.close())
+  const browser=await chromium.launch({args:['--disable-webgl'],
+    executablePath:process.env.CHROME||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined)})
+  t.after(()=>browser.close())
+  const page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'})
+  page.setDefaultTimeout(10000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.route('**/boh-fixture.html',route=>route.fulfill({
+    contentType:'text/html',body:`<!doctype html><html><body style="margin:0;background:#3f352a">
+     <main class="floor" id="root"></main><script type="module" src="/boh-fixture.js"></script>
+    </body></html>`,
+  }))
+  await page.goto(server.resolvedUrls.local[0]+'boh-fixture.html')
+  const click=name=>page.getByRole('button',{name,exact:typeof name==='string'}).click()
+  const shot=async name=>{
+    if(process.env.BOH_CAPTURE){
+      await page.evaluate(()=>document.fonts.ready)
+      await page.locator('.boh-pad').screenshot({path:process.env.BOH_CAPTURE+'/'+name+'.png'})
+    }
+    assert.equal(await page.locator('.boh-pad').evaluate(el=>el.querySelector('.boh-scroll').scrollWidth<=el.querySelector('.boh-scroll').clientWidth+1),true)
+  }
+  return {click,page,errors,shot}
+}
+
+test('inventory orders, ready trays and quick bake work on desktop, phone and landscape', {timeout:65000},async t=>{
+  const {click,page,errors,shot}=await screen(t)
+  await click('Cold storage')
+  await shot('dairy')
+  await click('More packs')
+  await click('Receive 4,000 ml · $7.60')
+  assert.equal(await page.evaluate(()=>game.inventory.milk.qty),10000)
+  await click('Fewer target packs')
+  assert.equal(await page.evaluate(()=>game.inventory.milk.par),4000)
+  await click('Food & fruit')
+  await page.getByLabel('Ingredient').selectOption('berries')
+  await click('Receive 500 g · $4.50')
+  assert.equal(await page.evaluate(()=>game.inventory.berries.qty),1000)
+  await page.keyboard.press('Escape')
+  await click('Dry goods')
+  await click('Coffee & tea')
+  await page.getByLabel('Ingredient').selectOption('matcha')
+  await click('More target packs')
+  await click('Close station')
+  await click('Receiving desk')
+  await click('Receive order · $24.00')
+  assert.equal(await page.evaluate(()=>game.inventory.matcha.qty),200)
+  await page.getByRole('checkbox').uncheck()
+  assert.equal(await page.evaluate(()=>game.autoRestock),false)
+  await page.evaluate(()=>enter('kitchen'))
+  await click('Oven')
+  await click('More trays')
+  await click('Prepare 2 trays')
+  await shot('loading')
+  await click('Bake & cool')
+  assert.equal(await page.evaluate(()=>game.products.find(p=>p.id==='croissant').stock),18)
+  await shot('rack')
+  await page.setViewportSize({width:390,height:844})
+  await page.evaluate(()=>openCafe())
+  await click('Oven')
+  await page.getByLabel('Pastry').selectOption('cookie')
+  await click('Prepare tray')
+  await shot('staging-phone')
+  await click('Slide in & start')
+  assert.equal(await page.evaluate(()=>game.batches.length),1)
+  await shot('oven-phone')
+  await page.evaluate(()=>advance(10))
+  await click(/Open door/)
+  await shot('pull-phone')
+  await click('Pull to cooling rack')
+  assert.equal(await page.evaluate(()=>game.batches.length),0)
+  assert.equal(await page.evaluate(()=>game.products.find(p=>p.id==='cookie').stock),12)
+  await page.setViewportSize({width:844,height:390})
+  await click('Oven')
+  await shot('oven-landscape')
+  await click('Quick bake')
+  assert.equal(await page.evaluate(()=>window.opened),'bakery')
+  assert.equal(await page.evaluate(()=>valid()),true)
+  assert.deepEqual(errors,[])
+})

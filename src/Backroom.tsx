@@ -1,0 +1,333 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  ArrowDownToLine, ArrowRight, ArrowUpFromLine, Boxes, Check, ChevronDown, CircleAlert,
+  ClipboardList, Clock3, Croissant, Flame, Minus, Plus, Snowflake, Wheat, X, type LucideIcon,
+} from 'lucide-react'
+import { prepCue, type PrepCue } from './audio'
+import {
+  available, BATCH_SIZE, buyStock, editProduct, formatTime, freeQty, ingredients, money, ovenCapacity,
+  productionQuote, restock, restockQuote, setAutoRestock, setPar, type Game, type Ingredient, type Result,
+} from './sim'
+import { loadOven, pullTray } from './sim/oven'
+import { unloadAt } from './sim/products'
+import { stockBays, type BackBay, type BackFocus, type StockBay } from './world/backView'
+import './backroom.css'
+
+interface Props {
+  game:Game
+  room:string
+  focus:BackFocus|null
+  onFocus:(focus:BackFocus|null)=>void
+  change:(fn:()=>unknown)=>void
+  go:(tab:string)=>void
+  paused?:boolean
+}
+interface PadProps extends Omit<Props,'focus'> {
+  focus:BackFocus
+  run:(action:()=>Result,message:string,to?:BackFocus,cue?:PrepCue)=>void
+}
+const names:Record<BackBay,string>={
+  baking:'Baking bins',roastery:'Coffee & tea',supplies:'Cups & syrups',
+  dairy:'Chilled drinks',produce:'Food & fruit',desk:'Receiving',oven:'Oven',rack:'Cooling rack',
+}
+const grouped:BackBay[][]=[['baking','roastery','supplies'],['dairy','produce'],['oven','rack']]
+const byId=new Map(ingredients.map(item=>[item.id,item]))
+const qty=(count:number,item:Ingredient)=>Number(count.toFixed(2)).toLocaleString('en-US')+' '+item.unit
+const expires=(g:Game,day:number)=>!day?'Shelf stable':day===g.day+1?'Use today':'Through day '+(day-1)
+function start(bay:BackBay):BackFocus {
+  return bay in stockBays ? {bay,item:stockBays[bay as StockBay][0]} : {bay}
+}
+
+function Pins({game:g,room,onFocus,go}:Props) {
+  const hot=g.batches.some(b=>b.readyAt<=g.time)
+  const pin=(x:number,y:number,label:string,Icon:LucideIcon,click:()=>void,ready=false)=>
+    <button type="button" className={'pin'+(ready?' boh-hot':'')} style={{left:x+'%',top:y+'%'}} onClick={click}>
+      <span><Icon size={18} strokeWidth={1.65}/></span><b>{label}</b>
+    </button>
+  return <div className="boh-pins">
+    {room==='stock'?<>
+      {pin(19,44,'Dry goods',Boxes,()=>onFocus(start('baking')))}
+      {pin(49,49,'Receiving desk',ClipboardList,()=>onFocus(start('desk')))}
+      {pin(80,43,'Cold storage',Snowflake,()=>onFocus(start('dairy')))}
+    </>:<>
+      {pin(22,43,'Cooling rack',Croissant,()=>onFocus(start('rack')))}
+      {pin(47,60,'Bake a batch',Wheat,()=>go('bakery'))}
+      {pin(79,45,hot?'Ready to pull':g.batches.length?'Check oven':'Oven',Flame,()=>onFocus(start('oven')),hot)}
+    </>}
+  </div>
+}
+
+function Count({name,value,set,min=1,max}:{name:string;value:number;set:(n:number)=>void;min?:number;max:number}){
+  return <div className="boh-count">
+    <button type="button" disabled={value<=min} aria-label={'Fewer '+name} onClick={()=>set(value-1)}><Minus size={16}/></button>
+    <output aria-label={name}>{value}</output>
+    <button type="button" disabled={value>=max} aria-label={'More '+name} onClick={()=>set(value+1)}><Plus size={16}/></button>
+  </div>
+}
+
+function Supplies({game:g,focus,onFocus,run,go}:PadProps) {
+  const ids:readonly string[]=stockBays[focus.bay as StockBay]
+  const id=focus.item && ids.includes(focus.item)?focus.item:ids[0]
+  const item=byId.get(id)!
+  const [packs,set]=useState(1)
+  const stock=g.inventory[id],held=stock.qty-freeQty(g,id)
+  const price=Number((item.cost*packs).toFixed(2))
+  const target=Math.ceil(stock.par/item.pack)
+  const need=Math.max(0,Math.ceil((stock.par-stock.qty)/item.pack))
+  return <>
+    <label className="boh-choice">
+      <select aria-label="Ingredient" value={id} onChange={e=>{set(1);onFocus({bay:focus.bay,item:e.target.value})}}>
+        {ids.map(key=><option key={key} value={key}>{byId.get(key)!.name}</option>)}
+      </select><ChevronDown size={19}/>
+    </label>
+    <div className="boh-line"><strong>On the shelf</strong><b>{qty(stock.qty,item)}</b></div>
+    {held>0 && <p>{qty(held,item)} held for tickets · {qty(freeQty(g,id),item)} free</p>}
+    {!stock.lots.length ? <p className="boh-alert">Empty shelf</p> :
+      <div className="boh-lots" role="list" aria-label="Stock lots, oldest first">
+        {stock.lots.map((lot,i)=><div className="boh-line" role="listitem" key={i}>
+          <span>{qty(lot.qty,item)}</span>
+          <span className={lot.expires===g.day+1?'boh-alert':''}>{expires(g,lot.expires)}</span>
+        </div>)}
+      </div>}
+    <div className="boh-line">
+      <div><strong>Order packs</strong><p>{qty(item.pack,item)} · {money(item.cost)} each</p></div>
+      <Count name="packs" value={packs} set={set} max={100}/>
+    </div>
+    {need>0 && need!==packs && <button type="button" className="boh-link" onClick={()=>set(Math.min(100,need))}>
+      Set to target · {need} {need===1?'pack':'packs'} <ArrowRight size={15}/>
+    </button>}
+    <button type="button" className="boh-buy" disabled={price>g.money} onClick={()=>{
+      run(()=>buyStock(g,id,packs),'Received '+qty(item.pack*packs,item)+' · '+money(price),undefined,'pack')
+      set(1)
+    }}>Receive {qty(item.pack*packs,item)} · {money(price)}</button>
+    {price>g.money && <p className="boh-alert">Only {money(g.money)} available</p>}
+    <div className="boh-line">
+      <div><strong>Target packs</strong><p>{qty(stock.par,item)} · {g.autoRestock?'Refill at dawn':'Auto order off'}</p></div>
+      <Count name="target packs" value={target} min={0} max={10}
+        set={n=>run(()=>setPar(g,id,n*item.pack),'Target set to '+qty(n*item.pack,item))}/>
+    </div>
+    <button type="button" className="boh-link" onClick={()=>go('stock')}>Full inventory <ArrowRight size={14}/></button>
+  </>
+}
+
+function Receiving({game:g,run,go,onFocus}:PadProps) {
+  const due=ingredients.filter(i=>g.inventory[i.id].qty<g.inventory[i.id].par)
+  const expiresToday=ingredients.filter(i=>g.inventory[i.id].lots[0]?.expires===g.day+1)
+  const quote=restockQuote(g)
+  const jump=(item:Ingredient)=>{
+    const bay=(Object.keys(stockBays) as StockBay[]).find(k=>(stockBays[k] as readonly string[]).includes(item.id))!
+    onFocus({bay,item:item.id})
+  }
+  return <>
+    <div className="boh-line"><strong>Supplier order</strong><b>{money(quote)}</b></div>
+    {due.length?<div className="boh-list">{due.map(item=>{
+      const stock=g.inventory[item.id]
+      const packs=Math.ceil((stock.par-stock.qty)/item.pack)
+      return <button type="button" key={item.id} onClick={()=>jump(item)}>
+        <span>{packs} × {item.name}</span><b>{money(packs*item.cost)}</b>
+      </button>
+    })}</div>:<p>All shelves are at their targets.</p>}
+    <button type="button" disabled={!due.length || quote>g.money} className="boh-buy" onClick={()=>
+      run(()=>quote===restockQuote(g)?restock(g):'The supply quote changed. Check your order.','Shelves filled · '+money(quote),undefined,'pack')}>
+      Receive order · {money(quote)}
+    </button>
+    {quote>g.money && <p className="boh-alert">Only {money(g.money)} available</p>}
+    <label className="boh-toggle">
+      <input type="checkbox" checked={g.autoRestock} onChange={e=>{
+        const enabled=e.target.checked
+        run(()=>setAutoRestock(g,enabled),enabled?'Morning deliveries on':'Morning deliveries off')
+      }}/>Refill to targets each morning
+    </label>
+    {expiresToday.length>0 && <>
+      <strong className="boh-alert">Use before closing</strong>
+      <div className="boh-list">{expiresToday.map(item=><button type="button" key={item.id} onClick={()=>jump(item)}>
+        <span>{item.name}</span><b>{qty(g.inventory[item.id].lots[0].qty,item)}</b>
+      </button>)}</div>
+    </>}
+    <div className="boh-line">
+      <button type="button" className="boh-link" onClick={()=>go('stock')}>Full inventory <ArrowRight size={14}/></button>
+      <button type="button" className="boh-link" onClick={()=>go('finance')}>Accounts <ArrowRight size={14}/></button>
+    </div>
+  </>
+}
+
+function CoolingRack({game:g,focus,onFocus,run,go}:PadProps){
+  const products=g.products.filter(p=>p.category==='bakery' && p.stock)
+    .sort((a,b)=>Number(b.enabled)-Number(a.enabled))
+  const selected=products.find(p=>p.id===focus.item)??products[0]
+  return <>
+    <div className="boh-line"><strong>Fresh today</strong><b>{products.reduce((n,p)=>n+p.stock,0)} pieces</b></div>
+    {selected?<>
+      <div className="boh-list">{products.map(p=>
+        <button type="button" key={p.id} aria-pressed={selected===p} onClick={()=>onFocus({bay:'rack',item:p.id})}>
+          <span>{p.name}{!p.enabled?' · Off menu':''}</span><b>{p.stock}</b>
+        </button>)}</div>
+      <div className="boh-line"><strong>{selected.name}</strong><b>{money(selected.price)}</b></div>
+      <p>{available(g,selected)} available · {selected.stock-available(g,selected)} reserved</p>
+      <button type="button" className="boh-link" onClick={()=>{
+        const enabled=!selected.enabled
+        run(()=>editProduct(g,selected.id,{enabled}),enabled?'Added to the menu':'Removed from the menu')
+      }}>{selected.enabled?'Take off menu':'Add to menu'} <ArrowRight size={14}/></button>
+    </>:<p>The rack is empty. Your next batch will cool here.</p>}
+    <button type="button" className="boh-buy" onClick={()=>onFocus({bay:'oven',item:selected?.id})}>
+      <Flame size={17}/> {selected?'Bake more':'Use oven'}
+    </button>
+    <button type="button" className="boh-link" onClick={()=>go('bakery')}>Recipes &amp; morning prep <ArrowRight size={14}/></button>
+  </>
+}
+
+function Oven({game:g,focus,onFocus,run,paused,go}:PadProps){
+  const [count,set]=useState(1)
+  const pastries=g.products.filter(p=>p.category==='bakery').sort((a,b)=>Number(b.enabled)-Number(a.enabled))
+  const p=pastries.find(p=>p.id===focus.item)??pastries[0]
+  const used=g.batches.reduce((n,b)=>n+b.qty/BATCH_SIZE,0)
+  const capacity=ovenCapacity(g)
+  const active=focus.pull && g.batches.includes(focus.pull) && focus.pull.readyAt<=g.time ? focus.pull : null
+  const max=Math.max(1,Math.min(4,capacity-used))
+  const trays=Math.min(max,focus.load??count)
+  const quote=p?productionQuote(g,p,trays):null
+  const morning=g.phase==='planning'
+  const ready=g.batches.filter(b=>b.readyAt<=g.time)
+  const prev=useRef(ready.length)
+  useEffect(()=>{
+    if(ready.length>prev.current)prepCue('plate')
+    prev.current=ready.length
+  },[ready.length])
+  useEffect(()=>{
+    if(focus.pull&&!active)onFocus({bay:'oven',item:focus.pull.productId})
+  },[active,focus,onFocus])
+
+  return <>
+    {!morning && <div className="boh-line boh-service">
+      <span><Clock3 size={15}/> {paused?'Service paused':g.phase==='closing'?'Closing':'Café clock running'}</span>
+      <b>{g.orders.length} {g.orders.length===1?'ticket':'tickets'}</b>
+    </div>}
+    {active?<Pull {...{game:g,focus,run,onFocus}}/>:<>
+      {!focus.load && <>
+        <div className="boh-line"><strong>Oven trays</strong><b>{used} / {capacity}</b></div>
+        {!!g.batches.length && <div className="boh-list">
+          {g.batches.map((b,i)=>{
+            const done=b.readyAt<=g.time
+            const name=g.products.find(p=>p.id===b.productId)!.name
+            return <button type="button" key={i} disabled={!done} aria-pressed={done} onClick={()=>onFocus({bay:'oven',pull:b})}>
+              <span>{b.qty} × {name}</span><b>{done?'Open door':Math.ceil(b.readyAt-g.time)+' min'}</b>
+            </button>
+          })}
+        </div>}
+        {!!ready.length && <p className="boh-alert">Ready to pull · Auto at {formatTime(unloadAt(g,ready[0]))}</p>}
+      </>}
+      {!(p&&quote)?<p>Add a recipe in the bakery book first.</p>:used<capacity&&<>
+        {focus.load?<div className="boh-line"><strong>{p.name}</strong><b>{quote.units} pieces</b></div>:
+          <label className="boh-choice">
+            <select aria-label="Pastry" value={p.id} onChange={e=>onFocus({bay:'oven',item:e.target.value})}>
+              {pastries.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}
+            </select><ChevronDown size={19}/>
+          </label>}
+        {!p.enabled && <p className="boh-alert">Off menu · List at the cooling rack</p>}
+        {!focus.load && <div className="boh-line"><div><strong>{quote.units} pieces</strong>
+          <p>{BATCH_SIZE} on each tray</p></div>
+          <Count name="trays" value={trays} set={set} max={max}/>
+        </div>}
+        {focus.load && <div className="boh-lots">
+          {Object.entries(p.ingredients).map(([id,value])=><div className="boh-line" key={id}>
+            <span>{byId.get(id)!.name}</span><span>{qty(value*quote.units,byId.get(id)!)}</span>
+          </div>)}
+        </div>}
+        {!!quote.packs.length && <p>Buy {quote.packs.map(line=>line.packs+' × '+line.name).join(', ')} · {money(quote.charge)}</p>}
+        {quote.blocked?<p className="boh-alert">{quote.blocked}</p>:<p>{morning?'Baked immediately before opening.':
+          'Ready at '+formatTime(quote.readyAt!)+'. Pull by hand or let the tray unload automatically.'}</p>}
+        {focus.load?<div className="boh-confirm">
+          <button type="button" className="boh-buy" disabled={!!quote.blocked} onClick={()=>{
+            run(()=>loadOven(g,p.id,trays,quote.charge),morning?quote.units+' ready to sell':quote.units+' in the oven',
+              {bay:morning?'rack':'oven',item:p.id},'heat')
+            set(1)
+          }}><ArrowUpFromLine size={17}/> {morning?'Bake & cool':'Slide in & start'}{quote.charge?' · '+money(quote.charge):''}</button>
+          <button type="button" className="boh-link" onClick={()=>onFocus({bay:'oven',item:p.id})}>Return dough to bench</button>
+        </div>:<button type="button" className="boh-buy" disabled={!!quote.blocked}
+          onClick={()=>onFocus({bay:'oven',item:p.id,load:trays})}>
+          <Flame size={17}/> {trays>1?'Prepare '+trays+' trays':'Prepare tray'}
+        </button>}
+      </>}
+      {!focus.load&&<div className="boh-line">
+        <button type="button" className="boh-link" onClick={()=>go('bakery')}>Quick bake <ArrowRight size={14}/></button>
+        <button type="button" className="boh-link" onClick={()=>go('equipment')}>Oven care <ArrowRight size={14}/></button>
+      </div>}
+    </>}
+  </>
+}
+
+function Pull({game:g,focus,onFocus,run}:Pick<PadProps,'game'|'focus'|'onFocus'|'run'>) {
+  const batch=focus.pull!
+  const p=g.products.find(item=>item.id===batch.productId)!
+  return <>
+    <div className="boh-line"><strong>{p.name}</strong><b>{batch.qty} pieces</b></div>
+    <p>Heat off · Automatic transfer at {formatTime(unloadAt(g,batch))}</p>
+    <button type="button" className="boh-buy" onClick={()=>run(()=>pullTray(g,batch),
+      batch.qty+' moved to the rack',{bay:'rack',item:p.id},'plate')}>
+      <ArrowDownToLine size={17}/> Pull to cooling rack
+    </button>
+    <button type="button" className="boh-link" onClick={()=>onFocus({bay:'oven',item:p.id})}>Close oven door</button>
+  </>
+}
+
+export function Backroom(props:Props){
+  const {game:g,focus,onFocus}=props
+  const [note,tell]=useState('')
+  const [error,warn]=useState(false)
+  const close=useRef<HTMLButtonElement>(null)
+  const area=useRef<HTMLDivElement>(null)
+  const bay=focus?.bay
+  const active=!!focus
+  useLayoutEffect(()=>{
+    if(active)close.current?.focus({preventScroll:true})
+  },[active])
+  useLayoutEffect(()=>{area.current?.scrollTo(0,0)},[bay,focus?.load,focus?.pull])
+  useEffect(()=>{
+    if(!note)return
+    const timer=setTimeout(()=>tell(''),3600)
+    return ()=>clearTimeout(timer)
+  },[note])
+  useEffect(()=>{
+    if(!active)return
+    const key=(e:KeyboardEvent)=>{
+      if(e.key!=='Escape'||e.defaultPrevented||document.querySelector('.overlay'))return
+      e.stopImmediatePropagation()
+      e.preventDefault()
+      onFocus(null)
+      tell('')
+    }
+    window.addEventListener('keydown',key,true)
+    return ()=>window.removeEventListener('keydown',key,true)
+  },[active,onFocus])
+  if(!focus)return <Pins {...props}/>
+  const navigate=(to:BackFocus|null)=>{tell('');onFocus(to)}
+  const run:PadProps['run']=(action,message,to,cue)=>props.change(()=>{
+    const issue=action()
+    warn(!!issue)
+    tell(issue||message)
+    if(!issue){
+      if(cue)prepCue(cue)
+      if(to)onFocus(to)
+    }
+    return issue
+  })
+  const pad:PadProps={...props,focus,onFocus:navigate,run}
+  const group=grouped.find(items=>items.includes(focus.bay))
+  const cold=focus.bay==='dairy'||focus.bay==='produce'
+  const title=props.room==='kitchen'?'Bakehouse':focus.bay==='desk'?'Receiving desk':cold?'Cold storage':'Dry goods'
+  return <aside className="boh-pad" aria-label={title}>
+    <header>
+      <div><small>Day {g.day} · {g.brand.name}</small><h2>{title}</h2></div>
+      <button ref={close} type="button" aria-label="Close station" onClick={()=>navigate(null)}><X size={22}/></button>
+    </header>
+    {group && <nav aria-label="Work station">{group.map(id=><button type="button" key={id} aria-pressed={id===bay}
+      onClick={()=>navigate(start(id))}>{names[id]}</button>)}</nav>}
+    <div className="boh-scroll" ref={area}>
+      {bay==='desk'?<Receiving {...pad}/>:bay==='rack'?<CoolingRack {...pad}/>:
+        bay==='oven'?<Oven {...pad}/>:<Supplies key={bay} {...pad}/>}
+    </div>
+    {!!note && <div role="status" className={'boh-note'+(error?' boh-error':'')}>
+      {error?<CircleAlert size={16}/>:<Check size={16}/>} {note}
+    </div>}
+  </aside>
+}
