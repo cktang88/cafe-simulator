@@ -54,7 +54,7 @@ export function portion(shell:Dough,batter:Dough) {
     profile(p,a,false)
     p.y+=smooth(p.y,0,top)*(.79*grain(p.x/6,p.z/6,8)+.52*Math.sin(3*a)*smooth(Math.hypot(p.x,p.z),0,14))
   })
-  return bottom
+  return {bottom,tone,top}
 }
 
 export function cutRound(k:Dough) {

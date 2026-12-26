@@ -209,3 +209,45 @@ test('a tap animates only the missing part of a stroke and never holds the playe
   assert.equal(room.getObjectByName('Shaping tool')!.visible,false)
   assert.equal(state.syncBack(),false)
 })
+
+test('the portioning funnel tracks each cup, stops in transit and empties as the moulds fill',()=>{
+  for(const base of ['muffin','brownie','cake','tart']){
+    const {group,shape,clear}=workSheet(game.products.find(p=>p.base===base)!,game.brand)
+    const funnel=group.getObjectByName('Portioning funnel')!
+    const cups=group.getObjectByName('Moulds') as T.InstancedMesh
+    const batter=group.getObjectByName('Dough') as T.InstancedMesh
+    const liquid=funnel.children[1] as T.Mesh
+    const p=liquid.geometry.attributes.position
+    const streamRadius=()=>Math.hypot(p.getX(p.count-1),p.getZ(p.count-1))
+    let level=Infinity
+    for(let column=0;column<3;column++){
+      const t=(column+.5)/3
+      shape(t)
+      assert.ok(funnel.visible)
+      const centre=new T.Matrix4()
+      cups.getMatrixAt(3+column,centre)
+      assert.equal(funnel.position.x,centre.elements[12])
+      assert.equal(funnel.position.z,centre.elements[14])
+      assert.ok(p.getY(0)<level)
+      level=p.getY(0)
+      assert.ok(streamRadius()>3)
+      for(let i=0;i<6;i++) {
+        const fill=batter.instanceMatrix.array[16*i+5]
+        if(i%3<column)assert.equal(fill,1)
+        else if(i%3===column)assert.ok(fill>.45&&fill<.55)
+        else assert.ok(fill<.02)
+      }
+      const before=p.array.slice()
+      if(column<2){
+        shape((column+1)/3)
+        assert.equal(streamRadius(),0)
+        assert.ok(funnel.position.y>110)
+      }
+      shape(t)
+      assert.deepEqual(p.array,before)
+    }
+    shape(1)
+    assert.ok(!funnel.visible)
+    clear()
+  }
+})

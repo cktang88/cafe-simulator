@@ -17,7 +17,7 @@ const tasks:Record<string,Task>={
   muffin:{action:'Fill muffin cups',stroke:'across',instruction:'Leave room above the batter for the domes.'},
   cake:{action:'Pour cake batter',stroke:'across',instruction:'Divide the batter evenly between the moulds.'},
   brownie:{action:'Spread batter',stroke:'across',instruction:'Spread the chocolate batter into the corners.'},
-  tart:{action:'Fill tart shells',stroke:'across',instruction:'Ladle the custard just below each fluted rim.'},
+  tart:{action:'Fill tart shells',stroke:'across',instruction:'Fill with custard to just below each fluted rim.'},
 }
 
 export function benchTask(product:Pick<Product,'base'>){

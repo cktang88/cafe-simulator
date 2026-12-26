@@ -12,6 +12,7 @@ import { lamination } from './backLamination'
 import { portion, cutRound } from './backPortion'
 import { rawBagel, rawCookie, rawLoaf } from './backRaw'
 import { cutTime, shapingTool, wedge } from './backTools'
+import { dispenser, fillAmount } from './backDispenser'
 
 type Pose=(index:number,progress:number)=>T.Matrix4
 
@@ -40,13 +41,12 @@ export function workSheet(recipe:Product,brand:Brand){
   const k=new Dough(recipe,false,false,brand)
   const mould=new Dough(recipe,false,true)
   const extras=new Dough(recipe,false,true)
-  let bottom=0
+  const fill=filled?portion(mould,k):undefined
   const curl=rolled?lamination(k,spiral):undefined
   if(bread)rawLoaf(k)
   else if(bagel)rawBagel(k)
   else if(cookie)rawCookie(k)
   else if(scone)cutRound(k)
-  else if(filled)bottom=portion(mould,k)
   // Chips, nuts and fruit land on the finished roll before it is baked.
   // Cold garnishes still wait until the tray reaches the cooling rack.
   if(!rolled || recipe.flavor==='berry'||['chips','nuts','sesame'].includes(recipe.topping)){
@@ -78,7 +78,6 @@ export function workSheet(recipe:Product,brand:Brand){
   const matrix=new T.Matrix4()
   const pose=(i:number,progress:number,shell=false)=>{
     const row=Number(i>=3),col=i%3
-    const amount=smooth(progress-col*.28,0,.44)
     let x=(col-1)*183+4*Math.sin(i*2.3),z=(row-.5)*191+4*Math.sin(i)
     let y=1
     let theta=round?i*2.39996:(rolled?.049:.135)*Math.sin(5*i+2)
@@ -92,8 +91,9 @@ export function workSheet(recipe:Product,brand:Brand){
     }else if(cookie) {
       sx=sz=.683+.317*progress
       sy=1/(sx*sx)
-    }else if(filled&&!shell){
-      y+=bottom
+    }else if(fill&&!shell){
+      const amount=fillAmount(progress,col)
+      y+=fill.bottom
       sy=.012+amount*.988
       sz=sx=.032+.968*smooth(amount,0,.44)
     }
@@ -165,6 +165,7 @@ export function workSheet(recipe:Product,brand:Brand){
   }
   const tool=shapingTool(group,dough,k)
   if(tool)updates.push(tool)
+  if(fill&&cups)updates.push(dispenser(group,cups,k,fill))
   if(!cups)updates.push(()=>contact.shade(dough))
   function shape(fraction:number) {
     const progress=Math.max(0,Math.min(1,fraction))
