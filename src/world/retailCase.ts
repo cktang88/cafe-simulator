@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {batch,box,canvasTex,group,mat,random,shape} from './build'
+import {batch,box,canvasTex,group,lit,mat,random,shape} from './build'
+import {lampColor} from './finishes'
 import type {Palette} from './interior'
 import type {DisplayPlan} from './retailPlan'
 import type {Goods} from './retailGoods'
@@ -27,6 +28,13 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
   })
   const paper=new T.MeshStandardMaterial({map,roughness:.92,side:T.DoubleSide})
   const crust=mat(0xb16729,.8)
+  // Diffusers tucked under the two front brass rails of brassCase.
+  const strip=lit(lampColor(m.design.bulb),.0165*m.design.taskLight)
+  strip.name='Pastry shelf lights'
+  for(const tier of [1,2]){
+    const light=box(root,strip,1.755,barY+.129+.241*tier,-.3,1.029,.005,.011)
+    light.castShadow=false
+  }
   for(let i=0;i<6;i++){
     const {x,y,z}=tray(i)
     const sheet=new T.PlaneGeometry(.311,.41,14,18)

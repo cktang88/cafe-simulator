@@ -7,6 +7,7 @@ import {oak} from '../sim/design'
 import {dispose,mat} from './build'
 import type {Palette} from './interior'
 import {retail} from './retail'
+import {barY} from './shop'
 
 function materials(){
   return {
@@ -33,6 +34,16 @@ test('the case updates all pastry material layers together and only redraws when
   m.design.retail='none'
   const {root,sync}=await retail(m,g)
   t.after(()=>dispose(root))
+  const strips:T.Mesh[]=[]
+  root.traverse(o=>{
+    if(o instanceof T.Mesh&&o.material.name==='Pastry shelf lights')strips.push(o)
+  })
+  assert.equal(strips.length,1,'the two pastry lights must batch')
+  const light=strips[0],bounds=new T.Box3().setFromObject(light,true)
+  assert.equal(light.castShadow,false)
+  assert.ok(bounds.min.y>barY+.365&&bounds.max.y<barY+.616)
+  assert.ok(bounds.min.z>-.307&&bounds.max.z<-.29)
+  assert.ok(bounds.min.x>1.21&&bounds.max.x<2.3)
   assert.equal(instances(root,'cookie'),6)
   assert.equal(instances(root,'croissant'),6)
   assert.equal(sync(),false)
