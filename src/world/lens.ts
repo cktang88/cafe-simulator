@@ -130,7 +130,7 @@ export class Stage {
  readonly scene=new T.Scene()
  readonly staticRoot=new T.Group()
  readonly actors=new T.Group()
- readonly detail:((camera:T.PerspectiveCamera)=>void)[]=[]
+ readonly detail:((camera:T.PerspectiveCamera,travel?:boolean)=>void)[]=[]
  readonly config={night:{value:0},rain:{value:0},cloud:{value:0},exterior:{value:0},
    lampSettings:{value:new T.Vector4(0,1,0,1)},lampTint:{value:new T.Color()},taskLight:{value:0},
  }
@@ -223,7 +223,7 @@ export class Lens {
    this.renderer.setRenderTarget(to)
    this.renderer.render(this.full,this.ortho)
  }
- render(refresh=true,shadow=true){
+ render(refresh=true,shadow=true,travel=false){
    const r=this.renderer
    this.actors.visible=false
    this.staticRoot.visible=true
@@ -242,7 +242,7 @@ export class Lens {
         this.post.needsUpdate=true
       }
     }
-    for(const update of this.detail)update(this.camera)
+    for(const update of this.detail)update(this.camera,travel)
     r.shadowMap.needsUpdate=shadow
     r.setRenderTarget(this.raw)
     r.render(this.scene,this.camera)

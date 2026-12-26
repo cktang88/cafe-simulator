@@ -52,18 +52,21 @@ export function stationLevels(group:T.Group,bytes:ArrayBuffer){
     cursor+=size*2
   }
   if(cursor!==bytes.byteLength)return
-  let close=true
-  return (camera:T.PerspectiveCamera)=>{
+  let close=true,displayed=true
+  return (camera:T.PerspectiveCamera,travel=false)=>{
     // Stations are rigid, centered on their worktops. Zooming the studio
     // camera or stepping up to either end should bring back the trim.
     const pos=group.position,eye=camera.position
     const dx=Math.max(0,Math.abs(eye.x-pos.x)-.74)
     const dy=pos.y+.245-eye.y,dz=pos.z-eye.z
     const threshold=(close?1.92:1.69)*camera.zoom*Math.max(1,50/camera.fov)
-    const next=dx*dx+dy*dy+dz*dz<=threshold*threshold
-    if(next===close)return
-    close=next
-    for(const {mesh,near,far} of pairs)mesh.geometry=close?near:far
+    // Keep measuring the true focus distance while moving. Using the
+    // moving index must not reset the hysteresis at the station boundary.
+    close=dx*dx+dy*dy+dz*dz<=threshold*threshold
+    const next=close&&!travel
+    if(next===displayed)return
+    displayed=next
+    for(const {mesh,near,far} of pairs)mesh.geometry=next?near:far
   }
 }
 

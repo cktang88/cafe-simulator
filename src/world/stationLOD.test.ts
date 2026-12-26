@@ -39,5 +39,13 @@ for(const [id,make] of [['espresso',makeBar],['tea',makeTea]] as const){
     c.position.z=1.83
     swap(c)
     assert.equal(size(),n)
+    swap(c,true)
+    assert.equal(size(),far)
+    swap(c,false)
+    assert.equal(size(),n)
+    c.position.z=3
+    swap(c,true)
+    swap(c,false)
+    assert.equal(size(),far)
   })
 }

@@ -66,10 +66,10 @@ try{
    const plain=new T.MeshBasicMaterial({color:0x986a4a})
    const build=Math.round(performance.now()-start)
    const near=(a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.z-b.z||a.id-b.id
-   const draw=(refresh=true,shadow=false)=>{
+   const draw=(refresh=true,shadow=false,travel=false)=>{
      r.info.reset()
      const start=performance.now()
-     l.render(refresh,shadow)
+     l.render(refresh,shadow,travel)
      const submit=performance.now()
      gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pix)
      return [Math.round(submit-start),Math.round(performance.now()-start),r.info.render.calls,r.info.render.triangles]
@@ -84,7 +84,7 @@ try{
      l.scene.overrideMaterial=mode==='flat'?plain:null
      l.config.quality.value=mode==='full'?1:0
      r.setOpaqueSort(mode==='near'?near:null)
-     const frame=draw(mode!=='cached')
+     const frame=draw(mode!=='cached',false,mode==='travel')
      return {frame,image:number===0?r.domElement.toDataURL('image/jpeg',.96):null}
    }
    return {build,cold,total,structure,geometry:geometry.sort((a,b)=>b[0]-a[0]).slice(0,30)}

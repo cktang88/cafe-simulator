@@ -184,7 +184,7 @@ export function World(props:WorldProps){
       if(rain)l.config.weatherTime.value+=dt
       const drops=rain&&ms-rainDraw>(l.software?325:65)
       if(refresh||moving||drops){
-        if(refresh||moving)l.render(refresh,shadows)
+        if(refresh||moving)l.render(refresh,shadows,quick&&l.software)
         else l.present()
         rainDraw=ms
         fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
