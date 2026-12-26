@@ -4,7 +4,8 @@ import type {Palette} from './interior'
 
 // A roundover at the lip is independent from the radius on plan. The top
 // always lands at the same service height even on the thickest slab.
-export function tabletop(g:T.Group,m:Palette,topY:number,w:number,depth:number,communal=false){
+export function tabletop(g:T.Group,m:Palette,topY:number,w:number,depth:number,communal=false,
+                         finish:T.Material=m.wood,slot=0){
   const design=m.design
   const thickness=design.thickness/1000
   const bevel=Math.min(thickness*.28,.003+.009*design.corner/100)
@@ -36,13 +37,16 @@ export function tabletop(g:T.Group,m:Palette,topY:number,w:number,depth:number,c
     const p=geo.attributes.position,uv=geo.attributes.uv,n=geo.attributes.normal
     for(let i=0;i<p.count;i++){
       const wall=Math.abs(n.getZ(i))<.55
-      uv.setXY(i,.5+p.getX(i)/w+(wall?p.getY(i)*.6:0),.5+(wall?p.getZ(i):p.getY(i))/w)
+      // Lay each top on a different part of the board. Preserve the
+      // grain scale across a two-top, long communal table and solo desk.
+      const u=(slot*.391)%1,v=(slot*.217)%1
+      uv.setXY(i,.5+u+p.getX(i)+(wall?p.getY(i)*.6:0),.5+v+(wall?p.getZ(i):p.getY(i)))
     }
     const slab=shape(g,geo,material,0,height-t+b,0)
     slab.rotation.x=-Math.PI/2
     return slab
   }
-  slab(thickness,bevel,topY,m.wood)
+  slab(thickness,bevel,topY,finish)
   if(design.base==='pedestal')slab(.005,.0018,topY-thickness+.002,m.brass)
   return topY-thickness
 }

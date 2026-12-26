@@ -6,7 +6,7 @@ import {createServer} from 'vite'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 
-const {SCHEME='oak',OUT='frames/daylight',SHOTS,FAST,W,H}=process.env
+const {SCHEME='oak',OUT='frames/daylight',SHOTS,FAST,W,H,DESIGN}=process.env
 const shots=SHOTS?JSON.parse(SHOTS):process.argv.slice(2).map(s=>{
   const [hour,weather,angle]=s.split(':')
   return {name:s.replaceAll(':','-'),hour:+hour,weather,angle}
@@ -29,7 +29,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error'||/INVALID_OPERATION/.test(m.text()))errors.push(m.text().slice(0,250))})
  await page.goto(app.resolvedUrls.local[0]+'study')
- await page.evaluate(async({theme,fast})=>{
+ await page.evaluate(async({theme,fast,design})=>{
    const {Lens}=await import('/src/world/lens.ts')
    const {room,aim}=await import('/src/world/room.ts')
    const {ready}=await import('/src/world/readiness.ts')
@@ -39,7 +39,7 @@ try{
    const {designView}=await import('/src/world/designViews.ts')
    const g=fresh(2026).game
    const l=new Lens(document.querySelector('canvas'))
-   g.decor.design=collections[theme].design
+   g.decor.design={...collections[theme].design,...design}
    const r=await room(l,g,'floor',fast)
    await ready()
    const quick=fast?(await import('/src/world/fast.ts')).fast(l.scene):null
@@ -54,7 +54,8 @@ try{
      const {furnish}=await import('/src/world/furnish.ts')
      const {startingPiece}=await import('/src/sim/design.ts')
      g.decor.layout=layout
-     g.decor.pieces=layout.map((id,i)=>Object.hasOwn(pieces,i)?pieces[i]:legacy?null:startingPiece(id,i))
+     g.decor.pieces=layout.map((id,i)=>Object.hasOwn(pieces,i)?pieces[i]:legacy?null:
+       layout===opening.layout?opening.pieces[i]:startingPiece(id,i))
      const m=surfaces(g.decor.theme,g.decor.design)
      const next=await furnish(layout,m,g.decor.pieces,false,g.brand)
      const old=l.staticRoot.getObjectByName('furnishings')
@@ -113,7 +114,7 @@ try{
      prev=key
      return {jpg:l.renderer.domElement.toDataURL('image/jpeg',.95),pos:light.position.toArray().map(v=>v.toFixed(2)),intensity:light.intensity}
    }
- },{theme:SCHEME,fast:!!FAST})
+ },{theme:SCHEME,fast:!!FAST,design:DESIGN?JSON.parse(DESIGN):{}})
  for(const shot of shots){
    const start=Date.now()
    const {jpg,pos,intensity}=await page.evaluate(shot=>window.run(shot),shot)

@@ -1,3 +1,4 @@
+import {floorGlaze} from './floorGlaze'
 import {dressTable,tableCards} from './tableSetting'
 import {banquette,sofa} from './banquette'
 import {palm} from './palm'
@@ -28,9 +29,9 @@ export function chairs(g:T.Group,m:Palette,x:number,z:number,yaw:number,stool=fa
  if(!stool)chairBack(f,m)
  shade(f,0,.0002,0,1.06,.93,.32)
 }
-function table(g:T.Group,m:Palette,size:number,shared:boolean,i:number,print?:ReturnType<typeof tableCards>){
+function table(g:T.Group,m:Palette,finish:T.Material,size:number,shared:boolean,i:number,print?:ReturnType<typeof tableCards>){
  const w=shared?1.42:size*2,depth=shared?.72:size*2
- const h=tabletop(g,m,.753,w,depth,shared)
+ const h=tabletop(g,m,.753,w,depth,shared,finish,i)
  frame(g,m,w,depth,h,shared)
  shade(g,0,0,0,w*2.1,depth*2.3,.26)
  dressTable(g,m,.018,.7531,.03,i,print)
@@ -62,6 +63,16 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
  // Finishes that repeat through a room should batch like the house finish.
  // Scope this to one room so the renderer can release everything on exit.
  const palettes=new Map<string,Palette>()
+ // The ceiling lights belong to the whole room. An individual table's
+ // lamp temperature and diameter apply only to its own reading light.
+ const tops=new Map<Palette,T.Material>()
+ function wax(m:Palette){
+   const top=tops.get(m)
+   if(top)return top
+   const finish=floorGlaze(m.wood.clone(),house.design,m.design)
+   tops.set(m,finish)
+   return finish
+ }
  function palette(i:number){
    const custom=pieces?.[i]
    if(!hasFinish(custom))return house
@@ -83,7 +94,7 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
    seats.push(...spots)
    if(item==='bistro'||item==='communal'){
      const big=item==='communal'
-     table(f,m,.369,big,i,print)
+     table(f,m,wax(m),.369,big,i,print)
      for(const side of [-1,1])for(const k of big?[-.355,.355]:[0]){
        const d=side*.603,yaw=side===1?Math.PI:0
        chairs(f,m,k,d,yaw)
@@ -101,7 +112,7 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
      bookshelf(f,m)
    }else if(item==='stool'){
      chairs(f,m,0,-.335,0,true)
-     const underside=tabletop(group(f,0,0,.062),m,1,1.2,.44,true)
+     const underside=tabletop(group(f,0,0,.062),m,1,1.2,.44,true,wax(m),i)
      for(const sign of [-1,1]){
        box(f,m.iron,sign*.5,underside*.5,.064,.076,underside,.22)
        shade(f,sign*.5,0,.064,.174,.327,.51)
@@ -121,7 +132,7 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
        }
      }
      const pos=group(f,0,0,.328)
-     table(pos,m,.322,false,i,print)
+     table(pos,m,wax(m),.322,false,i,print)
    }
    if(separate)batch(f)
    const half=item==='lamp'||item==='plant'?.319:.823

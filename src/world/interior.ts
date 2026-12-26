@@ -1,3 +1,4 @@
+import {floorGlaze} from './floorGlaze'
 import {aisle} from './aisle'
 import {windowDressing} from './windowDressing'
 import {serviceDoor} from './serviceDoor'
@@ -19,7 +20,7 @@ export const ceiling=3.92
 export function surfaces(theme:string, custom?:InteriorDesign){
  const d=resolveDesign(theme,custom)
  return {...furnitureMaterials(d),
-   plaster:plaster(d),floor:flooring(d),silver:mat(0xbab3a6,.2,.89),
+   plaster:plaster(d),floor:floorGlaze(flooring(d),d),silver:mat(0xbab3a6,.2,.89),
    stone:pbr('marble',d.ceramic,2,1,.13,.5),black:mat(0x170f0b),white:mat(d.paper,.46),leaf:mat(0x48602a,.56),glass:glass(.065),cord:mat(0x1b1915),
  }
 }
