@@ -11,7 +11,7 @@ import {seating} from '../src/world/seating.ts'
 import {lane} from '../src/world/castPath.ts'
 
 const live=!!process.env.WEBGL
-const frames='frames/'+(live?'walk-live':'walk')
+const frames=process.env.FRAMES||'frames/'+(live?'walk-live':'walk')
 mkdirSync(frames,{recursive:true})
 const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null,hmr:false},cacheDir:'node_modules/.vite-tour',
 plugins:[{name:'floor-study',enforce:'pre',
@@ -111,7 +111,14 @@ try{
  const start=await pose()
  await page.keyboard.press('e')
  await button('Small talk').waitFor()
+ if(live)await page.waitForFunction(()=>window.__lens.camera.view?.enabled)
  await shot('small-talk')
+ if(live && process.env.PORTRAIT){
+   await page.setViewportSize({width:393,height:852})
+   await page.waitForFunction(()=>window.__lens.camera.view?.fullWidth===393)
+   await shot('phone-talk')
+   await page.setViewportSize(wide)
+ }
  await page.keyboard.press('Escape')
  assert.equal(await page.locator('.walk-controls').count(),1)
  await page.keyboard.press('Enter')
@@ -136,6 +143,7 @@ try{
  await shot('reader')
  await page.keyboard.press('e')
  await button('Bring water').waitFor()
+ if(live)await page.waitForFunction(()=>window.__lens.camera.view?.enabled)
  await shot('check-in')
  if(!live){
    for(const [width,height] of [[320,568],[390,844],[667,375],[1280,800]]){
@@ -147,7 +155,12 @@ try{
  }
  await click('Bring water')
  assert.equal((await read()).guests[0].attention.kind,'water')
+ if(live){
+   await page.waitForFunction(()=>window.__lens.actors.getObjectByName('water-and-napkin'))
+   await shot('water')
+ }
  await click('Back to the floor')
+ if(live)await page.waitForFunction(()=>!window.__lens.camera.view?.enabled)
  await aim([-2.53,1.616,2.22],[-4.79,1.39,2.61])
  await button('Stockroom').waitFor()
  await shot('passage')
