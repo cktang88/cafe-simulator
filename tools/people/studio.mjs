@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { makePerson } from '../../src/world/people.ts'
-import { lashMotion } from '../../src/world/expression.ts'
+import { lashMotion, relaxedLids } from '../../src/world/expression.ts'
 import { light } from '../../src/world/light.ts'
 
 export async function studio() {
@@ -20,8 +20,11 @@ export async function studio() {
   sun.shadow.mapSize.set(1024, 1024)
   Object.assign(sun.shadow.camera, {left: -1.7, bottom: -1.7, right: 1.7, top: 1.7})
   sun.shadow.camera.updateProjectionMatrix()
-  scene.environmentIntensity = .8
-  bounce.intensity = 1.1
+  scene.environmentIntensity = .55
+  sun.intensity = 5.7
+  sun.color.set(0xffd69b)
+  bounce.color.set(0xffd8b1)
+  bounce.intensity = 1.47
   const backdrop = new T.Mesh(new T.PlaneGeometry(9, 9), new T.MeshBasicMaterial({color: 0xe9d6b0}))
   backdrop.position.set(0, 1.46, -1.5)
   scene.add(backdrop)
@@ -55,24 +58,31 @@ export async function studio() {
       const face = root.getObjectByName('actor_head')
       const shape = face.morphTargetInfluences
       const m = face.morphTargetDictionary
-      shape[m.blink] = modelRig === 'f' ? .078 : .045
+      shape[m.blink] = relaxedLids(modelRig, role + id)
       shape[m.smile] = .52
-      shape[m.bigSmile] = .638 + .14 * Math.cos(.7 * id)
-      shape[m.ee] = .18
+      shape[m.bigSmile] = .54 + .22 * Math.cos(1.17 * id)
+      shape[m.ee] = .125
       shape[m.cheek] = .14
       shape[m.cheeks] = .36
       shape[m.squint] = .19
       shape[m.brow] = .07
       lashMotion(root,face)?.()
-      for (const bone of [eye, rightEye]) bone.rotateY(root.rotation.y * .65)
       root.getObjectByName('Head').rotateY(.038 * Math.sin(1.2 * id + .3))
       root.updateMatrixWorld(true)
       const center = eye.getWorldPosition(new T.Vector3())
         .add(rightEye.getWorldPosition(new T.Vector3())).multiplyScalar(.5)
       const hat = role === 'guest' && (id === 10 || id === 13)
-      const distance = hat ? .90 : id === 2 || id === 7 ? .86 : .755
+      const distance = hat ? .797 : role === 'guest' && (id === 2 || id === 7) ? .771 : .649
       camera.position.set(center.x, center.y + .005, center.z + distance)
-      camera.lookAt(center.x, center.y - (hat ? .034 : .064), center.z)
+      camera.lookAt(center.x, center.y - (hat ? .024 : .043), center.z)
+      // The Rocketbox eye axes are local +X. Use the final camera, after
+      // the capture, head turn and crop, as each iris's fixation point.
+      for (const bone of [eye, rightEye]) {
+        const gaze = camera.position.clone()
+        bone.parent.worldToLocal(gaze).sub(bone.position).normalize()
+        const axis = new T.Vector3(1, 0, 0).applyQuaternion(bone.quaternion)
+        bone.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(axis, gaze))
+      }
       renderer.render(scene, camera)
       ctx.drawImage(renderer.domElement, 0, 0, 144, 144)
       mixer.stopAllAction()

@@ -27,6 +27,10 @@ const lidTrim:Record<string,number>={
   guest12:.026,guest14:.034,guest15:.028,staff1:.028,staff2:.051,staff4:.029,
 }
 
+export function relaxedLids(rig:string,key:string,seed=.5){
+  return (rig === 'f' ? .087 : .042) + .034 * seed + (lidTrim[key]??0)
+}
+
 // Each motion capture drives a shared body rig. The face can keep listening,
 // blink and change focus independently of the capture's broad head turns.
 export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:string) {
@@ -46,7 +50,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   const joint=new T.Quaternion(),correction=new T.Quaternion()
   let station=0,task=0,partner=0
   const lidInterval = 3.15 + 1.66 * seed
-  const restingLids = (rig === 'f' ? .087 : .042) + .034 * seed + (lidTrim[key]??0)
+  const restingLids = relaxedLids(rig,key,seed)
   // A register guest's eyes are ~1.7 m from the barista. The two eyes
   // converge separately by about one degree at that distance.
   const pitch = rig === 'm' ? .078 : .047
