@@ -4,7 +4,7 @@ import type {Palette} from './interior'
 
 // Front of the raised-panel door shared by the two rooms off the service
 // passage. Keep the kickplate above the tile and the closer clear of shelves.
-export const serviceDoorPosition=[-4.814,1.35,2.661] as const
+import {serviceDoorPosition} from './places'
 
 export function serviceDoor(parent:T.Group,m:Palette){
  const [x,,z]=serviceDoorPosition

@@ -1,0 +1,60 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame,openDay} from '../sim'
+import {resolveDesign} from '../sim/design'
+import {makePicker,serviceDoorPosition} from './places'
+
+const vector=([x,y,z]:readonly number[])=>({x,y,z})
+const ray=(from:readonly number[],to:readonly number[])=>{
+ const delta=to.map((v,i)=>v-from[i]),len=Math.hypot(...delta)
+ return [vector(from),vector(delta.map(d=>d/len))] as const
+}
+
+test('the near product wins when stations overlap and the far wall cannot be used across the room',()=>{
+ const g=createGame()
+ const pick=makePicker('floor',g)
+ const behind=[-.1,1.624,1.38]
+ assert.equal(pick(...ray(behind,[.2,1.26,0])),'register')
+ assert.equal(pick(...ray(behind,[1.755,1.26,0])),'bakery')
+ assert.equal(pick(...ray(behind,[-1.56,1.26,0])),'espresso')
+ assert.equal(pick(...ray(behind,[.18,1.25,3.85])),'tea')
+ assert.equal(pick(...ray(behind,[.18,2.2,4.21])),'menu')
+ assert.equal(pick(...ray(behind,serviceDoorPosition)),null)
+ assert.equal(pick(...ray([-2.4,1.62,2],serviceDoorPosition)),'passage')
+ assert.equal(pick(...ray([0,1.62,-5.6],[0,1.62,-8])),'hours')
+ const merch=ray([-2.74,1.62,-3.1],[-4.74,1.55,-3.2])
+ assert.equal(pick(...merch),'merch')
+ g.decor.design={...resolveDesign('oak'),retail:'none'}
+ assert.equal(makePicker('floor',g)(...merch),null)
+})
+
+test('a guest in line and a seated guest have different interactions; no stale ticket on departure',()=>{
+ const g=createGame()
+ openDay(g)
+ const o=g.orders[0]
+ const pick=makePicker('floor',g)
+ const first={visible:true,position:vector([0,0,-.98]),userData:{customer:o.customer,activity:'waiting'}}
+ const look=ray([-.1,1.624,1.38],[0,1.62,-.98])
+ assert.equal(pick(...look,[first]),'ticket:'+o.id)
+ first.visible=false
+ assert(!pick(...look,[first])?.startsWith('ticket:'))
+ first.visible=true
+ g.orders=[]
+ assert(!pick(...look,[first])?.startsWith('ticket:'))
+ first.userData.activity='seated'
+ g.guests=[{customer:o.customer,portrait:o.portrait,party:1,until:g.time+20}]
+ assert.equal(pick(...ray([1.2,1.6,-1.5],[0,1.21,-.98]),[first]),'guest:'+o.customer)
+})
+
+test('a walk can reach every shelving bay, the cooling rack and the fire door',()=>{
+ const g=createGame(),from=[0,1.62,.24]
+ for(const [room,tests] of Object.entries({
+   stock:{baking:[-1.84,.863,.226],roastery:[-1.89,1.77,-1.314],supplies:[-1.822,1.379,.043],
+    dairy:[2.03,1.88,-.15],produce:[2.03,1.18,-.15],desk:[.244,1.11,-2.021]},
+   kitchen:{oven:[2.03,1.231,-.083],rack:[-1.8,1.323,-1.11],bakery:[.17,1.165,-2.192]},
+ })){
+   const pick=makePicker(room as 'kitchen'|'stock',g)
+   assert.equal(pick(...ray(from,[0,1.601,2.41])),'floor')
+   for(const [key,target] of Object.entries(tests))assert.equal(pick(...ray(from,target)),key)
+ }
+})
