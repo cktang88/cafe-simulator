@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {environment} from './build'
-export async function light(scene:T.Scene,back=false){
+import {ibl} from './probe'
+export async function light(scene:T.Scene,back=false,software=false){
  scene.background=new T.Color(0xffe8b7).multiplyScalar(3.3)
- scene.environment=await environment()
+ scene.environment=await ibl(software)
  scene.environmentIntensity=back?.48:.54
  scene.environmentRotation.y=.61
  scene.fog=new T.FogExp2(0xffdfb5,.026)

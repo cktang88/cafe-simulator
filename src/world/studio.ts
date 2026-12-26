@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Brand,ProductDesign} from '../sim'
-import {dispose,environment,group,shade,vec} from './build'
+import {dispose,group,shade,vec} from './build'
+import {ibl} from './probe'
 import {goods,productModel} from './products'
 
 // One camera for the offline contact sheet and in-game product turntable.
@@ -23,7 +24,7 @@ export function studio(canvas:HTMLCanvasElement,resolution=360) {
  const strip=new T.DirectionalLight(0xe7f5ff,1.51)
  strip.position.set(-.55,.4,-.43)
  scene.add(sun,sun.target,strip,new T.HemisphereLight(0xfffbf6,0xe4a568,.67))
- const env=environment().then(map=>{
+ const env=ibl().then(map=>{
    scene.environment=map;scene.environmentRotation.y=1.2
    scene.environmentIntensity=.75
  })

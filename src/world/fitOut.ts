@@ -34,7 +34,7 @@ function update(root:T.Group,child:T.Group){
 }
 export function fitOut(lens:Lens,g:Game){
   const root=lens.staticRoot
-  const lighting=light(lens.scene)
+  const lighting=light(lens.scene,false,lens.software)
   const sun=lighting.then(l=>{
     l.sun.position.set(5,1.79,-2.24).multiplyScalar(3.8)
     return l

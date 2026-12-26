@@ -52,7 +52,7 @@ export function World(props:WorldProps){
     const [{Lens},{room,aim},{walk},{ready},{fast}]=await Promise.all([import('./world/lens'),import('./world/room'),import('./world/walk'),import('./world/readiness'),import('./world/fast')])
     if(dead)return
     const l=lens=new Lens(el,quality)
-    const r=await room(l,g,current.current.view)
+    const r=await room(l,g,current.current.view,l.software)
     await ready()
     if(dead){r.dispose();void import('./world/build').then(({dispose})=>dispose(l.scene));return}
     const simpler=l.software?fast(l.scene):null

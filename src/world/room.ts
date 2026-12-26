@@ -42,9 +42,9 @@ export function aim(l:Lens,mode:View,guest=false){
  }
  c.updateProjectionMatrix()
 }
-export async function room(l:Lens,g:Game,mode:View){
+export async function room(l:Lens,g:Game,mode:View,softwareShaders=false){
  const root=l.staticRoot,back=backroom(mode)
- const lighting=await light(l.scene,back)
+ const lighting=await light(l.scene,back,softwareShaders)
  let syncDisplays:()=>boolean=()=>false
  let seats:Seat[]=[],colliders:T.Box3[]=[]
  if(back){

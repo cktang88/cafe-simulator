@@ -3,7 +3,7 @@ import {travelCup,grain} from './brand'
 import {group,pbr,place,mat,lit,cyl,lathe,random,ball,batch,box,model,shade,shape,rod,plane,dispose} from './build'
 import {saucer} from './shop'
 import {makeBar} from './bar'
-import {environment} from './build'
+import {ibl} from './probe'
 import type {Lens} from './lens'
 import type {Brand} from '../sim'
 
@@ -83,7 +83,7 @@ export async function intro(lens:Lens,b:Brand,backdrop=false){
  const plate=mat(0xbba27f,.36)
  saucer(g,plate,.151,.001,-.033,1.235)
  shade(g,.14,.001,-.033,.287,.262,.76,.53)
- const [env,bread]=await Promise.all([environment(),model('croissant')])
+ const [env,bread]=await Promise.all([ibl(),model('croissant')])
  if(!lens.staticRoot.parent)return relabel
  place(g,bread,.158,.023,-.029,.382).scale.setScalar(.976)
  shade(g,.139,.014,-.027,.172,.091,.64)

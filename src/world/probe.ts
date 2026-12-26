@@ -1,4 +1,12 @@
 import * as T from 'three'
+import {environment} from './build'
+
+// The lightweight shader samples latitude/longitude; bare-three reads the
+// same radiance image directly. Stock WebGL can skip its first-frame bake.
+export function ibl(software=false):Promise<T.Texture>{
+  if(software || typeof window==='undefined' || !import.meta.env?.BASE_URL) return environment()
+  return environmentLight().catch(()=>environment())
+}
 
 // The offline baker runs Three's GGX convolution exactly once. Store every
 // level with a shared RGB exponent, including the 8x8 diffuse irradiance mip.
