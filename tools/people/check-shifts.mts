@@ -93,6 +93,9 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
  }
  console.log(JSON.stringify(totals))
  assert.ok(!totals.wrongChair&&!totals.wrongPortrait&&!totals.absent)
+ // Owner seeds 7 and 10 cover the window bench and a close pair of
+ // departing companions. A blocked entrance used to collect 82 people.
+ assert.ok(totals.peak<32,'doorway backed up')
  assert.ok(totals.sales&&totals.atCounter/totals.sales>.86,'counter traffic')
  assert.ok(totals.covers&&totals.sat/totals.covers>(process.env.SOFTWARE?.64:.84),'seated visitors')
 }

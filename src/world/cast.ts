@@ -82,6 +82,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     } else if(goal.kind==='leave' && a.x<.09 && a.z> -1.25) {
       const yieldToLine={x:.38,z:-1.08}
       a.route=[yieldToLine,...floor.route(yieldToLine,at)]
+    } else if(goal.seat && a.z< -7.05 && a.x<.13 && at.x>0){
+      // A companion joining a table by the front window must clear the
+      // sill before turning across the stream of departing guests.
+      const throughDoor={x:-.31,z:-6.69}
+      a.route=[throughDoor,...floor.route(throughDoor,at)]
     } else {
       a.route=floor.route(a,at)
     }
@@ -345,6 +350,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     // threshold abreast, then file through without each blocking the center.
     if(a.stage==='moving' && a.goal.kind==='leave'&&a.z< -6.87&&a.x>.131&&a.x<.69){
       reached(a)
+      return
+    }
+    if(a.stage==='outside' && a.z< -9.81 && a.route.length>1){
+      // Once on the pavement, continue down the street. Backtracking to
+      // a corner missed by a sidestep can strand the next guest in the door.
+      a.route.splice(0,a.route.length-1)
       return
     }
     if((a.stage==='entering' || a.stage==='outside') && a.route.length>1 && d<.24) {
