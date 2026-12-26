@@ -1,5 +1,5 @@
 import { ArrowLeft, Check, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Logo, ProductArt } from '../Art'
 import {
   addProduct, available, bake, bases, BATCH_SIZE, designProduct, editProduct, flavors,
@@ -285,6 +285,18 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   const generated = defaultName(game, recipe)
   const item = designProduct({...recipe, name: name ?? generated})
   item.price = price ?? item.suggested
+  const snapshot = JSON.stringify([item.name, item.price, special, item.base, item.temp, item.color,
+    item.flavor, item.topping, item.milk, item.decaf])
+  const initial = useRef(snapshot)
+  const dirty = snapshot !== initial.current
+  const discard = useRef<HTMLDialogElement>(null)
+  const destination = useRef('')
+  useLayoutEffect(() => { props.onDirty?.(dirty) }, [props.onDirty, dirty])
+  const leave = (next: string) => {
+    if (!dirty) return screen(next)
+    destination.current = next
+    discard.current?.showModal()
+  }
   const merchandising = item.category === 'merch'
   const baking = item.category === 'bakery'
   const base = bases.find(b => b.id === item.base)!
@@ -318,10 +330,24 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   const section = tab === 'menu' ? 'menu' : tab === 'bakery' ? 'bakery' : 'merch'
   return <div className="mg-stack">
     <div className="mg-between">
-      <button type="button" className="mg-link" onClick={() => screen('')}><ArrowLeft size={16}/> Back to {section}</button>
+      <button type="button" className="mg-link" onClick={() => leave('')}><ArrowLeft size={16}/> Back to {section}</button>
       {editing && <button type="button" className="mg-button" disabled={game.products.length >= MAX_PRODUCTS}
-        onClick={() => screen('copy/' + existing.id)}><Copy size={15}/> Create variation</button>}
+        onClick={() => leave('copy/' + existing.id)}><Copy size={15}/> Create variation</button>}
     </div>
+    <dialog className="mg-draft" ref={discard} aria-labelledby="draft-title" aria-describedby="draft-warning"
+      onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
+      <div className="mg-stack">
+        <h2 id="draft-title">Leave this recipe?</h2>
+        <p id="draft-warning">Changes to this draft will be lost.</p>
+        <div className="mg-between">
+          <button type="button" className="mg-button" onClick={() => discard.current?.close()}>Keep editing</button>
+          <button type="button" className="mg-danger" onClick={() => {
+            discard.current?.close()
+            screen(destination.current)
+          }}>Discard</button>
+        </div>
+      </div>
+    </dialog>
     <div className="mg-split mg-design">
       <div className="mg-stack mg-card">
         <h3>{editing ? 'Edit' : 'New'} {productTitle}</h3>

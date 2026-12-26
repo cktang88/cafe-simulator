@@ -24,6 +24,7 @@ function Panel(props: PanelProps) {
       scroll.current = createdId ? 0 : body.current?.scrollTop ?? 0
     }
     onEditing?.(!!next)
+    props.onDirty?.(false)
     setView(next)
   }
 

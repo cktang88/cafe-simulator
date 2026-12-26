@@ -62,6 +62,11 @@
 .mg .mg-production > :last-child { margin-top: auto; }
 .mg .mg-production .mg-callout { padding-block: 6px; }
 .mg .mg-design { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 24px; }
+.mg .mg-draft {
+  width: min(360px, 90vw); padding: 24px; font: inherit; color: var(--mg-ink);
+  background: var(--mg-paper); border: 1px solid var(--mg-line); box-shadow: 0 18px 70px #23140062;
+}
+.mg .mg-draft::backdrop { background: #1e130e99; }
 .mg .mg-swatches :is(button,input) { width: 33px; height: 33px; border: 1px solid #3e271929; border-radius: 50%; }
 .mg .mg-swatches button[aria-pressed=true] { outline: 2px solid var(--mg-green); outline-offset: 2px; }
 .mg .mg-swatches input[type=color] { border-radius: 7px; cursor: pointer; }
