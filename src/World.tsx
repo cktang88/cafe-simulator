@@ -81,6 +81,7 @@ export function World(props:WorldProps){
         lit=bucket;refresh=shadows=true
       }
       if(controls.step(dt))refresh=true
+      if(r.syncDisplays())refresh=shadows=true
       r.sync(o)
       const moving=r.animate(dt,!paused)
       if(refresh||moving||frames===1){

@@ -1,3 +1,5 @@
+import {retail} from './retail'
+import {lampColor} from './finishes'
 import * as T from 'three'
 import {light} from './light'
 import {architecture,surfaces,street} from './interior'
@@ -41,22 +43,27 @@ export function aim(l:Lens,mode:View,guest=false){
 export async function room(l:Lens,g:Game,mode:View){
  const root=l.staticRoot,back=backroom(mode)
  const lighting=await light(l.scene,back)
+ let syncDisplays:()=>boolean=()=>false
  let seats:Seat[]=[],colliders:T.Box3[]=[]
  if(back){
    const {makeStock,makeKitchen}=await import('./back')
    const r=mode==='kitchen'?makeKitchen(g):makeStock(g)
    colliders=r.userData.colliders
+   syncDisplays=r.userData.syncBack??syncDisplays
    root.add(r)
  }else{
    const m=surfaces(g.decor.theme,g.decor.design)
+   lighting.bounce.color.copy(lampColor(m.design.bulb))
+   lighting.bounce.intensity=.0069*m.design.brightness
    const building=group(root)
    building.add(architecture(m,l.actors),fixtures(m,g))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
    root.add(street())
    place(root,makeBar(),barX,barY,0)
    place(root,makeTea(),teaX,teaY,teaZ,Math.PI)
-   const [decor,small]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces),props(m),baking])
-   root.add(decor.root,small)
+   const [decor,small,display]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces),props(m),retail(m,g),baking])
+   root.add(decor.root,small,display.root)
+   syncDisplays=display.sync
    seats=decor.seats
    colliders=[...decor.boxes,
      new T.Box3(vec(-5,0,-.53),vec(2.46,1.47,.54)),
@@ -65,7 +72,7 @@ export async function room(l:Lens,g:Game,mode:View){
  }
  if(!back){
    // Light reflected from the pastry case onto visitors at the register.
-   const fill=new T.PointLight(0xfff2e8,1.13,3,1.65)
+   const fill=new T.PointLight(0xfff2e8,.86,3,1.65)
    fill.position.set(.68,1.87,.257)
    l.scene.add(fill)
  }
@@ -88,5 +95,5 @@ export async function room(l:Lens,g:Game,mode:View){
    l.scene.fog=new T.FogExp2(late>.5?0x2d3647:g.weather==='Rain'?0xb3c1cb:0xffdfb5,g.weather==='Rain'?.056:.024)
  }
  setSun()
- return {...cast,colliders,setSun}
+ return {...cast,colliders,setSun,syncDisplays}
 }
