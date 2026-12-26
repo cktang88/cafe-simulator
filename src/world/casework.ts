@@ -51,7 +51,9 @@ function runner(g:T.Group,m:Palette,state:Game){
   if(d.rug==='none')return
   const rug=weave(d,state.brand)
   const mat=new T.MeshStandardMaterial({map:rug,normalMap:texture('linen-n',2.4,1.24),roughness:.97})
-  plane(g,mat,0,.003,-7.23,2.43,1.374,-Math.PI/2,0).rotation.z=Math.PI
+  // Align the short sides with the 1.83 m entry. This leaves both A2
+  // and A3's window-facing counter legs on the same solid surface.
+  plane(g,mat,0,.003,-7.292,1.802,1.152,-Math.PI/2,0).rotation.z=Math.PI
 }
 
 export function casework(m:Palette,state:Game){

@@ -3,7 +3,7 @@ import type {InteriorDesign} from '../sim/design'
 import {batch,box,canvasTex,mat,plane,random,texture} from './build'
 
 // The centre of the clear queue path runs from the inside edge of the
-// doormat toward the till. Keep the 1.37 m mat and both end landings clear.
+// doormat toward the till. Keep the 1.15 m mat and both end landings clear.
 const length=4.864,center=-3.845
 const field=.0014
 
