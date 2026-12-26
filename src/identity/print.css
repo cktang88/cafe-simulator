@@ -186,3 +186,33 @@
   .pen-tools p{margin:0;font-size:12px}
   .pen-tools button{min-height:39px}
 }
+
+/* On a short sheet, place the approval and back actions side-by-side.
+   Keep approval last in the tab order after the artwork controls. */
+@media(max-width:760px) and (max-height:834px),(min-width:761px) and (max-height:680px){
+  .world .identity .brand-form.print-form{
+    display:grid;grid-template-columns:1fr auto;align-items:center;padding-bottom:8px
+  }
+  .identity .print-form>*{grid-column:1/-1}
+  .identity .print-form .back{grid-column:1;justify-self:start}
+  .identity .print-form h1,.identity .print-form>.formlabel{display:none}
+  .world .identity .print-form>.engraved{
+    grid-area:1/2;align-self:center;width:auto;min-height:44px;margin:0;
+    padding:8px 18px;gap:9px;font-size:14px
+  }
+  .identity .print-form .proofs{margin-top:12px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .world .identity .brand-form.print-form{padding-block:48px 4px;--pad:clamp(104px,calc(100dvh - 217px),151px)}
+  .identity .print-form .proofs{margin-top:6px}
+  .print-modes{margin-bottom:4px}
+  .proof-paper svg{width:min(64%,44px)}
+  .pen:not(:modal) .pen-tools p{position:absolute;clip-path:inset(50%);width:1px;height:1px}
+}
+@media(max-height:344px) and (orientation:landscape){
+  .world>.wordmark{top:11px}
+  .world .identity .brand-form:not(.print-form){padding-top:44px}
+  .identity .brand-form:not(.print-form) h1{font-size:22px;margin-bottom:4px}
+  .identity .brand-form .namefield{height:36px}
+  .identity .brand-form .swatches{margin-top:-4px}
+}

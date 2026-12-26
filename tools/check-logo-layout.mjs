@@ -1,0 +1,78 @@
+// Exercise the editor with the still cup. No room or 3D renderer required.
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+import {mkdir} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+const sizes=[
+  [568,320],[740,360],[812,375],[1120,521],[800,600],[1024,600],
+  [320,568],[375,667],[390,844],[393,788],[420,741],[430,932],[1440,900],
+]
+const server=await createServer({
+  cacheDir:'node_modules/.vite-logo',logLevel:'error',
+  server:{host:'127.0.0.1',port:0,watch:null,hmr:false},
+})
+await server.listen()
+const browser=await chromium.launch({
+  executablePath:process.env.CHROME||'/usr/bin/chromium',
+  args:['--no-sandbox','--disable-dev-shm-usage','--disable-webgl'],
+})
+const path=process.env.FRAMES||'frames/logo-layout'
+try{
+  await mkdir(path,{recursive:true})
+  const page=await browser.newPage({hasTouch:true,reducedMotion:'reduce'})
+  page.setDefaultTimeout(8000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.goto(server.resolvedUrls.local[0])
+  await page.waitForSelector('.identity')
+  await page.evaluate(()=>document.fonts.ready)
+  const button=name=>page.getByRole('button',{name,exact:true})
+  const click=name=>button(name).click()
+  const shop=page.locator('#shop')
+  async function shot(name){
+    await page.screenshot({path:path+'/'+name+'.jpg',quality:90})
+  }
+  async function inspect(mode){
+    for(const [width,height] of sizes) {
+      await page.setViewportSize({width,height})
+      const bad=await page.locator('.identity').evaluate(el=>{
+        const problems=[]
+        if(el.scrollWidth>innerWidth+1||el.scrollTop>0)problems.push('scroll '+el.scrollTop)
+        for(const item of el.querySelectorAll('.brand-form button, .brand-form input, .pen-paper svg')) {
+          const {left,right,top,bottom,width,height}=item.getBoundingClientRect()
+          if(!width||!height)continue
+          const hit=document.elementFromPoint((left+right)/2,(top+bottom)/2)
+          const id=item.getAttribute('aria-label')||item.innerText||item.id
+          if(bottom>innerHeight+.5||top<0||left<0||right>innerWidth+.5||!item.contains(hit))
+            problems.push(id+' top='+top.toFixed(0)+' bottom='+bottom.toFixed(0))
+          if(item.matches('input[type=text],#shop')&&item.scrollWidth>item.clientWidth+1)
+            problems.push(id+' overflow '+(item.scrollWidth-item.clientWidth))
+        }
+        return problems
+      })
+      if(bad.length)errors.push(mode+' '+width+'x'+height+' '+bad.join(', '))
+      if((bad.length||[568,393,1120].includes(width))&&process.env.SHOTS)await shot(mode+width+'x'+height)
+    }
+  }
+  await shop.fill('\u200B\u200B')
+  assert.ok(await button('Set up menu').isDisabled())
+  await shop.fill('دست\u200Cساز')
+  assert.ok(await button('Set up menu').isEnabled())
+  await shop.fill('W'.repeat(22))
+  await inspect('opening')
+  await shop.fill('Été')
+  await click('Customize logo')
+  await inspect('emblems')
+  await click('Initials')
+  await click('Arch')
+  await page.locator('#initials').fill('É')
+  await inspect('initials')
+  await click('Draw')
+  await inspect('drawing')
+  console.log(errors)
+  assert.deepEqual(errors,[])
+}finally{
+  await browser.close()
+  await server.close()
+}
