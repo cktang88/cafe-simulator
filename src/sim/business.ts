@@ -7,7 +7,7 @@ import { canSpend, cents, clamp, log, money, planningOnly, spend } from './commo
 import { available } from './products'
 import { freeQty, ingredientCost } from './inventory'
 import { marketShares, withinReach } from './market'
-import type { Employee, Game, Result, Role } from './types'
+import type { Employee, Game, OwnerFocus, Result, Role } from './types'
 
 export function makeStaff(): Employee[] {
   return [
@@ -122,6 +122,18 @@ export function train(g: Game, id: string): Result {
   e.speed = Math.min(100, e.speed + 8)
   e.hospitality = Math.min(100, e.hospitality + 8)
   e.trainedDay = g.day
+  return null
+}
+
+export function validFocus(focus:unknown):focus is OwnerFocus {
+  return focus==='shared'||focus==='specials'||focus==='requests'
+}
+
+export function setOwnerFocus(g:Game,focus:OwnerFocus):Result {
+  if (g.event||g.phase!=='planning'&&g.phase!=='open') return 'Choose your role before opening or during service.'
+  if (!validFocus(focus)) return 'Choose a role for the owner.'
+  if (!g.staff.some(person=>person.hired)) return 'Hire a teammate first.'
+  g.ownerFocus=focus
   return null
 }
 

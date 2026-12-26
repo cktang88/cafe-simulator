@@ -8,7 +8,7 @@ import {
   bakeryToppings, bases, BATCH_SIZE, campaigns, decorCatalog, flavors, ingredients, LAYOUT_COLUMNS, LAYOUT_ROWS,
   MAX_HOUR, MAX_LOAN, MAX_PRODUCTS, MAX_SPECIALS, MAX_STAFF, MIN_HOUR, themes, toppings,
 } from './catalog'
-import { makeStaff, occupied, seats } from './business'
+import { makeStaff, occupied, seats, validFocus } from './business'
 import { cents, lossReasons } from './common'
 import { knownCustomer, knownPersona, walkInName } from './customers'
 import { equipmentCatalog, ovenCapacity } from './equipment'
@@ -126,6 +126,7 @@ function reconcilesSupplierDebt(g: Game): boolean {
 }
 
 function validBusiness(g: Game): boolean {
+  if (g.ownerFocus!==undefined && !validFocus(g.ownerFocus)) return false
   const d = g.decor
   if (!plain(d) || !Array.isArray(d.layout) || d.layout.length !== LAYOUT_ROWS*LAYOUT_COLUMNS ||
       !d.layout.every(id => id === null || decorCatalog.some(f => f.id === id)) ||
@@ -158,7 +159,7 @@ function validCompanions(q:Pick<Order,'companions'|'party'|'portrait'>){
 }
 
 function validTicket(g: Game, o: Order): boolean {
-  if (!plain(o) || !validIntent(o) || (o.takeaway ? o.companions!==undefined : !validCompanions(o)) ||
+  if (!plain(o) || !validIntent(o) || (o.passed!==undefined && (o.passed!==true || o.status!=='waiting')) || (o.takeaway ? o.companions!==undefined : !validCompanions(o)) ||
       (o.reply===undefined)!==(o.answer===undefined) ||
       (o.answer!==undefined&&!named(o.answer,200)) ||
       (o.engaged!==undefined&&(o.engaged!==true||o.reply!=='chat')) ||

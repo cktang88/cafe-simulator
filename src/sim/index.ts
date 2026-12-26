@@ -3,7 +3,7 @@ export * from './catalog'
 export { cashChange, formatTime, margin, money, profit, spending, weekday } from './common'
 export {
   borrow, breakEven, comfort, fire, fixedCosts, furnitureQuote, hire, launchCampaign, occupied,
-  onDuty, placeFurniture, projectedWages, repay, schedule, seats, setBudget, setHours,
+  onDuty, placeFurniture, projectedWages, repay, schedule, seats, setBudget, setHours, setOwnerFocus,
   setComfort, comfortQuote, setTheme, swapFurniture, train,
 } from './business'
 export { buyStock, freeQty, restock, restockQuote, setAutoRestock, setPar } from './inventory'

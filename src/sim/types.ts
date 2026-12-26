@@ -115,7 +115,9 @@ export interface House {
 }
 export type Activity = 'laptop' | 'phone' | 'chat' | 'call' | 'read' | 'break'
 export type Reply = 'chat' | 'confirm' | 'quick'
+export type OwnerFocus = 'shared' | 'specials' | 'requests'
 export interface Order {
+  passed?: true // release this waiting ticket to the team immediately
   chairs?: string[]
   companions?: number[] // portrait IDs in seat order, excluding the lead
   answer?: string
@@ -228,6 +230,7 @@ export interface Game {
   autoService: boolean
   batches: Batch[]
   staff: Employee[] // includes applicants
+  ownerFocus?: OwnerFocus // shared service in older saves
   decor: Decor
   campaigns: Promotion[]
   orders: Order[]
