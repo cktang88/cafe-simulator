@@ -1,0 +1,27 @@
+/* The short field guide shares its stock, ink and trim with the till receipts. */
+.sheet .shift-guide{color:#173d32}
+.shift-guide header{display:flex;align-items:center;gap:13px;padding-right:26px}
+.modal .shift-guide h2{margin:4px 0 0}
+.shift-guide nav{display:flex;gap:21px;margin:15px 0 8px;border-bottom:1px solid var(--impression)}
+.shift-guide nav button{font-size:14px;min-height:43px;font-weight:630;color:#6e5541}
+.shift-guide nav button[aria-pressed=true]{color:#1d4a3b;box-shadow:0 2px #1d4a3b}
+.shift-guide nav button:hover{color:#9b511e}
+.shift-guide article{display:flex;gap:15px;padding:16px 0}
+.shift-guide article+article{border-top:1px dashed var(--impression)}
+.shift-guide article svg{color:#9a5728;flex:none;margin-top:2px}
+.modal .shift-guide h3{margin:0;font-size:25px;line-height:1.05}
+.modal .shift-guide article p{margin:5px 0 0;font-size:14px;line-height:1.45;text-wrap:pretty}
+.shift-guide .solid{margin-top:9px}
+@media(max-width:420px),(max-height:660px){
+ .shift-guide header{gap:7px}
+ .modal .sheet .shift-guide h2{font-size:30px}
+ .shift-guide nav{margin:9px 0 1px}
+ .shift-guide article{gap:10px;padding:11px 0}
+ .modal .shift-guide h3{font-size:23px}
+ .modal .shift-guide article p{font-size:13px;margin-top:4px;line-height:1.4}
+}
+@media(max-width:350px){
+ .shift-guide header .product-art{display:none}
+ .shift-guide article svg{width:18px;height:18px}
+ .shift-guide article{gap:8px;padding:9px 0}
+}

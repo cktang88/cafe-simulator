@@ -118,7 +118,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass}:
  o.status==='making'?<div className="making">{worker?worker.name+(o.remedy?' is remaking one drink':' is preparing'):
    o.remedy?'Remaking one drink':'Preparing'}…<div><span style={{width:progress+'%'}}/></div></div>:
  <button className="solid wide serve" onClick={quick}><HandCoins size={20}/> Serve {o.customer}</button>}
- {first&&o.status==='waiting'&&!blocker&&!until&&<p className="first-tip">Earn extra tips by making it by hand.</p>}
+ {first&&o.status==='waiting'&&!blocker&&!until&&<p className="first-tip">Prepare the order, then serve before time runs out.</p>}
  </>}
  </div>
  </section></div>
@@ -220,6 +220,8 @@ export function Floor(props:Props){
  </div>
  {action?<button className="preopen morning-link" onClick={()=>go(action.target)}>
    <span className="eyebrow">{action.note}</span><strong>{action.label}<ChevronRight size={18}/></strong>
+ </button>:floor&&g.day===1?<button className="preopen morning-link" onClick={()=>show('guide')}>
+   <span className="eyebrow">{g.weather}</span><strong>First shift guide<ChevronRight size={18}/></strong>
  </button>:floor?<div className="preopen"><span className="eyebrow">{g.weather}</span><h2>Before opening</h2></div>:<div className="preopen"><span className="eyebrow">Behind the counter</span><h2>{sceneName}</h2></div>}</>}
  </>:<>
  <div className="shift-status">

@@ -1,4 +1,4 @@
-import { Music, SkipForward, Lightbulb, Check, BookHeart } from 'lucide-react'
+import { Music, SkipForward, Lightbulb, Check } from 'lucide-react'
 import {type Game, formatTime, money, chooseEvent} from './sim'
 import {sound,playlist} from './audio'
 import type {PanelProps} from './management/common'
@@ -27,14 +27,4 @@ export function Settings({close,render,quality,setQuality,...files}:SaveProps&{c
  <div className="row"><Lightbulb size={17}/> Animated lighting & guests<button className="mini" onClick={()=>setQuality(!quality)}>{quality?'On':'Off'}</button></div>
  {files.recovery===null&&<SaveFiles {...files}/>}
  <button className="solid wide" onClick={close}><Check size={18}/> Done</button></>
-}
-
-export function Guide(){
- return <><BookHeart size={26}/><h2>Behind the bar</h2>
- <h3>Before opening</h3><p>Set your prices, pick up to three specials and check your hours. Ready-made recipes and supplies are included. Bake before opening for instant batches, or let them cook during service.</p>
- <h3>At the counter</h3><p>Select a ticket and choose Quick prep to follow the recipe automatically. Make by hand lets you time each step for better tips. Serve before the patience bar empties. Orders spend ingredients as soon as preparation begins.</p>
- <h3>Walk the floor</h3><p>Tap the footsteps or press W. Move with WASD, look with the arrows or drag. Aim the dot at a guest, station or door. Choose the prompt or press E or F. Press C to return to the counter. You can walk while paused.</p>
- <h3>Managing the rush</h3><p>Hire a team member to prepare and serve tickets automatically during their shift. The journal records sales, lost orders and customer reviews. Opening a panel pauses time.</p>
- <h3>Staying profitable</h3><p>Wholesale deliveries cost cash up front. Check the stockroom for expiration dates and adjust refill targets. Wages, rent and interest are collected at closing. Return guests remember their favorite orders.</p>
- <p>Space pauses service. Enter starts quick prep or serves the selected order. Escape closes a panel. Use the clock to change speed.</p></>
 }
