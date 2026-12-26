@@ -1,41 +1,29 @@
+import {imprint} from '../identity/print'
 import {underprint} from '../identity/paper'
 import * as T from 'three'
 import type {Brand} from '../sim'
 import {canvasTex,lathe,mat,group,cyl,random,ball} from './build'
 
-const paths:Record<string,string>={
- sun:'M5.5 15a6.5 6.5 0 0 1 13 0M2 15h20M5 18h14M9 21h6M12 2v3M5 4.4l1.8 2.1M19 4.4l-1.8 2.1M2 9l1.8.8M22 9l-1.8.8',
- cup:'M4 9h14v7q0 5-4 5H8q-4 0-4-5z M18 9h1a3.5 3.5 0 0 1 0 7h-1M7 2v3M11 2v3M15 2v3',
- leaf:'M20 3C17 7 7 3 4 12a7 7 0 0 0 10 8C22 17 22 7 20 3ZM2 22l13-11',
- peak:'M3 20 11 4l4 8 3-4 5 12ZM8 10l2 2 2-2 3 2',
- flower:'M9 8a3.5 3.5 0 1 1 6 0a3.5 3.5 0 1 1 2 6a3.5 3.5 0 1 1-5 3a3.5 3.5 0 1 1-5-3a3.5 3.5 0 1 1 2-6ZM9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
- cat:'M4 10Q2 6 3 3L9 6Q12 5 15 6L21 3Q22 6 20 10C26 25-2 25 4 10ZM8 12v1M16 12v1M11 16h2',
- wheat:'M2 22 19 5 M7 17q-5-2-4-8 6 2 4 8 6-2 8 4-6 1-8-4M12 12q-5-2-4-8 6 2 4 8 6-2 8 4-6 1-8-4 M16 8q-1-6 6-6 0 7-6 6',
- pastry:'M3 18Q0 5 12 5T21 18Q20 20 18 17Q12 11 6 17Q3 20 3 18ZM7 6l3 8M17 6l-3 8 M3 10l4 6M21 10l-4 6'
-}
 export function stamp(c:CanvasRenderingContext2D,b:Brand,x:number,y:number,r:number,paper?:string){
  c.save();c.translate(x,y);c.scale(r/100,r/100)
  const base=underprint(paper,b.color)
  if(base){c.fillStyle=base;c.beginPath();c.arc(0,0,100,0,Math.PI*2);c.fill()}
  c.fillStyle=c.strokeStyle=b.color;c.lineCap=c.lineJoin='round'
- for(const [rad,line] of [[96,3.5],[89,1.25]]){
-   c.beginPath();c.lineWidth=line;c.arc(0,0,rad,0,Math.PI*2);c.stroke()
- }
- function arc(text:string,d:number,fs:number,letter:number){
-   c.font='800 '+fs+'px "DM Sans Variable", sans-serif'
-   const letters=Array.from(text),sum=letters.reduce((a,ch)=>a+c.measureText(ch).width+letter,0)
-   const center=Math.abs(d),scale=Math.min(1,center*2.95/sum)
-   c.save();c.rotate(-scale*sum/(d*2));c.textAlign='center'
-   for(const ch of letters){
-     const k=(c.measureText(ch).width+letter)*scale/(d*2)
-     c.rotate(k);c.save();c.translate(0,-d);c.scale(scale,1);c.fillText(ch,0,0);c.restore();c.rotate(k)
+ c.textAlign='center';c.textBaseline='alphabetic'
+ for(const p of imprint(b)){
+   c.save();c.translate(p.x,p.y)
+   if('d' in p){
+     c.scale(p.scale,p.scale)
+     const shape=new Path2D(p.d)
+     if(p.stroke){c.lineWidth=p.stroke;c.stroke(shape)}
+     else c.fill(shape,'evenodd')
+   }else{
+     c.rotate(p.angle);c.scale(p.scale,1)
+     c.font=p.weight+' '+p.size+'px '+p.family
+     c.fillText(p.text,0,0)
    }
    c.restore()
  }
- arc(b.name.trim().toUpperCase()||'YOUR CAFÉ',67,20,2.4)
- arc('COFFEE HOUSE',-78,14,2.7)
- for(const i of [-72,72]){c.beginPath();c.moveTo(i,1);c.lineTo(i+4,7);c.lineTo(i,13);c.lineTo(i-4,7);c.fill()}
- c.translate(-45,-45);c.scale(90/24,90/24);c.lineWidth=1.65;c.stroke(new Path2D(paths[b.logo]||paths.sun))
  c.restore()
 }
 export function grain(seed=0){
