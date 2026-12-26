@@ -1,4 +1,4 @@
-import { available, bake, BATCH_SIZE, editProduct, freeQty, MAX_SPECIALS, productionQuote, type Game, type Product, type Result } from './sim'
+import { available, bake, BATCH_SIZE, editProduct, fixedCosts, freeQty, ingredients, MAX_SPECIALS, openingHelp, productionQuote, type Game, type Product, type Result } from './sim'
 import { cents } from './sim/common'
 import { ingredientCost } from './sim/inventory'
 import { withinReach } from './sim/market'
@@ -104,4 +104,26 @@ export function endPantrySpecial(g:Game,recipeId:string):Result {
   if(!recipe)return 'This special has ended.'
   restoreSpecial(recipe)
   return null
+}
+
+// One useful action in the existing opening caption, ordered by urgency.
+// No purchase, menu or scheduling changes until the owner explicitly acts.
+export function openingAction(g:Game){
+  if(g.phase!=='planning')return
+  const help=openingHelp(g)
+  if(help){
+    const labels={policies:'Set service',menu:'Check menu',stock:'Restock',bakery:'Bake a tray',merch:'Order goods',finance:'Check credit'}
+    return {note:'To open',label:labels[help.tab],target:help.tab}
+  }
+  const bills=fixedCosts(g)
+  if(bills.wages&&g.money<bills.total&&(g.supplierDebt||g.money<=0))
+    return {note:'Low cash',label:'Check shifts',target:'staff'}
+  const aging=ingredients.filter(item=>g.inventory[item.id].lots[0]?.expires===g.day+1)
+  const atRisk=(item:typeof ingredients[number])=>agingLot(g,item.id,1)*item.cost/item.pack
+  for(const item of aging.sort((a,b)=>atRisk(b)-atRisk(a))){
+    if(g.products.some(p=>p.daySpecial&&p.ingredients[item.id]))continue
+    if(!pantrySpecial(g,item.id))continue
+    const label=item.name.length>12?'Check stock':item.name
+    return {note:'Use today',label,target:'visit:stock/'+item.id}
+  }
 }

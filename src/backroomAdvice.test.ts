@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createGame, addProduct, closeDay, dismissOrder, editProduct, openDay, setHouse, validateGame, type Game } from './sim'
+import { createGame, addProduct, closeDay, dismissOrder, editProduct, hire, openDay, setHouse, validateGame, type Game } from './sim'
 import { loadOven } from './sim/oven'
-import { endPantrySpecial, pantrySpecial, pantryTray, startPantrySpecial } from './backroomAdvice'
+import { endPantrySpecial, openingAction, pantrySpecial, pantryTray, startPantrySpecial } from './backroomAdvice'
 
 function testKitchen(){
   const g=createGame()
@@ -176,4 +176,24 @@ test('cup cost, price tolerance and reservations gate a special without discount
   const before=structuredClone(g)
   assert.ok(startPantrySpecial(g,'berries',custom.id))
   assert.deepEqual(g,before)
+})
+
+test('opening hint prioritizes blockers and critical wages, then routes to a useful shelf',()=>{
+  const g=createGame()
+  assert.equal(openingAction(g),undefined)
+  g.inventory.berries.lots[0].expires=g.day+1
+  const before=structuredClone(g)
+  assert.equal(openingAction(g)!.target,'visit:stock/berries')
+  assert.deepEqual(g,before)
+  assert.equal(hire(g,'jo'),null)
+  g.money=0
+  assert.equal(openingAction(g)!.target,'staff')
+  for(const p of g.products)assert.equal(editProduct(g,p.id,{enabled:false}),null)
+  assert.equal(openingAction(g)!.target,'menu')
+  assert.equal(editProduct(g,'espresso-hot',{enabled:true}),null)
+  g.money=500
+  assert.equal(startPantrySpecial(g,'berries','smoothie-iced'),null)
+  assert.equal(openingAction(g),undefined)
+  assert.equal(openDay(g),null)
+  assert.equal(openingAction(g),undefined)
 })

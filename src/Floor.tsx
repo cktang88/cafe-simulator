@@ -5,6 +5,7 @@ import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker
 import {tabs} from './menus'
 import type {PanelProps} from './management/common'
 import {Backroom} from './Backroom'
+import {openingAction} from './backroomAdvice'
 import type {BackFocus} from './world/backView'
 import {World} from './World'
 import {WalkPad} from './WalkPad'
@@ -130,6 +131,7 @@ export function Floor(props:Props){
  const planning=g.phase==='planning'
  const held=!planning&&workshop&&back?.bay!=='oven'
  const floor=room==='floor'
+ const action=planning&&floor&&!back&&openingAction(g)
  const Weather={Sunny:Sun,Overcast:Cloud,Rain:CloudRain,Heat:SunMedium,Cold:Snowflake}[g.weather]
  
  const hired=g.staff.filter(s=>s.hired&&(planning||onDuty(g,s)))
@@ -216,7 +218,9 @@ export function Floor(props:Props){
  <button className="hours-link" onClick={()=>visit('floor')}><ArrowLeft size={15}/>Back to counter</button>
  <button className="engraved" onClick={()=>go(work)}>{work==='menu'?'Edit menu':work==='stock'?'Manage stock':'Open bakery'}<ArrowRight size={17}/></button></>}
  </div>
- {floor?<div className="preopen"><span className="eyebrow">{g.weather}</span><h2>Before opening</h2></div>:<div className="preopen"><span className="eyebrow">Behind the counter</span><h2>{sceneName}</h2></div>}</>}
+ {action?<button className="preopen morning-link" onClick={()=>go(action.target)}>
+   <span className="eyebrow">{action.note}</span><strong>{action.label}<ChevronRight size={18}/></strong>
+ </button>:floor?<div className="preopen"><span className="eyebrow">{g.weather}</span><h2>Before opening</h2></div>:<div className="preopen"><span className="eyebrow">Behind the counter</span><h2>{sceneName}</h2></div>}</>}
  </>:<>
  <div className="shift-status">
  <span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span>

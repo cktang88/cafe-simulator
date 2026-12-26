@@ -50,7 +50,11 @@
 .preopen{left:var(--edge);bottom:clamp(111px,13.4vh,156px);pointer-events:none}
 .preopen span{color:var(--amber);font-size:10px;letter-spacing:.2em;display:flex;align-items:center;gap:9px}
 .preopen span::after{content:'';width:58px;height:1px;background:linear-gradient(90deg,#ffd598a6,transparent)}
-.preopen h2{font:590 clamp(34px,3.35vw,57px)/1.1 var(--display);letter-spacing:-.048em;margin-top:4px}
+.preopen :is(h2,strong){font:590 clamp(34px,3.35vw,57px)/1.1 var(--display);letter-spacing:-.048em;margin-top:4px}
+.morning-link{display:block;pointer-events:auto;text-align:left;color:var(--light);min-height:44px}
+.morning-link strong{display:flex;align-items:center;gap:4px}
+.morning-link strong svg{flex:none;color:var(--amber)}
+.morning-link:hover{color:var(--amber)}
 .dock{
  left:var(--edge);bottom:max(3.7vh,env(safe-area-inset-bottom));gap:clamp(17px,2.08vw,46px);
 }
@@ -157,7 +161,7 @@
  .dock{gap:26px}.dock button{gap:6px;font-size:13px}
  .clock::after,.clock::before{width:21px}
  .hud{gap:12px}
- .preopen h2{font-size:35px}
+ .preopen :is(h2,strong){font-size:35px}
 }
 @media(max-width:1070px){
  .dock{gap:22px}
@@ -222,7 +226,7 @@
  .prepare .engraved{min-width:149px;min-height:46px;padding:10px 16px;font-size:14px;gap:8px}
  .prepare .hours-link{font-size:12px;gap:5px}
  .preopen{bottom:84px;max-width:45%}
- .preopen h2{font-size:clamp(22px,6vw,34px);line-height:1}.preopen span{font-size:9px}
+ .preopen :is(h2,strong){font-size:clamp(22px,6vw,34px);line-height:1}.preopen span{font-size:9px}
  .order-slip{width:min(92vw,438px);bottom:max(72px,calc(env(safe-area-inset-bottom) + 62px));left:50%;top:auto;right:auto;transform:translateX(-50%) rotate(.32deg)}
  .ticket{padding:16px 16px 12px;max-height:42dvh}
  .ticket .order-id{margin-bottom:7px;padding-bottom:6px;font-size:10px}
@@ -260,7 +264,7 @@
  .floor{--edge:10px}
  .ticket button.wide svg{width:14px}
  .prepare .engraved{min-width:125px;font-size:12px}
- .preopen h2{font-size:20px}
+ .preopen :is(h2,strong){font-size:20px}
  .stats button:first-child{font-size:12px}
  .dock button{font-size:10px}
 }

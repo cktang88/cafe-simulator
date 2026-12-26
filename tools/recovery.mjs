@@ -78,7 +78,10 @@ try{
       const page=await load(g,width,height)
       const click=name=>page.getByRole('button',{name,exact:typeof name==='string'}).last().click()
       const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
-      await click('Open café')
+      if(route==='menu'){
+        await capture(page,'hint-'+width)
+        await click('To open Check menu')
+      }else await click('Open café')
       const plan=page.getByRole('region',{name:'Opening plan'})
       await plan.waitFor()
       assert.ok((await plan.innerText()).includes(help.starter.item.name))
@@ -97,10 +100,26 @@ try{
       assert.equal(result.money,route==='menu'?g.money:0)
       assert.equal(result.loan,route==='finance'?MAX_LOAN-2.64:g.loan)
       await click('Back to café')
+      await page.getByRole('button',{name:'Low cash Check shifts'}).waitFor()
       await click('Open café')
       assert.equal((await state()).phase,'open')
       await page.close()
     }
+    const due=createGame(114)
+    due.inventory.berries.lots[0].expires=2
+    const floor=await load(due,width,height)
+    const hint=floor.getByRole('button',{name:'Use today Berries'})
+    await hint.waitFor()
+    const rect=await hint.boundingBox()
+    const opening=await floor.getByRole('button',{name:'Open café'}).boundingBox()
+    assert.ok(rect.x+rect.width<opening.x)
+    await capture(floor,'use-berries-'+width)
+    await hint.click()
+    await floor.getByRole('button',{name:/^Feature today · Berry smoothie/}).click()
+    const after=await floor.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
+    assert.equal(after.products.find(p=>p.base==='smoothie').daySpecial,'off')
+    assert.ok(validateGame(after))
+    await floor.close()
     console.log(width,'menu, stock and bank opening plans verified')
   }
   for(const [width,height] of [[1280,800],[393,810],[320,568],[667,375]]){
