@@ -176,6 +176,51 @@ function featherLashes(scene:T.Group){
   mesh.material=[cutout,thin]
 }
 
+// The source uses paired front/back hair cards. The normal of a flat
+// strip can face away from the scalp, putting abrupt dark bands in sunlit
+// curls. Orient the cards around the head in bind space, keeping a little
+// of the original contour and leaving lash movement to its own material.
+function groom(scene:T.Group,key:string){
+  const mesh=scene.getObjectByName('actor_opacity') as T.SkinnedMesh|undefined
+  if(!mesh)return
+  const eyes=scene.getObjectByName('actor_eyes') as T.SkinnedMesh
+  const origin=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
+  const {position,normal}=mesh.geometry.attributes
+  const outward=new T.Vector3(),source=new T.Vector3()
+  for(let i=0;i<position.count;i++){
+    outward.fromBufferAttribute(position,i).sub(origin)
+    outward.set(outward.x*1.23,Math.max(-.03,outward.y-.008),outward.z+.094).normalize()
+    source.fromBufferAttribute(normal,i)
+    const sign=source.dot(outward)<0?-1:1
+    outward.addScaledVector(source,.15*sign).normalize()
+    normal.setXYZ(i,outward.x,outward.y,outward.z)
+  }
+  const strands=Array.isArray(mesh.material)?mesh.material[0] as T.MeshStandardMaterial:materialOf(mesh)
+  strands.roughness=.85
+  strands.transparent=true
+  strands.depthWrite=false
+  strands.alphaTest=.005
+  strands.side=T.FrontSide
+  strands.opacity=key==='staff0'?.39:key==='guest7'?.52:.74
+  if(key==='staff0')strands.color.setRGB(.91,1,1.32)
+  strands.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // A broad reflection crossing several strips should read as one
+      // glint on the hair mass. Keep fully transparent gaps between curls.
+      vec3 pigment=diffuseColor.rgb;
+      vec3 fibers=max(outgoingLight-totalSpecular,vec3(0.));
+      float pale=smoothstep(.02,.34,dot(pigment,vec3(.3,.57,.13)));
+      float gain=1.-.23*pale;
+      vec3 sheen=totalSpecular*(.22+.33*pale);
+      float sparkle=dot(fibers,vec3(.3,.57,.13));
+      outgoingLight=fibers*gain/(1.+.39*sparkle)+sheen/(1.+2.9*sheen);
+      #include <opaque_fragment>
+    `)
+  }
+  strands.forceSinglePass=true
+  mesh.castShadow=false
+}
+
 // Faces are lit as moving objects, outside the static room bake. Locate
 // the hollow under the jaw in the neutral mesh relative to the eye sockets.
 // The attenuation travels with the skin in both lighting paths.
@@ -216,18 +261,13 @@ function prepare(scene: T.Group, key: string) {
     if (mat.name === 'body') knit(mat, key)
     if (mat.name === 'apron') apronFabric(mesh, mat)
     if (mat.name === 'eyes') cornea(mat)
-    if (mat.name === 'opacity') {
-      mat.roughness = .92
-      mat.alphaTest = .22
-      mat.alphaToCoverage = true
-      mat.forceSinglePass = true
-    }
     if (mat.name === 'glasses') {
       mat.depthWrite = false
       mesh.castShadow = false
     }
   })
   featherLashes(scene)
+  groom(scene,key)
   return scene
 }
 
