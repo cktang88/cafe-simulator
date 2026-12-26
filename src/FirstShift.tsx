@@ -19,7 +19,7 @@ export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>v
   const due=new Intl.ListFormat('en').format(bills)
   const notes:Record<typeof page,[LucideIcon,string,string][]>={
     Service:[
-      planning?[DoorOpen,'Open café','Opening starts the clock. Tap a guest’s name on the ticket to chat.']:
+      planning?[DoorOpen,'Open café','Try a test pour at either bar first. Opening starts the clock. Tap a guest’s name to chat.']:
         [MessageCircle,'Meet your guest','Pick a portrait or use ↑ ↓. Tap the name to chat. The clock pauses.'],
       [Coffee,'Prepare the order','Both options use stock. Quick prep runs on the clock. By hand, timing earns tips.'],
       [HandCoins,'Serve while it’s fresh','Serve before the bar empties. Enter starts prep, checks a drink or serves it.'],

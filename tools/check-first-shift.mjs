@@ -52,6 +52,7 @@ try{
     await shot('entry-'+width)
     await tap(width>height&&height<560?'How to play':/First shift guide/)
     await dialog.waitFor()
+    assert.match(await dialog.innerText(),/test pour/i)
     await dialog.getByRole('img',{name:'Matcha tonic',exact:true,includeHidden:true}).waitFor({state:'attached'})
     for(const label of ['Service','Floor','Office']){
       await dialog.getByRole('button',{name:label,exact:true}).tap()
