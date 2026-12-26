@@ -1,3 +1,4 @@
+import type {Skill,WorkLesson} from './coaching'
 import type {Edition} from './merchPrint'
 import type {Pour} from './pours'
 // All simulation state is plain JSON. Units are minutes since midnight, dollars,
@@ -79,6 +80,8 @@ export interface Batch {
 }
 export type Role = 'barista' | 'cashier' | 'all-rounder'
 export interface Employee {
+  learning?: Skill
+  practice?: Partial<Record<Skill,number>>
   extended?: true // one extra hour this shift, restored after closing payroll
   id: string
   name: string
@@ -204,6 +207,7 @@ export interface Incident {
   options: {label: string; detail: string; cost: number}[]
 }
 export interface Ledger {
+  lessons?: Record<string,WorkLesson>
   welcomes?: Record<string,import('./familiar').ReturnNote>
   byEmployee?: Record<string,number> // completed handoffs by staff, absent on older shifts
   staffTips?: Record<string,number> // direct gratuities by employee, outside shop cash flow

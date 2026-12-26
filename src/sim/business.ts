@@ -95,6 +95,7 @@ export function fire(g: Game, id: string): Result {
   const employee = g.staff.find(e => e.id === id && e.hired)
   if (!employee) return 'Employee unavailable.'
   employee.hired = false
+  delete employee.learning
   return null
 }
 

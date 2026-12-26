@@ -1,3 +1,4 @@
+import { handoffLesson, practicing, trained, workStation } from './coaching'
 import { meet, remembers } from './familiar'
 import { departing } from './party'
 import { focusSpot } from './tables'
@@ -40,7 +41,11 @@ function staffMinutes(g: Game, order: Order, employee: Employee, at = g.time): n
   // order back aloud, particularly after a previous concern.
   const recognition=remembers(g,order,employee)
   const readback=recognition==='usual'?-.18:recognition?.14:0
-  return cents((prep+handling*checkout+readback)*fatigue)
+  const station=employee.practice&&workStation(g,order)
+  const making=station&&trained(employee,station)?prep*.88:prep
+  const till=trained(employee,'counter')?handling*checkout*.76:handling*checkout
+  const rehearsal=practicing(g,order,employee)?.55:0
+  return cents((making+till+readback+rehearsal)*fatigue)
 }
 
 function start(g: Game, order: Order, employee?: Employee): void {
@@ -119,7 +124,7 @@ export function dismissOrder(g: Game, id: string): Result {
 
 function rate(g: Game, order: Order, employee?: Employee): number {
   const elapsed = (g.time - order.arrivedAt) / order.patience
-  const hospitality = employee ? employee.hospitality : 76
+  const hospitality = employee ? employee.hospitality+(trained(employee,'counter')?10:0) : 76
   const room = order.takeaway ? 0 : (comfort(g) - 50)/90
   const price = order.items[0].price / g.products.find(p => p.id === order.items[0].productId)!.suggested
   const value = clamp((1.04 - price)*1.8, -.8, .4)
@@ -238,6 +243,7 @@ export function serveOrder(g: Game, id: string): Result {
     order.takeaway && order.quote==='I called ahead for the group order.'
   // A team order is still a personal visit. Carry a chat or drink concern
   // forward, but keep the guest’s own seating and group preferences.
+  handoffLesson(g,order,rating,employee)
   const hosts=oldPickup?undefined:meet(g,order,employee)
   g.visits[order.customer] = oldPickup ? {...prior,day:g.day,rating} : {
     day:g.day, favorite:main.productId, rating, itemName:main.name,
@@ -344,7 +350,10 @@ export function planStaff(g:Game,preview=false):Assignment[] {
     const finish=Math.max(g.time,teamPickupAt(g,order))+prep
     const late=finish-order.arrivedAt-order.patience
     const extra=Math.max(0,finish-employee.endHour*60)
-    return prep+.68*extra+(late>0?120+late:0)
+    // Give a learner a chance on the next quiet ticket. Deadlines,
+    // overtime and a queue of waiting parties take precedence.
+    const lesson=waiting.length===1&&late<=-5&&!extra&&practicing(g,order,employee)
+    return prep+.68*extra+(late>0?120+late:0)-(lesson?Math.min(4,prep*.68):0)
   }))
   let best=Infinity,team:number[]=[]
   const current:number[]=[]

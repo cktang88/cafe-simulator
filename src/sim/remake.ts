@@ -1,3 +1,4 @@
+import {trained} from './coaching'
 import {bases} from './catalog'
 import {cents,log,money} from './common'
 import {cupProblem,discount,spoken,staffConcern,type Concern,type Remedy} from './cupCheck'
@@ -12,7 +13,8 @@ function replacement(g:Game,o:Order,p:Product,employee?:Employee){
   const base=bases.find(b=>b.id===p.base)!
   const minutes=base.minutes+(p.topping?.35:0)+(o.modifier==='Extra shot'?.7:0)
   const pace=employee?(1.94-employee.speed*.011)*(employee.role==='barista'?.7:employee.role==='all-rounder'?.88:1):1
-  const duration=cents(minutes*timeFactor(g,station)*g.delay*pace)
+  const proficient=employee&&trained(employee,station==='espresso'?'coffee':'drinks')
+  const duration=cents(minutes*timeFactor(g,station)*g.delay*pace*(proficient?.88:1))
   // All drinks on an order have the same recipe. The only uneven split
   // is a half-sweet round with an odd number of millilitres of syrup.
   const amounts=Object.fromEntries(Object.entries(o.ingredients).map(([id,n])=>[id,Math.ceil(n/o.party)]))

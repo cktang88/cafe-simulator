@@ -1,3 +1,4 @@
+import {skills,practiceLimit,signOff,demoLimit,type Skill} from './coaching'
 import {seasonEnd} from './seasons'
 import { validEdition } from './merchPrint'
 import { validPour } from './pours'
@@ -108,6 +109,16 @@ function validLedger(g: Game, l: Ledger, day: number): boolean {
     (l.byEmployee===undefined||plain(l.byEmployee)&&
       Object.entries(l.byEmployee).every(([id,n])=>employees.some(e=>e.id===id)&&integer(n,1,l.served))&&
       Object.values(l.byEmployee).reduce((a,b)=>a+b,0)<=l.served)&&
+    (l.lessons===undefined||plain(l.lessons)&&
+      Object.entries(l.lessons).every(([id,n])=>knownStaff(id)&&plain(n)&&skills.includes(n.skill)&&
+        integer(n.served,0,Math.min(practiceLimit,l.byEmployee?l.byEmployee[id]??0:l.served))&&
+        integer(n.demonstrations,0,Math.min(demoLimit,n.served))&&
+        (n.observed===undefined||n.observed===true&&!n.finished&&n.served<practiceLimit&&n.demonstrations<demoLimit)&&
+        (n.finished===undefined||n.finished===true&&n.served>0)&&
+        (n.teacher===undefined?!n.observed&&!n.demonstrations:
+          !!(n.observed||n.demonstrations)&&n.teacher!==id&&(n.teacher==='player'||knownStaff(n.teacher)))&&
+        (n.served>0||!!n.observed))&&
+      Object.values(l.lessons).reduce((sum,n)=>sum+n.served,0)<=l.served)&&
     (l.welcomes===undefined||plain(l.welcomes)&&
       Object.entries(l.welcomes).every(([id,n])=>knownStaff(id)&&plain(n)&&knownCustomer(n.customer)&&
         ['usual','switch','check'].includes(n.kind)&&named(n.drink,32)&&request(n.modifier)&&
@@ -168,6 +179,13 @@ function validBusiness(g: Game): boolean {
   if (!Array.isArray(g.staff) || g.staff.length !== employees.length || !g.staff.every(e => {
     if (!plain(e)) return false
     const applicant = employees.find(a => a.id === e.id)
+    if(e.practice!==undefined&&(!plain(e.practice)||
+      !Object.entries(e.practice).every(([key,n])=>skills.includes(key as Skill)&&integer(n,1,signOff))))return false
+    if(e.learning!==undefined&&(!skills.includes(e.learning)||!e.hired||e.practice?.[e.learning]===signOff))return false
+    const current=g.today?.lessons?.[e.id]
+    if(current&&(!e.hired||(current.finished?
+      e.learning!==undefined||e.practice?.[current.skill]!==signOff:
+      e.learning!==current.skill||(e.practice?.[current.skill]??0)<current.served+current.demonstrations)))return false
     return applicant && e.name === applicant.name && e.bio === applicant.bio && e.wage === applicant.wage &&
       (e.extended===undefined||e.extended===true&&e.hired&&(g.phase==='open'||g.phase==='closing')&&
         e.endHour-e.startHour>=2&&g.time>=(e.endHour-2)*60)&&

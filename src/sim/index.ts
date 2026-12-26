@@ -1,4 +1,5 @@
 export * from './types'
+export {coach,type Skill} from './coaching'
 export * from './catalog'
 export { cashChange, formatTime, margin, money, profit, spending, teamTips, weekday } from './common'
 export {

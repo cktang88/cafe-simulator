@@ -1,3 +1,4 @@
+import {trained} from './coaching'
 import {remembers} from './familiar'
 import {cents,preferenceRoll} from './common'
 import {drinkStation} from './equipment'
@@ -119,7 +120,8 @@ export function staffConcern(g:Game,o:Order,p:Product,e:Employee,exacting:boolea
   const base=.007+.008*rush+.017*wear+.005*fatigue
   const familiar=remembers(g,o,e)
   const check=o.reply==='confirm'?.45:familiar==='usual'?.8:familiar?.55:1
-  const chance=base*(1.55-skill)*(e.role==='barista'?.75:1)*(exacting?2:1)*check
+  const learned=trained(e,drinkStation(p)==='espresso'?'coffee':'drinks')
+  const chance=(learned?.72:1)*base*(1.55-skill)*(e.role==='barista'?.75:1)*(exacting?2:1)*check
   if(preferenceRoll(o.customer+' '+o.id,809+g.day)>=chance)return
   if(o.modifier==='Light ice')return 'icy'
   if(o.modifier==='Extra hot')return 'cool'
