@@ -146,7 +146,11 @@ function preference(g: Game, profile: Persona, product: Product, favorite?: stri
   const familiar = product.id === favorite ? 18 : 1
   const coldChance = {Heat:.89, Sunny:.55, Overcast:.4, Cold:.16, Rain:.25}[g.weather]
   const seasonal = !product.temp ? 1 : product.temp === 'iced' ? coldChance : 1 - coldChance
-  return price * popular * preference * familiar * seasonal * occasion(profile,product)
+  const cool=g.weather==='Cold'||g.weather==='Rain'
+  const warm=g.weather==='Heat'||g.weather==='Sunny'
+  const flavor=(cool&&['cinnamon','chocolate','hazelnut'].includes(product.flavor))||
+    (warm&&['berry','rose','citrus'].includes(product.flavor))
+  return price * popular * preference * familiar * seasonal * (flavor?1.33:1) * occasion(profile,product)
 }
 
 function customize(g: Game, order: Order, drink: Product): void {
@@ -215,9 +219,24 @@ export function arrive(g: Game, tutorial = false): void {
 
   const partyRoll = random(g)
   const group = tutorial ? 1 : partyRoll < profile.group ? (partyRoll < profile.group*.25 ? 3 : 2) : 1
-  const main = (tutorial && drinks.find(p => p.id === 'latte-hot')) ||
-    choose(drinks.filter(affordable)) || choose(options) || choose(menu)!
-  const party = main.temp ? Math.min(group, available(g,main)) : 1
+  // A window display can be the reason for a visit. Decide the purpose
+  // before choosing a product so a long drink menu doesn't crowd out
+  // people buying a gift, picking up breakfast or returning for a pastry.
+  const food=bakes.filter(affordable),gifts=merch.filter(affordable)
+  const favorite=options.find(p=>p.id===previous?.favorite)
+  function purpose() {
+    if(tutorial)return drinks.find(p=>p.id==='latte-hot')
+    if(!food.length&&!gifts.length)return
+    if(favorite&&!favorite.temp&&random(g)<.49)return favorite
+    const gift=gifts.length?profile.shop*.34+(gifts.some(p=>p.special)?.024:0):0
+    const breakfast=g.time<10*60?1.28:1
+    const snack=food.length?profile.pastry*.22*breakfast+(food.some(p=>p.special)?.041:0):0
+    const roll=random(g)
+    if(roll<gift)return choose(gifts)
+    if(roll<gift+snack)return choose(food)
+  }
+  const main = purpose() || choose(drinks.filter(affordable)) || choose(options) || choose(menu)!
+  const party = main.category==='merch' ? 1 : Math.min(group, available(g,main))
   const wantsSeat = main.category !== 'merch' && random(g) < profile.dineIn
   const room = seats(g) - occupied(g) >= party
   if (!tutorial && wantsSeat && !room && random(g) < .58) return walkAway(g, name, 'No seating', 'couldn’t find a seat.')
@@ -228,7 +247,10 @@ export function arrive(g: Game, tutorial = false): void {
   const order: Order = {
     id:'order-' + ++g.sequence, customer:name, persona:profile.name, portrait,
     quote:regular && main.id === previous.favorite ? 'The usual, please!' :
-      regular ? 'Good to see you again!' : pick(g,profile.quotes),
+      regular ? 'Good to see you again!' :
+      main.category==='merch' ? pick(g,['This is a gift for a friend.', 'Can you wrap that up for me?', 'I spotted this in your window.']) :
+      main.category==='bakery' ? pick(g,['Just something sweet today.', 'I could smell the baking outside.', 'That one looks delicious!']) :
+      pick(g,profile.quotes),
     items:[], total:0, modifier:'', takeaway, party, regular, arrivedAt:g.time,
     patience:tutorial ? 60 : cents((profile.patience + (regular ? 3 : 0)) * (.87 + random(g)*.35)),
     status:'waiting', assigned:null, duration:0, precision:null, startedAt:0, readyAt:0, ingredients:{},
@@ -239,12 +261,12 @@ export function arrive(g: Game, tutorial = false): void {
     const cashier = g.staff.some(e => e.role === 'cashier' && onDuty(g,e))
     if (main.temp) {
       customize(g,order,main)
-      const pastry = choose(bakes.filter(affordable))
+      const pastry = choose(food)
       if (pastry && random(g) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
         addLine(order, pastry, Math.min(available(g,pastry), party))
       }
     }
-    const souvenir = choose(merch.filter(affordable))
+    const souvenir = choose(gifts)
     if (main.category !== 'merch' && souvenir &&
         random(g) < profile.shop + (regular ? .03 : 0) + (cashier ? .025 : 0) + (souvenir.special ? .06 : 0))
       addLine(order, souvenir, 1)
