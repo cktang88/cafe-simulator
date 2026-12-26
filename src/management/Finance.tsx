@@ -73,12 +73,11 @@ function Credit({game, change}: Pick<PanelProps,'game'|'change'>) {
   </div>
 }
 
-function Days({all, selected, select, game}: {game: Game; all: Ledger[]; selected: Ledger; select: (day: number) => void}) {
+function Days({entries, selected, select, game}: {game: Game; entries: Ledger[]; selected: Ledger; select: (day: number) => void}) {
   const [mode, setMode] = useState('sales')
   const currentProfit = tradingTarget(game).balance
   const metric = (l: Ledger) => mode === 'sales' ? l.sales : mode === 'flow' ? cashChange(l) :
     l.day === game.day ? currentProfit : margin(l)
-  const entries = all.slice(-10)
   const max = Math.max(1, ...entries.map(metric))
   const min = Math.min(0, ...entries.map(metric))
   const baseline = 100 * max / (max - min)
@@ -163,8 +162,34 @@ function Goal({game, go}: Pick<PanelProps,'game'|'go'>) {
   </section>
 }
 
-function DailyLedger({game, ledger, all, select, go}: {
-  game: Game; ledger: Ledger; all: Ledger[]; select: (day: number) => void; go: PanelProps['go']
+// Keep the most recent four weeks in one list. A second selector opens
+// the archive by range, with every ledger still available on a phone.
+function LedgerDate({day,today,select}:{day:number;today:number;select:(day:number)=>void}){
+  const span=28,page=Math.floor((today-day)/span),last=today-page*span
+  return <div className="finance-date" role="group" aria-label="Find a receipt">
+    {today>span&&<label className="mg-field">
+      <select aria-label="Ledger range" value={last} onChange={event=>select(Number(event.target.value))}>
+        {Array.from({length:Math.ceil(today/span)},(_,i)=>{
+          const end=today-i*span
+          const period=end===1?'Opening':Math.max(1,end-span+1)+'–'+end
+          return <option key={end} value={end}>{i===0?'Recent':period}</option>
+        })}
+      </select>
+    </label>}
+    <label className="mg-field">
+      <select aria-label="Ledger day" value={day} onChange={event=>select(Number(event.target.value))}>
+        {Array.from({length:Math.min(last,span)},(_,i)=>{
+          const d=last-i
+          const label=today>span?weekday(d).slice(0,3):weekday(d)
+          return <option value={d} key={d}>{d===today?'Today':'Day '+d} · {label}</option>
+        })}
+      </select>
+    </label>
+  </div>
+}
+
+function DailyLedger({game, ledger, select, go}: {
+  game: Game; ledger: Ledger; select: (day: number) => void; go: PanelProps['go']
 }) {
   const sales = Object.entries(ledger.byProduct).sort(([,a],[,b]) => b-a)
   const losses = Object.entries(ledger.lostByReason).sort(([,a],[,b]) => b-a)
@@ -175,11 +200,7 @@ function DailyLedger({game, ledger, all, select, go}: {
   return <section className="mg-card mg-stack finance-receipt" aria-label="Daily ledger">
     <div className="mg-between">
       <h3>Daily ledger</h3>
-      <label className="mg-field">
-        <select aria-label="Ledger day" value={ledger.day} onChange={event => select(Number(event.target.value))}>
-          {[...all].reverse().map(l => <option value={l.day} key={l.day}>{l.day === game.day ? 'Today' : 'Day ' + l.day} · {weekday(l.day)}</option>)}
-        </select>
-      </label>
+      <LedgerDate day={ledger.day} today={game.day} select={select}/>
     </div>
     <div className="mg-stack mg-tight">
       <SummaryLine label="Sales" value={ledger.sales}/>
@@ -298,16 +319,16 @@ function Budget({game, change, go}: Pick<PanelProps,'game'|'change'|'go'>) {
 
 export default function Finance({game, change, go}: PanelProps) {
   const [day, setDay] = useState(game.day)
-  const all = game.history.at(-1)?.day === game.day ? game.history : [...game.history, game.today]
-  const selected = all.find(l => l.day === day) ?? game.today
+  const selected = game.history[day-1] ?? game.today
+  const recent = game.history.at(-1)?.day === game.day ? game.history.slice(-10) : [...game.history.slice(-9), game.today]
   return <div className="mg-stack mg-space">
     <SupplierAccount game={game} change={change} go={go}/>
     <div className="mg-finance">
       <Goal game={game} go={go}/>
       <Budget game={game} go={go} change={change}/>
       <div className="mg-stack finance-records">
-        <DailyLedger game={game} ledger={selected} all={all} select={setDay} go={go}/>
-        {all.length > 1 && <Days all={all} game={game} selected={selected} select={setDay}/>}
+        <DailyLedger game={game} ledger={selected} select={setDay} go={go}/>
+        {recent.length > 1 && <Days entries={recent} game={game} selected={selected} select={setDay}/>}
       </div>
       <Credit game={game} change={change}/>
     </div>

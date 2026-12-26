@@ -1,6 +1,6 @@
 // node --import tsx tools/finance.mjs
 import assert from 'node:assert/strict'
-import {mkdirSync} from 'node:fs'
+import {mkdirSync,readFileSync} from 'node:fs'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {
@@ -13,7 +13,11 @@ import {key} from '../src/state.ts'
 const out = process.env.FRAME_DIR || 'frames/finance'
 mkdirSync(out,{recursive:true})
 const ok = result => assert.equal(result,null)
-const server = await createServer({cacheDir:'node_modules/.vite-finance',server:{
+const server = await createServer({cacheDir:'node_modules/.vite-finance',plugins:[
+  {name:'paper-without-webgl',enforce:'pre',load(id){
+    if(id.endsWith('/src/World.tsx'))return 'export function World(){return null} export { World as CupPreview }'
+  }},
+],server:{
   host:'127.0.0.1',port:0,watch:null,hmr:false,
 }})
 await server.listen()
@@ -131,6 +135,43 @@ try {
   for(const [w,h] of [[320,568],[393,810],[768,1024],[1140,760]])await size(history,w,h,'history-'+w)
   await history.close()
 
+  // Optional longer run from tools/economy/seasons.mts.
+  if(process.env.SEASON){
+    const {game}=JSON.parse(readFileSync(process.env.SEASON,'utf8'))
+    assert.ok(game.day>28&&game.phase==='planning')
+    const p=await load(game,393,820)
+    const range=p.getByRole('combobox',{name:'Ledger range'})
+    const date=p.getByRole('combobox',{name:'Ledger day'})
+    const line=p.getByRole('region',{name:'Daily ledger'})
+    const snapshot=async(w,h)=>{
+      await p.setViewportSize({width:w,height:h})
+      await line.evaluate(e=>e.scrollIntoView({block:'start'}))
+      await size(p,w,h,'archive-'+await date.inputValue()+'-'+w)
+      const [a,b]=await Promise.all([range.boundingBox(),date.boundingBox()])
+      assert.equal(Math.round(a.y),Math.round(b.y),'one date line at '+w)
+    }
+    const all=[]
+    for(let day=game.day;day>0;day-=28){
+      await range.selectOption(String(day))
+      assert.equal(await date.inputValue(),String(day))
+      const rows=await date.locator('option').evaluateAll(opts=>opts.map(o=>Number(o.value)))
+      assert.ok(rows.length<=28)
+      all.push(...rows)
+    }
+    assert.deepEqual(all,Array.from({length:game.day},(_,i)=>game.day-i))
+    await date.selectOption('1')
+    assert.ok((await line.innerText()).includes(money(margin(game.history[0]))))
+    for(const [w,h] of [[320,568],[393,820],[768,1024],[1200,800]])await snapshot(w,h)
+    await p.getByRole('group',{name:'Inspect a day'}).getByRole('button').last().click()
+    assert.equal(await date.inputValue(),String(game.day))
+    assert.equal(await range.inputValue(),String(game.day))
+    await date.selectOption(String(game.day-1))
+    assert.ok((await line.innerText()).includes(money(margin(game.history.at(-1)))))
+    await snapshot(320,568)
+    await snapshot(393,820)
+    await p.close()
+    console.log('Reached all',all.length,'receipts, including the opening shift')
+  }
   assert.deepEqual(errors,[])
   console.log('Break-even, bill detail, cup losses, budget, loans, history and layouts passed')
 } finally {

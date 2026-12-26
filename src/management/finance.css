@@ -81,3 +81,6 @@
   .mg .roaster-letter { grid-template-columns:minmax(0,1fr); padding:16px; gap:12px; }
   .mg .roaster-invoice { padding:0; border:none; }
 }
+.mg .finance-date { display:flex; align-items:baseline; gap:8px; max-width:100%; }
+.mg .finance-date label { flex:auto; }
+.ledger .mg .finance-date select { min-height:42px; padding-inline:6px; }
