@@ -4,6 +4,7 @@ import type { Product } from '../sim'
 import { finish } from './backFinish'
 import { half, type Pair, type V } from './backKit'
 import { laminated } from './backPastry'
+import {crumbs,liner} from './pastryLiners'
 
 /** Countertop-size silhouettes for the production racks. Vertex tinting
  * keeps one material for the crust, fillings, toppings and paper liners. */
@@ -116,15 +117,16 @@ export function ovenGoods(root:T.Group){
   const material=finish('crumb','kitchen')
   const matrix=new T.Matrix4(),color=new T.Color()
   const vector=new T.Vector3()
-  const geometry={...shapes(),contact:new T.PlaneGeometry(1,1).rotateX(-half)}
+  const geometry={...shapes(),liner:liner(),crumbs:crumbs(),contact:new T.PlaneGeometry(1,1).rotateX(-half)}
   for(const [id,shape] of Object.entries(geometry)){
-    const draw=new T.InstancedMesh(shape,id==='contact' ? contact() : material,8*6+7*9)
+    const sheet=id==='liner'
+    const draw=new T.InstancedMesh(shape,id==='contact'?contact():sheet?finish('paper','kitchen'):material,sheet?15:8*6+7*9)
     draw.name='back · '+id
     draw.count=0
     draw.userData.noBake=true
     if(id!=='contact') {
       draw.setColorAt(0,color)
-      draw.castShadow=draw.receiveShadow=true
+      draw.castShadow=!sheet;draw.receiveShadow=true
     }
     draw.instanceMatrix.setUsage(T.DynamicDrawUsage)
     root.add(draw)
@@ -136,22 +138,45 @@ export function ovenGoods(root:T.Group){
     if(draw.instanceColor) draw.setColorAt(draw.count,tint)
     draw.count++
   }
-  function place(p:Product,position:V,angle:number,rise:number,scale=1,cool=false) {
+  function paper(position:V,angle:number,key:number,rise:number,cool:boolean){
+    const [x,y,z]=position
+    matrix.makeRotationY(angle+(key%2)*Math.PI+Math.sin(key*7)*.017)
+      .scale(vector.set(cool?.619:.716,1,cool?.532:.566)).setPosition(x,y,z)
+    const grease=.78+.14*Math.sin(key*5)
+    color.setRGB(.81+.18*grease,.74+.29*grease,.67+.36*grease)
+    color.lerp(white,1-rise)
+    add('liner',color)
+  }
+  const white=new T.Color(0xffffff)
+  function place(p:Product,position:V,angle:number,rise:number,scale=1,cool=false,key=0) {
     const [x,y,z]=position
     const top=heights[p.base]??.045
-    const yScale=(.62+.38*rise)*scale
+    // A stable slot seed keeps browning and crumb placement locked to the
+    // pastry while a tray slides or a neighbouring sheet empties.
+    const seed=key*17.13+3.74
+    angle+=.19*Math.sin(seed)
+    const size=scale*(.991+.039*Math.cos(seed*1.66))
+    const yScale=(.62+.38*rise)*size*(1+.061*Math.sin(seed*3.7))
+    const caramel=rise*(.5+.5*Math.cos(seed*6.1))
     // Dough rises and caramelizes. Finishing ingredients go on the rack,
     // outside the hot chamber.
-    matrix.makeRotationY(angle).scale(vector.set(scale,yScale,scale)).setPosition(x,y,z)
+    matrix.makeRotationY(angle).scale(vector.set(size,yScale,size*(1+.055*Math.sin(seed*1.1)))).setPosition(x,y,z)
     color.setHex(flavor[p.flavor]??0xffffff)
     color.setRGB(color.r*(1.26-rise*.26),color.g*(2.53-rise*1.53),color.b*(4.1-rise*3.1))
+    color.multiplyScalar(.99-.18*caramel)
+    color.g*=1-.18*caramel
+    color.b*=1-.28*caramel
     add(p.base,color)
     if((cool || p.topping==='chips' || p.topping==='nuts') && coatings[p.topping]){
       const [type,tint]=coatings[p.topping]
       matrix.setPosition(x,y+top*yScale,z)
       add(type,color.setHex(tint))
     }
-    matrix.makeRotationY(angle).scale(vector.set((p.base==='croissant'?.27:.19)*scale,1,.17*scale)).setPosition(x,y+.0006,z)
+    if(cool){
+      matrix.makeRotationY(seed).scale(vector.set(size,1,size)).setPosition(x,y,z)
+      add('crumbs',color.setHex(p.base==='brownie'?0x683421:0xffffff))
+    }
+    matrix.makeRotationY(angle).scale(vector.set((p.base==='croissant'?.27:.19)*size,1,.17*size)).setPosition(x,y+.0006,z)
     add('contact',color)
   }
   function update(draw:()=>void){
@@ -166,5 +191,5 @@ export function ovenGoods(root:T.Group){
       mesh.computeBoundingBox()
     }
   }
-  return {update,place}
+  return {update,place,paper}
 }

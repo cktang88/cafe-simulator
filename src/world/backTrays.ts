@@ -72,21 +72,24 @@ export function trayMotion(b:Shop,g:Game){
     goods.update(()=>{
       plan.oven.forEach((tray,i)=>{
         if(!tray)return
+        goods.paper([2.045-extension(i),railY(i)+.01095,-.042],-half,i,tray.rise,false)
         for(let j=0;j<6;j++){
           const x=2.045-extension(i)+(j<3?-.143:.143)
           const z=-.042+.229*(j%3-1)
           const yaw=-half+.134*Math.sin(28*i+13*j)
           const scale=i>=6 || (extra.visible && i%3===0) ? .83 : 1
-          goods.place(tray.product,[x,railY(i)+.0106,z],yaw,tray.rise,scale)
+          goods.place(tray.product,[x,railY(i)+.01146,z],yaw,tray.rise,scale,false,i*6+j)
         }
       })
       plan.rack.forEach((tray,i)=>{
         if(!tray)return
+        const theta=.208,s=Math.sin(theta),c=Math.cos(theta)
+        const shift=i===5?.155*selected():0
+        goods.paper([-1.876+s*shift,rackY(i)+.01185,-1.167+c*shift],theta,i,1,true)
         for(let j=0;j<tray.pieces;j++){
-          const x=.197*(j%3-1),z=.176*(1-Math.floor(j/3))+(i===5?.155*selected():0)
-          const theta=.208,s=Math.sin(theta),c=Math.cos(theta)
+          const x=.197*(j%3-1),z=.176*(1-Math.floor(j/3))+shift
           const yaw=theta+.177*Math.sin(5*i+19*j)
-          goods.place(tray.product,[-1.876+c*x+s*z,rackY(i)+.0116,-1.167+c*z-s*x],yaw,1,.91,true)
+          goods.place(tray.product,[-1.876+c*x+s*z,rackY(i)+.01235,-1.167+c*z-s*x],yaw,1,.91,true,48+i*9+j)
         }
       })
     })
