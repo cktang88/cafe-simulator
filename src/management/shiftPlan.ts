@@ -1,12 +1,16 @@
 import {fixedCosts,forecast,MAX_HOUR,MIN_HOUR,spending,type Campaign,type Game} from '../sim'
+import {remainingArrivals} from '../sim/customers'
 import {tradingTarget} from '../sim/business'
 import {cents} from '../sim/common'
 
-export function hoursForecast(game: Game) {
-  const values = Array.from({length: MAX_HOUR - MIN_HOUR}, (_, index) => {
-    const hour = MIN_HOUR + index
+export function hoursForecast(game: Game, fromNow = false) {
+  const live = fromNow && game.phase === 'open'
+  const first = live ? Math.floor(game.time/60) : MIN_HOUR
+  const last = live ? game.closeHour : MAX_HOUR
+  const values = Array.from({length: last - first}, (_, index) => {
+    const hour = first + index
     return {
-      hour, expected: forecast(game, hour),
+      hour, expected: live ? remainingArrivals(game,hour) : forecast(game,hour),
       open: game.openHour <= hour && game.closeHour > hour,
       staff: game.staff.filter(e => e.hired && e.startHour <= hour && hour < e.endHour),
     }
@@ -17,6 +21,20 @@ export function hoursForecast(game: Game) {
     values,
     total: open.reduce((sum,v) => sum + v.expected, 0),
     peak: peak(values), busiest: peak(open),
+  }
+}
+
+// A swap can leave the same number on shift. Use the actual names on the
+// next rota, including a temporary extension, rather than its headcount.
+export function nextHandoff({values}:ReturnType<typeof hoursForecast>) {
+  const current=values[0].staff
+  const next=values.find(v=>v.staff.length!==current.length||v.staff.some(p=>!current.includes(p)))
+  if(!next)return
+  return {
+    hour:next.hour,
+    joining:next.staff.filter(p=>!current.includes(p)),
+    leaving:current.filter(p=>!next.staff.includes(p)),
+    staff:next.staff,
   }
 }
 

@@ -9,7 +9,7 @@ import './liveCrew.css'
 type Assignment=ReturnType<typeof liveShift>['assignments'][number]
 const job={barista:'Barista',cashier:'Cashier','all-rounder':'All-rounder'}
 
-function Relief({game,change,assignment}:{game:Game,change:PanelProps['change'],assignment:Assignment}){
+export function Relief({game,change,assignment}:{game:Game,change:PanelProps['change'],assignment:Assignment}){
   const [review,ask]=useState('')
   const {quote,person}=assignment
   const accept=useQuote(quote?.confirmation??'',()=>{
@@ -60,12 +60,22 @@ function Workmate({assignment:a,game:g,change,go}:{assignment:Assignment}&Pick<P
   </article>
 }
 
+export function CounterLink({shift,go}:{shift:ReturnType<typeof liveShift>,go:PanelProps['go']}){
+  const {ticket,held,remaining}=shift
+  const heading=ticket?.status==='ready'?'Serve':ticket?.status==='making'?'In prep':ticket===held?'Yours':'Help'
+  return ticket?<button className="mg-primary" onClick={()=>go('visit:ticket/'+ticket.id)}>
+    <span>{heading} · {ticket.customer}
+      {ticket.status==='waiting'&&remaining<=ticket.duration+3&&<small>About to leave</small>}
+    </span><ArrowRight size={17}/>
+  </button>:<LinkButton onClick={()=>go('')}>Back to café</LinkButton>
+}
+
 type LiveProps=Pick<PanelProps,'game'|'change'|'go'>&{roles:ReactNode,coverage:ReactNode}
 export function LiveCrew({game:g,change,go,roles,coverage}:LiveProps){
-  const {working,waiting,assignments,ticket,remaining,held}=liveShift(g)
+  const shift=liveShift(g)
+  const {working,waiting,assignments}=shift
   const running=working.length
   const remainingBudget=budgetLeft(g)
-  const heading=ticket?.status==='ready'?'Serve':ticket?.status==='making'?'In prep':ticket===held?'Yours':'Help'
   const team=running?running+' on duty':assignments.some(a=>a.overtime)?'Finishing up':
     assignments.length?'No crew on duty':'Working solo'
   return <div className="team-book live-crew">
@@ -74,11 +84,7 @@ export function LiveCrew({game:g,change,go,roles,coverage}:LiveProps){
         <h3>{waiting.length?waiting.length+' waiting':'No one waiting'}</h3>
         <span>{formatTime(g.time)} · {team}</span>
       </div>
-      {ticket?<button className="mg-primary" onClick={()=>go('visit:ticket/'+ticket.id)}>
-        <span>{heading} · {ticket.customer}
-          {ticket.status==='waiting'&&remaining<=ticket.duration+3&&<small>About to leave</small>}
-        </span><ArrowRight size={17}/>
-      </button>:<LinkButton onClick={()=>go('')}>Back to café</LinkButton>}
+      <CounterLink shift={shift} go={go}/>
     </div>
     {assignments.length?<div className="live-spread">
       {roles}

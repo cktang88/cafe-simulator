@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {campaigns,createGame,forecast,hire,launchCampaign,openDay,RENT,schedule,setHours,TRAIN_COST,train} from '../sim'
+import {campaigns,createGame,extendShift,extensionQuote,forecast,hire,launchCampaign,openDay,RENT,schedule,setHours,TRAIN_COST,train} from '../sim'
 import {tradingTarget} from '../sim/business'
-import {budgetLeft,overBudget,campaignEstimate,extraItems,hoursForecast,rushShift} from './shiftPlan'
+import {budgetLeft,overBudget,campaignEstimate,extraItems,hoursForecast,nextHandoff,rushShift} from './shiftPlan'
 
 const office=campaigns.find(c=>c.id==='office')!
 test('office demand follows time of day and existing ads without touching the save',()=>{
@@ -90,4 +90,42 @@ test('a new order includes closing costs once and honors the budget switch',()=>
   assert.equal(overBudget(g,-35),0)
   g.budget=0
   assert.equal(overBudget(g,2000),0)
+})
+
+test('the rest of the shift skips elapsed peaks and catches headcount-neutral handoffs',()=>{
+  const g=createGame()
+  hire(g,'jo')
+  hire(g,'mei')
+  schedule(g,'jo',7,10,'barista')
+  schedule(g,'mei',10,13,'cashier')
+  launchCampaign(g,'office')
+  openDay(g)
+  g.time=9*60+6
+  g.nextArrival=g.time+2
+  const before=structuredClone(g)
+  const hours=hoursForecast(g,true)
+  assert.deepEqual(hours.values.map(v=>v.hour),[9,10,11,12,13,14])
+  assert.equal(hours.busiest.hour,12)
+  assert.ok(hours.total<hoursForecast(g).total)
+  const next=nextHandoff(hours)!
+  assert.equal(next.hour,10)
+  assert.deepEqual(next.joining.map(p=>p.id),['mei'])
+  assert.deepEqual(next.leaving.map(p=>p.id),['jo'])
+  assert.deepEqual(g,before)
+  const quote=extensionQuote(g,'jo')!
+  assert.equal(extendShift(g,'jo',quote.confirmation),null)
+  const extended=nextHandoff(hoursForecast(g,true))!
+  assert.equal(extended.leaving.length,0)
+  assert.deepEqual(extended.staff.map(p=>p.id),['jo','mei'])
+  g.time=12*60+45
+  g.nextArrival=13*60+2
+  const afternoon=hoursForecast(g,true)
+  assert.equal(afternoon.values[0].expected,0)
+  assert.equal(nextHandoff(afternoon)!.staff.length,0)
+  g.time=14*60+59
+  g.nextArrival=g.closeHour*60+1
+  const last=hoursForecast(g,true)
+  assert.equal(last.values.length,1)
+  assert.equal(last.total,0)
+  assert.equal(nextHandoff(last),undefined)
 })
