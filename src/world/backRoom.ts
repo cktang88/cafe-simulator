@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { oak } from '../sim/design'
+import { backLamp,dressPendants } from './backPendant'
 import { Shop, half, pi, surfaceGrid, type V, type Surface } from './backKit'
 
 const frame: Surface=['iron',0x918679]
@@ -151,7 +152,8 @@ function beams(b:Shop) {
 }
 
 function pendant(b:Shop,shade:boolean) {
-  const bottom=b.room==='kitchen'?2.647:shade?2.607:2.535
+  const lamp=backLamp(b.room,b.design)
+  const bottom=shade?2.607:lamp.centre
   b.cyl([0,(3.49+bottom)/2,0],.007,3.49-bottom,'rubber',.007,9,0,true)
   b.turned([0,3.404,0],[[.008,-.001],[.036,.012],[.052,.055],[.079,.057],[.08,.086]],'brass',20)
   b.at([0,bottom,0],0,()=>{
@@ -160,17 +162,20 @@ function pendant(b:Shop,shade:boolean) {
       b.cyl([0,-.021,0],.138,.004,0xf4dcac,.14,28)
       b.ball([0,-.029,0],.047,'glow',16)
     } else {
-      const globe=surfaceGrid(32,17,(u,v)=>{
-        const a=2*pi*u, theta=pi*(v*.96+.011)
-        const r=.178*Math.sin(theta)*(1-.069*Math.sin(theta*2))
-        return [r*Math.sin(a),-.153*Math.cos(theta),r*Math.cos(a)]
-      },(_,v)=>[.83+.3*v,.77+.28*v,.63+.52*v])
-      b.add(globe,'glow')
-      b.turned([0,0,0],[[.075,.11],[.081,.126],[.078,.135],[.058,.142],[.054,.157],[.053,.205],[.042,.215],[.011,.217]],'brass',28)
-      b.ring([0,.14,0],.062,.005,['brass',0xbc8749])
-      b.ring([0,.215,0],.04,.005,'brass')
-      b.ring([0,.244,0],.019,.005,'brass',12,0)
-      b.light([0,-.078,0],0xffd097,3.6,4.5)
+      b.fixture(!lamp.custom,()=>{
+        const globe=surfaceGrid(32,17,(u,v)=>{
+          const a=2*pi*u, theta=pi*(v*.96+.011)
+          const r=.178*Math.sin(theta)*(1-.069*Math.sin(theta*2))
+          return [r*Math.sin(a),-.153*Math.cos(theta),r*Math.cos(a)]
+        },(_,v)=>[.83+.3*v,.77+.28*v,.63+.52*v])
+        b.add(globe,'glow')
+        b.turned([0,0,0],[[.075,.11],[.081,.126],[.078,.135],[.058,.142],[.054,.157],[.053,.205],[.042,.215],[.011,.217]],'brass',28)
+        b.ring([0,.14,0],.062,.005,['brass',0xbc8749])
+        b.ring([0,.215,0],.04,.005,'brass')
+        b.ring([0,.244,0],.019,.005,'brass',12,0)
+      })
+      const source=b.light([0,-.078,0],0xffd097,3.6*lamp.intensity,4.5)
+      source.color.copy(lamp.tint)
     }
   })
 }
@@ -220,6 +225,7 @@ export function buildRoom(b:Shop) {
     }
   })
   beams(b)
+  dressPendants(b.root,b.room,b.design)
   if (kitchen) {
     for(const x of [-1.108,1.108]) b.at([x,0,-1.007],0,()=>pendant(b,false))
   } else {

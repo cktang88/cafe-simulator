@@ -4,7 +4,8 @@ import type {Palette} from './interior'
 
 // All profiles share a mount at y = 1. Keep the globe and the reflector
 // separate so changing a finish never changes the colour of the diffuser.
-export function luminaire(root:T.Group,m:Palette,x:number,y:number,z:number,r:number){
+type Fitting=Pick<Palette,'design'|'lamp'|'brass'|'iron'|'trim'|'ceramic'>
+export function luminaire(root:T.Group,m:Fitting,x:number,y:number,z:number,r:number){
   const kind=m.design.shade
   const g=group(root,x,y,z)
   g.scale.setScalar(r)

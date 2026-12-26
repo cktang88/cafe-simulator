@@ -28,17 +28,17 @@ export function finish(kind: Finish,room:string,d:InteriorDesign=oak): T.Materia
   if(custom){
     custom.name=kind
     custom.vertexColors=true
-    if(kind==='marble')return nearby(custom,room,d.worktop==='steel'?'metal':'ceramic')
+    if(kind==='marble')return nearby(custom,room,d.worktop==='steel'?'metal':'ceramic',d)
     return custom
   }
   function standard(props: T.MeshStandardMaterialParameters) {
     const mat=new T.MeshStandardMaterial({name:kind,vertexColors:true,...props})
     housePigment(mat,kind,d)
     switch (kind) {
-      case 'steel': case 'brass': case 'chrome': case 'copper': return nearby(mat,room,'metal')
-      case 'smoke': case 'glass': return nearby(mat,room,'glass')
-      case 'glaze': case 'marble': case 'pottery': return nearby(mat,room,'ceramic')
-      case 'glow': return nearby(mat,room,'globe')
+      case 'steel': case 'brass': case 'chrome': case 'copper': return nearby(mat,room,'metal',d)
+      case 'smoke': case 'glass': return nearby(mat,room,'glass',d)
+      case 'glaze': case 'marble': case 'pottery': return nearby(mat,room,'ceramic',d)
+      case 'glow': return nearby(mat,room,'globe',d)
       default: return mat
     }
   }

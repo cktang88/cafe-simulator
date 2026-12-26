@@ -6,6 +6,7 @@ import { createGame } from '../sim'
 import { collections, oak } from '../sim/design'
 import { makeKitchen, makeStock } from './back'
 import { applyAOBytes } from './backAO'
+import { backLamp, dressPendants } from './backPendant'
 
 const mesh=(room:T.Group,kind:string)=>room.getObjectByName(room.name+' · '+kind) as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
 
@@ -19,6 +20,11 @@ for(const [room,build] of Object.entries({kitchen:makeKitchen,stock:makeStock}))
     const second=build(game)
     assert.ok(applyAOBytes(second,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)))
     assert.deepEqual(base.userData.colliders,second.userData.colliders)
+    const lamp=backLamp(room,dark)
+    const settings=[...lamp.tint.clone().multiplyScalar(lamp.intensity).toArray(),lamp.centre,lamp.radius]
+    for(const key of ['glass','glow','brass','chrome','steel']){
+      assert.deepEqual(mesh(second,key).material.userData.fixture,settings)
+    }
     const color=(group:T.Group,key:string)=>mesh(group,key).material.color.getHex()
     for(const key of ['wood','iron','brass'])assert.notEqual(color(base,key),color(second,key))
     for(const key of ['chrome','steel','glass','crumb','paper'])assert.equal(color(base,key),color(second,key))
@@ -46,5 +52,23 @@ test('an explicit copy of the standard design keeps the lease materials',()=>{
   const copy=makeStock(game)
   for(const key of ['wood','iron','brass','concrete','plaster','pottery']){
     assert.deepEqual(mesh(base,key).material.color,mesh(copy,key).material.color)
+  }
+})
+
+test('a large shade over the work aisle clears a standing baker',async()=>{
+  const {choices}=await import('../sim/design')
+  for(const room of ['kitchen','stock'])for(const shade of choices.shade){
+    const design={...oak,shade,drop:1520,diameter:460,bulb:4100,brightness:131}
+    const root=new T.Group()
+    dressPendants(root,room,design)
+    const fit=backLamp(room,design)
+    assert.equal(fit.intensity,1.31)
+    const bounds=new T.Box3().setFromObject(root)
+    assert.ok(bounds.min.y>2.06&&bounds.max.y<3.5,[room,shade,bounds.min.y,bounds.max.y].join())
+    let draws=0
+    root.traverse(o=>{
+      if(o instanceof T.Mesh){draws++;assert.equal(o.userData.noBake,true)}
+    })
+    assert.ok(draws>=2&&draws<=4,[shade,draws].join())
   }
 })

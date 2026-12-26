@@ -1,10 +1,14 @@
-import type { MeshStandardMaterial } from 'three'
+import { Color, Vector2, type MeshStandardMaterial } from 'three'
+import { oak, type InteriorDesign } from '../sim/design'
+import { backLamp } from './backPendant'
 
 // Nearby window openings and globe fixtures are absent from the shared café
 // HDR. Project the view ray to those real dimensions after Three's PBR pass.
 // Normal maps perturb the projected reflection, and roughness softens it.
 const response = /* glsl */ `
 varying vec3 backPoint;
+uniform vec2 backFixture;
+uniform vec3 backTint;
 float backEdge(float x, float lo, float hi, float blur) {
   return smoothstep(lo-blur,lo+blur,x)*(1.-smoothstep(hi-blur,hi+blur,x));
 }
@@ -16,8 +20,8 @@ float backBulb(vec3 P, vec3 R, vec3 center, float rough) {
   vec3 v=center-P;
   float along=dot(v,R);
   float miss=length(v-along*R);
-  float width=.145+rough*length(v);
-  return smoothstep(0.,.35,along)*backBand(miss,width)*.145/width;
+  float width=backFixture.y+rough*length(v);
+  return smoothstep(0.,.35,along)*backBand(miss,width)*backFixture.y/width;
 }
 vec3 backSource(vec3 P, vec3 R, float rough) {
   float distance=(2.54-P.x)/max(.061,R.x);
@@ -32,13 +36,13 @@ vec3 backSource(vec3 P, vec3 R, float rough) {
   // A warm penumbra around the diffusers gives the same highlights at
   // different viewing angles without a second camera or screen-space blur.
   #ifdef BAKERY_LIGHTS
-    float lamps=backBulb(P,R,vec3(-1.108,2.647,-1.007),rough)
-               +backBulb(P,R,vec3( 1.108,2.647,-1.007),rough);
+    float lamps=backBulb(P,R,vec3(-1.108,backFixture.x,-1.007),rough)
+               +backBulb(P,R,vec3( 1.108,backFixture.x,-1.007),rough);
   #else
-    float lamps=backBulb(P,R,vec3(0.,2.535,-.775),rough)
+    float lamps=backBulb(P,R,vec3(0.,backFixture.x,-.775),rough)
                +backBulb(P,R,vec3(0.,2.607,-1.874),rough);
   #endif
-  return vec3(1.,.772,.523)*glass*1.58 + vec3(1.,.555,.28)*lamps*2.52;
+  return vec3(1.,.772,.523)*glass*1.58 + backTint*lamps*2.52;
 }
 `
 
@@ -94,10 +98,15 @@ const globe = /* glsl */ `
 
 const effects={metal,glass,ceramic,globe}
 
-export function nearby(material:MeshStandardMaterial,room:string,kind:keyof typeof effects) {
+export function nearby(material:MeshStandardMaterial,room:string,kind:keyof typeof effects,d:InteriorDesign=oak) {
+  const {centre,radius,tint,intensity,custom}=backLamp(room,d)
+  const lamp=(d.bulb===oak.bulb?new Color(1,.555,.28):tint.clone()).multiplyScalar(intensity)
+  material.userData.fixture=[...lamp.toArray(),centre,custom?radius:.145]
   const header=(room==='kitchen'?'#define BAKERY_LIGHTS 1\n':'')+response
   material.customProgramCacheKey=()=>['back',room,kind].join('.')
   material.onBeforeCompile=shader=>{
+    shader.uniforms.backFixture={value:new Vector2(centre,custom?radius:.145)}
+    shader.uniforms.backTint={value:lamp}
     shader.vertexShader='varying vec3 backPoint;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\nbackPoint=position;')
     shader.fragmentShader=header+shader.fragmentShader
