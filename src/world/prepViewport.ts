@@ -2,9 +2,10 @@ import * as T from 'three'
 import {resolveDesign} from '../sim/design'
 import type {Game} from '../sim'
 import {makeBar,makeTea} from './bar'
-import {batch,box,dispose,environment,group,mat,vec} from './build'
+import {batch,box,dispose,group,mat,vec} from './build'
 import {counterMaterial} from './finishes'
 import {Lens} from './lens'
+import {ibl} from './probe'
 import {fast} from './fast'
 import {clearShot,type Motion,type PrepShot} from './prepStage'
 
@@ -86,7 +87,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
   const positionSun=lighting(l)
   const counter=workbench(l,decor)
   const optimized=l.software?fast(l.scene):null
-  const env=environment().then(map=>{
+  const env=ibl(l.software).then(map=>{
     if(disposed)return
     l.scene.environment=map
     l.scene.environmentIntensity=.69
