@@ -133,10 +133,11 @@ export function dressGuest(root:T.Group,portrait:number,name:string,member:numbe
   const options=swatches.length
   const index=member?undefined:neighborhoodIndex(name)
   const block=index===undefined?0:Math.floor(index/options)
-  // Offset the last four portraits so the two light jackets and two scarves
-  // twelve places apart in the cast don't repeat the same pair of dyes.
+  // Stagger the two tailored blazers and the two longest scarves that
+  // otherwise repeat a swatch in the same part of the roster.
+  const start=portrait===12?3:portrait*5+Math.floor(portrait/options)*7
   const selection=index===undefined?Math.floor(preferenceRoll(name,607+member*313)*options):
-    (index+portrait*5+Math.floor(portrait/options)*7+block*4)%options
+    (index+start+block*4)%options
   // Use the existing lapels on tailored jackets and a rolled collar under
   // the V-neck and canvas coat. Only one neck layer is drawn at a time.
   const scarf=root.getObjectByName('woven scarf') as Layer|undefined
