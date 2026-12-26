@@ -1,3 +1,4 @@
+import {dressedShelves} from './larder'
 import {stationLOD} from './stationLOD'
 import {storefront} from './storefront'
 import {enamel} from './enamel'
@@ -61,7 +62,7 @@ export async function room(l:Lens,g:Game,mode:View,softwareShaders=false){
    const building=group(root)
    building.add(architecture(m,l.actors,g.brand),fixtures(m,g))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
-   root.add(street(),storefront(m,g))
+   root.add(street(),storefront(m,g),dressedShelves(m,g.brand))
    place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
    place(root,stationLOD(l,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
    const [decor,small,display]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces),props(m),retail(m,g),baking])

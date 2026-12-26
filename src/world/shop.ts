@@ -1,4 +1,4 @@
-import {print} from './retailPackaging'
+import {washup} from './washup'
 import {casework,menuTexture} from './casework'
 import {counterMaterial} from './finishes'
 import * as T from 'three'
@@ -28,39 +28,6 @@ export function mug(parent:T.Group,m:T.Material,x:number,y:number,z:number,angle
  line(t,m,[[.043,.06,0],[.061,.062,0],[.071,.051,0],[.067,.034,0],[.042,.02,0]],.005,7,11)
  return t
 }
-function coffeeBag(parent:T.Group,m:Palette,label:T.Material,x:number,y:number,z:number,yaw:number){
- const g=group(parent,x,y,z,yaw)
- box(g,m.trim,0,.115,0,.153,.218,.091,.011)
- box(g,label,0,.126,.047,.123,.127,.002)
- box(g,m.trim,0,.226,0,.152,.042,.027,.005)
- box(g,m.brass,0,.231,.015,.091,.01,.007)
-}
-function wallShelf(parent:T.Group,m:Palette,g:Game){
- const s=group(parent,-4.773,0,.19,Math.PI/2)
- const label=print(m.design,g.brand,'coffee'),label2=print(m.design,g.brand,'logo'),r=random(78)
- box(s,m.panels,0,1.7,-.194,3.39,3.4,.08)
- for(let j=0;j<6;j++){
-  const h=.704+j*.448
-  box(s,m.wood,0,h,0,3.44,.059,.41,.008)
-  box(s,m.brass,0,h-.01,.209,3.436,.013,.01)
-  if(j===5)continue
-  for(let k=0;k<14;k++){
-   const x=(k-6.5)*.215
-   if(j%2===0&&k!==6)coffeeBag(s,m,(k+j)%3?label:label2,x,h+.03,.02,.22*r()-.11)
-   else if(j===1||k===6){
-    mug(s,m.ceramic,x,h+.03,.064,r()*1.15)
-    mug(s,m.ceramic,x,h+.104,.064,r()*1.15)
-   }else{
-    cyl(s,m.glass,x,h+.169,.036,.071,.268,.071,14)
-    cyl(s,m.trim,x,h+.157,.036,.069,.245*r()+.035,.069,14)
-    cyl(s,m.brass,x,h+.311,.036,.073,.02)
-   }
-  }
- }
- for(const x of [-1.64,0,1.64])box(s,m.trim,x,1.8,.16,.056,2.429,.077)
- box(s,m.trim,0,.37,0,3.41,.7,.44)
-}
-
 function brassCase(g:T.Group,m:Palette){
  const frame=group(g,1.755,barY,-.022)
  box(frame,m.trim,0,.042,0,1.15,.084,.648,.014)
@@ -83,30 +50,13 @@ function brassCase(g:T.Group,m:Palette){
 
 function rearCounter(g:T.Group,m:Palette,state:Game){
  const rear=group(g,0,0,4.32,Math.PI)
- box(rear,m.panels,0,.445,.388,9.88,.89,.788)
- box(rear,m.stone,0,.91,.416,9.95,.06,.858,.006)
+ box(rear,m.panels,0,.364,.388,9.88,.728,.788)
+ washup(rear,m)
  for(let j=0;j<15;j++){
   const x=(j-7)*.65
   box(rear,m.trim,x,.451,.79,.636,.82,.035,.009)
   box(rear,m.wood,x,.451,.81,.569,.723,.021,.009)
   box(rear,m.brass,x,.763,.838,.22,.017,.036,.006)
- }
- for(const x of [-2.9,2.9]){
-   for(let j=0;j<3;j++){
-    const h=1.59+j*.455
-    box(rear,m.wood,x,h,.176,2.36,.042,.37,.009)
-    for(let i=-4;i<5;i++){
-      const px=x+.226*i
-      if(j===0){
-        mug(rear,m.white,px,h+.022,.19,i*.22)
-        mug(rear,m.white,px,h+.096,.19,i*.22)
-      }else{
-        cyl(rear,m.ceramic,px,h+.136,.162,.084,.23)
-        cyl(rear,m.wood,px,h+.262,.162,.086,.031)
-        cyl(rear,m.brass,px,h+.292,.162,.019,.039)
-      }
-    }
-   }
  }
  const board=menuTexture(m,state)
  box(rear,m.trim,0,2.22,.096,2.65,1.53,.116)
@@ -115,7 +65,6 @@ function rearCounter(g:T.Group,m:Palette,state:Game){
 
 export function fixtures(m:Palette,state:Game){
  const g=new T.Group()
- wallShelf(g,m,state)
  rearCounter(g,m,state)
  // Service well. Cabinet face is recessed behind the bullnose.
  box(g,m.panels,-1.26,.475,0,7.2,.95,.809)

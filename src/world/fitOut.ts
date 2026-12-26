@@ -1,3 +1,4 @@
+import {dressedShelves} from './larder'
 import {stationLOD} from './stationLOD'
 import * as T from 'three'
 import type {Game} from '../sim'
@@ -43,7 +44,7 @@ export function fitOut(lens:Lens,g:Game){
   const baking=bounceData('mat/house.ao').catch(()=>null)
   const building=group(root)
   const shell=group(building),bar=group(building)
-  const seats=group(root),plants=group(root),display=group(root),facade=group(root)
+  const pantry=group(root),seats=group(root),plants=group(root),display=group(root),facade=group(root)
   const machine=place(root,stationLOD(lens,makeBar(),'espresso'),barX,barY,0)
   place(root,stationLOD(lens,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
   root.add(street())
@@ -69,6 +70,7 @@ export function fitOut(lens:Lens,g:Game){
       jobs.push(furnish(plan.layout,m,plan.pieces,true).then(f=>replace(seats,f.root)))
     if(changed(['foliage','ceramic','wood','trim','timber','metal','accent']))
       jobs.push(props(m).then(f=>replace(plants,f)))
+    if(changed([...printing,'bulb','taskLight','shelving','wall']))replace(pantry,dressedShelves(m,g.brand))
     if(changed(printing))jobs.push(retail(m,g).then(d=>replace(display,d.root)))
     const [lights,bytes]=await Promise.all([sun,baking,...jobs])
     if(closed)return false
