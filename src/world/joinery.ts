@@ -1,0 +1,151 @@
+import * as T from 'three'
+import {ball,box,cyl,group,lathe,line,rod,shade,shape,canvasTex} from './build'
+import type {Palette} from './interior'
+
+// A roundover at the lip is independent from the radius on plan. The top
+// always lands at the same service height even on the thickest slab.
+export function tabletop(g:T.Group,m:Palette,topY:number,w:number,depth:number,communal=false){
+  const design=m.design
+  const thickness=design.thickness/1000
+  const bevel=Math.min(thickness*.28,.003+.009*design.corner/100)
+  const round=design.table==='round'&&!communal
+  const oval=design.table==='oval'&&!communal
+  const halfW=w*.5-bevel,halfD=depth*.5*(oval?.8:1)-bevel
+  const limit=Math.min(halfW,halfD)
+  const fraction=design.corner/100
+  const radius=Math.max(.004,limit*(design.table==='racetrack'?.5+.498*fraction:
+    round||oval?.38+.618*fraction:.655*fraction))
+  const profile=new T.Shape()
+  // Fixed arc subdivision keeps close highlights smooth through the whole
+  // slider travel. Vary both principal radii for an elliptical top.
+  const rx=oval?radius*halfW/halfD:radius,ry=radius
+  const x=halfW-rx,y=halfD-ry
+  for(let i=0;i<4;i++){
+    const sx=i===0||i===3?1:-1,sy=i<2?1:-1
+    const start=i*Math.PI*.5
+    for(let k=0;k<=9;k++){
+      const a=start+k*Math.PI/18
+      const px=x*sx+rx*Math.cos(a),py=y*sy+ry*Math.sin(a)
+      if(i===0&&k===0)profile.moveTo(px,py)
+      else profile.lineTo(px,py)
+    }
+  }
+  profile.closePath()
+  function slab(t:number,b:number,height:number,material:T.Material){
+    const geo=new T.ExtrudeGeometry(profile,{depth:t-2*b,bevelSize:b,bevelThickness:b,bevelSegments:b>.002?2:1})
+    const p=geo.attributes.position,uv=geo.attributes.uv,n=geo.attributes.normal
+    for(let i=0;i<p.count;i++){
+      const wall=Math.abs(n.getZ(i))<.55
+      uv.setXY(i,.5+p.getX(i)/w+(wall?p.getY(i)*.6:0),.5+(wall?p.getZ(i):p.getY(i))/w)
+    }
+    const slab=shape(g,geo,material,0,height-t+b,0)
+    slab.rotation.x=-Math.PI/2
+    return slab
+  }
+  slab(thickness,bevel,topY,m.wood)
+  if(design.base==='pedestal')slab(.005,.0018,topY-thickness+.002,m.brass)
+  return topY-thickness
+}
+
+export function frame(g:T.Group,m:Palette,w:number,depth:number,high:number,shared:boolean){
+  const kind=m.design.base
+  if(kind==='pedestal'){
+    for(const x of shared?[-w*.29,w*.29]:[0]){
+      const post=group(g,x,0,0)
+      lathe(post,m.iron,[[0,.002],[.232,.002],[.24,.017],[.227,.033],[.136,.046],[.077,.063],[.045,.118],
+        [.042,high-.082],[.063,high-.05],[.166,high-.011],[.166,high]],24)
+      for(const y of [.105,high-.066])cyl(post,m.brass,0,y,0,.064,.028)
+      shade(post,0,0,0,.73,.73,.74)
+    }
+    return
+  }
+  const x=w*(shared?.367:.281),z=depth*(m.design.table==='oval'?.203:.266)
+  if(kind==='trestle'){
+    for(const side of [-1,1]){
+      const upright=group(g,x*side,0,0)
+      for(const j of [-1,1]){
+        box(upright,m.trim,0,j<0?.065:high-.032,0,.094,.064,z*2.4,.012)
+        rod(upright,m.trim,[0,.127,0],[0,high-.049,z*j],.033,.026)
+        shade(upright,0,0,z*j,.167,.145,.55)
+        box(upright,m.wood,0,.024,z*j,.089,.049,.078,.006)
+      }
+      box(upright,m.trim,0,high*.5,0,.086,high-.1,.089,.013)
+      cyl(upright,m.brass,0,high*.29,0,.061,.018)
+    }
+    box(g,m.trim,0,high*.22,0,x*2+.138,.08,.057,.005)
+  }else{
+    for(const i of [-1,1])for(const j of [-1,1]){
+      const f=group(g,i*x,0,j*z)
+      if(kind==='hairpin'){
+        const metal=m.iron
+        line(f,metal,[[-i*.013,high,0],[0,.054,0],[-i*.015,.01,-j*.011],[-i*.032,.053,-j*.022],
+          [-i*.118,high,-j*.081]],.0105,7,15)
+        cyl(f,metal,-i*.065,high-.008,-j*.046,.084,.018,.084,18)
+      }else{
+        rod(f,m.trim,[0,.009,0],[-i*.047,high,-j*.057],.019,.046,12)
+        cyl(f,m.brass,-i*.003,.039,-j*.003,.022,.072,.023,12)
+      }
+      shade(f,0,0,0,.15,.17,.68)
+    }
+  }
+}
+
+function weave(){
+  const texture=canvasTex(128,128,c=>{
+    c.fillStyle='#ad814a'
+    c.fillRect(0,0,128,128)
+    for(const angle of [0,Math.PI*.5,Math.PI*.25,Math.PI*.75]){
+      c.save()
+      c.translate(64,64);c.rotate(angle)
+      const step=angle===0||angle===Math.PI*.5?32:Math.SQRT2*16
+      for(let j=-4;j<=4;j++){
+        const x=step*j
+        c.fillStyle='#725330';c.fillRect(x-4,-96,9,192)
+        c.fillStyle='#e0ba77';c.fillRect(x-3,-96,6,192)
+        c.fillStyle='#fae6a0';c.fillRect(x+1,-96,1,192)
+      }
+      c.restore()
+    }
+  })
+  texture.wrapS=texture.wrapT=T.RepeatWrapping
+  texture.repeat.set(5,4)
+  return new T.MeshStandardMaterial({map:texture,bumpMap:texture,bumpScale:.0012,roughness:.8,side:T.DoubleSide})
+}
+
+export function chairBack(f:T.Group,m:Palette){
+  const kind=m.design.chair, bend=m.design.bend/100
+  const timber=m.trim, width=.186,join=.798, rise=.013+bend*.07
+  const deep=(x:number)=>-.163-bend*.104*(1-(x/width)**2)
+  const top=(x:number)=>join+rise*(1-(x/width)**2)
+  const points=(h:(x:number)=>number)=>Array.from({length:9},(_,k)=>{
+    const x=width*(k/4-1)
+    return [x,h(x),deep(x)] as [number,number,number]
+  })
+  for(const side of [-1,1]){
+    const x=width*side
+    rod(f,timber,[side*.123,.344,-.127],[x,join,-.163],.019,.021,10)
+    ball(f,timber,x,join,-.163,.022,10)
+  }
+  line(f,timber,points(top),.024,9,24)
+  if(kind==='hoop'){
+    line(f,timber,points(x=>top(x)-.069-.073*(x/width)**2),.013,7,17)
+    for(const x of [-.071,0,.071])rod(f,timber,[x,.408,-.151],[x,top(x)-.08,deep(x)],.009)
+  }else if(kind==='spindle'){
+    for(let i=-3;i<=3;i++){
+      const x=i*.044
+      rod(f,timber,[x*.82,.409,-.145],[x,top(x),deep(x)],.008,.011,8)
+    }
+  }else{
+    const mesh=new T.PlaneGeometry(.36,.196,16,4)
+    const p=mesh.attributes.position
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),ratio=(p.getY(i)+.098)/.196
+      p.setXYZ(i,x,.6+(top(x)-.6)*ratio,deep(x))
+    }
+    mesh.computeVertexNormals()
+    const panel=kind==='cane'?weave():m.seat.clone()
+    panel.side=T.DoubleSide
+    shape(f,mesh,panel)
+    line(f,timber,points(()=>.6),.016,7,18)
+  }
+}

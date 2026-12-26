@@ -1,3 +1,7 @@
+import {chairBack,frame,tabletop} from './joinery'
+import {designForPiece} from '../sim/design'
+import {furnitureMaterials} from './finishes'
+import {luminaire} from './lamps'
 import * as T from 'three'
 import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,rod,shade,shape,vec,canvasTex,type Point} from './build'
 import {grid,type Palette} from './interior'
@@ -7,9 +11,9 @@ export type {Seat} from './seating'
 
 export function smallVase(parent:T.Group,m:Palette,x:number,y:number,z:number,seed:number){
  const vase=group(parent,x,y,z),r=random(seed)
- const glaze=mat([0x966345,0x7f8d67,0xa48555,0xf1e6d0][seed%4],.28)
+ const glaze=mat(seed%2?m.design.ceramic:m.design.accent,.28)
  lathe(vase,glaze,[[0,0],[.031,0],[.038,.006],[.044,.06],[.043,.081],[.031,.099],[.022,.106],[.021,.13],[.023,.132],[.017,.133],[.016,.11]],18)
- const petals=mat(seed%3?0xf4bc54:0xfff3d1,.83)
+ const petals=mat(seed%3?m.design.accent:m.design.paper,.83)
  for(let j=0;j<9;j++){
    const dx=.18*(r()-.5),dz=.15*(r()-.5),y=.19+.115*r()
    rod(vase,m.leaf,[0,.09,0],[dx,y,dz],.0017,.0012,5)
@@ -34,49 +38,56 @@ export function chairs(g:T.Group,m:Palette,x:number,z:number,yaw:number,stool=fa
  cyl(f,timber,0,height-.013,0,r,.045,r+.006,32)
  const cushion=group(f,0,height,0)
  lathe(cushion,m.seat,[[0,0],[r*.91,0],[r,.01],[r,.03],[r-.017,.04],[r-.045,.042],[0,.045]],32)
- if(!stool){
-   line(f,timber,[[-.13,.33,-.13],[-.189,.58,-.14],[-.181,.826,-.153],[-.129,.876,-.212],[0,.88,-.24],[.129,.876,-.212],[.181,.826,-.153],[.189,.58,-.14],[.13,.33,-.13]],.022,10,32)
-   line(f,timber,[[-.182,.66,-.141],[-.128,.771,-.186],[0,.806,-.203],[.128,.771,-.186],[.182,.66,-.141]],.015,8,18)
-   for(const j of [-1,0,1])rod(f,timber,[j*.071,.398,-.163],[j*.079,.79,-.198],.009)
- }
+ if(!stool)chairBack(f,m)
  shade(f,0,.0002,0,.86,.82,.34)
 }
-function table(g:T.Group,m:Palette,size:number,shared:boolean,i:number){
- const top=group(g,0,.72,0)
- if(shared){
-  box(top,m.wood,0,.007,0,1.42,.048,.72,.018)
-  for(const s of [-1,1])for(const t of [-1,1])box(g,m.trim,s*.6,.359,t*.28,.066,.71,.066,.009)
- }else{
-  const disk=group(top)
-  lathe(disk,m.wood,[[0,-.019],[size-.012,-.019],[size,-.011],[size,.022],[size-.007,.03],[0,.03]],44)
-  cyl(top,m.brass,0,-.02,0,size-.003,.009,size-.003,44)
-  cyl(top,m.wood,0,.031,0,size-.007,.003,size-.007,44)
-  lathe(g,m.iron,[[0,.002],[.232,.002],[.24,.017],[.227,.033],[.136,.046],[.077,.063],[.045,.143],[.042,.615],[.063,.65],[.166,.692],[.166,.709]],24)
-  for(const y of [.105,.636])cyl(g,m.brass,0,y,0,.064,.028)
-  shade(g,0,0,0,.73,.73,.74)
+function setting(g:T.Group,m:Palette,x:number,y:number,z:number,i:number){
+ const kind=m.design.arrangement
+ if(kind==='bare')return
+ if(kind==='flowers')smallVase(g,m,x,y,z,i+1)
+ if(kind==='candle'){
+   const jar=group(g,x,y,z)
+   lathe(jar,m.ceramic,[[0,0],[.044,0],[.049,.004],[.046,.072],[.044,.076],[.042,.076],[.04,.054],[0,.054]],26)
+   cyl(jar,m.white,0,.056,0,.04,.009)
+   cyl(jar,m.black,0,.065,0,.0015,.016)
+   ball(jar,m.lamp,0,.084,0,.007,11).scale.y=2.38
+   shade(jar,0,0,0,.18,.18,.62)
  }
- shade(g,0,0,0,1.33,1.33,.21)
- smallVase(g,m,.018,.754,.03,i+1)
- if(i%2===0){
-  const menu=group(g,-.11,.753,-.078,.45)
+ if(kind==='card'){
+  const menu=group(g,x,y,z,.45)
   box(menu,m.trim,0,.02,0,.089,.039,.043,.006)
   box(menu,m.white,0,.08,0,.079,.11,.004)
-  for(let j=0;j<6;j++)box(menu,m.trim,0,.119-.011*j,.0024,.057,.002,.001)
+  for(const face of [-1,1]){
+    for(let j=0;j<5;j++)box(menu,m.trim,0,.099-.011*j,face*.0024,.057,.002,.001)
+    box(menu,m.accent,0,.119,face*.0024,.045,.009,.001)
+  }
  }
+}
+function table(g:T.Group,m:Palette,size:number,shared:boolean,i:number){
+ const w=shared?1.42:size*2,depth=shared?.72:size*2
+ const h=tabletop(g,m,.753,w,depth,shared)
+ frame(g,m,w,depth,h,shared)
+ shade(g,0,0,0,1.33,1.33,.21)
+ setting(g,m,.018,.754,.03,i)
 }
 function couch(g:T.Group,m:Palette,bench:boolean){
  const w=bench?1.57:1.42,leather=m.seat
  box(g,m.trim,0,.182,0,w,.28,.6,.03)
  box(g,leather,0,.58,-.272,w,.655,.175,.082).rotation.x=-.096
  box(g,leather,0,.387,.018,w,.158,.542,.06)
- for(let j=-6;j<=6;j++){
+ if(m.design.quilting==='buttons'){
+   for(let i=0;i<3;i++)for(let j=0;j<(i===1?8:7);j++){
+     const x=(j-(i===1?3.5:3))*w/8
+     ball(g,m.brass,x,.54+.13*i,-.181-.012*(i-1),.013,9).scale.z=.67
+   }
+ }else if(m.design.quilting==='channel')for(let j=-6;j<=6;j++){
    box(g,leather,j*w/13,.674,-.17,w/13-.002,.438,.123,.048).rotation.x=-.096
    ball(g,m.brass,j*w/13,.78,-.123,.009,8)
  }
  for(const s of [-1,1]){
    if(!bench){
      box(g,leather,s*(w*.5-.036),.422,0,.145,.396,.664,.064)
-     const pillow=box(g,s===1?m.wood:m.white,s*.433,.599,-.052,.354,.347,.186,.091)
+     const pillow=box(g,s===1?m.accent:m.white,s*.433,.599,-.052,.354,.347,.186,.091)
      pillow.rotation.set(-.33,.08,s*.22)
    }
    for(const t of [-1,1])cyl(g,m.brass,s*w*.41,.043,.214*t,.029,.086)
@@ -99,14 +110,19 @@ export function bookshelf(g:T.Group,m:Palette){
    }
  }
 }
-export async function furnish(layout:Game['decor']['layout'],m:Palette,pieces?:Game['decor']['pieces']){
+export async function furnish(layout:Game['decor']['layout'],house:Palette,pieces?:Game['decor']['pieces'],separate=false){
  const root=new T.Group()
  const seats:Seat[]=[],boxes:T.Box3[]=[]
  const foliage=layout.includes('plant')?await model('potted_plant_04'):null
  const shared=new T.Group()
  root.add(shared)
  for(const {slot:i,item,x,z,yaw:face,seats:spots} of seating(layout,pieces)){
+   const custom=pieces?.[i]
+   const m=custom&&Object.keys(custom).length>1?
+     {...house,...furnitureMaterials(designForPiece(house.design,custom))}:house
    const f=group(shared,x,0,z,face)
+   f.name='slot-'+i
+   f.userData.slot=i
    seats.push(...spots)
    if(item==='bistro'||item==='communal'){
      const big=item==='communal'
@@ -116,30 +132,35 @@ export async function furnish(layout:Game['decor']['layout'],m:Palette,pieces?:G
        chairs(f,m,k,d,yaw)
      }
    }else if(item==='plant'&&foliage){
-     const plant=place(root,foliage.clone(),x,.004,z,i+face)
+     const plant=place(f,foliage.clone(),0,.004,0,i)
+     const flowerPot=group(f)
+     lathe(flowerPot,m.ceramic,[[0,.001],[.133,.001],[.156,.024],[.177,.217],[.177,.236],[.166,.239],[.159,.227],[.156,.154]],28)
+     cyl(flowerPot,m.brass,0,.203,0,.177,.009)
      plant.scale.setScalar(2.33)
      shade(f,0,.002,0,.88,.88,.6)
    }else if(item==='lamp'){
      lathe(f,m.iron,[[0,0],[.227,0],[.207,.032],[.043,.055],[.024,.1],[.022,1.5],[0,1.52]],30)
      cyl(f,m.brass,0,1.477,0,.07,.17)
-     ball(f,m.lamp,0,1.667,0,.228)
-     cyl(f,m.brass,0,1.784,0,.279,.19,.119)
+     const head=group(f,0,1.667,0)
+     head.rotation.z=Math.PI
+     luminaire(head,m,0,0,0,m.design.diameter*.00067)
      shade(f,0,0,0,.68,.68)
    }else if(item==='shelf'){
      bookshelf(f,m)
    }else if(item==='stool'){
      chairs(f,m,0,-.335,0,true)
-     box(f,m.wood,0,.974,.062,1.2,.052,.44,.018)
+     tabletop(group(f,0,0,.062),m,1,1.2,.44,true)
      for(const sign of [-1,1])box(f,m.iron,sign*.5,.47,.064,.076,.94,.22)
-     smallVase(f,m,.388,1,.068,i)
+     setting(f,m,.388,1,.068,i)
    }else if(item==='sofa'||item==='bench'){
      couch(group(f,0,0,-.396),m,item==='bench')
      const pos=group(f,0,0,.328)
      table(pos,m,.322,false,i)
    }
+   if(separate)batch(f)
    const half=item==='lamp'||item==='plant'?.319:.823
    boxes.push(new T.Box3(vec(x-half,0,z-half),vec(x+half,1.2,z+half)))
  }
- batch(shared)
+ if(!separate)batch(shared)
  return {root,seats,boxes}
 }
