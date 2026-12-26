@@ -1,3 +1,4 @@
+import {listedPortions} from './sellable'
 import {ingredientCost} from '../sim/inventory'
 import {cents} from '../sim/common'
 import {StarterMenus} from './StarterMenus'
@@ -62,7 +63,7 @@ function MenuSwitch({product, game, change}: ItemProps) {
 
 function MenuRow(props: ItemProps) {
   const {product, game, screen} = props
-  const count = available(game, product)
+  const count = listedPortions(game, product)
   return <div className="mg-menu-row">
     <button type="button" className="mg-product-link" data-item={product.id} onClick={() => screen('edit/' + product.id)} aria-label={`Edit ${product.name}`}>
       <ProductArt brand={game.brand} product={product} size={54} />
@@ -98,9 +99,9 @@ function MenuBoard({ game }: {game: Game}) {
     <h3>{game.brand.name}</h3>
     {groups.map(({title,list}) => list.length > 0 && <section key={title}>
       <h4>{title}</h4>
-      {list.map(p => <div key={p.id} className={available(game,p) === 0 ? 'mg-unavailable' : ''}>
+      {list.map(p => <div key={p.id} className={listedPortions(game,p) === 0 ? 'mg-unavailable' : ''}>
         <span>{p.name}</span><i aria-hidden/>
-        <span>{available(game,p) ? money(p.price) : 'Sold out'}</span>
+        <span>{listedPortions(game,p) ? money(p.price) : 'Sold out'}</span>
       </div>)}
     </section>)}
     {!listed.length && <p>List your first item to fill the board.</p>}
@@ -120,7 +121,7 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
     <div className="mg-between mg-menu-heading">
       <div className="mg-stack mg-tight">
         <h3>{setup ? 'Your opening menu' : 'On the board'}</h3>
-        <p className="mg-copy">{listed.length} listed · {specials.length} of {MAX_SPECIALS} specials · {listed.filter(p => !available(game, p)).length} sold out</p>
+        <p className="mg-copy">{listed.length} listed · {specials.length} of {MAX_SPECIALS} specials · {listed.filter(p => !listedPortions(game, p)).length} sold out</p>
       </div>
       <button type="button" className="mg-primary" data-item="new" disabled={game.products.length >= MAX_PRODUCTS}
         onClick={() => screen('new')}><Plus size={17}/> New recipe</button>

@@ -1,6 +1,7 @@
+import {listedPortions} from './sellable'
 import {Armchair,ArrowRight,BookOpen,BookMarked,Boxes,ChartNoAxesCombined,ChevronLeft,Clock3,Croissant,Megaphone,Shirt,SwatchBook,Users,Wrench,X} from 'lucide-react'
 import {Logo} from '../Art'
-import {available,money,seats,weekday,MAX_STAFF,restockQuote,type Game} from '../sim'
+import {money,seats,weekday,MAX_STAFF,restockQuote,type Game} from '../sim'
 import {cash,timeLabel,type PanelProps} from './common'
 import Management from './index'
 import {Frontispiece} from './Frontispiece'
@@ -53,7 +54,7 @@ type DeskProps=PanelProps & {finish:()=>void;back:()=>void;editing:boolean}
 export function Desk(props:DeskProps){
  const {tab,game:g,setup,go,back,finish,editing}=props
  const enabled=g.products.filter(p=>p.enabled)
- const ready=enabled.filter(p=>available(g,p)>0)
+ const ready=enabled.filter(p=>listedPortions(g,p)>0)
  const chapter=tab==='policies'?'hours':tab
  const index=tabs.findIndex(([id])=>id===chapter)
  const office=tab==='office'
@@ -77,10 +78,10 @@ export function Desk(props:DeskProps){
       </button>)}
     </nav>}
     {office?<Directory {...props}/>:<Management {...props}/>}
-    {setup&&<footer>
+    {setup&&!editing&&<footer>
       <span><b>{ready.length}</b> ready to sell <i/> {count} special{count===1?'':'s'}</span>
-      <button className="setup-design" disabled={editing} onClick={()=>go('studio')}><SwatchBook size={18}/>Design studio</button>
-      <button className="solid" onClick={finish} disabled={editing||!ready.length}>{editing?'Finish editing':!ready.length?'Add an item':'Enter café'}<ArrowRight size={17}/></button>
+      <button className="setup-design" onClick={()=>go('studio')}><SwatchBook size={18}/>Design studio</button>
+      <button className="solid" onClick={finish} disabled={!ready.length}>{!ready.length?'Add an item':'Enter café'}<ArrowRight size={17}/></button>
     </footer>}
   </section>
  </div>
