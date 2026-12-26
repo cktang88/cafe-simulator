@@ -243,7 +243,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       const yaw=root.rotation.y
       look.target.set(dx*cos(yaw)-dz*sin(yaw),tray?1.478:2.53,dx*sin(yaw)+dz*cos(yaw))
     }
-    look.down=weight*Math.max(check,call*reading,.71*glance)
+    look.down=weight*Math.max(check,call*reading,.902*glance)
     const active=dominant===1?0:1
     arms[1-active](time)
     arms[active](time)

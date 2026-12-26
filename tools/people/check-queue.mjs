@@ -15,6 +15,7 @@ try{
   await page.goto(new URL('/__waiting',server.resolvedUrls.local[0]).href)
   const rows=await page.evaluate(async()=>{
     const {makePerson}=await import('/src/world/people.ts')
+    const {lane}=await import('/src/world/castPath.ts')
     const rows=[]
     for(let id=0;id<16;id++){
       const person=await makePerson(id,'guest')
@@ -23,6 +24,15 @@ try{
       const u=root.position.clone(),v=u.clone(),w=u.clone(),target=u.clone(),q=root.quaternion.clone()
       const point=o=>o.getWorldPosition(u).clone()
       const ang=(a,b,c)=>v.subVectors(point(b),point(a)).angleTo(w.subVectors(point(c),point(b)))*180/Math.PI
+      const eyes=['LEye','REye'].map(name=>root.getObjectByName(name))
+      function aimError(target){
+        let worst=0
+        for(const eye of eyes){
+          v.set(1,0,0).applyQuaternion(eye.getWorldQuaternion(q))
+          worst=Math.max(worst,Math.round(w.subVectors(target,point(eye)).angleTo(v)*180/Math.PI))
+        }
+        return worst
+      }
       for(const name of ['Nia','Vera','Ian','Eli','Priya']){
         const main=['Nia','Eli'].includes(name)
         Object.assign(root.userData,{activity:'waiting',task:'line',customer:name,main})
@@ -46,13 +56,7 @@ try{
           if(name==='Ian'&&root.getObjectByName('wristwatch')?.visible)row.watch=true
           if(name==='Vera'&&i>16&&device?.visible){
             device.getWorldPosition(target)
-            let glance=0
-            for(const side of ['L','R']){
-              const eye=root.getObjectByName(side+'Eye')
-              v.set(1,0,0).applyQuaternion(eye.getWorldQuaternion(q))
-              glance=Math.max(glance,Math.round(w.subVectors(target,point(eye)).angleTo(v)*180/Math.PI))
-            }
-            if(glance<9)row.reading++
+            if(aimError(target)<9)row.reading++
             row.reach=Math.round(target.z*1000)
           }
         }
@@ -92,6 +96,34 @@ try{
         rows.push(row)
       }
       rows.push({id,turns})
+      // Standing in the second spot, aim at the shop objects in world
+      // space. Both eyes must find them and then look away again.
+      const spot=lane(1)
+      root.position.set(spot.x,0,spot.z)
+      root.rotation.y=spot.yaw
+      for(const name of ['Priya','June']){
+        const folded=name==='Priya'
+        Object.assign(root.userData,{activity:'waiting',task:'line',customer:name,main:false,checking:false})
+        if(folded)target.set(1.405,1.478,-.259) // pastry tray
+        else target.set(.634,2.53,4.16) // menu
+        const row={id,name,looking:0,away:0,near:1000,far:0}
+        const finger=root.getObjectByName('RFinger22')
+        for(let i=0;i<216;i++){
+          person.update(.05,false,false)
+          if(i<22)continue
+          if(aimError(target)<9)row.looking++
+          else row.away++
+          if(!folded)continue
+          // Distance from the far joint of the middle finger to the
+          // opposite forearm segment, allowing for a cuff and finger pad.
+          const tip=point(finger),start=point(arm[0][1]),axis=point(arm[0][2]).sub(start)
+          const t=Math.max(0,Math.min(1,v.subVectors(tip,start).dot(axis)/axis.lengthSq()))
+          const gap=Math.round(1000*tip.distanceTo(start.addScaledVector(axis,t)))
+          row.near=Math.min(row.near,gap)
+          row.far=Math.max(row.far,gap)
+        }
+        rows.push(row)
+      }
       person.dispose()
     }
     return rows
@@ -105,6 +137,7 @@ try{
   }
   const poses=rows.filter(r=>'contact' in r)
   if(process.env.DETAIL)console.table(poses)
+  if(process.env.DETAIL)console.table(rows.filter(r=>'looking' in r))
   console.log('Motion ranges at the counter',Object.fromEntries(
     ['turn','lateral','contact','gesture','still','retract','elbows'].map(key=>{
       const values=poses.map(p=>p[key])
@@ -112,6 +145,11 @@ try{
     })))
   for(const row of rows){
     const reason=JSON.stringify(row)
+    if('looking' in row){
+      assert(row.looking>12&&row.away>30,reason)
+      if(row.name==='Priya')assert(row.near>=40&&row.far<=80,reason)
+      continue
+    }
     if(row.turns){
       assert(row.turns[1]-row.turns[0]>12,reason)
       continue
