@@ -228,10 +228,11 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   const chat = motion('talk')
   // A new duty can interrupt a previous transition. Retain each current
   // weight rather than fading from a single, possibly outdated, capture.
+  if (role === 'staff') root.userData.whiskOffset = new T.Vector3()
   const duties = role === 'staff' ? {
     actions: [rest, chat, motion('prepare'), motion('work')],
     weights: new Float32Array(4),
-    aim: workPose(actor),
+    aim: workPose(actor,root.userData.whiskOffset,index),
     mix: 0, brew: 0,
     fallback: index % 2 ? 'brew' : 'mix',
   } : undefined
@@ -276,7 +277,8 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
       duties.mix += (Number(root.userData.work === 'mix') - duties.mix) * t
       duties.brew += (Number(root.userData.work === 'brew') - duties.brew) * t
       for (let i = 0; i < duties.actions.length; i++) {
-        const target = i === job ? 1 - speak : i === 1 ? speak : 0
+        const settle = job===3 && root.userData.work ? .23 : 0
+        const target = i === job ? 1 - speak - settle : i === 1 ? speak : i === 0 ? settle : 0
         duties.weights[i] += (target - duties.weights[i]) * t
         blend(duties.actions[i], duties.weights[i] * planted)
       }

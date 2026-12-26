@@ -5,14 +5,14 @@ import {planStaff} from '../sim/service'
 import {batch,cyl,lathe,line,mat,rod} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
 import type {Work} from './people'
+import {tray,bowl,whiskTip,whiskAxis} from './workPose'
 import type {Pose} from './seating'
 
 export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product}
 const front=(x:number,yaw=0):Pose=>({x,z:.994,yaw:Math.PI+yaw})
 const till=front(.805,.48),milk=front(-.819,-.23),grinder=front(-2.856,-.37)
 const coffee=[front(-1.57),front(-2.24),milk]
-// The primary position places the rim between the palms at y=1.04 and
-// clears the leading edge of the tea bench at z=3.475 by 24 mm.
+// The bowl rests on the 94 cm bench, clear of its front edge by 24 mm.
 const tea=[{x:.165,z:3.215,yaw:0},{x:.876,z:2.99,yaw:0},{x:-.574,z:2.99,yaw:0}]
 
 // Walk to the right station as the owner considers a ticket. A forecast
@@ -62,7 +62,7 @@ export function crewVessel(work:'brew'|'mix',p:Product){
   const liquid=mat(hex(drinkBlend(p).top),.3)
   root.name=work+'-'+p.id
   if(work==='brew'){
-    root.position.set(-.05,1.332,.335)
+    root.position.copy(tray)
     lathe(root,mat(0x805033,.39),[[0,-.008],[.08,-.008],[.099,.002],[.097,.008],[.076,0],[0,0]],24)
     if(p.temp==='hot'){
       lathe(root,glaze,[[.024,0],[.03,.002],[.04,.018],[.045,.049],[.045,.078],[.041,.078],[.04,.059]],20)
@@ -74,15 +74,30 @@ export function crewVessel(work:'brew'|'mix',p:Product){
       rod(root,glaze,[0,.122,0],[-.026,.197,.012],.003,.003,8)
     }
   }else{
-    root.position.set(-.025,.94,.36)
+    root.position.copy(bowl)
     lathe(root,glaze,[[.037,0],[.04,.004],[.04,.011],[.065,.023],[.074,.042],[.076,.095],[.07,.095],[.068,.069]],24)
     cyl(root,liquid,0,.078,0,.071,.004,.071,22)
-    const bamboo=mat(0xd8ad6f,.51)
-    rod(root,bamboo,[.022,.074,0],[.114,.146,0],.005,.009,12)
-    if(p.category==='matcha')for(let i=0;i<12;i++){
-      const a=i*Math.PI/6
-      rod(root,bamboo,[.024+.009*Math.sin(a),.076,.014*Math.cos(a)],[.05,.095,0],.0017,.0013,5)
-    }
+    // Batch the bowl and whisk independently so the bowl stays planted.
+    batch(root)
+    const tool=new T.Group()
+    tool.name='Bamboo whisk'
+    root.add(tool)
+    const shaft=new T.Group(),bamboo=mat(0xd8ad6f,.51)
+    tool.add(shaft)
+    shaft.position.copy(whiskTip)
+    shaft.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),whiskAxis)
+    cyl(shaft,bamboo,0,.111,0,.011,.141,.012,14)
+    if(p.category==='matcha'){
+      const binding=mat(0x463125,.82)
+      cyl(shaft,binding,0,.046,0,.0118,.005,.0118,14)
+      for(let i=0;i<18;i++){
+        const a=i*Math.PI/9,x=Math.sin(a),z=Math.cos(a)
+        line(shaft,bamboo,[[.016*x,0,.016*z],[.02*x,.013,.02*z],
+          [.017*x,.025,.017*z],[.01*x,.045,.01*z]],.00125,4,6)
+      }
+    }else cyl(shaft,bamboo,0,.021,0,.006,.043,.011,10)
+    batch(tool)
+    return root
   }
   return batch(root)
 }

@@ -393,6 +393,9 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
           a.held=crewVessel(data.work,p)
           root.add(a.held)
         }
+        if(data.work==='mix'&&data.whiskOffset){
+          a.held.getObjectByName('Bamboo whisk')?.position.copy(data.whiskOffset)
+        }
       }else if(a.held){
         clearSetting(a.held)
         a.held=undefined

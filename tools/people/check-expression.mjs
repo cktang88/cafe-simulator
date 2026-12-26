@@ -68,12 +68,11 @@ try {
       const root=person.root
       const hand=side=>root.getObjectByName(side+'Hand').getWorldPosition(root.position.clone())
       let maxJump=0,previous=hand('L')
-      const palm=side=>hand(side).lerp(root.getObjectByName(side+'Finger2').getWorldPosition(root.position.clone()),.5)
       const poses=[]
       for(const work of ['idle','cash','brew','mix','idle']){
         root.userData.work=work
-        let height=0,reach=0,contact=0,blend=0
-        const mixing=work==='mix',active=mixing||work==='brew'
+        let height=0,reach=0,blend=0
+        const active=work==='mix'||work==='brew'
         const frames=active?1750:75
         for(let f=0;f<frames;f++){
           person.update(1/60,false,work==='cash')
@@ -84,14 +83,8 @@ try {
           height+=(next.y+hand('R').y)/((frames-45)*2)
           reach+=(next.z+hand('R').z)/((frames-45)*2)
           blend=root.userData.workBlend
-          if(active)for(const side of ['L','R']){
-            const p=palm(side)
-            const sign=side==='L'?1:-1
-            const x=mixing?-.025+.077*sign:-.05+.095*sign
-            contact=Math.max(contact,Math.hypot(p.x-x,p.y-(mixing?1.04:1.335),p.z-(mixing?.36:.335)))
-          }
         }
-        poses.push({height,reach,contact,blend})
+        poses.push({height,reach,blend})
       }
       results.push({id,poses,maxJump})
       person.dispose()
@@ -102,7 +95,7 @@ try {
     const [idle,,brew,mix,again]=row.poses
     const reason=JSON.stringify(row)
     assert(row.maxJump<.112,reason)
-    assert(brew.contact<.024 && mix.contact<.024,reason)
+    // Deformed finger-to-vessel distances are checked in check-contact.mjs.
     assert(brew.blend>.99 && mix.blend>.99 && again.blend===0,reason)
     assert(Math.abs(idle.height-again.height)<.1,reason)
     assert(brew.height>idle.height+.22 && mix.reach>idle.reach+.17,reason)
