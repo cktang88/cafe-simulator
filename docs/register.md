@@ -2,7 +2,7 @@
 
 The service counter has three working areas. Espresso, rinsing and milk live on the left. The center stays clear for handoff. On the right, a thermal printer, folded pastry bags and bell sit within reach of the till beside the glass case. A short cable passes through the worktop behind the printer. The mark and lettering on the paper follow the player’s shop.
 
-The register shows shop hours between sales. During a sale it follows the ticket selected at the counter or in first-person mode. The order's original quantities and prices stay on the display when the menu changes. The screen lists oat milk or extra-shot charges separately and uses the ticket total. A completed order disappears when the guest leaves. Only the screen is live, so a new selection can use the cached room and shadows.
+The register shows shop hours between sales. During a sale it follows the ticket selected at the counter or in first-person mode. The order's original quantities and prices stay on the display when the menu changes. The screen lists oat milk and extra-shot charges separately. A [pickup discount](guests.md#at-pickup) adds a negative line and immediately changes the amount due. A completed order disappears when the guest leaves. Only the screen is live, so a new selection can use the cached room and shadows.
 
 ## Reference photographs
 

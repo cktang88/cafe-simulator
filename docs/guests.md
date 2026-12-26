@@ -12,6 +12,9 @@ Sources checked on 26 December 2026. Reviews are useful evidence about the exper
 | [Tatte Bakery & Cafe in Boston](https://laptopfriendly.co/boston/tatte-bakery-cafe) | Several work-related fields are unknown. The [interior study](interior-study.md) shows observable details of the furnishings. | A photo can inform the furniture. It cannot tell us who is allowed to open a laptop. The owner sets that policy. |
 | [SoundPrint venue manager guidance](https://www.soundprint.co/venue-managers-tips) | Drinks equipment near seats can interfere with conversation. The guidance suggests controlling reflections with acoustic treatment. | Soft finishes, acoustic lining and distance from the bar affect the local mix. The quiet rule dampens voices, while espresso service still makes noise. |
 | [The Guardian on restaurant noise in London](https://www.theguardian.com/uk-news/2022/jun/24/its-atmosphere-is-noise-of-londons-restaurants-just-part-of-the-charm) | Some guests welcome a buzz while others struggle to follow their conversation. | Individuals have different tolerances. A lively table can make friends happy and send a reader home early. |
+| [Barista Hustle on extraction](https://www.baristahustle.com/coffee-extraction-and-how-to-taste-it/) and [the Espresso Compass](https://www.baristahustle.com/the-espresso-compass/) | Strength and extraction are separate. Sourness, bitterness and dilution can overlap. | A guest describes one symptom after a large miss. The game uses measured dose, time and volume as simplified cues. |
+| [Ippodo’s matcha latte](https://ippodotea.com/blogs/recipes-to-brew-japanese-tea/matcha-latte-recipe) | Preparing the powder and whisking it into a foam happen before the milk goes in. | A guest can notice clumps after a rushed whisk. A crooked leaf has no effect on taste. |
+| [de Matos, Henrique and Rossi, Service Recovery Paradox](https://doi.org/10.1177/1094670507303012) and [Bain on responding to feedback](https://www.bain.com/insights/closing-the-loop/) | The meta-analysis found stronger evidence for effects on satisfaction than on purchase intent. The case studies describe how staff use context when following up. | Guests can appreciate a replacement and still leave a middling review after a long wait. A regular may bring up that cup on a later visit. |
 
 ## What the owner can change
 
@@ -23,6 +26,14 @@ Sources checked on 26 December 2026. Reviews are useful evidence about the exper
 
 **Small talk** is optional. Regulars can follow up on a previous conversation, exacting guests care about an accurate read-back, and a commuter in a hurry often appreciates a quick response. Payment remains tied to serving the order. [Characters and recorded motion](people.md) and [audio](audio.md) cover the 3D and sound production.
 
+## At pickup
+
+An exacting guest can notice an overlong shot, clumps of matcha or too much ice. Even a good cup can cool or melt on the counter. When **Check drink** appears on a ready ticket, tap it or press **T** to hear the guest. The clock stops while you talk. You can also serve immediately and accept the effect on tips and reviews.
+
+**Remake one drink** shows the cost and prep time. The first cup goes to waste. The second uses fresh stock, including a lid and cup for takeaway. Staff keep the original ticket, place and deadline. **Take 25% off one drink** includes that cup’s oat milk or extra shot. Food, gifts and the rest of the round keep their original prices. Either choice settles that complaint once. The [register](register.md) and the receipt update together.
+
+**House rules → Cup issues** sets the response for staff. Under the remake policy they use the discount if time or unreserved stock runs short. Crew skill, queue pressure, equipment wear, long shifts and reading back an order affect the chance of a complaint. The discount, time limits and likelihoods are gameplay choices. **Journal → Regulars** records how the last cup was handled. A returning guest may still pick up a conversation you started before the complaint.
+
 ## Testing a change
 
-Run `node --import tsx --test src/sim/{house,tables,dialogue,incidents}.test.ts` for focused simulation checks. Run `node --import tsx tools/policies.mjs` for phone and desktop controls. `node tools/audio.mjs` checks the browser mix. The [review board](priorities.md) records larger trials.
+Run `node --import tsx --test src/sim/{house,tables,dialogue,incidents,cupCheck,remake}.test.ts` for focused simulation checks. Run `node --import tsx tools/policies.mjs` for phone and desktop controls. `node --import tsx tools/check-cup.mjs` checks both remedies through handoff and reload. Set `WEBGL=1` to check the speaking guest and the remake in the 3D café. `node tools/audio.mjs` checks the browser mix. The [review board](priorities.md) records larger trials.
