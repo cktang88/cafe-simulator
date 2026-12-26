@@ -1,4 +1,4 @@
-import { bases, BATCH_SIZE, ingredients, INTEREST, MAX_LOAN, MAX_PRODUCTS } from './catalog'
+import { bases, BATCH_SIZE, ingredients, INTEREST, MAX_LOAN, MAX_PRODUCTS, RENT } from './catalog'
 import { borrow, seats } from './business'
 import { cents, log, money, planningOnly, spend } from './common'
 import { buyStock, ingredientCost } from './inventory'
@@ -42,9 +42,10 @@ function firstSale(g:Game, p:Product, needsCup:boolean) {
   return {order, cost:cents(order.reduce((sum,line)=>sum+line.cost,0))}
 }
 
-function cheapestOpening(g:Game, needsCup:boolean) {
+function cheapestOpening(g:Game, needsCup:boolean, foodAndDrinkOnly=false) {
   let item:Product = basics[0], cost = Infinity, order:PackLine[]=[]
   for (const p of [...g.products,...basics]) {
+    if(foodAndDrinkOnly&&p.category==='merch')continue
     const quote = firstSale(g,p,needsCup)
     if (quote.cost < cost) {
       cost=quote.cost
@@ -104,7 +105,7 @@ function houseCoffee(g:Game):Product {
   return {...coffee,name}
 }
 
-function quote(g:Game, coffee:Product) {
+function quote(g:Game, coffee:Product, retailOnly=false) {
   const order = coffeePacks(g,true)
     .map(i=>({id:i.id,label:`${i.pack}${i.unit==='pc'?'':' '+i.unit} ${i.name.toLowerCase()}`,cost:i.cost}))
   const supplies = cents(order.reduce((total,i)=>total+i.cost,0))
@@ -115,7 +116,7 @@ function quote(g:Game, coffee:Product) {
   const fee = cents(principal * supplierTerms.fee)
   const advance = cents(principal + fee)
   const balance = cents((g.supplierDebt ?? 0) + advance)
-  const terms = {day:g.day, cash:g.money, order, supplies, bank, fee, advance, balance,
+  const terms = {day:g.day, cash:g.money, order, supplies, bank, fee, advance, balance, retailOnly,
     id:coffee.id, name:coffee.name, price:coffee.suggested}
   return {...terms, confirmation:JSON.stringify(terms)}
 }
@@ -167,6 +168,22 @@ export function openingHelp(g:Game):OpeningHelp | null {
   return {tab:'finance',message:'Review supplier credit in Finance to reopen.',offer:quote(g,coffee)}
 }
 
+// A last souvenir can keep the door open for days without a sale. Let
+// a café review the roaster's terms while retaining the choice to open
+// with retail alone. Existing stock or an affordable recipe takes priority.
+export function supplierOffer(g:Game,help=openingHelp(g)):SupplierQuote|undefined {
+  if(help)return help.offer
+  if(g.phase!=='planning'||g.preorder||!g.products.some(p=>p.enabled&&p.temp))return
+  const display=g.products.filter(p=>p.enabled&&p.category==='merch'&&p.stock)
+  if(!display.length||display.reduce((total,p)=>total+p.stock*p.suggested,0)>=RENT)return
+  const needsCup=(!seats(g)||g.house?.service==='takeaway')&&!g.inventory.cups.qty
+  const {cost}=cheapestOpening(g,needsCup,true)
+  if(!cost||cost<=cents(g.money+MAX_LOAN-g.loan))return
+  const coffee=houseCoffee(g)
+  if(!coffee.id&&g.products.length>=MAX_PRODUCTS)return
+  return quote(g,coffee,true)
+}
+
 /** One atomic purchase. Recheck the price, recipe, packs and any credit
  * before applying the same actions the individual book pages use. */
 export function prepareToOpen(g:Game,confirmation:string):Result {
@@ -200,7 +217,7 @@ export function prepareToOpen(g:Game,confirmation:string):Result {
 export function acceptSupplierCredit(g:Game, confirmation:string):Result {
   const wrongTime = planningOnly(g)
   if (wrongTime) return wrongTime
-  const offer = openingHelp(g)?.offer
+  const offer = supplierOffer(g)
   if (!offer || offer.confirmation!==confirmation) return 'The offer changed. Review the terms again.'
   // Stage the entire agreement together. Nothing is posted if the listing
   // or a purchase fails, and no intermediate credit is exposed to the UI.

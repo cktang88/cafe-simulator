@@ -7,7 +7,7 @@ import {
   supplierPayment, tick, upgradeEquipment, validateGame, type Game,
 } from './index'
 import {cents} from './common'
-import {prepareToOpen} from './recovery'
+import {prepareToOpen,supplierOffer} from './recovery'
 
 const ok=(error:string|null)=>assert.equal(error,null)
 function stranded(){
@@ -120,6 +120,60 @@ test('unlisted products, viable plain recipes and affordable orders take priorit
   assert.match(openingHelp(solvent)!.message,/Borrow \$6.00/)
   assert(!openingHelp(solvent)?.offer)
   assert(!openingHelp(createGame()))
+})
+
+test('a lone mug leaves the door open and the roaster accessible to a cash-strapped café',()=>{
+  for(const price of [18,99]){
+    const g=stranded()
+    g.products.find(p=>p.id==='mug')!.stock=1
+    ok(editProduct(g,'mug',{enabled:true,price}))
+    const before=structuredClone(g)
+    assert.equal(openingHelp(g),null)
+    const plan=supplierOffer(g)!
+    assert.ok(plan.retailOnly)
+    assert.deepEqual(g,before)
+    ok(openDay(before))
+    assert.equal(supplierOffer(before),undefined)
+    const stale=structuredClone(g)
+    stale.products.find(p=>p.id==='cookie')!.stock=1
+    assert.equal(supplierOffer(stale),undefined)
+    assert.ok(acceptSupplierCredit(stale,plan.confirmation))
+    assert.equal(stale.money,g.money)
+    ok(acceptSupplierCredit(g,plan.confirmation))
+    assert.equal(g.money,0)
+    assert.equal(g.supplierDebt,plan.balance)
+    assert.equal(g.inventory.beans.qty,1000)
+    assert.equal(g.inventory.cups.qty,50)
+    assert.equal(g.products.find(p=>p.id==='mug')!.stock,1)
+    assert.equal(supplierOffer(g),undefined)
+    assert.ok(acceptSupplierCredit(g,plan.confirmation))
+    assert.ok(validateGame(g))
+    ok(openDay(g))
+  }
+})
+
+test('the roaster leaves merchandise shops and affordable food and drink plans alone',()=>{
+  const g=stranded()
+  const mug=g.products.find(p=>p.id==='mug')!
+  mug.enabled=true
+  mug.stock=8
+  assert.equal(supplierOffer(g),undefined)
+  mug.stock=1
+  const full=createGame()
+  g.inventory.cups=full.inventory.cups
+  g.inventory.decaf=full.inventory.decaf
+  assert.equal(supplierOffer(g),undefined)
+  g.inventory.cups={qty:0,par:0,lots:[]}
+  assert.ok(supplierOffer(g))
+  g.money=8.50
+  assert.equal(supplierOffer(g),undefined)
+  g.money=-1
+  g.loan=0
+  assert.equal(supplierOffer(g),undefined)
+  g.loan=MAX_LOAN
+  for(const p of g.products)if(p.temp)p.enabled=false
+  assert.equal(openingHelp(g),null)
+  assert.equal(supplierOffer(g),undefined)
 })
 
 test('opening from existing stock lists the quoted item without changing cash, credit or random sequence',()=>{
