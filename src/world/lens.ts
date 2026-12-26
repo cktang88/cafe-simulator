@@ -70,13 +70,23 @@ void main(){
    }
    color=mix(color,sum/max(.1,weight),smoothstep(.55,2.3,coc));
    color*=1.-.60*occ/float(count);
+   // Rotate a compact glare kernel independently at each pixel. A fixed
+   // three-point pattern made copies of every bright sliver in a dark room.
+   // Concentrate taps near the source, keep their colour and cap the energy
+   // of single-pixel specular highlights. No additional texture reads.
    vec3 bloom=vec3(0.);
+   vec2 compass=abs(fract(grain+vec2(0.,.25))-.5)*4.-1.;
+   dir=normalize(compass);
+   float jitter=fract(grain*11.73);
    for(int i=0;i<bloomSamples;i++){
      dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
-     vec3 c=texture2D(src,uv+dir*pixel*(2.+float(i)*(15.4/float(bloomSamples-1)))).rgb;
-     bloom+=clamp(c-1.,0.,mix(4.,.12,smoothstep(2.,10.,coc)));
+     float t=(float(i)+jitter)/float(bloomSamples);
+     vec3 c=texture2D(src,uv+dir*pixel*(1.12+13.1*t*t)).rgb;
+     float peak=max(c.r,max(c.g,c.b));
+     float glare=clamp(peak-.82,.0,1.43)/max(.82,peak);
+     bloom+=c*glare*(1.77-1.54*t);
    }
-   color+=(.088/float(bloomSamples))*bloom;
+   color+=(.082/float(bloomSamples))*(1.-.94*smoothstep(2.,10.,coc))*bloom;
  }
  if(exterior>.5){
    vec3 p=worldAt(uv,texture2D(depth,uv).r);

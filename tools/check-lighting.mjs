@@ -27,6 +27,9 @@ try {
     const {batch,box,dispose,group}=await import('/src/world/build.ts')
     const lens=new Lens(document.querySelector('canvas'))
     const {scene,renderer,camera}=lens
+    // A wide aperture selects the full optical kernel on CPU renderers.
+    // The diffuser stays at the focus distance in both modes.
+    if(!fast)lens.config.aperture.value=2.47
     const {width,height}=renderer.domElement
     const sun=new T.DirectionalLight(0xfff5ef,0)
     sun.position.set(5,2,-1)
@@ -70,7 +73,17 @@ try {
       draw(name)
       const x=-1.505
       const sample=y=>pick(x,1.64+y,.223*Math.sqrt(1-y*y/(.223*.223)))
-      tints.push({name,upper:sample(.168),core:sample(0),lower:sample(-.177)})
+      // A fixed, wide bloom tap used to duplicate the gleam on this
+      // brass socket as a vertical streak nearly 17 pixels to its right.
+      let streak=0
+      const lines=new Uint8Array(4*10*11)
+      gl.readPixels(89,height-117,10,11,gl.RGBA,gl.UNSIGNED_BYTE,lines)
+      for(let i=0;i<10;i++){
+        let average=0
+        for(let j=0;j<11;j++)average+=lines[(j*10+i)*4]/11
+        streak=Math.max(streak,Math.round(average))
+      }
+      tints.push({name,upper:sample(.168),core:sample(0),lower:sample(-.177),streak})
       dispose(rig)
     }
     quick?.dispose()
@@ -83,7 +96,8 @@ try {
     for(const [name,image] of Object.entries(shots))await writeFile(OUT+'/'+name+'.jpg',Buffer.from(image.split(',')[1],'base64'))
   }
   for(const s of tints){
-    console.log(s.name,s.upper,s.core,s.lower)
+    console.log(s.name,s.upper,s.core,s.lower,s.streak)
+    assert.ok(s.streak<54,'bloom repeated a brass highlight')
     if(s.name!=='day'){
       assert.ok(s.core[1]>s.upper[1]+18,'collar should darken the bulb')
       assert.ok(s.core[1]>s.lower[1]+12,'bottom should retain shading')
