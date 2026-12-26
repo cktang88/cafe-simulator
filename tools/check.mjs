@@ -13,6 +13,7 @@ if(!modes.length)modes.push('floor')
 try{
  for(const mode of modes) {
   const page=await browser.newPage({viewport:{width:+process.env.W||1300,height:+process.env.H||780}})
+  page.setDefaultTimeout(180000)
   page.on('pageerror',e=>{console.error(e.message.slice(0,450));process.exitCode=1})
   page.on('response',r=>{if(r.status()>=400)console.error(r.status(),r.url().slice(-100))})
   page.on('console',m=>{if(['log','error'].includes(m.type()))console.log(mode,m.text().slice(0,750))})

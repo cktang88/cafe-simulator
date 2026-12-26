@@ -7,15 +7,24 @@ export function surfaces(theme:string){
  const dark=theme==='walnut',green=theme==='fern'
  const wood=pbr(dark?'walnut':'oak',dark?0x643626:green?0xffedae:0xa25f32,1,1,.33,.84)
  const trim=pbr('walnut',dark?0x684333:green?0xfce4ac:0xa56648,.82,1,.28,.78)
- const plaster=pbr('wall',dark?0x685241:green?0xfffcce:0xffe8c5,2.6,1.2,.45)
+ const plaster=pbr('wall',dark?0x685241:green?0xedf3cf:0xffefdd,2.6,1.2,.74)
+ const lamp=lit(0xffdca9,1.26)
+ lamp.roughness=.18
+ lamp.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+    #include <emissivemap_fragment>
+    float facing=pow(max(.0,dot(normal,normalize(vViewPosition))),.8);
+    totalEmissiveRadiance*=mix(vec3(.60,.46,.37),vec3(1.33,1.21,1.12),facing);
+  `)
+ }
  plaster.color.multiplyScalar(dark?.95:2.75)
  return {wood,trim,plaster,dark,green,
  panels:mat(dark?0x203530:green?0x828a68:0x3c3025,.48),
  seat:pbr('hide',dark?0x307567:green?0xf6efb9:0xb5af6e,1,1,.48,.9),
- brass:mat(0xc69652,.285,.84),iron:mat(0x231e19,.36,.67),silver:mat(0xbab3a6,.2,.89),
+ brass:mat(0xc69652,.285,.84),iron:mat(dark?0xb68849:0x231e19,.36,.67),silver:mat(0xbab3a6,.2,.89),
  ceramic:mat(0xf1dfbd,.24),black:mat(0x170f0b),
  white:mat(0xfff3da,.46),leaf:mat(0x48602a,.56),
- glass:glass(.065),lamp:lit(0xffbc69,2.7),cord:mat(0x1b1915),
+ glass:glass(.065),lamp,cord:mat(0x1b1915),
  stone:pbr('marble',0xfff8e8,2,1,.13,.5),floor:pbr('floor',dark?0xbb9170:green?0xfff2d7:0xe6b684,2.8,3.5,.42,.82)
  }
 }
@@ -39,7 +48,7 @@ export function globe(g:T.Group,m:Palette,x:number,y:number,z:number,size:number
 function arch(g:T.Group,m:Palette,x:number,z:number,w:number,door=false){
  const a=group(g,x,0,z)
  const r=w/2-.04,top=3.64-r*.73,sill=door?.015:.71
- const sash=m.dark?m.brass:m.iron
+ const sash=m.iron
  const curve=(k:number)=>Array.from({length:33},(_,i)=>{
   const angle=i/32*Math.PI
   return [Math.cos(angle)*(r+k),top+Math.sin(angle)*(r*.73+k),.022] as Point
@@ -131,6 +140,10 @@ function painting(g:T.Group,m:Palette,x:number,y:number,z:number,w:number,h:numb
  }
 }
 
+export const pendants: [number,number,number,number][]=[
+ ...[-1,1].flatMap(side=>[0,1,2].map(j=>[side*2.66,2.63+.06*(j%2),-2.12-j*2.19,.155] as [number,number,number,number])),
+ [-2.52,2.32,-.18,.114],[-.61,2.32,-.18,.114],[1.29,2.32,-.18,.114],
+]
 export function architecture(m:Palette,dynamic?:T.Group){
  const g=new T.Group()
  grid(g,m.floor,0,0,-1.85,10,12.3,-Math.PI/2)
@@ -169,14 +182,16 @@ export function architecture(m:Palette,dynamic?:T.Group){
  for(const y of [.07,.16,.97,1.044])box(g,m.trim,-4.87,y,-1.85,.058,.06,12.3)
  for(let j=0;j<19;j++)box(g,m.trim,-4.87,.56,-8+.672*j,.032,.72,.042)
  for(let i=0;i<4;i++)painting(g,m,-4.962,2.15,-6.94+i*1.54,.92,1.236,Math.PI/2,6+i)
- for(const s of [-1,1]){
-  for(let j=0;j<3;j++)globe(g,m,s*2.66,2.45+.13*(j%2),-2.1-j*2.13,.22)
-  globe(g,m,s*1.17,2.25,.225,.17)
- }
- for(let j=0;j<3;j++)globe(g,m,0,2.82,-1.36-2.29*j,.215-j*.02)
+ for(const [x,y,z,r] of pendants)globe(g,m,x,y,z,r)
  box(g,m.trim,0,.098,4.235,10,.196,.12)
  box(g,m.trim,0,3.73,4.24,10,.198,.122)
  batch(g)
+ g.traverse(o=>{
+   if(o instanceof T.Mesh&&o.material===m.lamp){
+     o.userData.noBake=true
+     o.castShadow=false
+   }
+ })
  const doors=dynamic??g
  doors.add(doorway(m))
  return g

@@ -22,6 +22,7 @@ export function texture(name:string,x=1,y=1){
  const id=[name,x,y].join('-')
  if(!sources.has(id)){
   const map=loader.load(url(name+'.webp'),()=>{})
+  map.name=name
   if(name.endsWith('-d'))map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.repeat.set(x,y)
@@ -124,7 +125,15 @@ export function batch(root:T.Group){
  for(const [m,list] of buckets){
   if(list.length<2)continue
   const geos=list.map(mesh=>{
-    const geo:T.BufferGeometry=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone()
+    const geo:T.BufferGeometry=mesh.geometry.clone()
+    // Preserve indexed spheres, gridded plaster, floors and counters. Only
+    // non-indexed bevels need a sequential index to share the same draw.
+    if(!geo.index){
+      const n=geo.attributes.position.count
+      const indices=n>65535?new Uint32Array(n):new Uint16Array(n)
+      for(let i=0;i<n;i++)indices[i]=i
+      geo.setIndex(new T.BufferAttribute(indices,1))
+    }
     for(const attr of Object.keys(geo.attributes))if(!['position','normal','uv'].includes(attr))geo.deleteAttribute(attr)
     return geo.applyMatrix4(inv.clone().multiply(mesh.matrixWorld))
   })
