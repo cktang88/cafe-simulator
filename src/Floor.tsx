@@ -63,6 +63,28 @@ function Handoff({game:g,ticket,speed,paused,handoff}:Props){
 }
 function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,handoff,select,pause}:Props & {ticket:Order}){
  const [decline,set]=useState(false)
+ const declineAction=useRef<HTMLButtonElement>(null)
+ const returning=useRef(false)
+ const confirm=decline&&o.status==='waiting'
+ useLayoutEffect(()=>{
+   if(!confirm){
+     if(returning.current)declineAction.current?.focus({preventScroll:true})
+     returning.current=false
+     return
+   }
+   returning.current=true
+   const key=(e:KeyboardEvent)=>{
+     if(e.defaultPrevented||e.isComposing||document.querySelector('.overlay,.hands,.walk-controls'))return
+     // A click on blank space leaves the page itself focused. Never let
+     // Enter start preparation behind the confirmation in that state.
+     if(e.key==='Escape'||e.key==='Enter'&&e.target===document.body){
+       e.preventDefault()
+       set(false)
+     }
+   }
+   window.addEventListener('keydown',key,true)
+   return ()=>window.removeEventListener('keydown',key,true)
+ },[confirm])
  const lines=useRef<HTMLDivElement>(null)
  const [overflow,showOverflow]=useState(false)
  useEffect(()=>{
@@ -107,15 +129,18 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
  </div>
  {overflow&&<button className="ticket-more" onClick={()=>lines.current?.scrollBy({top:lines.current.clientHeight*.75,behavior:'smooth'})}>More items below ↓</button>}
  {o.modifier&&<div className="modifier"><span>{o.modifier}</span>{extra>.001&&<span className="price">+{money(extra)}</span>}</div>}
- <div className="total">{issue?
+ <div className="total">{confirm?<span className="turn-away" id="turn-away">Turn away {o.customer}?</span>:issue?
    <button className="as-is" onClick={()=>handoff(o,true)}>Serve anyway</button>:
    o.remedy==='credit'?<span className="adjusted">25% off one · −{money(discount(o))}</span>:
    o.remedy==='remake'?<span>Fresh cup</span>:until&&!decline?
    <button className="pass-ticket" onClick={()=>pass(o)}><Users size={14}/>Pass to team</button>:<span>Total</span>}
- {o.status==='waiting'&&!decline&&<button className="decline" onClick={()=>set(true)}>Decline order</button>}
+ {o.status==='waiting'&&!decline&&<button className="decline" ref={declineAction} onClick={()=>set(true)}>Decline order</button>}
  <b>{money(amountDue(o))}</b></div>
  <div className="ticket-buttons">
- {decline&&o.status==='waiting'?<><p>Turn away {o.customer}?</p><div className="row"><button onClick={()=>set(false)}>Keep order</button><button className="mini danger" onClick={()=>change(()=>dismissOrder(g,o.id))}>Decline</button></div></>:<>
+ {confirm?<div className="refusal" role="group" aria-labelledby="turn-away">
+   <button className="outline" autoFocus onClick={()=>set(false)}>Keep order</button>
+   <button onClick={()=>change(()=>dismissOrder(g,o.id))}>Decline</button>
+ </div>:<>
  {o.status==='waiting'?working?
  <button className="outline wide in-progress" onClick={()=>select(working.id)}>
    <Coffee size={16}/>{working.customer} · {paused?'Prep paused':'In prep'}<ChevronRight size={16}/>

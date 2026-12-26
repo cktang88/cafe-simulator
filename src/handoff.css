@@ -125,3 +125,17 @@
  .flip-ticket svg:first-of-type{display:none}
  .hud .flip-ticket{right:66px;gap:1px}
 }
+
+/* The question and its two actions replace the existing total label and
+   prep controls, preserving the height of the slip on a small screen. */
+.ticket .turn-away{font:670 13px/1.14 var(--sans);text-transform:none;color:#71361b;overflow-wrap:anywhere}
+.ticket .refusal{display:flex;gap:8px;margin-top:7px}
+.ticket .refusal button{
+ flex:1;min-height:42px;padding:5px 8px;font:670 14px/1.08 var(--sans);
+ border:1px solid #2a503ba6;border-radius:0;margin:0
+}
+.ticket .refusal button+button{color:#873214;border-color:#a14e328a}
+.ticket .refusal button+button:hover{background:#f0d6bf}
+@media(max-height:390px) and (orientation:landscape){
+ .ticket .refusal button{min-height:35px;font-size:13px}
+}
