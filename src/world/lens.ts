@@ -132,7 +132,7 @@ export class Stage {
  readonly actors=new T.Group()
  readonly detail:((camera:T.PerspectiveCamera)=>void)[]=[]
  readonly config={night:{value:0},rain:{value:0},cloud:{value:0},exterior:{value:0},
-   lampSettings:{value:new T.Vector4(0,1,0,1)},lampTint:{value:new T.Color()},
+   lampSettings:{value:new T.Vector4(0,1,0,1)},lampTint:{value:new T.Color()},taskLight:{value:0},
  }
  constructor(){
   this.scene.add(this.staticRoot,this.actors)
