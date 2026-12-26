@@ -1,7 +1,8 @@
 import { ArrowRight, Boxes, Check, ChevronDown, Search, ShoppingBasket, X } from 'lucide-react'
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { buyStock, restock, restockQuote, setAutoRestock, setPar, type Result } from '../sim'
-import { cents, spending } from '../sim/common'
+import { cents } from '../sim/common'
+import { overBudget } from './shiftPlan'
 import { prepCue } from '../audio'
 import { clearSearch, money, Stepper, useQuote, type PanelProps } from './common'
 import { inventoryLines, qty, shelfGroups, supplyAlert, type Count, type Filter } from './shelves'
@@ -22,7 +23,7 @@ function OrderSlip({game:g,change,go,line,close,receive,setup}:SlipProps){
   const inMenu=g.products.filter(p=>p.enabled&&(p.ingredients[item.id]||
     item.id==='cups'&&p.temp&&g.house?.service!=='here'))
   const cost=cents(item.cost*packs)
-  const remaining=g.budget?cents(g.budget-spending(g.today)-cost):0
+  const excess=overBudget(g,cost)
   const adjust=(n:number)=>{setPacks(n);mark(0)}
   const buy=useQuote(cost,()=>receive(()=>{
     const issue=buyStock(g,item.id,packs)
@@ -57,7 +58,7 @@ function OrderSlip({game:g,change,go,line,close,receive,setup}:SlipProps){
         </div>
         {bought?<small className="mg-green">Received {qty(item.pack*bought,item)} · {money(item.cost*bought)}</small>:
           cost>g.money?<small className="mg-warn">Need {money(cost-g.money)} more cash</small>:
-          remaining<0?<small className="mg-warn">Would put spending {money(-remaining)} over budget</small>:
+          excess>0?<small className="mg-warn">Would put spending {money(excess)} over budget</small>:
           <small>Receive {qty(item.pack*packs,item)} · {money(g.money-cost)} cash left</small>}
       </div>
       <div className="supply-target">
@@ -110,7 +111,7 @@ export default function Pantry(props:PanelProps){
   const manual=low.filter(l=>!l.stock.par)
   const soon=lines.filter(l=>l.soon)
   const short=lines.filter(l=>l.short)
-  const limit=g.budget?cents(g.budget-spending(g.today)):0
+  const excess=overBudget(g,quote)
   const filters:[Filter,string][]=[
     ['all','All'],['low','Low · '+low.length],['soon','Expiring · '+soon.length],['short','Below target · '+short.length],
   ]
@@ -163,7 +164,7 @@ export default function Pantry(props:PanelProps){
     <div className="supply-receipt" role="status" ref={status}>
       {receipt&&<p><Check size={15}/>{receipt}</p>}
       {quote>g.money?<p className="mg-warn">Short by {money(quote-g.money)}. Order individual packs below.</p>:
-        !!g.budget&&quote>0&&quote>limit&&<p className="mg-warn">A full refill would put spending {money(quote-limit)} over budget.</p>}
+        excess>0&&<p className="mg-warn">A full refill would put spending {money(excess)} over budget.</p>}
       {manual.length>0&&<p className="mg-warn">{manual.map(l=>l.item.name).join(', ')} · Low with no refill target</p>}
     </div>
     <div className="stock-tools">

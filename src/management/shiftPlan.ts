@@ -27,6 +27,12 @@ export function budgetLeft(g: Game, cost = 0) {
   return g.budget ? cents(g.budget - spending(g.today) - pending - cost) : null
 }
 
+// A packing slip is not a second ledger. Use the same closing bills, money
+// already spent and opt-out as Finance. Free work and refunds need no warning.
+export function overBudget(g: Game, cost: number) {
+  return cost > 0 ? Math.max(0,-(budgetLeft(g,cost) ?? 0)) : 0
+}
+
 export function extraItems(g: Game, cost: number) {
   const {average} = tradingTarget(g)
   return average > 1e-9 ? Math.ceil(cost / average - 1e-9) : Infinity

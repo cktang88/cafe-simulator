@@ -186,7 +186,7 @@ try{
   safe.budget=20
   await size(1100,850)
   await load(safe)
-  await page.getByText('A full refill would put spending $2.00 over budget.').waitFor()
+  await page.getByText('A full refill would put spending $54.00 over budget.').waitFor()
   const auto=role('checkbox','Refill automatically overnight')
   await auto.uncheck()
   assert.equal((await state()).autoRestock,false)
@@ -200,7 +200,7 @@ try{
   await role('textbox','Espresso beans packs').fill('3')
   await click(/^Buy 1 pack of Espresso beans/)
   assert.equal((await state()).money,safe.money,'pack count changed between press and release')
-  await page.getByText('Would put spending $46.00 over budget').waitFor()
+  await page.getByText('Would put spending $98.00 over budget').waitFor()
   await role('button',/^Buy 3 packs of Espresso beans/).dblclick()
   assert.equal((await state()).money,safe.money-66)
   assert.equal((await state()).inventory.beans.qty,4000)

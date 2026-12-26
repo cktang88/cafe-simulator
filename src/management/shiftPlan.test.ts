@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {campaigns,createGame,forecast,hire,launchCampaign,openDay,RENT,schedule,setHours,TRAIN_COST,train} from '../sim'
 import {tradingTarget} from '../sim/business'
-import {budgetLeft,campaignEstimate,extraItems,hoursForecast,rushShift} from './shiftPlan'
+import {budgetLeft,overBudget,campaignEstimate,extraItems,hoursForecast,rushShift} from './shiftPlan'
 
 const office=campaigns.find(c=>c.id==='office')!
 test('office demand follows time of day and existing ads without touching the save',()=>{
@@ -68,4 +68,26 @@ test('rush cover favors understaffed hours and stays inside the opening window',
   assert.deepEqual(rushShift(g,'jo'),{start:12,end:15})
   setHours(g,21,23)
   assert.deepEqual(rushShift(g,'jo'),{start:21,end:23})
+})
+
+test('a new order includes closing costs once and honors the budget switch',()=>{
+  const g=createGame()
+  hire(g,'jo')
+  g.loan=700
+  g.today.supplies=19.33
+  const bills=RENT+8*g.staff[0].wage+1.05
+  g.budget=bills+19.33+1
+  assert.equal(overBudget(g,7),6)
+  assert.equal(overBudget(g,1),0)
+  g.phase='report'
+  assert.equal(overBudget(g,7),0)
+  g.today.wages=8*g.staff[0].wage
+  g.today.rent=RENT
+  g.today.other=1.05
+  assert.equal(overBudget(g,7),6)
+  g.budget=1
+  assert.equal(overBudget(g,0),0)
+  assert.equal(overBudget(g,-35),0)
+  g.budget=0
+  assert.equal(overBudget(g,2000),0)
 })
