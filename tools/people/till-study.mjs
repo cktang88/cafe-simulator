@@ -1,0 +1,101 @@
+// Exercise the real counter poses, lighting and cameras without loading a shop.
+// OUT=frames/poses FAST=1 node tools/people/till-study.mjs 5:Ethan 2:Nia 4:Eli
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+import {strict as assert} from 'node:assert'
+import {mkdir,writeFile} from 'node:fs/promises'
+import sharp from 'sharp'
+const dir=process.env.OUT||'frames/poses'
+const ids=process.argv.slice(2)
+if(!ids.length)ids.push('5:Ethan','2:Nia','4:Eli','14:Priya','3:Vera','11:Ian')
+await mkdir(dir,{recursive:true})
+const {FAST,STANDING,SHADOWS,SUN='.18',SIZE='354',COLS='3',ROW,MODE='till'}=process.env
+const size=+SIZE,cols=+COLS
+const server=await createServer({logLevel:'error',cacheDir:'node_modules/.vite-till',server:{host:'127.0.0.1',port:0,hmr:false,watch:null}})
+let browser
+try{
+  await server.listen()
+  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
+    args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+  const page=await browser.newPage({viewport:{width:size,height:size}})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
+  await page.route('**/__till',r=>r.fulfill({contentType:'text/html',body:'<title>Counter</title><link rel="icon" href="data:,"><canvas></canvas>'}))
+  await page.goto(server.resolvedUrls.local[0]+'__till')
+  await page.evaluate(async({fast,shadows,sun,standing,size,row,mode})=>{
+    const {Lens}=await import('/src/world/lens.ts')
+    const {aim}=await import('/src/world/room.ts')
+    const {conversationView}=await import('/src/world/conversationView.ts')
+    const {makePerson}=await import('/src/world/people.ts')
+    const {lane}=await import('/src/world/castPath.ts')
+    const {dressGuest}=await import('/src/world/wardrobe.ts')
+    const {light}=await import('/src/world/light.ts')
+    const {relight}=await import('/src/world/daylight.ts')
+    const {lampColor}=await import('/src/world/finishes.ts')
+    const {PointLight}=await import('/node_modules/three/build/three.module.js')
+    const l=new Lens(document.querySelector('canvas'))
+    const {scene,camera}=l
+    const lamps=await light(scene,false,fast)
+    lamps.bounce.color.copy(lampColor(2800))
+    lamps.bounce.intensity=.69
+    relight(l,lamps,7,'Sunny')
+    lamps.sun.castShadow=shadows
+    lamps.sun.shadow.mapSize.set(512,512)
+    lamps.sun.intensity*=sun
+    const fill=new PointLight(0xfff2e8,.86,3,1.65)
+    fill.position.set(.68,1.87,.257)
+    scene.add(fill)
+    scene.background.set(0x776658)
+    const software=fast?(await import('/src/world/fast.ts')).fast(scene):null
+    const position=lane(row)
+    const talk=conversationView(l)
+    window.render=async([id,name,ticks='24',voice='1'])=>{
+      const a=await makePerson(+id,'guest'),{root}=a
+      l.actors.add(root)
+      root.position.set(position.x,0,position.z)
+      root.rotation.y=position.yaw
+      const data=root.userData
+      dressGuest(root,+id,name,0)
+      Object.assign(data,{customer:name,member:0,main:!row,activity:'waiting',task:'line',checking:!standing,ready:false})
+      l.resize(size,size)
+      aim(l,'floor',true)
+      if(mode==='till'){
+        camera.position.set(-.326,1.60,.822)
+        camera.lookAt(position.x,1.298,position.z)
+        camera.fov=38;camera.clearViewOffset();camera.updateProjectionMatrix()
+        l.config.focus.value=1.72
+      }else if(mode==='talk')talk.frame(name,size,size,false)
+      data.ownerPoint=root.worldToLocal(camera.position.clone())
+      for(let i=0;i<+ticks;i++)a.update(.05,false,!!+voice)
+      const head=root.getObjectByName('actor_head'),blink=head.morphTargetDictionary.blink
+      for(let j=0;j<7&&head.morphTargetInfluences[blink]>.35;j++)a.update(.05,false,!!+voice)
+      root.updateMatrixWorld(true)
+      const joints=['LUpperArm','LForearm','LHand','RUpperArm','RForearm','RHand','LEye','REye']
+      const bones=joints.map(j=>root.getObjectByName(j))
+      const points=bones.map(b=>b.getWorldPosition(root.position.clone()))
+      const degrees=180/Math.PI
+      const yaw=Math.atan2(points[3].z-points[0].z,points[0].x-points[3].x)*degrees
+      const errors=bones.slice(-2).map((eye,i)=>root.position.clone().set(1,0,0)
+         .applyQuaternion(eye.getWorldQuaternion(root.quaternion.clone())).angleTo(camera.position.clone().sub(points[6+i]))*degrees)
+      l.render(true,shadows)
+      const image=l.renderer.domElement.toDataURL('image/png').split(',')[1]
+      talk.restore()
+      a.dispose()
+      return {image,metrics:[yaw,...errors,...points.slice(0,6).flatMap(p=>p.toArray())].map(x=>Number(x.toFixed(3)))}
+    }
+    window.done=()=>{software?.dispose();l.dispose()}
+  },{fast:!!FAST,shadows:!!SHADOWS,sun:+SUN,standing:!!STANDING,row:+ROW||0,size,mode:MODE})
+  const layers=[]
+  for(const [i,id] of ids.entries()){
+    const {image,metrics}=await page.evaluate(args=>window.render(args),id.split(':'))
+    assert.deepEqual(errors,[])
+    const bytes=Buffer.from(image,'base64')
+    await writeFile(dir+'/'+id.replaceAll(':','-')+'.png',bytes)
+    console.log(id,metrics.join(' '))
+    layers.push({input:bytes,left:(i%cols)*size,top:Math.floor(i/cols)*size})
+  }
+  await sharp({create:{width:size*cols,height:Math.ceil(ids.length/cols)*size,channels:3,background:'#111'}})
+    .composite(layers).png().toFile(dir+'/all.png')
+  await page.evaluate(()=>window.done())
+}finally{await browser?.close();await server.close()}
