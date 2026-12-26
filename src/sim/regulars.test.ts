@@ -1,6 +1,8 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
-import {createGame,finishOrder,openDay,serveOrder,startOrder,validateGame} from './index'
+import {arrive} from './customers'
+import {ledger} from './common'
+import {chooseEvent,nextDay,tick,createGame,finishOrder,openDay,serveOrder,startOrder,validateGame} from './index'
 
 test('guest book keeps the latest order while accepting older product-only saves',()=>{
   const g=createGame(813)
@@ -23,4 +25,100 @@ test('guest book keeps the latest order while accepting older product-only saves
   const {day,favorite,rating}=record
   g.visits[o.customer]={day,favorite,rating}
   assert(validateGame(g))
+})
+
+function regular(modifier:string){
+  const g=createGame(1)
+  g.history=[g.today]
+  g.day=2
+  g.today=ledger(g.day)
+  g.phase='open'
+  g.nextArrival=g.time+4
+  g.nextIncident=g.time+60
+  for(const p of g.products){p.enabled=p.id==='latte-hot';p.special=false}
+  g.regulars.Ivy=1
+  g.visits.Ivy={
+    favorite:'latte-hot',day:1,rating:5,base:'latte',temp:'hot',itemName:'Latte',
+    party:2,takeaway:true,persona:'Commuter',modifier,decaf:modifier==='Decaf',oat:modifier==='Oat milk',
+  }
+  return g
+}
+
+test('a regular orders their actual double round, including substitutions and their surcharge',()=>{
+  for(const modifier of ['Oat milk','Decaf','Extra shot','Extra hot','']){
+    const g=regular(modifier)
+    if(modifier==='Oat milk')g.inventory.milk={qty:0,lots:[],par:0}
+    if(modifier==='Decaf')g.inventory.beans={qty:0,lots:[],par:0}
+    arrive(g)
+    const o=g.orders[0]
+    assert.equal(o.customer,'Ivy')
+    assert.equal(o.regular,true)
+    assert.equal(o.quote,'The usual, please!')
+    assert.equal(o.modifier,modifier)
+    assert.equal(o.persona,'Commuter')
+    assert.equal(o.party,2)
+    assert.equal(o.takeaway,true)
+    assert.equal(o.ingredients.cups,2)
+    assert.equal(o.total,9.5+(modifier==='Oat milk'?1.5:modifier==='Extra shot'?2:0))
+    if(modifier==='Oat milk')assert.equal(o.ingredients.oat,420)
+    if(modifier==='Decaf')assert.equal(o.ingredients.decaf,36)
+    if(modifier==='Extra shot')assert.equal(o.ingredients.beans,54)
+    assert(validateGame(g))
+  }
+})
+
+test('the regular notices a disabled or overpriced favorite and requests a compatible alternative',()=>{
+  for(const scenario of ['price','menu','oat','decaf']){
+    const g=regular(scenario==='oat'?'Oat milk':'Decaf')
+    const main=g.products.find(p=>p.id==='latte-hot')!
+    if(scenario==='price')main.price=99.99
+    if(scenario==='menu')main.enabled=false
+    if(scenario==='oat'||scenario==='decaf')g.inventory[scenario]={qty:0,lots:[],par:0}
+    g.products.find(p=>p.id==='lemonade-iced')!.enabled=true
+    arrive(g)
+    const o=g.orders[0]
+    assert(o.regular)
+    assert.equal(o.items[0].productId,'lemonade-iced')
+    assert(!o.ingredients.beans&&!o.ingredients.milk)
+    assert.match(o.quote,scenario==='menu'?/off the menu/:scenario==='price'?/over budget/:new RegExp(scenario))
+    assert.equal(startOrder(g,o.id),null)
+    assert.equal(finishOrder(g,o.id,1),null)
+    assert.equal(serveOrder(g,o.id),null)
+    assert(g.visits.Ivy[scenario==='oat'?'oat':'decaf'])
+    assert(validateGame(g))
+  }
+})
+
+test('an extended guest book still recognizes every repeat and never re-rolls a usual order',()=>{
+  const g=createGame(121)
+  let usual=0,repeats=0
+  const visits=new Map<string,{portrait:number;id:string;modifier:string;party:number;takeaway:boolean}>()
+  for(let i=0;i<8;i++){
+    assert.equal(openDay(g),null)
+    while(g.phase!=='report'){
+      if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
+      for(const o of [...g.orders]){
+        const prior=visits.get(o.customer)
+        assert.equal(o.regular,!!prior)
+        if(prior){
+          repeats++
+          assert.equal(o.portrait,prior.portrait)
+        }
+        const current={portrait:o.portrait,id:o.items[0].productId,modifier:o.modifier,party:o.party,takeaway:o.takeaway}
+        if(o.quote==='The usual, please!'){
+          usual++
+          assert.deepEqual(current,prior)
+        }
+        visits.set(o.customer,current)
+        assert.equal(startOrder(g,o.id),null)
+        assert.equal(finishOrder(g,o.id,1),null)
+        assert.equal(serveOrder(g,o.id),null)
+      }
+      tick(g,2)
+    }
+    assert(validateGame(JSON.parse(JSON.stringify(g))))
+    assert.equal(nextDay(g),null)
+  }
+  assert(visits.size>192)
+  assert(repeats>50&&usual>30)
 })

@@ -5,7 +5,7 @@ import { drinkStation, timeFactor } from './equipment'
 import { freeQty, merge } from './inventory'
 import { available } from './products'
 import { marketShares, priceTolerance, withinReach } from './market'
-import type { Category, Game, Order, Product } from './types'
+import type { Category, Game, Order, Product, Visit } from './types'
 
 // A face stays paired with its name when that guest comes back. Prefer fresh
 // faces while someone is at the counter and avoid selling twice in one day.
@@ -27,6 +27,13 @@ const people = [
   'Priya Anya Anika Diya Meera Kavya Tara Mira Riya Asha Sia Pooja',
   'Charlie Oliver Felix Jasper Liam Jude Lucas Hugo Will Connor Ned Colin',
 ].flatMap((row, portrait) => row.split(' ').map(name => ({name, portrait})))
+
+// Start with the original roster so existing saves retain every identity.
+// Introduce guests with surname initials as the neighborhood gets busier.
+const rosters=[people,...'BCHKPST'.split('').map(initial=>people.map(person=>({
+  ...person,name:person.name+' '+initial+'.',
+})))]
+const known=new Map(rosters.flat().map(p=>[p.name,p]))
 
 interface Persona {
   name: string
@@ -139,25 +146,37 @@ function persona(g: Game): Persona {
 }
 
 function customer(g: Game) {
-  const atCounter = (name: string) => g.orders.some(o => o.customer === name) ||
-    g.guests.some(s => s.customer === name)
-  const candidates = people.filter(p => !atCounter(p.name) && g.visits[p.name]?.day !== g.day)
-  const unseen = candidates.filter(p => !g.visits[p.name])
-  const regulars = candidates.filter(p => g.visits[p.name]?.rating >= 3)
-  const returnChance = g.campaigns.some(c => c.id === 'loyalty') ? .56 : .28
-  const returning = regulars.length > 0 && random(g) < returnChance
-  // The name pool is finite. Reuse the least recent names for new visitors
-  // rather than making every guest a regular once the pool has been seen.
-  let choices = returning ? regulars : unseen
-  if (!choices.length) {
-    const oldest = Math.min(...candidates.map(p => g.visits[p.name].day))
-    choices = candidates.filter(p => g.visits[p.name].day <= oldest + 1)
+  const busy=new Set([...g.orders,...g.guests].map(o=>o.customer))
+  const familiar=Object.keys(g.visits).flatMap(name=>{
+    const who=known.get(name)
+    return who&&!busy.has(name)&&g.visits[name].day!==g.day?[who]:[]
+  })
+  const happy=familiar.filter(p=>g.visits[p.name].rating>=3)
+  const loyalty=g.campaigns.some(c=>c.id==='loyalty')
+  const chance=(loyalty?.56:.28)+Math.min(.12,happy.length*.0004)
+  let choices=happy.length&&random(g)<chance?happy:[]
+  if(!choices.length){
+    for(const block of rosters){
+      choices=block.filter(p=>!busy.has(p.name)&&!g.visits[p.name])
+      if(choices.length)break
+    }
   }
-  if (!choices.length) choices = people.filter(p => !atCounter(p.name))
-  const varied = choices.filter(person => !g.orders.some(o => o.portrait === person.portrait))
-  const distinct = varied.filter(person => !g.guests.some(guest => guest.portrait===person.portrait))
-  const chosen = pick(g,distinct.length ? distinct : varied.length ? varied : choices)
-  return {...chosen, previous:returning ? g.visits[chosen.name] : undefined}
+  if(!choices.length)choices=familiar.length?familiar:people.filter(p=>!busy.has(p.name))
+  const varied=choices.filter(p=>!g.orders.some(o=>o.portrait===p.portrait))
+  const distinct=varied.filter(p=>!g.guests.some(s=>s.portrait===p.portrait))
+  const pool=distinct.length?distinct:varied.length?varied:choices
+  // Satisfied locals are more likely to return. A weekend visitor is
+  // much less likely to become a daily fixture than a morning commuter.
+  const chosen=choices===happy?weighted(g,pool,p=>{
+    const v=g.visits[p.name]
+    const routine=v.persona==='Visitor'?.15:v.persona==='Commuter'?(g.time<600?1.95:.43):
+      v.persona==='Office run'?((g.day-1)%7<5&&g.time<900?1.2:.19):1
+    const visits=g.regulars[p.name]??1
+    return routine*(.4+.35*(v.rating-3))*(1+Math.min(visits-1,7)*.19)
+  })!:pick(g,pool)
+  // Recognition follows the selected identity in every path, including
+  // fallback once all rosters have been seen.
+  return {...chosen,previous:g.visits[chosen.name] as Visit|undefined}
 }
 
 function occasion(profile: Persona, p: Product): number {
@@ -191,32 +210,64 @@ function preference(g: Game, profile: Persona, product: Product, favorite?: stri
   return price * popular * preference * familiar * seasonal * (flavor?1.33:1) * occasion(profile,product)
 }
 
-function customize(g: Game, order: Order, drink: Product): void {
-  const a = order.ingredients
-  const count = order.party
-  const roll = random(g)
-  if (a.milk && roll < .16 && freeQty(g, 'oat') >= a.milk) {
-    a.oat = a.milk
-    delete a.milk
-    order.modifier = 'Oat milk'
-    order.total += count * .75
-  } else if (a.beans && roll < .24 && freeQty(g,'decaf') >= a.beans) {
-    a.decaf = a.beans
-    delete a.beans
-    order.modifier = 'Decaf'
-  } else if (a.beans && roll < .35 && freeQty(g,'beans') >= a.beans + 9*count) {
-    a.beans += 9*count
-    order.modifier = 'Extra shot'
-    order.total += count
-    order.duration += .7
-  } else if (drink.temp === 'iced' && roll < .49) {
-    order.modifier = 'Light ice'
-  } else if (a.syrup && roll < .6) {
-    a.syrup = Math.ceil(a.syrup / 2)
-    order.modifier = 'Half sweet'
-  } else if (a.milk && drink.temp === 'hot' && roll < .56) {
-    order.modifier = 'Extra hot'
+function customize(g:Game,order:Order,drink:Product):string {
+  const a=order.ingredients,roll=random(g)
+  if(a.milk&&roll<.16&&freeQty(g,'oat')>=a.milk)return 'Oat milk'
+  if(a.beans&&roll<.24&&freeQty(g,'decaf')>=a.beans)return 'Decaf'
+  if(a.beans&&roll<.35&&freeQty(g,'beans')>=a.beans+9*order.party)return 'Extra shot'
+  if(drink.temp==='iced'&&roll<.49)return 'Light ice'
+  if(a.syrup&&roll<.6)return 'Half sweet'
+  if(a.milk&&drink.temp==='hot'&&roll<.56)return 'Extra hot'
+  return ''
+}
+
+function modify(a:Order['ingredients'],modifier:string,n:number) {
+  switch(modifier){
+    case 'Oat milk': a.oat=a.milk;delete a.milk;break
+    case 'Decaf': a.decaf=a.beans;delete a.beans;break
+    case 'Extra shot': a.beans+=9*n;break
+    case 'Half sweet': a.syrup=Math.ceil(a.syrup/2);break
   }
+}
+
+function request(order:Order,modifier:string){
+  order.modifier=modifier
+  modify(order.ingredients,modifier,order.party)
+  if(modifier==='Oat milk')order.total+=.75*order.party
+  if(modifier==='Extra shot'){order.total+=order.party;order.duration+=.7}
+}
+
+// A returning customer's substitution must be checked before counting
+// portions. For example, an oat latte needs no remaining dairy milk.
+function returningChoice(p:Product,v:Visit):string|null{
+  const a=p.ingredients
+  if(!p.temp||!v.base)return ''
+  if(v.oat&&a.milk&&v.decaf&&a.beans)return null
+  if(v.decaf&&p.id!==v.favorite&&(a.cold||a.matcha||a.chai||a.tea&&p.base!=='herbal-tea'))return null
+  if(v.decaf&&a.beans)return 'Decaf'
+  if(v.oat&&a.milk)return 'Oat milk'
+  if(v.modifier==='Light ice'&&p.temp==='iced')return 'Light ice'
+  if(v.modifier==='Extra hot'&&p.temp==='hot'&&a.milk)return 'Extra hot'
+  if(v.modifier==='Extra shot'&&a.beans)return 'Extra shot'
+  if(v.modifier==='Half sweet'&&a.syrup)return 'Half sweet'
+  return ''
+}
+
+function servings(g:Game,p:Product,modifier:string|null){
+  if(modifier===null)return 0
+  if(!modifier||modifier==='Light ice'||modifier==='Extra hot')return available(g,p)
+  const a={...p.ingredients}
+  modify(a,modifier,1)
+  return Math.min(...Object.entries(a).map(([id,qty])=>Math.floor(freeQty(g,id)/qty+1e-7)))
+}
+
+function usualProblem(g:Game,v:Visit,tolerance:number){
+  const p=g.products.find(p=>p.id===v.favorite)
+  if(!p?.enabled)return 'My usual is off the menu.'
+  if(p.price>p.suggested*tolerance)return 'My usual is over budget today.'
+  if(v.oat&&freeQty(g,'oat')<(p.ingredients.oat||p.ingredients.milk||0))return 'No oat milk today?'
+  if(v.decaf&&freeQty(g,'decaf')<(p.ingredients.decaf||p.ingredients.beans||0))return 'No decaf today?'
+  return 'My usual sold out already?'
 }
 
 function addLine(order: Order, product: Product, qty: number): void {
@@ -238,12 +289,14 @@ function walkAway(g: Game, name: string, reason: LossReason, cause: string): voi
 export function arrive(g: Game, tutorial = false): void {
   const visitor=customer(g)
   const {name,previous}=visitor
-  const profile = persona(g)
+  const profile=profiles.find(p=>p.name===previous?.persona)??persona(g)
   if (g.orders.length >= 8 || (!tutorial && g.orders.length >= 4 && profile.patience < 20)) {
     walkAway(g, name, 'Long line', 'saw the line and kept walking.')
     return
   }
-  const menu = g.products.filter(p => p.enabled && available(g, p) > 0)
+  const choice=(p:Product)=>previous?returningChoice(p,previous):''
+  const quantity=(p:Product)=>servings(g,p,choice(p))
+  const menu=g.products.filter(p=>p.enabled&&quantity(p)>0)
   const drinks = menu.filter(p => p.temp)
   const bakes = menu.filter(p => p.category === 'bakery')
   const merch = menu.filter(p => p.category === 'merch')
@@ -252,8 +305,10 @@ export function arrive(g: Game, tutorial = false): void {
   const tolerance = Math.max(tutorial?1.16:0,priceTolerance(profile.budget,random(g)))
   const affordable = (p: Product) => p.price / p.suggested <= tolerance
   const options = menu.filter(affordable)
-  if (!menu.length) return walkAway(g, name, 'Sold out', 'found the menu sold out.')
-  if (!options.length) return walkAway(g, name, 'High prices', 'found the menu too expensive.')
+  if(!menu.length)return walkAway(g,name,'Sold out',previous?
+    'couldn’t get their usual. “'+usualProblem(g,previous,tolerance)+'”':'found the menu sold out.')
+  if(!options.length)return walkAway(g,name,'High prices',previous?
+    'left. “'+usualProblem(g,previous,tolerance)+'”':'found the menu too expensive.')
 
   const partyRoll = random(g)
   const group = tutorial ? 1 : partyRoll < profile.group ? (partyRoll < profile.group*.25 ? 3 : 2) : 1
@@ -265,8 +320,8 @@ export function arrive(g: Game, tutorial = false): void {
   const favorite=options.find(p=>p.id===previous?.favorite)
   function purpose() {
     if(tutorial)return beverages.find(p=>p.id==='latte-hot')??choose(beverages)??choose(food)??choose(gifts)
+    if(favorite&&random(g)<(favorite.temp?.71:favorite.category==='bakery'?.52:.16))return favorite
     if(!food.length&&!gifts.length)return choose(beverages)
-    if(favorite&&!favorite.temp&&random(g)<.49)return favorite
     // A shopper looking for breakfast will not buy a shirt in its place.
     // Keep these choices separate even when there is no coffee on offer.
     const gift=gifts.length?profile.shop*(drinks.length?.34:.53)+(gifts.some(p=>p.special)?.024:0):0
@@ -285,8 +340,11 @@ export function arrive(g: Game, tutorial = false): void {
     if(g.products.some(p=>p.enabled&&p.temp))return walkAway(g,name,'Sold out','couldn’t get a drink before they sold out.')
     return walkAway(g,name,'No drinks','wanted a drink, but none were on the menu.')
   }
-  const party = main.category==='merch' ? 1 : Math.min(group, available(g,main))
-  const wantsSeat = main.category !== 'merch' && random(g) < profile.dineIn
+  const familiar=previous?.favorite===main.id
+  const count=familiar?previous.party??group:group
+  const party=main.category==='merch'?1:Math.min(count,quantity(main))
+  const wantsSeat=main.category!=='merch'&&(familiar&&previous.takeaway!==undefined?
+    !previous.takeaway:random(g)<profile.dineIn)
   const room = seats(g) - occupied(g) >= party
   if (!tutorial && wantsSeat && !room && random(g) < .58) return walkAway(g, name, 'No seating', 'couldn’t find a seat.')
   const needCups = !!main.temp && freeQty(g, 'cups') < party
@@ -295,8 +353,14 @@ export function arrive(g: Game, tutorial = false): void {
     return walkAway(g, name, 'No cups', 'needed a takeaway cup.')
   const takeaway = !needCups && (!wantsSeat || !room)
   const regular = !!previous
-  const quote=regular && main.id === previous.favorite ? 'The usual, please!' :
-      regular ? 'Good to see you again!' :
+  const modifier=choice(main)!
+  const changing=previous&&!favorite?usualProblem(g,previous,tolerance):''
+  const quote=changing?changing+' I’ll try the '+main.name+'.':
+      familiar&&previous.party!==undefined&&party!==previous.party?'I’ll take what you have left.':
+      familiar&&previous.takeaway!==undefined&&previous.takeaway!==takeaway?
+        (takeaway?'I’ll get it to go this time.':'I can stay for a bit today.'):
+      familiar&&modifier===previous.modifier?'The usual, please!':
+      regular?pick(g,['Good to see you again!','I’ll try something different today.','Back for another visit!']):
       main.category==='merch' ? pick(g,['This is a gift for a friend.', 'Can you wrap that up for me?', 'I spotted this in your window.']) :
       main.category==='bakery' ? pick(g,['Just something sweet today.', 'I could smell the baking outside.', 'That one looks delicious!']) :
       pick(g,profile.quotes)
@@ -305,7 +369,7 @@ export function arrive(g: Game, tutorial = false): void {
   if (!tutorial) {
     const cashier = g.staff.some(e => e.role === 'cashier' && onDuty(g,e))
     if (main.temp) {
-      customize(g,order,main)
+      request(order,previous?.base?modifier:customize(g,order,main))
       const pastry = choose(food)
       if (pastry && random(g) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
         addLine(order, pastry, Math.min(available(g,pastry), party))
@@ -359,7 +423,8 @@ export function bookPickup(g:Game,kind:Pickup) {
 }
 
 export function knownCustomer(name: string, portrait?: number): boolean {
-  return people.some(p => p.name === name && (portrait === undefined || p.portrait === portrait))
+  const person=known.get(name)
+  return !!person&&(portrait===undefined||person.portrait===portrait)
 }
 export function knownPersona(name: string): boolean {
   return profiles.some(p => p.name === name)

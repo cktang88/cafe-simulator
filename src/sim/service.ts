@@ -156,11 +156,14 @@ export function serveOrder(g: Game, id: string): Result {
   g.regulars[order.customer] = (g.regulars[order.customer] ?? 0) + 1
   const main=order.items[0]
   const product=g.products.find(p=>p.id===main.productId)!
+  const prior=g.visits[order.customer]
   g.visits[order.customer] = {
     day:g.day, favorite:main.productId, rating, itemName:main.name,
     base:product.base, temp:product.temp, persona:order.persona, party:order.party,
-    takeaway:order.takeaway, modifier:order.modifier, oat:!!order.ingredients.oat,
-    decaf:!!order.ingredients.decaf,
+    takeaway:order.takeaway, modifier:order.modifier,
+    // A day without decaf shouldn't turn tomorrow's order into a double.
+    oat:!!order.ingredients.oat||!!(product.temp&&prior?.oat&&!order.ingredients.milk),
+    decaf:!!order.ingredients.decaf||!!(product.temp&&prior?.decaf&&!order.ingredients.beans),
   }
   adjustReputation(g, (rating - g.reputation) * .024)
   if (!order.takeaway) {
