@@ -1,5 +1,5 @@
 import {sign,type OnPrint} from './liveSigns'
-import {readable,printColors} from '../design/contrast'
+import {readable,printColors,contrast} from '../design/contrast'
 import * as T from 'three'
 import {formatTime,money,type Game} from '../sim'
 import type {InteriorDesign} from '../sim/design'
@@ -80,6 +80,18 @@ function board(game:Game,d:Design,watch?:OnPrint) {
     const copy=boardCopy(game)
     const chalk=d.board==='chalk'
     const {ground:bg,ink,accent}=printColors(d)
+    // Fine dark strokes disappear against sunlit paper after tone mapping
+    // and mip filtering. Set the numbers in the same ink as the names and
+    // give those strokes a little extra weight, leaving chalk prices in foil.
+    const darkInk=contrast(ink,'#ffffff')>contrast(bg,'#ffffff')
+    function numbers(text:string,y:number,maxWidth:number,price=false){
+      c.font='800 44px '+sans
+      c.fillStyle=price&&!darkInk?accent:ink
+      if(darkInk){
+        c.lineWidth=2;c.strokeStyle=ink;c.strokeText(text,256,y,maxWidth)
+      }
+      c.fillText(text,256,y,maxWidth)
+    }
     c.fillStyle=bg;c.fillRect(0,0,512,768)
     if(d.board==='slats') {
       for(let i=0;i<768;i+=32) {
@@ -105,10 +117,10 @@ function board(game:Game,d:Design,watch?:OnPrint) {
       c.fillStyle=ink
       c.font='bold '+(count===1 ? 58:46)+'px '+lettering(d)
       c.fillText(name,256,y-9,420)
-      c.fillStyle=accent;c.font='600 34px '+sans;c.fillText(price,256,y+46,291)
+      numbers(price,y+48,291,true)
     })
     ornament(c,d,256,634,accent,.69)
-    c.font='bold 30px '+sans;c.fillStyle=ink;c.fillText(copy.hours,256,707,403)
+    numbers(copy.hours,707,403)
   },watch)
 }
 
@@ -125,6 +137,7 @@ export function printSigns(game:Game,d:Design,watch?:OnPrint) {
     blade:foil(logo,brand),
     ground:readable(brand,d.paper),
     decal:foil(logo,'#edc780'),
-    board:new T.MeshStandardMaterial({map:board(game,d,watch),roughness:.87}),
+    // Matte stock keeps the pale signs below the film curve's white point.
+    board:new T.MeshStandardMaterial({name:'Sidewalk menu',map:board(game,d,watch),roughness:1,color:0xbebebe}),
   }
 }
