@@ -1,3 +1,4 @@
+import {scheduled} from './callOut'
 import {preferenceRoll} from './common'
 import type {Game,Guest,Result,TableReset} from './types'
 
@@ -18,7 +19,7 @@ export function leaveDishes(g:Game,q:Guest){
   const plates=visit?.temp===null?q.party:q.portions??0
   const water=q.attention?.kind==='water'
   if(!plates&&!cups&&!water)return
-  const crew=g.staff.filter(e=>e.hired&&e.startHour*60<=g.time&&e.endHour*60>g.time)
+  const crew=g.staff.filter(e=>scheduled(g,e))
   const waiting=g.orders.filter(o=>o.status==='waiting').length
   const spare=crew.filter(e=>!g.orders.some(o=>o.assigned===e.id))
   const generalist=spare.some(e=>e.role==='all-rounder')

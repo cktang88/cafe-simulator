@@ -1,3 +1,4 @@
+import {calledIn,shiftStart,shiftEnd} from './callOut'
 import {MAX_STAFF} from './catalog'
 import {planningOnly,log} from './common'
 import type {Employee,Game,Result} from './types'
@@ -7,8 +8,8 @@ import type {Employee,Game,Result} from './types'
 // extensions. A ticket carried past clock-out is paid separately.
 export function recordAttendance(g:Game){
   for(const e of g.staff){
-    if(!e.hired)continue
-    const worked=Math.floor((Math.min(g.time/60,e.endHour)-e.startHour)*4)/4
+    if(!e.hired&&!calledIn(g,e))continue
+    const worked=Math.floor((Math.min(g.time,shiftEnd(g,e))-shiftStart(g,e))/15)/4
     if(worked>0)(g.today.hours??={})[e.id]=worked
   }
 }

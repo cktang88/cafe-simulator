@@ -207,6 +207,7 @@ export interface Incident {
   options: {label: string; detail: string; cost: number}[]
 }
 export interface Ledger {
+  sick?: import('./callOut').SickLeave
   relief?: import('./relief').Request // one day's change to the regular rota
   hours?: Record<string,number> // actual time on shift by employee
   lessons?: Record<string,WorkLesson>

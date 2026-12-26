@@ -1,3 +1,4 @@
+import {scheduled,shiftStart} from './callOut'
 import {trialShift} from './relief'
 import {log,planningOnly} from './common'
 import {drinkStation} from './equipment'
@@ -45,7 +46,7 @@ export function practicing(g:Game,o:Order,e:Employee){
   return skill==='counter'||skill===workStation(g,o)?skill:undefined
 }
 
-const attendance=(e:Employee,o:Order,at:number)=>e.hired&&e.startHour*60<=o.startedAt&&e.endHour*60>at
+const attendance=(g:Game,e:Employee,o:Order)=>scheduled(g,e)&&shiftStart(g,e)<=o.startedAt
 const first=(name:string)=>name.split(' ')[0]
 export function teacherName(g:Game,id:string){
   return id==='player'?'you':first(g.staff.find(p=>p.id===id)!.name)
@@ -81,9 +82,9 @@ export function handoffLesson(g:Game,o:Order,rating:number,worker?:Employee){
   }
   // Quick prep advances the clock but has no owner technique to show.
   if(!worker&&(o.precision??0)<.8)return
-  if(worker&&!attendance(worker,o,g.time))return
+  if(worker&&!attendance(g,worker,o))return
   for(const e of g.staff){
-    if(e===worker||!attendance(e,o,g.time)||!e.learning)continue
+    if(e===worker||!attendance(g,e,o)||!e.learning)continue
     if(worker&&!canTeach(worker,e.learning))continue
     if(g.orders.some(q=>q.assigned===e.id)||!practicing(g,o,e))continue
     const lessons=g.today.lessons??={}

@@ -1,3 +1,4 @@
+import {sickCall} from './callOut'
 import { assignCompanions, hostPortrait } from './party'
 import { assignSeats } from './tables'
 import { activityNow, respondToNoise } from './house'
@@ -222,7 +223,10 @@ function description(scene:Scenario,g:Game) {
 }
 
 export function triggerIncident(g: Game): void {
-  const candidates = scenarios.filter(s => !g.recentIncidents.includes(s.id) && (!s.when || s.when(g)))
+  // The generic staff offer remains readable in saves from older shifts.
+  const substitution=sickCall(g)
+  const pool=scenarios.flatMap(s=>s.id==='staff'?(substitution?[substitution.incident]:[]):[s])
+  const candidates = pool.filter((s:Scenario) => !g.recentIncidents.includes(s.id) && (!s.when || s.when(g)))
   const scene = pick(g, candidates)
   g.recentIncidents = [...g.recentIncidents.slice(-4), scene.id]
   const options: Incident['options'] = scene.options.map(({label,detail,cost}) => ({label,detail,cost}))
@@ -232,7 +236,8 @@ export function triggerIncident(g: Game): void {
 export function chooseEvent(g: Game, index: number): Result {
   const incident = g.event
   if (!incident) return 'No active event.'
-  const scenario=scenarios.find(s=>s.id===incident.id)
+  const offer=incident.id==='sick'?sickCall(g):undefined
+  const scenario:Scenario|undefined=offer?.incident??scenarios.find(s=>s.id===incident.id)
   const response = scenario?.options[index]
   if (!Number.isInteger(index) || !response) return 'Choose a response.'
   const chairs=response.seats?groupBooking(g,incident.id,response.seats):[]
@@ -256,7 +261,8 @@ export function chooseEvent(g: Game, index: number): Result {
     consume(g,carton)
     g.today.waste=cents(g.today.waste+ingredientCost(carton))
   }
-  spend(g, 'other', charge)
+  if(offer)g.today.sick=index===0?offer.cover:offer.free
+  spend(g, offer?'wages':'other', charge)
   if (incident.id === 'grinder' && index === 0) g.equipment.espresso.condition = 100
   if (response.reputation) adjustReputation(g, response.reputation)
   if (response.delay) g.delay = clamp(g.delay * response.delay, .6, 2)
@@ -288,11 +294,11 @@ export function chooseEvent(g: Game, index: number): Result {
 }
 
 export function validIncidentId(id: string): boolean {
-  return scenarios.some(s => s.id === id)
+  return id==='sick'||scenarios.some(s => s.id === id)
 }
 
 export function matchesIncident(incident: Incident, g:Game): boolean {
-  const scene = scenarios.find(s => s.id === incident.id)
+  const scene:Scenario|undefined=incident.id==='sick'?sickCall(g)?.incident:scenarios.find(s => s.id === incident.id)
   if(!scene)return false
   // A loaded offer must still have the required stock, schedule and room.
   if(scene.when&&!scene.when(g))return false

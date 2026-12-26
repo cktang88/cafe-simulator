@@ -120,6 +120,8 @@ function nextChange(g: Game, target: number): number {
   for (const batch of g.batches) at = Math.min(at,unloadAt(g,batch))
   for (const guest of g.guests) at = Math.min(at,guest.until)
   for (const reset of g.clearing??[]) at = Math.min(at,reset.due)
+  const arrival=g.today.sick?.relief?.start
+  if(arrival&&arrival>g.time)at=Math.min(at,arrival)
   for (const employee of g.staff) {
     if (employee.hired && employee.startHour * 60 > g.time) at = Math.min(at, employee.startHour*60)
   }

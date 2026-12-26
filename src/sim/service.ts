@@ -1,3 +1,4 @@
+import {shiftStart,shiftEnd} from './callOut'
 import {steadyHours} from './relief'
 import { ownerMinutes } from './tasting'
 import { handoffLesson, practicing, trained, workStation } from './coaching'
@@ -33,7 +34,7 @@ function staffMinutes(g: Game, order: Order, employee: Employee, at = g.time): n
   const drink = Object.keys(order.ingredients).length > 0
   const role = employee.role === 'barista' && drink ? .7 :
     employee.role === 'cashier' && !drink ? .6 : employee.role === 'all-rounder' ? .88 : 1
-  const fatigue = 1 + Math.max(0, at/60 - employee.startHour - steadyHours(g,employee)) * .05
+  const fatigue = 1 + Math.max(0, (at-shiftStart(g,employee))/60 - steadyHours(g,employee)) * .05
   // Ring up the order, package the goods, call the name and reset the
   // station. A cashier speeds up the till, a barista speeds up the drinks.
   const handling=.84+(order.takeaway ? .36 : .14)+.2*(order.party-1)+.16*(order.items.length-1)
@@ -99,8 +100,8 @@ const ticketCost = (g: Game, order: Order) => cents(ingredientCost(order.ingredi
 
 function removeTicket(g: Game, order: Order): void {
   const employee = employeeOn(g, order)
-  if (employee && g.time > employee.endHour * 60) {
-    spend(g, 'wages', (g.time / 60 - employee.endHour) * employee.wage)
+  if (employee && g.time > shiftEnd(g,employee)) {
+    spend(g, 'wages', ((g.time - shiftEnd(g,employee)) / 60) * employee.wage)
   }
   g.orders.splice(g.orders.indexOf(order), 1)
 }
@@ -313,9 +314,9 @@ export function ownerUntil(g:Game,o:Order):number|null {
     if(!onDuty(g,e))continue
     // Leave a little room to finish another handoff and catch a guest
     // before they walk, or for the barista to pick up before clocking out.
-    const at=Math.min(limit,e.endHour*60-1.5)
+    const at=Math.min(limit,shiftEnd(g,e)-1.5)
     const backup=staffMinutes(g,o,e,at)
-    if(leavingEarly(g,e)&&at+backup>e.endHour*60)continue
+    if(leavingEarly(g,e)&&at+backup>shiftEnd(g,e))continue
     until=Math.max(until,Math.min(at,o.arrivedAt+o.patience-backup-2.25))
   }
   return until>g.time&&until>=pickupAt(o)&&!stockIssue(g,o)?until:null
@@ -359,7 +360,7 @@ export function planStaff(g:Game,preview=false):Assignment[] {
     const prep=staffMinutes(g,order,employee)
     const finish=Math.max(g.time,teamPickupAt(g,order))+prep
     const late=finish-order.arrivedAt-order.patience
-    const extra=Math.max(0,finish-employee.endHour*60)
+    const extra=Math.max(0,finish-shiftEnd(g,employee))
     if(extra&&leavingEarly(g,employee))return Infinity
     // Give a learner a chance on the next quiet ticket. Deadlines,
     // overtime and a queue of waiting parties take precedence.

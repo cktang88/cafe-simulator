@@ -21,7 +21,8 @@ function finish(g:Game){
   reload(g)
 }
 function week(id='jo',days=4){
-  const g=createGame(91)
+  // A stretch without a sick call. Attendance interruptions have separate tests.
+  const g=createGame(13)
   assert.equal(hire(g,id),null)
   while(g.day<=days){
     assert.equal(openDay(g),null)

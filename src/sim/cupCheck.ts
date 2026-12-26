@@ -1,3 +1,4 @@
+import {shiftStart} from './callOut'
 import {steadyHours} from './relief'
 import {trained} from './coaching'
 import {remembers} from './familiar'
@@ -116,7 +117,7 @@ export function staffConcern(g:Game,o:Order,p:Product,e:Employee,exacting:boolea
   if(!p.temp||o.patience===60)return
   const rush=Math.min(4,Math.max(0,g.orders.length-1))
   const wear=1-g.equipment[drinkStation(p)].condition/100
-  const fatigue=Math.min(3,Math.max(0,g.time/60-e.startHour-steadyHours(g,e)))
+  const fatigue=Math.min(3,Math.max(0,(g.time-shiftStart(g,e))/60-steadyHours(g,e)))
   const skill=(e.speed*.65+e.hospitality*.35)/100
   const base=.007+.008*rush+.017*wear+.005*fatigue
   const familiar=remembers(g,o,e)

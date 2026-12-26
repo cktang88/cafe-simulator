@@ -1,3 +1,4 @@
+import {reliefPay,scheduled,travel} from './callOut'
 import {skills,practiceLimit,signOff,demoLimit,type Skill} from './coaching'
 import {seasonEnd} from './seasons'
 import { validEdition } from './merchPrint'
@@ -113,6 +114,24 @@ function testedRecipe(g:Game,id:string,station:'espresso'|'prep'){
   const base=bases.find(b=>b.temps.some(t=>t&&b.id+'-'+t===id))
   return !!base&&drinkStation({category:base.category,base:base.id})===station
 }
+function validLeave(g:Game,l:Ledger){
+  const sick=l.sick
+  if(sick===undefined)return true
+  if(!plain(sick)||l.relief||l.day<4||!knownStaff(sick.id)||!numeric(sick.at,MIN_HOUR*60,MAX_HOUR*60-90)||
+    !integer(sick.until)||!integer(sick.until/60,Math.ceil((sick.at+90)/60),Math.min(Math.floor(sick.at/60)+10,MAX_HOUR)))return false
+  const sub=sick.relief
+  if(sub!==undefined){
+    if(!plain(sub)||sub.id===sick.id||!knownStaff(sub.id)||sub.start!==travel(sick.at))return false
+    const candidate=employees.find(e=>e.id===sub.id)!
+    if(sub.paid!==reliefPay(candidate.wage,sub.start,sick.until)||l.wages<sub.paid)return false
+  }
+  if(l.day!==g.day||g.phase==='report')return true
+  const employee=g.staff.find(e=>e.id===sick.id)
+  return g.phase!=='planning'&&sick.at<=g.time&&!!employee?.hired&&
+    employee.startHour*60<=sick.at&&employee.endHour*60===sick.until&&
+    (!sub||g.staff.some(e=>e.id===sub.id&&!e.hired))
+}
+
 function validCover(g:Game,l:Ledger){
   const r=l.relief
   if(r===undefined)return true
@@ -138,9 +157,9 @@ function validCover(g:Game,l:Ledger){
 }
 
 function validLedger(g: Game, l: Ledger, day: number): boolean {
-  return plain(l) && l.day === day && validCover(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+  return plain(l) && l.day === day && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     (l.hours===undefined||plain(l.hours)&&(day<g.day||g.phase==='report')&&
-      Object.keys(l.hours).length<=MAX_STAFF&&
+      Object.keys(l.hours).filter(id=>id!==l.sick?.relief?.id).length<=MAX_STAFF&&
       Object.entries(l.hours).every(([id,h])=>knownStaff(id)&&numeric(h,.25,10)&&integer(h*4)))&&
     (l.byEmployee===undefined||plain(l.byEmployee)&&
       Object.entries(l.byEmployee).every(([id,n])=>employees.some(e=>e.id===id)&&integer(n,1,l.served))&&
@@ -299,7 +318,8 @@ function validTicket(g: Game, o: Order): boolean {
   if (o.status === 'ready') return o.assigned === 'player' && numeric(o.readyAt,o.startedAt,g.time) &&
     (o.precision === null || numeric(o.precision,0,1))
   return o.status === 'making' && o.precision === null && o.readyAt === o.startedAt + o.duration &&
-    o.readyAt >= g.time && (o.assigned === 'player' || g.staff.some(e => e.id === o.assigned && e.hired))
+    o.readyAt >= g.time && (o.assigned === 'player' || g.staff.some(e => e.id === o.assigned &&
+      g.today.sick?.id!==e.id&&(e.hired||scheduled(g,e,o.startedAt)||o.remedy==='remake'&&g.today.sick?.relief?.id===e.id&&o.startedAt>=g.today.sick.relief.start)))
 }
 
 function validIntent(v:Order|Visit){

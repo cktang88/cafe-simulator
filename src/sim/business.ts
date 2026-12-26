@@ -1,3 +1,4 @@
+import {calledIn,scheduled} from './callOut'
 import {coverLocked,trialShift} from './relief'
 import {
   campaigns, decorCatalog, INTEREST, MAX_HOUR, MAX_LOAN, MAX_STAFF, MIN_HOUR, RENT,
@@ -144,8 +145,7 @@ export function setOwnerFocus(g:Game,focus:OwnerFocus):Result {
 }
 
 export function onDuty(g: Game, employee: Employee): boolean {
-  return employee.hired && (g.phase === 'open' || g.phase === 'closing') &&
-    employee.startHour*60 <= g.time && employee.endHour*60 > g.time
+  return (g.phase === 'open' || g.phase === 'closing') && scheduled(g,employee)
 }
 
 export function projectedWages(g: Game): number {
@@ -157,7 +157,7 @@ export function projectedWages(g: Game): number {
 // incurs overtime only after that time.
 export function extensionQuote(g:Game,id:string){
   const person=g.staff.find(s=>s.id===id)
-  if(!person||g.phase!=='open'||g.event||!onDuty(g,person)||person.extended||coverLocked(g,id)||
+  if(!person||g.phase!=='open'||g.event||!onDuty(g,person)||calledIn(g,person)||person.extended||coverLocked(g,id)||
     g.time<(person.endHour-1)*60||person.endHour>=g.closeHour||person.endHour-person.startHour>=10)return
   const cost=person.wage
   const until=person.endHour+1
