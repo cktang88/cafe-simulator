@@ -1,0 +1,202 @@
+import type {Lens} from '../lens'
+import type {venue} from '../venue'
+import type {walk} from '../walk'
+import type {Game} from '../../sim'
+import type {Frame} from './state'
+import type {sound as audio} from '../../audio'
+import type {ShowMovement} from '../walkRender/view'
+import {aim,type View} from '../room'
+import {conversationView} from '../conversationView'
+import {pickupMark,pickupSide} from '../orderView'
+import {makePicker,type Spot} from '../places'
+import {focusBack} from '../backView'
+import {visit as walkingVisit} from '../walkRender/visit'
+
+type Room=Awaited<ReturnType<ReturnType<typeof venue>['visit']>>
+export interface DrawingHost {
+  frame:()=>Frame
+  width:()=>number
+  height:()=>number
+  dpr:()=>number
+  reduced:()=>boolean
+  hidden:()=>boolean
+  blocked:()=>boolean
+  borrowed:()=>boolean
+  sound:Pick<typeof audio,'watchDoor'|'listen'|'actors'|'enabled'|'ambience'|'started'>
+  controls:(l:Lens,view:View,boxes:Room['room']['colliders'],active:()=>boolean)=>ReturnType<typeof walk>
+  spot:(target:Spot|null)=>void
+  reveal:(view:View,speaker:string)=>void
+  failure:(err:unknown)=>void
+  film?:ShowMovement
+}
+
+// Both the normal canvas and the background canvas use this loop. It owns
+// the Three scene only while the player is in this room.
+export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:DrawingHost){
+  const {sound}=host
+  l.select(stage)
+  const gl=l.renderer.getContext() as WebGL2RenderingContext
+  let fence:WebGLSync|null=null
+  const onFoot=()=>host.frame().explore&&!host.frame().speaker&&!host.hidden()&&!host.blocked()
+  const controls=host.controls(l,view,r.colliders,onFoot)
+  const conversation=conversationView(l)
+  const entrance=l.actors.getObjectByName('arrivals')
+  sound.watchDoor(entrance?.rotation.y)
+  const picker=makePicker(view,g)
+  const heading=l.camera.position.clone()
+  let previousSpot:Spot|null=null
+  let resized=true,dead=false,shown=false,raf=0
+  let last=0,rainDraw=0,voiceSample=0,refresh=true,lastView='',lit='',w=0,h=0
+  let shadows=true,walking=false,settle=0
+  let swap=false,pendingActors=false
+  let firstPaint:(()=>void)|undefined
+  const travel=walkingVisit(l,()=>{refresh=true},()=>!dead&&!host.borrowed()&&onFoot(),undefined,host.film)
+  const tick=(ms:number)=>{
+    if(dead)return
+    raf=requestAnimationFrame(draw)
+    const {speed,paused,ticket:o,view:v,explore:free}=host.frame()
+    if(w!==host.width()||h!==host.height())resized=true
+    const active=onFoot()
+    if(!free||host.hidden())travel.leave()
+    else if(!active||host.borrowed()||resized)travel.hide()
+    if(host.borrowed()||host.hidden())return
+    const fast=active&&travel.ready
+    if(fence){
+      if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
+        if(firstPaint||!fast||resized)return
+      }else{
+        gl.deleteSync(fence);fence=null
+        if(firstPaint){
+          firstPaint()
+          firstPaint=undefined
+          return
+        }
+        if(swap){travel.hide();swap=false}
+      }
+    }
+    if(ms-last<(l.software?(fast?32:160):l.quality?1000/45:1000/24))return
+    const dt=Math.min(.19,(ms-last)/1000);last=ms
+    if(resized){
+      conversation.restore()
+      walking=false;settle=0
+      w=host.width();h=host.height()
+      l.resize(w,h,l.software?.87:1,undefined,host.dpr())
+      resized=false;refresh=true
+      if(!free)lastView=''
+      else {l.camera.fov=l.camera.aspect<1?79:65;l.camera.updateProjectionMatrix()}
+    }
+    const aside=!free&&v==='floor'&&!!o&&pickupSide(l.actors,o.customer)
+    const newView=[v,!free&&!!o,aside,free,JSON.stringify(host.frame().backFocus)].join()
+    if(lastView!==newView){
+      conversation.restore()
+      aim(l,v,!free&&!!o,w,h)
+      if(aside)l.camera.position.x+=pickupMark.x
+      if(free){
+        l.camera.position.y=1.615
+        l.camera.fov=l.camera.aspect<1?79:65
+        l.camera.updateProjectionMatrix()
+        l.config.focus.value=2.45
+        l.config.aperture.value=.54
+      }
+      focusBack(l,v,host.frame().backFocus,w,host.reduced())
+      lastView=newView;refresh=true
+    }
+    const bucket=g.weather+Math.floor(g.time/30)
+    if(bucket!==lit){
+      r.setSun()
+      simpler?.update()
+      travel.relight()
+      lit=bucket;refresh=shadows=true
+    }
+    const speaker=host.frame().speaker
+    if(conversation.frame(speaker,w,h,free))refresh=true
+    const moved=controls.step()
+    if(moved){refresh=true;settle=ms+(fast?450:260)}
+    if(!active)settle=0
+    const quick=active&&(moved||ms<settle)
+    if(r.syncDisplays()){travel.leave();refresh=shadows=true}
+    if(active)travel.enter()
+    r.sync(o)
+    const moving=r.animate(dt,!paused,speed,speaker,refresh)||pendingActors
+    if(entrance)sound.watchDoor(entrance.rotation.y,!paused&&speed<=2)
+    // Pan around the actual view, including the angle used for a table
+    // visit. No renderer or game state is retained by the audio system.
+    if(refresh)sound.listen(v,l.camera.position,l.camera.getWorldDirection(heading))
+    if(ms-voiceSample>=85&&sound.enabled&&sound.ambience&&sound.started){
+      sound.actors(l.actors.children,l.quality&&!paused)
+      voiceSample=ms
+    }
+    if(!speaker&&(free||previousSpot)){
+      const currentSpot=free?picker(l.camera.position,l.camera.getWorldDirection(heading),l.actors.children):null
+      if(currentSpot!==previousSpot){
+        previousSpot=currentSpot
+        host.spot(currentSpot)
+      }
+    }
+    // The background pass keeps the WebGL targets intact and follows
+    // the same camera, props, poses and picking, even while GL is busy.
+    if(quick&&travel.step(w,h)){
+      swap=false;refresh=true
+      return
+    }
+    // Picking and actors continue while WebGL completes its last frame.
+    // Remember a one-off change (e.g. a table cleared while paused)
+    // even if the room is still and no later animation requests a draw.
+    if(fence){pendingActors=moving;return}
+    pendingActors=false
+    if(quick!==walking){
+      walking=quick
+      l.resize(w,h,l.software?(quick?.53:.87):quick?.78:1,undefined,host.dpr())
+      if(quick)l.config.quality.value=0
+      refresh=true
+    }
+    const rain=!paused&&g.weather==='Rain'
+    if(rain)l.config.weatherTime.value+=dt
+    const drops=rain&&ms-rainDraw>(l.software?325:65)
+    if(refresh||moving||drops){
+      // On a CPU renderer presenting a long command queue can stall
+      // the whole page. Keep the first frame in the existing targets
+      // until a fence signals. This leaves the UI and audio responsive.
+      const first=!shown
+      const defer=first&&l.software
+      if(refresh||moving)l.render(refresh,shadows,quick&&l.software,!defer)
+      else l.present()
+      rainDraw=ms
+      fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
+      // Keep the last moving frame until the full-resolution room
+      // has finished. A new step in the meantime cancels this swap.
+      swap=!!fence
+      if(!swap)travel.hide()
+      const reveal=()=>{
+        if(defer)l.present()
+        host.reveal(v,conversation.speaker)
+        shown=true
+      }
+      if(defer&&fence)firstPaint=reveal
+      else reveal()
+      refresh=shadows=false
+    }
+  }
+  const draw=(ms:number)=>{
+    try{tick(ms)}
+    catch(error){cancelAnimationFrame(raf);host.failure(error)}
+  }
+  const resume=()=>{
+    if(dead)return
+    l.render(false,false)
+    last=performance.now()
+  }
+  const dispose=()=>{
+    dead=true
+    cancelAnimationFrame(raf)
+    travel.leave()
+    conversation.restore()
+    host.spot(null)
+    sound.listen()
+    sound.watchDoor()
+    if(fence)gl.deleteSync(fence)
+    controls.dispose()
+  }
+  raf=requestAnimationFrame(draw)
+  return {dispose,resume}
+}

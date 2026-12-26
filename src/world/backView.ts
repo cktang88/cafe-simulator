@@ -81,15 +81,15 @@ function shelfFace({id,position:[x,y,z]}:ShelfCard):Face{
 /** Called just after aim(), including on resize and when leaving a bay.
  * Keep the working surface in view beside the order pad or above it on
  * narrow screens. Door motion is independent of the simulation clock. */
-export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'>, view: string, active: BackFocus | null, viewportWidth?:number) {
+export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'>, view: string, active: BackFocus | null, viewportWidth?:number,reduced?:boolean) {
   if (view !== 'kitchen' && view !== 'stock') return
   const root = l.staticRoot.getObjectByName(view)
   if (!root) return
   const kitchen = active?.bay === 'oven' || active?.bay === 'rack' || active?.bay === 'bench'
   const focus = kitchen === (view === 'kitchen') ? active : null
   root.userData.backFocus = focus
-  root.userData.animateBack = !l.software && typeof matchMedia !== 'undefined' &&
-    !matchMedia('(prefers-reduced-motion: reduce)').matches
+  root.userData.animateBack = !l.software && !(reduced??(typeof matchMedia==='undefined'||
+    matchMedia('(prefers-reduced-motion: reduce)').matches))
   if (!focus) return
   let [eye,target,fov] = shots[focus.bay]
   const rail:number = focus.bay === 'oven' ? root.userData.trayRail?.(focus) ?? -1 : -1

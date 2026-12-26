@@ -14,6 +14,8 @@ const marks={
   'World.tsx':[
     ['const world=async()=>{','mounted'],
     ['const {lens:l}=home','imports',true],
+  ],
+  'world/drawing/drive.ts':[
     ['l.select(stage)','selected'],
     ['if(refresh||moving)l.render','submit',true],
     ['swap=!!fence','drawn'],

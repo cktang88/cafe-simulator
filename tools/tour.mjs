@@ -16,7 +16,7 @@ mkdirSync(frames,{recursive:true})
 const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null,hmr:false},cacheDir:'node_modules/.vite-tour',
 plugins:[{name:'floor-study',enforce:'pre',
   transform(src,id){
-    if(live&&id.endsWith('/World.tsx'))return src.replace('swap=!!fence',`
+    if(live&&id.endsWith('/world/drawing/drive.ts'))return src.replace('swap=!!fence',`
         window.__drawn=quick?'moving':[
           ...l.camera.position.toArray(),...l.camera.quaternion.toArray(),
           ...l.camera.projectionMatrix.toArray(),!!l.actors.getObjectByName('clear-7-1')
