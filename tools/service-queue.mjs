@@ -52,6 +52,8 @@ try{
    const errors=await page.evaluate(()=>{
       const problems=[]
       const rail=document.querySelector('.queue-roll').getBoundingClientRect()
+      const captions=document.querySelectorAll('.dialogue').length
+      if(captions!==1)problems.push(['captions',captions])
       const ticket=document.querySelector('.ticket')
       const selected=document.querySelector('.queue-item[aria-pressed=true]').getBoundingClientRect()
       if(selected.y<rail.y-1||selected.bottom>rail.bottom+1)

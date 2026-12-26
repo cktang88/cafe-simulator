@@ -14,8 +14,7 @@ import type {Spot} from './world/places'
 import type {View} from './world/room'
 import './floor.css'
 import './handoff.css'
-import {Speaker} from './Conversation'
-import {guestLine} from './sim/dialogue'
+import {CounterCaption,Speaker} from './Conversation'
 import {amountDue,discount} from './sim/cupCheck'
 import {remedies} from './sim/remake'
 
@@ -302,7 +301,7 @@ export function Floor(props:Props){
      {making&&!urgent&&<i><span style={{width:Math.min(100,(g.time-q.startedAt)/q.duration*100)+'%'}}/></i>}
    </button>
  })}</div></div>
- <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span>{!o.remedy&&(!o.reply||remedies(g,o))&&<button className="invite" onClick={()=>show('talk')}>Reply <small>T</small></button>}<p>“{guestLine(g,o)}”</p></div>
+ <CounterCaption key={'caption-'+o.id} game={g} order={o} open={()=>show('talk')}/>
  <Ticket key={o.id} {...props} ticket={o}/>
  </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':g.nextArrival>=g.closeHour*60?'No more walk-ins':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/MINUTES_PER_SECOND/speed))+'s'}</div>}
  {paused&&<button className="unpause" onClick={pause}><Play size={18}/>Resume</button>}

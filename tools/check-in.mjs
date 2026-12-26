@@ -116,7 +116,10 @@ try{
   }
   if(!live)await page.setViewportSize({width:390,height:844})
   await page.keyboard.press('Enter')
-  await action('Bring water').click()
+  await action('Bring water').waitFor()
+  await page.keyboard.press('ArrowDown')
+  assert.ok(await action('Bring water').evaluate(b=>b===document.activeElement))
+  await page.keyboard.press('Enter')
   await action('Back to the tables').click()
   await stayed(solo).click()
   assert.equal(await action('Bring water').count(),0)

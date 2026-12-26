@@ -1,4 +1,5 @@
 import {guestPhoto} from './guestPhoto'
+import {ReplyList} from './ReplyList'
 import {ArrowRight,Clock3,Croissant,GlassWater,MessagesSquare,Volume1} from 'lucide-react'
 import {money,type Game} from './sim'
 import {attend,tableContext,tableOffer,type TableReply} from './sim/tableTalk'
@@ -31,9 +32,9 @@ export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Ga
    </div>
    <blockquote aria-live="polite">“{line}”</blockquote>
    {guest.attention?<button className="solid wide" autoFocus onClick={close}>{back} <ArrowRight size={18}/></button>:<>
-    <div className="replies">{options.map(id=>{
+    <ReplyList>{options.map(id=>{
       const [Icon,caption,copy]=actions[id]
-      return <button key={id} aria-label={caption} onClick={()=>change(()=>{
+      return <button key={id} aria-label={caption} aria-description={id==='pastry'&&pastry?pastry.name+' · '+money(pastry.price):copy} onClick={()=>change(()=>{
         const error=attend(g,name,id,pastry)
         if(!error&&id==='water')sound.effect('water')
         if(!error&&id==='pastry'&&pastry&&guest.pastry===pastry.id)sound.effect('plate',.76)
@@ -42,7 +43,7 @@ export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Ga
         <Icon size={19} strokeWidth={1.6}/><span><b>{caption}</b>{id==='pastry'&&pastry?
           pastry.name+' · '+money(pastry.price):copy}</span><ArrowRight size={15}/>
       </button>
-    })}</div>
+    })}</ReplyList>
     <div className="talk-pause"><Clock3 size={14}/> Time held <i/>
       <button onClick={close}>Give them space</button>
     </div>

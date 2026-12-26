@@ -170,6 +170,8 @@ try{
     await scene()
     await click('Check drink')
     assert(await button('Remake one drink').isDisabled())
+    await page.keyboard.press('ArrowDown')
+    assert.ok(await button('Take 25% off one drink').evaluate(b=>b===document.activeElement))
     await capture('last-milk')
     await page.keyboard.press('Escape')
     await click('Talk to '+o.customer)
