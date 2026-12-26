@@ -50,7 +50,10 @@ export class FloorRoutes {
         if(f.item==='communal')add(f,.006,.709,.36)
         if(f.item==='bistro')add(f,.369)
         if(f.item==='stool')add(offset(.062),.01,.6,.22)
-        for(const chair of f.seats)add(chair,.223)
+        // Use the seat hoop's centerline. A padded radius here can close
+        // an entire row of the grid between two angled four-tops, even
+        // before applying the guest's own 202 mm clearance.
+        for(const chair of f.seats)add(chair,.208)
       }
     }
     for(let i=0;i<count;i++){
