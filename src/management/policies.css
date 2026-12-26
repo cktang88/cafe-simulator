@@ -18,11 +18,22 @@
 .mg .seat-count{font-size:15px;margin:10px 0;line-height:1.5}
 .mg .din{display:flex;gap:16px;align-items:center;justify-content:center;font-weight:700}
 .mg .din svg{width:98px}
-.mg .who{margin-top:14px;border-top:1px solid var(--rule);padding:11px 0;border-bottom:1px solid var(--rule)}
-.mg .who>div{display:flex;align-items:center;text-align:left;gap:9px;margin-bottom:6px;font-size:12px}
-.mg .who>div b{display:block;font-weight:680;font-size:14px;overflow-wrap:anywhere}
-.mg .who img{width:36px;height:36px;border-radius:50%;background:#d4ae775e}
-.mg .table-note button{margin-top:6px;min-height:36px;border-bottom:1px solid var(--rule)}
+.mg .table-note>button{margin-top:6px;min-height:36px;border-bottom:1px solid var(--rule)}
+.mg .table-note.occupied{padding-inline:clamp(12px,1.6cqi,19px);padding-top:28px}
+.ledger .mg .occupied h3{font-size:clamp(21px,2.8cqi,29px)}
+.mg .who{margin-top:14px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
+ max-height:284px;overflow:auto;scrollbar-width:thin;scrollbar-color:#9f815d5e transparent}
+.mg .who button{display:flex;width:100%;min-height:60px;padding:7px 2px;align-items:center;text-align:left;
+ gap:7px;justify-content:flex-start;color:#193b34;font-size:12px;font-weight:500}
+.mg .who button+button{border-top:1px dashed var(--rule)}
+.mg .who button:hover,.mg .who button:focus-visible{background:#234e3d12;outline-offset:-2px}
+.mg .who img{width:35px;height:38px;flex:none;object-fit:cover;object-position:center 25%;background:#d4ae775e;
+ border:2px solid var(--leaf);box-shadow:0 1px 3px #34271344;transform:rotate(-3deg);margin-inline:2px}
+.mg .who .guest-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.mg .who b{display:block;font-weight:720;font-size:14px;margin-bottom:2px}
+.mg .who .table-id{font:500 12px var(--mono);color:var(--letter)}
+.mg .who svg{margin-right:2px}
+.mg .who [data-visited=true] svg{color:#fff8dc;background:var(--book);border-radius:50%;padding:2px;stroke-width:3}
 .mg .table-note p{margin-top:12px;font-size:13px}
 .mg .table-note .alert{color:#943818}
 @container desk (max-width:790px){
@@ -34,6 +45,16 @@
 @container desk (max-width:630px){
  .mg .rule-book{display:flex;flex-direction:column-reverse;align-items:stretch;gap:20px}
  .mg .table-note{width:min(325px,96%);align-self:center}
+ .mg .table-note.occupied{order:1;transform:none;margin:0;width:100%;padding:13px 11px 10px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 4px}
+ .mg .occupied:before{display:none}
+ .ledger .mg .occupied h3{text-align:left;font-size:20px}
+ .mg .occupied .seat-count{font-size:13px;text-align:left;grid-column:1/-1;margin:0}
+ .mg .occupied .din{grid-row:1;grid-column:2;font-size:12px;gap:5px}
+ .mg .occupied .din svg{width:43px}
+ .mg .occupied .who{grid-column:1/-1;margin-top:0;max-height:182px}
+ .mg .occupied .who button{min-height:52px;padding-block:6px}
+ .mg .occupied>p{margin:0;font-size:12px;grid-column:1/-1}
+ .mg .occupied>button{margin:0;grid-column:1/-1}
  .mg .rule-line:first-child{padding-top:0}
  .mg .rule-line button{flex:1 auto;padding:5px 7px;min-height:43px}
  .mg .service-pages{justify-content:space-around;gap:5px}

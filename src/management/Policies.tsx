@@ -3,7 +3,7 @@ import type {LucideIcon} from 'lucide-react'
 import {Logo} from '../Art'
 import {activityNow,atmosphere,defaultHouse,freeQty,occupied,seats,setHouse,type Activity,type Game,type House} from '../sim'
 import {slotLabel} from './Decor'
-import {floorNotes,seatSlot} from '../sim/tables'
+import {floorNotes,hasOutlet,seatSlot} from '../sim/tables'
 import {formatTime} from '../sim/common'
 import {ingredientCost} from '../sim/inventory'
 import {money,type PanelProps} from './common'
@@ -34,7 +34,7 @@ function Decision<K extends keyof House>({opts,name,label,icon:Icon,g,apply}:{
 const pastimes:Record<Activity,string>={
   laptop:'Working',chat:'Catching up',call:'On a call',phone:'Checking messages',read:'Reading',break:'Taking a break',
 }
-function InTheRoom({game:g,go}:PanelProps){
+function InTheRoom({game:g,go,checkIn}:PanelProps){
   const {label,noise,seated}=atmosphere(g)
   const reserved=occupied(g)-seated
   const dining=g.today.dining
@@ -42,12 +42,12 @@ function InTheRoom({game:g,go}:PanelProps){
   const floor=seats(g)
   const {powered,reflect}=floorNotes(g.decor)
   const service=g.house?.service??'both'
-  const seatedNow=g.guests.slice().sort((a,b)=>a.until-b.until)
-  const activity=seatedNow.slice(0,3)
-  return <aside className="table-note">
-    <div className="room-stamp"><Logo brand={g.brand} paper="#f4e6c8" size={58}/></div>
-    <span>{g.brand.name}</span>
-    <h3>{g.phase==='planning'?'Before we open':'In the café'}</h3>
+  const activity=g.guests.slice().sort((a,b)=>a.until-b.until)
+  const busy=activity.length>0
+  return <aside className={'table-note'+(busy?' occupied':'')}>
+    {!busy&&<><div className="room-stamp"><Logo brand={g.brand} paper="#f4e6c8" size={58}/></div>
+    <span>{g.brand.name}</span></>}
+    <h3>{g.phase==='planning'?'Before we open':busy?'Check on a table':'In the café'}</h3>
     <div className="seat-count">
       {floor>0?<><b>{seated}</b> sitting · {reserved?reserved+' held · ':''}{floor-occupied(g)} free</>:'No seats installed'}
     </div>
@@ -58,14 +58,25 @@ function InTheRoom({game:g,go}:PanelProps){
         <path key={i} d={'M'+(2+i*6)+' 23v-'+(4+i*(i+5)*.047)} stroke={i<=noise*17?i<12?'#365946':'#a74625':'#5c4a3a35'} strokeWidth="3"/>)}</svg>
       {label}
     </div>}
-    {!!activity.length&&<div className="who">
-      {activity.map(q=><div key={q.customer}>
-        <img src={import.meta.env.BASE_URL+'people/portrait'+q.portrait+'.webp'} alt=""/>
-        <span><b>{q.customer}{q.party>1?' + '+(q.party-1):''}</b>
-          {seatSlot(q)>=0?slotLabel(seatSlot(q))+' · ':''}{q.shortened?'Packing up':pastimes[activityNow(g,q)]}</span>
-      </div>)}
-      <p>Next seat around {formatTime(Math.min(g.closeHour*60,activity[0].until))}</p>
-    </div>}
+    {busy&&<>
+      <div className="who" role="group" aria-label="Seated guests">
+        {activity.map(q=>{
+          const slot=seatSlot(q),action=activityNow(g,q)
+          const where=slot<0?'':slotLabel(slot)
+          const detail=q.shortened?'Packing up':action==='laptop'&&hasOutlet(g.decor,q)?'Working by outlet':pastimes[action]
+          const Mark=q.attention?Check:ArrowRight
+          return <button key={q.customer} data-visited={!!q.attention}
+              aria-label={(q.attention?'Review visit with ':'Check on ')+q.customer}
+              aria-description={[where&&'Table '+where,q.party+' seated',detail].filter(Boolean).join(' · ')}
+              onClick={e=>checkIn?.(q.customer,e.currentTarget)}>
+            <img src={import.meta.env.BASE_URL+'people/portrait'+q.portrait+'.webp'} alt=""/>
+            <span className="guest-name"><b>{q.customer}{q.party>1?' + '+(q.party-1):''}</b>{detail}</span>
+            <span className="table-id">{where}</span><Mark size={16}/>
+          </button>
+        })}
+      </div>
+      {g.phase==='open'&&activity[0].until<g.closeHour*60&&<p>Next seat around {formatTime(activity[0].until)}</p>}
+    </>}
     {dining&&<p>{dining.here} for here · {dining.away} to go</p>}
     {service!=='takeaway'&&!floor&&<button className="alert" onClick={()=>go('decor')}>Set out tables<ArrowRight size={15}/></button>}
     {service!=='here'&&<button onClick={()=>go('stock')} className={cups<5?'alert':''}>{cups?cups+' cups available':'Order takeaway cups'} <ArrowRight size={15}/></button>}

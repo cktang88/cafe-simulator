@@ -11,9 +11,10 @@ const actions={
 } as const
 const captions={laptop:'Working',read:'Reading',chat:'Catching up',call:'On a call',phone:'Checking messages',break:'On a break'}
 
-export function TableTalk({g,name,change,close}:{g:Game;name:string;close:()=>void;change:PanelProps['change']}){
+export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Game;name:string;close:()=>void;change:PanelProps['change']}){
+ const back=fromBook?'Back to the tables':'Back to the floor'
  const guest=g.guests.find(q=>q.customer===name)
- if(!guest)return <button className="solid wide" onClick={close}>Back to the floor</button>
+ if(!guest)return <button className="solid wide" onClick={close}>{back}</button>
  const {activity,line}=tableContext(g,guest)
  const pastry=tableOffer(g,guest)
  const options:TableReply[]=['water']
@@ -27,7 +28,7 @@ export function TableTalk({g,name,change,close}:{g:Game;name:string;close:()=>vo
        <h2 id="counter-speaker">{name}{guest.party>1?' + '+(guest.party-1):''}</h2></div>
    </div>
    <blockquote aria-live="polite">“{line}”</blockquote>
-   {guest.attention?<button className="solid wide" autoFocus onClick={close}>Back to the floor <ArrowRight size={18}/></button>:<>
+   {guest.attention?<button className="solid wide" autoFocus onClick={close}>{back} <ArrowRight size={18}/></button>:<>
     <div className="replies">{options.map(id=>{
       const [Icon,caption,copy]=actions[id]
       return <button key={id} aria-label={caption} onClick={()=>change(()=>attend(g,name,id,pastry))}>

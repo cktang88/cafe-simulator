@@ -64,6 +64,8 @@
 /* Keep the person across the bar in view and put the conversation over
    the space normally used by the ticket. A receipt can sit below a face
    in portrait orientation. */
+/* Leave the book mounted to keep the selected table and its scroll position. */
+.game:has(.counter-talk) .desk-overlay,
 .game:has(.counter-talk) .floor>:not(.viewport,.vignette){visibility:hidden}
 .game .overlay.modal:has(.counter-talk){
  animation:none;backdrop-filter:none;background:linear-gradient(90deg,#25160829,transparent 42%,#190c057d);
@@ -74,7 +76,7 @@
  .modal .counter-talk .caller{padding-right:32px}
  .modal .counter-talk .caller h2{font-size:40px}
  .modal .counter-talk .caller img{width:52px;height:58px}
- .game:has(.viewport .shown) .counter-talk .caller img{display:none}
+ .game:has(.viewport .shown[data-speaker]:not([data-speaker=''])) .counter-talk .caller img{display:none}
  .game .counter-talk .replies button{padding-block:12px}
 }
 @media(max-width:740px) and (min-height:561px){
@@ -82,7 +84,7 @@
  .game .modal .sheet:has(.counter-talk){padding:20px 22px 14px;width:min(100%,510px);max-height:calc(100dvh - 30px)}
  .modal .counter-talk .caller{padding-right:36px}
  .modal .counter-talk .caller h2{font-size:35px;line-height:1.02}
- .game:has(.viewport .shown) .counter-talk .caller img{display:none}
+ .game:has(.viewport .shown[data-speaker]:not([data-speaker=''])) .counter-talk .caller img{display:none}
  .modal .counter-talk blockquote{margin:11px 0;font-size:22px}
  .game .counter-talk .replies button{padding:12px 1px;min-height:45px;font-size:14px;gap:10px}
  .game .counter-talk .talk-pause{padding-top:3px}

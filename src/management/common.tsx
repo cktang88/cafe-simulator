@@ -7,6 +7,7 @@ export interface PanelProps {
   tab: string
   change: (fn: () => unknown) => void
   go: (tab: string) => void
+  checkIn?: (name: string, trigger: HTMLButtonElement) => void
   setup?: boolean
   onEditing?: (editing: boolean) => void
   onDirty?: (dirty: boolean) => void

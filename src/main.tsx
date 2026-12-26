@@ -37,6 +37,18 @@ function App(){
  const [tab,setTab]=useState(stage==='menu'?'menu':'')
  const studioBack=useRef('')
  const [popup,show]=useState(store.recovery!==null?'settings':'')
+ const returnToTable=useRef<HTMLButtonElement|null>(null)
+ const tableTalk=popup.startsWith('table:')
+ const checkIn=(name:string,button:HTMLButtonElement)=>{
+   if(!g.guests.some(q=>q.customer===name))return
+   returnToTable.current=button
+   show('table:'+name)
+ }
+ useEffect(()=>{
+   if(tableTalk||!returnToTable.current)return
+   returnToTable.current.focus({preventScroll:true})
+   returnToTable.current=null
+ },[tableTalk])
  const [speed,setSpeed]=useState(1)
  const [paused,pause]=useState(g.phase==='open'||g.phase==='closing')
  const [edit,setEdit]=useState(false)
@@ -181,7 +193,7 @@ function App(){
  const cancel=()=>{if(discard!==null)ask(null);else show('')}
  if(discard!==null)sheet=<><h2>Leave this recipe?</h2><p>Changes to this draft will be lost.</p><div className="row"><button onClick={cancel}>Keep editing</button><button className="mini danger" onClick={()=>{move(discard);ask(null)}}>Discard</button></div></>
  else if(popup==='talk'&&ticket)sheet=<Conversation game={g} order={ticket} change={change} close={cancel}/>
- else if(popup.startsWith('table:'))sheet=<TableTalk g={g} name={popup.slice(6)} change={change} close={cancel}/>
+ else if(tableTalk)sheet=<TableTalk fromBook={tab==='policies'} g={g} name={popup.slice(6)} change={change} close={cancel}/>
  else if(popup==='settings')sheet=<Settings save={save} notify={msg} render={draw} close={cancel} replace={replace} state={saveState.current} recovery={store.recovery} quality={quality} setQuality={setQuality}/>
  else if(popup==='journal'||popup==='reviews')sheet=<Journal g={g} reviews={popup==='reviews'}/>
  else if(popup==='guide')sheet=<Guide/>
@@ -201,7 +213,7 @@ function App(){
  </>}
  {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
  {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
- <Floor game={g} speaker={popup==='talk'?ticket?.customer:popup.startsWith('table:')?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={room} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} quick={quick} manual={()=>{
+ <Floor game={g} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={tableTalk&&tab==='policies'?'floor':room} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{
@@ -215,10 +227,10 @@ function App(){
  }}/>}
  {tab==='studio'?<Suspense fallback={<div className="overlay"><button className="solid" onClick={()=>move(studioBack.current)}>Opening design studio…</button></div>}>
    <Studio game={g} quality={quality} exit={()=>move(studioBack.current)} save={()=>{persist();draw();msg('Design applied')}}/>
- </Suspense>:(setup||tab)&&<Desk game={g} go={go} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} onDirty={setDirty} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
+ </Suspense>:(setup||tab)&&<Desk game={g} go={go} checkIn={checkIn} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} onDirty={setDirty} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
  </div>
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
- {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='talk'||popup.startsWith('table:')?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':undefined}>
+ {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='talk'||tableTalk?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':undefined}>
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
  </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={holds=>{change(()=>nextDay(g,holds));visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}
