@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
-import {arrive} from './customers'
+import {arrive,nextArrival} from './customers'
 import {
   campaigns, chooseEvent, createGame, editProduct, forecast, hire, launchCampaign, openDay,
   orderMerch, pricingImpact, tick, validateGame, type Game,
@@ -59,4 +59,37 @@ test('takeaway-only visitors leave when there are no cups, others accept seating
   }
   const refused=g.today.lostByReason['No cups']??0
   assert(refused>30&&seated>30)
+})
+
+test('weekday commuter and lunch waves preserve the expected number of visits',()=>{
+  function simulate(day:number){
+    let total=0,expected=0,morning=0,morningPulse=0,lunch=0,lunchPulse=0
+    for(let i=1;i<=20;i++){
+      const g=createGame(121+673*i)
+      g.day=day
+      for(const c of campaigns)assert.equal(launchCampaign(g,c.id),null)
+      for(let h=g.openHour;h<g.closeHour;h++)expected+=forecast(g,h)
+      while(g.time<g.closeHour*60){
+        const next=nextArrival(g)
+        assert(next>g.time)
+        g.time=next
+        if(g.time>=g.closeHour*60)break
+        total++
+        const pulse=g.time%30<8
+        if(g.time<10*60){
+          morning++
+          if(pulse)morningPulse++
+        }else if(g.time>=12*60&&g.time<13*60){
+          lunch++
+          if(pulse)lunchPulse++
+        }
+      }
+    }
+    assert(Math.abs(total-expected)<expected*.07)
+    return {morning,morningShare:morningPulse/morning,lunchShare:lunchPulse/lunch}
+  }
+  const weekday=simulate(2), saturday=simulate(6)
+  assert(weekday.morning>saturday.morning*1.25)
+  assert(weekday.morningShare>.55&&weekday.lunchShare>.55)
+  assert(saturday.morningShare<.4&&saturday.lunchShare<.4)
 })

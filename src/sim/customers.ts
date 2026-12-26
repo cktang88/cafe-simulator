@@ -70,7 +70,14 @@ const profiles: Persona[] = [
     quotes:['That last hill was a real climb.', 'I’ve still got a few miles to go.', 'The trail entrance is just down the road.']},
 ]
 
-const hourlyTraffic = [2.2, 4, 6.3, 8.6, 7.1, 4.8, 4.5, 6.9, 6.2, 4.8, 5.2, 4.7, 3.8, 3.4, 3, 2.7, 2, 1.4]
+// Weekdays concentrate a similar day's trade around commuting and lunch.
+// Weekend visitors arrive later and linger through the afternoon.
+const weekdayTraffic = [2.2, 4, 7, 11.8, 8.6, 3.7, 3.5, 6.7, 5.1, 3.9, 5.2, 4.7, 3.8, 3.4, 3, 2.7, 2, 1.4]
+const weekendTraffic = [1.5, 2.6, 4.2, 5.7, 9.2, 6.3, 5.9, 9, 8.1, 5.3, 5.7, 5.2, 4.2, 3.7, 3.3, 3, 2.2, 1.5]
+const businessDay=(g:Game)=>(g.day-1)%7<5
+function officeHour(hour:number){
+  return hour>=7&&hour<10||hour>=12&&hour<13
+}
 
 // A visitor notices the price of a usual order, not the sum of all
 // listed products. Compare each item with the suggested price for its
@@ -109,22 +116,49 @@ function prices(menu:Product[]) {
 
 export function forecast(g: Game, hour: number): number {
   const weather = {Sunny:1, Overcast:.99, Heat:1.06, Rain:.86, Cold:.96}[g.weather]
-  const weekend = (g.day - 1) % 7 >= 5
-  const day = weekend ? (hour < 9 ? .66 : hour < 14 ? 1.3 : 1.1) : 1
-  const reach = g.campaigns.reduce((boost,p) => boost + campaigns.find(c => c.id === p.id)!.reach, 1)
+  const hourlyTraffic = businessDay(g) ? weekdayTraffic : weekendTraffic
+  const reach = g.campaigns.reduce((boost,p) => {
+    const office = p.id==='office' && businessDay(g)
+    const timing = office ? (officeHour(hour) ? 1.43 : .49) : 1
+    return boost + campaigns.find(c => c.id === p.id)!.reach * timing
+  }, 1)
   const {menu,stocked}=board(g)
   const selection = .84 + Math.min(menu.length, 12) * .01 +
     Math.min(menu.filter(p => p.special).length, 3) * .035
   const {traffic}=prices(menu.length?menu:stocked)
   const reputation = 1 + (g.reputation - 4) * .22
   const room = .86 + comfort(g) / 350
-  return cents((hourlyTraffic[Math.floor(hour) - 5] ?? 0) * weather * day * reach * selection * reputation * room * traffic * g.demand)
+  return cents((hourlyTraffic[Math.floor(hour) - 5] ?? 0) * weather * reach * selection * reputation * room * traffic * g.demand)
 }
 
 export function nextArrival(g: Game): number {
-  const expected = 60 / Math.max(.25, forecast(g, Math.floor(g.time/60)))
-  // Two independent jitters create bunched arrivals and occasional lulls.
-  return g.time + expected * (.18 + .82 * (random(g) + random(g)))
+  // Integrate a random headway across rate changes. A lull at 6:58 can't
+  // push the first commuter past the next half-hour rush. Each wave puts
+  // part of that half hour's traffic into its first eight minutes without
+  // creating extra customers beyond the posted hourly forecast.
+  let left=.18+.82*(random(g)+random(g))
+  let time=g.time
+  const office=g.campaigns.some(c=>c.id==='office')
+  const peak=office ? 2.6 : g.day===1 ? 1.3 : 1.95
+  let lastHour=-1, hourlyRate=0
+  while(time<g.closeHour*60){
+    const hour=Math.floor(time/60)
+    const start=Math.floor(time/30)*30
+    const wave=businessDay(g)&&officeHour(hour)
+    const early=wave&&time<start+8
+    const end=early?start+8:start+30
+    const factor=wave ? (early ? peak : (30-8*peak)/22) : 1
+    if(hour!==lastHour){
+      hourlyRate=Math.max(.25,forecast(g,hour))/60
+      lastHour=hour
+    }
+    const rate=hourlyRate*factor
+    const potential=(end-time)*rate
+    if(left<=potential)return time+left/rate
+    left-=potential
+    time=end
+  }
+  return g.closeHour*60+1
 }
 
 function persona(g: Game): Persona {
@@ -134,8 +168,8 @@ function persona(g: Game): Persona {
   const weekend = (g.day - 1) % 7 >= 5
   return weighted(g, profiles, profile => {
     switch (profile.name) {
-      case 'Commuter': return morning && !weekend ? 4 : .45
-      case 'Office run': return (office ? 3 : 1) * (weekend || hour > 17 ? .2 : 1)
+      case 'Commuter': return morning && !weekend ? 5 : .45
+      case 'Office run': return (office ? (officeHour(hour) ? 4 : 1.7) : 1) * (weekend || hour > 17 ? .2 : 1)
       case 'Family': return weekend || hour >= 14 ? 1.6 : .5
       case 'Cyclist': return g.weather === 'Rain' ? .1 : .7
       case 'Student': return hour >= 11 ? 1.7 : .6
