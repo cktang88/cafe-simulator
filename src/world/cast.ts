@@ -2,6 +2,7 @@ import * as T from 'three'
 import {onDuty,type Game,type Order} from '../sim'
 import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
+import {crewJobs,crewVessel,type CrewJob} from './crew'
 import {tableDrink} from './tableware'
 import {makePerson,type Person} from './people'
 import {FloorRoutes,distance,entry,exit,lane} from './castPath'
@@ -12,6 +13,7 @@ type Stage='entering'|'moving'|'waiting'|'lowering'|'seated'|'rising'|'outside'|
 type Goal={kind:'line'|'pickup'|'seat'|'leave'|'work'|'off';at:Pose;seat?:Seat}
 type Actor=Pose & {
   key:string; name:string; portrait:number; member:number; staff:boolean; person?:Person; shadow?:ReturnType<typeof footContact>; setting?:T.Group
+  job?:CrewJob;held?:T.Group;holdUntil?:number
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
   appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
   patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean
@@ -52,7 +54,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     leaf:l.actors.getObjectByName(name),side:i?1:-1,angle:0,
   }))
   const direction=new T.Vector3()
-  let now=0,nextEntrance=0,alive=true,dirty=true,initial=true,signature=''
+  let now=0,nextEntrance=0,nextShift=0,alive=true,dirty=true,initial=true,signature=''
   let reducedClock=0
 
   function startPath(a:Actor) {
@@ -60,7 +62,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const {goal}=a
     const at=goal.seat?floor.beside(goal.seat):goal.at
     if(a.staff) {
-      a.route=Math.abs(a.x-at.x)>.32?[{x:a.x,z:2.04},{x:at.x,z:2.04},at]:[at]
+      a.route=Math.abs(a.x-at.x)>.99 && Math.abs(a.z-at.z)<.68
+        ?[{x:(a.x+at.x)/2,z:2.04},at]:[at]
     } else if(goal.kind==='leave' && a.x<.09 && a.z> -1.25) {
       const yieldToLine={x:.38,z:-1.08}
       a.route=[yieldToLine,...floor.route(yieldToLine,at)]
@@ -95,7 +98,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       portrait=free.find(j=>(member===0 && j===id)||!reserved.has(j))??free[0]
     }
     const at=immediate?goal.at:staff?kitchen.at:{x:-1.76,z:-10.28,yaw:Math.PI*.5}
-    const appear=immediate || staff?now:Math.max(now,nextEntrance)
+    const appear=immediate?now:Math.max(now,staff?nextShift:nextEntrance)
+    if(!immediate && staff)nextShift=appear+.6
     if(!immediate && !staff)nextEntrance=appear+.61
     const a:Actor={
       ...at,key,name,member,portrait,staff,goal,stage:immediate?'waiting':'entering',
@@ -186,22 +190,30 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       }
     }
 
-    const slots=[-2.36,.97,-.807]
+    // Finish a short gesture after a sale even if the clock ran faster
+    // than the walk across the aisle. New assignments always take priority.
+    const recent=new Map<string,CrewJob>()
+    for(const {id} of staff){
+      const a=people.get('staff:'+id)
+      if(!a?.job?.ticket||a.job.work==='idle'||g.phase!=='open')continue
+      if(g.orders.some(o=>o.id===a.job!.ticket))continue
+      a.holdUntil??=now+Math.min(2.5,.89+distance(a,a.goal.at)/1.22)
+      if(a.holdUntil>now)recent.set(id,a.job)
+    }
+    const jobs=crewJobs(g,staff,recent)
     for(const e of staff){
-      const id=g.staff.indexOf(e), key='staff:'+e.id
-      const desired=e.role==='cashier'?.97:e.role==='barista'?-2.36:-.807
-      const x=slots.splice(Math.max(0,slots.indexOf(desired)),1)[0]
-      const order=g.orders.find(o=>o.assigned===e.id)
-      const product=g.products.find(p=>p.id===order?.items[0]?.productId)
-      const tea=product && ['matcha','matcha-tonic','chai','black-tea','green-tea','herbal-tea','lemonade','smoothie','cold-brew','frappe'].includes(product.base)
-      const at=tea?{x:x===-2.36?-.02:x,z:2.91,yaw:0}:{x,z:1.083,yaw:Math.PI}
-      ensure(key,e.name,0,id,{kind:'work',at},initial||g.phase==='planning',reserved)
+      const id=g.staff.indexOf(e),key='staff:'+e.id
+      const job=jobs.get(e.id)!
+      const a=ensure(key,e.name,0,id,{kind:'work',at:job.at},initial||g.phase==='planning',reserved)!
+      if(job!==recent.get(e.id))a.holdUntil=undefined
+      if(a.job?.work!==job.work&&a.stage==='waiting')a.elapsed=0
+      a.job=job
       wanted.add(key)
     }
     for(const a of people.values()) {
       if(wanted.has(a.key) || a.stage==='outside')continue
       a.main=false
-      if(a.staff){assign(a,kitchen);continue}
+      if(a.staff){a.job=undefined;a.holdUntil=undefined;assign(a,kitchen);continue}
       a.served ||= g.visits[a.name]?.day===g.day
       const collect=a.served && !a.member && !a.pickup && a.goal.kind!=='seat'
       assign(a,collect?pickup:departure)
@@ -289,6 +301,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       const heading=desired+angle
       const p={x:a.x+step*Math.sin(heading),z:a.z+step*Math.cos(heading)}
       if(inside && !floor.clear(p,.18))continue
+      if(a.staff && (p.x< -4.17||p.x>1.97||p.z<.825||p.z>3.226))continue
       if(neighbors.some(b=>distance(p,b)<Math.min(.5,distance(a,b)-.0001)))continue
       a.yaw=turned(a.yaw,desired+.51*angle,dt)
       a.x=p.x
@@ -308,6 +321,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
   }
 
   function tick(a:Actor,dt:number) {
+    if(a.holdUntil!==undefined&&now>=a.holdUntil)signature=''
     a.elapsed+=dt
     a.moving=false
     if(a.stage==='seated')return
@@ -344,7 +358,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const camera=l.camera.position
     const dx=a.x-camera.x,dz=a.z-camera.z
     const d=Math.hypot(dx,dz)
-    const visible=d>.39 && dx*direction.x+dz*direction.z>-.52
+    const visible=d>(a.staff?.69:.39) && dx*direction.x+dz*direction.z>-.52
     const changed=root.visible!==visible
     root.visible=visible
     const pose=smooth(a.seated,.08,1)
@@ -360,14 +374,29 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.ready=a.ready
     data.stride=a.stride
     data.seated=pose
+    data.company=(tables.get(a.name)?.length??0)>1
     data.seatHeight=a.chair?.height??.48
+    if(a.staff)data.work=a.stage==='waiting'&&a.job?a.job.work:'idle'
     if(!visible)return changed
     const settling=a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
     const interval=!l.quality?.12:a.main?0:d>6?.14:d>3?.075:.035
     a.steps+=dt
     if(!dirty && !changed && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling)))return false
-    const talk=l.quality && a.main && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
+    const talk=l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
     person.update(playing?Math.min(.28,a.steps):0,a.moving,talk)
+    if(a.staff){
+      const p=a.job?.product
+      if((data.work==='mix'||data.work==='brew')&&data.workBlend>=.89&&p?.temp){
+        if(a.held?.name!==data.work+'-'+p.id){
+          if(a.held)clearSetting(a.held)
+          a.held=crewVessel(data.work,p)
+          root.add(a.held)
+        }
+      }else if(a.held){
+        clearSetting(a.held)
+        a.held=undefined
+      }
+    }
     a.shadow?.(sidewalk,pose)
     a.steps=0
     return true

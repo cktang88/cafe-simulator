@@ -24,7 +24,7 @@ function fixture(g:Game=createGame(),quality=true) {
     root.userData.family=role
     return {
       root,
-      update:(dt:number,walking:boolean,talking:boolean)=>Object.assign(root.userData,{dt,walking,talking}),
+      update:(dt:number,walking:boolean,talking:boolean)=>Object.assign(root.userData,{dt,walking,talking,workBlend:walking?0:1}),
       dispose:()=>root.removeFromParent(),
     }
   }
@@ -36,7 +36,7 @@ function fixture(g:Game=createGame(),quality=true) {
       cast.animate(.05,playing)
     }
   }
-  return {cast,g,arrivals,departures,seen,find,run,seats}
+  return {cast,g,arrivals,departures,seen,find,run,seats,camera}
 }
 
 test('one persistent actor joins the line, picks up, sits, rises and leaves through the doors',async()=>{
@@ -197,5 +197,74 @@ test('eight consecutive pickups can clear the counter and exit in a full cafe',a
   }
   await run(30)
   assert.equal(seen().length,0)
+  cast.dispose()
+})
+
+test('three employees rotate stations, hold the right drink and clear their tools after a rush',async()=>{
+  const {cast,g,camera,run,find}=fixture()
+  camera.position.set(0,1.54,-2.5)
+  camera.lookAt(0,1.22,2)
+  const team=g.staff.slice(0,3)
+  for(const e of team)assert.equal(hire(g,e.id),null)
+  await run(.1)
+  assert.equal(openDay(g),null)
+  const ticket=g.orders[0]
+  const actors=team.map(e=>find(e.name))
+  const checkSpacing=()=>{
+    for(const [i,a] of actors.entries()){
+      assert(a.position.z>=.82&&a.position.z<3.23)
+      for(const b of actors.slice(i+1))assert(a.position.distanceTo(b.position)>.48)
+    }
+  }
+  const repeat=async(seconds:number)=>{
+    for(let i=0;i<seconds*20;i++){
+      await run(.05)
+      checkSpacing()
+    }
+  }
+  for(const [n,products] of [
+    ['latte-hot','cookie','matcha-hot'],
+    ['matcha-iced','latte-hot','mug'],
+    ['cookie','matcha-hot','espresso-hot'],
+    ['matcha-hot','matcha-hot','matcha-hot'],
+    ['latte-hot','latte-hot','latte-hot'],
+  ].entries()){
+    g.orders=products.map((productId,i)=>{
+      const o=structuredClone(ticket)
+      o.customer='Test'+i
+      o.id='batch'+n+'-'+i
+      o.portrait=i+6
+      o.assigned=team[i].id
+      o.status='making'
+      o.items[0].productId=productId
+      return o
+    })
+    await repeat(6)
+    for(const [i,a] of actors.entries()){
+      const id=products[i]
+      const expected=['mug','cookie'].includes(id)?'cash':
+        id.startsWith('matcha')&&products.indexOf(id)===i?'mix':'brew'
+      assert.equal(a.userData.work,expected,'rotation '+n+' worker '+i+' at '+a.position.toArray())
+      const held=a.getObjectByName(expected+'-'+id)
+      if(expected==='cash'){assert(!held);continue}
+      assert(held)
+      a.updateMatrixWorld(true)
+      const bounds=new T.Box3().setFromObject(held)
+      if(expected==='mix'){
+        assert(Math.abs(bounds.min.y-.94)<.002)
+        assert(bounds.min.z>3.475)
+        assert(Math.abs(held.getWorldPosition(new T.Vector3()).x-.14)<.001)
+      }else{
+        assert(bounds.min.y>1.314&&bounds.max.y<1.53)
+        assert(bounds.min.z>.48&&bounds.max.z<3.475,JSON.stringify(bounds))
+      }
+    }
+  }
+  g.orders=[]
+  await repeat(7)
+  for(const a of actors){
+    assert.equal(a.userData.work,'idle')
+    assert(!a.children.some(c=>c.name.startsWith('brew-')||c.name.startsWith('mix-')))
+  }
   cast.dispose()
 })
