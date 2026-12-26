@@ -1,5 +1,5 @@
-import {useRef,useState} from 'react'
-import {Eraser,Undo2} from 'lucide-react'
+import {useLayoutEffect,useRef,useState} from 'react'
+import {Check,Eraser,Maximize2,Undo2} from 'lucide-react'
 import {maxPoints,maxStrokes} from '../sim/print'
 import {readable} from '../design/contrast'
 import {penPath} from './print'
@@ -17,6 +17,17 @@ export function Pen({ink,strokes=[],set,undo,restore}:{
   ink:string;strokes?:number[][];set:(lines?:number[][])=>void;undo:()=>void;restore:boolean
 }){
   const pad=useRef<SVGSVGElement>(null)
+  const dialog=useRef<HTMLDialogElement>(null)
+  const enlarge=useRef<HTMLButtonElement>(null)
+  const [expanded,expand]=useState(false)
+  useLayoutEffect(()=>{
+    if(expanded)dialog.current?.showModal()
+  },[expanded])
+  function done(){
+    dialog.current?.close()
+    expand(false)
+    requestAnimationFrame(()=>enlarge.current?.focus({preventScroll:true}))
+  }
   const active=useRef<number|null>(null)
   const [line,trace]=useState<number[]>([])
   const [cursor,move]=useState([50,50])
@@ -30,7 +41,7 @@ export function Pen({ink,strokes=[],set,undo,restore}:{
     active.current=null
     trace([])
   }
-  return <div className="pen">
+  const contents=<>
     <div className="pen-paper" style={{backgroundColor:readable(ink,'#fff4de')}}>
       <svg ref={pad} tabIndex={0} role="application" aria-label="Draw your emblem" aria-describedby="pen-hint"
         viewBox="0 0 100 100" fill="none" strokeWidth="6" stroke={ink}
@@ -54,7 +65,7 @@ export function Pen({ink,strokes=[],set,undo,restore}:{
           if(e.key===' '||e.key==='Enter'){
             e.preventDefault()
             if(!e.repeat){if(line.length)finish(line);else trace(cursor)}
-          }else if(e.key==='Escape'&&line.length){e.stopPropagation();trace([])}
+          }else if(e.key==='Escape'&&line.length){e.preventDefault();e.stopPropagation();trace([])}
           else if(e.key.startsWith('Arrow')){
             e.preventDefault()
             const u=bound(x+(e.key==='ArrowLeft'?-step:e.key==='ArrowRight'?step:0))
@@ -80,6 +91,15 @@ export function Pen({ink,strokes=[],set,undo,restore}:{
       <button type="button" disabled={!strokes.length} onClick={()=>{set(undefined);pad.current?.focus({preventScroll:true})}}>
         <Eraser size={17}/>Clear
       </button>
+      {expanded?<button className="expand" type="button" onClick={done}><Check size={17}/>Done</button>:
+       <button ref={enlarge} className="expand" type="button" aria-label="Expand drawing pad"
+         aria-haspopup="dialog" onClick={()=>expand(true)}><Maximize2 size={16}/>Expand</button>}
     </div>
-  </div>
+  </>
+  if(!expanded)return <div className="pen">{contents}</div>
+  return <dialog className="pen enlarged" ref={dialog} aria-label="Drawing pad"
+    onCancel={e=>{e.preventDefault();done()}}
+    onKeyDown={e=>{if(e.key==='Escape')e.stopPropagation()}}>
+    {contents}
+  </dialog>
 }

@@ -109,9 +109,11 @@
 .pen-paper svg:focus:not(:focus-visible){outline:none}
 .pen-paper svg:focus-visible{outline:2px solid #d9944a;outline-offset:4px}
 .pen-paper svg:not(:focus-visible) circle,.pen:not(:has(svg:focus-visible)) .by-key,.pen:has(svg:focus-visible) .by-hand{display:none}
-.pen-tools{width:162px;display:flex;flex-direction:column;align-items:flex-start}
+.pen-tools{width:170px;display:grid;grid-template-columns:auto auto;align-items:center;column-gap:8px}
+.pen-tools p,.pen-tools .expand{grid-column:1/-1}
+.pen-tools .expand{justify-self:start}
 .pen-tools p{margin:0 0 6px}
-.pen-tools button{padding-inline:2px;gap:9px}
+.pen-tools button{justify-content:flex-start;padding-inline:2px;gap:5px}
 @media(max-height:775px),(max-width:960px){
   .identity .brand-form.print-form{--pad:155px}
   .identity .print-form h1{font-size:44px;line-height:1}
@@ -207,7 +209,7 @@
   .identity .print-form .proofs{margin-top:6px}
   .print-modes{margin-bottom:4px}
   .proof-paper svg{width:min(64%,44px)}
-  .pen:not(:modal) .pen-tools p{position:absolute;clip-path:inset(50%);width:1px;height:1px}
+  .pen:not(.enlarged) .pen-tools p{position:absolute;clip-path:inset(50%);width:1px;height:1px}
 }
 @media(max-height:344px) and (orientation:landscape){
   .world>.wordmark{top:11px}
@@ -215,4 +217,23 @@
   .identity .brand-form:not(.print-form) h1{font-size:22px;margin-bottom:4px}
   .identity .brand-form .namefield{height:36px}
   .identity .brand-form .swatches{margin-top:-4px}
+}
+@media(max-width:960px){
+  .pen:not(.enlarged) .pen-tools button:not(.expand) svg{display:none}
+}
+.pen.enlarged{
+  color:var(--paper);padding:14px;background:#291b12;border:1px solid #c6955e;
+  max-width:calc(100dvw - 18px);max-height:calc(100dvh - 18px);
+  box-shadow:0 14px 36px #110900aa,inset 0 0 0 4px #291b12,inset 0 0 0 5px #c6955e5e
+}
+.pen.enlarged:not([open]){display:none}
+.pen.enlarged::backdrop{background:#100a06cf;backdrop-filter:blur(5px)}
+.pen.enlarged .pen-paper{width:min(calc(100dvh - 56px),calc(100dvw - 260px),470px);padding:16px}
+.pen.enlarged button{min-height:44px}
+.pen.enlarged .expand{border-top:1px solid #c6955e88;justify-self:stretch;justify-content:center;font-size:16px}
+@media(orientation:portrait){
+  .pen.enlarged{flex-direction:column;gap:14px}
+  .pen.enlarged .pen-tools{width:min(100%,350px);text-align:center}
+  .pen.enlarged button{justify-content:center}
+  .pen.enlarged .pen-paper{width:min(calc(100dvw - 56px),calc(100dvh - 222px),470px)}
 }
