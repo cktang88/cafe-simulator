@@ -49,7 +49,7 @@ export function studio(canvas:HTMLCanvasElement,resolution=360) {
   const retail=goods.has(p.base),cold=p.temp==='iced'
   const fabric=p.base==='shirt'||p.base==='tote'
   angle=fabric?-.075:p.base==='hat'?.23:retail?.04:p.temp?-.195:0
-  tilt=fabric?.044:p.base==='hat'?.21:retail?.204:cold?.327:p.temp?.57:.465
+  tilt=fabric?.044:p.base==='hat'?.21:retail?.204:cold?.327:p.temp?.57:p.base==='bagel'?.791:p.base==='bread'?.739:.465
   const width=Math.max(size.x,size.z)
   const height=size.y*Math.cos(tilt)+size.z*Math.sin(tilt)
   frame=Math.max(size.x,height)*(retail?1.17:1.09)

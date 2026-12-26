@@ -1,3 +1,4 @@
+import { sesame } from './pastryBread.ts'
 import * as T from 'three'
 import { Dough, SurfaceMap, grain, mix, smooth, tau, tint, type V } from './pastryKit.ts'
 
@@ -184,9 +185,9 @@ function pipedCream(k:Dough,at:V,r:number) {
 }
 
 function cream(k:Dough,top:SurfaceMap,foam:boolean) {
-  const r=Math.min(top.size.x,top.size.z)*.202
-  let range = picks(k,top,14,3,.46,r*1.14).sort((a,b)=>b[1]-a[1])
-  if(!range.length) range=picks(k,top,5,2,.36,r*.66)
+  const r=Math.min(top.size.x,top.size.z)*(k.design.base==='bagel'?.141:.202)
+  let range = picks(k,top,14,3,k.design.base==='bagel'?.79:.46,r*1.14).sort((a,b)=>b[1]-a[1])
+  if(!range.length) range=picks(k,top,5,2,k.design.base==='bagel'?.82:.36,r*.66)
   if(!range.length) return
   top.stain(...range[0],r*1.45,0x623516,.48)
   if(!foam) {
@@ -300,9 +301,10 @@ export function finish(k:Dough,top:SurfaceMap,hot=false) {
   flavor(k,top,hot)
   // Batters and inclusions can go in the oven. Finish with cold fruit,
   // icing and cream only after the sheet comes out.
-  if(hot && k.design.topping!=='chips' && k.design.topping!=='nuts')return
+  if(hot && !['chips','nuts','sesame'].includes(k.design.topping))return
   switch(k.design.topping) {
     case 'chips': chips(k,top,14);break
+    case 'sesame': sesame(k,top);break
     case 'nuts': crumble(k,top,'nuts',0xca8a41);break
     case 'berries': berries(k,top);break
     case 'cream': case 'foam': cream(k,top,k.design.topping==='foam');break

@@ -3,7 +3,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { origin, patch, path, spin, turn, type Paint, type Profile, type XYZ } from './barGeometry.ts'
 import { seeded } from './barMaterials.ts'
-import type { ProductDesign } from '../sim/types.ts'
+import type { Brand, ProductDesign } from '../sim/types.ts'
 
 export const tau = turn
 export type V = XYZ
@@ -98,7 +98,7 @@ export class Dough {
   private pieces = new Map<Surface,T.BufferGeometry[]>()
   readonly rand:()=>number
   readonly flavor:number
-  constructor(readonly design:ProductDesign,readonly detail:boolean,readonly tray=false) {
+  constructor(readonly design:ProductDesign,readonly detail:boolean,readonly tray=false,readonly brand?:Brand) {
     const seed = Array.from(design.base).reduce((n,c)=>31*n+c.charCodeAt(0),1021)
     this.rand=seeded(seed)
     this.flavor=swatches[design.flavor]??0xffdda0

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Product } from '../sim'
+import type { Brand, Product } from '../sim'
 import { bases } from '../sim/catalog'
 import { finish } from './backFinish'
 import { half, type V } from './backKit'
@@ -21,7 +21,7 @@ function contact(){
   return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x180800})
 }
 
-export function ovenGoods(root:T.Group){
+export function ovenGoods(root:T.Group,brand?:Brand){
   const bins=new Set<T.InstancedMesh>()
   const crust=pastryMaterial('crust',false)
   const garnish=new T.MeshStandardMaterial({vertexColors:true,roughness:.57,side:T.DoubleSide})
@@ -64,14 +64,14 @@ export function ovenGoods(root:T.Group){
   }>()
   let scan:T.Mesh|undefined
   let redraw:(()=>void)|undefined
-  const standard=(base:string)=>base==='cookie'?'chips':''
+  const standard=(base:string)=>base==='cookie'?'chips':base==='bagel'?'sesame':''
   function recipe(p:Pick<Product,'base'|'flavor'|'topping'>,cool:boolean) {
-    const hot=!cool && (!!p.flavor || !!p.topping && p.topping!=='chips' && p.topping!=='nuts')
+    const hot=!cool && (!!p.flavor || !!p.topping && !['chips','nuts','sesame'].includes(p.topping))
     const keep=!p.flavor && p.topping===standard(p.base)
     const key=[p.base,p.flavor,p.topping,hot].join('/')
     const existing=recipes.get(key)
     if(existing)return existing
-    const result=trayPastry(p,hot,scan)
+    const result=trayPastry(p,hot,scan,brand)
     const base=layer(p.base,result.geometry,result.source?.material??crust)
     base.userData.shared=!!result.source
     const topping=result.garnish?layer(p.base+' toppings',result.garnish,garnish):undefined
@@ -119,9 +119,10 @@ export function ovenGoods(root:T.Group){
     // A stable slot seed keeps browning and crumb placement locked to the
     // pastry while a tray slides or a neighbouring sheet empties.
     const seed=key*17.13+3.74
-    const turn=p.base==='cookie'||p.base==='muffin'||p.base==='tart'||p.base==='bun'
+    const turn=p.base==='bagel'||p.base==='cookie'||p.base==='muffin'||p.base==='tart'||p.base==='bun'
     angle+=turn ? seed%6.28 : .19*Math.sin(seed)
-    const size=scale*(p.base==='croissant'?1.1:1.24)*(.991+.039*Math.cos(seed*1.66))
+    const bread=p.base==='bread'
+    const size=scale*(bread?1.01:p.base==='bagel'?1.054:p.base==='croissant'?1.1:1.24)*(.991+.039*Math.cos(seed*1.66))
     const yScale=(.62+.38*rise)*size*(1+.061*Math.sin(seed*3.7))
     const caramel=rise*(.5+.5*Math.cos(seed*6.1))
     // Dough rises and caramelizes. Finishing ingredients go on the rack,
@@ -137,7 +138,7 @@ export function ovenGoods(root:T.Group){
       matrix.makeRotationY(seed).scale(vector.set(size,1,size)).setPosition(x,y,z)
       add(flakes,color.setHex(p.base==='brownie'?0x683421:0xffffff))
     }
-    matrix.makeRotationY(angle).scale(vector.set((p.base==='croissant'?.201:.147)*size,1,.125*size)).setPosition(x,y+.0006,z)
+    matrix.makeRotationY(angle).scale(vector.set((bread?.183:p.base==='croissant'?.201:.147)*size,1,.125*size)).setPosition(x,y+.0006,z)
     add(shadow,color)
   }
   function update(draw:()=>void){

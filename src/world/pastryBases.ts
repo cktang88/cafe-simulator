@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bagel, loaf } from './pastryBread.ts'
 import { model } from './build.ts'
 import { Dough, SurfaceMap, grain, mix, smooth, tau, tint, type V } from './pastryKit.ts'
 import type { Profile } from './barGeometry.ts'
@@ -253,6 +254,8 @@ function rolled(k:Dough) {
 export function shapePastry(k:Dough) {
   switch(k.design.base) {
     case 'croissant': rolled(k);break
+    case 'bagel': bagel(k);break
+    case 'bread': loaf(k);break
     case 'cookie': cookie(k);break
     case 'muffin': muffin(k);break
     case 'cake': wedge(k,true);break

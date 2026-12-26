@@ -15,7 +15,7 @@ function queueKey(g:Game,focus?:BackFocus){
 }
 
 export function trayMotion(b:Shop,g:Game){
-  const goods=ovenGoods(b.root)
+  const goods=ovenGoods(b.root,g.brand)
   const plan=trayPlan(g)
   let lead=plan.update(b.focus)
   let revision=0

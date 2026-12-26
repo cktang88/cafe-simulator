@@ -106,34 +106,42 @@ try{
    }
    dispose(rack)
   }
-  if(pick('display')){
+  for(const display of ['display','loaves'])if(pick(display)){
     const {surfaces}=await import('/src/world/interior.ts')
     const {retail}=await import('/src/world/retail.ts')
     const {resolveDesign}=await import('/src/sim/design.ts')
     const m=surfaces('oak',{...resolveDesign('oak'),retail:'none'})
     const game=createGame(197)
+    if(display==='loaves'){
+      for(const p of game.products.filter(p=>p.category==='bakery')){
+        p.enabled=['bagel','bread'].includes(p.id)
+        p.stock=p.enabled?8:0
+      }
+    }
     const {root}=await retail(m,game)
     l.staticRoot.add(root)
     for(let i=0;i<2;i++)box(root,m.ceramic,1.755,1.194+i*.241,-.022,1.068,.024,.468)
     await ready()
-    draw('display',[1.405,1.804,-.782],[1.748,1.475,-.041],33,false)
+    draw(display,[1.405,1.804,-.782],[1.748,1.475,-.041],33,false)
     dispose(root)
   }
-  if(['cookie','croissant','goods'].some(pick)){
+  if(['cookie','croissant','bagel','bread','goods'].some(pick)){
    const {makePastry}=await import('/src/world/pastry.ts')
    const base=group(l.staticRoot)
    box(base,mat(0xc9b6a3),0,-.018,0,3,.036,3)
-   for(const name of ['cookie','croissant','goods']){
+   for(const name of ['cookie','croissant','bagel','bread','goods']){
     if(!pick(name))continue
     const hero=group(base)
     for(const [i,p] of products.entries()){
       if(name!=='goods'&&name!==p.base)continue
-      const item=await makePastry(p,true)
+      if(name==='goods'&&i>=8)continue
+      const item=await makePastry(p,true,g.brand)
       if(name==='goods')item.position.set((i%4-1.5)*.152,0,i<4?-.076:.078)
       hero.add(item)
     }
     await ready()
     if(name==='goods')draw(name,[.052,.389,.556],[0,.036,.009],34)
+    else if(name==='bagel'||name==='bread')draw(name,[.017,.156,.181],[0,.028,0],31)
     else draw(name,[.011,.095,.165],[0,name==='cookie'?.012:.022,0],name==='cookie'?24:31)
     dispose(hero)
    }

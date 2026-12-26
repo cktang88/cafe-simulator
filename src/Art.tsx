@@ -34,7 +34,7 @@ function remember(signature:string,url:string){
 }
 export function ProductArt({product:p,brand,size=56}:{product:ProductDesign,brand:Brand,size?:number}){
  const merch=goods.has(p.base)
- const signature=JSON.stringify([p.base,p.temp,p.milk,p.flavor,p.topping,merch&&p.color,merch&&brand])
+ const signature=JSON.stringify([p.base,p.temp,p.milk,p.flavor,p.topping,merch&&p.color,(merch||p.base==='bread')&&brand])
  const cached=catalogue.get(signature)
  const src=cached??productImage(p)
  const [x,y,d]=placements[p.base]??[0,0,0]

@@ -61,6 +61,7 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
       const {x,y,z}=tray(i)
       const {product:p,count}=line
       const crescent=p.base==='croissant'
+      const loaf=p.base==='bread'
       const width=crescent?.216:.191
       const rand=random(i+727)
       for(let j=0;j<count;j++){
@@ -70,8 +71,8 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
           count===3?(j===0?.09:-.071):(j<2?.085:-.089)
         goods.put(line,{
           at:[x+dx+.012*(rand()-.5),y+.00121,z+dz+.015*(rand()-.5)],
-          yaw:(rand()-.5)*(crescent?.27:1.5),
-          scale:(crescent?.943:1.14)+.046*rand(),
+          yaw:loaf?.93+rand()*.22:(rand()-.5)*(crescent?.27:1.5),
+          scale:(loaf?.931:p.base==='bagel'?.983:crescent?.943:1.14)+.046*rand(),
           footprint:[width,.196],
         })
       }

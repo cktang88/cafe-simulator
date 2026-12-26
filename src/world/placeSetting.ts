@@ -90,7 +90,7 @@ export function placeSetting(g:Game,seat:Seat,guest:Guest,member:number,activity
       shade(plate,0,.0001,0,.197,.199,.68)
       shade(plate,0,.0066,0,.15,.126,.49)
     }
-    void makePastry(pastry,false).then(model=>{
+    void makePastry(pastry,false,g.brand).then(model=>{
       if(!root.parent){dispose(model);return}
       const extent=new T.Box3().setFromObject(model).getSize(new T.Vector3())
       const scale=Math.min(1.1,.136/Math.max(extent.x,extent.z))

@@ -14,7 +14,7 @@ type Pose = {
 }
 
 function signature(p:Product,b:Brand) {
-  return JSON.stringify([p.id,p.base,p.flavor,p.topping,p.color,p.category==='merch' && b])
+  return JSON.stringify([p.id,p.base,p.flavor,p.topping,p.color,(p.category==='merch'||p.base==='bread') && b])
 }
 
 // Each product is authored at real size. Retain its material layers (including
@@ -22,7 +22,7 @@ function signature(p:Product,b:Brand) {
 async function productInstances(product:Product,brand:Brand) {
   const source=product.category==='merch'
     ? await makeMerch(product,brand,false)
-    : await makePastry(product,false)
+    : await makePastry(product,false,brand)
   const root=new T.Group()
   root.name='retail-item:'+product.id
   source.updateMatrixWorld()
@@ -43,7 +43,7 @@ async function productInstances(product:Product,brand:Brand) {
   function show(poses:Pose[]){
     root.visible=!!poses.length
     const matrix=new T.Matrix4(),combined=new T.Matrix4(),tint=new T.Color()
-    const round=['cookie','muffin','bun','tart'].includes(product.base)
+    const round=['cookie','muffin','bun','tart','bagel'].includes(product.base)
     for(const {draw,transform} of batches){
       draw.count=poses.length
       if(!draw.count)continue

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { ProductDesign } from '../sim/types'
+import type { Brand, ProductDesign } from '../sim/types'
 import { shapePastry } from './pastryBases'
 import { finish } from './pastryFinish'
 import { Dough, SurfaceMap } from './pastryKit'
@@ -9,9 +9,9 @@ type Design=Pick<ProductDesign,'base'|'flavor'|'topping'>
 
 // Oven sheets keep the stained crust and the extras in separate batches so
 // blueberries or chips do not turn lighter as the dough caramelizes.
-export function trayPastry(design:Design,hot:boolean,scan?:T.Mesh) {
+export function trayPastry(design:Design,hot:boolean,scan?:T.Mesh,brand?:Brand) {
   const recipe={name:design.base,price:0,color:'#ffffff',temp:null,...design}
-  const dough=new Dough(recipe,false,true)
+  const dough=new Dough(recipe,false,true,brand)
   let top:SurfaceMap
   let source:T.Mesh|undefined
   if(recipe.base==='croissant' && scan) {
