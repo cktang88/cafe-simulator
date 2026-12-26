@@ -666,3 +666,35 @@ test('a room oval and a local square override give the two seated guests differe
   assert.equal(find('Ivy').userData.oval,false)
   cast.dispose()
 })
+
+test('packing guests notice a nearby call once and leave interrupted work on the table',async()=>{
+  for(const quality of [false,true]){
+    const game=createGame(62)
+    game.decor.layout[1]=game.decor.layout[2]='bistro'
+    const {cast,g,find,run}=fixture(game,quality)
+    openDay(g)
+    g.guests=[
+      {customer:'Ray',portrait:4,party:1,activity:'laptop',chairs:['1-0'],until:565},
+      {customer:'Ira',portrait:0,party:1,activity:'call',chairs:['1-1'],until:520},
+      {customer:'Jan',portrait:6,party:1,activity:'read',chairs:['2-0'],until:480,shortened:true},
+    ]
+    await run(.3)
+    assert.equal(find('Ray').userData.packing,undefined)
+    assert.equal(find('Jan').userData.packing.immediate,true)
+    g.guests[0].shortened=true
+    await run(.3)
+    const writer=find('Ray').userData
+    const reaction=writer.packing
+    assert.equal(writer.pastime,'break')
+    assert.equal(reaction.prop,'laptop')
+    assert.equal(reaction.immediate,!quality)
+    assert.ok(Math.abs(reaction.angle)<.12)
+    g.guests[1].activity='phone'
+    await run(.3)
+    assert.equal(writer.packing,reaction)
+    g.guests.length=0
+    await run(.3)
+    assert.equal(writer.packing,undefined)
+    cast.dispose()
+  }
+})

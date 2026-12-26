@@ -518,6 +518,22 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     return lead?.stage==='seated'&&lead.chair?.slot===a.chair?.slot
   }
 
+  function noiseAngle(a:Actor){
+    // Notice a nearby conversation first. A quieter or distant table
+    // draws less attention than the line and grinder by the till.
+    let source:Point=lane(0),distanceTo=distance(a,source)*1.23
+    for(const other of people.values()){
+      if(other.stage!=='seated'||a.name===other.name||
+        (other.pastime!=='chat'&&other.pastime!=='call'))continue
+      const d=distance(a,other)*(other.person?.root.userData.quiet?2:1)
+      if(d>=distanceTo)continue
+      source=other
+      distanceTo=d
+    }
+    const angle=Math.atan2(source.x-a.x,source.z-a.z)-a.yaw
+    return T.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-1.24,1.24)
+  }
+
   function display(a:Actor,dt:number,playing:boolean,refocus:boolean,interrupted:boolean) {
     const person=a.person
     if(!person || a.appear>now)return false
@@ -531,7 +547,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       const water=guest.attention?.kind==='water'
       if(!a.setting||a.setting.userData.pastry!==plate||a.setting.userData.water!==water){
         if(a.setting)clearSetting(a.setting)
-        const setting=placeSetting(g,a.chair,guest,a.member,a.pastime,()=>{dirty=true})
+        const action=guest.shortened?guest.activity:a.pastime
+        const setting=placeSetting(g,a.chair,guest,a.member,action,()=>{dirty=true})
         a.service=setting
         a.setting=setting.root
         a.setting.userData.pastry=plate
@@ -619,6 +636,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       data.visitProgress=T.MathUtils.clamp((g.time-guest.since-grace)/(span-grace)*pace,0,1)
       data.visitRate=MINUTES_PER_SECOND*pace/(span-grace)
     }else data.visitRate=data.visitProgress=undefined
+    if(guest&&guest.shortened&&(guest.activity==='read'||guest.activity==='laptop')){
+      // An interrupted worker can finish a sip before closing the book.
+      // A saved, unseen or reduced-motion visitor has already done so.
+      data.packing??={prop:guest.activity,angle:noiseAngle(a),
+        immediate:!l.quality||!visible||data.pastime!==guest.activity}
+    }else data.packing=undefined
     data.pastime=a.stage==='seated'?a.pastime:undefined
     data.quiet=g.house?.sound==='quiet'||!!(a.chair&&g.guests.find(q=>q.customer===a.name)?.lowVoices)
     data.furniture=a.chair?g.decor.layout[a.chair.slot]:undefined

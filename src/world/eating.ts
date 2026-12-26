@@ -35,7 +35,7 @@ export function eating(root:T.Group,id:number,seed:number,rig:string){
       t=0
     }
     if(!snack)return
-    const checking=m.checking||m.interrupted
+    const checking=m.checking||m.interrupted||!!m.packing
     const {piece}=snack
     if(!atTable(m.furniture)||!m.pastime||m.pastime==='call'||m.pastime==='phone'&&snack.side<0){
       piece.visible=false

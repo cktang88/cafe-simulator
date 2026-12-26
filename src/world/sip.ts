@@ -53,8 +53,8 @@ export function drinking(root:T.Group,index:number,seed:number){
     }
     state.grip=state.lift=state.drink=0
     if(!cup||!dish)return
-    const checking=moment.checking||moment.interrupted
-    const action=moment.pastime
+    const checking=moment.checking||moment.interrupted||!!moment.packing
+    const action=moment.packing?.prop??moment.pastime
     atDesk=action==='laptop'||action==='read'
     const progress=moment.visitProgress??0
     const able=atTable(moment.furniture)&&!!action&&action!=='call'
