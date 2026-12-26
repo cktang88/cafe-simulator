@@ -47,6 +47,13 @@ def master(name):
             # One close syllable 2.5s in breaks the background perspective.
             time=np.arange(len(y))/rate
             y*=np.interp(time,[1.84,2.26,2.91,3.32],[1,.48,.58,1])[:,None]
+        if name=="conversation":
+            # Tame the isolated cough and louder near-mic exchanges that
+            # otherwise announce each pass through this background loop.
+            time=np.arange(len(y))/rate
+            y*=np.interp(time,
+                [17.63,18.02,18.71,19.22,20.24,21.38,21.55,22.01,25.12,25.51,26.09,28.39,28.81,29.51,30.11],
+                [1,.64,.64,1,1,.58,.58,1,1,.78,1,1,.63,.65,1])[:,None]*1.05
         limit={"shower":.123,"typing":.369}.get(name,.87)
         y=y/(1+(np.abs(y)/limit)**4)**.25
         # The final filter's impulse response should run across the loop.
@@ -80,7 +87,14 @@ def master(name):
         angle=np.linspace(0,np.pi*.5,seam)[:,None]
         joint=x[-seam:]*np.cos(angle)+x[:seam]*np.sin(angle)
         x=np.vstack([x[seam:-seam],joint])
-        x*=10**(10.5/20)
+        # Bring the close laugh, nearby speaker and crockery accents back
+        # behind the foreground service gestures. Start on a quiet stretch.
+        time=np.arange(len(x))/rate
+        x*=np.interp(time,
+            [0,.28,1.19,1.81,2.1,2.83,3.57,10.19,10.58,11.57,12.28,29.85,30.18,30.77,31.34,35.69,36.03,36.85,37.37],
+            [1,.60,.64,1,.70,.70,1,1,.46,.53,1,1,.58,.68,1,1,.74,.72,1])[:,None]
+        x=np.roll(x,-round(18.7*rate),axis=0)
+        x*=10**(11.6/20)
         attack,release=0,0
     else:
         attack,release=.9,4.0
