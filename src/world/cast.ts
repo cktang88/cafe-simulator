@@ -1,6 +1,8 @@
 import {resolveDesign} from '../sim/design'
 import * as T from 'three'
-import {onDuty,type Game,type Order} from '../sim'
+import {onDuty,type Game,type Order,type Activity} from '../sim'
+import {activityNow,preferenceRoll} from '../sim/house'
+import {atTable,partnerAngle,speaker} from './guestMotion'
 import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
 import {crewJobs,crewVessel,type CrewJob} from './crew'
@@ -17,6 +19,7 @@ type Actor=Pose & {
   job?:CrewJob;held?:T.Group;holdUntil?:number
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
   appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
+  pastime?:Activity; clockOffset:number
   patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean
 }
 type StageView=Pick<Lens,'actors'|'camera'|'quality'|'software'>
@@ -27,14 +30,17 @@ const smooth=T.MathUtils.smoothstep
 const clockedIn=(g:Game)=>g.staff.filter(e=>e.hired && (g.phase==='planning' || onDuty(g,e) || g.orders.some(o=>o.assigned===e.id)))
 const turned=(a:number,b:number,dt:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-11*dt))
 
-function chooseSeats(pool:Seat[],count:number):Seat[] {
+function chooseSeats(pool:Seat[],count:number,g:Game,activity?:Activity):Seat[] {
   let lowest=Infinity,best:Seat[]=[]
   for(const lead of pool) {
     // Keep a party together if possible. A full shared table is a better
     // choice than taking the last chair at each of several small tables.
-    const cost=(s:Seat)=>distance(s,lead)+(s.slot===lead.slot?0:8)
+    const cost=(s:Seat)=>distance(s,lead)+(s.slot===lead.slot?0:8)+
+      (s===lead?0:.48*Math.abs(partnerAngle(lead,s)))
     const group=pool.slice().sort((a,b)=>cost(a)-cost(b)).slice(0,count)
-    const total=group.reduce((sum,s)=>sum+cost(s),0)+Math.abs(lead.z)*.15+Math.abs(lead.x)*.21
+    const preferDesk=activity==='laptop'||activity==='read'
+    const lap=preferDesk&&!atTable(g.decor.layout[lead.slot]!)?6:0
+    const total=group.reduce((sum,s)=>sum+cost(s),lap)+Math.abs(lead.z)*.15+Math.abs(lead.x)*.21
     if(total<lowest){lowest=total;best=group}
   }
   return best
@@ -103,7 +109,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     if(!immediate && staff)nextShift=appear+.6
     if(!immediate && !staff)nextEntrance=appear+.61
     const a:Actor={
-      ...at,key,name,member,portrait,staff,goal,stage:immediate?'waiting':'entering',
+      ...at,key,name,member,portrait,staff,goal,clockOffset:18*preferenceRoll(name,55),stage:immediate?'waiting':'entering',
       elapsed:0,appear,blocked:0,steps:0,stride:1,moving:false,seated:0,
       route:[{x:-.36,z:-10.04},{x:-.334,z:-9.01},entry],
       ready:false,patience:1,served:false,pickup:false,main:false,
@@ -138,7 +144,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       if(a)a.patience=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
     }
     const current=[g.day,g.phase,...line.map(o=>o.id+o.status+o.assigned),
-      ...g.guests.map(q=>q.customer),...staff.map(e=>e.id+e.role)].join('|')
+      ...g.guests.map(q=>q.customer+activityNow(g,q)+(q.shortened?'!':'')),...staff.map(e=>e.id+e.role)].join('|')
     if(!initial && current===signature)return
     signature=current
     const wanted=new Set<string>()
@@ -153,7 +159,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       if(tables.has(q.customer) || bookings+q.party>seatLimit)continue
       const available=seats.filter(s=>!occupied.has(s.id))
       if(available.length<q.party)continue
-      const group=chooseSeats(available,q.party)
+      const group=chooseSeats(available,q.party,g,q.activity)
       for(const s of group)occupied.add(s.id)
       tables.set(q.customer,group)
       bookings+=group.length
@@ -170,6 +176,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       wanted.add(a.key)
       a.ready=o.status==='ready'
       a.main=!i
+      a.pastime=undefined
       if(a.main && distance(a,lane(0))<.92)a.pickup=true
     }
     for(const q of party) {
@@ -186,6 +193,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
         wanted.add(key)
         a.main=false
         a.served=!pending
+        a.pastime=pending?undefined:q.shortened?'break':activityNow(g,q)
         a.pickup=goal.kind==='seat'
         a.ready=true
       }
@@ -375,7 +383,23 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.ready=a.ready
     data.stride=a.stride
     data.seated=pose
-    data.company=(tables.get(a.name)?.length??0)>1
+    data.main=a.main
+    data.pastime=a.pastime
+    data.quiet=g.house?.sound==='quiet'
+    data.furniture=a.chair?g.decor.layout[a.chair.slot]:undefined
+    data.company=false
+    const group=tables.get(a.name)
+    if(a.stage==='seated'&&a.chair&&group&&group.length>1){
+      data.tableTime=now+a.clockOffset
+      data.partySize=group.length
+      const lead=speaker(data.tableTime,group.length).member
+      const other=lead===a.member?(lead+1)%group.length:lead
+      const partner=people.get(other?a.name+'#'+other:a.name)
+      if(partner?.stage==='seated'&&partner.chair?.slot===a.chair.slot){
+        data.company=true
+        data.partner=partnerAngle(a.chair,partner.chair)
+      }
+    }
     data.seatHeight=a.chair?.height??.48
     if(a.staff)data.work=a.stage==='waiting'&&a.job?a.job.work:'idle'
     if(!visible)return changed

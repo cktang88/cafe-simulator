@@ -1,8 +1,9 @@
 import * as T from 'three'
 import type { Role, Work } from './people'
 import {bowl,tray} from './workPose'
+import {speechAt,type TableMoment} from './guestMotion'
 
-type Mood = {patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3, company?:boolean, member?:number}
+type Mood = TableMoment & {patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
 
 // Each motion capture drives a shared body rig. The face can keep listening,
 // blink and change focus independently of the capture's broad head turns.
@@ -20,7 +21,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
   const headInverse = new T.Quaternion(), target = new T.Euler()
   const origin=new T.Vector3(),point=new T.Vector3(),aim=new T.Vector3(),axis=new T.Vector3()
   const joint=new T.Quaternion(),correction=new T.Quaternion()
-  let station=0,task=0
+  let station=0,task=0,partner=0
   const lidInterval = 3.15 + 1.66 * seed
   const restingLids = (rig === 'f' ? .087 : .042) + .034 * seed
   // A register guest's eyes are ~1.7 m from the barista. The two eyes
@@ -32,12 +33,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
   return (dt:number, time:number, step:number, speech:number, standing:number, mood:Mood) => {
     const seated = role === 'seated' ? 1 : 1 - standing
     const company = mood.company ? smooth(seated, .55, 1) : 0
-    if (company) {
-      // Alternate short speaking turns within a pair. The age offset
-      // cancels each person's individual blink and expression phase.
-      const turn = Math.sin((time - seed * 9) * .946 + (mood.member ?? 0) * Math.PI)
-      speech = Math.max(speech, .68 * company * smooth(turn, .16, .56))
-    }
+    if (seated>.6) speech=Math.max(speech,speechAt(mood,time-seed*9,seed)*smooth(seated,.6,1))
+    if(role!=='staff')partner=T.MathUtils.damp(partner,company?mood.partner??0:0,6,dt)
     const phase = (time + .18 * Math.sin(time * .91) + .09 * Math.cos(time * 1.39)) % lidInterval - 1.5
     const blink = smooth(phase, -.093, -.012) * (1 - smooth(phase, .01, .136))
     shape[morph.blink] = restingLids + (1 - restingLids) * blink
@@ -68,9 +65,18 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
       task=T.MathUtils.damp(task,active?1-step:0,9,dt)
       if(active)station=T.MathUtils.damp(station,mood.work==='mix'?1:0,9,dt)
     }
-    const focus = attention * (1 - step) * (standing + .36 * company)
+    const focus = (role==='seated'?1:attention) * (1 - step) *
+      ((role==='seated'?0:standing) + company)
     const glance = Math.tanh(5 * Math.sin(time * 1.34))
+    // A guest behind the person ordering may glance at the menu or
+    // someone moving in the room. Keep the speaker's gaze on the till.
+    const waiting=role==='guest'&&mood.main===false&&!mood.ready&&seated<.01
+    const scan=waiting?smooth(Math.sin(time*.89),.08,.87):0
     const aside = (1 - welcome) * .26 * Math.cos(time * 1.65)
+      + scan*(seed>.5?.24:-.31)+T.MathUtils.clamp(partner,-1.36,1.36)
+    const nodAtTable=company*(.061+.046*Math.sin(time*1.43)
+      +.05*smooth(Math.sin(time*2.17),.28,.87)*Math.sin(time*5.97))
+    const elevation=pitch*(1-company)+nodAtTable-.17*scan
     if (focus > .001 || task > .001) {
       origin.set(0,0,0)
       joint.identity()
@@ -84,11 +90,11 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
       // All rotations here are in the visitor's space, independent of the
       // camera. A player walking around the shop won't drag everyone's gaze.
       const nod = speech * .032 * Math.sin(time * 4.66)
-      target.set(.8 * pitch + .014 * Math.sin(time * 1.6) + nod,
+      target.set(.8 * elevation + .014 * Math.sin(time * 1.6) + nod,
         .065 * Math.sin(.79 * time) + .72 * aside,
         .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time), 'YXZ')
       look.setFromEuler(target).multiply(restHead).premultiply(neckInverse)
-      head.quaternion.slerp(look, (.793 + .067 * speech) * focus)
+      head.quaternion.slerp(look, (.793 + .067 * speech + .127*company) * focus)
       headInverse.copy(head.quaternion).invert().multiply(neckInverse)
     }
     if(task>.001){
@@ -115,7 +121,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
       const eye = eyes[i].quaternion.copy(eyeRest[i])
       if (focus > .001) {
         const convergence = i === 0 ? -.017 : .017
-        target.set(pitch + .008 * Math.tanh(5 * Math.sin(time * 1.22)), aside + convergence + .018 * glance, 0, 'YXZ')
+        target.set(elevation + .008 * Math.tanh(5 * Math.sin(time * 1.22)), aside + convergence + .018 * glance, 0, 'YXZ')
         look.setFromEuler(target).multiply(restHead).multiply(eyeRest[i]).premultiply(headInverse)
         eye.slerp(look, .91 * focus)
       } else {
