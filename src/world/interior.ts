@@ -1,3 +1,4 @@
+import {aisle} from './aisle'
 import {windowDressing} from './windowDressing'
 import {serviceDoor} from './serviceDoor'
 import {pendants} from './pendantPlan'
@@ -183,7 +184,7 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
      o.castShadow=false
    }
  })
- g.add(details,windowDressing(m,brand))
+ g.add(details,windowDressing(m,brand),aisle(m.design))
  const doors=dynamic??g
  doors.add(doorway(m))
  return g

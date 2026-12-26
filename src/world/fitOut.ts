@@ -24,7 +24,7 @@ import type {Lens} from './lens'
 // A chair edit should never reload the kitchen, change the menu, or start a
 // fresh renderer. Static block order matches tools/bakeRoom.mts exactly.
 const common:Detail[]=['wood','trim','timber','sheen','fittings','iron','metal','ceramic','panels','paper','accent']
-const walls:Detail[]=[...common,'foliage','arrangement','ceiling','wall','walls','overhead','mullions','windowArc','dressing','curtain','privacy','floor','tile','contrast',
+const walls:Detail[]=[...common,'foliage','arrangement','ceiling','wall','walls','overhead','mullions','windowArc','aisle','aisleWidth','aisleTint','dressing','curtain','privacy','floor','tile','contrast',
   'grout','tileWidth','joint','tileAngle','art','retail','bulb','brightness','shade','diameter','drop','motif','ink','lettering']
 const cabinetry:Detail[]=[...common,'facing','worktop','backsplash','contrast','grout','tileWidth','joint',
   'counter','edge','rug','foliage','board','ink','lettering','motif','bulb','brightness','shade','diameter','drop']
