@@ -1,7 +1,7 @@
 import {useState,useEffect,useRef,type ReactNode} from 'react'
 import {BookMarked,SwatchBook,Footprints,AlarmClock,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
 import {Logo,ProductArt} from './Art'
-import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,MINUTES_PER_SECOND, type Game,type Order} from './sim'
+import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,ownerUntil,MINUTES_PER_SECOND, type Game,type Order} from './sim'
 import {tabs} from './menus'
 import type {PanelProps} from './management/common'
 import {Backroom} from './Backroom'
@@ -17,7 +17,7 @@ import {guestLine} from './sim/dialogue'
 
 type Props=PanelProps&{
  speaker?:string,
- handoff:(order:Order)=>void,
+ handoff:(order:Order)=>void,pass:(order:Order)=>void,
  room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
  pause:()=>void,paused:boolean,speed:number,setSpeed:(s:number)=>void,open:()=>void,show:(s:string)=>void,controls:ReactNode
 }
@@ -56,7 +56,7 @@ function Handoff({game:g,ticket,speed,paused,handoff}:Props){
    <b>{order.customer}</b>
  </button>
 }
-function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show}:Props & {ticket:Order}){
+function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass}:Props & {ticket:Order}){
  const [decline,set]=useState(false)
  const lines=useRef<HTMLDivElement>(null)
  const [overflow,showOverflow]=useState(false)
@@ -72,19 +72,24 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show}:Props & {tic
  const extra=o.total-o.items.reduce((v,p)=>v+p.price*p.qty,0)
  const {remain,seconds}=patience(g,o,speed)
  const blocker=orderBlocker(g,o)
+ const until=ownerUntil(g,o)
+ const queued=o.passed&&g.staff.some(person=>onDuty(g,person))
+ const handover=until?Math.ceil((until-g.time)/MINUTES_PER_SECOND/speed):0
  const worker=g.staff.find(s=>s.id===o.assigned)
  const progress=Math.min(100,(g.time-o.startedAt)/o.duration*100)
  const first=g.day===1&&!g.today.served&&!g.today.lost
  const number=o.id.slice(o.id.lastIndexOf('-')+1).padStart(3,'0')
  return <div className="order-slip">
  <div className="check-clip" aria-hidden="true"/>
- <section className="ticket" data-length={o.items.length} aria-label="Selected ticket">
+ <section className="ticket" data-owner={until?true:undefined} data-length={o.items.length} aria-label="Selected ticket">
  <div className="order-id"><span>ORDER Nº {number}</span><span>{formatTime(o.arrivedAt)}</span></div>
  <div className="ticket-heading"><div><span className="eyebrow">{o.regular?'Visit '+((g.regulars[o.customer]??0)+1)+' · ':''}{o.persona}</span><h2><Speaker order={o} open={()=>show('talk')}/></h2></div>
  <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
 
  <div className="patience"><span style={{width:remain*100+'%',background:remain<.25?'#b5452a':remain<.5?'#d2993e':'#528055'}}/></div>
- <div className="remaining"><span>{remain<.25?'About to leave':remain<.5?'Getting impatient':'Happy to wait'}</span> <b>{seconds}s</b></div>
+ <div className="remaining"><span>{until?<><Star size={12} fill="currentColor"/> Yours{paused?'':' for '+handover+'s'}</>:
+   queued?'Passed to team':remain<.25?'About to leave':remain<.5?'Getting impatient':'Happy to wait'}</span>
+   <b>{until||queued?'Guest · ':''}{seconds}s</b></div>
  <div className="ticket-lines" ref={lines} aria-label="Order items" role="list">
  <div className="items">{o.items.map(item=>{
  const p=g.products.find(p=>p.id===item.productId)!
@@ -94,17 +99,18 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show}:Props & {tic
  </div>
  {overflow&&<button className="ticket-more" onClick={()=>lines.current?.scrollBy({top:lines.current.clientHeight*.75,behavior:'smooth'})}>More items below ↓</button>}
  {o.modifier&&<div className="modifier"><span>{o.modifier}</span>{extra>.001&&<span className="price">+{money(extra)}</span>}</div>}
- <div className="total"><span>Total</span>
+ <div className="total">{until&&!decline?
+   <button className="pass-ticket" onClick={()=>pass(o)}><Users size={14}/>Pass to team</button>:<span>Total</span>}
  {o.status==='waiting'&&!decline&&<button className="decline" onClick={()=>set(true)}>Decline order</button>}
  <b>{money(o.total)}</b></div>
  <div className="ticket-buttons">
- {decline?<><p>Turn away {o.customer}?</p><div className="row"><button onClick={()=>set(false)}>Keep order</button><button className="mini danger" onClick={()=>change(()=>dismissOrder(g,o.id))}>Decline</button></div></>:<>
+ {decline&&o.status==='waiting'?<><p>Turn away {o.customer}?</p><div className="row"><button onClick={()=>set(false)}>Keep order</button><button className="mini danger" onClick={()=>change(()=>dismissOrder(g,o.id))}>Decline</button></div></>:<>
  {o.status==='waiting'?blocker?<><p className="problem">{blocker}</p>{!blocker.includes('current order')&&<button className="solid wide" onClick={()=>go('stock')}>Check stock</button>}</>:<>
  <button className="solid wide" onClick={quick}><Coffee size={18}/>Quick prep</button>
  <button className="outline wide" onClick={manual}><Sparkles size={17}/>Make by hand</button></>:
  o.status==='making'?<div className="making">{worker?worker.name+' is preparing':'Preparing'}…<div><span style={{width:progress+'%'}}/></div></div>:
  <button className="solid wide serve" onClick={quick}><HandCoins size={20}/> Serve {o.customer}</button>}
- {first&&o.status==='waiting'&&!blocker&&<p className="first-tip">Earn extra tips by making it by hand.</p>}
+ {first&&o.status==='waiting'&&!blocker&&!until&&<p className="first-tip">Earn extra tips by making it by hand.</p>}
  </>}
  </div>
  </section></div>
@@ -120,6 +126,11 @@ export function Floor(props:Props){
  const Weather={Sunny:Sun,Overcast:Cloud,Rain:CloudRain,Heat:SunMedium,Cold:Snowflake}[g.weather]
  
  const hired=g.staff.filter(s=>s.hired&&(planning||onDuty(g,s)))
+ const preferred=g.orders.find(order=>ownerUntil(g,order)!==null)
+ const rail=useRef<HTMLDivElement>(null)
+ useEffect(()=>{
+   if(preferred&&preferred===o)rail.current?.querySelector('[data-owner]')?.scrollIntoView({block:'nearest'})
+ },[preferred,o])
  const station=(s:string)=>s===room?go(s):rooms.some(([id])=>id===s)?visit(s):go(s)
  const work=room==='kitchen'?'bakery':room==='stock'?'stock':'menu'
  const sceneName=rooms.find(([key])=>key===room)![1]
@@ -207,9 +218,10 @@ export function Floor(props:Props){
  <span>{g.today.served} served</span></div>
  {o?<><div className="queue">
  <Handoff {...props}/>
- <div className="queue-roll">
- {g.orders.map(q=><button key={q.id} className="queue-item" aria-label={q.customer+' · '+(q.status==='making'?'In prep':q.status)} aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
- <Face id={q.portrait}/><span><b>{q.customer}</b><small>{q.status==='ready'?'Ready':q.status==='waiting'?'Waiting':q.assigned==='player'?'In prep':g.staff.find(s=>s.id===q.assigned)?.name}</small></span>
+ <div className="queue-roll" ref={rail}>
+ {g.orders.map(q=><button key={q.id} className="queue-item" data-owner={q===preferred||undefined} aria-label={q.customer+' · '+(q===preferred?'Yours':q.status==='making'?'In prep':q.status)} aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
+ <Face id={q.portrait}/><span><b>{q.customer}</b><small>{q.status==='ready'?'Ready':q===preferred?'Yours':q.status==='waiting'?(q.passed&&hired.length?'Passed to team':'Waiting'):q.assigned==='player'?'In prep':g.staff.find(s=>s.id===q.assigned)?.name}</small></span>
+ {q===preferred&&<Star className="your-star" size={15} fill="currentColor"/>}
  {q.status==='ready'&&<Check size={16}/>}</button>)}</div></div>
  <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span>{!o.reply&&<button className="invite" onClick={()=>show('talk')}>Reply <small>T</small></button>}<p>“{guestLine(g,o)}”</p></div>
  <Ticket key={o.id} {...props} ticket={o}/>

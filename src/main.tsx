@@ -14,7 +14,7 @@ import { ArrowRight,Check,Coffee,Settings2,Volume2,VolumeX,X, CircleHelp, DoorCl
 import {openStore,type Save,type WriteState} from './state'
 import {preference,setPreference} from './preferences'
 import {sound,prepCue} from './audio'
-import {tick,openDay,openingHelp,nextDay,closeDay,serveOrder,startOrder,finishOrder,formatTime,money,type Order} from './sim'
+import {tick,openDay,openingHelp,nextDay,closeDay,serveOrder,startOrder,finishOrder,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {Desk,Journal,Report,Settings,Situation,tabs,Guide} from './menus'
 import {art} from './Art'
@@ -67,7 +67,8 @@ function App(){
  const setQuality=(v:boolean)=>{qualityState(v);setPreference('fx',v?'on':'off')}
  const playing=stage==='play'&&!edit
  const setup=stage==='menu'
- const ticket=g.orders.find(o=>o.id===selected)??g.orders.find(o=>o.assigned==='player'&&o.status==='ready')??g.orders.find(o=>o.status==='waiting')??g.orders[0]
+ const ticket=g.orders.find(o=>o.id===selected)??g.orders.find(o=>o.assigned==='player'&&o.status==='ready')??
+  g.orders.find(o=>ownerUntil(g,o)!==null)??g.orders.find(o=>o.status==='waiting')??g.orders[0]
  const live=g.phase==='open'||g.phase==='closing'
  const watchOven=room==='kitchen'&&back?.bay==='oven'
  const locked=!!(popup||tab||g.event||discard!==null||manual||!playing||(room!=='floor'&&!watchOven))
@@ -125,6 +126,13 @@ function App(){
    if(change(()=>serveOrder(g,order.id))){
      sound.handoff(order.takeaway)
      msg('Served '+order.customer+'  ·  +'+money(g.money-gain))
+     if(order.id===selected)select('')
+   }
+ }
+ const pass=(order:Order)=>{
+   if(change(()=>passToTeam(g,order.id))){
+     const crew=g.staff.find(s=>s.id===order.assigned)
+     msg(order.customer+' → '+(crew?.name??'Next free teammate'))
      if(order.id===selected)select('')
    }
  }
@@ -233,7 +241,7 @@ function App(){
  </>}
  {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
  {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
- <Floor game={g} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} quick={quick} manual={()=>{
+ <Floor game={g} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{

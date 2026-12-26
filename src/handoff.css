@@ -44,3 +44,25 @@
 @media(max-width:760px),(max-height:560px){
  .service .ticket h2 .speaker{min-height:36px;margin-block:-4px}
 }
+
+/* A pencil star marks the one ticket waiting for the owner. The team
+   shortcut replaces the total label, keeping the amount and both actions. */
+.queue-item[data-owner] .your-star{position:absolute;left:35px;bottom:4px;color:#ffd181;stroke:#63390e}
+.ticket[data-owner] .remaining span,.ticket .pass-ticket{display:flex;align-items:center;gap:4px;color:#255138}
+.ticket .pass-ticket{font:720 12px var(--sans);min-height:37px;padding:4px 6px;background:#28583713;border-bottom:1px solid #31523e70}
+.ticket .pass-ticket:hover{background:#28583727}
+.ticket[data-owner] .total{padding-block:3px;gap:6px}
+.ticket[data-owner] .total .decline{padding-inline:2px;margin:0;min-height:34px}
+@media(max-width:920px),(max-height:560px){
+ .queue-item[data-owner] .your-star{left:auto;right:0;bottom:1px;background:none}
+}
+@media(max-width:360px),(max-height:560px) and (orientation:landscape){
+ .ticket[data-owner] .total{gap:4px}
+ .ticket .pass-ticket{font-size:11px;padding-inline:4px;min-height:33px}
+ .ticket[data-owner] .total .decline{font-size:10.5px}
+}
+@media(max-height:590px) and (orientation:portrait){
+ .ticket[data-owner]{max-height:44dvh;padding-block:10px 9px}
+ .ticket[data-owner] .remaining{display:flex;margin-top:0}
+ .ticket[data-owner] .ticket-lines{margin-top:3px}
+}
