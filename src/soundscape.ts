@@ -1,5 +1,5 @@
 import {
-  defaultListener, direction, fieldFor, layers, listenFrom, quietRoom,
+  defaultListener, direction, fieldFor, layers, listenFrom, quietRoom,tableGains,
   type Field,type Layer,type Listener,type RoomMix,
 } from './acoustics'
 import type {Point} from './world/seating'
@@ -63,14 +63,15 @@ export function sameRoom(a:RoomMix,b:RoomMix){
   for(const k of ['call','typing','conversation'] as const){
     const next=b.sources[k]
     if(a.sources[k].length!==next.length||
-      a.sources[k].some((s,i)=>s.x!==next[i].x||s.z!==next[i].z||s.weight!==next[i].weight))return false
+      a.sources[k].some((s,i)=>s.x!==next[i].x||s.z!==next[i].z||s.weight!==next[i].weight||
+        s.customer!==next[i].customer))return false
   }
   return true
 }
 
 export function makeAmbience(url:(s:string)=>string,stream:(e:HTMLAudioElement)=>void){
   const playing=new Map<Layer,Bed>()
-  let room=quietRoom(),listener:Listener|undefined
+  let room=quietRoom(),listener:Listener|undefined,gains:Map<string,number>|undefined
   function pause(){
     for(const bed of playing.values()){
       clearTimeout(bed.timer)
@@ -119,7 +120,20 @@ export function makeAmbience(url:(s:string)=>string,stream:(e:HTMLAudioElement)=
         },696)
       }
       bed.target=target
-      project(bed,target,fieldFor(room,key,listener),target?.15:.084)
+      project(bed,target,fieldFor(room,key,listener,gains),target?.15:.084)
+    }
+  }
+  function actors(...pose:Parameters<typeof tableGains>){
+    // Remember the queue too. A just-paid guest must stay silent on the
+    // first room update, even before the next animation sample arrives.
+    const previous=gains,next=tableGains(...pose)
+    gains=next
+    for(const key of ['call','typing','conversation'] as const){
+      const bed=playing.get(key)
+      if(!bed?.target)continue
+      if(room.sources[key].some(({customer})=>next.get(customer)!==previous?.get(customer))){
+        project(bed,bed.target,fieldFor(room,key,listener,gains),.077)
+      }
     }
   }
   function listen(place?:string,eye?:Point,front?:Point){
@@ -128,8 +142,9 @@ export function makeAmbience(url:(s:string)=>string,stream:(e:HTMLAudioElement)=
       Math.abs(listener.eye.z-next.eye.z)<.017&&Math.abs(listener.front.x-next.front.x)<.008&&
       Math.abs(listener.front.z-next.front.z)<.008)return
     listener=next
+    if(!listener)gains=undefined
     for(const [key,bed] of playing){
-      if(bed.target&&key!=='closed'&&key!=='room')project(bed,bed.target,fieldFor(room,key,listener),.09)
+      if(bed.target&&key!=='closed'&&key!=='room')project(bed,bed.target,fieldFor(room,key,listener,gains),.09)
     }
   }
   function at(point:Point):Field{
@@ -137,5 +152,5 @@ export function makeAmbience(url:(s:string)=>string,stream:(e:HTMLAudioElement)=
     const head=listener?.place===room.place?listener:defaultListener(room.place)
     return direction(head,point)
   }
-  return {mix,pause,listen,at}
+  return {mix,pause,listen,actors,at}
 }

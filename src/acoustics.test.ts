@@ -3,12 +3,50 @@ import {test} from 'node:test'
 import {createGame} from './sim/game'
 import {setHouse} from './sim/house'
 import type {Guest,Order} from './sim/types'
-import {roomMix,fieldFor,listenFrom,direction,layers} from './acoustics'
+import {roomMix,fieldFor,listenFrom,direction,layers,tableGains} from './acoustics'
 
 const guest=(activity:Guest['activity'],chairs=['7-0']):Guest=>({
   activity,chairs,portrait:3,customer:'Ruby',party:chairs.length,until:512,since:420,
 })
 const floor=()=>{const g=createGame();g.phase='open';return g}
+
+test('walking, seated and busy guests follow the available pose, including when held',()=>{
+  const g=floor()
+  g.guests=[guest('laptop')]
+  const person={visible:true,userData:{customer:'Ruby',activity:'moving',pastime:'laptop',tableVoice:0,checking:false}}
+  const gain=(moving=true)=>fieldFor(roomMix(g,'floor'),'typing',undefined,tableGains([person],moving)).gain
+  assert.equal(gain(),0)
+  person.userData.activity='seated'
+  assert.ok(gain()>.5)
+  person.userData.checking=true
+  assert.equal(gain(),0)
+  person.userData.checking=false
+  person.userData.pastime='call'
+  g.guests[0].activity='call'
+  const caller=roomMix(g,'floor')
+  const field=(moving=true)=>fieldFor(caller,'call',undefined,tableGains([person],moving))
+  const still=field(false)
+  assert.ok(field().gain<still.gain*.1)
+  person.userData.tableVoice=.78
+  assert.deepEqual(field(),still)
+  person.userData.tableVoice=0
+  person.visible=false
+  assert.deepEqual(field(),still)
+  assert.deepEqual(fieldFor(caller,'call',undefined,tableGains([],true)),still)
+})
+
+test('a silent actor cannot pan the other table and a speaking partner takes over',()=>{
+  const g=floor()
+  g.decor.layout[4]='bistro'
+  g.guests=[guest('chat',['4-0','4-1']),{...guest('chat',['7-0','7-1']),customer:'Jo'}]
+  const party=roomMix(g,'floor')
+  const actor=(customer:string,tableVoice:number,activity='seated')=>({visible:true,userData:{customer,activity,pastime:'chat',tableVoice}})
+  const one=tableGains([actor('Ruby',.74),actor('Jo',0,'moving')],true)
+  const two=tableGains([actor('Ruby',.74),actor('Jo',0),actor('Jo',.74)],true)
+  assert.ok(fieldFor(party,'conversation',undefined,one).pan<-.2)
+  assert.equal(two.get('Jo'),1)
+  assert.ok(Math.abs(fieldFor(party,'conversation',undefined,two).pan)<.002)
+})
 
 test('a takeout ticket, reserved laptop, caller, and active laptop have different sound',()=>{
   const g=floor()

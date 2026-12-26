@@ -7,6 +7,7 @@ export type TableMoment={
   pastime?:Activity
   tableTime?:number
   company?:boolean
+  tableVoice?:number
   partySize?:number
   member?:number
   partner?:number

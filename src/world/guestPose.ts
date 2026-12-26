@@ -65,6 +65,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     height=deskHeight(furniture,rig,seatHeight)
     reach=deskReach(furniture)
     speaking=speechAt(data,time-seed*9,seed)*(1-look.sip)
+    data.tableVoice=speaking
     // Tilt primarily at the waist. The preserved spine curve and shoulder
     // motion keep the hands from moving the entire torso like a rigid lever.
     const lean=tall?(id%3===2?.098:-.043):id%3===2?.163:.313

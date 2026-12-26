@@ -96,7 +96,7 @@ export function World(props:WorldProps){
     let previousSpot:Spot|null=null
     let resized=true
     const observer=new ResizeObserver(()=>{if(el.clientWidth!==w||el.clientHeight!==h)resized=true})
-    let last=0,rainDraw=0,refresh=true,lastView='',lit='',w=0,h=0
+    let last=0,rainDraw=0,voiceSample=0,refresh=true,lastView='',lit='',w=0,h=0
     let shadows=true,walking=false,settle=0
     let offer:ReturnType<typeof offerRenderer>|undefined
     const resume=()=>{
@@ -166,6 +166,10 @@ export function World(props:WorldProps){
       // Pan around the actual view, including the angle used for a table
       // visit. No renderer or game state is retained by the audio system.
       if(refresh)sound.listen(v,l.camera.position,l.camera.getWorldDirection(heading))
+      if(ms-voiceSample>=85&&sound.enabled&&sound.ambience&&sound.started){
+        sound.actors(l.actors.children,quality&&!paused)
+        voiceSample=ms
+      }
       if(!speaker&&(free||previousSpot)){
         const currentSpot=free?picker(l.camera.position,l.camera.getWorldDirection(heading),l.actors.children):null
         if(currentSpot!==previousSpot){

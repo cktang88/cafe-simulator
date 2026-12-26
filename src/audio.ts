@@ -162,6 +162,7 @@ let room=quietRoom()
 let warmed=false
 export const sound={
   listen:ambience.listen,
+  actors:ambience.actors,
   room(g:Game,place:string,focus:Focus='floor'){
     const next=roomMix(g,place,focus)
     if(sameRoom(next,room))return

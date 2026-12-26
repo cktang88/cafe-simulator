@@ -9,7 +9,7 @@ export type Layer=typeof layers[number]
 export type Levels=Record<Layer,number>
 export type Focus='floor'|'paused'|'office'|'talk'|'prep'
 export type Listener={place:string;eye:Point;front:Point}
-type Source=Point & {weight:number}
+type Source=Point & {weight:number;customer:string}
 type Sources=Record<'conversation'|'typing'|'call',Source[]>
 export type RoomMix={place:string;levels:Levels;sources:Sources}
 export type Field={gain:number;pan:number;cutoff:number}
@@ -56,7 +56,7 @@ export function roomMix(g:Game,place:string,focus:Focus='floor'):RoomMix{
         if(positions.length){x/=positions.length;z/=positions.length}
         else z=-4 // legacy saves with capacity reservations but no individual chairs
         const weight=what==='chat'?Math.max(1,guest.party-1)*(guest.lowVoices?.27:1):1
-        sources[layer].push({x,z,weight})
+        sources[layer].push({x,z,weight,customer:guest.customer})
       }
     }
   }
@@ -91,7 +91,32 @@ export function direction({eye,front}:Listener,point:Point):Field{
 
 const clear:Field={pan:0,gain:1,cutoff:19500}
 const partition:Field={pan:0,gain:1,cutoff:1380}
-export function fieldFor(mix:RoomMix,layer:Layer,listener?:Listener):Field{
+type Actor={visible:boolean;userData:{
+  customer?:string;activity?:string;pastime?:string;checking?:boolean;tableVoice?:number
+}}
+// Only retain numbers, never a reference to a Three.js actor or a scene.
+// Guests beyond the cast budget keep the simulation's ordinary sound.
+// Sampling a held pose could pin a caller in the middle of a long pause.
+export function tableGains(actors:readonly Actor[],moving:boolean){
+  const gains=new Map<string,number>()
+  for(const {visible,userData:d} of actors){
+    const name=d.customer
+    if(!name)continue
+    let level=0
+    if(d.activity==='seated'&&d.pastime&&!d.checking){
+      level=1
+      if(moving&&visible&&d.tableVoice!==undefined){
+        const voice=Math.min(1,1.4*d.tableVoice)
+        if(d.pastime==='call')level=.065+.935*voice
+        if(d.pastime==='chat')level=.36+.64*voice
+      }
+    }
+    gains.set(name,Math.max(level,gains.get(name)??0))
+  }
+  return gains
+}
+
+export function fieldFor(mix:RoomMix,layer:Layer,listener?:Listener,gains?:ReadonlyMap<string,number>):Field{
   if(layer==='closed')return clear
   const back=mix.place==='kitchen'||mix.place==='stock'
   if(back)return layer==='shower'?{pan:.26,gain:1,cutoff:3900}:partition
@@ -110,11 +135,12 @@ export function fieldFor(mix:RoomMix,layer:Layer,listener?:Listener):Field{
   let power=0,weight=0,pan=0,cutoff=0
   for(const p of sources){
     const field=direction(head,p)
-    const energy=p.weight*field.gain*field.gain
+    const presence=gains?.get(p.customer)??1
+    const energy=p.weight*field.gain*field.gain*presence*presence
     power+=energy
     pan+=energy*field.pan
     cutoff+=energy*field.cutoff
     weight+=p.weight
   }
-  return {pan:pan/power,gain:Math.sqrt(power/weight),cutoff:cutoff/power}
+  return power?{pan:pan/power,gain:Math.sqrt(power/weight),cutoff:cutoff/power}:{...clear,gain:0}
 }
