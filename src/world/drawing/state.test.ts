@@ -1,0 +1,70 @@
+import test from 'node:test'
+import {strict as assert} from 'node:assert'
+import {createGame,openDay,setHouse,startOrder,finishOrder,serveOrder,hire,tick,chooseEvent,nextDay} from '../../sim/index'
+import {publisher,subscriber,bind,framing} from './state'
+
+test('transfers preserve live tickets, visits and the selected oven tray across worker messages',()=>{
+  const g=createGame(14)
+  setHouse(g,{service:'here'})
+  openDay(g)
+  const send=publisher(),receive=subscriber()
+  const frame=()=>receive(structuredClone(send(g)))
+  const shop=frame(),p=shop.products[0],o=shop.orders[0]
+  const f=g.orders[0]
+  assert.ok(o)
+  assert.notEqual(o,f)
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(frame(),shop)
+  assert.equal(shop.orders[0],o)
+  assert.equal(o.status,'making')
+  assert.equal(shop.products[0],p)
+  assert.equal(finishOrder(g,o.id,.98),null)
+  assert.equal(frame().orders[0],o)
+  assert.equal(serveOrder(g,o.id),null)
+  const v=frame().visits[o.customer]
+  assert.ok(v)
+  assert.equal(shop.orders.includes(o),false)
+  assert.equal(o.status,'ready')
+  assert.equal(shop.regulars[o.customer],1)
+  assert.notEqual(v,g.visits[o.customer])
+  g.guests=[]
+  g.visits[o.customer].rating=1.2
+  assert.equal(frame().visits[o.customer],v)
+  assert.equal(v.rating,1.2)
+  assert.equal(send(g).changes.length,0)
+  const first={productId:p.id,qty:1,readyAt:13}
+  g.batches=[first,{...first}]
+  const last=frame().batches[1]
+  const focus={bay:'oven' as const,pull:g.batches[1],grip:()=>{}}
+  const view=structuredClone(framing(g,{view:'kitchen',speed:1,paused:true,explore:false,backFocus:focus}))
+  assert.equal(bind(shop,view,focus.grip,undefined).backFocus?.pull,last)
+  g.batches.shift()
+  assert.equal(frame().batches[0],last)
+  delete g.approaching
+  assert.ok(!('approaching' in frame()))
+  assert.deepEqual(shop.log,[])
+  assert.deepEqual(shop.history,[])
+})
+
+test('the background shop sees the same visitors over busy service and morning changes',()=>{
+  const g=createGame(9)
+  hire(g,g.staff[0].id)
+  hire(g,g.staff[1].id)
+  const send=publisher(),receive=subscriber()
+  for(let i=0;i<3;i++){
+    assert.equal(openDay(g),null)
+    for(let step=0;step<330;step++){
+      if(g.event)chooseEvent(g,g.event.options.findIndex(item=>!item.cost))
+      tick(g,1.5)
+      const scene=receive(structuredClone(send(g)))
+      assert.deepEqual(scene.orders,g.orders)
+      assert.deepEqual(scene.guests,g.guests)
+      assert.deepEqual(scene.visits,g.visits)
+      assert.deepEqual(scene.regulars,g.regulars)
+      if(g.phase==='report')break
+    }
+    assert.equal(g.phase,'report')
+    assert.ok(g.today.served>3)
+    nextDay(g)
+  }
+})
