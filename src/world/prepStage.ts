@@ -8,6 +8,8 @@ import {vessel} from './drinkware'
 import {labelCup} from './prepCup'
 import {makeDrink} from './drink'
 
+export const prepSunDirection=new T.Vector3(-1.14,1.84,.55)
+
 export interface PrepRecipe {
   product:Product
   brand:Brand

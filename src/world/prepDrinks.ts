@@ -4,13 +4,13 @@ import {vessel} from './drinkware'
 import {milkPath,floatingMilk} from './pourMotion'
 import {pitcherMilk} from './pitcherMilk'
 import {coldLevels,coldLayers,transfer} from './coldPour'
-import {group,mat,place,shape,vec} from './build'
+import {group,mat,place,shade,shape,vec} from './build'
 import {dial} from './prepDial'
 import {spin} from './barGeometry'
 import {instrument} from './prepTools'
 import {hold} from './prepGrip'
 import {steam,stream,vortex} from './prepFlow'
-import {serving,shot,type PrepRecipe,type PrepShot,type PrepStep} from './prepStage'
+import {serving,shot,prepSunDirection,type PrepRecipe,type PrepShot,type PrepStep} from './prepStage'
 import {drinkSurface,updateDrink} from './drink'
 import {drinkBlend,hex,liquidMap} from './drinkLiquid'
 import {scoopIce} from './scoop'
@@ -22,6 +22,11 @@ const smooth=T.MathUtils.smoothstep
 // horizontal in world space and meets the sloping wall of the jug.
 function pourTool(s:PrepShot,water:boolean,color:number) {
   const pivot=group(s.live)
+  // Project the moving jug onto the worktop along the window light.
+  // Broaden the penumbra with height while the counter stays cached.
+  const shadow=typeof document==='undefined'?null:shade(s.live,0,0,0,water?.256:.196,water?.207:.155,.35,.32)
+  const center=vec(0,0,0)
+  if(shadow)shadow.rotation.z=.29
   let pool:ReturnType<typeof pitcherMilk>|undefined
   if(water){
     s.carried='kettle'
@@ -36,6 +41,14 @@ function pourTool(s:PrepShot,water:boolean,color:number) {
     pivot.position.copy(tip)
     const tilt=water?.12+.55*amount:.24+.607*amount+.203*raised
     pivot.rotation.set(0,.275,tilt,'YXZ')
+    if(shadow){
+      center.set(water?.136:.052,water?-.09:-.058,0).applyQuaternion(pivot.quaternion).add(tip)
+      const h=center.y
+      center.addScaledVector(prepSunDirection,-h/prepSunDirection.y)
+      shadow.position.set(center.x,.00052,center.z)
+      shadow.scale.setScalar(.83+2.1*h)
+      if(shadow.material instanceof T.MeshBasicMaterial)shadow.material.opacity=Math.max(0,.4-.8*h)
+    }
     pool?.(tilt,amount)
   }
 }

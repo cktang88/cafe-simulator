@@ -1,5 +1,33 @@
 import * as T from 'three'
-import {mat,shape} from './build'
+import {canvasTex,mat,random,shape} from './build'
+
+// The rim occludes light inside the pitcher. The brightest patch is
+// nearest the spout (-X in the jug, v=0 in the circle's original UVs).
+// A broken line of tiny bubbles gathers against the wall.
+function meniscus(){
+  return canvasTex(128,128,c=>{
+    const gradient=c.createRadialGradient(64,97,7,64,64,64)
+    gradient.addColorStop(0,'#fffefd')
+    gradient.addColorStop(.63,'#dbd5cc')
+    gradient.addColorStop(.92,'#b7aea3')
+    gradient.addColorStop(.995,'#695951')
+    c.fillStyle=gradient
+    c.fillRect(0,0,128,128)
+    const rng=random(77)
+    for(let i=0;i<142;i++){
+      const a=rng()*Math.PI*2,r=62-13*rng()**3
+      const x=64+r*Math.sin(a),y=64+r*Math.cos(a)
+      const size=.23+1.24*rng()**4
+      c.beginPath()
+      c.arc(x,y,size,0,Math.PI*2)
+      c.strokeStyle='#6c564c88'
+      c.lineWidth=.58
+      c.stroke()
+      c.fillStyle='#fffdf484'
+      c.fill()
+    }
+  })
+}
 
 // The lip, sides, taper and bottom are the steel jug's own geometry.
 // Intersect the inside profile at each longitude with a horizontal plane
@@ -12,7 +40,9 @@ export function pitcherMilk(jug:T.Group,color:number){
   while(rings<uv.count&&uv.getX(rings)===0)rings++
   const segments=wall.count/rings-1
   const pool=new T.CircleGeometry(.044,segments)
-  const liquid=shape(jug,pool,mat(color,.298))
+  const surface=mat(color,.298)
+  if(typeof document!=='undefined')surface.map=meniscus()
+  const liquid=shape(jug,pool,surface)
   liquid.name='pitcher-milk'
   liquid.frustumCulled=false
   const {position,normal}=pool.attributes

@@ -9,7 +9,7 @@ import {ibl} from './probe'
 import {fast} from './fast'
 import {dialProjection} from './prepDial'
 import {trimStation} from './prepFrustum'
-import {clearShot,lightVessels,type Motion,type PrepShot} from './prepStage'
+import {clearShot,lightVessels,prepSunDirection as sunDirection,type Motion,type PrepShot} from './prepStage'
 
 export interface Framing {
   width:number
@@ -38,8 +38,6 @@ function setCamera(l:Lens,step:PrepShot,f:Framing) {
   l.config.focus.value=distance
   l.config.aperture.value=step.station==='bar'?6.8:9.2
 }
-
-const sunDirection=vec(-1.14,1.84,.55)
 
 function lighting(l:Lens) {
   const sun=new T.DirectionalLight(0xffefe3,2.32)
