@@ -21,6 +21,11 @@ test('load old interiors, reject broken or partial furnishings',()=>{
   delete d.aisleTint;delete d.aisleWidth
   data.game.decor.design.aisle='none'
   assert.deepEqual(decodeSave(JSON.stringify(copy)),data)
+  delete d.wallLight
+  assert.equal(decodeSave(JSON.stringify(copy)),null)
+  delete d.sconce
+  data.game.decor.design.sconce='none'
+  assert.deepEqual(decodeSave(JSON.stringify(copy)),data)
   assert.equal(decodeSave('{}'),null)
   assert.equal(decodeSave('oops'),null)
 })

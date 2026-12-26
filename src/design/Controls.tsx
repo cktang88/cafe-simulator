@@ -11,6 +11,7 @@ export const labels:Record<Detail,string>={
   walls:'Wall finish',overhead:'Ceiling finish',floor:'Floor',facing:'Counter face',backsplash:'Backsplash',
   worktop:'Countertop',timber:'Wood species',sheen:'Surface finish',fittings:'Hardware finish',
   table:'Top shape',base:'Legs',chair:'Chair back',textile:'Seat material',quilting:'Cushions',
+  sconce:'Wall lights',wallLight:'Wall brightness',
   dressing:'Window dressing',privacy:'Screen height',aisle:'Center aisle',aisleWidth:'Aisle width',
   arrangement:'Table setting',shade:'Pendant',mullions:'Window bars',awning:'Awning',art:'Wall art',
   foliage:'Planting',rug:'Doormat',retail:'Retail wall',lettering:'Type',motif:'Motif',board:'Menu board',
@@ -19,6 +20,7 @@ export const labels:Record<Detail,string>={
   shelving:'Bar shelves',taskLight:'Shelf lighting',bulb:'Warmth',brightness:'Intensity',drop:'Pendant drop',diameter:'Shade width',
 }
 const pretty:Record<string,string>={
+  opal:'Opal disk',guard:'Wire guard',gooseneck:'Gooseneck',
   brass:'Brass inlay',mosaic:'Tile mosaic',flatweave:'Woven runner',open:'Clear glass',shutters:'Wood shutters',etched:'Etched band',
   pottery:'Potter’s studio',minimal:'Minimal',coffee:'Roastery',library:'Library',bakery:'Bakehouse',bagels:'Bagel shop',frame:'Framed',petal:'Petal tile',checker:'Check',diamond:'Diagonal',fishscale:'Scallop',subway:'Subway tile',
   schoolhouse:'Schoolhouse',bell:'Bell shade',globe:'Opal globe',hairpin:'Hairpin',
@@ -29,7 +31,7 @@ const pretty:Record<string,string>={
 const title=(s:string)=>pretty[s]??s[0].toUpperCase()+s.slice(1)
 function unit(k:Measure){
   if(k==='tileAngle')return '°'
-  if(k==='taskLight'||k==='brightness'||k==='windowArc'||k==='bend'||k==='corner')return '%'
+  if(k==='wallLight'||k==='taskLight'||k==='brightness'||k==='windowArc'||k==='bend'||k==='corner')return '%'
   return k==='bulb'?' K':' mm'
 }
 type Props={
@@ -108,10 +110,11 @@ export const fields={
   ],
   lights:[
     ['Pendant lights',['shade','drop','diameter','bulb','brightness']],
-    ['Fixtures',['taskLight','fittings','metal','iron']],
+    ['Wall & shelves',['sconce','wallLight','taskLight']],
+    ['Fixtures',['fittings','metal','iron']],
   ],
   styling:[
-    ['Around the room',['shelving','art','retail','foliage','arrangement','rug','awning']],
+    ['Around the room',['shelving','art','sconce','wallLight','retail','foliage','arrangement','rug','awning']],
     ['Printed matter',['board','lettering','motif','paper','ink','accent']],
     ['On the table',['ceramic','upholstery']],
   ],

@@ -88,7 +88,9 @@ test('old drawings keep a bare aisle until a complete inlay is specified',()=>{
   const p=currentPlan(createGame().decor)
   const old=JSON.parse(writeDrawing({title:'Before trim',plan:p}))
   for(const key of ['aisle','aisleTint','aisleWidth'])delete old.plan.design[key]
+  delete old.plan.design.sconce;delete old.plan.design.wallLight
   const migrated=readDrawing(JSON.stringify(old))!
+  assert.equal(migrated.plan.design.sconce,'none')
   assert.equal(migrated.plan.design.aisle,'none')
   old.plan.design.aisle='mosaic'
   assert.equal(readDrawing(JSON.stringify(old)),null)

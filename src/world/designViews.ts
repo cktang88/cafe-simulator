@@ -6,7 +6,7 @@ import type {Plan} from '../sim/renovation'
 export const angles={
   entrance:'Guest view', register:'Till', floor:'Dining room', salon:'Tables', window:'Windows',glazing:'Window seat',
   retail:'Market', case:'Patisserie', water:'Water station', counter:'Service bar', bar:'Coffee', tea:'Menu', shelves:'Shelving',
-  pendant:'Lights', street:'Storefront', sign:'Sidewalk', piece:'Detail',
+  pendant:'Lights', gallery:'Wall art', street:'Storefront', sign:'Sidewalk', piece:'Detail',
 }
 export type Angle=keyof typeof angles
 type Frame=[Point,Point,number]
@@ -24,6 +24,7 @@ const frames:Record<Exclude<Angle,'piece'>, Frame>={
   bar:[[-.82,1.58,1.27],[-1.6,1.25,-.04],47],
   shelves:[[-1.227,1.62,1.67],[-3.48,2.05,4.11],53],
   tea:[[.18,1.66,1.435],[.03,1.896,4.24],58],
+  gallery:[[-2.762,1.81,-5.87],[-4.987,2.176,-6.148],39],
   pendant:[[1.21,1.86,-1],[2.94,2.68,-2.53],48],
   street:[[-.44,1.856,-15.48],[0,2.37,-8.25],47],
   sign:[[-1.1,1.25,-10.31],[-2.057,.62,-8.87],45],

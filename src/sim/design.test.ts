@@ -145,3 +145,16 @@ test('inlaid work shares the flooring charge and a loose runner counts as stylin
   plan.design.aisle='none'
   assert.equal(renovationQuote(g,plan).total,112)
 })
+
+test('the wall lights share the lighting trade and hidden dimmer settings are free',()=>{
+  const g=createGame(),p=currentPlan(g.decor)
+  g.day=3
+  p.design.sconce='guard'
+  p.design.wallLight=125
+  p.design.bulb=2700
+  assert.equal(renovationQuote(g,p).total,42)
+  p.design.sconce='none'
+  assert.equal(renovate(g,p),null)
+  p.design.wallLight=25
+  assert.equal(renovationQuote(g,p).total,0)
+})

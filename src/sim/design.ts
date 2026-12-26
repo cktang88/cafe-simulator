@@ -22,6 +22,7 @@ export const choices = {
   textile: ['leather','linen','velvet','timber'],
   quilting: ['channel','buttons','plain'],
   arrangement: ['flowers','candle','lamp','card','bare'],
+  sconce:['none','opal','gooseneck','guard'],
   shade: ['globe','schoolhouse','bell','drum','cone','lantern'],
   mullions: ['classic','single','grid'],
   dressing: ['open','linen','shutters','etched'],
@@ -40,7 +41,7 @@ export const dimensions = {
   tileWidth: [80,520,10], joint: [1,12,1],
   tileAngle: [0,90,5], windowArc: [0,100,1], edge: [2,42,1],
   corner: [0,100,1], bend: [0,100,1], thickness: [24,72,2],
-  taskLight: [0,100,1], bulb: [2200,5000,100], brightness:[15,160,5], drop: [920,1520,20],
+  wallLight:[0,160,5],taskLight: [0,100,1], bulb: [2200,5000,100], brightness:[15,160,5], drop: [920,1520,20],
   diameter: [180,460,10], privacy: [300,820,10], aisleWidth:[940,1440,20],
 } as const
 export type ColorRole = keyof typeof pigments
@@ -53,6 +54,7 @@ export type Detail = keyof InteriorDesign
 // Stow each treatment's settings when the player switches away. Leave
 // hidden adjustments out of both the inspector and the final invoice.
 export function visibleDetail(d:InteriorDesign,k:Detail){
+  if(k==='wallLight')return d.sconce!=='none'
   if(k==='aisleTint'||k==='aisleWidth')return d.aisle!=='none'
   if(k==='curtain')return d.dressing==='linen'||d.dressing==='etched'
   if(k==='privacy')return d.dressing!=='open'
@@ -92,7 +94,7 @@ export const oak: InteriorDesign = {
   art:'abstract',foliage:'garden',rug:'kilim',retail:'pegboard',lettering:'serif',motif:'line',board:'chalk',shelving:'coffee',taskLight:62,
   tileWidth:260,joint:4,tileAngle:0,windowArc:73,edge:13,corner:74,bend:78,thickness:48,
   bulb:2800,brightness:100,drop:1080,diameter:310,
-  dressing:'open',privacy:550,curtain:'#eee1c9',aisle:'brass',aisleWidth:1360,aisleTint:'#603922',
+  sconce:'opal',wallLight:100,dressing:'open',privacy:550,curtain:'#eee1c9',aisle:'brass',aisleWidth:1360,aisleTint:'#603922',
 }
 export const collections = {
   oak:{name:'Oak & linen',note:'Honey oak, opal glass and a fine brass edge.',design:oak},
@@ -103,6 +105,7 @@ export const collections = {
       ceramic:'#fffcf1',overhead:'plaster',floor:'hexagon',facing:'frame',worktop:'marble',timber:'walnut',
       shade:'bell',table:'round',chair:'hoop',textile:'timber',arrangement:'card',art:'type',rug:'monogram',
       tileWidth:110,joint:2,windowArc:50,corner:88,bend:96,edge:8,diameter:360,drop:1260,
+      sconce:'gooseneck',wallLight:90,
       aisle:'mosaic',aisleTint:'#2f3934',dressing:'linen',privacy:490,curtain:'#fffbed',bulb:3200,shelving:'pottery',taskLight:44,foliage:'spare',board:'paper',awning:'canvas',fittings:'painted',retail:'shelves'}},
   canopy:{name:'Canopy',note:'Pale ash, dark steel and a ribbon of greenery.',
     design:{...oak,wall:'#ecece1',ceiling:'#edc496',wood:'#ffe9bf',trim:'#edcb94',panels:'#253735',
@@ -119,6 +122,7 @@ export const collections = {
       ceramic:'#f6eacd',walls:'brick',floor:'planks',facing:'paneled',backsplash:'plain',timber:'walnut',
       fittings:'patinated',base:'trestle',table:'square',chair:'spindle',quilting:'buttons',shade:'lantern',
       art:'type',arrangement:'candle',foliage:'spare',motif:'check',lettering:'script',retail:'shelves',
+      sconce:'guard',wallLight:115,
       aisle:'flatweave',aisleTint:'#81382d',dressing:'shutters',privacy:470,curtain:'#efddbe',mullions:'grid',tileWidth:210,windowArc:36,edge:6,corner:12,bend:28,shelving:'bagels',taskLight:42,bulb:2300,drop:1420,diameter:210}},
   mill:{name:'The Mill',note:'Flour sacks, blue patterned tile and a crust of oak.',
     design:{...oak,wall:'#f2e4c9',ceiling:'#c09b75',wood:'#cf8443',trim:'#916240',panels:'#295473',
@@ -127,6 +131,7 @@ export const collections = {
       ceramic:'#f7f0d8',walls:'board',floor:'planks',facing:'petal',backsplash:'subway',timber:'pine',worktop:'oak',
       shade:'schoolhouse',table:'square',base:'tapered',chair:'cane',textile:'linen',arrangement:'card',
       art:'botanical',rug:'woven',motif:'grain',board:'paper',retail:'shelves',mullions:'grid',tileWidth:190,
+      sconce:'gooseneck',wallLight:75,
       aisle:'mosaic',aisleTint:'#2f536f',dressing:'etched',privacy:570,curtain:'#ebd4ad',windowArc:88,edge:16,corner:22,bend:45,thickness:56,shelving:'bakery',taskLight:71,bulb:3000,drop:1200,diameter:300}},
   fern:{name:'Fern house',note:'Pale oak with sage panels and linen seats.',
     design:{...oak,wall:'#edf3cf',wood:'#ffedae',trim:'#fce4ac',panels:'#828a68',upholstery:'#f6efb9',
@@ -135,6 +140,7 @@ export const collections = {
   walnut:{name:'Midnight walnut',note:'Deep green leather and polished walnut.',
     design:{...oak,wall:'#685241',wood:'#643626',trim:'#684333',panels:'#203530',upholstery:'#307567',
       iron:'#b68849',tile:'#bb9170',counter:'#704334',timber:'walnut',shade:'drum',shelving:'library',quilting:'buttons',
+      sconce:'guard',wallLight:85,
       aisle:'flatweave',aisleTint:'#284339',dressing:'shutters',privacy:610,curtain:'#cfa06e',bulb:2400,sheen:'polished',enamel:'#151f1e',art:'mirror',arrangement:'candle'}},
 } satisfies Record<string,{name:string;note:string;design:InteriorDesign}>
 export type Collection = keyof typeof collections
@@ -176,6 +182,10 @@ export function upgradeDesign(raw:unknown){
     d.aisle='none'
     d.aisleWidth=oak.aisleWidth
     d.aisleTint=oak.aisleTint
+  }
+  if(!('sconce' in d)&&!('wallLight' in d)){
+    d.sconce='none'
+    d.wallLight=oak.wallLight
   }
   if(!validDesign(d))return raw
   return {...oak,...d}
