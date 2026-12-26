@@ -1,84 +1,135 @@
-import {useEffect,useRef,useState} from 'react'
-import {Check,ChevronRight,FastForward,Target} from 'lucide-react'
-import {type Game,type Order} from './sim'
+import {useEffect,useMemo,useRef,useState} from 'react'
+import {Check,FastForward,Pause,Target} from 'lucide-react'
+import {money,type Game,type Order} from './sim'
 import {preparation,techniqueScore} from './sim/preparation'
 import {sound} from './audio'
 import {ProductArt} from './Art'
+import {Manual3D,type PrepClock} from './Manual3D'
 import './manual.css'
 
-type Props={g:Game,order:Order,quality:boolean,skip:()=>void,finish:(score:number)=>void}
+type Props={g:Game;order:Order;quality:boolean;skip:()=>void;finish:(score:number)=>void}
+const initial=():PrepClock=>({time:0,progress:0,finish:0,measure:0})
+
 export function Manual({g,order,quality,skip,finish}:Props){
- const products=order.items.map(item=>g.products.find(p=>p.id===item.productId)!)
- const p=products.find(p=>p.temp)??products[0]
- const steps=preparation(p,order)
- const [results,setResults]=useState<number[]>([])
- const [feedback,feedbackNow]=useState<number|null>(null)
- const cursor=useRef<HTMLDivElement>(null)
- const reading=useRef<HTMLOutputElement>(null)
- const value=useRef(0)
- const index=results.length
- const s=steps[index]
- const speed=quality?2100:3500
- const toPercent=(n:number)=>Math.min(100,Math.max(0,(n-s.min)/(s.max-s.min)*100))
- const left=toPercent(s.target-s.tolerance),right=toPercent(s.target+s.tolerance)
- const act=()=>{
-  if(feedback!==null)return
-  const accuracy=techniqueScore(s,value.current)
-  feedbackNow(accuracy)
-  if(p.temp)sound.effect(s.action==='brew'&&p.category==='coffee'?'shot':'pour',.3)
- }
- useEffect(()=>{
-  let raf=0,previous=0,progress=0
-  function paint(ms:number){
-   if(!document.hidden){
-    if(previous)progress+=Math.min(ms-previous,62)/speed
-    const t=1-Math.abs((progress%2)-1)
-    value.current=s.min+t*(s.max-s.min)
-    if(cursor.current)cursor.current.style.transform='translateX('+t*100+'%)'
-    if(reading.current)reading.current.textContent=(s.max<=12?value.current.toFixed(1):Math.round(value.current))+s.unit
-   }
-   previous=ms
-   raf=requestAnimationFrame(paint)
+  const products=order.items.map(item=>g.products.find(p=>p.id===item.productId)!)
+  const p=products.find(p=>p.temp)??products[0]
+  const steps=useMemo(()=>preparation(p,order),[p,order])
+  const [results,setResults]=useState<number[]>([])
+  const [feedback,feedbackNow]=useState<number|null>(null)
+  const [visible,setVisible]=useState(-1)
+  const [fallback,noPreview]=useState(false)
+  const opening=useRef<HTMLDivElement>(null)
+  const cursor=useRef<HTMLDivElement>(null)
+  const reading=useRef<HTMLOutputElement>(null)
+  const clock=useRef(initial())
+  const committed=useRef(false)
+  const index=results.length
+  const ready=visible===index
+  const s=steps[index]
+  const speed=quality?2100:3500
+  const toPercent=(n:number)=>Math.min(100,Math.max(0,(n-s.min)/(s.max-s.min)*100))
+  const left=toPercent(s.target-s.tolerance),right=toPercent(s.target+s.tolerance)
+  const display=(n:number)=>(s.max<=12?n.toFixed(1):Math.round(n))+s.unit
+  const act=()=>{
+    if(!ready||feedback!==null||committed.current)return
+    committed.current=true
+    const accuracy=techniqueScore(s,clock.current.measure)
+    feedbackNow(accuracy)
+    if(p.temp)sound.effect(s.action==='brew'&&p.category==='coffee'?'shot':'pour',.3)
   }
-  if(feedback!==null){
-    const timer=setTimeout(()=>{
-      const next=[...results,feedback]
-      if(next.length===steps.length)finish(next.reduce((sum,v)=>sum+v,0)/steps.length)
-      else {setResults(next);feedbackNow(null)}
-    },630)
-    return ()=>clearTimeout(timer)
-  }
-  value.current=s.min
-  raf=requestAnimationFrame(paint)
-  const key=(e:KeyboardEvent)=>{
-    if((e.code==='Space'||e.key==='Enter')&&!e.repeat&&!(e.target instanceof HTMLButtonElement&&e.target.classList.contains('auto-prep'))){
-      e.preventDefault()
-      act()
+  useEffect(()=>{
+    if(!fallback)return
+    let stale=false
+    const show=()=>{if(!stale)setVisible(index)}
+    const img=opening.current?.querySelector('img')
+    if(img?.decode)void img.decode().then(show,show)
+    else show()
+    return ()=>{stale=true}
+  },[fallback,index])
+  useEffect(()=>{
+    if(!ready)return
+    let raf=0,previous=0,elapsed=0
+    function paint(ms:number){
+      if(!document.hidden){
+        const delta=previous?Math.min(ms-previous,64):0
+        elapsed+=delta
+        const c=clock.current
+        c.time+=delta/1000
+        if(feedback!==null){
+          c.finish=Math.min(1,elapsed/445)
+          if(elapsed>=630){
+            const next=[...results,feedback]
+            clock.current=initial()
+            if(next.length===steps.length)finish(next.reduce((sum,v)=>sum+v,0)/steps.length)
+            else {setResults(next);feedbackNow(null)}
+            return
+          }
+        }else{
+          c.progress=elapsed/speed
+          const t=1-Math.abs((c.progress%2)-1)
+          c.measure=s.min+t*(s.max-s.min)
+          if(cursor.current)cursor.current.style.transform='translateX('+t*100+'%)'
+          if(reading.current)reading.current.textContent=display(c.measure)
+        }
+      }
+      previous=ms
+      raf=requestAnimationFrame(paint)
     }
-  }
-  window.addEventListener('keydown',key)
-  return ()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',key)}
- },[index,feedback,speed])
- return <div className="hands" role="dialog" aria-label="Make by hand" aria-modal="true">
-  <header className="hands-header">
-   <div><span className="eyebrow">Order for {order.customer}</span><h2>{p.name}</h2></div>
-   <button className="glass auto-prep" onClick={skip}><FastForward size={17}/>Use quick prep</button>
-  </header>
-  <div className="hands-stage"><ProductArt product={p} brand={g.brand} size={152}/></div>
-  <section className="paper technique">
-   <div className="prep-stages" aria-label={'Step '+(index+1)+' of '+steps.length}>
-    {steps.map((v,i)=><span key={i} className={i===index?'current':i<index?'done':''}>{i<index?<Check size={14}/>:i+1} {v.action}</span>)}
-   </div>
-   <h2>{s.label}</h2><p>{s.hint}</p>
-   <div className="technique-label"><span><Target size={16}/>Target {s.target} {s.unit}</span><output ref={reading}/></div>
-   <div className="range-track">
-     <div className="range-goal" style={{left:left+'%',width:right-left+'%'}}/>
-     <div className="range-point" ref={cursor}/>
-   </div>
-   <button className="solid wide" disabled={feedback!==null} onClick={act}>
-    {feedback===null?<>Tap in the green <ChevronRight size={20}/></>:feedback===1?'Perfect timing':Math.round(feedback*100)+'% accuracy'}
-   </button>
-   <small>{!p.temp?'Pack the full ticket':order.modifier||'Follow the house recipe'} · Time paused</small>
-  </section>
- </div>
+    if(feedback===null){
+      committed.current=false
+      clock.current.measure=s.min
+      if(reading.current)reading.current.textContent=display(s.min)
+    }
+    raf=requestAnimationFrame(paint)
+    const key=(e:KeyboardEvent)=>{
+      if((e.code==='Space'||e.key==='Enter')&&!e.repeat&&!(e.target instanceof HTMLButtonElement&&e.target.classList.contains('auto-prep'))){
+        e.preventDefault()
+        act()
+      }
+    }
+    window.addEventListener('keydown',key)
+    return ()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',key)}
+  },[index,feedback,speed,ready])
+
+  return <div className={'hands'+(ready?'':' loading')+(quality?'':' reduced')} role="dialog" aria-label="Make by hand" aria-modal="true">
+    {!fallback&&<Manual3D g={g} order={order} product={p} quality={quality} index={index} step={s}
+      clock={clock} opening={opening} onReady={setVisible} onError={()=>noPreview(true)}/>}
+    <header className="hands-header">
+      <div className="prep-ticket">
+        <span className="eyebrow">{order.customer} <i/> {money(order.total)}</span>
+        <h2>{p.name}</h2>
+      </div>
+      <ol className="prep-stages" aria-label={'Step '+(index+1)+' of '+steps.length}>
+        {steps.map((v,i)=><li key={i} className={i===index?'current':i<index?'done':''} aria-current={i===index?'step':undefined}>
+          <b>{i<index?<Check size={13}/>:i+1}</b>{v.action}
+        </li>)}
+      </ol>
+      <button className="auto-prep" onClick={skip} aria-label="Use quick prep"><FastForward size={16}/><span>Use quick prep</span></button>
+    </header>
+    <div className="hands-stage" ref={opening}>
+      {fallback&&<ProductArt product={p} brand={g.brand} size={144}/>}
+      {!ready&&<span className="prep-loading" role="status"><i/>Setting up</span>}
+    </div>
+    <section className="technique" aria-busy={!ready}>
+      <div className="technique-copy">
+        <span className="prep-step">Step {index+1} of {steps.length}</span>
+        <h2>{s.label}</h2>
+        <p>{s.hint}</p>
+      </div>
+      <div className="prep-operation">
+        <div className="prep-gauge" key={index}>
+          <div className="technique-label"><span><Target size={17}/>Target {display(s.target)}</span><output ref={reading} aria-live="off">{display(s.min)}</output></div>
+          <div className="range-track">
+            <div className="range-goal" style={{left:left+'%',width:right-left+'%'}}/>
+            <div className="range-point" ref={cursor}/>
+          </div>
+        </div>
+        <button className="engraved prep-action" aria-label={feedback===null?'Tap in the green':undefined}
+          disabled={!ready||feedback!==null} onClick={act}>
+          {feedback===null?<>Tap in the green<kbd>Space</kbd></>:feedback===1?<><Check size={18}/>Perfect timing</>:Math.round(feedback*100)+'% accuracy'}
+        </button>
+      </div>
+      <small><Pause size={12} fill="currentColor"/>Time paused <i/>{!p.temp?'Pack the full ticket':order.modifier||(order.takeaway?'To go':'Dine in')}</small>
+    </section>
+  </div>
 }
