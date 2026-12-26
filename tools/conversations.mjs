@@ -34,6 +34,14 @@ const capture=async(label)=>{
       const top=document.elementFromPoint(x+width/2,y+height/2)
       if(!button.contains(top))issues.push(button.className+' blocked by '+top?.className)
     }
+    const close=document.querySelector('.dismiss')?.getBoundingClientRect()
+    if(close)for(const b of document.querySelectorAll('.replies button')){
+      const r=b.getBoundingClientRect()
+      if(r.left<close.right&&r.right>close.left&&r.top<close.bottom&&r.bottom>close.top)issues.push('Close overlaps '+b.textContent)
+    }
+    const resume=document.querySelector('.unpause')?.getBoundingClientRect()
+    const seats=document.querySelector('.shift-status')?.getBoundingClientRect()
+    if(!popup&&resume&&seats&&seats.width&&resume.top<seats.bottom&&resume.left<seats.right)issues.push('Resume overlaps occupancy')
     return issues
   })
   await page.screenshot({path:dir+'/'+label+'.jpg',quality:94})

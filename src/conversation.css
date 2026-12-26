@@ -50,3 +50,13 @@
  .dialogue .invite{display:none}
  .dialogue p{font-size:16px}
 }
+@media(max-height:560px) and (orientation:landscape){
+ .counter-talk .replies{margin-right:31px}
+ .counter-talk .replies button{padding-block:5px}
+ .modal .sheet:has(.counter-talk){padding:14px 17px}
+ .modal .sheet:has(.counter-talk) .dismiss{top:10px;right:9px}
+}
+@media(max-width:390px) and (max-height:660px) and (orientation:portrait){
+ .service .unpause{top:153px;padding:6px 14px}
+ .service .render-notice{top:180px;max-width:72vw}
+}
