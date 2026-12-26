@@ -365,6 +365,7 @@ function LiveHours({game,change,go}:PanelProps){
       <section className="last-call"><h3>Last hour</h3><p>{partyCount(plan.total)} by {close}.</p></section>:
       <section className="last-call"><h3>No more walk-ins</h3>
         <p>{lastCall}</p>
+        {!closing&&<LinkButton onClick={()=>go('visit:close')}>Close early</LinkButton>}
       </section>}
     <div className="hours-summary">
       <div className="mg-between">

@@ -238,7 +238,7 @@ export function Floor(props:Props){
  {q.status==='ready'&&<Check size={16}/>}</button>)}</div></div>
  <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span>{!o.remedy&&(!o.reply||remedies(g,o))&&<button className="invite" onClick={()=>show('talk')}>Reply <small>T</small></button>}<p>“{guestLine(g,o)}”</p></div>
  <Ticket key={o.id} {...props} ticket={o}/>
- </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/MINUTES_PER_SECOND/speed))+'s'}</div>}
+ </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':g.nextArrival>=g.closeHour*60?'No more walk-ins':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/MINUTES_PER_SECOND/speed))+'s'}</div>}
  {paused&&<button className="unpause" onClick={pause}><Play size={18}/>Resume</button>}
  </>}
  {!back&&<nav className="dock" aria-label="Manage café">

@@ -14,7 +14,7 @@ import { ArrowRight,Check,Coffee,Settings2,Volume2,VolumeX,X, CircleHelp, DoorCl
 import {openStore,type Save,type WriteState} from './state'
 import {preference,setPreference} from './preferences'
 import {sound,prepCue} from './audio'
-import {tick,openDay,openingHelp,nextDay,closeDay,serveOrder,startOrder,finishOrder,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
+import {tick,openDay,openingHelp,nextDay,closeDay,fixedCosts,serveOrder,startOrder,finishOrder,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {clearSketch} from './identity/sketch'
 import {clearRecipe,recoverRecipe} from './management/recipeDraft'
@@ -40,18 +40,18 @@ function App(){
  const [tab,setTab]=useState(()=>stage==='menu'?(recoverRecipe(g)?.tab??'menu'):'')
  const studioBack=useRef('')
  const [popup,show]=useState(store.recovery!==null?'settings':'')
- const returnToTable=useRef<HTMLButtonElement|null>(null)
+ const returnAfterSheet=useRef<HTMLButtonElement|null>(null)
  const tableTalk=popup.startsWith('table:')
  const checkIn=(name:string,button:HTMLButtonElement)=>{
    if(!g.guests.some(q=>q.customer===name))return
-   returnToTable.current=button
+   returnAfterSheet.current=button
    show('table:'+name)
  }
  useEffect(()=>{
-   if(tableTalk||!returnToTable.current)return
-   returnToTable.current.focus({preventScroll:true})
-   returnToTable.current=null
- },[tableTalk])
+   if(popup||!returnAfterSheet.current)return
+   returnAfterSheet.current.focus({preventScroll:true})
+   returnAfterSheet.current=null
+ },[popup])
  const [speed,setSpeed]=useState(1)
  const [paused,pause]=useState(g.phase==='open'||g.phase==='closing')
  const [edit,setEdit]=useState(false)
@@ -103,6 +103,13 @@ function App(){
    setEditing(false)
    setDirty(false)
    if(t==='back'){save.stage='identity';persist();draw();setTab('');return}
+   if(t==='visit:close'){
+     if(g.phase==='open'&&!g.event){
+       if(document.activeElement instanceof HTMLButtonElement)returnAfterSheet.current=document.activeElement
+       show('closing')
+     }
+     return
+   }
    if(t.startsWith('visit:ticket/')){
      const order=g.orders.find(o=>o.id===t.slice('visit:ticket/'.length))
      if(order){
@@ -251,7 +258,29 @@ function App(){
    inside={playing} speakers={playing&&!manual&&!tab&&!g.event&&(g.phase==='open'||g.phase==='planning')?()=>{cancel();go('policies')}:undefined}/>
  else if(popup==='journal'||popup==='reviews')sheet=<Journal g={g} reviews={popup==='reviews'}/>
  else if(popup==='guide')sheet=<Guide game={g} ticket={ticket} close={cancel}/>
- else if(popup==='closing')sheet=<><DoorClosed/><h2>Close early?</h2><p>New arrivals stop. Finish serving everyone in line. Rent and scheduled wages are still due.</p><button className="solid wide" onClick={()=>{change(()=>closeDay(g));cancel();pause(false)}}>Close doors</button></>
+ else if(popup==='closing'){
+   const {total,wages,interest}=fixedCosts(g)
+   const bills=interest?wages?'Rent, wages and interest':'Rent and interest':wages?'Rent and wages':'Rent'
+   const line=g.orders.length
+   sheet=<div className="last-orders">
+     <span className="eyebrow"><DoorClosed size={16}/> {formatTime(g.time)}</span>
+     <h2 id="close-early-title">Close early?</h2>
+     <p>{line?'Stop new arrivals and finish '+(line===1?'the last ticket.':line+' tickets.'):'No tickets left. Settle up now.'}</p>
+     <p>{bills} still due · <b>{money(total)}</b></p>
+     {!!g.batches.length&&<p className="issue">Trays still in the oven count as waste at close.</p>}
+     <div>
+       <button className="mini" onClick={cancel}>Keep open</button>
+       <button className="solid" onClick={()=>{
+         if(change(()=>closeDay(g))){
+           visit('floor')
+           setTab('')
+           cancel()
+           pause(false)
+         }
+       }}>Close doors</button>
+     </div>
+   </div>
+ }
  return <main className="game">
  <div key={session} className="world" inert={blocked}>
  {!playing&&!setup&&<>
@@ -287,7 +316,7 @@ function App(){
  </Suspense>:(setup||tab)&&<Desk game={g} go={go} checkIn={checkIn} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} onDirty={setDirty} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
  </div>
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
- {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='guide'?'shift-guide-title':popup==='talk'||tableTalk?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':popup==='settings'?'settings-title':undefined}>
+ {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='closing'?'close-early-title':popup==='guide'?'shift-guide-title':popup==='talk'||tableTalk?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':popup==='settings'?'settings-title':undefined}>
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
  </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={(holds,repeats,pickup)=>{change(()=>nextDay(g,holds,repeats,pickup));visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}
