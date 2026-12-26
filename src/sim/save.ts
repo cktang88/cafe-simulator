@@ -141,6 +141,8 @@ function validBusiness(g: Game): boolean {
     if (!plain(e)) return false
     const applicant = employees.find(a => a.id === e.id)
     return applicant && e.name === applicant.name && e.bio === applicant.bio && e.wage === applicant.wage &&
+      (e.extended===undefined||e.extended===true&&e.hired&&(g.phase==='open'||g.phase==='closing')&&
+        e.endHour-e.startHour>=2&&g.time>=(e.endHour-2)*60)&&
       typeof e.hired === 'boolean' && ['barista','cashier','all-rounder'].includes(e.role) &&
       integer(e.startHour,g.openHour,g.closeHour-1) && integer(e.endHour,e.startHour+1,Math.min(e.startHour+10,g.closeHour)) &&
       integer(e.trainedDay,0,g.day) && integer(e.served) &&

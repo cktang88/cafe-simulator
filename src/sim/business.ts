@@ -3,7 +3,7 @@ import {
   themes, TRAIN_COST,
 } from './catalog'
 import { resolveDesign, startingPiece } from './design'
-import { canSpend, cents, clamp, log, money, planningOnly, spend } from './common'
+import { canSpend, cents, clamp, formatTime, log, money, planningOnly, spend, spending } from './common'
 import { available } from './products'
 import { freeQty, ingredientCost } from './inventory'
 import { marketShares, withinReach } from './market'
@@ -144,6 +144,33 @@ export function onDuty(g: Game, employee: Employee): boolean {
 
 export function projectedWages(g: Game): number {
   return cents(g.staff.reduce((sum,e) => sum + (e.hired ? e.wage * (e.endHour - e.startHour) : 0), 0))
+}
+
+// Keep one regular hour of relief available in the final hour of a shift.
+// Payroll is still due at close. Any ticket running past the new finish
+// incurs overtime only after that time.
+export function extensionQuote(g:Game,id:string){
+  const person=g.staff.find(s=>s.id===id)
+  if(!person||g.phase!=='open'||g.event||!onDuty(g,person)||person.extended||
+    g.time<(person.endHour-1)*60||person.endHour>=g.closeHour||person.endHour-person.startHour>=10)return
+  const cost=person.wage
+  const until=person.endHour+1
+  const wages=cents(projectedWages(g)+g.today.wages+cost)
+  const due=cents(fixedCosts(g).total+cost)
+  const overBudget=g.budget?Math.max(0,cents(due+spending(g.today)-g.budget)):0
+  const cashGap=Math.max(0,cents(due-g.money))
+  const confirmation=JSON.stringify([g.day,id,until,cost,wages,overBudget,cashGap])
+  return {cost,until,wages,overBudget,cashGap,confirmation}
+}
+
+export function extendShift(g:Game,id:string,confirmation:string):Result{
+  const offer=extensionQuote(g,id)
+  if(!offer||offer.confirmation!==confirmation)return 'Shift or costs changed. Check the extra hour again.'
+  const person=g.staff.find(s=>s.id===id)!
+  person.extended=true
+  person.endHour=offer.until
+  log(g,person.name+' is staying until '+formatTime(offer.until*60)+' today. '+money(offer.cost)+' added to payroll.')
+  return null
 }
 
 export function fixedCosts(g: Game) {

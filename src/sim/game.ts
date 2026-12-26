@@ -62,6 +62,10 @@ function settle(g: Game): void {
   const {wages, interest} = fixedCosts(g)
   spend(g,'rent',RENT)
   spend(g,'wages',wages)
+  for(const e of g.staff)if(e.extended){
+    e.endHour--
+    delete e.extended
+  }
   if (interest) spend(g,'other',interest)
   settleSupplier(g)
   if (g.budget && spending(g.today) > g.budget) {

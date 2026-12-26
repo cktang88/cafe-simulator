@@ -75,6 +75,7 @@ export interface Batch {
 }
 export type Role = 'barista' | 'cashier' | 'all-rounder'
 export interface Employee {
+  extended?: true // one extra hour this shift, restored after closing payroll
   id: string
   name: string
   bio: string
