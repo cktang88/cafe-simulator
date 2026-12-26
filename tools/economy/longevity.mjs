@@ -34,6 +34,8 @@ try{
         const {key,decodeSave,openStore}=await import('/src/state.ts')
         const {closeDay,openDay,validateGame}=await import('/src/sim/index.ts')
         const {setWalkIn}=await import('/src/sim/customers.ts')
+        const {approaches,walkIn}=await import('/src/world/entrances.ts')
+        const {forecastCopy}=await import('/src/sim/forecastCopy.ts')
         const original=localStorage.getItem(key)
         const store=openStore(),save=store.initial,g=save.game
         if(store.recovery!==null||g.phase!=='planning')throw Error('Need a readable morning save')
@@ -103,6 +105,13 @@ try{
         })
         const active=JSON.parse(original).game
         if(openDay(active))throw Error('Failed to open')
+        // Stage one visitor just inside the approach window, and recreate
+        // the predictor so we time real forecasts rather than cache hits.
+        active.nextArrival=active.time+walkIn-.1
+        const forecast=measure(2,()=>approaches()(active))
+        const deep=measure(2,()=>structuredClone({...active,history:[],log:[]}))
+        const serviceCopy=measure(2,()=>forecastCopy(active,'service'))
+        const morningCopy=measure(2,()=>forecastCopy(active,'morning'))
         const arrive=measure(30,()=>setWalkIn(active,active.time+10))
         const closing=Array.from({length:110},()=>({...g,phase:'open',inventory:structuredClone(g.inventory),
           products:structuredClone(g.products),today:structuredClone(g.today),history:[...g.history],log:[]}))
@@ -110,7 +119,7 @@ try{
           const c=closing.pop()
           if(closeDay(c)||c.phase!=='report')throw Error('Failed to close')
         })
-        return {day:g.day,visits:Object.keys(g.visits).length,chars:bytes,local:raw.length,encode,storage,full,first,write,idle,decode,restore,validate,arrive,settle,finance,hours}
+        return {day:g.day,visits:Object.keys(g.visits).length,chars:bytes,local:raw.length,encode,storage,full,first,write,idle,decode,restore,validate,arrive,forecast,deep,serviceCopy,morningCopy,settle,finance,hours}
       })
       assert.deepEqual(errors,[])
       console.log(basename(file),JSON.stringify({bytes:Buffer.byteLength(text),...costs}))

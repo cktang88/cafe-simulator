@@ -1,3 +1,4 @@
+import {forecastCopy} from './forecastCopy'
 import {nextDay} from './game'
 import {cents,money} from './common'
 import {fixedCosts} from './business'
@@ -15,7 +16,7 @@ export type MorningLine={id:string;label:string;quantity:number;quote:number;cos
 // cash, capacity, the PRNG and standing refills in the real game stay intact.
 export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:ReadonlySet<string>,pickup?:boolean,extra=false){
   if(g.phase!=='report')throw Error('Close out the previous shift before planning the next one.')
-  const copy:Game=structuredClone({...g,history:[],log:[]})
+  const copy:Game=forecastCopy(g,'morning')
   nextDay(copy,holds,repeats,pickup)
   const lines:MorningLine[]=[]
   const add=(id:string,label:string,quantity:number,quote:number,cost:number,fulfilled:boolean)=>{

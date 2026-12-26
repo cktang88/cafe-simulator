@@ -1,3 +1,4 @@
+import {forecastCopy} from '../sim/forecastCopy'
 import {MINUTES_PER_SECOND} from '../sim/catalog'
 import {customerPortrait} from '../sim/customers'
 import {tick} from '../sim/game'
@@ -16,7 +17,7 @@ function predict(g:Game){
   const upcoming:Prospect[]=[]
   // Tick a detached, short-lived copy only to each possible arrival. Past
   // ledger pages and the running journal play no part in who walks in.
-  const scene=structuredClone({...g,history:[],log:[]})
+  const scene=forecastCopy(g,'service')
   while(scene.nextArrival<=due&&scene.nextArrival<scene.closeHour*60&&upcoming.length<5){
     const at=scene.nextArrival
     const name=scene.approaching
