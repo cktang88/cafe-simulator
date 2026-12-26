@@ -1,5 +1,6 @@
 import {luminaire} from './lamps'
 import type {Brand} from '../sim'
+import {outlets} from '../sim/tables'
 import {wallArt} from './wallArt'
 import {latch,paneGlass,windows} from './windowGlass'
 import {dressSills} from './windowSills'
@@ -30,6 +31,23 @@ export function globe(g:T.Group,m:Palette,x:number,y:number,z:number,size:number
  cyl(g,m.cord,x,(ceiling+h)/2,z,.006,ceiling-h,.006,8)
  cyl(g,m.brass,x,ceiling-.038,z,.083,.076,.098)
  luminaire(g,m,x,h,z,r)
+}
+
+// Duplex outlets on the raised trim. With two open slots on each wall
+// plate, the outlet count on the seating plan matches what guests can use.
+function wallPower(details:T.Group,m:Palette){
+ for(const {x,z} of outlets){
+   const p=group(details,x,.363,z,x>0?-Math.PI/2:Math.PI/2)
+   box(p,m.brass,0,0,.002,.077,.122,.005,.002)
+   box(p,m.white,0,0,.0055,.073,.118,.007,.003)
+   for(const y of [-.019,.019]){
+     box(p,m.trim,0,y,.009,.036,.031,.002)
+     box(p,m.white,0,y,.010,.034,.029,.002)
+     for(const sign of [1,-1])box(p,m.black,.00635*sign,y+.002,.0112,.0024,sign>0?.0064:.008,.0008)
+     cyl(p,m.black,0,y-.008,.0114,.0026,.0009,.0026,8).rotation.x=Math.PI/2
+   }
+   cyl(p,m.brass,0,0,.010,.0027,.002,.0027,8).rotation.x=Math.PI/2
+ }
 }
 
 function arch(g:T.Group,detail:T.Group,m:Palette,x:number,z:number,w:number,door=false){
@@ -150,6 +168,7 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  for(const y of [.07,.16,.97,1.044])box(g,m.trim,-4.87,y,-1.85,.058,.06,12.3)
  for(let j=0;j<19;j++)box(g,m.trim,-4.87,.56,-8+.672*j,.032,.72,.042)
  windows(details,m)
+ wallPower(details,m)
  dressSills(details,m,brand)
  wallArt(details,m,brand)
  for(const [x,y,z,r] of pendants)globe(details,m,x,y,z,r)

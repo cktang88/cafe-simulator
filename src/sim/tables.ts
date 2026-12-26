@@ -7,7 +7,7 @@ import type {Activity,Decor,Game,Guest,Order} from './types'
 // would cross an aisle. Use the same ports in the 3D room and editor.
 export const outlets=[
   {slot:0,x:-4.88,z:-6.731},{slot:4,x:-4.88,z:-4.48},{slot:8,x:-4.88,z:-2.30},
-  {slot:3,x:4.955,z:-6.49},{slot:7,x:4.955,z:-4.04},{slot:11,x:4.955,z:-2.79},
+  {slot:3,x:4.919,z:-6.49},{slot:7,x:4.919,z:-4.142},{slot:11,x:4.919,z:-2.678},
 ]
 const wired=new Set(outlets.map(o=>o.slot))
 export function placeFeatures(d:Decor,i:number){
