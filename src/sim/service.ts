@@ -1,3 +1,4 @@
+import {steadyHours} from './relief'
 import { ownerMinutes } from './tasting'
 import { handoffLesson, practicing, trained, workStation } from './coaching'
 import { meet, remembers } from './familiar'
@@ -32,7 +33,7 @@ function staffMinutes(g: Game, order: Order, employee: Employee, at = g.time): n
   const drink = Object.keys(order.ingredients).length > 0
   const role = employee.role === 'barista' && drink ? .7 :
     employee.role === 'cashier' && !drink ? .6 : employee.role === 'all-rounder' ? .88 : 1
-  const fatigue = 1 + Math.max(0, at/60 - employee.startHour - 5) * .05
+  const fatigue = 1 + Math.max(0, at/60 - employee.startHour - steadyHours(g,employee)) * .05
   // Ring up the order, package the goods, call the name and reset the
   // station. A cashier speeds up the till, a barista speeds up the drinks.
   const handling=.84+(order.takeaway ? .36 : .14)+.2*(order.party-1)+.16*(order.items.length-1)

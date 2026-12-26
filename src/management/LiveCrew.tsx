@@ -75,7 +75,7 @@ function Workmate({assignment:a,game:g,change,go}:{assignment:Assignment}&Pick<P
   return <article aria-label={p.name} className="live-workmate">
     {selected?<button className="watch-ticket" onClick={()=>go('visit:ticket/'+selected.id)}
       aria-label={'View '+selected.customer+' with '+p.name}>{contents}</button>:<div className="watch-ticket">{contents}</div>}
-    {a.slowed&&<small>{p.name.split(' ')[0]} is slowing down after five hours.</small>}
+    {a.slowed&&<small>{p.name.split(' ')[0]} is slowing down late in the shift.</small>}
     <LivePractice game={g} person={p}/>
     <ShiftNote game={g} person={p}/>
     <Relief game={g} change={change} assignment={a}/>

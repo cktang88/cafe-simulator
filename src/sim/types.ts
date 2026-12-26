@@ -207,6 +207,7 @@ export interface Incident {
   options: {label: string; detail: string; cost: number}[]
 }
 export interface Ledger {
+  hours?: Record<string,number> // actual time on shift by employee
   lessons?: Record<string,WorkLesson>
   welcomes?: Record<string,import('./familiar').ReturnNote>
   byEmployee?: Record<string,number> // completed handoffs by staff, absent on older shifts

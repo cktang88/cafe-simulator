@@ -1,3 +1,4 @@
+import {steadyHours} from '../sim/relief'
 import {extensionQuote,onDuty,ownerUntil,type Game,type Order} from '../sim'
 import {planStaff} from '../sim/service'
 
@@ -24,7 +25,7 @@ export function liveShift(g:Game){
     const upcoming=g.phase==='open'&&g.time<person.startHour*60
     const rank=duty||order?0:upcoming?1:2
     const overtime=!!order&&g.time>=ending
-    const slowed=duty&&g.time>person.startHour*60+300
+    const slowed=duty&&g.time>(person.startHour+steadyHours(g,person))*60
     const quote=extensionQuote(g,person.id)
     const count=g.today.byEmployee?.[person.id]??0
     return {person,order,next,duty,upcoming,rank,overtime,slowed,quote,count}

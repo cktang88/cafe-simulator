@@ -168,7 +168,7 @@ function Coverage({game,go}:{game:Game,go?:PanelProps['go']}){
     <p className="mg-copy">Peak at {timeLabel(busiest.hour)} · {busiest.staff.length?
       busiest.staff.map(p=>p.name.split(' ')[0]).join(', '):'You solo'}</p>
     }
-    {!now&&!!stretch.length && <p className="mg-copy">Staff slow down after five hours on shift.</p>}
+    {!now&&!!stretch.length && <p className="mg-copy">Staff slow down after five hours, sooner after several long days.</p>}
   </div>
 }
 

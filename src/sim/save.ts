@@ -115,6 +115,9 @@ function testedRecipe(g:Game,id:string,station:'espresso'|'prep'){
 }
 function validLedger(g: Game, l: Ledger, day: number): boolean {
   return plain(l) && l.day === day && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+    (l.hours===undefined||plain(l.hours)&&(day<g.day||g.phase==='report')&&
+      Object.keys(l.hours).length<=MAX_STAFF&&
+      Object.entries(l.hours).every(([id,h])=>knownStaff(id)&&numeric(h,.25,10)&&integer(h*4)))&&
     (l.byEmployee===undefined||plain(l.byEmployee)&&
       Object.entries(l.byEmployee).every(([id,n])=>employees.some(e=>e.id===id)&&integer(n,1,l.served))&&
       Object.values(l.byEmployee).reduce((a,b)=>a+b,0)<=l.served)&&

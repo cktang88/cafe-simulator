@@ -1,3 +1,4 @@
+import {recordAttendance} from './relief'
 import { MINUTES_PER_SECOND, RENT } from './catalog'
 import { fixedCosts, makeStaff } from './business'
 import { cashChange, cents, ledger, log, money, pick, spend, spending } from './common'
@@ -62,6 +63,7 @@ function settle(g: Game): void {
   const {wages, interest} = fixedCosts(g)
   spend(g,'rent',RENT)
   spend(g,'wages',wages)
+  recordAttendance(g)
   for(const e of g.staff)if(e.extended){
     e.endHour--
     delete e.extended
