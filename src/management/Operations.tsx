@@ -1,7 +1,7 @@
 import {
   BriefcaseBusiness, Check, GraduationCap, Heart, MessagesSquare, Newspaper, UserPlus,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   breakEven, campaigns, fire, forecast, hire, launchCampaign, MAX_HOUR, MAX_STAFF, MIN_HOUR, onDuty,
   projectedWages, schedule, setHours, train, TRAIN_COST, weekday, type Employee, type Game, type Role,
@@ -22,7 +22,7 @@ function HourPicker({name, min, max, value, onChange, disabled}: {
   return <Picker name={name} value={String(value)} options={options} onChange={value => onChange(Number(value))} disabled={disabled}/>
 }
 
-function StaffCard({person, game, change}: Pick<PanelProps,'game'|'change'> & {person: Employee}) {
+function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'change'> & {person: Employee; recruit: (p: Employee) => void}) {
   const [confirm, setConfirm] = useState(false)
   const {startHour, endHour, role, hired, name, wage, id} = person
   const locked = game.phase !== 'planning'
@@ -30,7 +30,7 @@ function StaffCard({person, game, change}: Pick<PanelProps,'game'|'change'> & {p
   const trained = person.speed === 100 && person.hospitality === 100
   const trainedToday = person.trainedDay === game.day
   const assign = (start: number, end: number, job = role) => change(() => schedule(game, id, start, end, job))
-  return <article className="mg-card mg-stack mg-staff-card" aria-label={name}>
+  return <article className="mg-card mg-stack mg-staff-card" aria-label={name} data-person={id}>
     <div className="mg-row">
       <img className="mg-monogram" src={import.meta.env.BASE_URL+'people/staff-portrait'+game.staff.indexOf(person)+'.webp'} alt=""/>
       <div className="mg-grow">
@@ -64,7 +64,7 @@ function StaffCard({person, game, change}: Pick<PanelProps,'game'|'change'> & {p
         <strong>{cash((endHour - startHour) * wage)} wages</strong>
       </div>
       {!locked && <>
-        <button type="button" className="mg-button" onClick={() => change(() => train(game, id))}
+        <button type="button" className="mg-button" data-purchase onClick={() => change(() => train(game, id))}
           disabled={trained || trainedToday || game.money < TRAIN_COST}>
           <GraduationCap size={17}/>{trained ? 'Fully trained' : trainedToday ? 'Trained today' : `Train both skills +8 · ${cash(TRAIN_COST)}`}
         </button>
@@ -72,11 +72,11 @@ function StaffCard({person, game, change}: Pick<PanelProps,'game'|'change'> & {p
           <span className="mg-copy">Let {name.split(' ')[0]} go?</span>
           <div className="mg-row">
             <button type="button" className="mg-button" onClick={() => setConfirm(false)}>Cancel</button>
-            <button type="button" className="mg-danger" onClick={() => change(() => fire(game, id))}>Dismiss</button>
+            <button type="button" className="mg-danger" data-purchase onClick={() => change(() => fire(game, id))}>Dismiss</button>
           </div>
         </div> : <button type="button" className="mg-link mg-warn" onClick={() => setConfirm(true)}>End employment</button>}
       </>}
-    </> : <button type="button" className="mg-primary" disabled={locked || full} onClick={() => change(() => hire(game, id))}>
+    </> : <button type="button" className="mg-primary" data-purchase disabled={locked || full} onClick={() => recruit(person)}>
       <UserPlus size={16}/>{full ? 'Team full' : locked ? 'Hire before opening' : `Hire · ${cash((endHour - startHour) * wage)} for ${endHour - startHour}h`}
     </button>}
   </article>
@@ -85,7 +85,25 @@ function StaffCard({person, game, change}: Pick<PanelProps,'game'|'change'> & {p
 export function Staff({game, change, go}: PanelProps) {
   const hired = game.staff.filter(s => s.hired)
   const applicants = game.staff.filter(s => !s.hired)
-  return <div className="mg-stack mg-space">
+  const list = useRef<HTMLDivElement>(null)
+  const pending = useRef<string | null>(null)
+  const recruit = (person: Employee) => {
+    change(() => {
+      const error = hire(game, person.id)
+      if (!error) pending.current = person.id
+      return error
+    })
+  }
+  useLayoutEffect(() => {
+    if (!pending.current) return
+    const newHire = list.current?.querySelector(`[data-person="${pending.current}"]`)
+    pending.current = null
+    const role = newHire?.querySelector('select')
+    role?.focus({preventScroll: true})
+    newHire?.scrollIntoView({block: 'nearest'})
+    role?.scrollIntoView({block: 'nearest'})
+  }, [hired.length])
+  return <div className="mg-stack mg-space" ref={list}>
     <div className="mg-between">
       <div className="mg-metrics mg-grow">
         <Metric name="Team">{hired.length} / {MAX_STAFF}</Metric>
@@ -97,11 +115,11 @@ export function Staff({game, change, go}: PanelProps) {
     <p className="mg-callout">Staff automatically make and serve orders on shift. {game.phase === 'planning' ?
       'Set shifts of up to 10 hours. Wages are paid at close.' : 'Hire, train and adjust shifts before opening.'}</p>
     {hired.length > 0 && <div className="mg-grid">
-      {hired.map(person => <StaffCard key={person.id} game={game} change={change} person={person}/>)}
+      {hired.map(person => <StaffCard key={person.id} game={game} change={change} person={person} recruit={recruit}/>)}
     </div>}
     <h3>Applicants</h3>
     <div className="mg-grid">
-      {applicants.map(person => <StaffCard key={person.id} game={game} change={change} person={person}/>)}
+      {applicants.map(person => <StaffCard key={person.id} game={game} change={change} person={person} recruit={recruit}/>)}
     </div>
   </div>
 }
@@ -205,7 +223,7 @@ export function Marketing({game, change, go}: PanelProps) {
           <div className="mg-between">
             <span>{c.days} days · {cash(c.cost)}</span>
             {active ? <span className="mg-badge"><Check size={14}/> Through day {active.untilDay}</span>
-              : <button type="button" className="mg-primary" disabled={game.money < c.cost || game.phase === 'closing'}
+              : <button type="button" className="mg-primary" data-purchase disabled={game.money < c.cost || game.phase === 'closing'}
                   onClick={() => change(() => launchCampaign(game, c.id))}>
                   {game.phase === 'closing' ? 'Available tomorrow' : 'Launch ' + c.name.toLowerCase()}
                 </button>}

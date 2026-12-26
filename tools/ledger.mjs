@@ -9,10 +9,11 @@ await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
 const errors=[]
 const issue=(...e)=>{errors.push(e);console.error(...e)}
-const page=await browser.newPage({viewport:{width:1366,height:800},reducedMotion:'reduce'})
+const page=await browser.newPage({viewport:{width:1366,height:800},reducedMotion:'reduce',hasTouch:true})
 page.setDefaultTimeout(18000)
 page.on('pageerror',e=>issue(e.message))
 page.on('response',r=>{if(r.status()>=400)issue(r.status(),r.url())})
+const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cafedays.state.v1')).game)
 const click=name=>page.getByRole('button',{name,exact:true}).last().click()
 const size=(width,height)=>page.setViewportSize({width,height})
 const shot=async(name,capture=true)=>{
@@ -74,6 +75,28 @@ try{
       await shot(tab+'-'+w,w===393||tab==='Gear'&&w===844)
    }
  }
+ // The list changes order under the finger when an applicant is hired.
+ // Tap twice at the same physical point rather than resolving a locator twice.
+ await size(390,844)
+ await click('Team')
+ const sam=page.getByRole('article',{name:'Sam Kim'})
+ const hire=sam.getByRole('button',{name:/^Hire/})
+ await page.locator('.desk .mg').evaluate(el=>el.scrollTop=el.scrollHeight)
+ await hire.scrollIntoViewIfNeeded()
+ const box=await hire.boundingBox()
+ const point=[box.x+box.width/2,box.y+box.height/2]
+ await page.touchscreen.tap(...point)
+ await page.touchscreen.tap(...point)
+ const state=await saved()
+ assert.deepEqual(state.staff.filter(e=>e.hired).map(e=>e.id),['sam'])
+ assert.equal(state.money,game.money)
+ const role=sam.getByRole('combobox',{name:'Role'})
+ await role.waitFor()
+ assert(await role.evaluate(el=>{
+   const r=el.getBoundingClientRect()
+   return el===document.elementFromPoint(r.x+12,r.y+12)
+ }),'The new staff member’s role must be within view')
+ await shot('hired-390')
  assert.deepEqual(errors,[])
  console.log('Checked every chapter at seven additional sizes')
 }finally{
