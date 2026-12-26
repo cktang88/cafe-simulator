@@ -112,7 +112,33 @@ function complexion(mat: T.MeshStandardMaterial) {
   }
 }
 
+// Faces are lit as moving objects, outside the static room bake. Locate
+// the hollow under the jaw in the neutral mesh relative to the eye sockets.
+// The attenuation travels with the skin in both lighting paths.
+function jawShade(scene:T.Group) {
+  const head=scene.getObjectByName('actor_head') as T.SkinnedMesh
+  const eyes=scene.getObjectByName('actor_eyes') as T.SkinnedMesh
+  eyes.geometry.computeBoundingBox()
+  const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
+  const {position,normal}=head.geometry.attributes
+  const shade=new T.Uint8BufferAttribute(new Uint8Array(position.count*3),3,true)
+  const smooth=T.MathUtils.smoothstep
+  for(let i=0;i<position.count;i++){
+    const drop=center.y-position.getY(i)
+    const depth=center.z-position.getZ(i)
+    const width=Math.abs(position.getX(i)-center.x)
+    const band=smooth(drop,.069,.112)*(1-smooth(drop,.137,.194))
+    const front=smooth(depth,-.028,.003)*(1-smooth(depth,.074,.122))
+    const under=smooth(-normal.getY(i),.01,.77)
+    const shadow=band*front*(1-smooth(width,.043,.087))*(.39+.32*under)
+    shade.setXYZ(i,1-shadow*.95,1-shadow,1-shadow)
+  }
+  head.geometry.setAttribute('color',shade)
+  materialOf(head).vertexColors=true
+}
+
 function prepare(scene: T.Group, key: string) {
+  jawShade(scene)
   wardrobe(scene, key)
   scene.traverse(mesh => {
     if (!skinned(mesh)) return

@@ -39,6 +39,11 @@ try {
         const prop=crewVessel(work,product)
         const p=root.position.clone(),q=p.clone(),tool=p.clone()
         const wrist=root.getObjectByName('LHand')
+        const eyes=['LEye','REye'].map(k=>root.getObjectByName(k))
+        const toward=p.clone(),line=p.clone(),rotation=root.quaternion.clone()
+        const aim=prop.position.clone()
+        aim.y+=mix?.078:.067
+        let meanAngle=0,worstAngle=0
         let collisions=0,gap=0,lowest=1,shell=1,slip=0,high=-1,low=1
         const first=p.clone()
         root.userData.work=work
@@ -46,6 +51,13 @@ try {
         for(let f=0;f<36;f++){
           person.update(.13,false,false)
           root.updateMatrixWorld(true)
+          for(const eye of eyes){
+            toward.copy(aim).sub(eye.getWorldPosition(q))
+            line.set(1,0,0).applyQuaternion(eye.getWorldQuaternion(rotation))
+            const angle=toward.angleTo(line)*180/Math.PI
+            meanAngle+=angle/72
+            worstAngle=Math.max(worstAngle,angle)
+          }
           const offset=root.userData.whiskOffset
           tool.copy(whiskTip).add(offset)
           wrist.getWorldPosition(q).sub(offset)
@@ -78,7 +90,7 @@ try {
           if(hit)collisions++
           gap=Math.max(gap,Math.abs(contacts[0]),Math.abs(contacts[1]))
         }
-        rows.push({id,work,collisions,gap,slip,stroke:high-low,lowest,shell})
+        rows.push({id,work,collisions,gap,slip,stroke:high-low,lowest,shell,meanAngle,worstAngle})
       }
       person.dispose()
     }
@@ -87,12 +99,13 @@ try {
   for(const row of results){
     const reason=JSON.stringify(row)
     assert.equal(row.collisions,0,reason)
+    assert(row.meanAngle<5&&row.worstAngle<9,reason)
     if(row.work==='mix'){
       assert(row.stroke>.024&&row.slip<.001,reason)
       assert(row.lowest>0 && row.shell>-.001,reason)
       assert(row.gap<.005,reason)
     }else assert(row.gap<.002,reason)
-    console.log('Verified staff',row.id,row.work,'for 36 frames with no fingers in the drink')
+    console.log('Verified staff',row.id,row.work,'for 36 frames, gaze error',row.meanAngle.toFixed(2),'degrees, no fingers in the drink')
   }
 } finally {
   await browser?.close()
