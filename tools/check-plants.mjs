@@ -90,6 +90,17 @@ try{
       render('vines',[.12,.867,1.69],[0,.955,-.31],53,14.13)
       render('ivy',[-.331,1.158,.62],[0,1.006,-.38],47,11.5,'Overcast')
     }
+    if(only.includes('sidepots')||only.includes('spider')||only.includes('drip')){
+      const end=group(root,4.107,-.785,4.855,Math.PI/2)
+      dressSills(end,m)
+      for(const node of root.children)node.visible=node===end||node.position.z<-.55
+      box(root,m.wood,0,-.023,-.03,5,.045,.226)
+      box(root,m.trim,0,-.057,-.017,5,.021,.229)
+      await ready()
+      render('sidepots',[-.081,.49,.862],[0,.195,-.032],39,13.9)
+      render('spider',[-.221,.356,.695],[-.122,.21,.044],42,11.4,'Overcast')
+      render('drip',[-1.623,.432,.667],[-1.608,.13,.041],42,10.74,'Rain')
+    }
     if(!only.length||only.includes('corners')||only.includes('cane')||only.includes('ficus')){
       for(const node of root.children)node.visible=node.position.z<=-.56||node.position.y===0&&node.isMesh===true
       const corners=surfaces('canopy')
