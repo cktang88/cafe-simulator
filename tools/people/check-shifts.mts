@@ -21,7 +21,7 @@ const load=async(id:number,role:Role)=>{
 
 for(const mode of modes.length?modes:['normal','busy','fast','here']){
  const speed=mode==='fast'?4:1
- const totals={mode,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,sat:0,wrongChair:0,peak:0}
+ const totals={mode,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,friends:0,sat:0,wrongChair:0,peak:0}
  for(let seed=1;seed<=count;seed++){
   const game=createGame(seed)
   if(mode!=='owner')for(const id of ['jo','mei'])hire(game,id)
@@ -49,6 +49,10 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
     const person=find(ticket.customer)
     if(!person?.userData.activity)continue
     if(person.userData.portrait!==ticket.portrait)mismatch.add(ticket.id)
+    for(const [i,id] of (ticket.companions??[]).entries()){
+     const friend=find(ticket.customer,i+1)
+     if(friend&&friend.userData.portrait!==id)mismatch.add(ticket.id+'#'+(i+1))
+    }
     const d=distance(person.position,lane(0))
     nearest.set(ticket.id,Math.min(d,nearest.get(ticket.id)??100))
     if(d<.9)arrived.add(ticket.id)
@@ -57,6 +61,9 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
    for(const q of game.guests)for(let j=0;j<q.party;j++){
     const person=find(q.customer,j)
     const key=q.customer+'#'+j
+    if(j&&!known.has(key))totals.friends++
+    const expected=j?q.companions?.[j-1]:q.portrait
+    if(expected===undefined||person&&person.userData.portrait!==expected)mismatch.add(key)
     known.set(key,[Math.round(game.time),q.chairs?.[j],Math.round(q.until-(q.since??game.time)),describe(person)].join(' '))
     if(person?.userData.activity!=='seated')continue
     seated.add(key)
