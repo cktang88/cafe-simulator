@@ -15,13 +15,12 @@ const app=await createServer({cacheDir:'node_modules/.vite-check-in'+(live?'-liv
 await app.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
   args:['--no-sandbox','--disable-dev-shm-usage',live?'--enable-unsafe-swiftshader':'--disable-webgl']})
-try{
-  const g=createGame(702)
+function service(seed,partyCount){
+  const g=createGame(seed)
   // Fill a busy room using ordinary tickets, prices, stock and real seats.
   g.decor.layout.fill('bistro')
   setHouse(g,{service:'here'})
   assert.equal(openDay(g),null)
-  const partyCount=live?6:10
   for(let attempt=0;attempt<100&&g.guests.length<partyCount;attempt++){
     if(!g.orders.length)arrive(g)
     const o=g.orders[0]
@@ -31,10 +30,7 @@ try{
       assert.equal(serveOrder(g,o.id),null)
     }
   }
-  assert.equal(g.guests.length,partyCount)
-  const solo=g.guests.find(q=>q.party===1&&!q.pastry)
-  const friends=g.guests.find(q=>q.party>1)
-  assert.ok(solo&&friends)
+  if(g.guests.length!==partyCount)return
   // A fifth chair is outside the lower-detail cast budget. Find an
   // accepting pastry customer beyond it without changing the live save.
   const other=g.guests.slice(4).find(q=>{
@@ -42,7 +38,19 @@ try{
     const quote=tableOffer(g,q)
     return quote&&attend(sample,q.customer,'pastry',quote)===null&&sample.money>g.money
   })
-  assert.ok(other)
+  if(!other)return
+  const solo=g.guests.find(q=>q!==other&&q.party===1&&!q.pastry)
+  const friends=g.guests.find(q=>q!==other&&q.party>1)
+  if(solo&&friends)return {g,solo,friends,other}
+}
+try{
+  // Changes to arrivals can affect which guests want a pastry. Search a
+  // bounded, reproducible set of visits instead of forcing a guest to buy.
+  const partyCount=live?6:10
+  let fixture
+  for(let seed=702;!fixture&&seed<734;seed++)fixture=service(seed,partyCount)
+  assert.ok(fixture,'Expected a solo guest, a group and a separate pastry buyer')
+  const {g,solo,friends,other}=fixture
   const offer=tableOffer(g,other)
   solo.activity='laptop'
   solo.until=g.time+154
