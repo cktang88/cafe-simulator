@@ -66,3 +66,62 @@
  .ticket[data-owner] .remaining{display:flex;margin-top:0}
  .ticket[data-owner] .ticket-lines{margin-top:3px}
 }
+
+/* Leave the view down the middle of the room open. The small receipt
+   next to the clock can cycle a longer line without scrolling the faces. */
+.hud .flip-ticket{display:none}
+.queue-item .needs-check{color:#ffb883}
+.queue-item em{
+ position:absolute;left:5px;bottom:2px;padding:3px 4px;
+ color:#fff5dc;background:#8f301c;font:500 12px/1 var(--mono);
+ box-shadow:0 1px 4px #170a046e
+}
+.queue-item>i{position:absolute;left:6px;bottom:2px;width:46px;height:4px;background:#2a170f;overflow:hidden}
+.queue-item>i span{display:block;height:100%;background:#ffe0a0}
+.queue-item[aria-pressed=true]{background:linear-gradient(90deg,#141009ef,#190f09bc 70%,transparent)}
+.queue-item[aria-pressed=true] .portrait{box-shadow:0 0 0 2px #ffdf9d,0 2px 10px #140903a6}
+.queue-item[data-urgent=true] .portrait{border-color:#ffab8b}
+.queue-item .portrait{overflow:hidden}
+.queue-roll .queue-item:focus-visible{outline-offset:0}
+.queue-roll{scroll-padding:3px}
+.floor .queue button.handoff b{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1070px){
+ .queue-item>i{width:40px}
+}
+@media(max-width:920px),(max-height:560px){
+ .queue-roll .queue-item{
+   padding:3px;justify-content:center;width:44px;height:44px;
+   background:none;scroll-snap-align:start
+ }
+ .queue-roll .queue-item .portrait{width:35px;height:36px}
+ .queue-item>i{left:5px;bottom:1px;width:35px}
+ .queue-item em{left:1px;bottom:0;font-size:11px}
+ .queue-item svg{position:absolute;bottom:1px;right:0;background:#184533}
+ .queue-item .needs-check{background:#76311e;color:#ffe0ba}
+ .queue-roll{scroll-padding:3px}
+}
+@media(max-width:760px) and (orientation:portrait){
+ .hud .flip-ticket{
+   position:absolute;display:flex;top:50px;right:70px;gap:3px;
+   font:500 13px/1 var(--mono);min-height:34px;min-width:53px;
+   color:#ffdb9b;letter-spacing:-.05em
+ }
+ .flip-ticket :first-child{color:#ffe0ae}
+ .service .queue{left:9px;top:133px;bottom:max(57%,calc(42dvh + 88px))}
+ .service .queue-roll{--room:calc(min(43dvh,58dvh - 88px) - 133px)}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .service .queue-roll{--room:calc(100dvh - 147px)}
+}
+@media(max-width:760px) and (orientation:portrait),(max-height:560px) and (orientation:landscape){
+ .service .handoff+.queue-roll{--pinned:51px}
+ .service .queue-roll{
+    max-height:max(52px,calc(round(down,calc(var(--room) - var(--pinned,0px) - 5px),47px) + 5px));
+    scroll-snap-type:y proximity
+ }
+ .service .queue-roll .queue-item{scroll-margin-top:1px}
+}
+@media(max-width:360px){
+ .flip-ticket svg:first-of-type{display:none}
+ .hud .flip-ticket{right:66px;gap:1px}
+}

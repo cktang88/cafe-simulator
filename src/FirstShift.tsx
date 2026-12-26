@@ -20,9 +20,9 @@ export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>v
   const notes:Record<typeof page,[LucideIcon,string,string][]>={
     Service:[
       planning?[DoorOpen,'Open café','Opening starts the clock. Tap a guest’s name on the ticket to chat.']:
-        [MessageCircle,'Meet your guest','Pick a portrait, then tap the name on the ticket to chat. The clock pauses.'],
+        [MessageCircle,'Meet your guest','Pick a portrait or use ↑ ↓. Tap the name to chat. The clock pauses.'],
       [Coffee,'Prepare the order','Choose Quick prep or Make by hand. Good timing can earn extra tips.'],
-      [HandCoins,'Serve while it’s fresh','Tap Serve before the bar empties. Enter starts Quick prep or serves a ready order.'],
+      [HandCoins,'Serve while it’s fresh','Serve before the bar empties. Enter starts prep, checks a drink or serves it.'],
     ],
     Floor:[
       [Footprints,'Step inside','Tap the footprints. Move with the pad or WASD. Drag or use the arrows to look.'],

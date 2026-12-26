@@ -119,11 +119,26 @@
 }
 .order-id{display:flex;align-items:center;justify-content:space-between;padding-bottom:11px;margin-bottom:11px;border-bottom:1px dashed #4d44367a;color:#655037;letter-spacing:.07em;font:500 11px var(--mono)}
 .ticket-heading,.method,.remaining,.ordered,.total{display:flex;justify-content:space-between;align-items:center;gap:8px}.ticket h2{font-size:29px;letter-spacing:-.04em}.method,.modifier{background:#eae5d9;border-radius:24px;padding:6px 10px;font-size:12px;font-weight:650}.modifier{color:#8a411c;background:#f8e4ca;display:inline-flex;padding:4px 10px;margin-bottom:6px}
-.quote{margin:10px 0 13px;font-size:14px;line-height:1.45;color:#61513f}.patience,.making>div{height:5px;border-radius:10px;background:#e0d5c2;overflow:hidden}.patience span,.making span{display:block;height:100%;transition:width .12s linear}
+.quote{margin:10px 0 13px;font-size:14px;line-height:1.45;color:#61513f}.patience,.making>div{height:5px;border-radius:10px;background:#e0d5c2;overflow:hidden}.patience span,.making>div span{display:block;height:100%;transition:width .12s linear}
 .remaining{font-size:11px;color:#6d5b46;margin-top:5px}.items{border-top:1px dashed #ccbea9;margin:13px 0 5px;padding-top:5px}.ordered{font-size:13px;padding:4px 0}.ordered>div{flex:1;overflow-wrap:anywhere}.ordered small{display:block;color:#7b6451;font-size:11px;text-transform:capitalize;margin-top:3px}
 .total{border-top:1px dashed #ccbda5;padding:11px 0 0;font-size:14px}.total b{font-size:18px}
 .ticket .solid{margin-top:15px}.ticket .outline{margin-top:8px;min-height:41px}.decline,.resume-link{display:flex;margin:12px auto 0;color:#84614c;font-size:12px;padding:3px 8px}.resume-link{font-size:14px;color:var(--green)}.decline:hover{text-decoration:underline}.problem,.first-tip{color:#72563c;font-size:12px;line-height:1.45;margin-top:10px}.first-tip{font-size:11px;text-align:center}
-.making{font-size:14px;font-weight:700;margin:16px 0 0;color:var(--green)}.making>div{margin-top:10px;height:8px}.making span{background:var(--green)}
+.making{font-size:14px;font-weight:700;margin:16px 0 0;color:var(--green)}.making>div{margin-top:10px;height:8px}.making>div span{background:var(--green)}
+.making>span,.making>span b{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.making>span b{font:500 12px var(--mono);white-space:nowrap}
+.making .start-clock{
+ min-height:35px;padding:6px 10px;gap:5px;
+ color:#fff8e3;background:#26513d;font:670 13px var(--sans)
+}
+.making .start-clock:hover{background:#113729}
+.ticket button.outline.in-progress{width:100%;margin-inline:0}
+.ticket button:focus-visible{outline:3px solid #b97025;outline-offset:1px}
+.making>span strong{font-weight:720;line-height:1.2}
+@media(max-width:760px),(max-height:560px){
+ .ticket .making{margin-top:7px;font-size:12px}
+ .ticket .making>div{margin-top:5px;height:5px}
+ .making>span b{font-size:10px}
+}
 .ticket .ticket-heading .eyebrow{font-size:10px;color:#735b3c}
 .ticket h2{font:700 clamp(34px,2.85vw,48px)/1 var(--written);letter-spacing:-.025em;overflow-wrap:anywhere;color:#27372d}
 .ticket .method{background:none;border:1.5px solid #845d38;color:#774c28;padding:5px 6px;gap:5px;transform:rotate(-4deg);border-radius:3px;font:500 11px var(--mono);text-transform:uppercase;white-space:nowrap}
@@ -357,6 +372,14 @@
  .ticket[data-length="3"] .remaining{margin-top:3px}
  .ticket[data-length="3"] .patience{margin-top:2px}
  .ticket[data-length="3"] button.wide{margin-top:5px}
+}
+/* When a short ticket needs an item scroller, keep the price and actions
+   visible by removing the persona and tightening space around each line. */
+@media(max-height:690px) and (orientation:portrait),(max-height:390px) and (orientation:landscape){
+ .ticket:is([data-length="2"],[data-length="3"]) .ticket-heading .eyebrow{display:none}
+ .ticket:is([data-length="2"],[data-length="3"]) .ticket-lines{margin-top:3px}
+ .ticket:is([data-length="2"],[data-length="3"]) .items{padding:1px 0}
+ .ticket:is([data-length="2"],[data-length="3"]) .total{padding-top:3px}
 }
 /* Destinations behind the camera read as directions on the wall, distinct
    from the two physical work surfaces in front of the player. */
