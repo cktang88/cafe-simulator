@@ -1,13 +1,13 @@
 import {floorNotes,placeFeatures} from '../sim/tables'
 import {fittedBench} from '../world/seating'
 import {useState} from 'react'
-import {Plus,Move,RotateCw,RotateCcw,PlugZap,Eraser,X} from 'lucide-react'
+import {Plus,Copy,Move,RotateCw,RotateCcw,PlugZap,Eraser,X} from 'lucide-react'
 import {decorCatalog,seats,comfort,type Game} from '../sim'
-import type {Plan} from '../sim/renovation'
+import {renovationQuote,type Plan} from '../sim/renovation'
 import type {Detail} from '../sim/design'
 import {cash} from '../management/common'
 import {FurnitureArt,PowerMark,slotLabel} from '../management/Decor'
-import {arrange,detail,finishFor} from './history'
+import {arrange,detail,finishFor,repeatFinish} from './history'
 import {Controls,forPiece} from './Controls'
 
 export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
@@ -23,6 +23,12 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
   const hasLamp=finish.arrangement==='lamp'||(occupied==='bench'&&fittedBench(slot,piece?.turns))
   const item=decorCatalog.find(d=>d.id===occupied)
   const after={...g,decor:{...g.decor,...p}}
+  const others=p.layout.filter(id=>id===occupied).length-1
+  const repeat=repeatFinish(p,slot)
+  const extra=repeat.count?renovationQuote(g,repeat.plan).total-renovationQuote(g,p).total:0
+  const targets=repeat.count||others
+  const copies=targets===1?'':occupied==='bench'?'es':'s'
+  const repeated=!!piece&&Object.keys(piece).length>1&&!repeat.count
   const put=(id:string|null)=>{
     edit(arrange(p,slot,id))
     show(false)
@@ -75,7 +81,13 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
       </div>
       <p>Return a furnishing for half its price. The estimate includes your trade-in.</p>
     </>:<>
-      <div className="design-group-title"><span>Only this piece</span>
+      {others>0&&<button className="repeat-finish" disabled={!repeat.count}
+        title={repeat.count?'Keep other edits and rotations':repeated?'Already matched':'Change a finish first'}
+        onClick={()=>{edit(repeat.plan);open(false)}}>
+        <Copy size={15}/>{repeated?'Matches':'Copy to'} {targets} other {item.name.toLowerCase()}{copies}
+        {extra!==0&&<small>{extra>0?'+':'−'}{cash(Math.abs(extra))}</small>}
+      </button>}
+      <div className="design-group-title"><span>Piece finish</span>
         <button disabled={!piece||Object.keys(piece).length===1}
           onClick={()=>edit(detail(p,slot,'reset'))}><RotateCcw size={14}/>Match room</button></div>
       <Controls key={slot} fields={forPiece(occupied,hasLamp)} design={finish} patch={piece}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createGame} from '../sim'
 import {currentPlan,renovationQuote} from '../sim/renovation'
 import {collections} from '../sim/design'
-import {arrange,book,detail,finishFor,history,replaceScheme} from './history'
+import {arrange,book,detail,finishFor,history,repeatFinish,replaceScheme} from './history'
 
 test('one undo replays a continuous gesture and forks an edit without mutating the saved layout',()=>{
   const plan=currentPlan(createGame().decor)
@@ -35,4 +35,24 @@ test('new schemes keep local choices, and a reset preserves orientation',()=>{
   assert.deepEqual(replaceScheme(next,p.design,true).pieces[2],{turns:2})
   assert.equal(arrange(next,2,null).pieces[2],null)
   assert.equal(next.pieces[7],null)
+})
+
+test('extending edited finishes only touches matching pieces and preserves orientation and individual differences',()=>{
+  const g=createGame()
+  g.day=2
+  const plan=currentPlan(g.decor)
+  const custom=detail(detail(plan,6,{corner:63,turns:3}),7,{upholstery:'#132a32',bend:38,turns:1})
+  const {plan:all,count}=repeatFinish(custom,7)
+  assert.equal(count,3)
+  assert.deepEqual(all.pieces[6],{upholstery:'#132a32',bend:38,turns:3,corner:63})
+  assert.deepEqual(all.pieces[9],{upholstery:'#132a32',bend:38,turns:0})
+  assert.deepEqual(all.pieces[11],all.pieces[9])
+  assert.equal(all.pieces[3],null)
+  assert.equal(custom.pieces[6]?.upholstery,undefined)
+  assert.equal(renovationQuote(g,all).total,32)
+  assert.equal(repeatFinish(all,7).plan,all)
+  assert.equal(repeatFinish(custom,0).plan,custom)
+  assert.equal(repeatFinish(custom,2).count,0)
+  const state=history(book(custom),{edit:all,time:76})
+  assert.deepEqual(history(state,'undo').present,custom)
 })

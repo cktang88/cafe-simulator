@@ -60,3 +60,22 @@ export function replaceScheme(p:Plan,design:InteriorDesign,clearExtras=false):Pl
 export function finishFor(p:Plan,index:number){
   return designForPiece(p.design,p.pieces[index])
 }
+
+// Copy only intentional overrides. A tint edit leaves the next table's
+// thickness, curve, lamps and quarter turns alone.
+export function repeatFinish(p:Plan,slot:number){
+  const source=p.pieces[slot]
+  if(!source||!p.layout[slot])return {plan:p,count:0}
+  const {turns,...patch}=source
+  if(!Object.keys(patch).length)return {plan:p,count:0}
+  const pieces=p.pieces.slice()
+  let count=0
+  for(let i=0;i<p.layout.length;i++){
+    if(i===slot||p.layout[i]!==p.layout[slot])continue
+    const before=pieces[i]
+    if(!Object.keys(patch).some(k=>before?.[k as PieceKey]!==patch[k as PieceKey]))continue
+    pieces[i]={turns:0,...before,...patch}
+    count++
+  }
+  return {plan:count?{...p,pieces}:p,count}
+}
