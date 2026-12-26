@@ -7,12 +7,18 @@ const {clamp}=T.MathUtils
 
 /** The strand accelerates under gravity. Its cross section narrows so
  * the volume passing through each ring per second remains constant. */
-export function stream(parent:T.Group,color:number,radius:number,clear=false) {
-  const material=mat(color,clear?.083:.227)
+export function stream(parent:T.Group,color:number,radius:number,finish:boolean|'espresso'=false) {
+  const clear=finish===true,espresso=finish==='espresso'
+  const material=mat(espresso?0xffffff:color,clear?.083:espresso?.118:.227)
   if(clear){material.transparent=true;material.opacity=.62;material.depthWrite=false}
   const rows=23,sides=9
   const geometry=new T.CylinderGeometry(1,1,1,sides,rows,true)
   const pos=geometry.attributes.position
+  const tint=espresso?new T.BufferAttribute(new Float32Array(pos.count*3),3):null
+  if(tint){
+    geometry.setAttribute('color',tint.setUsage(T.DynamicDrawUsage))
+    material.vertexColors=true
+  }
   const jet=shape(parent,geometry,material)
   jet.name='pour-stream'
   jet.frustumCulled=false
@@ -28,7 +34,7 @@ export function stream(parent:T.Group,color:number,radius:number,clear=false) {
     return ring
   })
   const angles=Array.from({length:sides+1},(_,j)=>[sin(tau*j/sides),cos(tau*j/sides)])
-  return (start:T.Vector3,end:T.Vector3,time:number,strength=1)=>{
+  return (start:T.Vector3,end:T.Vector3,time:number,strength=1,fill=.5)=>{
     const drop=start.y-end.y
     jet.visible=pool.visible=strength>.002&&drop>.0018
     if(!jet.visible)return
@@ -43,8 +49,29 @@ export function stream(parent:T.Group,color:number,radius:number,clear=false) {
       const bend=Math.sin(t*PI)
       const x=start.x+(end.x-start.x)*t + bend*(radius*.61 + .0003*sin(time*14-t*8))
       const z=start.z+(end.z-start.z)*t + .00047*bend*cos(time*12-t*7)
-      for(let j=0;j<=sides;j++)pos.setXYZ(i*(sides+1)+j,x+r*angles[j][0],y,z+r*angles[j][1])
+      // Crema and darker syrup leave the split in streaks. Advect the
+      // streaks with the flow, so their speed follows the narrowing jet.
+      const then=time-dt
+      const streak=tint ? .62*sin(11.2*then)+.27*sin(42*then+.7)+.29*t : 0
+      const blond=tint?T.MathUtils.smoothstep(fill-.21*dt,.12,.95):0
+      for(let j=0;j<=sides;j++){
+        const index=i*(sides+1)+j
+        const [ux,uz]=angles[j]
+        pos.setXYZ(index,x+r*ux,y,z+r*uz)
+        if(tint){
+          const angle=tau*j/sides
+          const thread=(.5+.5*cos(angle*3+streak*3.8))**4
+          const film=.54+.42*sin(55*then+angle*2+.54*sin(17*then))
+          // Dark mahogany runs to honey as the shot blondes. A narrow
+          // ribbon of task light is broken up by the aerated surface.
+          const cream=(.15+.64*blond)*(.34+.63*thread+.29*film)
+          const sparkle=(.5+.5*cos(angle-.87-streak*.49))**27*(.06+.68*film)
+          tint.setXYZ(index,.126+.966*cream+sparkle,.024+.38*cream*cream+.76*sparkle,
+            .004+.062*cream*cream+.49*sparkle)
+        }
+      }
     }
+    if(tint)tint.needsUpdate=true
     pos.needsUpdate=true
     geometry.computeVertexNormals()
     pool.position.copy(end)

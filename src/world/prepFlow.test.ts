@@ -43,3 +43,27 @@ test('foam, sifted tea and steam update their instance buffers in place',()=>{
     }
   }
 })
+
+test('espresso blondes during extraction and carries crema with the flow',()=>{
+  const root=new T.Group()
+  const pour=stream(root,0xa74a10,.0021,'espresso')
+  const start=vec(.025,.212,.127),end=vec(.014,.115,.127)
+  const jet=root.getObjectByName('pour-stream') as T.Mesh
+  const colors=jet.geometry.attributes.color
+  const storage=colors.array
+  const frame=(time:number,fill:number,flow=1)=>{
+    pour(start,end,time,flow,fill)
+    assert.equal(storage,colors.array)
+    return Array.from(storage)
+  }
+  const early=frame(.82,.16),late=frame(.82,.89)
+  // A paused shot is reproducible. All angular samples at the cylinder
+  // seam match and the highlights travel instead of sticking to the tube.
+  assert.deepEqual(late,frame(.82,.89))
+  assert.notDeepEqual(late,frame(.88,.89))
+  const total=(values:number[])=>values.reduce((n,x)=>n+x,0)
+  assert.ok(total(late)>1.32*total(early))
+  for(let i=0;i<late.length;i+=30)assert.deepEqual(late.slice(i,i+3),late.slice(i+27,i+30))
+  frame(1.4,1,0)
+  assert.equal(jet.visible,false)
+})

@@ -37,15 +37,17 @@ export const weigh:PrepStep=r=>{
 
 export const extract:PrepStep=r=>{
   const {x,y,z}=espressoSpout
-  const s=shot('bar',[x,.164,z],[.141,.099,.368],[.319,.197])
   const p=r.product
   const shotOnly=p.temp==='iced'||p.base==='americano'
-  const cup=place(s.live,serving(r,shotOnly?'espresso':undefined),x,espressoTrayY+.0002,z,-.17)
   const demitasse=shotOnly||p.base==='espresso'
+  // See the crema over a latte's high lip. The shallow demitasse leaves
+  // room to come down to the spout and catch its reflection as well.
+  const s=shot('bar',[x,.164,z],[.202,demitasse?.203:.307,.316],[.319,.197])
+  const cup=place(s.live,serving(r,shotOnly?'espresso':undefined),x,espressoTrayY+.0002,z,-.17)
   const milk=!!(p.ingredients.milk||p.ingredients.oat)
   const pair=[-1,1].map(sign=>({
     sign,start:vec(x+.025*sign,y,z),end:vec(x+(demitasse?.014:.021)*sign,.11,z),
-    run:stream(s.live,0xa74a10,.0021),
+    run:stream(s.live,0xa74a10,.0021,'espresso'),
   }))
   const mist=steam(s.live,.03),surface=vec(x,0,z)
   s.pose=({time,fill,flow})=>{
@@ -55,7 +57,7 @@ export const extract:PrepStep=r=>{
     for(const {run,start,end,sign} of pair){
       end.y=surface.y+.0004
       end.z=z+.001*Math.cos(15.7*time+sign)
-      run(start,end,time+.13*sign,flow)
+      run(start,end,time+.13*sign,flow,fill)
     }
     mist(surface,time,.57*fill)
   }
