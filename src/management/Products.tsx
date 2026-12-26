@@ -1,6 +1,7 @@
 import {listedPortions} from './sellable'
 import {ingredientCost} from '../sim/inventory'
-import {cents,spending} from '../sim/common'
+import {cents} from '../sim/common'
+import {overBudget} from './shiftPlan'
 import {StarterMenus} from './StarterMenus'
 import {printColors} from '../design/contrast'
 import { ArrowLeft, BookOpen, Check, ChevronRight, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
@@ -228,7 +229,7 @@ function OrderSlip(props: ItemProps) {
   const canSchedule = !baking || !quote.blocked || charge > 0
   const stock=available(game,product)
   const contribution=cents(product.price-product.cost)
-  const overBudget=game.budget&&charge?cents(spending(game.today)+charge-game.budget):0
+  const excess=overBudget(game,charge)
   const buy=useQuote(units+'/'+charge,()=>change(()=>{
     const problem=prepareStock(game,product.id,quantity,charge)
     if(!problem){
@@ -273,8 +274,8 @@ function OrderSlip(props: ItemProps) {
     </div>}
     {nextTray ? <div className="mg-callout mg-between"><strong>Oven full</strong> Tray free at {formatTime(nextTray)}</div> :
       (!posted||!canSchedule)&&<QuoteDetails quote={quote}/>}
-    {!posted&&!quote.blocked&&overBudget>0&&<small className="mg-warn" role="status">
-      Would put spending {money(overBudget)} over budget
+    {!posted&&!quote.blocked&&excess>0&&<small className="mg-warn" role="status">
+      Would put spending {money(excess)} over budget
     </small>}
     {posted ? <div className="slip-receipt">
       <div className="mg-row" role="status"><Check size={16}/> {posted}</div>
@@ -457,7 +458,9 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
       milk: next.ingredients.milk ? item.milk : 'whole', decaf: !!next.ingredients.beans && item.decaf})
   }
   const firstOrder = !editing && (baking || merchandising) ? productionQuote(game,item) : null
+  const excess = overBudget(game,firstOrder?.charge ?? 0)
   const invalid = duplicate || !item.name.trim()
+  const warn = !invalid && !firstOrder?.blocked && excess>0
   const save = (prepare = false) => change(() => {
     const result = editing
       ? editProduct(game, existing.id, {name: item.name, price: item.price, color: item.color, special})
@@ -604,9 +607,10 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
         </div>
       </div>
     </div>
-    <div className="recipe-save" data-stock={!!firstOrder}>
+    <div className="recipe-save" data-stock={!!firstOrder} data-warning={warn||undefined}>
       {firstOrder ? <div className="recipe-note" role="status">
         {invalid ? <span className="mg-warn">{duplicate ? 'Name in use' : 'Name your item'}</span> :
+          warn ? <span className="mg-warn">Order puts you {money(excess)} over budget</span> :
           <span>{firstOrder.blocked ? 'List now, stock later' : merchandising ? 'Stock one now or order later' :
             firstOrder.readyAt ? 'Ready at '+formatTime(firstOrder.readyAt) : firstOrder.charge ? 'Extra stock goes to the pantry' :
             'Bake now or stock later'}</span>}

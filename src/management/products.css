@@ -215,6 +215,8 @@
  .recipe-page .mg-design .mg-art-stage h3 { font-size:22px }
  .recipe-page .recipe-cup { font-size:11px; order:-1 }
  .recipe-save[data-stock=true] .recipe-note { display:none }
+ .recipe-save[data-warning] { display:grid;grid-template-columns:2fr 3fr;row-gap:4px }
+ .recipe-save[data-warning] .recipe-note { display:flex;grid-column:1/-1;font-size:12px;justify-content:center }
  .recipe-save[data-stock=true] button { flex:1 1 40%; align-self:stretch }
  .recipe-save[data-stock=true] button:last-child { flex-basis:60% }
 }
