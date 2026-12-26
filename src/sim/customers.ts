@@ -1,3 +1,4 @@
+import {chooseRound,groupMinutes,portionsFor,upcharge} from './round'
 import {icedPreference,seasonalTaste} from './seasons'
 import { assignCompanions, departing, facePriority } from './party'
 import { waitingSeats } from './clearing'
@@ -323,30 +324,29 @@ function preference(g: Game, profile: Persona, product: Product, favorite?: stri
 }
 
 function customize(g:Game,order:Order,drink:Product):string {
-  const a=order.ingredients,roll=random(g)
-  if(a.milk&&roll<.16&&freeQty(g,'oat')>=a.milk)return 'Oat milk'
-  if(a.beans&&roll<.24&&freeQty(g,'decaf')>=a.beans)return 'Decaf'
-  if(a.beans&&roll<.35&&freeQty(g,'beans')>=a.beans+9*order.party)return 'Extra shot'
+  const qty=order.items[0].qty
+  const a=portionsFor(drink,'',qty),roll=random(g)
+  const left=(id:string)=>freeQty(g,id)-(order.ingredients[id]??0)
+  if(a.milk&&roll<.16&&left('oat')>=a.milk)return 'Oat milk'
+  if(a.beans&&roll<.24&&left('decaf')>=a.beans)return 'Decaf'
+  if(a.beans&&roll<.35&&left('beans')>=9*qty)return 'Extra shot'
   if(drink.temp==='iced'&&roll<.49)return 'Light ice'
   if(a.syrup&&roll<.6)return 'Half sweet'
   if(a.milk&&drink.temp==='hot'&&roll<.56)return 'Extra hot'
   return ''
 }
 
-function modify(a:Order['ingredients'],modifier:string,n:number) {
-  switch(modifier){
-    case 'Oat milk': a.oat=a.milk;delete a.milk;break
-    case 'Decaf': a.decaf=a.beans;delete a.beans;break
-    case 'Extra shot': a.beans+=9*n;break
-    case 'Half sweet': a.syrup=Math.ceil(a.syrup/2);break
-  }
-}
-
-function request(order:Order,modifier:string){
+function request(order:Order,product:Product,modifier:string){
+  if(!modifier)return
+  const qty=order.items[0].qty
   order.modifier=modifier
-  modify(order.ingredients,modifier,order.party)
-  if(modifier==='Oat milk')order.total+=.75*order.party
-  if(modifier==='Extra shot'){order.total+=order.party;order.duration+=.7}
+  // A new request changes only the cups on the lead's line. Preserve
+  // milk, coffee and packaging already reserved for everyone else.
+  merge(order.ingredients,product.ingredients,-qty)
+  for(const id in order.ingredients)if(!order.ingredients[id])delete order.ingredients[id]
+  merge(order.ingredients,portionsFor(product,modifier,qty))
+  order.total+=upcharge(modifier)*qty
+  if(modifier==='Extra shot')order.duration+=.7
 }
 
 // A returning customer's substitution must be checked before counting
@@ -368,8 +368,7 @@ export function returningChoice(p:Product,v:Visit):string|null{
 function servings(g:Game,p:Product,modifier:string|null){
   if(modifier===null)return 0
   if(!modifier||modifier==='Light ice'||modifier==='Extra hot')return available(g,p)
-  const a={...p.ingredients}
-  modify(a,modifier,1)
+  const a=portionsFor(p,modifier)
   return Math.min(...Object.entries(a).map(([id,qty])=>Math.floor(freeQty(g,id)/qty+1e-7)))
 }
 
@@ -382,11 +381,11 @@ function usualProblem(g:Game,v:Visit,tolerance:number){
   return 'My usual sold out already?'
 }
 
-function addLine(order: Order, product: Product, qty: number): void {
-  order.items.push({productId:product.id, name:product.name, price:product.price, qty})
-  order.total += product.price * qty
+function addLine(order: Order, product: Product, qty: number, modifier=''): void {
+  order.items.push({productId:product.id, name:product.name, price:product.price, qty,...(modifier?{modifier}:{})})
+  order.total += (product.price+upcharge(modifier)) * qty
   if (product.temp) {
-    merge(order.ingredients, product.ingredients, qty)
+    merge(order.ingredients, portionsFor(product,modifier,qty))
     const base = bases.find(b => b.id === product.base)!
     order.duration += (base.minutes + (product.topping ? .35 : 0)) * (1 + (qty-1)*.65)
   } else {
@@ -410,8 +409,7 @@ function missedDrink(g:Game,profile:Persona,previous:Visit|undefined,tolerance:n
     if(!p.enabled||!p.temp||p.price>p.suggested*tolerance)continue
     const modifier=previous?returningChoice(p,previous):''
     if(modifier===null)continue
-    const recipe={...p.ingredients}
-    modify(recipe,modifier,1)
+    const recipe=portionsFor(p,modifier)
     const missing=Object.entries(recipe).filter(([id,qty])=>freeQty(g,id)<qty)
     if(missing.length!==1)continue
     const [id,qty]=missing[0]
@@ -490,7 +488,12 @@ export function arrive(g: Game, tutorial = false): void {
   }
   const familiar=previous?.favorite===main.id
   const count=familiar?previous.party??group:group
-  const party=main.category==='merch'?1:Math.min(count,quantity(main))
+  const modifier=choice(main)!
+  // One person can have the last matcha while their friend takes a latte.
+  // Decide the actual number of cups before booking adjacent chairs.
+  const round=main.temp&&count>1?chooseRound(g,name,profile.name,{product:main,modifier},count,
+    g.products.filter(p=>p.enabled&&p.temp&&affordable(p)),p=>preference(g,profile,p),familiar?previous:undefined):undefined
+  const party=round?round.reduce((n,c)=>n+c.qty,0):main.category==='merch'?1:Math.min(count,quantity(main))
   const wantsSeat=main.category!=='merch'&&(familiar&&previous.takeaway!==undefined?
     previous.wantsSeat??!previous.takeaway:random(g)<profile.dineIn)
   const rule=g.house??defaultHouse
@@ -556,12 +559,14 @@ export function arrive(g: Game, tutorial = false): void {
   if(action==='call'&&rule.calls==='outside')action='phone'
   const takeaway=!seat
   const regular = !!previous
-  const modifier=choice(main)!
+  const changedRound=familiar&&previous.round&&round&&round.some(({product,modifier,qty},i)=>
+    qty!==previous.round!.filter(c=>c.favorite===product.id&&c.modifier===modifier).length+(i===0?1:0))
   const quote=changing?changing+' I’ll try the '+main.name+'.':
       context?context:
       familiar&&previous.party!==undefined&&party!==previous.party?'I’ll take what you have left.':
       familiar&&previous.takeaway!==undefined&&previous.takeaway!==takeaway?
         (takeaway?'I’ll get it to go this time.':'I can stay for a bit today.'):
+      changedRound?'My usual for me. We’ll change the other drinks today.':
       familiar&&modifier===previous.modifier?'The usual, please!':
       regular?pick(g,['Good to see you again!','I’ll try something different today.','Back for another visit!']):
       main.category==='merch' ? pick(g,['This is a gift for a friend.', 'Could you leave the price off the gift?',
@@ -571,7 +576,8 @@ export function arrive(g: Game, tutorial = false): void {
       main.category==='bakery' ? pick(g,['Just something sweet today.', 'I could smell the baking outside.', 'That one looks delicious!']) :
       pick(g,profile.quotes)
   const patience=tutorial ? 60 : cents((profile.patience + (regular ? 3 : 0)) * (.87 + random(g)*.35))
-  const order=beginTicket(g,visitor,profile.name,main,party,takeaway,quote,patience)
+  const order=beginTicket(g,visitor,profile.name,main,party,takeaway,quote,patience,round?.[0].qty)
+  if(round)for(const line of round.slice(1))addLine(order,line.product,line.qty,line.modifier)
   order.wantsSeat=wantsSeat
   if(!takeaway){
     order.activity=action
@@ -602,10 +608,15 @@ export function arrive(g: Game, tutorial = false): void {
   if (!tutorial) {
     const cashier = g.staff.some(e => e.role === 'cashier' && onDuty(g,e))
     if (main.temp) {
-      request(order,previous?.base?modifier:customize(g,order,main))
+      const picked=previous?.base?modifier:customize(g,order,main)
+      // Keep this round distinct if a companion has already requested
+      // this exact variation. Remembered drinks were grouped earlier.
+      const duplicate=order.items.slice(1).some(i=>i.productId===main.id&&i.modifier===picked)
+      request(order,main,duplicate?'':picked)
       const pastry = choose(food)
       if (pastry && random(g) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
-        addLine(order, pastry, Math.min(available(g,pastry), party))
+        const share=party>1&&!takeaway&&preferenceRoll(name,g.day+330)<(profile.name==='Family'?.55:.39)
+        addLine(order, pastry, share?1:Math.min(available(g,pastry), party))
       }
     }
     const souvenir = choose(gifts)
@@ -618,7 +629,7 @@ export function arrive(g: Game, tutorial = false): void {
 }
 
 function beginTicket(g:Game, visitor:ReturnType<typeof customer>, profile:string, main:Product,
-  party:number,takeaway:boolean,quote:string,patience:number):Order {
+  party:number,takeaway:boolean,quote:string,patience:number,lead=party):Order {
   const {name,portrait,previous}=visitor
   const order: Order = {
     id:'order-' + ++g.sequence, customer:name, persona:profile, portrait,
@@ -627,13 +638,17 @@ function beginTicket(g:Game, visitor:ReturnType<typeof customer>, profile:string
     patience,
     status:'waiting', assigned:null, duration:0, precision:null, startedAt:0, readyAt:0, ingredients:{},
   }
-  addLine(order, main, party)
+  addLine(order, main, lead)
   if (main.temp && takeaway) order.ingredients.cups = party
   return order
 }
 
 function timeTicket(g:Game,order:Order,main:Product){
   order.total = cents(order.total)
+  if(order.items[0].qty<order.party){
+    order.duration=groupMinutes(g,order)
+    return
+  }
   if (main.temp) order.duration *= timeFactor(g,drinkStation(main))
   order.duration = cents(order.duration * g.delay)
 }
@@ -655,7 +670,7 @@ export function preorderTicket(g:Game,plan:Preorder,product:Product) {
     g.day===plan.until-1?'Back for the morning meeting. Same three again, please.':
     'Morning! I’m picking up the three drinks we booked for the team.'
   const order=beginTicket({...g},{...person,previous},previous.persona,main,3,true,quote,36)
-  request(order,plan.modifier)
+  request(order,main,plan.modifier)
   order.preorder=true
   timeTicket(g,order,main)
   return order

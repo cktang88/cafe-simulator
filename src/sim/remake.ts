@@ -1,3 +1,4 @@
+import {portionsFor} from './round'
 import {trained} from './coaching'
 import {bases} from './catalog'
 import {cents,log,money} from './common'
@@ -15,9 +16,9 @@ function replacement(g:Game,o:Order,p:Product,employee?:Employee){
   const pace=employee?(1.94-employee.speed*.011)*(employee.role==='barista'?.7:employee.role==='all-rounder'?.88:1):1
   const proficient=employee&&trained(employee,station==='espresso'?'coffee':'drinks')
   const duration=cents(minutes*timeFactor(g,station)*g.delay*pace*(proficient?.88:1))
-  // All drinks on an order have the same recipe. The only uneven split
-  // is a half-sweet round with an odd number of millilitres of syrup.
-  const amounts=Object.fromEntries(Object.entries(o.ingredients).map(([id,n])=>[id,Math.ceil(n/o.party)]))
+  // The person at the register is asking for their own drink again.
+  const amounts=portionsFor(p,o.modifier)
+  if(o.takeaway)amounts.cups=1
   const cost=ingredientCost(amounts)
   const blocked=(!employee&&g.orders.some(q=>q!==o&&q.assigned==='player'&&q.status==='making'))?
     'Finish the drink in progress first.':

@@ -1,3 +1,4 @@
+import {portionsFor,recordRound} from './round'
 import {shiftStart,shiftEnd} from './callOut'
 import {steadyHours} from './relief'
 import { ownerMinutes } from './tasting'
@@ -129,7 +130,12 @@ function rate(g: Game, order: Order, employee?: Employee): number {
   const elapsed = (g.time - order.arrivedAt) / order.patience
   const hospitality = employee ? employee.hospitality+(trained(employee,'counter')?10:0) : 76
   const room = order.takeaway ? 0 : (comfort(g) - 50)/90
-  const price = order.items[0].price / g.products.find(p => p.id === order.items[0].productId)!.suggested
+  const price=order.items[0].qty===order.party?
+    order.items[0].price/g.products.find(p=>p.id===order.items[0].productId)!.suggested:
+    order.items.reduce((sum,item)=>{
+      const p=g.products.find(p=>p.id===item.productId)!
+      return sum+(p.temp?item.price/p.suggested*item.qty:0)
+    },0)/order.party
   const value = clamp((1.04 - price)*1.8, -.8, .4)
   // Near misses still get credit. Repeatedly stopping at the beginning
   // of each step produces an under-extracted or unfinished order.
@@ -248,17 +254,21 @@ export function serveOrder(g: Game, id: string): Result {
   // forward, but keep the guest’s own seating and group preferences.
   handoffLesson(g,order,rating,employee)
   const hosts=oldPickup?undefined:meet(g,order,employee)
+  const round=order.preorder?prior.round:recordRound(g,order)
+  const own=product.temp?portionsFor(product,order.modifier):{}
+
   g.visits[order.customer] = oldPickup ? {...prior,day:g.day,rating} : {
     day:g.day, favorite:main.productId, rating, itemName:main.name,
     ...(hosts?{hosts}:{}),
+    ...(round?{round}:{}),
     base:product.base, temp:product.temp, persona:order.persona, modifier:order.modifier,
     party:order.preorder?prior.party:order.party, takeaway:order.preorder?prior.takeaway:order.takeaway,
     wantsSeat:order.preorder?prior.wantsSeat:order.wantsSeat, reply:order.reply,
     ...(order.concern?{concern:order.concern,remedy:order.remedy}:{}),
     topic:order.engaged?order.topic:prior?.topic,
     // Drink preferences outlast a visit for a pastry, souvenir or lemonade.
-    oat:!!order.ingredients.oat||!!(prior?.oat&&!order.ingredients.milk),
-    decaf:!!order.ingredients.decaf||!!(prior?.decaf&&!order.ingredients.beans),
+    oat:!!own.oat||!!(prior?.oat&&!own.milk),
+    decaf:!!own.decaf||!!(prior?.decaf&&!own.beans),
   }
   adjustReputation(g, (rating - g.reputation) * .024)
   settlePickup(g,order,rating)
@@ -291,7 +301,7 @@ export const pickupAt = (order: Order) => order.arrivedAt + (order.patience === 
 // request. All deadlines use shift time and the original arrival. Opening
 // the book, changing the speed or reloading never restarts the window.
 function matchesOwner(g:Game,o:Order){
-  if(g.ownerFocus==='requests')return !!o.modifier
+  if(g.ownerFocus==='requests')return !!o.modifier||o.items.some(item=>!!item.modifier)
   return g.ownerFocus==='specials'&&o.items.some(line=>g.products.some(p=>p.id===line.productId&&p.special))
 }
 

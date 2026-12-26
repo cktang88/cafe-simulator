@@ -105,12 +105,14 @@ test('a credit adjusts one cup, including its surcharge, while keeping food, gif
   assert.equal(g.today.served,1)
   assert.equal(g.regulars[o.customer],1)
   assert.equal(g.visits[o.customer].remedy,'credit')
-  for(const item of o.items)assert.equal(g.today.byProduct[item.productId],item.qty)
+  for(const {productId} of o.items)assert.equal(g.today.byProduct[productId],
+    o.items.filter(i=>i.productId===productId).reduce((qty,i)=>qty+i.qty,0))
   assert(validateGame(g))
   const replay=structuredClone(before)
   const old=replay.orders[0]
   assert.equal(makeRight(replay,old.id,'remake'),null)
-  assert.equal(replay.inventory.oat.qty,before.inventory.oat.qty-o.ingredients.oat/o.party)
+  const lead=before.products.find(p=>p.id===old.items[0].productId)!
+  assert.equal(replay.inventory.oat.qty,before.inventory.oat.qty-lead.ingredients.milk)
   assert.equal(replay.inventory.milk.qty,before.inventory.milk.qty)
   assert.deepEqual(replay.products,before.products)
   assert(validateGame(replay))

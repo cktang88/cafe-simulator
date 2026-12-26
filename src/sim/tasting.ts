@@ -1,3 +1,4 @@
+import {groupMinutes} from './round'
 import {MAX_SPECIALS} from './catalog'
 import {seats} from './business'
 import {cents,log,money} from './common'
@@ -20,7 +21,12 @@ export function tunedUntil(g:Game){
 // accompanying pastries, altered recipes and the crew keep normal timing.
 export function ownerMinutes(g:Game,o:Order) {
   const tasting=g.today.tasting
-  if(!tasting||g.time>=tunedUntil(g)||o.modifier)return o.duration
+  if(!tasting||g.time>=tunedUntil(g))return o.duration
+  if(o.items[0].qty<o.party){
+    const normal=groupMinutes(g,o)
+    return cents(o.duration*groupMinutes(g,o,tasting)/normal)
+  }
+  if(o.modifier)return o.duration
   const first=o.items[0]
   if(first.productId!==tasting.espresso&&first.productId!==tasting.prep)return o.duration
   const p=g.products.find(p=>p.id===first.productId)

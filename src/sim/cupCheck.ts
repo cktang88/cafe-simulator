@@ -129,6 +129,6 @@ export function staffConcern(g:Game,o:Order,p:Product,e:Employee,exacting:boolea
   if(o.modifier==='Extra hot')return 'cool'
   if(p.base==='smoothie'||p.base==='frappe')return 'chunky'
   if(p.base==='matcha'||p.base==='matcha-tonic'||p.base==='cocoa')return 'lumpy'
-  if(p.temp==='hot'&&(o.ingredients.milk||o.ingredients.oat))return 'cool'
+  if(p.temp==='hot'&&(p.ingredients.milk||p.ingredients.oat))return 'cool'
   return p.ingredients.tea?'bitter':'weak'
 }
