@@ -68,6 +68,7 @@ Each link leads to the source directory containing the facial FBX export and tex
 - During a physical [handoff](../src/world/goodbye.ts), the guest looks down to collect the order, makes a short reply and looks back. A replacement that went well can earn a deeper nod. A credit leaves some concern visible. A rushed commuter with a poor experience may look away before the turn to leave. These reactions use the new sale record and leave the carrying arm free to follow the package.
 - People farther back glance at the pastry case or menu, read a phone or check a watch. A folded hand follows the opposite sleeve as the guest shifts weight. During a longer wait the arm relaxes and the guest adjusts their grip. The [field guide](visual-references.md#guests-and-seating) includes standing posture studies 55-006 and 55-008 from Brattleboro. See also [00-055](visual-references.md#ordering-and-pickup) for the offset queue beside a pastry case in Stockholm.
 - During a table visit the [conversation camera](../src/world/conversationView.ts) looks past other guests from either side of the table and stays inside the room, including at rotated window seats. The guest pauses typing, lowers a phone or sets down a cup to answer. A friend at that table can finish a bite, look up or turn to the person answering. Other tables keep their own conversations. Leaving the conversation restores the previous view.
+- A visitor [packing up](../src/world/packing.ts) normally stops work as the visit ends. If room noise has already shortened the visit, they look toward a nearby conversation, call or the till, then close the book or laptop. The motion waits for a bite or sip, and a table visit pauses it. The pages fold along the spine and the laptop screen drops on its hinge. An early departure still leaves the closed item visible until both hands pick it up. It stays in their hands through the walk out. A restored or reduced-motion scene can skip straight to the closed pose.
 - Seating adjusts both knees and ankles to fit the chair and keep the soles on the floor. A separate lightweight shadow under each heel and toe fades as a foot rises. The four employee duties use different captures with two-bone constraints on the wrists during mixing and brewing. The station receives a blend fraction to time the appearance of the vessel.
 - The motion files are shared across characters. Each person has independent joint transforms, a single shared skeleton for all their skinned parts and an animation mixer. Disposing a person releases that instance's bone texture. A bounded cache keeps recently used geometry and materials available while protecting characters still in use.
 - These are real-time crowd models designed for a counter about 1.4 m away. Extreme close-ups reveal the limits of the original geometry and thin hair cards. The sleeves and scarves use skeletal deformation. Hands, garments and nearby objects can intersect during transitions.
@@ -135,12 +136,15 @@ READY=1 node --import tsx tools/people/check-till.mjs
 node tools/people/check-gaze.mjs
 node tools/people/check-posture.mjs
 node tools/people/check-seats.mjs
+node tools/people/check-packing.mjs
 node tools/people/check-conversation.mjs
 DESKS=1 node tools/people/check-dining.mjs
 ```
 
 The fitting test runs the 208 named visitors through a short movement and speech sequence. It checks that expressions leave identity weights intact, frames clear each pupil and the headscarf excludes eyelids and eyebrows. The other checks cover headwear and garment weights, bobbing foot shadows, eye convergence, eyelash motion, blinks, greetings, reactions to small talk, gestures, alternating speech, duty changes and palm placement. The gaze test checks both eyes against the owner’s position across seven poses, both approaches and all 16 rigs. It repeats the check with the clock paused when the owner steps from the till to pickup. The posture test checks the deformed shoe vertices of all 16 guest models at both chair and sofa heights.
 
+
+The packing check follows the fingers on each moving edge, tests table and cover clearances, and verifies both hands against the closed prop through the stand and walk. It samples 16 models with a book and a laptop at three seating heights. Set `ID=0,4` for a quick run on two models.
 
 The queue check measures both eyes against the tray and menu, fingers against the opposite sleeve, phone and watch gestures, and skinned hand vertices against the counter edge on all 16 guest rigs. The till check projects the actual eye positions into the running interface to catch overlapping tickets, buttons and speech. With `READY=1` it also scrolls the queue by touch and taps the fourth guest on a 320 × 568 screen. Set `WEBGL=1` to load the shop and save review frames in `frames/till-ui`. To test just the counter poses and materials, run `FAST=1 SHADOWS=1 node tools/people/till-study.mjs 5:Ethan 2:Nia 4:Eli`.
 
@@ -159,6 +163,8 @@ The extended dining check exercises 192 drink cycles across all 16 rigs. It also
 
 ```sh
 FAST=1 node tools/people/desk-study.mjs
+FAST=1 node tools/people/desk-study.mjs 1:Ivy:laptop:65:ear:48:pack 4:Joey:read:33:front:48:go
+DESK=1 FAST=1 node tools/cast-study.mjs laptop:10 pack:14 pack:22 pack:9 pack:17 leave:16 leave:26
 FAST=1 MODE=pickup node tools/people/till-study.mjs 5:Ethan:18:5:remake 5:Ethan:18:3:credit 5:Ethan:18:2
 FAST=1 node tools/people/party-study.mjs bistro:2:0:5 bench:3:4:9 communal:4:8:13 sofa:2:3:14
 DESK=1 FAST=1 node tools/cast-study.mjs friends:46 visit-friends:28 call:4 visit-call:18 bite:0

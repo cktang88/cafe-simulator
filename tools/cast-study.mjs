@@ -4,6 +4,7 @@ import {writeFileSync, mkdirSync} from 'node:fs'
 // Reproducible service lineup with seated party, separate bar and tea shifts.
 // FAST=1 FACE=2 node tools/cast-study.mjs main:4 face:3 staff:6 tea:4 in:42
 // DESK=1 FAST=1 node tools/cast-study.mjs friends:46 visit-friends:28 call:4 visit-call:18 bite:0
+// DESK=1 FAST=1 node tools/cast-study.mjs laptop:10 pack:14 pack:22 pack:9 pack:17 leave:16 leave:26
 // CUSTOMER=Ethan FACE=5 LINE=4 FAST=1 node tools/cast-study.mjs main:20 talk:17 queue1:12 queue2:12
 const dir=process.env.FRAMES??'frames/cast-study'
 mkdirSync(dir,{recursive:true})
@@ -110,12 +111,13 @@ try {
  }
  await waitFor(3+crew.length*2+(study?3:0)+lineCount)
  const run=n=>{for(let i=0;i<n;i++){r.sync(g.orders[0]);r.animate(.05,true)}}
+ const worker=g.guests[1]
  run(3)
  let last
  window.renderView=async ([view,n,fovOffset])=>{
    const c=l.camera
    const visiting=view.startsWith('visit-')
-   const shot=visiting?view.slice(6):view
+   const shot=visiting?view.slice(6):view==='pack'||view==='leave'?'laptop':view
    let sitter
    talk.restore()
    let at=[.004,1.545,.887],target=[.005,1.39,-5],fov=52
@@ -151,7 +153,7 @@ try {
    if(view==='room'){at=[.158,1.42,-.81];target=[.3,1.16,-6];fov=63}
    if(['laptop','read','call','phone','keyboard','pages','screen','ear','bite'].includes(shot)){
      if(!study)throw Error('Set DESK=1 to include seated desk users')
-     const name=g.guests[['laptop','keyboard','screen','bite'].includes(shot)?1:['call','ear'].includes(shot)?2:3].customer
+     const name=shot==='laptop'?worker.customer:g.guests[['keyboard','screen','bite'].includes(shot)?1:['call','ear'].includes(shot)?2:3].customer
      sitter=l.actors.children.find(x=>x.userData.customer===name)
      const {x,y,z}=sitter.position,a=sitter.rotation.y
      const behind=['keyboard','screen','pages'].includes(shot)
@@ -180,6 +182,17 @@ try {
    if(visiting){
      if(!sitter)throw Error('Pick a seated guest to visit')
      for(let i=0;i<n;i++)r.animate(.05,false,1,sitter.userData.customer)
+   }else if(view==='pack'){
+     worker.shortened=true
+     worker.until=g.time+12
+     run(n)
+   }else if(view==='leave'){
+     worker.until=Math.min(worker.until,g.time+2)
+     for(let i=0;i<n;i++){
+       g.time+=.075
+       if(g.time>=worker.until)g.guests=g.guests.filter(other=>other!==worker)
+       run(1)
+     }
    }else if(shot==='bite'){
      // Catch the approach to the lips for any rig. The setup remains
      // frozen at opening time, so a long study can exhaust one bite.
