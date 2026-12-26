@@ -43,6 +43,32 @@ While the café is open, **Office** shows the number of staff currently on duty 
 - **Café sound** sets what guests hear. Moving calls outside switches current callers to messages. Raising music or allowing louder conversation can send a noise-sensitive guest home early. **Soft** is the default, including on older saves.
 - **Settings → Your sound** controls playback on this device. You can set music and café sounds independently while muted. Turning off the café speakers silences music during play and leaves café effects alone. Use the speaker link in Settings to change the rule during service or planning.
 
+### Getting to know your team
+
+Open **Team** before service to read applications. Jo teaches espresso, Mei teaches the register, Sam teaches the tea and cold bar, and Ria can demonstrate any station. Theo has the lowest hourly rate and earns one extra practice stamp on the first qualifying order of each shift. Their initial roles are suggestions. You can assign a specialist to the register, to drinks or to both.
+
+Choose **Coach on shift** for free practice. A learner gets first pick on quieter tickets when there is time to practice. Allow roughly half a minute extra per order. Each clean handoff rated four stars or better earns a stamp, up to four per day. A free learner can watch another trained teammate, or watch you finish a drink by hand at 80% precision or better. The learner has to serve a matching order successfully to collect that bonus, up to two demonstrations per shift. Training stops automatically at twelve stamps. You can then learn another station or teach the one just completed.
+
+| Station | What counts | Benefit |
+|---|---|---|
+| Espresso | Espresso-based drinks and hot coffee | 12% faster drink prep, fewer remakes |
+| Tea & cold bar | Teas, matcha, cold brew and the other drinks | 12% faster drink prep, fewer remakes |
+| Register | Any walk-in, including bakery and merchandise | 24% faster checkout and warmer service |
+
+Paid training still improves speed and hospitality immediately. Pausing a practice or changing shifts keeps existing stamps. A teammate who serves the same customer again may recall their preferred substitution, check a changed order or follow up on a previous problem. Their memory comes from their own handoffs. Mei remembers people for longer. **Team** summarizes familiar customers, practice and direct tips.
+
+### A favor on a busy week
+
+Full days can add up. After four consecutive shifts of at least 7½ hours, a worker starts slowing down after 4½ hours. After six consecutive shifts the slowdown starts at four. One lighter day resets it. The timesheet uses time actually worked, including authorized extensions. Closing early still pays the scheduled shift.
+
+A teammate can ask for a later start or an early finish. **Keep shifts** or open as usual to leave the schedule alone. There is no penalty for declining. To help, take the gap yourself, extend an adjacent shift or book an applicant for a paid trial. The note estimates traffic, the change in payroll and the new wage total. **Undo** puts the old hours back up to opening. Closing restores the regular schedule automatically.
+
+A covered teammate returns with a longer stretch of steady service. A trial worker goes back to the applicant book, with their actual handoffs and tips available for review. Occasionally, someone you helped or a long-serving employee introduces a group from outside the shop. Choose an item from your stocked menu, check the cost and take the pickup at opening. A run club might order iced coffees. A pottery studio might buy three of your mugs. The group pays at handoff. Passing is always available.
+
+An employee who feels ill leaves between tickets on full pay. Either cover with the remaining team or call an applicant. The quote covers the rest of the scheduled shift, rounded up to a quarter hour plus a half hour for short notice. The replacement arrives roughly 15 to 20 simulated minutes later. Pay is committed when you call, including if you close before they arrive. **Team** and **Hours** show the actual arrival time and who is on the floor.
+
+The [staffing research](research.md#crowding-service-capacity-and-staffing) informed the different roles and the value of overlapping shifts. The specific training, fatigue, leave and relief terms above are game rules.
+
 ## Closing the books
 
 After the last expected walk-in, **Hours → Close early** shows the remaining ticket count, fixed bills and any trays still baking. Choose **Keep open** to stay on the schedule or **Close doors** to stop new arrivals. While you finish service, **Hours → Last orders** opens any remaining guest’s ticket.
