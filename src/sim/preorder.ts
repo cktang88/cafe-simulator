@@ -84,7 +84,7 @@ export function queuePreorder(g:Game,ticket:Order){
   log(g,ticket.customer+' is here for the team pickup.')
 }
 
-export function settlePreorder(g:Game,ticket:Order,rating=0) {
+export function settlePickup(g:Game,ticket:Order,rating=0) {
   if(!ticket.preorder||!g.preorder)return
   const last=g.preorder.until===g.day
   if(!last&&rating>=3)return

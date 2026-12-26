@@ -13,7 +13,7 @@ import { comfort, onDuty } from './business'
 import { adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
 import { drinkStation, useEquipment } from './equipment'
 import { consume, ingredientCost, shortage } from './inventory'
-import { settlePreorder } from './preorder'
+import { settlePickup } from './preorder'
 import type { Employee, Game, Order, Result } from './types'
 
 function stockIssue(g: Game, order: Order): Result {
@@ -107,7 +107,7 @@ function removeTicket(g: Game, order: Order): void {
 }
 
 function lose(g: Game, order: Order, declined: boolean): void {
-  settlePreorder(g,order)
+  settlePickup(g,order)
   if (order.status !== 'waiting') {
     g.today.waste = cents(g.today.waste + ticketCost(g, order))
   }
@@ -261,7 +261,7 @@ export function serveOrder(g: Game, id: string): Result {
     decaf:!!order.ingredients.decaf||!!(prior?.decaf&&!order.ingredients.beans),
   }
   adjustReputation(g, (rating - g.reputation) * .024)
-  settlePreorder(g,order,rating)
+  settlePickup(g,order,rating)
   if (!order.takeaway) {
     const activity=order.activity??(order.party>1?'chat':'break')
     const base=seatingTime(order.persona,activity,random(g))
