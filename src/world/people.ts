@@ -81,6 +81,10 @@ function cornea(mat: T.MeshStandardMaterial) {
       base *= mix(vec3(1.), vec3(.77, .91, 1.35), iris * smoothstep(.031, .13, value));
       base = mix(base, mix(base, vec3(value), .41) * vec3(.872, .93, 1.141), sclera);
       base *= 1.-.25*smoothstep(1.17,1.81,radial);
+      // The curved eyeball sits in a socket. Keep directed light on the
+      // upper iris and sclera under the brow, especially in afternoon sun.
+      float shade=smoothstep(.076,.49,value);
+      base/=1.+(1.65+1.47*(1.-lower))*max(.0,value-.06);
       // Integrate the window reflection over the footprint of a pixel.
       // The narrow pane is dimmer and the brow shades the top of the eye.
       float spread = length(fwidth(r.xy));
@@ -91,7 +95,7 @@ function cornea(mat: T.MeshStandardMaterial) {
       float glint = 1. - smoothstep(.021, radius, length(windowUV));
       glint += .18 * (1. - smoothstep(.01, .76 * radius, length(fillUV)));
       float border = 1.-smoothstep(.78,1.43,radial);
-      vec3 wet = totalSpecular * (.194 + .355 * cover) * (.21+.79*border);
+      vec3 wet = totalSpecular * (.194 + .355 * cover) * (.21+.79*border) * (1.-.48*shade);
       outgoingLight = base + wet / (1. + wet * 2.2)
         + glint * cover * (.63+.37*border) * smoothstep(.37, .72, r.z) * vec3(.475, .53, .579);
       #include <opaque_fragment>
@@ -181,15 +185,19 @@ function complexion(mat: T.MeshStandardMaterial,key:string) {
         vec3 skin = max(outgoingLight - totalSpecular, vec3(0.));
         float brightness = dot(skin, vec3(.299,.587,.114));
         // Broaden and compress small highlights on curved cheeks and hands.
-        vec3 soft = mix(skin, vec3(brightness), .143)
-          / (1. + .29 * smoothstep(.24, 1.1, brightness));
+        // Keep the shape and pigment of sunlit foreheads and hands. Start
+        // the shoulder below the film curve but leave faces in shadow alone.
+        float sunlit=smoothstep(.23,1.53,brightness);
+        float excess=max(0.,brightness-.205);
+        vec3 soft = mix(skin, vec3(brightness), .143+.049*sunlit)
+          * ((1.+.096*excess)/(1.+1.21*excess));
         // Soft, neutral reflections come from the room's probe. Keep the
         // original normal and specular maps visible across larger areas.
         vec3 sheen = totalSpecular * vec3(1., 1.075, 1.17);
         float grazing = 1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.);
         float fuzz = grazing * grazing * grazing;
         float shadow = .62 + .38*smoothstep(.009, .062, brightness);
-        soft += sheen * (1.25 - .18*fuzz) * shadow / (1. + 2.2 * sheen);
+        soft += sheen * (1.25 - .18*fuzz-.45*sunlit) * shadow / (1. + 2.2 * sheen);
         soft += vec3(.095,.083,.076) * sqrt(brightness) * fuzz;
         #ifdef FACE_PROFILE
           // A crease beneath the lower lip retains the original pigment.
