@@ -58,7 +58,7 @@ export function serving(r:PrepRecipe,base?:string) {
   // stays on the bar. Print only the vessel that leaves with the guest.
   const takeaway=r.order.takeaway&&(!base||base===p.base&&p.temp==='hot')
   const profile=vessel(product,takeaway)
-  const cup=makeDrink(product,r.detail,{counter:true,takeaway})
+  const cup=makeDrink(product,r.detail,{counter:true,takeaway,lightIce:r.order.modifier==='Light ice'})
   cup.userData.rim=profile.rim*.001
   if(takeaway)labelCup(cup,profile,r.brand)
   if(typeof document!=='undefined'){

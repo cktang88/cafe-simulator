@@ -3,6 +3,7 @@ import {housePour} from '../sim/pours'
 import {vessel} from './drinkware'
 import {milkPath,floatingMilk} from './pourMotion'
 import {pitcherMilk} from './pitcherMilk'
+import {coldLevels,coldLayers,transfer} from './coldPour'
 import {group,mat,place,shape,vec} from './build'
 import {dial} from './prepDial'
 import {spin} from './barGeometry'
@@ -70,11 +71,13 @@ export const pour:PrepStep=(r,step)=>{
   const {s,cup,x,y,z}=cupStation(r,hot?[.345,.242]:[.358,.287])
   s.center[1]+=hot?.016:.009
   const infuse=tea?infusion(cup):undefined
-  const water=tea||p.base==='americano'||p.base==='lemonade'||(p.base==='cold-brew'&&step.action==='pour')
+  const water=tea||step.liquid==='water'
   if(tea)place(s.live,instrument('infusion'),x,y+Math.max(.032,cup.userData.rim-.056),z,1.12)
-  const flavor=step.action==='dose'&&!tea||p.base==='chai'&&step.action==='pour'||p.base==='matcha-tonic'
-  const milk=!water&&!flavor
-  const color=water?0xb8d6dc:flavor?hex(drinkBlend(p).high)
+  const concentrate=step.liquid==='concentrate'
+  const milk=step.liquid==='milk'
+  const levels=hot?undefined:coldLevels(p,r.order)
+  const mix=hot?undefined:coldLayers(cup,p,step)
+  const color=water?0xb8d6dc:concentrate?p.base==='chai'?0x80431e:0x451d09:step.liquid==='matcha'?hex(drinkBlend(p,true).high)
     :r.order.modifier==='Oat milk'||p.milk==='oat'?0xf4ddbc:0xfff6dd
   const tip=vec(x,.2,z),impact=vec(x,0,z)
   const tool=pourTool(s,water,color)
@@ -110,9 +113,12 @@ export const pour:PrepStep=(r,step)=>{
       plume(impact,time,.29*fill*(r.order.takeaway?1-smooth(finish,.5,.84):1))
       return
     }
-    const depth=tea?.055+(hot?.925:.705)*fill:milk?.25+.75*fill:flavor&&p.base!=='matcha-tonic'?.39*fill:.22+.78*fill
-    const complete=fill>.78&&step.action==='finish'||finish>.52&&step.action==='pour'
+    const part=transfer(fill)
+    const depth=levels?tea?(levels.ready-.02)*part:concentrate?levels.concentrate(part):levels.pour(part)
+      :tea?.055+.925*fill:milk?(p.base==='chai'?.39+.61*part:.27+.73*part):concentrate?.39*part:.22+.78*fill
+    const complete=hot&&(step.action==='finish'?finish>.29:water&&step.action==='pour'&&finish>.52)
     updateDrink(cup,depth,complete,time)
+    mix?.(part)
     infuse?.(.35*fill)
     if(garnish)garnish.scale.y=.05+.95*smooth(fill,.78,.94)
     if(ice&&step.action!=='finish')ice.visible=false
@@ -132,11 +138,12 @@ export const steep:PrepStep=r=>{
   s.eye=[-.156,.312,.382]
   const level=y+Math.max(.032,cup.userData.rim-.056)
   const infuse=infusion(cup),hot=r.product.temp==='hot'
+  const ready=hot?1:coldLevels(r.product,r.order).ready
   const infuser=place(s.live,instrument('infusion'),x,level,z,1.12)
   hold(infuser,'handle',0,.098,0,.26,.5*PI)
   const mist=steam(s.live,.04),steamAt=vec(x,level+.04,z)
   s.pose=({time,fill,finish})=>{
-    updateDrink(cup,(hot?.98:.76)+.02*fill,hot&&finish>.48,time)
+    updateDrink(cup,ready-.02*(1-transfer(fill)),hot&&finish>.48,time)
     infuse(.35+.65*fill)
     infuser.position.y=level+.006*sin(time*3.6)+finish*.093
     infuser.position.x=x+.121*smooth(finish,.59,.96)
@@ -194,11 +201,20 @@ export const ice:PrepStep=r=>{
     return block
   })
   const floating=cup.getObjectByName('floating-ice')
+  const levels=coldLevels(r.product,r.order)
   s.pose=({time,fill,finish})=>{
-    updateDrink(cup,.78+.22*fill,fill>.64,time)
+    // Only displace liquid as the falling cubes reach the surface.
+    let entered=0
+    for(let i=0;i<cubes.length;i++){
+      const falling=T.MathUtils.clamp((fill-.13)*1.91-i*.181,0,1)
+      const f=Math.max(falling,smooth(finish,.105+.049*i,.509+.029*i))
+      entered+=smooth(f,.81,1)
+    }
+    const fraction=entered/cubes.length
+    updateDrink(cup,levels.ice(fraction),finish>.73,time)
     if(floating){
-      floating.visible=fill>.28
-      floating.scale.y*=smooth(fill,.18,.86)*(light?.53:1)
+      floating.visible=entered>.001
+      floating.scale.y*=Math.sqrt(fraction)
     }
     pivot.position.set(x+.009+.117*finish,.278+.037*finish+.005*sin(7*time),z)
     pivot.rotation.set(0,.16,.59+.39*fill-.67*finish,'YXZ')
