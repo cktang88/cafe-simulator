@@ -103,6 +103,7 @@ function App(){
         drink.ingredients.beans||drink.ingredients.decaf?'shot':drink.ingredients.matcha||drink.base==='cocoa'?'whisk':'pour')
    }
  }
+ useEffect(()=>{if(playing)sound.room(g,room)})
  useEffect(()=>{
    sound.inside=playing;if(sound.started)sound.play()
    const hide=()=>{if(document.hidden){if(g.phase==='open'||g.phase==='closing')pause(true);persist()}}
@@ -203,7 +204,7 @@ function App(){
  </Suspense>:(setup||tab)&&<Desk game={g} go={go} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} onDirty={setDirty} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
  </div>
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
- {sheet?<section className="paper sheet" role="dialog" aria-modal="true">
+ {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='journal'?'shift-journal-title':undefined}>
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
  </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={holds=>{change(()=>nextDay(g,holds));visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}

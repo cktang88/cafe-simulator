@@ -1,3 +1,5 @@
+import {layers,levelsFor,makeAmbience,type Levels} from './soundscape'
+import type {Game} from './sim/types'
 import {preference,setPreference,volume} from './preferences'
 
 const tracks=[
@@ -17,7 +19,7 @@ const url=(name:string)=>import.meta.env.BASE_URL+'audio/'+name+'.mp3'
 const active=()=>sound.enabled&&sound.started&&!document.hidden
 const idle=()=>{}
 let index=0,failed=0
-let music:HTMLAudioElement|undefined, fading:HTMLAudioElement|undefined, room:HTMLAudioElement|undefined
+let music:HTMLAudioElement|undefined, fading:HTMLAudioElement|undefined
 let fadeFrame=0
 let context:AudioContext|undefined, fx:GainNode|undefined
 const loaded=new Map<Clip,Promise<AudioBuffer>>()
@@ -133,7 +135,16 @@ function step(){
   sound.play()
   window.dispatchEvent(new Event('track'))
 }
+const ambience=makeAmbience(url,stream)
+let levels:Levels={closed:.77,room:0,conversation:0,typing:0}
+let warmed=false
 export const sound={
+  room(g:Game,place:string){
+    const next=levelsFor(g,place)
+    if(layers.every(key=>next[key]===levels[key]))return
+    levels=next
+    if(active()&&sound.inside)ambience.mix(levels,sound.ambience)
+  },
   enabled:preference('sound')!=='off',
   volume:volume('volume',.46),
   ambience:volume('ambient',.32),
@@ -143,7 +154,7 @@ export const sound={
   play(){
     sound.started=true
     if(!active()||!sound.inside||!sound.ambience){
-      room?.pause()
+      ambience.pause()
       for(const stop of [...voices.values()])stop()
     }
     if(!active()){
@@ -159,13 +170,11 @@ export const sound={
       stream(main)
     }else{fadeEnd();music?.pause()}
     if(sound.inside&&sound.ambience){
-      if(!room){
-        room=new Audio(url('room'))
-        room.loop=true
-        for(const clip of ['door','plate','serve','shot','pour'] as const)if(context)void buffer(clip)
+      if(!warmed&&context){
+        warmed=true
+        for(const clip of ['door','plate','serve','shot','pour'] as const)void buffer(clip)
       }
-      room.volume=sound.ambience
-      stream(room)
+      ambience.mix(levels,sound.ambience)
     }
   },
   effect,
