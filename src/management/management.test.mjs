@@ -46,7 +46,6 @@ test('manage a café from setup to the next morning', { timeout: 180_000 }, asyn
   await click('Latte special')
   await click('House blend')
   assert.equal((await state()).products.find(p => p.id === 'latte-hot').special, true)
-  await click('Latte special')
   const listings = (await state()).products
   await click('Matcha & tea')
   assert.deepEqual((await state()).products, listings)
@@ -56,8 +55,9 @@ test('manage a café from setup to the next morning', { timeout: 180_000 }, asyn
   assert.ok((await state()).products.find(p => p.id === 'flat-white-hot').special)
   await click('Undo Espresso bar')
   assert.deepEqual((await state()).products, listings)
+  await click('Latte special')
   await click('Matcha & tea')
-  await click('Apply starter menu')
+  assert.equal(await page.locator('.starter-proof[open]').count(),0)
   assert.ok((await state()).products.find(p => p.id === 'matcha-tonic-iced').special)
   await click('New recipe')
   await click('Matcha')

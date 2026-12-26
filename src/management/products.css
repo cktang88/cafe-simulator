@@ -116,7 +116,7 @@
   .mg .mg-design .mg-art-stage > :first-child { width: 72px !important; height: 72px !important; }
 }
 
-/* Starter menus are proofs. Nothing is posted until the proof is signed. */
+/* Edited menus get a proof. Untouched presets switch in place. */
 .starter-caption,.starter-options,.starter-actions,.starter-illustrations { display:flex;align-items:center }
 .starter-caption,.starter-actions { justify-content:space-between;gap:12px }
 .ledger .starter-caption { min-height:26px }

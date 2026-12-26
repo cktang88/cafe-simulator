@@ -33,11 +33,12 @@ export function StarterMenus({game,change,onApply}:PanelProps & {onApply:()=>voi
     </div>
     <div className="starter-options">
       {starterMenus.map(menu=>{
-        const {unchanged}=previewMenu(game,menu)
+        const {unchanged,preset,before,after}=previewMenu(game,menu)
         const drink=game.products.find(p=>p.id===(menu.id==='house'?'latte-iced':menu.special))
-        return <button key={menu.id} type="button" aria-pressed={unchanged} aria-haspopup="dialog"
-          title={unchanged?'Your current drinks':'Preview changes'} onClick={()=>{
+        return <button key={menu.id} type="button" aria-pressed={unchanged} aria-haspopup={unchanged||preset?undefined:'dialog'}
+          title={unchanged?'Your current drinks':preset?'Use '+menu.name:'Preview changes'} onClick={()=>{
             if(unchanged)return
+            if(preset)return replace(after,{name:menu.name,before,after})
             select(menu)
             dialog.current?.showModal()
           }}>

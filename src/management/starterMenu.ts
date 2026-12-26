@@ -1,3 +1,4 @@
+import {makeProducts} from '../sim/products'
 import {editProduct,MAX_SPECIALS,type Game,type Product} from '../sim'
 
 export const starterMenus=[
@@ -6,11 +7,29 @@ export const starterMenus=[
   {id:'tea', name:'Matcha & tea', ids:'matcha-hot matcha-iced matcha-tonic-iced chai-iced chai-hot green-tea-hot herbal-tea-hot black-tea-iced smoothie-iced latte-hot', special:'matcha-tonic-iced'},
 ]
 
-export type Listing=Pick<Product,'id'|'enabled'|'special'>
+export type Listing=Pick<Product,'id'|'enabled'|'special'|'daySpecial'|'rotation'>
 
 export function drinkList(g:Game):Listing[]{
   return g.products.filter(p=>p.temp&&!p.id.startsWith('custom-'))
-    .map(({id,enabled,special})=>({id,enabled,special}))
+    .map(({id,enabled,special,daySpecial,rotation})=>({id,enabled,special,daySpecial,rotation}))
+}
+
+// Switching among untouched presets is a reversible one-tap preview. Keep
+// the explicit proof for renamed drinks, price edits, custom specials or
+// any other owner selection, including changes restored from a saved game.
+const stockDrinks=new Map(makeProducts().filter(p=>p.temp).map(p=>[p.id,p]))
+const recipeFields=['name','price','color','pour','milk','decaf','flavor','topping','temp','base'] as const
+function isStarterSelection(g:Game){
+  const drinks=g.products.filter(p=>p.temp)
+  if(drinks.length!==stockDrinks.size||g.products.some(p=>!p.temp&&p.special))return false
+  for(const p of drinks){
+    const standard=stockDrinks.get(p.id)
+    if(!standard||p.rotation||p.daySpecial||recipeFields.some(k=>p[k]!==standard[k]))return false
+  }
+  return starterMenus.some(menu=>{
+    const listed=new Set(menu.ids.split(' '))
+    return drinks.every(p=>p.enabled===listed.has(p.id)&&p.special===(p.id===menu.special))
+  })
 }
 
 // A starter menu is a list of standard drinks, never a recipe reset. Keep
@@ -23,11 +42,14 @@ export function previewMenu(g:Game,menu:typeof starterMenus[number]){
   const removed=before.filter(p=>!ids.has(p.id)&&p.enabled)
   const unchanged=added.length+removed.length===0
   const slots=g.products.filter(p=>p.special).length-removed.filter(p=>p.special).length
-  const feature=!unchanged&&slots<MAX_SPECIALS?listed.find(p=>p.id===menu.special&&!p.special):undefined
-  const after=before.map(p=>({
-    id:p.id,enabled:ids.has(p.id),special:ids.has(p.id)&&(p.special||p.id===feature?.id),
-  }))
-  return {before,after,added,removed,unchanged,feature,listed:after.filter(p=>p.enabled)}
+  const preset=!unchanged&&isStarterSelection(g)
+  const feature=!unchanged&&(preset||slots<MAX_SPECIALS)?listed.find(p=>p.id===menu.special&&!p.special):undefined
+  const after=before.map(p=>{
+    const enabled=ids.has(p.id)
+    const special=preset?p.id===menu.special:enabled&&(p.special||p.id===feature?.id)
+    return {id:p.id,enabled,special,daySpecial:special?p.daySpecial:undefined,rotation:special?p.rotation:undefined}
+  })
+  return {before,after,added,removed,unchanged,preset,feature,listed:after.filter(p=>p.enabled)}
 }
 
 export function applyListings(g:Game,next:Listing[]){
@@ -38,8 +60,15 @@ export function applyListings(g:Game,next:Listing[]){
     const issue=editProduct(draft,id,{enabled,special})
     if(issue)return issue
   }
-  for(const {id,enabled,special} of next){
-    Object.assign(g.products.find(p=>p.id===id)!,{enabled,special})
+  // An imported setup can contain a timed feature. Removing its star
+  // cancels the timer. Undo must restore the original end day as well.
+  for(const {id,enabled,special,daySpecial,rotation} of next){
+    const product=g.products.find(p=>p.id===id)!
+    Object.assign(product,{enabled,special})
+    if(special&&daySpecial)product.daySpecial=daySpecial
+    else delete product.daySpecial
+    if(special&&rotation)product.rotation=rotation
+    else delete product.rotation
   }
   return null
 }
