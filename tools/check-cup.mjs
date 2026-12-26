@@ -60,7 +60,7 @@ const capture=async label=>{
   }
   const issues=await page.evaluate(()=>{
     const inside=!!document.querySelector('.counter-talk')
-    const targets=inside?'.counter-talk button,.dismiss':'.check-cup,.ticket .speaker,.ticket .serve'
+    const targets=inside?'.counter-talk button,.dismiss':'.check-cup,.as-is,.ticket .speaker,.ticket .serve'
     const checks=[]
     for(const b of document.querySelectorAll(targets)){
       const {x,y,width,height}=b.getBoundingClientRect()
@@ -118,6 +118,26 @@ try{
     assert.equal((await state()).time,g.time)
   }
 
+  if(!live){
+    // The express handoff and Enter used to bypass a guest's complaint.
+    // Both must offer a decision before charging the original ticket.
+    await page.setViewportSize({width:390,height:844})
+    await page.locator('.queue-item').last().click()
+    const pin=button('Check '+o.customer+'’s drink')
+    await pin.press('Enter')
+    assert.equal(await speak(),'“'+spoken('cool')+'”')
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.ticket .speaker span').innerText(),o.customer)
+    assert.equal((await state()).today.served,0)
+    await page.evaluate(()=>document.activeElement.blur())
+    await page.keyboard.press('Enter')
+    assert.equal(await speak(),'“'+spoken('cool')+'”')
+    assert.equal((await state()).time,g.time)
+    await page.keyboard.press('Escape')
+    await button('Talk to '+o.customer).press('Enter')
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(()=>document.activeElement?.matches('.speaker'))
+  }
   await page.keyboard.press('t')
   await click('Remake one drink')
   const fixed=await state()
@@ -173,6 +193,15 @@ try{
     assert.equal(paid.today.sales,amountDue(discounted.orders[0]))
     assert.equal(paid.visits[o.customer].remedy,'credit')
     assert.equal(paid.today.served,1)
+    await page.evaluate(game=>localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'})),g)
+    await page.reload()
+    await scene()
+    await click('Serve anyway')
+    const declined=await state()
+    assert.equal(declined.today.sales,o.total)
+    assert.equal(declined.today.served,1)
+    assert.equal(declined.visits[o.customer].concern,'cool')
+    assert.equal(declined.visits[o.customer].remedy,undefined)
   }
   assert.deepEqual(errors,[])
   console.log(live?'3D speaker, gestures and handoff passed.':

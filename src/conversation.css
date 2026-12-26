@@ -20,8 +20,11 @@
 .counter-talk .replies small{display:block;font-weight:600;margin-top:3px;color:#805334}
 .counter-talk .replies button:disabled{color:#756554;background:none;cursor:default;opacity:.8}
 .ticket[data-issue] .total{padding-block:3px}
-.ticket .check-cup{display:flex;align-items:center;gap:6px;color:#7e361a;font:700 13px var(--sans);min-height:38px;background:#90461513;border-bottom:1px solid #90461570;padding:4px 9px}
-.ticket .check-cup:hover{background:#90461526}
+.ticket .as-is{font:640 12px var(--sans);color:#803a20;min-height:38px;padding:4px 9px;text-decoration:underline;text-underline-offset:3px}
+.ticket .as-is:hover{background:#90461516}
+.ticket .solid.check-cup{background:#843c22}
+.ticket .solid.check-cup:hover{background:#6a2e18}
+.floor .queue button.handoff[data-issue]{border-left-color:#9a4727;color:#773115}
 .ticket .adjusted{color:#7e361a;letter-spacing:-.02em}
 .counter-talk .replies button:hover,.counter-talk .replies button:focus-visible{background:#304c3712;color:#1d432c}
 .counter-talk .replies svg,.counter-talk .talk-pause button{color:#224636}

@@ -15,6 +15,7 @@ import {openStore,type Save,type WriteState} from './state'
 import {preference,setPreference} from './preferences'
 import {sound,prepCue} from './audio'
 import {advanceMorning} from './sim/opening'
+import {remedies} from './sim/remake'
 import {tick,openDay,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishOrder,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {clearSketch} from './identity/sketch'
@@ -40,17 +41,26 @@ function App(){
  const {game:g,stage}=save
  const [tab,setTab]=useState(()=>stage==='menu'?(recoverRecipe(g)?.tab??'menu'):'')
  const studioBack=useRef('')
- const [popup,show]=useState(store.recovery!==null?'settings':'')
+ const [popup,setPopup]=useState(store.recovery!==null?'settings':'')
  const returnAfterSheet=useRef<HTMLButtonElement|null>(null)
+ const show=(name:string)=>{
+   if(name&&!popup&&document.activeElement instanceof HTMLButtonElement)
+     returnAfterSheet.current=document.activeElement
+   setPopup(name)
+ }
  const tableTalk=popup.startsWith('table:')
  const checkIn=(name:string,button:HTMLButtonElement)=>{
    if(!g.guests.some(q=>q.customer===name))return
    returnAfterSheet.current=button
-   show('table:'+name)
+   setPopup('table:'+name)
  }
  useEffect(()=>{
    if(popup||!returnAfterSheet.current)return
-   returnAfterSheet.current.focus({preventScroll:true})
+   const trigger=returnAfterSheet.current
+   // Accepted remedies replace the original Check control. Return keyboard
+   // focus to that ticket without making Enter serve a different guest.
+   if(trigger.isConnected)trigger.focus({preventScroll:true})
+   else document.querySelector<HTMLButtonElement>('.ticket .speaker')?.focus({preventScroll:true})
    returnAfterSheet.current=null
  },[popup])
  const [speed,setSpeed]=useState(1)
@@ -106,7 +116,6 @@ function App(){
    if(t==='back'){save.stage='identity';persist();draw();setTab('');return}
    if(t==='visit:close'){
      if(g.phase==='open'&&!g.event){
-       if(document.activeElement instanceof HTMLButtonElement)returnAfterSheet.current=document.activeElement
        show('closing')
      }
      return
@@ -147,7 +156,14 @@ function App(){
    setTab(t)
  }
  const go=(t:string)=>{if(editing&&t===(tab||'menu'))return;if(dirty)ask(t);else move(t)}
- const handoff=(order:Order)=>{
+ const handoff=(order:Order,asIs=false)=>{
+   // A formerly ready cup can cool while the player reads another order.
+   // Only a deliberate choice on its own receipt bypasses the guest's concern.
+   if(!asIs&&remedies(g,order)){
+     select(order.id)
+     show('talk')
+     return
+   }
    const gain=g.money
    if(change(()=>serveOrder(g,order.id))){
      sound.handoff(order.takeaway)

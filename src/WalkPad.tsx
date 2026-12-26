@@ -30,8 +30,8 @@ function options(p:WalkProps):Action[]{
     const counter=()=>{select(o.id);visit('floor');close()}
     const talk=link(MessageCircle,'Talk to '+o.customer,()=>{select(o.id);show('talk')})
     const read=link(ReceiptText,o.customer+'’s order',counter)
-    if(o.status==='ready')return [link(Coffee,'Serve '+o.customer,()=>p.handoff(o)),
-      remedies(g,o)?link(MessageCircle,'Check drink',talk.run):read]
+    if(o.status==='ready')return [remedies(g,o)?link(MessageCircle,'Check drink',talk.run):
+      link(Coffee,'Serve '+o.customer,()=>p.handoff(o)),read]
     if(o.status==='waiting'&&!o.reply)return [talk,read]
     return [read]
   }

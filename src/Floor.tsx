@@ -20,7 +20,7 @@ import {remedies} from './sim/remake'
 
 type Props=PanelProps&{
  speaker?:string,
- handoff:(order:Order)=>void,pass:(order:Order)=>void,
+ handoff:(order:Order,asIs?:boolean)=>void,pass:(order:Order)=>void,
  room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
  pause:()=>void,paused:boolean,speed:number,setSpeed:(s:number)=>void,open:()=>void,show:(s:string)=>void,controls:ReactNode
 }
@@ -52,14 +52,16 @@ function Handoff({game:g,ticket,speed,paused,handoff}:Props){
  const order=next
  const {remain,seconds}=patience(g,order,speed)
  const method=order.takeaway?'To go':'For here'
+ const issue=remedies(g,order)
  return <button key={order.id} className="handoff" data-urgent={!paused&&(seconds<=3||remain<.25)}
-   aria-label={'Serve '+order.customer} aria-description={method+' · '+(paused?'Paused':seconds+' seconds left')}
+   data-issue={issue?true:undefined}
+   aria-label={issue?'Check '+order.customer+'’s drink':'Serve '+order.customer} aria-description={method+' · '+(paused?'Paused':seconds+' seconds left')}
    onClick={()=>handoff(order)}>
-   <span>{order.takeaway?<ShoppingBag size={14}/>:<Utensils size={14}/>} Serve <small>{paused?<Pause size={12} fill="currentColor"/>:seconds+'s'}</small></span>
+   <span>{issue?<Coffee size={14}/>:order.takeaway?<ShoppingBag size={14}/>:<Utensils size={14}/>} {issue?'Check':'Serve'} <small>{paused?<Pause size={12} fill="currentColor"/>:seconds+'s'}</small></span>
    <b>{order.customer}</b>
  </button>
 }
-function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass}:Props & {ticket:Order}){
+function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,handoff}:Props & {ticket:Order}){
  const [decline,set]=useState(false)
  const lines=useRef<HTMLDivElement>(null)
  const [overflow,showOverflow]=useState(false)
@@ -104,7 +106,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass}:
  {overflow&&<button className="ticket-more" onClick={()=>lines.current?.scrollBy({top:lines.current.clientHeight*.75,behavior:'smooth'})}>More items below ↓</button>}
  {o.modifier&&<div className="modifier"><span>{o.modifier}</span>{extra>.001&&<span className="price">+{money(extra)}</span>}</div>}
  <div className="total">{issue?
-   <button className="check-cup" onClick={()=>show('talk')}><Coffee size={16}/>Check drink</button>:
+   <button className="as-is" onClick={()=>handoff(o,true)}>Serve anyway</button>:
    o.remedy==='credit'?<span className="adjusted">25% off one · −{money(discount(o))}</span>:
    o.remedy==='remake'?<span>Fresh cup</span>:until&&!decline?
    <button className="pass-ticket" onClick={()=>pass(o)}><Users size={14}/>Pass to team</button>:<span>Total</span>}
@@ -117,6 +119,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass}:
  <button className="outline wide" onClick={manual}><Sparkles size={17}/>Make by hand</button></>:
  o.status==='making'?<div className="making">{worker?worker.name+(o.remedy?' is remaking one drink':' is preparing'):
    o.remedy?'Remaking one drink':'Preparing'}…<div><span style={{width:progress+'%'}}/></div></div>:
+ issue?<button className="solid wide check-cup" onClick={()=>show('talk')}><Coffee size={18}/>Check drink</button>:
  <button className="solid wide serve" onClick={quick}><HandCoins size={20}/> Serve {o.customer}</button>}
  {first&&o.status==='waiting'&&!blocker&&!until&&<p className="first-tip">Prepare the order, then serve before time runs out.</p>}
  </>}

@@ -53,7 +53,12 @@ try{
       await button('Change speed').click()
       await button('Resume').click()
     }
-    await button(/^Serve /).click()
+    // Deliberately early taps can leave a guest unhappy with the cup.
+    // This check follows the original sale through that choice too.
+    if(prepared.orders[0].concern){
+      assert.ok(await button('Check drink').isVisible())
+      await button('Serve anyway').click()
+    }else await button(/^Serve /).click()
     const done=await saved()
     assert.equal(done.today.served,1)
     assert(!done.orders.some(o=>o.id===ticket))
