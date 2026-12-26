@@ -113,3 +113,12 @@ export function contentsLeft(dish:T.Group,portion:number){
   }
   return true
 }
+
+// Discrete visit milestones apply when the guest is outside the animation
+// budget. Never refill a drink if a table limit changes partway through.
+export function finishDrink(dish:T.Group,progress:number){
+  const left=contents.get(dish)
+  if(!left)return false
+  const phase=Math.min(1,Math.floor(progress*6.4+.23)/6)
+  return contentsLeft(dish,Math.min(left.remaining,1-.98*phase))
+}

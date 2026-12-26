@@ -4,6 +4,7 @@ import type {Seat} from './seating'
 
 export type TableMoment={
   drink?:Group
+  snack?:import('./snack').Snack
   checking?:boolean
   visitProgress?:number
   drinking?:number

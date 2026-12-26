@@ -16,6 +16,8 @@ import {approaches} from './entrances'
 import {crewJobs,crewVessel,type CrewJob} from './crew'
 import {dirtyTables} from './usedDishes'
 import {placeSetting} from './placeSetting'
+import {mealStage} from './snack'
+import {finishDrink} from './tableware'
 import {makePerson,type Person} from './people'
 import {FloorRoutes,distance,entry,exit,lane} from './castPath'
 import {local,type Point,type Pose,type Seat} from './seating'
@@ -25,6 +27,7 @@ type Stage='entering'|'moving'|'waiting'|'lowering'|'seated'|'rising'|'outside'|
 type Goal={kind:'line'|'pickup'|'seat'|'leave'|'work'|'off';at:Pose;seat?:Seat}
 type Actor=Pose & {
   key:string; name:string; portrait:number; member:number; staff:boolean; person?:Person; shadow?:ReturnType<typeof footContact>; setting?:T.Group
+  service?:ReturnType<typeof placeSetting>
   order?:Order; priorVisit?:Game['visits'][string]; parcel?:Parcel
   job?:CrewJob;held?:T.Group;holdUntil?:number
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
@@ -516,6 +519,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       if(!a.setting||a.setting.userData.pastry!==plate||a.setting.userData.water!==water){
         if(a.setting)clearSetting(a.setting)
         const setting=placeSetting(g,a.chair,guest,a.member,a.pastime,()=>{dirty=true})
+        a.service=setting
         a.setting=setting.root
         a.setting.userData.pastry=plate
         a.setting.userData.water=water
@@ -525,7 +529,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       }
     }else if(a.setting){
       clearSetting(a.setting)
-      a.setting=undefined
+      a.service=a.setting=undefined
       delete person.root.userData.drink
       dirty=true
     }
@@ -556,6 +560,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       delete data.carry
       dirty=true
     }
+    data.snack=a.service?.snack
     data.activity=a.stage
     data.task=a.goal.kind
     data.seat=a.chair?.id
@@ -602,6 +607,17 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
         data.company=true
         data.partner=partnerAngle(a.chair,partner.chair)
       }
+    }
+    // Resume a table already in use, including after reloading or a
+    // reduced-motion visit. Resolve only the current stage, never replay
+    // a dozen gestures on the first frame after turning around.
+    if(a.service&&data.visitProgress!==undefined){
+      const far=!visible||!l.quality||!atTable(data.furniture)
+      if(far||data.pastime==='call'||(data.pastime==='phone'&&data.drink)){
+        const snack=a.service.snack
+        if(snack&&!snack.piece.visible&&snack.advance(mealStage(data.visitProgress)))dirty=true
+      }
+      if(far&&data.drink&&finishDrink(data.drink,data.visitProgress))dirty=true
     }
     data.seatHeight=a.chair?.height??.48
     if(a.staff)data.work=a.stage==='waiting'&&a.job?a.job.work:'idle'

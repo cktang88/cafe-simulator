@@ -4,6 +4,7 @@ import {bases} from '../sim/catalog'
 import {designProduct} from '../sim/products'
 import {designForPiece,resolveDesign} from '../sim/design'
 import {box,dispose,glass,lathe,mat,shade} from './build'
+import {platedPastry,type Snack} from './snack'
 import {makePastry} from './pastry'
 import {tableDrink,tablePlace} from './tableware'
 import {local,type Seat} from './seating'
@@ -76,6 +77,7 @@ export function placeSetting(g:Game,seat:Seat,guest:Guest,member:number,activity
   if(guest.attention?.kind==='water')root.add(water(g.decor.layout[seat.slot]!,seat))
   const pastry=product?.category==='bakery'?product:
     member<(guest.portions??0)?g.products.find(p=>p.id===guest.pastry&&p.category==='bakery'):undefined
+  let snack:Snack|undefined
   if(pastry){
     const item=g.decor.layout[seat.slot]!
     const {x,y,z}=drink?platePlace(item,seat,activity):tablePlace(item,seat,activity)
@@ -86,9 +88,10 @@ export function placeSetting(g:Game,seat:Seat,guest:Guest,member:number,activity
     plate.rotation.y=seat.yaw
     plate.name='plate-'+pastry.id
     lathe(plate,mat(style.ceramic,.23),[[0,0],[.049,0],[.077,.009],[.077,.013],[.061,.009],[.048,.006],[0,.006]],28)
+    let contact:T.Mesh|undefined
     if(typeof document!=='undefined'){
       shade(plate,0,.0001,0,.197,.199,.68)
-      shade(plate,0,.0066,0,.15,.126,.49)
+      contact=shade(plate,0,.0066,0,.15,.126,.49)
     }
     void makePastry(pastry,false,g.brand).then(model=>{
       if(!root.parent){dispose(model);return}
@@ -97,8 +100,9 @@ export function placeSetting(g:Game,seat:Seat,guest:Guest,member:number,activity
       model.scale.setScalar(scale)
       model.position.y=.007
       plate.add(model)
+      snack=platedPastry(plate,model,pastry,drink?-1:1,contact)
       invalidate()
     }).catch(error=>console.warn('Could not plate the pastry',error))
   }
-  return {root,drink}
+  return {root,drink,get snack(){return snack}}
 }
