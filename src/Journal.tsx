@@ -50,8 +50,8 @@ function Blank({children}:{children:ReactNode}){
   return <div className="journal-blank">{children}</div>
 }
 
-export function Journal({g}:{g:Game}){
-  const [section,open]=useState<Section>('all')
+export function Journal({g,reviews=false}:{g:Game;reviews?:boolean}){
+  const [section,open]=useState<Section>(reviews?'review':'all')
   const [page,turn]=useState(0)
   const [day,date]=useState(0)
   const [logSearch,findEntry]=useState('')
@@ -71,17 +71,31 @@ export function Journal({g}:{g:Game}){
   const start=page*limit,end=Math.min(total,start+limit)
   const what=guests?'guest':'entry'
   function filterGuests(value:string){choose(value);turn(0)}
-  function clear(){
+  // Keep a search intact when the match is on a different page of the book.
+  const elsewhere=!!key&&!total&&(guests?book.some(p=>p.keywords.includes(key)):g.log.some(e=>normalize(e.text).includes(key)))
+  function broaden(){
     turn(0)
-    if(guests){findGuest('');choose('everyone')}
-    else{open('all');date(0);findEntry('')}
+    if(guests){
+      choose('everyone')
+      if(!elsewhere)findGuest('')
+    }else{
+      open('all')
+      date(0)
+      if(!elsewhere)findEntry('')
+    }
   }
-  const noRepeats=guests&&group==='returning'&&!book.some(p=>p.count>1)
+  const noRepeats=guests&&group==='returning'&&!key&&!book.some(p=>p.count>1)
+  const noReviews=section==='review'&&!key&&!day&&!g.log.some(e=>e.kind==='review')
+  const nothing=noReviews?'No recent reviews yet.':
+    noRepeats?'No return visits yet.':
+    elsewhere?'Found a match outside this view.':
+    guests?'No matching guests.':'No matching notes.'
+  const reveal=guests?(elsewhere?'Search all guests':'Show everyone'):(elsewhere?'Search all notes':'Show all notes')
   return <div className="journal">
     <header>
       <Logo brand={g.brand} size={50} paper="#fdf5e5"/>
       <div>
-        <small>{g.brand.name}</small>
+        <small>{section==='review'?'Café rating · '+g.reputation.toFixed(2)+' / 5':g.brand.name}</small>
         <h2 id="shift-journal-title">Shift journal</h2>
       </div>
     </header>
@@ -111,8 +125,8 @@ export function Journal({g}:{g:Game}){
       </ul>:<Blank>
         {guests&&!book.length?<p>Serve your first guest to start this book.</p>:
           !guests&&!g.log.length?<p>Open the café to start your first shift.</p>:
-          <><p>{noRepeats?'No return visits yet.':guests?'No matching guests.':'No matching notes.'}</p>
-            <button onClick={clear}>{guests?'Show everyone':'Show all notes'} <ChevronRight size={15}/></button></>}
+          <><p>{nothing}</p>
+            <button onClick={broaden}>{reveal} <ChevronRight size={15}/></button></>}
       </Blank>}
     </div>
     <footer className="journal-turn">
