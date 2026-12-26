@@ -17,6 +17,7 @@ import {sound,prepCue} from './audio'
 import {tick,openDay,openingHelp,nextDay,closeDay,serveOrder,startOrder,finishOrder,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {clearSketch} from './identity/sketch'
+import {clearRecipe,recoverRecipe} from './management/recipeDraft'
 import {Desk,Journal,Report,Settings,Situation,tabs} from './menus'
 import {Guide} from './FirstShift'
 import {art} from './Art'
@@ -36,7 +37,7 @@ function App(){
  const previousNotice=useRef('')
  const [session,restart]=useReducer(n=>n+1,0)
  const {game:g,stage}=save
- const [tab,setTab]=useState(stage==='menu'?'menu':'')
+ const [tab,setTab]=useState(()=>stage==='menu'?(recoverRecipe(g)?.tab??'menu'):'')
  const studioBack=useRef('')
  const [popup,show]=useState(store.recovery!==null?'settings':'')
  const returnToTable=useRef<HTMLButtonElement|null>(null)
@@ -96,6 +97,7 @@ function App(){
    persist();draw();return true
  }
  const move=(t:string)=>{
+   if(setup&&editing)clearRecipe()
    if(t==='studio')studioBack.current=tab
    if(t&&back)setBack(null)
    setEditing(false)
@@ -224,6 +226,7 @@ function App(){
  const replace=(s:Save)=>{
    if(record(s,true)==='conflict')return
    clearSketch()
+   clearRecipe()
    setSave(s);restart();setTab(s.stage==='menu'?'menu':'');show('');setEdit(false);visit('floor')
    make('');ask(null);select('');pause(s.game.phase==='open'||s.game.phase==='closing')
    setSpeed(1);setEditing(false);setDirty(false)

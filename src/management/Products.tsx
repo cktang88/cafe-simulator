@@ -4,6 +4,7 @@ import {ingredientCost} from '../sim/inventory'
 import {cents} from '../sim/common'
 import {overBudget} from './shiftPlan'
 import {StarterMenus} from './StarterMenus'
+import {clearRecipe,keepRecipe,recoverRecipe} from './recipeDraft'
 import {printColors} from '../design/contrast'
 import { ArrowLeft, BookOpen, Check, ChevronRight, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
 import {resolveDesign} from '../sim/design'
@@ -412,23 +413,36 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   const { tab, existing, copy, screen, game, change, go, setup } = props
   const editing = !!existing && !copy
   const first = bases.find(b => tab === 'menu' ? b.id === 'latte' : b.category === tab)!
-  const [recipe, setRecipe] = useState<ProductDesign>(existing ?? {
+  const [draft]=useState(()=>{
+    const saved=setup&&recoverRecipe(game)
+    return saved&&saved.tab===tab&&saved.view===props.view?saved:null
+  })
+  const firstRecipe:ProductDesign=existing ?? {
     name: '', price: first.price, base: first.id, temp: first.temps[0], color: colorways[0][1],
     flavor: tab === 'menu' ? 'vanilla' : tab === 'bakery' ? 'berry' : '', topping: '',
-  })
-  const [name, setName] = useState<string | null>(editing ? existing.name : null)
-  const [price, setPrice] = useState<number | null>(editing ? existing.price : null)
+  }
+  const [recipe, setRecipe] = useState<ProductDesign>(draft?.recipe??firstRecipe)
+  const [name, setName] = useState<string | null>(draft ? draft.name : editing ? existing.name : null)
+  const [price, setPrice] = useState<number | null>(draft ? draft.price : editing ? existing.price : null)
   const [confirm, setConfirm] = useState(false)
-  const [special, setSpecial] = useState(editing ? existing.special : false)
+  const [special, setSpecial] = useState(draft ? draft.special : editing ? existing.special : false)
   const canFeature = game.products.filter(p => p.special && (!editing || p.id !== existing.id)).length < MAX_SPECIALS
   const generated = defaultName(game, recipe)
   const item = designProduct({...recipe, name: name ?? generated})
   item.price = price ?? item.suggested
   const pattern=housePour(item)
-  const snapshot = JSON.stringify([item.name, item.price, special, item.base, item.temp, item.color, pattern,
-    item.flavor, item.topping, item.milk, item.decaf])
-  const initial = useRef(snapshot)
-  const dirty = snapshot !== initial.current
+  const snapshot=(p:Product,star:boolean)=>JSON.stringify([p.name,p.price,star,p.base,p.temp,p.color,housePour(p),
+    p.flavor,p.topping,p.milk,p.decaf])
+  const [initial] = useState(()=>{
+    const start=designProduct({...firstRecipe,name:editing?existing.name:defaultName(game,firstRecipe)})
+    return editing?snapshot(start,existing.special):snapshot({...start,price:start.suggested},false)
+  })
+  const dirty=snapshot(item,special)!==initial
+  useLayoutEffect(()=>{
+    if(!setup)return
+    if(dirty)keepRecipe(game,{tab,view:props.view,recipe,name,price,special})
+    else clearRecipe()
+  },[setup,dirty,game,tab,props.view,recipe,name,price,special])
   const discard = useRef<HTMLDialogElement>(null)
   const destination = useRef('')
   useLayoutEffect(() => { props.onDirty?.(dirty) }, [props.onDirty, dirty])
