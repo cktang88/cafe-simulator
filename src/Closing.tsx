@@ -3,7 +3,6 @@ import {ArrowRight,Star} from 'lucide-react'
 import {cashChange,margin,money,profit,weekday,type Game} from './sim'
 import {openingPlan,wasteNote} from './sim/opening'
 import {repeatCandidates} from './sim/products'
-import {neighborhoodOffer,preorderPlan} from './sim/preorder'
 import {Logo} from './Art'
 
 function toggle(set:ReadonlySet<string>,id:string){
@@ -20,7 +19,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  const offers=repeatCandidates(g)
  const [booked,book]=useState(!!g.preorder)
  const morning=useMemo(()=>openingPlan(g,held,daily,booked),[g,held,daily,booked])
- const invite=useMemo(()=>preorderPlan(g,g.preorder??neighborhoodOffer(g)),[g])
+ const invite=morning.invitation
  const scheduled=morning.lines.filter(line=>!daily.has(line.id))
  const best=Object.entries(l.byProduct).sort((a,b)=>b[1]-a[1])[0]
  const review=g.log.find(x=>x.day===g.day&&x.kind==='review')
@@ -60,23 +59,23 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
    {l.lost>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>reason+' '+n).join(' · ')}</p>}
    {best&&<p>Best seller · {l.productNames[best[0]]??g.products.find(p=>p.id===best[0])?.name} × {best[1]}</p>}
    {!!l.waste&&<p>{wasteNote(l)}</p>}
-   {invite?<label className="pickup-note">
+   {invite?<div className="pickup-note">
      <span className="eyebrow">{invite.plan.customer} · {g.regulars[invite.plan.customer]} visits</span>
      <blockquote>{g.preorder?'“See you at opening for the team order.”':'“Can I pick up three of my usual for the team each morning, Wednesday to Friday?”'}</blockquote>
      <strong>3 × {invite.plan.name}{invite.plan.modifier?' · '+invite.plan.modifier:''}</strong>
-     <small>{money(invite.ticket.total)} at pickup · {money(invite.cost)} in supplies · ~{Math.ceil(invite.ticket.duration)} min</small>
-     <span className="pickup-check">
+     <small>{money(invite.ticket.total)} per pickup · {money(invite.cost)} in supplies · ~{Math.ceil(invite.ticket.duration)}&nbsp;min</small>
+     <label className="pickup-check">
        <input type="checkbox" checked={booked} onChange={e=>book(e.target.checked)}/>
        {g.preorder?'Keep':'Book'} {invite.plan.until-g.day} {invite.plan.until-g.day===1?'pickup':'pickups'} at opening
-     </span>
+     </label>
      {!booked&&g.preorder&&<small>Remaining pickups will be canceled.</small>}
-     {booked&&<small>{morning.pickup?.issue?'Check supplies before opening. ':'Payment after service. '}Manage in Menu.</small>}
-   </label>:review&&<blockquote>{review.text}</blockquote>}
+     {booked&&<small>{invite.issue?'Review before opening in Menu.':'Payment after service. Manage in Menu.'}</small>}
+   </div>:review&&<blockquote>{review.text}</blockquote>}
   </div>
   <div className="morning">
     <span className="eyebrow">Day {g.day+1} · {weekday(g.day+1)}</span>
     <h2>Tomorrow morning</h2>
-    {scheduled.length?<p>Uncheck a task to skip it just this once.</p>:!offers.length&&<p>No deliveries or service scheduled.</p>}
+    {scheduled.length?<p>Uncheck a task to skip it just this once.</p>:!offers.length&&<p>No deliveries or maintenance due.</p>}
     {scheduled.map(line=><label key={line.id} className={'delivery'+(line.held?' held':'')}>
        <input type="checkbox" checked={!line.held} onChange={()=>hold(toggle(held,line.id))} aria-label={line.label+' tomorrow'}/>
        <span>{line.quantity?line.quantity+' × ':''}{line.label}</span>

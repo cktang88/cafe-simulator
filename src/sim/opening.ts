@@ -5,7 +5,7 @@ import {openingHelp} from './recovery'
 import {BATCH_SIZE} from './catalog'
 import {restockQuote} from './inventory'
 import {equipmentCatalog} from './equipment'
-import {preorderPlan} from './preorder'
+import {neighborhoodOffer,preorderPlan} from './preorder'
 import type {Game,Ledger} from './types'
 
 export type MorningLine={id:string;label:string;quantity:number;quote:number;cost:number;held:boolean;skipped:boolean}
@@ -48,7 +48,10 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:
   const fixed=fixedCosts(copy)
   const committed=cents(total+fixed.total)
   const overBudget=copy.budget ? Math.max(0,cents(committed-copy.budget)) : 0
-  return {lines,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy),pickup:preorderPlan(copy)}
+  // The request stays visible while the box is unchecked. Price prep
+  // against tomorrow's equipment, stock and speed, even before booking.
+  const invitation=preorderPlan(copy,copy.preorder??g.preorder??neighborhoodOffer(g))
+  return {lines,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy),invitation}
 }
 
 // A canceled ticket or a spoiled carton during service also counts as

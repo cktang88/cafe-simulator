@@ -38,8 +38,14 @@ export function openDay(g: Game): Result {
   g.nextIncident = scheduleIncident(g,true)
   log(g, `${g.brand.name} is open for day ${g.day}.`)
   const pickup=preorderPlan(g)
-  if(pickup)queuePreorder(g,pickup.ticket)
-  else arrive(g,g.day === 1)
+  if(pickup){
+    // The regular is waiting outside. Give their batch a short head start
+    // without replacing the first walk-in or holding back the morning rush.
+    queuePreorder(g,pickup.ticket)
+    setWalkIn(g,g.time+3)
+    return null
+  }
+  arrive(g,g.day === 1)
   setWalkIn(g, Math.max(nextArrival(g), g.time + (g.day === 1 && g.orders.length ? 30 : 0)))
   return null
 }

@@ -19,8 +19,8 @@ function TeamPickup({game,go,change}:PanelProps){
       <div>
         <span className="mg-eyebrow">{plan.customer} · {formatTime(game.openHour*60)} pickup</span>
         <h3>3 × {plan.name}{plan.modifier?' · '+plan.modifier:''}</h3>
-        <p>{money(ticket.total)} due · {money(cost)} in supplies · ~{Math.ceil(ticket.duration)} min</p>
-        {issue?<p className="mg-warn">{issue}</p>:<small>Ready for prep at opening · {plan.until-game.day+1} left</small>}
+        <p>{money(ticket.total)} due · {money(cost)} in supplies · ~{Math.ceil(ticket.duration)}&nbsp;min</p>
+        {issue?<p className="mg-warn">{issue}</p>:<small>Ready for prep at opening · {plan.until===game.day?'Last pickup':plan.until-game.day+1+' pickups left'}</small>}
       </div>
     </div>
     {asked?<div className="slip-accept">

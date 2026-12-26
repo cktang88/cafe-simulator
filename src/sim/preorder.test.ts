@@ -44,7 +44,8 @@ test('a satisfied regular proposes a three-day run with no inventory, labor or s
   assert.equal(plan.until,5)
   const no=openingPlan(g)
   const yes=openingPlan(g,undefined,undefined,true)
-  assert.ok(yes.pickup)
+  assert.ok(yes.invitation)
+  assert.deepEqual(yes.invitation,no.invitation)
   assert.deepEqual(no.lines,yes.lines)
   assert.equal(yes.total,no.total)
   assert.equal(yes.committed,no.committed)
@@ -75,6 +76,8 @@ test('the crew takes normal paid prep time for three consecutive openings and pr
     ok(openDay(g))
     const order=g.orders[0]
     assert.equal(order.preorder,true)
+    assert.equal(g.nextArrival,g.time+3)
+    assert.ok(g.approaching&&g.approaching!==plan.customer)
     assert.deepEqual(order,quoted.ticket)
     assert.equal(g.inventory.cups.qty,stock)
     assert.equal(freeQty(g,'cups'),stock-3)
@@ -95,6 +98,26 @@ test('the crew takes normal paid prep time for three consecutive openings and pr
     finish(g)
     assert.equal(!!g.preorder,day<5)
   }
+})
+test('quote uses tomorrow’s prep time and protects walk-in stock before any crew clock in',()=>{
+  const g=tuesday()
+  g.delay=1.8
+  const final=openingPlan(g,undefined,undefined,true)
+  const today=preorderPlan(g,neighborhoodOffer(g))!
+  assert.ok(final.invitation!.ticket.duration<today.ticket.duration)
+  ok(nextDay(g,undefined,undefined,true))
+  assert.deepEqual(preorderPlan(g),final.invitation)
+  // Reserve the last three cups. Opening sales must leave these untouched.
+  g.inventory.cups={qty:3,par:0,lots:[{qty:3,expires:0}]}
+  g.staff[0].startHour++
+  ok(openDay(g))
+  const firstWalkIn=g.approaching
+  tick(g,2.1)
+  assert.notEqual(g.approaching,firstWalkIn)
+  assert.equal(g.orders[0].status,'waiting')
+  assert.equal(g.inventory.cups.qty,3)
+  assert.equal(freeQty(g,'cups'),0)
+  reload(g)
 })
 test('a missing pack pauses opening and a buy or a cancellation clears it without phantom sales',()=>{
   const g=tuesday()
