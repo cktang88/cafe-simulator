@@ -1,4 +1,5 @@
 import { validPour } from './pours'
+import { validConcern } from './cupCheck'
 import {validCheckIn} from './tableTalk'
 import { validReservations } from './tables'
 import { activities, validHouse } from './house'
@@ -194,6 +195,8 @@ function validTicket(g: Game, o: Order): boolean {
     default: return false
   }
   if (cents(total) !== o.total || !sameAmounts(o.ingredients,recipe)) return false
+  if(o.concern&&(!Object.keys(recipe).length||o.status==='waiting'||
+      o.status==='making'&&o.remedy!=='remake'||o.remedy==='remake'&&o.precision!==null))return false
   if (o.status === 'waiting') return o.assigned === null && o.precision === null && o.startedAt === 0 && o.readyAt === 0
   if (!numeric(o.startedAt,o.arrivedAt,g.time)) return false
   if (o.status === 'ready') return o.assigned === 'player' && numeric(o.readyAt,o.startedAt,g.time) &&
@@ -203,12 +206,15 @@ function validTicket(g: Game, o: Order): boolean {
 }
 
 function validIntent(v:Order|Visit){
-  return (v.topic===undefined||integer(v.topic,0,1)) && (v.wantsSeat===undefined||typeof v.wantsSeat==='boolean') &&
+  return (v.concern===undefined?v.remedy===undefined:
+    validConcern(v.concern)&&(v.remedy===undefined||v.remedy==='credit'||v.remedy==='remake')) &&
+    (v.topic===undefined||integer(v.topic,0,1)) && (v.wantsSeat===undefined||typeof v.wantsSeat==='boolean') &&
     (v.reply===undefined||['chat','confirm','quick'].includes(v.reply))
 }
 
 function validVisit(g:Game,v:Visit):boolean{
   if(!plain(v)||!validIntent(v)||!integer(v.day,1,g.day)||!productId(g,v.favorite)||!integer(v.rating,1,5))return false
+  if(v.concern&&!v.temp)return false
   if(v.base===undefined)return [v.itemName,v.temp,v.persona,v.party,v.takeaway,v.modifier,v.oat,v.decaf]
     .every(field=>field===undefined)
   const base=bases.find(b=>b.id===v.base)

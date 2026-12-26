@@ -250,8 +250,8 @@ function App(){
    if(change(()=>openDay(g))){pause(false);sound.door();select('')}
  }} show={show} controls={controls}/>
  </div>}
- {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={accuracy=>{
- if(change(()=>finishOrder(g,prep.id,accuracy))){
+ {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={(accuracy,readings)=>{
+ if(change(()=>finishOrder(g,prep.id,accuracy,readings))){
    sound.ready(prep);msg('Technique '+Math.round(accuracy*100)+'% · Ready to serve')
  }
  make('')

@@ -117,6 +117,8 @@ export type Activity = 'laptop' | 'phone' | 'chat' | 'call' | 'read' | 'break'
 export type Reply = 'chat' | 'confirm' | 'quick'
 export type OwnerFocus = 'shared' | 'specials' | 'requests'
 export interface Order {
+  concern?: import('./cupCheck').Concern
+  remedy?: import('./cupCheck').Remedy
   passed?: true // release this waiting ticket to the team immediately
   chairs?: string[]
   companions?: number[] // portrait IDs in seat order, excluding the lead
@@ -253,6 +255,8 @@ export interface Game {
   supplierDebt?: number // balance of signed recovery agreements
 }
 export interface Visit {
+  concern?: import('./cupCheck').Concern
+  remedy?: import('./cupCheck').Remedy
   topic?: number
   wantsSeat?: boolean
   reply?: Reply

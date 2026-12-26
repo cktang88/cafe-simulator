@@ -8,7 +8,7 @@ import {ProductArt} from './Art'
 import {Manual3D,type PrepClock} from './Manual3D'
 import './manual.css'
 
-type Props={g:Game;order:Order;quality:boolean;skip:()=>void;finish:(score:number)=>void}
+type Props={g:Game;order:Order;quality:boolean;skip:()=>void;finish:(score:number,readings:readonly number[])=>void}
 const initial=():PrepClock=>({time:0,progress:0,finish:0,measure:0})
 
 export function Manual({g,order,quality,skip,finish}:Props){
@@ -17,6 +17,7 @@ export function Manual({g,order,quality,skip,finish}:Props){
   const steps=useMemo(()=>preparation(p,order),[p,order])
   const [results,setResults]=useState<number[]>([])
   const [feedback,feedbackNow]=useState<number|null>(null)
+  const readings=useRef<number[]>([])
   const [visible,setVisible]=useState(-1)
   const [fallback,noPreview]=useState(false)
   const opening=useRef<HTMLDivElement>(null)
@@ -36,6 +37,7 @@ export function Manual({g,order,quality,skip,finish}:Props){
   const act=()=>{
     if(!ready||feedback!==null||committed.current)return
     committed.current=true
+    readings.current[index]=clock.current.measure
     const accuracy=techniqueScore(s,clock.current.measure)
     feedbackNow(accuracy)
   }
@@ -73,7 +75,7 @@ export function Manual({g,order,quality,skip,finish}:Props){
           if(elapsed>=630){
             const next=[...results,feedback]
             clock.current=initial()
-            if(next.length===steps.length)finish(next.reduce((sum,v)=>sum+v,0)/steps.length)
+            if(next.length===steps.length)finish(next.reduce((sum,v)=>sum+v,0)/steps.length,readings.current)
             else {setResults(next);feedbackNow(null)}
             return
           }

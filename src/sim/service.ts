@@ -1,6 +1,7 @@
 import { departing } from './party'
 import { focusSpot } from './tables'
 import { character, satisfaction } from './dialogue'
+import { taste } from './cupCheck'
 import { atmosphere, respondToNoise, seatingTime } from './house'
 import { comfort, onDuty } from './business'
 import { adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
@@ -60,10 +61,15 @@ export function startOrder(g: Game, id: string): Result {
   return null
 }
 
-export function finishOrder(g: Game, id: string, accuracy: number): Result {
+export function finishOrder(g: Game, id: string, accuracy: number, readings?: readonly number[]): Result {
   const order = g.orders.find(o => o.id === id)
   if (!order || order.assigned !== 'player' || order.status !== 'making') return 'No active prep for this ticket.'
   if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 1) return 'Invalid timing score.'
+  if(readings&&!order.remedy){
+    const p=g.products.find(q=>q.id===order.items[0].productId)!
+    const concern=taste(p,order,readings,character(order)==='particular')
+    if(concern)order.concern=concern
+  }
   order.precision = accuracy
   order.readyAt = g.time
   order.status = 'ready'
