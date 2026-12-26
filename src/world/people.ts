@@ -5,6 +5,7 @@ import {dispose as disposeAttachments} from './build'
 import {expression} from './expression'
 import {workPose} from './workPose'
 import {seatPose} from './seatPose'
+import {wardrobe} from './wardrobe'
 
 export type Role = 'guest' | 'staff' | 'seated'
 export type Work = 'idle' | 'cash' | 'brew' | 'mix'
@@ -110,7 +111,8 @@ function complexion(mat: T.MeshStandardMaterial) {
   }
 }
 
-function prepare(scene: T.Group) {
+function prepare(scene: T.Group, key: string) {
+  wardrobe(scene, key)
   scene.traverse(mesh => {
     if (!skinned(mesh)) return
     mesh.userData.shared = true
@@ -138,7 +140,7 @@ function prepare(scene: T.Group) {
 function acquire(key: string) {
   let model = models.get(key)
   if (!model) {
-    const ready = loader.loadAsync(path(key)).then(file => prepare(file.scene)).catch(error => {
+    const ready = loader.loadAsync(path(key)).then(file => prepare(file.scene, key)).catch(error => {
       // A later request should retry a transient fetch failure.
       if (models.get(key) === model) models.delete(key)
       throw error
