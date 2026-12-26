@@ -3,8 +3,11 @@ import { local, seating, type Point, type Pose, type Seat, type LayoutTurns } fr
 
 export const distance=(a:Point,b:Point)=>Math.hypot(b.x-a.x,b.z-a.z)
 export const entry={x:-.334,z:-7.67}, exit={x:.334,z:-7.67}
+// Leave the right-hand lane clear for pickup. Offset the second guest
+// far enough to see past the person paying and glance toward the till.
+const waiting=[-.405,-.202,-.341,-.266,-.319,-.171,-.308]
 export const lane=(i:number):Pose=>i===0?{x:0,z:-.88,yaw:0}:
-  {x:i%2?-.271:-.34,z:-.95-i*.842,yaw:i%2?.13:.06}
+  {x:waiting[(i-1)%waiting.length],z:-.95-i*.842,yaw:i===1?.242:i%2?.124:-.047}
 
 type Obstacle=Point&{c:number;s:number;w:number;d:number;r:number;slot:number}
 const cols=93, rows=70, count=cols*rows, clearance=.202
