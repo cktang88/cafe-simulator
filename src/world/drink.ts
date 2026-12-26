@@ -3,6 +3,7 @@ import type {ProductDesign} from '../sim'
 import {group, mat, shape} from './build'
 import {surfaceMap} from './drinkFoam'
 import {finishDrink} from './drinkFinish'
+import {fruitAndSpice, hasLemon} from './drinkFruit'
 import {chilled} from './drinkIce'
 import {drinkBlend, hex, liquidMap, type Blend} from './drinkLiquid'
 import {makeVessel, vessel, type Vessel} from './drinkware'
@@ -90,7 +91,7 @@ export function makeDrink(p:ProductDesign, detail = true) {
   makeVessel(inside,cup,detail)
   const body = group(inside)
   const column = cup.clear ? fillColumn(body,cup,p,blend,detail) : undefined
-  const ice = p.temp==='iced' ? chilled(body,blend,cup,detail,p.base==='matcha-tonic') : undefined
+  const ice = p.temp==='iced' ? chilled(body,blend,cup,detail,p.base==='matcha-tonic',hasLemon(p)) : undefined
   const surface = group(body)
   const maxRadius = cup.radius((cup.level-cup.floor)/(cup.rim-cup.floor))
   const rise = p.topping==='foam' ? 10 : p.base==='cappuccino' ? 19 : 0
@@ -98,6 +99,7 @@ export function makeDrink(p:ProductDesign, detail = true) {
   const decorated = rise || (p.temp==='hot' && blend.milk)
     ? pool(surface,p,blend,detail,maxRadius,true,rise) : undefined
   const garnish = finishDrink(surface,p,maxRadius,rise,detail)
+  const accent = fruitAndSpice(inside,garnish,p,maxRadius,rise,detail)
   let previous = -1
   const animate = (fraction:number,finish:boolean,time:number) => {
     const height = cup.floor + (cup.level-cup.floor)*fraction
@@ -114,6 +116,7 @@ export function makeDrink(p:ProductDesign, detail = true) {
     surface.rotation.z = Math.sin(time*2.13)*motion
     surface.position.y = height
     garnish.visible = finish
+    if (accent) accent.visible = finish && body.visible
     plain.visible = !decorated || !finish
     if (decorated) decorated.visible = finish
     return (height + (finish && body.visible ? rise : 0))*.001
