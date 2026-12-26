@@ -3,6 +3,7 @@ import * as T from 'three'
 import {box,cyl,group,lathe,line,mat,plane,canvasTex,random,shape} from './build'
 import type {Palette} from './interior'
 import {breadDisplay,crustMaterial} from './shelfBread'
+import {bagelStand} from './shelfBagels'
 import {breadBaskets} from './shelfBasket'
 import {wrappedLoaves} from './shelfSleeves'
 import {stationery} from './shelfStationery'
@@ -12,7 +13,7 @@ import type {Brand} from '../sim'
 
 // Stage a 68 cm bay. Adjacent bays have clearance at the ends for shelf pins.
 // Paint the label sheet once per room so even the books share a single draw.
-export const goods=['espresso','filter','mugs','tea','pots','books','paper','sacks','bread','willow','country','sleeves','pitchers','plates','parcels','trays','bottles','empty'] as const
+export const goods=['espresso','filter','mugs','tea','pots','books','paper','sacks','bread','willow','country','sleeves','bagels','tier','pitchers','plates','parcels','trays','bottles','empty'] as const
 export type Goods=typeof goods[number]
 const legend=['EARL GREY','OOLONG','HOUSE','DECAF','CACAO','SUGAR','CEREMONIAL','FLOUR','RYE','WHOLE WHEAT','OATS','BLEND Nº 2','GRANOLA','ROOIBOS','VANILLA','RAW HONEY']
 
@@ -75,6 +76,7 @@ export function shelfGoods(m:Palette,brand:Brand){
   let loaves:ReturnType<typeof breadDisplay>
   let crust:T.MeshStandardMaterial,baskets:ReturnType<typeof breadBaskets>
   let labels:ReturnType<typeof stationery>
+  let bagels:ReturnType<typeof bagelStand>
   return (parent:T.Group,name:Goods,x:number,y:number,z:number,seed:number)=>{
     if(name==='empty')return
     const r=random(seed*143+462)
@@ -144,6 +146,9 @@ export function shelfGoods(m:Palette,brand:Brand){
     }else if(name==='willow'||name==='country'){
       baskets??=breadBaskets(crust??=crustMaterial(),labels??=stationery(m,brand))
       baskets(g,seed,name==='country')
+    }else if(name==='bagels'||name==='tier'){
+      bagels??=bagelStand(m,labels??=stationery(m,brand))
+      bagels(g,seed,name==='tier')
     }else if(name==='trays'){
       for(let j=0;j<4;j++){
         const tray=group(g,turn()*.035,j*.045,0,turn()*.38)
