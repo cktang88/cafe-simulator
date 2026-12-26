@@ -55,14 +55,14 @@ try{
     const width=page.viewportSize().width
     const errors=await page.evaluate(label=>{
       const errors=[]
-      for(const el of document.querySelectorAll('.team-book,.live-spread,.watch-ticket,.extra-terms,.live-crew button,.mg')){
+      for(const el of document.querySelectorAll('.team-book,.live-spread,.watch-ticket,.extra-terms,.live-crew button,.mg,.ledger-index button')){
         if(el.clientWidth<el.scrollWidth-1)errors.push('overflow '+el.className)
       }
-      for(const el of document.querySelectorAll(label==='team'?
+      for(const el of document.querySelectorAll(label==='office'?'.ledger-index button':label==='team'?
         '.live-counter button,.owner-plan .shift-options button,.extra-hour,.watch-ticket:first-of-type:is(button)':
         '.extra-terms button')){
         const {x,y,width,height}=el.getBoundingClientRect()
-        if(!el.contains(document.elementFromPoint(x+width/2,y+height/2)))errors.push('blocked '+el.textContent)
+        if(y<0||y+height>innerHeight||!el.contains(document.elementFromPoint(x+width/2,y+height/2)))errors.push('blocked '+el.textContent)
         if(width<42||height<38)errors.push('small '+el.textContent)
       }
       return errors
@@ -70,10 +70,21 @@ try{
     assert.deepEqual(errors,[],width+' '+label+' '+errors)
     await page.screenshot({path:output+'/'+label+'-'+width+'.jpg',quality:94})
   }
+  const views=[[1440,850],[390,844],[320,568],[667,375],[568,320]]
   await page.goto(server.resolvedUrls.local[0])
+  await tap('Office')
+  await page.locator('.ledger-index').waitFor()
+  assert.match(await page.locator('.contents [aria-label=Team]').innerText(),/1 on duty/i)
+  assert.match(await page.locator('.contents [aria-label=Finance]').innerText(),/\$11.* over/i)
+  for(const [width,height] of views){
+    await page.setViewportSize({width,height})
+    await capture('office')
+  }
+  await tap('House rules')
+  await page.locator('.house-mix').waitFor()
   await tap('Team')
   await page.locator('.live-crew').waitFor()
-  for(const [width,height] of [[1440,850],[390,844],[320,568],[667,375],[568,320]]){
+  for(const [width,height] of views){
     await page.setViewportSize({width,height})
     await page.locator('.desk .mg').evaluate(el=>el.scrollTop=0)
     await capture('team')

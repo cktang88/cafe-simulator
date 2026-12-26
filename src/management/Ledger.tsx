@@ -1,9 +1,10 @@
 import {useRef,type MouseEvent} from 'react'
 import {listedPortions} from './sellable'
-import {Armchair,ArrowRight,BookOpen,BookMarked,Boxes,ChartNoAxesCombined,ChevronLeft,Clock3,Croissant,Megaphone,Shirt,SwatchBook,Users,Wrench,X} from 'lucide-react'
+import {Armchair,ArrowRight,BookOpen,BookMarked,Boxes,ChartNoAxesCombined,ChevronLeft,Clock3,Croissant,Megaphone,ScrollText,Shirt,SwatchBook,Users,Wrench,X} from 'lucide-react'
 import {Logo} from '../Art'
-import {money,seats,weekday,MAX_STAFF,restockQuote,type Game} from '../sim'
+import {atmosphere,money,onDuty,seats,weekday,MAX_STAFF,restockQuote} from '../sim'
 import {cash,timeLabel,type PanelProps} from './common'
+import {budgetLeft} from './shiftPlan'
 import Management from './index'
 import {Frontispiece} from './Frontispiece'
 import './ledger.css'
@@ -22,16 +23,18 @@ function Directory({game:g,go}:PanelProps){
  const staff=g.staff.filter(p=>p.hired)
  const low=Math.floor(Math.min(...Object.values(g.equipment).map(s=>s.condition)))
  const stock=restockQuote(g)
+ const live=g.phase==='open'||g.phase==='closing'
+ const budget=budgetLeft(g)
  const note:Record<typeof tabs[number][0],string>={
    menu:listed.filter(p=>p.temp).length+' drinks',
    bakery:g.batches.length?g.batches.length+' in oven':listed.filter(p=>p.category==='bakery').length+' listed',
    merch:listed.filter(p=>p.category==='merch').length+' listed',
    stock:stock?cash(stock)+' to refill':'Stocked',
-   staff:staff.length+' of '+MAX_STAFF+' hired',
+   staff:live?staff.filter(p=>onDuty(g,p)).length+' on duty':staff.length+' of '+MAX_STAFF+' hired',
    decor:seats(g)+' seats',
    marketing:g.campaigns.length+' running',
    hours:timeLabel(g.openHour)+' – '+timeLabel(g.closeHour),
-   finance:g.budget?cash(g.budget)+' budget':'Target off',
+   finance:budget===null?'Target off':live?cash(Math.abs(budget))+(budget<0?' over':' left'):cash(g.budget)+' budget',
    equipment:low===100?'Serviced':low+'% minimum',
  }
  return <div className="mg ledger-index">
@@ -39,7 +42,12 @@ function Directory({game:g,go}:PanelProps){
     <div className="volume-title"><span>House records</span><h3>{g.brand.name}</h3></div>
     <Frontispiece game={g}/>
     <div className="bookplate"><span>{weekday(g.day)} · Day {g.day}</span><i/>{g.weather}</div>
-    <button onClick={()=>go('studio')}><SwatchBook size={19}/>Design studio <ArrowRight size={16}/></button>
+    <div className="office-links">
+      {live&&<button onClick={()=>go('policies')} aria-label="House rules">
+        <ScrollText size={18}/>House rules <small>{atmosphere(g).label}</small><ArrowRight size={16}/>
+      </button>}
+      <button onClick={()=>go('studio')}><SwatchBook size={19}/>Design studio <ArrowRight size={16}/></button>
+    </div>
   </div>
   <div className="contents">
     <h3>Contents</h3>
