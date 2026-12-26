@@ -1,0 +1,79 @@
+export const LOD_HEADER=0x31444f4c // LOD1
+import * as T from 'three'
+import type {Lens} from './lens'
+import {loading} from './readiness'
+
+type Station='espresso'|'tea'
+type Geometry=T.BufferGeometry
+const reduced=new WeakMap<Geometry,Geometry>()
+const cached=new Map<Station,Promise<ArrayBuffer>>()
+
+function indices(id:Station){
+  let data=cached.get(id)
+  if(!data){
+    data=fetch(import.meta.env.BASE_URL+'bar/'+id+'.lod').then(res=>{
+      if(!res.ok||!res.body)throw Error('Missing station detail')
+      return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    })
+    cached.set(id,data)
+    data.catch(()=>cached.delete(id))
+  }
+  return data
+}
+
+// Change the index, not the vertex buffers. A late AO bake replaces the color
+// attribute on the shared object and both detail levels see the same light.
+export function stationLevels(group:T.Group,bytes:ArrayBuffer){
+  const n=group.children.length
+  const headerSize=(2+3*n)*4
+  if(bytes.byteLength<headerSize || bytes.byteLength%2)return
+  const header=new Uint32Array(bytes,0,2+3*n)
+  if(header[0]!==LOD_HEADER||header[1]!==n)return
+  let cursor=headerSize
+  const pairs:{mesh:T.Mesh;near:Geometry;far:Geometry}[]=[]
+  for(let i=0;i<n;i++){
+    const mesh=group.children[i]
+    if(!(mesh instanceof T.Mesh))return
+    const near=mesh.geometry as Geometry
+    const v=header[2+i*3],count=header[3+i*3],size=header[4+i*3]
+    if(near.attributes.position.count!==v||near.index?.count!==count||
+      size>count||size%3||cursor+size*2>bytes.byteLength)return
+    if(!size)continue
+    let far=reduced.get(near)
+    if(!far){
+      const array=new Uint16Array(bytes,cursor,size)
+      if(array.some(j=>j>=v))return
+      far=new T.BufferGeometry()
+      far.attributes=near.attributes
+      far.setIndex(new T.BufferAttribute(array,1))
+      reduced.set(near,far)
+    }
+    pairs.push({mesh,near,far})
+    cursor+=size*2
+  }
+  if(cursor!==bytes.byteLength)return
+  let close=true
+  return (camera:T.PerspectiveCamera)=>{
+    // Stations are rigid, centered on their worktops. Zooming the studio
+    // camera or stepping up to either end should bring back the trim.
+    const pos=group.position,eye=camera.position
+    const dx=Math.max(0,Math.abs(eye.x-pos.x)-.74)
+    const dy=pos.y+.245-eye.y,dz=pos.z-eye.z
+    const threshold=(close?1.92:1.69)*camera.zoom*Math.max(1,50/camera.fov)
+    const next=dx*dx+dy*dy+dz*dz<=threshold*threshold
+    if(next===close)return
+    close=next
+    for(const {mesh,near,far} of pairs)mesh.geometry=close?near:far
+  }
+}
+
+export function stationLOD(lens:Lens,group:T.Group,id:Station){
+  if(typeof window!=='undefined'&&import.meta.env?.BASE_URL){
+    // A missing or outdated optimization must never hide the real machine.
+    loading(indices(id).then(data=>{
+      const swap=stationLevels(group,data)
+      if(swap)lens.detail.push(swap)
+    }).catch(()=>{}))
+  }
+  return group
+}

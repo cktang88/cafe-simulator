@@ -1,3 +1,4 @@
+import {stationLOD} from './stationLOD'
 import {storefront} from './storefront'
 import {enamel} from './enamel'
 import {retail} from './retail'
@@ -61,8 +62,8 @@ export async function room(l:Lens,g:Game,mode:View,softwareShaders=false){
    building.add(architecture(m,l.actors,g.brand),fixtures(m,g))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
    root.add(street(),storefront(m,g))
-   place(root,enamel(makeBar(),m.design),barX,barY,0)
-   place(root,makeTea(),teaX,teaY,teaZ,Math.PI)
+   place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
+   place(root,stationLOD(l,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
    const [decor,small,display]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces),props(m),retail(m,g),baking])
    root.add(decor.root,small,display.root)
    syncDisplays=display.sync

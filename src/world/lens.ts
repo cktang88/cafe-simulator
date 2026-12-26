@@ -105,6 +105,7 @@ export class Lens {
  readonly scene=new T.Scene()
  readonly staticRoot=new T.Group()
  readonly actors=new T.Group()
+ readonly detail:((camera:T.PerspectiveCamera)=>void)[]=[]
  readonly software:boolean
  quality=true
  private raw:T.WebGLRenderTarget
@@ -166,6 +167,7 @@ export class Lens {
    this.actors.visible=false
    this.staticRoot.visible=true
    if(refresh){
+    for(const update of this.detail)update(this.camera)
     r.shadowMap.needsUpdate=shadow
     r.setRenderTarget(this.raw)
     r.render(this.scene,this.camera)

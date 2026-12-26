@@ -1,3 +1,4 @@
+import {stationLOD} from './stationLOD'
 import * as T from 'three'
 import type {Game} from '../sim'
 import type {Plan} from '../sim/renovation'
@@ -43,8 +44,8 @@ export function fitOut(lens:Lens,g:Game){
   const building=group(root)
   const shell=group(building),bar=group(building)
   const seats=group(root),plants=group(root),display=group(root),facade=group(root)
-  const machine=place(root,makeBar(),barX,barY,0)
-  place(root,makeTea(),teaX,teaY,teaZ,Math.PI)
+  const machine=place(root,stationLOD(lens,makeBar(),'espresso'),barX,barY,0)
+  place(root,stationLOD(lens,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
   root.add(street())
   const fill=new T.PointLight(0xfff2e8,.86,3,1.65)
   fill.position.set(.68,1.87,.257)
