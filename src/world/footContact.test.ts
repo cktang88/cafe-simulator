@@ -41,3 +41,34 @@ test('the body and both soles share one draw above the mat, boards and pavement'
   assert(profile.getZ(0)>.2)
   dispose(root)
 })
+
+test('hip and finger contact follows the seated pose, reach, chair and tabletop',()=>{
+  const root=new T.Group()
+  for(const side of ['L','R'])for(const name of ['Foot','Toe0','Finger22']){
+    const bone=new T.Bone()
+    bone.name=side+name
+    bone.position.set(side==='L'?.13:-.13,.765,.404)
+    root.add(bone)
+  }
+  const place=footContact(root)!
+  const mesh=root.getObjectByName('shoe contact') as T.Mesh
+  const geo=mesh.geometry,p=geo.getAttribute('position'),profile=geo.getAttribute('profile')
+  place(0,0)
+  assert.equal(geo.drawRange.count,30)
+  root.userData.furniture='bistro'
+  place(0,1)
+  assert.equal(geo.drawRange.count,48)
+  assert.ok(p.getY(20)+mesh.position.y>.48&&p.getY(20)+mesh.position.y<.484)
+  assert.ok(p.getY(24)+mesh.position.y>.753&&p.getY(24)+mesh.position.y<.757)
+  assert.ok(profile.getZ(24)>.47&&profile.getZ(28)>.47)
+  root.getObjectByName('LFinger22')!.position.y+=.19
+  place(0,1)
+  assert.equal(profile.getZ(24),0)
+  assert.ok(profile.getZ(28)>.47)
+  root.userData.furniture='sofa'
+  place(0,1)
+  assert.equal(geo.drawRange.count,36)
+  place(0,.4)
+  assert.equal(geo.drawRange.count,30)
+  dispose(root)
+})
