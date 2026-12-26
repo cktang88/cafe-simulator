@@ -1,5 +1,8 @@
 import { occupied, seats } from './business'
-import { adjustReputation, canSpend, clamp, log, pick, random, spend } from './common'
+import { adjustReputation, canSpend, cents, clamp, log, money, pick, random, spend } from './common'
+import { ingredients } from './catalog'
+import { bookPickup, pickupProduct, type Pickup } from './customers'
+import { buyStock, consume, freeQty, ingredientCost } from './inventory'
 import type { Game, Incident, Result } from './types'
 
 // We save the choices as plain data. Keep all effects here so a suspended
@@ -13,6 +16,9 @@ interface Response {
   delay?: number
   patience?: number
   seats?: number
+  pickup?: Pickup
+  resupply?: string
+  discardMilk?: boolean
 }
 interface Scenario {
   id: string
@@ -25,6 +31,7 @@ interface Scenario {
 const scenarios: Scenario[] = [
   {
     id:'grinder', title:'A tired grinder',
+    when:g=>g.products.some(p=>p.enabled&&p.temp&&!!(p.ingredients.beans||p.ingredients.decaf)),
     description:'The grinder is running hot. A technician on this block has an opening right now.',
     options:[
       {label:'Book a service', detail:'Restore the coffee bar to 100%. Prep time −8% today.', cost:22, delay:.92},
@@ -142,6 +149,51 @@ const scenarios: Scenario[] = [
       {label:'Swap recommendations', detail:'Help guests find both shops. Reputation +0.04.', cost:0, reputation:.04},
     ],
   },
+  {
+    id:'pastry-box', title:'A box for the studio',
+    description:'A design studio across the street needs three matching pastries for a client meeting.',
+    when:g=>!!pickupProduct(g,'bakery'),
+    options:[
+      {label:'Take the order', detail:'Reserve three pieces. Pack and serve the pickup ticket for payment.', cost:0, pickup:'bakery'},
+      {label:'Keep the display stocked', detail:'Leave the pastries available for walk-ins.', cost:0},
+    ],
+  },
+  {
+    id:'tea-run', title:'After yoga',
+    description:'Three friends are leaving the yoga studio. They would like the same matcha to take away.',
+    when:g=>!!pickupProduct(g,'matcha'),
+    options:[
+      {label:'Start a pickup ticket', detail:'Reserve ingredients and three cups. Collect payment at handoff.', cost:0, pickup:'matcha'},
+      {label:'Decline the call', detail:'Keep the bar free for the current line.', cost:0},
+    ],
+  },
+  {
+    id:'gift-box', title:'Welcome gifts',
+    description:'A local hotel would like three identical pieces of your merchandise for its new hires.',
+    when:g=>!!pickupProduct(g,'merch'),
+    options:[
+      {label:'Reserve the gifts', detail:'Take three from the shelf. Wrap and hand over the order for payment.', cost:0, pickup:'merch'},
+      {label:'Keep the display full', detail:'Save these pieces for individual sales.', cost:0},
+    ],
+  },
+  {
+    id:'cooler', title:'Backup cooler',
+    description:'The small milk cooler has stopped working. The main fridge has room for all but one unopened liter. The milk is still cold.',
+    when:g=>freeQty(g,'milk')>=1000&&freeQty(g,'milk')<=3500,
+    options:[
+      {label:'Rent a cold box', detail:'Keep the extra liter cold through the shift.', cost:6},
+      {label:'Discard the extra milk', detail:'Remove 1 liter from stock and record it as waste.', cost:0, discardMilk:true},
+    ],
+  },
+  {
+    id:'oat-drop', title:'Last oat carton',
+    description:'A supplier on the next block can make a stop now. The offer includes an express delivery charge.',
+    when:g=>freeQty(g,'oat')<700&&g.products.some(p=>p.enabled&&p.temp&&(p.ingredients.oat||p.ingredients.milk)),
+    options:[
+      {label:'Request delivery', detail:'Add a fresh 1-liter carton of oat milk immediately.', cost:8, resupply:'oat'},
+      {label:'Wait for the usual delivery', detail:'Oat substitutions stop when you run out.', cost:0},
+    ],
+  },
 ]
 
 export function scheduleIncident(g: Game, first: boolean): number {
@@ -149,12 +201,18 @@ export function scheduleIncident(g: Game, first: boolean): number {
   return at < g.closeHour*60 - 50 ? at : 1441
 }
 
+function description(scene:Scenario,g:Game) {
+  const kind=scene.options[0].pickup
+  const p=kind&&pickupProduct(g,kind)
+  return p?scene.description+' 3 × '+p.name+' · '+money(3*p.price)+'.':scene.description
+}
+
 export function triggerIncident(g: Game): void {
   const candidates = scenarios.filter(s => !g.recentIncidents.includes(s.id) && (!s.when || s.when(g)))
   const scene = pick(g, candidates)
   g.recentIncidents = [...g.recentIncidents.slice(-4), scene.id]
   const options: Incident['options'] = scene.options.map(({label,detail,cost}) => ({label,detail,cost}))
-  g.event = {id:scene.id, title:scene.title, description:scene.description, options}
+  g.event = {id:scene.id, title:scene.title, description:description(scene,g), options}
 }
 
 export function chooseEvent(g: Game, index: number): Result {
@@ -164,7 +222,23 @@ export function chooseEvent(g: Game, index: number): Result {
   if (!Number.isInteger(index) || !response) return 'Choose a response.'
   const error = canSpend(g, response.cost)
   if (error) return error
-  spend(g, 'other', response.cost)
+  // The event pauses time. Recheck availability on resume, particularly
+  // when a serialized shift is opened with an incident still on screen.
+  if(response.pickup&&!bookPickup(g,response.pickup))return 'The pickup stock is no longer available.'
+  let charge=response.cost
+  if(response.resupply){
+    const delivery=buyStock(g,response.resupply,1)
+    if(delivery)return delivery
+    // Only the express fee is overhead. The carton is a supply purchase.
+    charge-=ingredients.find(i=>i.id===response.resupply)!.cost
+  }
+  if(response.discardMilk){
+    if(freeQty(g,'milk')<1000)return 'The milk is reserved for existing tickets.'
+    const carton={milk:1000}
+    consume(g,carton)
+    g.today.waste=cents(g.today.waste+ingredientCost(carton))
+  }
+  spend(g, 'other', charge)
   if (incident.id === 'grinder' && index === 0) g.equipment.espresso.condition = 100
   if (response.reputation) adjustReputation(g, response.reputation)
   if (response.delay) g.delay = clamp(g.delay * response.delay, .6, 2)
@@ -188,9 +262,14 @@ export function validIncidentId(id: string): boolean {
   return scenarios.some(s => s.id === id)
 }
 
-export function matchesIncident(incident: Incident): boolean {
+export function matchesIncident(incident: Incident, g:Game): boolean {
   const scene = scenarios.find(s => s.id === incident.id)
-  return !!scene && incident.title === scene.title && incident.description === scene.description &&
+  if(!scene)return false
+  // These incidents promise specific units of available stock. A changed
+  // inventory cannot be paired with an obsolete offer in an imported save.
+  const stock=scene.options.some(r=>r.pickup||r.resupply||r.discardMilk)
+  if(stock&&scene.when&&!scene.when(g))return false
+  return incident.title === scene.title && incident.description === description(scene,g) &&
     Array.isArray(incident.options) && incident.options.length === scene.options.length &&
     scene.options.every(({label,detail,cost}, i) => {
       const option = incident.options[i]

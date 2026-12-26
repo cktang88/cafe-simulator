@@ -225,7 +225,8 @@ function walkAway(g: Game, name: string, reason: LossReason, cause: string): voi
 }
 
 export function arrive(g: Game, tutorial = false): void {
-  const {name, portrait, previous} = customer(g)
+  const visitor=customer(g)
+  const {name,previous}=visitor
   const profile = persona(g)
   if (g.orders.length >= 8 || (!tutorial && g.orders.length >= 4 && profile.patience < 20)) {
     walkAway(g, name, 'Long line', 'saw the line and kept walking.')
@@ -274,19 +275,13 @@ export function arrive(g: Game, tutorial = false): void {
   if (needCups && !room) return walkAway(g, name, 'No cups', 'needed a takeaway cup.')
   const takeaway = !needCups && (!wantsSeat || !room)
   const regular = !!previous
-  const order: Order = {
-    id:'order-' + ++g.sequence, customer:name, persona:profile.name, portrait,
-    quote:regular && main.id === previous.favorite ? 'The usual, please!' :
+  const quote=regular && main.id === previous.favorite ? 'The usual, please!' :
       regular ? 'Good to see you again!' :
       main.category==='merch' ? pick(g,['This is a gift for a friend.', 'Can you wrap that up for me?', 'I spotted this in your window.']) :
       main.category==='bakery' ? pick(g,['Just something sweet today.', 'I could smell the baking outside.', 'That one looks delicious!']) :
-      pick(g,profile.quotes),
-    items:[], total:0, modifier:'', takeaway, party, regular, arrivedAt:g.time,
-    patience:tutorial ? 60 : cents((profile.patience + (regular ? 3 : 0)) * (.87 + random(g)*.35)),
-    status:'waiting', assigned:null, duration:0, precision:null, startedAt:0, readyAt:0, ingredients:{},
-  }
-  addLine(order, main, party)
-  if (main.temp && takeaway) order.ingredients.cups = party
+      pick(g,profile.quotes)
+  const patience=tutorial ? 60 : cents((profile.patience + (regular ? 3 : 0)) * (.87 + random(g)*.35))
+  const order=beginTicket(g,visitor,profile.name,main,party,takeaway,quote,patience)
   if (!tutorial) {
     const cashier = g.staff.some(e => e.role === 'cashier' && onDuty(g,e))
     if (main.temp) {
@@ -301,10 +296,46 @@ export function arrive(g: Game, tutorial = false): void {
         random(g) < profile.shop + (regular ? .03 : 0) + (cashier ? .025 : 0) + (souvenir.special ? .06 : 0))
       addLine(order, souvenir, 1)
   }
+  queueTicket(g,order,main)
+}
+
+function beginTicket(g:Game, visitor:ReturnType<typeof customer>, profile:string, main:Product,
+  party:number,takeaway:boolean,quote:string,patience:number):Order {
+  const {name,portrait,previous}=visitor
+  const order: Order = {
+    id:'order-' + ++g.sequence, customer:name, persona:profile, portrait,
+    quote,
+    items:[], total:0, modifier:'', takeaway, party, regular:!!previous, arrivedAt:g.time,
+    patience,
+    status:'waiting', assigned:null, duration:0, precision:null, startedAt:0, readyAt:0, ingredients:{},
+  }
+  addLine(order, main, party)
+  if (main.temp && takeaway) order.ingredients.cups = party
+  return order
+}
+
+function queueTicket(g:Game,order:Order,main:Product){
   order.total = cents(order.total)
   if (main.temp) order.duration *= timeFactor(g,drinkStation(main))
   order.duration = cents(order.duration * g.delay)
   g.orders.push(order)
+}
+
+// A caller asks for three identical items. Check the same unreserved
+// stock and cup pool as walk-ins, then put the order into the ordinary
+// queue. Payment is collected only if it is finished and handed over.
+export type Pickup='bakery'|'matcha'|'merch'
+export function pickupProduct(g:Game,kind:Pickup) {
+  if(g.orders.length>=7||kind==='matcha'&&freeQty(g,'cups')<3)return
+  const listed=g.products.filter(p=>p.enabled&&p.category===kind&&p.price<=1.35*p.suggested&&available(g,p)>=3)
+  return listed.find(p=>p.special)??listed[0]
+}
+export function bookPickup(g:Game,kind:Pickup) {
+  const main=pickupProduct(g,kind)
+  if(!main)return false
+  const pickup=beginTicket(g,customer(g),'Office run',main,3,true,'I called ahead for the group order.',48)
+  queueTicket(g,pickup,main)
+  return true
 }
 
 export function knownCustomer(name: string, portrait?: number): boolean {

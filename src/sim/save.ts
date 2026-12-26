@@ -186,7 +186,7 @@ export function validateGame(data: unknown): data is Game {
   if (!active && (g.orders.length || g.guests.length || g.batches.length)) return false
   if (g.phase === 'planning' && g.time !== g.openHour*60) return false
   if (g.phase === 'open' && (g.time >= g.closeHour*60 || g.nextArrival < g.time || g.nextIncident < g.time)) return false
-  if (g.event !== null && (g.phase !== 'open' || !plain(g.event) || !matchesIncident(g.event))) return false
+  if (g.event !== null && (g.phase !== 'open' || !plain(g.event) || !matchesIncident(g.event,g))) return false
   return numeric(g.nextIncident,0,1441) && numeric(g.nextArrival,0,2500) &&
     Array.isArray(g.recentIncidents) && g.recentIncidents.length <= 5 && g.recentIncidents.every(validIncidentId) &&
     numeric(g.delay,.6,2) && numeric(g.demand,.4,8) && Array.isArray(g.log) && g.log.length <= 100 &&
