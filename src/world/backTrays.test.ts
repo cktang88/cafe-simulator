@@ -30,6 +30,10 @@ test('door opens, sheet extends, dough rises and the sold pieces disappear indiv
   assert.notDeepEqual(chamber.array,closed)
   assert.equal(quantity(),6)
   const staged=pose()
+  root.userData.backFocus.drag=.5
+  assert.ok(root.userData.syncBack())
+  assert.ok(Math.abs(pose().x-staged.x-.389/2)<.00001)
+  assert.equal(g.batches.length,0)
   assert.equal(loadOven(g,'muffin',1,0),null)
   const batch=g.batches[0]
   root.userData.backFocus={bay:'oven'}

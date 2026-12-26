@@ -4,7 +4,7 @@ import type { Game } from '../sim/types'
 import { ovenGoods } from './backGoods'
 import { half, type Shop } from './backKit'
 import { rackY, railY, trayPlan, upper } from './backTrayPlan'
-import type { BackFocus } from './backView'
+import {trayExtension, type BackFocus} from './backView'
 
 function queueKey(g:Game,focus?:BackFocus){
   const baked=g.products.filter(p=>p.category==='bakery' && p.stock>0)
@@ -19,7 +19,7 @@ export function trayMotion(b:Shop,g:Game){
   const plan=trayPlan(g)
   let lead=plan.update(b.focus)
   let revision=0
-  b.root.userData.upperTray=(focus:BackFocus)=>upper(plan.lead(focus))
+  b.root.userData.trayRail=(focus:BackFocus)=>plan.lead(focus)
   b.watch(()=>queueKey(g,b.focus),()=>{
     lead=plan.update(b.focus)
     revision++
@@ -32,7 +32,13 @@ export function trayMotion(b:Shop,g:Game){
     const values=opening.filter((_,i)=>upper(i)===top)
     return ()=>Math.min(1,Math.max(...values.map(f=>f()))*2)
   }
-  const extension=(i:number)=>Math.max(0,opening[i]()*2-1)*.389
+  // Preserve the last physical position through a release or the pan
+  // would snap forward for a frame before the door starts closing.
+  const distance=Array<number>(8).fill(.389)
+  const extension=(i:number)=>{
+    if(lead===i)distance[i]=trayExtension(b.focus)
+    return Math.max(0,opening[i]()*2-1)*distance[i]
+  }
   const tray=(i:number,draw:()=>void)=>b.motion(()=>extension(i),(_,z)=>new T.Matrix4().makeTranslation(0,0,z),draw)
   const selected=b.transition(()=>b.focus?.bay==='rack' && !!b.focus.item && b.focus.item===plan.rack[5]?.product.id)
   const rack=(i:number,draw:()=>void)=>{

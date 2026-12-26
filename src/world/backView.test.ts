@@ -55,3 +55,25 @@ test('bay cameras preserve a clear working space next to the order pad',()=>{
     assert.equal(stock.userData.backFocus,null)
   }
 })
+
+test('the handle projects onto the visible tray lip on every rail and device',()=>{
+  for(const aspect of [390/844,1366/768,844/390]){
+    const camera=new T.PerspectiveCamera(62,aspect,.014,70)
+    const kitchen=new T.Group()
+    kitchen.name='kitchen'
+    const lens={camera,staticRoot:kitchen,software:true,config:{focus:{value:0},aperture:{value:0}}} as Parameters<typeof focusBack>[0]
+    for (let i=0;i<8;i++) {
+      kitchen.userData.trayRail=()=>i
+      const ys:number[]=[]
+      for(const drag of [0,.5,1]){
+        focusBack(lens,'kitchen',{bay:'oven',item:'cookie',load:1,drag,grip(x,y){
+          assert.ok(x>.085 && x<(aspect<1?.9:.54),[i,x,y].join())
+          assert.ok(y>.17 && y<(aspect<1?.42:.88),[i,x,y].join())
+          ys.push(y)
+        }})
+      }
+      assert.equal(ys.length,3)
+      assert.ok(ys[0]>ys[1] && ys[1]>ys[2])
+    }
+  }
+})

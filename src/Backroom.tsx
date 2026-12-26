@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
   ArrowDownToLine, ArrowRight, ArrowUpFromLine, Boxes, Check, ChevronDown, CircleAlert,
   ClipboardList, Clock3, Croissant, Flame, Minus, Plus, Snowflake, Wheat, X, type LucideIcon,
@@ -24,6 +24,7 @@ interface Props {
 }
 interface PadProps extends Omit<Props,'focus'> {
   focus:BackFocus
+  grip:RefObject<HTMLButtonElement|null>
   run:(action:()=>Result,message:string,to?:BackFocus,cue?:PrepCue)=>void
 }
 const names:Record<BackBay,string>={
@@ -175,7 +176,52 @@ function CoolingRack({game:g,focus,onFocus,run,go}:PadProps){
   </>
 }
 
-function Oven({game:g,focus,onFocus,run,paused,go}:PadProps){
+/** The handle follows the projected lip of the real selected tray. A tap
+ * has the same effect as a completed drag. Canceling a drag changes no stock. */
+function TrayGrip({focus,onFocus,grip,accept,charge}:Pick<PadProps,'focus'|'onFocus'|'grip'>&{
+  accept:()=>void; charge:number
+}){
+  const pointer=useRef<{id:number;y:number;moved:boolean;progress:number}|null>(null)
+  const pulling=!!focus.pull
+  const cost=charge?' · '+money(charge):''
+  function cancel(){
+    if(!pointer.current)return
+    pointer.current=null
+    if(focus.drag)onFocus({...focus,drag:0})
+  }
+  return <button ref={grip} type="button" className="boh-grip" aria-label={(pulling?'Pull tray':'Push tray')+cost}
+    onPointerDown={e=>{
+      if(!e.isPrimary || e.button!==0)return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      pointer.current={id:e.pointerId,y:e.clientY,moved:false,progress:0}
+    }}
+    onPointerMove={e=>{
+      const p=pointer.current
+      if(!p || e.pointerId!==p.id)return
+      const dy=(e.clientY-p.y)*(pulling?1:-1)
+      if(!p.moved && Math.abs(dy)<5)return
+      p.moved=true
+      const amount=Math.round(24*Math.max(0,Math.min(1,dy/Math.min(93,window.innerHeight*.12))))/24
+      if(p.progress===amount)return
+      p.progress=amount
+      onFocus({...focus,drag:amount})
+    }}
+    onPointerUp={e=>{
+      const p=pointer.current
+      if(!p || p.id!==e.pointerId)return
+      pointer.current=null
+      if(p.moved && p.progress<.78)onFocus({...focus,drag:0})
+      else accept()
+    }}
+    onPointerCancel={cancel}
+    onLostPointerCapture={cancel}
+    onClick={e=>{if(e.detail===0)accept()}}>
+    {pulling?<ArrowDownToLine size={19}/>:<ArrowUpFromLine size={19}/>}
+    <span>{pulling?'Pull':'Push'}{cost}</span>
+  </button>
+}
+
+function Oven({game:g,focus,onFocus,run,paused,go,grip}:PadProps){
   const [count,set]=useState(1)
   const pastries=g.products.filter(p=>p.category==='bakery').sort((a,b)=>Number(b.enabled)-Number(a.enabled))
   const p=pastries.find(p=>p.id===focus.item)??pastries[0]
@@ -188,6 +234,15 @@ function Oven({game:g,focus,onFocus,run,paused,go}:PadProps){
   const morning=g.phase==='planning'
   const ready=g.batches.filter(b=>b.readyAt<=g.time)
   const prev=useRef(ready.length)
+  const accept=()=>{
+    if(active){
+      run(()=>pullTray(g,active),active.qty+' moved to the rack',{bay:'rack',item:active.productId},'plate')
+    }else if(focus.load && p && quote && !quote.blocked){
+      run(()=>loadOven(g,p.id,trays,quote.charge),morning?quote.units+' ready to sell':quote.units+' in the oven',
+        {bay:morning?'rack':'oven',item:p.id},'heat')
+      set(1)
+    }
+  }
   useEffect(()=>{
     if(ready.length>prev.current)prepCue('plate')
     prev.current=ready.length
@@ -201,7 +256,9 @@ function Oven({game:g,focus,onFocus,run,paused,go}:PadProps){
       <span><Clock3 size={15}/> {paused?'Service paused':g.phase==='closing'?'Closing':'Café clock running'}</span>
       <b>{g.orders.length} {g.orders.length===1?'ticket':'tickets'}</b>
     </div>}
-    {active?<Pull {...{game:g,focus,run,onFocus}}/>:<>
+    {(active || (focus.load && quote && !quote.blocked)) &&
+      <TrayGrip focus={focus} onFocus={onFocus} grip={grip} charge={active?0:quote?.charge??0} accept={accept}/>}
+    {active?<Pull game={g} focus={focus} onFocus={onFocus} accept={accept}/>:<>
       {!focus.load && <>
         <div className="boh-line"><strong>Oven trays</strong><b>{used} / {capacity}</b></div>
         {!!g.batches.length && <div className="boh-list">
@@ -235,11 +292,7 @@ function Oven({game:g,focus,onFocus,run,paused,go}:PadProps){
         {quote.blocked?<p className="boh-alert">{quote.blocked}</p>:<p>{morning?'Baked immediately before opening.':
           'Ready at '+formatTime(quote.readyAt!)+'. Pull by hand or let the tray unload automatically.'}</p>}
         {focus.load?<div className="boh-confirm">
-          <button type="button" className="boh-buy" disabled={!!quote.blocked} onClick={()=>{
-            run(()=>loadOven(g,p.id,trays,quote.charge),morning?quote.units+' ready to sell':quote.units+' in the oven',
-              {bay:morning?'rack':'oven',item:p.id},'heat')
-            set(1)
-          }}><ArrowUpFromLine size={17}/> {morning?'Bake & cool':'Slide in & start'}{quote.charge?' · '+money(quote.charge):''}</button>
+          <button type="button" className="boh-buy" disabled={!!quote.blocked} onClick={accept}><ArrowUpFromLine size={17}/> {morning?'Bake & cool':'Slide in & start'}{quote.charge?' · '+money(quote.charge):''}</button>
           <button type="button" className="boh-link" onClick={()=>onFocus({bay:'oven',item:p.id})}>Return dough to bench</button>
         </div>:<button type="button" className="boh-buy" disabled={!!quote.blocked}
           onClick={()=>onFocus({bay:'oven',item:p.id,load:trays})}>
@@ -254,14 +307,13 @@ function Oven({game:g,focus,onFocus,run,paused,go}:PadProps){
   </>
 }
 
-function Pull({game:g,focus,onFocus,run}:Pick<PadProps,'game'|'focus'|'onFocus'|'run'>) {
+function Pull({game:g,focus,onFocus,accept}:Pick<PadProps,'game'|'focus'|'onFocus'>&{accept:()=>void}) {
   const batch=focus.pull!
   const p=g.products.find(item=>item.id===batch.productId)!
   return <>
     <div className="boh-line"><strong>{p.name}</strong><b>{batch.qty} pieces</b></div>
     <p>Heat off · Automatic transfer at {formatTime(unloadAt(g,batch))}</p>
-    <button type="button" className="boh-buy" onClick={()=>run(()=>pullTray(g,batch),
-      batch.qty+' moved to the rack',{bay:'rack',item:p.id},'plate')}>
+    <button type="button" className="boh-buy" onClick={accept}>
       <ArrowDownToLine size={17}/> Pull to cooling rack
     </button>
     <button type="button" className="boh-link" onClick={()=>onFocus({bay:'oven',item:p.id})}>Close oven door</button>
@@ -273,6 +325,7 @@ export function Backroom(props:Props){
   const [note,tell]=useState('')
   const [error,warn]=useState(false)
   const close=useRef<HTMLButtonElement>(null)
+  const grip=useRef<HTMLButtonElement>(null)
   const area=useRef<HTMLDivElement>(null)
   const bay=focus?.bay
   const active=!!focus
@@ -298,7 +351,18 @@ export function Backroom(props:Props){
     return ()=>window.removeEventListener('keydown',key,true)
   },[active,onFocus])
   if(!focus)return <Pins {...props}/>
-  const navigate=(to:BackFocus|null)=>{tell('');onFocus(to)}
+  const position=(x:number,y:number)=>{
+    const handle=grip.current
+    if(!handle)return
+    handle.style.left=x*100+'vw'
+    handle.style.top=y*100+'dvh'
+    handle.hidden=false
+    handle.dataset.placed='true'
+  }
+  const navigate=(to:BackFocus|null)=>{
+    tell('')
+    onFocus(to && (to.load || to.pull) ? {...to,grip:position} : to)
+  }
   const run:PadProps['run']=(action,message,to,cue)=>props.change(()=>{
     const issue=action()
     warn(!!issue)
@@ -309,7 +373,7 @@ export function Backroom(props:Props){
     }
     return issue
   })
-  const pad:PadProps={...props,focus,onFocus:navigate,run}
+  const pad:PadProps={...props,focus,onFocus:navigate,run,grip}
   const group=grouped.find(items=>items.includes(focus.bay))
   const cold=focus.bay==='dairy'||focus.bay==='produce'
   const title=props.room==='kitchen'?'Bakehouse':focus.bay==='desk'?'Receiving desk':cold?'Cold storage':'Dry goods'

@@ -1,5 +1,6 @@
 import type { Batch } from '../sim/types'
 import type { Lens } from './lens'
+import { railY } from './backTrayPlan'
 
 export const stockBays = {
   baking: ['flour','sugar','chips','nuts','cocoa'],
@@ -16,6 +17,14 @@ export interface BackFocus {
   /** A dry run until the player confirms the quantity and supplier cost. */
   load?: number
   pull?: Batch
+  /** Ephemeral interaction only. Never stored on the game or batch. */
+  grip?: (x:number,y:number)=>void
+  drag?: number
+}
+
+export function trayExtension(focus?:BackFocus) {
+  const fraction=Math.max(0,Math.min(1,focus?.drag??0))
+  return focus?.pull ? .389+.104*fraction : .389*(1-fraction)
 }
 
 export const chilledSide = (id: string) => ['cold','chai','tonic','berries'].includes(id) ? 1 : -1
@@ -47,10 +56,13 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
     !matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!focus) return
   let [eye,target,fov] = shots[focus.bay]
-  if (focus.bay === 'oven' && (focus.load || focus.pull)) {
-    const upper = root.userData.upperTray?.(focus) ?? true
-    eye = [.44,upper ? 2.12 : 1.08,-.54]
-    target = [1.654,upper ? 1.753 : .702,-.065]
+  const rail:number = focus.bay === 'oven' ? root.userData.trayRail?.(focus) ?? -1 : -1
+  if (rail>=0) {
+    const height=railY(rail)
+    // Keep the eye in the aisle, including when looking into the lower
+    // chamber below the height of the prep bench.
+    eye = [.44,height+.386,height<1.22 ? -.365 : -.54]
+    target = [1.654,height+.015,-.065]
     fov = 54
   }
   const camera = l.camera
@@ -66,4 +78,9 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
   const w = 1000*camera.aspect
   camera.setViewOffset(w,1000,narrow ? 0 : w*paper*.5,narrow ? 215 : -32,w,1000)
   camera.updateProjectionMatrix()
+  if(rail>=0 && focus.grip){
+    camera.updateMatrixWorld()
+    const point=camera.position.clone().set(1.748-trayExtension(focus),railY(rail)+.018,-.042).project(camera)
+    focus.grip((1+point.x)/2,(1-point.y)/2)
+  }
 }

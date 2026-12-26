@@ -29,6 +29,8 @@ const fixture = `
   window.openCafe=()=>{openDay(g);draw()}
   window.advance=seconds=>{tick(g,seconds);draw()}
   window.valid=()=>validateGame(g)
+  window.placeHandle=()=>focus?.grip?.(.27,.46)
+  window.gripDistance=()=>focus?.drag??0
   draw()
 `
 async function screen(t){
@@ -129,11 +131,32 @@ test('inventory orders, ready trays and quick bake work on desktop, phone and la
   for(const product of ['croissant','cookie']){
     await page.getByLabel('Pastry').selectOption(product)
     await click('Prepare tray')
-    await click('Slide in & start')
+    await page.evaluate(()=>placeHandle())
+    const handle=page.getByRole('button',{name:'Push tray'})
+    if(product==='croissant'){
+      const rect=await handle.boundingBox()
+      const x=rect.x+rect.width/2,y=rect.y+14
+      await page.mouse.move(x,y)
+      await page.mouse.down()
+      await page.mouse.move(x,y-16,{steps:3})
+      await page.waitForFunction(()=>gripDistance()>.2)
+      await page.mouse.up()
+      assert.equal(await page.evaluate(()=>game.batches.length),0,'a short drag must not bake')
+      await page.mouse.move(x,y)
+      await page.mouse.down()
+      await page.mouse.move(x,y-63,{steps:5})
+      await page.mouse.up()
+    }else await handle.press('Enter')
   }
+  await page.waitForFunction(()=>game.batches.length===2)
   await page.evaluate(()=>advance(16))
   await page.getByText('Auto at 7:54 AM').waitFor()
   await page.getByText('Auto at 7:44 AM').waitFor()
+  await click(/cookie.*Open door/i)
+  await page.evaluate(()=>placeHandle())
+  await click('Pull tray')
+  assert.equal(await page.evaluate(()=>game.batches.length),1)
+  await click('Oven')
   await click('Quick bake')
   assert.equal(await page.evaluate(()=>window.opened),'bakery')
   assert.equal(await page.evaluate(()=>valid()),true)

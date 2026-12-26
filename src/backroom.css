@@ -98,3 +98,14 @@
  .boh-pad .boh-confirm{position:sticky;bottom:-6px;padding-top:4px;background:var(--page) url('/ui/paper.webp');background-blend-mode:multiply;background-size:300px}
  .boh-pins .pin:nth-child(2){top:51%!important}
 }
+.boh-pad .boh-grip{
+ position:fixed;display:none;align-items:center;justify-content:center;flex-direction:column;gap:2px;
+ transform:translate(-50%,-16px);z-index:3;touch-action:none;user-select:none;cursor:grab;
+ color:#ffe3b1;filter:drop-shadow(0 2px 5px #1c1009ba);min-width:60px;
+ font-size:13px;font-weight:710;letter-spacing:.015em;white-space:nowrap
+}
+.boh-pad .boh-grip[data-placed=true]{display:flex}
+.boh-pad .boh-grip svg{height:33px;width:33px;padding:5px;border:1px solid #dcb779;border-radius:50%;background:#251206e6}
+.boh-pad .boh-grip span{background:#20140ceb;padding:4px 11px;border:1px solid #f1cf9047;border-radius:2px}
+.boh-pad .boh-grip:active:not(:disabled){transform:translate(-50%,-16px);cursor:grabbing}
+.boh-pad .boh-grip:hover svg,.boh-pad .boh-grip:focus-visible svg{background:#ffdfac;color:#3b2009}
