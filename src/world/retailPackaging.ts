@@ -43,7 +43,7 @@ function border(c:CanvasRenderingContext2D,d:InteriorDesign){
   c.restore()
 }
 
-function print(d:InteriorDesign,brand:Brand,kind:'logo'|'coffee'|'poster'){
+export function print(d:InteriorDesign,brand:Brand,kind:'logo'|'coffee'|'poster'){
   const map=canvasTex(512,512,c=>{
     c.fillStyle=d.paper
     c.fillRect(0,0,512,512)

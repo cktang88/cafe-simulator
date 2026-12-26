@@ -99,7 +99,7 @@ export function flooring(d:D){
 export function counterMaterial(d:D,w=7.3,h=.94){
   const rough=polish(d)*.87
   switch(d.worktop){
-    case 'timber':return washed('timber',d.counter,w*.283,h*.38,.49,rough*1.56,.315)
+    case 'timber':return pbr('timber',d.counter,w*.283,h*.38,.49,rough*1.56)
     case 'oak':return washed('oak',d.counter,w*.34,h*.34,.325,rough*1.28,.49)
     case 'concrete':return washed('wall',d.counter,w*.33,h*.33,.38,rough*1.63,.43)
     case 'marble':return washed('marble',d.counter,w*.35,h*.35,.116,rough,.61)

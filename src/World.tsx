@@ -41,7 +41,7 @@ export function World(props:WorldProps){
  const [error,fail]=useState(false)
  const canvas=useRef<HTMLCanvasElement>(null)
  const current=useRef(props);current.current=props
- const signature=[view==='stock'||view==='kitchen'?view:'shop',JSON.stringify(g.decor),JSON.stringify(g.brand),JSON.stringify(g.products.filter(p=>p.enabled).map(p=>[p.id,p.base,p.name,p.price,p.special,p.color,p.topping,p.flavor,p.temp,p.milk,p.decaf]))].join('|')
+ const signature=[view==='stock'||view==='kitchen'?view:'shop',JSON.stringify(g.decor),g.openHour,g.closeHour,JSON.stringify(g.brand),JSON.stringify(g.products.filter(p=>p.enabled).map(p=>[p.id,p.base,p.name,p.price,p.special,p.color,p.topping,p.flavor,p.temp,p.milk,p.decaf]))].join('|')
  useEffect(()=>{
    let dead=false,raf=0,lens:Lens|undefined
    let cleanup=()=>{}

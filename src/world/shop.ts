@@ -1,3 +1,5 @@
+import {print} from './retailPackaging'
+import {casework,menuTexture} from './casework'
 import {counterMaterial} from './finishes'
 import * as T from 'three'
 import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,rod,shade,shape,vec,canvasTex,type Point} from './build'
@@ -33,19 +35,9 @@ function coffeeBag(parent:T.Group,m:Palette,label:T.Material,x:number,y:number,z
  box(g,m.trim,0,.226,0,.152,.042,.027,.005)
  box(g,m.brass,0,.231,.015,.091,.01,.007)
 }
-function labelFor(g:Game,bg:string){
- return new T.MeshStandardMaterial({map:canvasTex(384,400,c=>{
-   c.fillStyle=bg;c.fillRect(0,0,384,400)
-   stamp(c,g.brand,192,160,127)
-   c.fillStyle=g.brand.color;c.font='bold 25px sans-serif';c.textAlign='center'
-   c.fillText('HOUSE ROAST',192,342)
-   c.font='14px sans-serif';c.fillText('F I L T E R    /    2 5 0 G',192,372)
- })})
-}
-
 function wallShelf(parent:T.Group,m:Palette,g:Game){
  const s=group(parent,-4.773,0,.19,Math.PI/2)
- const label=labelFor(g,'#edce93'),label2=labelFor(g,'#fff7dd'),r=random(78)
+ const label=print(m.design,g.brand,'coffee'),label2=print(m.design,g.brand,'logo'),r=random(78)
  box(s,m.panels,0,1.7,-.194,3.39,3.4,.08)
  for(let j=0;j<6;j++){
   const h=.704+j*.448
@@ -116,17 +108,7 @@ function rearCounter(g:T.Group,m:Palette,state:Game){
     }
    }
  }
- const board=canvasTex(1280,708,c=>{
-  c.fillStyle='#203029';c.fillRect(0,0,1280,708)
-  c.fillStyle='#ffefcf';c.font='48px Georgia';c.textAlign='center';c.fillText(state.brand.name,640,82)
-  c.strokeStyle='#bf996a';c.lineWidth=3;c.strokeRect(18,18,1244,672)
-  c.font='32px Georgia'
-  state.products.filter(p=>p.enabled).sort((a,b)=>+b.special-+a.special).slice(0,18).forEach((p,i)=>{
-   const x=72+610*(i%2),y=155+58*Math.floor(i/2)
-   c.fillStyle=p.special?'#fac578':'#fff5db';c.textAlign='left'
-   c.fillText((p.special?'★ ':'')+p.name,x,y,405);c.textAlign='right';c.fillText(p.price.toFixed(2),x+520,y)
-  })
- })
+ const board=menuTexture(m,state)
  box(rear,m.trim,0,2.22,.096,2.65,1.53,.116)
  plane(rear,new T.MeshStandardMaterial({map:board}),0,2.22,.16,2.55,1.428)
 }
@@ -137,7 +119,6 @@ export function fixtures(m:Palette,state:Game){
  rearCounter(g,m,state)
  // Service well. Cabinet face is recessed behind the bullnose.
  box(g,m.panels,-1.26,.475,0,7.2,.95,.809)
- for(let j=0;j<79;j++)box(g,m.trim,-4.772+j*.09,.507,-.42,.058,.892,.068,.008)
  for(let j=0;j<10;j++){
    const x=-4.46+j*.709
    box(g,m.trim,x,.495,.418,.69,.857,.045)
@@ -146,7 +127,9 @@ export function fixtures(m:Palette,state:Game){
  }
  const counter=counterMaterial(m.design)
  box(g,counter,-1.26,.99,0,7.33,.089,.96,m.design.edge*.001)
- grid(g,counter,-1.26,barY,0,7.295,.925,-Math.PI/2,0,.036)
+ const span=2*m.design.edge*.001+.006
+ const surface=grid(g,counter,-1.26,barY,0,7.295,.925,-Math.PI/2,0,.036)
+ surface.scale.set((7.33-span)/7.295,(.96-span)/.925,1)
  box(g,m.brass,-1.26,.957,.484,7.285,.012,.012)
  brassCase(g,m)
  bell(g,m,.942,.203)
@@ -160,28 +143,21 @@ export function fixtures(m:Palette,state:Game){
  box(pos,m.iron,0,.093,-.015,.06,.156,.038)
  box(pos,m.black,0,.207,0,.296,.195,.02,.009).rotation.x=-.32
  const screen=canvasTex(640,400,c=>{
-   c.fillStyle='#ffffed';c.fillRect(0,0,640,400)
+   c.fillStyle=m.design.paper;c.fillRect(0,0,640,400)
    stamp(c,state.brand,320,184,130)
-   c.font='25px sans-serif';c.fillStyle='#594839';c.textAlign='center';c.fillText('Tap to pay',320,358)
+   c.font='25px sans-serif';c.fillStyle=m.design.ink;c.textAlign='center';c.fillText('Tap to pay',320,358)
  })
  plane(pos,new T.MeshBasicMaterial({map:screen}),0,.211,.011,.271,.169,-.32)
- const rug=canvasTex(1024,640,c=>{
-  c.fillStyle='#944e2f';c.fillRect(0,0,1024,640)
-  const colors=['#372d24','#e3bc7c','#802f17','#bf7851','#423328']
-  for(let j=0;j<7;j++){c.strokeStyle=colors[j%5];c.lineWidth=10;c.strokeRect(9+11*j,9+11*j,1006-22*j,622-22*j)}
-  for(let i=0;i<11;i++)for(let j=0;j<6;j++){
-   c.save();c.translate(123+78*i,122+79*j);c.rotate(Math.PI/4)
-   for(let l=0;l<4;l++){c.fillStyle=colors[(i+j+l)%5];c.fillRect(-25+l*6,-25+l*6,50-12*l,50-12*l)}
-   c.restore()
-  }
- })
- plane(g,new T.MeshStandardMaterial({map:rug,roughness:.94}),0,.003,-7.23,2.43,1.374,-Math.PI/2)
- return batch(g)
+ batch(g)
+ g.add(casework(m,state))
+ return g
 }
 export async function props(m:Palette){
  const g=new T.Group()
+ if(m.design.foliage==='none')return g
  const [plant,fern]=await Promise.all(['potted_plant_04','fern_02'].map(model))
  for(const [x,z,s] of [[-1.69,-7.35,1.31],[1.55,-7.36,1.42],[4.42,-.67,1.32],[-3.96,-1.65,1.17]]){
+  if(m.design.foliage==='spare'&&z>-2)continue
   const p=group(g,x,0,z)
   p.scale.setScalar(s)
   const pot=group(p)
@@ -196,6 +172,7 @@ export async function props(m:Palette){
   shade(g,x,.001,z,.88,.96,.68)
  }
  for(const [x,y,z,s] of [[4.82,.79,-.6,1.45],[-4.72,2.98,-.22,1.75],[2.2,.946,3.86,1.65],[1.068,barY,.299,.93],[-2.28,.945,3.94,1.15]]){
+  if(m.design.foliage==='spare'&&y<2)continue
   const o=place(g,plant.clone(),x,y,z)
   o.scale.setScalar(s)
   shade(g,x,y,z,.311,.311,.62)
