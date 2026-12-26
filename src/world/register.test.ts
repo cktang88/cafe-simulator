@@ -5,6 +5,7 @@ import * as T from 'three'
 import {createGame,openDay} from '../sim'
 import {oak} from '../sim/design'
 import {register,registerLines} from './register'
+import {registerPosition} from './places'
 import {staticMeshes} from './backAO'
 
 test('subtotal, pastry and oat milk surcharge reconcile with the original sale',()=>{
@@ -27,9 +28,10 @@ test('the register stays attached to its stand and repaints once per lead ticket
   Object.assign(globalThis,{Path2D,document:{createElement:()=>createCanvas(1,1)}})
   t.after(()=>{Reflect.deleteProperty(globalThis,'Path2D');Reflect.deleteProperty(globalThis,'document')})
   const g=createGame(),stand=new T.Group(),live=new T.Group()
-  stand.position.set(.98,1.036,.025)
+  stand.position.set(...registerPosition)
   stand.rotation.y=-.42
-  const screen=register(stand,g,oak,live)
+  let selected:string|undefined
+  const screen=register(stand,g,oak,live,()=>selected)
   assert.equal(screen.parent,live)
   assert.equal(staticMeshes(live).length,0)
   assert.equal(screen.castShadow,false)
@@ -49,12 +51,21 @@ test('the register stays attached to its stand and repaints once per lead ticket
   assert.equal(paint(),0)
   g.orders.push({...g.orders[0],id:'order-2',customer:'Sam'})
   assert.equal(paint(),0)
+  selected=g.orders[1].id
+  assert.equal(paint(),1,'selecting a different guest repaints the display')
+  selected=g.orders[0].id
+  assert.equal(paint(),1)
+  selected=undefined
   g.orders[0].status='making'
   assert.equal(paint(),1)
   g.orders[0].status='ready'
   assert.equal(paint(),0)
-  g.orders.pop()
+  g.orders[0].assigned='player'
+  assert.equal(paint(),1,'player pickup becomes the default')
+  selected=g.orders[1].id
   assert.equal(paint(),1)
+  g.orders.pop()
+  assert.equal(paint(),1,'the selected guest left and pickup is visible again')
   g.orders.pop()
   assert.equal(paint(),1)
   assert.ok((texture.image as HTMLCanvasElement).toDataURL()===idle)

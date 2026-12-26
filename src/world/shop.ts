@@ -3,6 +3,7 @@ import {cornerTree} from './cornerTree'
 import {planters} from './planting'
 import type {OnPrint} from './liveSigns'
 import {register} from './register'
+import {registerPosition} from './places'
 import {washup} from './washup'
 import {casework,menuTexture} from './casework'
 import {unwrapWorktop,worktop} from './worktop'
@@ -13,7 +14,7 @@ import {smallVase,bookshelf} from './furnish'
 import {type Game} from '../sim'
 
 const tau=2*Math.PI
-export const barX=-1.57,barY=1.036,teaX=.14,teaY=.94,teaZ=3.85
+export const barX=-1.57,barY=registerPosition[1],teaX=.14,teaY=.94,teaZ=3.85
 function bell(parent:T.Group,m:Palette,x:number,z:number){
  const g=group(parent,x,barY,z)
  lathe(g,m.black,[[0,0],[.055,0],[.057,.006],[.056,.012],[.051,.017],[.049,.02],[0,.02]],44)
@@ -67,7 +68,7 @@ function rearCounter(g:T.Group,m:Palette,state:Game,watch?:OnPrint){
  plane(rear,new T.MeshStandardMaterial({map:board}),0,2.22,.16,2.55,1.428)
 }
 
-export function fixtures(m:Palette,state:Game,watch?:OnPrint,live?:T.Group){
+export function fixtures(m:Palette,state:Game,watch?:OnPrint,live?:T.Group,selected?:()=>string|undefined){
  const g=new T.Group()
  rearCounter(g,m,state,watch)
  // Service well. Cabinet face is recessed behind the bullnose.
@@ -92,11 +93,11 @@ export function fixtures(m:Palette,state:Game,watch?:OnPrint,live?:T.Group){
  mug(g,m.ceramic,-.509,barY+.002,.067,-1.5)
  shade(g,-.4,barY,.195,.277,.254,.73)
  smallVase(g,m,1.044,barY,-.135,1)
- const pos=group(g,.98,barY,.025,-.42)
+ const pos=group(g,...registerPosition,-.42)
  box(pos,m.iron,0,.016,0,.156,.028,.139,.008)
  box(pos,m.iron,0,.093,-.015,.06,.156,.038)
  box(pos,m.black,0,.207,0,.296,.195,.02,.009).rotation.x=-.32
- register(pos,state,m.design,live)
+ register(pos,state,m.design,live,selected)
  batch(g)
  g.add(casework(m,state))
  return g

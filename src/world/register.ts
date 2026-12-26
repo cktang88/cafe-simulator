@@ -62,9 +62,14 @@ function print(c:CanvasRenderingContext2D,g:Game,d:InteriorDesign,ticket?:Order)
   c.restore()
 }
 
-export function register(pos:T.Group,g:Game,d:InteriorDesign,live?:T.Group){
-  // The next person at the till takes priority over those waiting for pickup.
-  const lead=()=>g.orders.find(o=>o.status==='waiting')??g.orders[0]
+export function register(pos:T.Group,g:Game,d:InteriorDesign,live?:T.Group,selected?:()=>string|undefined){
+  // Follow the same ticket as the walk controls. Fall back immediately
+  // when that guest has left, even before the next selection arrives.
+  function lead(){
+    const id=selected?.()
+    return (id&&g.orders.find(o=>o.id===id))||g.orders.find(o=>o.assigned==='player'&&o.status==='ready')
+      ||g.orders.find(o=>o.status==='waiting')||g.orders[0]
+  }
   let order=lead(),status=order?.status,open=g.openHour,close=g.closeHour
   const map=canvasTex(768,480,c=>print(c,g,d,order))
   const display=new T.MeshStandardMaterial({map,color:0x1b1c1c,roughness:.21,

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,openDay} from '../sim'
 import {resolveDesign} from '../sim/design'
-import {makePicker,serviceDoorPosition} from './places'
+import {makePicker,registerPosition,serviceDoorPosition} from './places'
 
 const vector=([x,y,z]:readonly number[])=>({x,y,z})
 const ray=(from:readonly number[],to:readonly number[])=>{
@@ -56,5 +56,16 @@ test('a walk can reach every shelving bay, the cooling rack and the fire door',(
    const pick=makePicker(room as 'kitchen'|'stock',g)
    assert.equal(pick(...ray(from,[0,1.601,2.41])),'floor')
    for(const [key,target] of Object.entries(tests))assert.equal(pick(...ray(from,target)),key)
+ }
+})
+
+test('the screen is reachable from both corners of the till without targeting the pastry case',()=>{
+ const pick=makePicker('floor',createGame())
+ const [x,y,z]=registerPosition
+ for(const eye of [[-.103,1.624,1.38],[.982,1.615,.946],[1.293,1.615,.917]]){
+   for(const offset of [-1,0,1]){
+     assert.equal(pick(...ray(eye,[x+offset*.117,y+.207,z+offset*.053])),'register')
+   }
+   assert.equal(pick(...ray(eye,[1.395,1.19,.082])),'bakery')
  }
 })

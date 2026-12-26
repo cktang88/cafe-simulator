@@ -54,6 +54,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  const root=l.staticRoot,back=backroom(mode)
  l.config.exterior.value=back?2:1
  const lighting=await light(l.scene,back,softwareShaders)
+ let selected:string|undefined
  let syncDisplays:()=>boolean=()=>false
  let seats:Seat[]=[],colliders:T.Box3[]=[]
  if(back){
@@ -66,7 +67,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    const m=surfaces(g.decor.theme,g.decor.design)
    hangLamps(l,lighting.bounce,m.design)
    const building=group(root),signs=liveSigns(g)
-   building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch,l.actors))
+   building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch,l.actors,()=>selected))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
    root.add(street(),storefront(m,g,signs.watch),dressedShelves(m,g.brand))
    place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
@@ -107,5 +108,9 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    outside?.dispose()
    cast.dispose()
  }
- return {sync:cast.sync,animate,dispose,colliders,setSun,syncDisplays}
+ function sync(order?:Order){
+   selected=order?.id
+   cast.sync(order)
+ }
+ return {sync,animate,dispose,colliders,setSun,syncDisplays}
 }

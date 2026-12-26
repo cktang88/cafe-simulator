@@ -9,11 +9,13 @@ export type Spot = 'espresso'|'tea'|'staff'|'bakery'|'menu'|'merch'|'register'|'
 type Box=[name:Spot,x:number,y:number,z:number,w:number,h:number,d:number]
 type Point={x:number,y:number,z:number}
 type Actor={visible:boolean,position:Point,userData:{customer?:string,member?:number,activity?:string,work?:string}}
+export const registerPosition=[.98,1.036,.025] as const
 export const serviceDoorPosition=[-4.814,1.35,2.661] as const
 const shop:Box[]=[
   ['passage',...serviceDoorPosition,.21,2.17,1.21],
   ['hours',0,1.42,-7.97,2,2.85,.19],
-  ['bakery',1.755,1.29,-.025,1.28,1.07,.89],
+  ['bakery',1.755,1.29,-.022,1.15,1.07,.65],
+  ['register',registerPosition[0],registerPosition[1]+.16,registerPosition[2],.318,.32,.221],
   ['register',.22,1.242,-.006,1.376,.696,.783],
   ['espresso',-1.607,1.258,0,2.17,.951,.864],
   ['tea',.149,1.202,3.834,1.705,.783,.858],
