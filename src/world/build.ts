@@ -80,7 +80,9 @@ export function rod(g:T.Object3D,m:T.Material,a:Point,b:Point,r:number,r2=r,segm
 }
 export function canvasTex(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void){
  const canvas=document.createElement('canvas')
- canvas.width=w;canvas.height=h;draw(canvas.getContext('2d')!)
+ // Draw once in CPU memory. Thousands of individual strokes queued on a
+ // software GPU would block both the shadow pass and the first frame.
+ canvas.width=w;canvas.height=h;draw(canvas.getContext('2d',{willReadFrequently:true})!)
  const tex=new T.CanvasTexture(canvas)
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  return tex

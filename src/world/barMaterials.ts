@@ -12,7 +12,7 @@ function canvas(w: number, h: number, paint:(c: CanvasRenderingContext2D) => voi
   const el = document.createElement('canvas')
   el.width = w
   el.height = h
-  paint(el.getContext('2d')!)
+  paint(el.getContext('2d', {willReadFrequently:true})!)
   const tex = new THREE.CanvasTexture(el)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
