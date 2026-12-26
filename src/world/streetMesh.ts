@@ -87,9 +87,9 @@ export class StreetMesh {
     const i = this.positions.length/3
     const tint = hue(color)
     this.vertex(a,normal,tint,light*.61)
-    this.vertex(b,normal,tint,light*.94,0,.45)
+    this.vertex(b,normal,tint,light*.94,1,0)
     this.vertex(c,normal,tint,light*1.15,1,1)
-    this.vertex(d,normal,tint,light*.85,1,.39)
+    this.vertex(d,normal,tint,light*.85,0,1)
     this.faces.push(i,i+1,i+2,i,i+2,i+3)
   }
 

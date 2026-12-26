@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {batch,box,group,mat,pbr,random,rod,shape,type Point} from './build'
+import {batch,box,group,mat,pbr,random} from './build'
+import {trees} from './streetTrees'
 
 // Street geometry beyond the shop glazing. The windows and canopy also break
 // up direct sunlight, casting real moving shadows onto the floor.
@@ -34,36 +35,8 @@ export function street(){
    for(const pos of [-1,1])box(home,brass,pos*2.78,1.52,2.63,.09,3.04,.115)
   }
  }
- g.traverse(o=>o.castShadow=false);const bark=mat(0x544030),leaves=[0x6d812c,0xb5a02a,0xb45f12,0xe8ab2f,0x7b8d3e].map(c=>mat(c))
- const points:number[]=[],colors:number[]=[]
- const v=new T.Vector3()
- for(const [x,z] of [[-3.6,-10.75],[2.6,-10.8],[7.61,-6.58],[7.75,-1.55],[7.95,3.5]]){
-   const main=group(g,x,0,z)
-   rod(main,bark,[0,0,0],[.06,3.45,.18],.149,.078)
-   for(let i=0;i<18;i++){
-     const phi=i*2.4,d=.54+r()*1.71
-     const q:Point=[d*Math.cos(phi),2.6+r()*2.1,d*Math.sin(phi)]
-     const sub:Point=[q[0]*.52,q[1]-.74,q[2]*.52]
-     rod(main,bark,[.04,1.46+i*.088,.05],sub,.054,.03,6)
-     rod(main,bark,sub,q,.031,.008,6)
-     for(let k=0;k<10;k++){
-       const tip:Point=[q[0]+r()*1.7-.85,q[1]+r()*.94-.25,q[2]+r()*1.7-.85]
-       rod(main,bark,q,tip,.014,.004,5)
-       const color=leaves[Math.floor(r()*leaves.length)].color
-       for(let l=0;l<33;l++){
-        v.set(x+tip[0]+r()*.98-.49,tip[1]+r()*.58-.28,z+tip[2]+r()*.92-.46)
-        const h=.022+r()*.064,angle=r()*6.28,a=Math.sin(angle)*h,b=Math.cos(angle)*h
-        points.push(v.x-a,v.y-h*.6,v.z-b,v.x+a,v.y,v.z+b,v.x+b,v.y+h,v.z-a)
-        for(let j=0;j<3;j++)colors.push(color.r,color.g,color.b)
-       }
-     }
-   }
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
- const canopy=shape(g,geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x362000}))
- canopy.name='autumn'
+ g.traverse(o=>o.castShadow=false)
+ trees(g)
  g.traverse(o=>o.userData.noBake=true)
  return batch(g)
 }

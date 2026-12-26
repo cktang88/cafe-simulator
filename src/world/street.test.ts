@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import * as T from 'three'
 import {dispose, mat} from './build'
 import {StreetMesh} from './streetMesh'
+import {trees} from './streetTrees'
 
 test('façade frames turn around the corner and retain exterior normals',()=>{
   const b = new StreetMesh(2), g = new T.Group()
@@ -17,4 +18,36 @@ test('façade frames turn around the corner and retain exterior normals',()=>{
   assert.equal(mesh.castShadow,false)
   assert.equal(mesh.userData.noBake,true)
   dispose(g)
+})
+
+
+// TextureLoader only needs an image target to build the graph. Keep image
+// downloads out of geometry checks. Full renders use the local WebP files.
+function geometryOnly(make:()=>T.Group) {
+  Object.assign(globalThis,{document:{createElementNS:()=>({addEventListener(){}})}})
+  try {
+    return make()
+  } finally {
+    Reflect.deleteProperty(globalThis,'document')
+  }
+}
+
+test('tree crowns clear the café and no trunk blocks the entrance',()=>{
+  const group = geometryOnly(()=>{
+    const g=new T.Group()
+    trees(g)
+    return g
+  })
+  assert.equal(group.children.length,2)
+  for (const o of group.children as T.Mesh[]) {
+    assert.ok(o.castShadow && o.userData.noBake)
+    const p = o.geometry.getAttribute('position')
+    assert.ok(p.array.every(Number.isFinite))
+    for (let i=0;i<p.count;i++) {
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+      if (x>-5 && x<5 && z>-8 && z<4.3 && y<4) assert.fail('Branch in shop '+[x,y,z])
+      if (Math.abs(x)<.95 && z>-12 && y<2) assert.fail('Blocked approach '+[x,y,z])
+    }
+  }
+  dispose(group)
 })
