@@ -3,8 +3,23 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
 import {createGame} from '../sim'
+import {collections,resolveDesign} from '../sim/design'
+import {currentPlan} from '../sim/renovation'
+import {readDrawing,writeDrawing} from '../design/patternBook'
 import {surfaces} from './interior'
 import {goods,shelfGoods} from './shelfGoods'
+
+test('both bread displays can be saved with any finish and earlier Archive drawings keep their books',()=>{
+  assert.equal(resolveDesign('archive').shelving,'bagels')
+  assert.equal(resolveDesign('mill').shelving,'bakery')
+  for(const shelving of ['bagels','bakery','library'] as const){
+    const plan=currentPlan(createGame().decor)
+    plan.design={...collections.archive.design,timber:'paint',paper:'#f6f5de',shelving}
+    const saved=readDrawing(writeDrawing({title:'House bread',plan}))
+    assert.ok(saved)
+    assert.deepEqual(resolveDesign('archive',saved.plan.design),plan.design)
+  }
+})
 
 test('every tray of goods fits the supports and the next shelf above it',()=>{
   const load=T.TextureLoader.prototype.load
