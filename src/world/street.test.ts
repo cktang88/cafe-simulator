@@ -8,6 +8,7 @@ import {shops} from './streetShops'
 import {paving} from './streetPaving'
 import {street} from './street'
 import {artBounds,sheetWidth,sheetHeight,shopNames} from './streetPrint'
+import {pavementAt,walkDistance} from './sidewalk'
 
 test('façade frames turn around the corner and retain exterior normals',()=>{
   const b = new StreetMesh(2), g = new T.Group()
@@ -141,6 +142,12 @@ test('four-way crossing has connected paths and clear curb heights',()=>{
   }
   for(const [x,z] of [[0,-13.4],[11,-13.7],[11.4,-3],[11,-25]]) {
     assert.ok(ground(x,z)<-.13,'road at '+[x,z])
+  }
+  for(const reverse of [false,true])for(let d=0;d<walkDistance(reverse);d+=.087){
+    const {x,y,z}=pavementAt(d,reverse)
+    if(y>=-.016||y<=-.147)continue
+    const surface=ground(x,z)
+    assert.ok(Math.abs(y-surface)<.009,'shoe above or below the lowered curb '+[x,z,y,surface])
   }
   dispose(g)
 })

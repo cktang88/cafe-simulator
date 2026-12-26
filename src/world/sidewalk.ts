@@ -1,4 +1,5 @@
 import type {Pose} from './seating'
+import {crossingHeight} from './streetCurb'
 
 // Two opposing pavements meet at the marked zebra crossings. The camera
 // inside the café never sees the ends of these routes. Distances include
@@ -21,8 +22,6 @@ function laneProfile(lane:number){
 }
 const inbound=laneProfile(.318),outbound=laneProfile(-.318)
 export const walkDistance=(reverse=false)=>(reverse?outbound:inbound).end
-const curb=(n:number,start:number,end:number)=>
-  Math.min(1,Math.max(0,(n-start)/.29),Math.max(0,(end-n)/.29))
 
 export type SidewalkPoint=Pose&{y:number}
 export function pavementAt(metres:number,reverse=false):SidewalkPoint{
@@ -47,9 +46,9 @@ export function pavementAt(metres:number,reverse=false):SidewalkPoint{
   }else{
     x=east;z=bendZ+r+d-sixth;yaw=0
   }
-  const across=d<fourth?curb(z,-16.25,-10.96):curb(x,7.81,14.33)
-  return {x:x-lane*Math.cos(yaw),z:z+lane*Math.sin(yaw),
-    y:-.015-.133*across,yaw:yaw+(reverse?Math.PI:0)}
+  x-=lane*Math.cos(yaw);z+=lane*Math.sin(yaw)
+  const y=d<fourth?crossingHeight(z,'north','south'):crossingHeight(x,'west','east')
+  return {x,z,y,yaw:yaw+(reverse?Math.PI:0)}
 }
 
 export const streetModels=[0,4,7,10,11,14] as const
