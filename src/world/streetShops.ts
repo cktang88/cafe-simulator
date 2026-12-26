@@ -240,6 +240,7 @@ class Block {
   }
 
   finish(g:T.Group) {
+    const base=g.children.length
     this.brick.draw(g,'red brick',pbr('street-brick',0xffffff,1,1,.55,.91))
     this.stone.draw(g,'stone facing',pbr('brick',0xffffff,1,1,.48,.94))
     this.stucco.draw(g,'rendered walls',pbr('wall',0xffffff,1,1,.45,.88))
@@ -249,13 +250,33 @@ class Block {
     this.plants.draw(g,'florist displays',plant)
     const glass=mat(0xffffff,.105,.29)
     glass.transparent=true
-    glass.opacity=.18
+    glass.opacity=.33
     glass.depthWrite=false
     this.display.draw(g,'display glass',glass)
     const awning=pbr('linen',0xffffff,1,1,.34,.97)
     awning.side=T.DoubleSide
     this.linen.draw(g,'awnings',awning)
     this.light.draw(g,'window lights',lit(0xffb957,2.46))
+    // The café HDR contains an interior. Add cool, diffuse skylight for
+    // the shaded side of the street, following daylight and weather.
+    for(const mesh of g.children.slice(base)) {
+      if(!(mesh instanceof T.Mesh))continue
+      const m=mesh.material
+      if(!(m instanceof T.MeshStandardMaterial) || m.emissiveIntensity!==1)continue
+      m.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+          float daylight=.22;
+          #if NUM_DIR_LIGHTS > 0
+            daylight+=.78*clamp(directionalLights[0].color.g*.185,0.,1.);
+          #endif
+          vec3 outsideNormal=inverseTransformDirection(normal,viewMatrix);
+          float skyFactor=.75+.25*outsideNormal.y;
+          outgoingLight+=daylight*(vec3(.013,.016,.021)+
+            diffuseColor.rgb*vec3(.52,.67,.88)*skyFactor);
+          #include <opaque_fragment>
+        `)
+      }
+    }
   }
 }
 

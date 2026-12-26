@@ -15,10 +15,10 @@ export const distant:Point[] = [
   [14.53,6.16,-17.06],[14.67,5.81,-8.97],[14.69,5.55,-2.49],[14.71,5.37,4.28],
 ]
 const autumn = [
-  [0xbc671f,0xdd8525,0xf0a526,0xeed46c,0x9f7d16],
-  [0xae7c19,0xddd035,0xcda51b,0xeeb635,0x91a02e],
-  [0x9c3721,0xe46911,0xe8b028,0xcf5414,0xf5c754],
-  [0x637325,0xb0780b,0x96a736,0xe4bc49,0xc8a113],
+  [0xa76138,0xc88244,0xd89b55,0xd5ba7b,0x937538],
+  [0xa37c42,0xc9ba65,0xb7a842,0xd6b366,0x877334],
+  [0x92442e,0xcb7741,0xd8a152,0xb85635,0xd8b769],
+  [0x697044,0x9a7136,0x89824a,0xcaa445,0xbb7c41],
 ]
 
 export function spray(leaves:StreetMesh, rng:()=>number, tip:Point, reach:number,
@@ -122,7 +122,7 @@ function foliage() {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
       #if NUM_DIR_LIGHTS > 0
         float through = max(0., -dot(normal,directionalLights[0].direction));
-        outgoingLight += diffuseColor.rgb * (.18 + .178*through*directionalLights[0].color);
+        outgoingLight += diffuseColor.rgb * (.15 + .15*through*directionalLights[0].color);
       #endif
       #include <opaque_fragment>
     `)
@@ -134,6 +134,17 @@ export function trees(g:T.Group) {
   const bark = new StreetMesh(1.5), leaves = new StreetMesh()
   curbTrees.forEach((p,i)=>tree(bark,leaves,p,i,true))
   distant.forEach((p,i)=>tree(bark,leaves,p,i+5,false))
-  bark.draw(g,'street branches',pbr('street-bark',0xffffff,1,1,.45),true)
-  leaves.draw(g,'autumn',foliage(),true)
+  const wood=bark.draw(g,'street branches',pbr('street-bark',0xffffff,1,1,.45),true)
+  const crowns=leaves.draw(g,'autumn',foliage(),true)
+  // Prune gently above the shop awning, tapering growth in the last
+  // 65 cm rather than flattening the crowns against a wall.
+  for(const mesh of [wood,crowns]) {
+    const p=mesh.geometry.getAttribute('position')
+    for(let i=0;i<p.count;i++){
+      const z=p.getZ(i)
+      if(z> -9.8 && Math.abs(p.getX(i))<5.36 && z< -7.4){
+        p.setZ(i,-9.8+.65*(1-Math.exp(-(z+9.8)/.65)))
+      }
+    }
+  }
 }

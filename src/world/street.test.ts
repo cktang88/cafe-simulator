@@ -48,6 +48,7 @@ test('tree crowns clear the café and no trunk blocks the entrance',()=>{
     for (let i=0;i<p.count;i++) {
       const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
       if (x>-5 && x<5 && z>-8 && z<4.3 && y<4) assert.fail('Branch in shop '+[x,y,z])
+      if (Math.abs(x)<5 && y>2.63 && z>-9.11 && z<-7.9) assert.fail('Crown over sign '+[x,y,z])
       if (Math.abs(x)<.95 && z>-12 && y<2) assert.fail('Blocked approach '+[x,y,z])
     }
   }
