@@ -12,7 +12,7 @@ import './game.css'
 import { ArrowRight,Check,Coffee,Settings2,Volume2,VolumeX,X, CircleHelp, DoorClosed } from 'lucide-react'
 import {openStore,type Save,type WriteState} from './state'
 import {preference,setPreference} from './preferences'
-import {sound} from './audio'
+import {sound,prepCue} from './audio'
 import {tick,openDay,nextDay,closeDay,serveOrder,startOrder,finishOrder,formatTime,money} from './sim'
 import {BrandEditor} from './Brand'
 import {Desk,Journal,Report,Settings,Situation,tabs,Guide} from './menus'
@@ -79,7 +79,12 @@ function App(){
        sound.effect('serve');msg('Served '+ticket.customer+'  ·  +'+money(g.money-gain));select('')
      }
    }else if(ticket.status==='waiting'&&change(()=>startOrder(g,ticket.id))){
-      select(ticket.id);sound.effect(ticket.ingredients.beans?'shot':'pour',.38)
+      select(ticket.id)
+      const items=ticket.items.map(item=>g.products.find(p=>p.id===item.productId)!)
+      const drink=items.find(p=>p.temp)
+      prepCue(!drink?items[0].category==='bakery'&&!ticket.takeaway?'plate':'pack':
+        drink.base==='filter'?'pour':drink.base==='frappe'||drink.base==='smoothie'?'blend':
+        drink.ingredients.beans||drink.ingredients.decaf?'shot':drink.ingredients.matcha||drink.base==='cocoa'?'whisk':'pour')
    }
  }
  useEffect(()=>{
@@ -91,20 +96,26 @@ function App(){
    return ()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',page);window.removeEventListener('track',draw)}
  },[save,playing])
  useEffect(()=>{
-   if(locked||paused||!live)return
+   if(locked||paused||!live){if(!manual)sound.stopPrep();return}
    let last=performance.now(),stored=last
    const t=window.setInterval(()=>{
      const now=performance.now()
      if(document.hidden){last=now;return}
      const seq=g.sequence,served=g.today.served,lost=g.today.lost
+     const working=g.orders.find(o=>o.assigned==='player'&&o.status==='making')
      tick(g,Math.min(.5,(now-last)/1000)*speed);last=now
-     if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.effect('door',.23)
+     if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.effect('door',.86,'door')
+     if(working&&working.status==='ready'&&g.orders.includes(working)){
+       sound.stopPrep()
+       sound.effect('plate')
+     }
+     if(g.today.served!==served&&speed<=2)sound.effect('serve',.7,'staff')
      if(lost!==g.today.lost)msg(g.log.find(x=>x.kind==='loss')?.text||'A guest left')
      if(now-stored>1200||g.event||g.phase==='report'||g.today.served!==served){persist();stored=now}
      draw()
    },100)
    return ()=>clearInterval(t)
- },[g,locked,paused,live,speed])
+ },[g,locked,paused,live,speed,manual])
  useEffect(()=>{
    const handle=(e:KeyboardEvent)=>{
      if(tab==='studio'){if(e.key==='Escape')move(studioBack.current);return}
@@ -162,10 +173,10 @@ function App(){
  <Floor game={g} go={go} change={change} tab={tab} quality={quality} visit={visit} room={room} edit={()=>setEdit(true)} select={select} ticket={ticket} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
- open={()=>{if(change(()=>openDay(g))){pause(false);sound.effect('door');select('')}}} show={show} controls={controls}/>
+ open={()=>{if(change(()=>openDay(g))){pause(false);sound.effect('door',1,'door');select('')}}} show={show} controls={controls}/>
  </div>}
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={accuracy=>{
- change(()=>finishOrder(g,prep.id,accuracy));make('');msg('Technique '+Math.round(accuracy*100)+'% · Ready to serve')
+ change(()=>finishOrder(g,prep.id,accuracy));sound.effect('plate');make('');msg('Technique '+Math.round(accuracy*100)+'% · Ready to serve')
  }}/>}
  {tab==='studio'?<Suspense fallback={<div className="overlay"><button className="solid" onClick={()=>move(studioBack.current)}>Opening design studio…</button></div>}>
    <Studio game={g} quality={quality} exit={()=>move(studioBack.current)} save={()=>{persist();draw();msg('Design applied')}}/>

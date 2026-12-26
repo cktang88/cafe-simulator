@@ -1,11 +1,138 @@
 import {preference,setPreference,volume} from './preferences'
-export const playlist = ['First light', 'Ipanema windows', 'Last table']
+
+const tracks=[
+  ['morning','First light'],
+  ['apricot','Apricot preserves'],
+  ['noon','Ipanema windows'],
+  ['rain','The window seat'],
+  ['dusk','Last table'],
+  ['quiet','Keys in the lock'],
+] as const
+export const playlist=tracks.map(t=>t[1])
+export type PrepCue='grind'|'sift'|'heat'|'press'|'shot'|'steep'|'pour'|'whisk'|'steam'|'blend'|'ice'|'pack'|'plate'
+const recordings={grind:'grind',sift:'sift',heat:'steam',press:'press',shot:'shot',steep:'plate',pour:'pour',whisk:'whisk',steam:'steam',blend:'blend',ice:'ice',pack:'pack',plate:'plate'} as const
+type Clip=typeof recordings[PrepCue]|'door'|'serve'
+type Group='prep'|'staff'|'door'|'service'
 const url=(name:string)=>import.meta.env.BASE_URL+'audio/'+name+'.mp3'
-const tracks=['morning','noon','dusk']
-const music=new Audio()
-const room=new Audio()
-room.loop=true
-let index=0
+const active=()=>sound.enabled&&sound.started&&!document.hidden
+const idle=()=>{}
+let index=0,failed=0
+let music:HTMLAudioElement|undefined, fading:HTMLAudioElement|undefined, room:HTMLAudioElement|undefined
+let fadeFrame=0
+let context:AudioContext|undefined, fx:GainNode|undefined
+const loaded=new Map<Clip,Promise<AudioBuffer>>()
+const voices=new Map<Group,()=>void>()
+let retry=false
+
+// Long tracks stream directly from the server. Short close-miked sounds share
+// decoded buffers and a gain bus so muting affects every outstanding action.
+function unlock(){
+  if(!active()||!window.AudioContext)return
+  try{
+    if(!context){
+      context=new AudioContext({latencyHint:'interactive'})
+      fx=context.createGain()
+      fx.gain.value=sound.ambience
+      fx.connect(context.destination)
+    }
+    if(context.state==='suspended')void context.resume().catch(idle)
+  }catch{/* A browser can disable Web Audio independently of music playback. */}
+}
+function buffer(name:Clip){
+  let data=loaded.get(name)
+  if(!data){
+    data=fetch(url(name)).then(r=>{
+      if(!r.ok)throw Error('Unable to load '+name)
+      return r.arrayBuffer()
+    }).then(b=>context!.decodeAudioData(b))
+    loaded.set(name,data)
+    void data.catch(()=>loaded.delete(name))
+  }
+  return data
+}
+function effect(name:Clip,level=1,group:Group='service'){
+  voices.get(group)?.()
+  if(!active()||!sound.ambience)return idle
+  unlock()
+  if(!context||!fx)return idle
+  const ctx=context,bus=fx
+  let clip:AudioBufferSourceNode|undefined,volume:GainNode|undefined,stopped=false
+  const stop=()=>{
+    if(stopped)return
+    stopped=true
+    if(voices.get(group)===stop)voices.delete(group)
+    if(!clip||!volume)return
+    const t=ctx.currentTime
+    volume.gain.setTargetAtTime(0,t,.009)
+    clip.stop(t+.048)
+  }
+  voices.set(group,stop)
+  const start=performance.now()
+  void buffer(name).then(audio=>{
+    if(stopped||!active()||performance.now()-start>1200){stop();return}
+    clip=ctx.createBufferSource()
+    clip.buffer=audio
+    volume=ctx.createGain()
+    volume.gain.value=level
+    clip.connect(volume)
+    volume.connect(bus)
+    clip.onended=()=>{
+      clip?.disconnect()
+      volume?.disconnect()
+      if(voices.get(group)===stop)voices.delete(group)
+    }
+    clip.start()
+  }).catch(stop)
+  return stop
+}
+export function prepCue(kind:PrepCue){
+  return effect(recordings[kind],kind==='steep'?.56:kind==='heat'?.68:.95,'prep')
+}
+function fadeEnd(){
+  cancelAnimationFrame(fadeFrame)
+  fading?.pause()
+  fading=undefined
+}
+function stream(el:HTMLAudioElement){
+  if(!el.paused||!active())return
+  void el.play().catch(e=>{
+    if(e.name==='NotAllowedError')retry=true
+    // Media network and decode failures go through onerror, not a retry loop.
+  })
+}
+function selectSong(){
+  const el=new Audio()
+  music=el
+  el.volume=sound.volume
+  el.onended=()=>{if(music===el)sound.next()}
+  el.onplaying=()=>{if(music===el)failed=0}
+  el.onerror=()=>{
+    if(music!==el)return
+    el.pause()
+    music=undefined
+    if(++failed<tracks.length&&active())step()
+  }
+  el.src=url(tracks[index][0])
+  return el
+}
+function step(){
+  fadeEnd()
+  if(music&&!music.paused&&active()){
+    fading=music
+    const start=performance.now(),out=fading,level=out.volume
+    const fade=()=>{
+      const remaining=1-(performance.now()-start)/550
+      if(remaining<=0){fadeEnd();return}
+      out.volume=Math.min(sound.volume,level)*remaining
+      fadeFrame=requestAnimationFrame(fade)
+    }
+    fade()
+  }else music?.pause()
+  music=undefined
+  index=(index+1)%tracks.length
+  sound.play()
+  window.dispatchEvent(new Event('track'))
+}
 export const sound={
   enabled:preference('sound')!=='off',
   volume:volume('volume',.46),
@@ -15,29 +142,35 @@ export const sound={
   started:false,
   play(){
     sound.started=true
-    if(!sound.enabled||document.hidden){music.pause();room.pause();return}
-    if(!music.src) music.src=url(tracks[index])
-    music.volume=sound.volume
-    if(music.paused) void music.play().catch(()=>{})
-    if(sound.inside){
-      if(!room.src) room.src=url('room')
-      room.volume=sound.ambience*.48
-      if(room.paused) void room.play().catch(()=>{})
-    } else room.pause()
+    if(!active()||!sound.inside||!sound.ambience){
+      room?.pause()
+      for(const stop of [...voices.values()])stop()
+    }
+    if(!active()){
+      fadeEnd()
+      music?.pause()
+      return
+    }
+    unlock()
+    if(fx&&context)fx.gain.setTargetAtTime(sound.ambience,context.currentTime,.015)
+    if(sound.volume>0&&failed<tracks.length){
+      const main=music??selectSong()
+      main.volume=sound.volume
+      stream(main)
+    }else{fadeEnd();music?.pause()}
+    if(sound.inside&&sound.ambience){
+      if(!room){
+        room=new Audio(url('room'))
+        room.loop=true
+        for(const clip of ['door','plate','serve','shot','pour'] as const)if(context)void buffer(clip)
+      }
+      room.volume=sound.ambience
+      stream(room)
+    }
   },
-  effect(name:string,volume=.5){
-    if(!sound.enabled||document.hidden||!sound.started)return ()=>{}
-    const clip=new Audio(url(name))
-    clip.volume=volume*Math.min(1,sound.ambience*2)
-    void clip.play().catch(()=>{})
-    return ()=>clip.pause()
-  },
-  next(){
-    index=(index+1)%tracks.length
-    music.src=url(tracks[index])
-    sound.play()
-    window.dispatchEvent(new Event('track'))
-  },
+  effect,
+  stopPrep(){voices.get('prep')?.()},
+  next(){failed=0;step()},
   save(){
     setPreference('sound',sound.enabled?'on':'off')
     setPreference('volume',String(sound.volume))
@@ -45,13 +178,15 @@ export const sound={
     sound.play()
   }
 }
-music.onended=sound.next
 document.addEventListener('visibilitychange',()=>{if(sound.started)sound.play()})
-document.addEventListener('pointerdown',()=>sound.play(),{once:true})
-document.addEventListener('keydown',()=>sound.play(),{once:true})
-
-export type PrepCue='grind'|'sift'|'heat'|'press'|'shot'|'steep'|'pour'|'whisk'|'steam'|'blend'|'ice'|'pack'|'plate'
-const recordings={grind:'grind',sift:'sift',heat:'steam',press:'press',shot:'shot',steep:'plate',pour:'pour',whisk:'whisk',steam:'steam',blend:'blend',ice:'ice',pack:'pack',plate:'plate'}
-export function prepCue(kind:PrepCue){
- return sound.effect(recordings[kind])
+// Bubble after React handles the mute button, and retry on an actual gesture
+// if the browser refused an earlier media request.
+function activate(e:Event){
+  if(e.type==='keydown'&&e.target instanceof HTMLButtonElement)return
+  if(!sound.started||retry){
+    retry=false
+    sound.play()
+  }else if(sound.enabled&&context?.state==='suspended')unlock()
 }
+document.addEventListener('click',activate)
+document.addEventListener('keydown',activate)
