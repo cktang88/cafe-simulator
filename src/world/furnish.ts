@@ -2,7 +2,8 @@ import * as T from 'three'
 import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,rod,shade,shape,vec,canvasTex,type Point} from './build'
 import {grid,type Palette} from './interior'
 import type {Game} from '../sim'
-export type Seat={x:number,z:number,yaw:number}
+import {seating,type Seat} from './seating'
+export type {Seat} from './seating'
 
 export function smallVase(parent:T.Group,m:Palette,x:number,y:number,z:number,seed:number){
  const vase=group(parent,x,y,z),r=random(seed)
@@ -104,23 +105,16 @@ export async function furnish(layout:Game['decor']['layout'],m:Palette){
  const foliage=layout.includes('plant')?await model('potted_plant_04'):null
  const shared=new T.Group()
  root.add(shared)
- for(const [i,item] of layout.entries()){
-   if(!item)continue
-   const x=[-3.63,-1.537,1.537,3.63][i%4],z=[-6.63,-4.486,-2.32][Math.floor(i/4)]
+ for(const {slot:i,item,x,z,yaw:face,seats:spots} of seating(layout)){
    const f=group(shared,x,0,z)
-   const face=i%4===3?-Math.PI*.5:i%4===0?Math.PI*.5:0
-   function seat(dx:number,dz:number,yaw:number){
-     const p=vec(dx,0,dz).applyAxisAngle(vec(0,1,0),f.rotation.y)
-     seats.push({x:x+p.x,z:z+p.z,yaw:f.rotation.y+yaw})
-   }
+   seats.push(...spots)
    if(item==='bistro'||item==='communal'){
      const big=item==='communal'
      table(f,m,.369,big,i)
-     f.rotation.y=i%2?.18:-.24
+     f.rotation.y=face
      for(const side of [-1,1])for(const k of big?[-.355,.355]:[0]){
        const d=side*.603,yaw=side===1?Math.PI:0
        chairs(f,m,k,d,yaw)
-       seat(k,d,yaw)
      }
    }else if(item==='plant'&&foliage){
      const plant=place(root,foliage.clone(),x,.004,z,i)
@@ -136,7 +130,7 @@ export async function furnish(layout:Game['decor']['layout'],m:Palette){
      f.rotation.y=face
      bookshelf(f,m)
    }else if(item==='stool'){
-     f.rotation.y=-Math.PI/2
+     f.rotation.y=face
      chairs(f,m,0,-.335,0,true)
      box(f,m.wood,0,.974,.062,1.2,.052,.44,.018)
      for(const sign of [-1,1])box(f,m.iron,sign*.5,.47,.064,.076,.94,.22)
@@ -146,7 +140,6 @@ export async function furnish(layout:Game['decor']['layout'],m:Palette){
      couch(group(f,0,0,-.396),m,item==='bench')
      const pos=group(f,0,0,.328)
      table(pos,m,.322,false,i)
-     for(const dx of item==='bench'?[-.5,0,.5]:[-.34,.34])seat(dx,-.37,0)
    }
    const half=item==='lamp'||item==='plant'?.319:.823
    boxes.push(new T.Box3(vec(x-half,0,z-half),vec(x+half,1.2,z+half)))
