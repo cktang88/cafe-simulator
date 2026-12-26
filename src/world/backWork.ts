@@ -1,0 +1,148 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { Brand, Product } from '../sim/types'
+import { dispose } from './build'
+import { liner } from './pastryLiners'
+import { Dough, pastryMaterial, smooth } from './pastryKit'
+import { finish } from './pastryFinish'
+import { lamination } from './backLamination'
+import { portion, cutRound } from './backPortion'
+import { rawBagel, rawCookie, rawLoaf } from './backRaw'
+
+type Pose=(index:number,progress:number)=>T.Matrix4
+
+/** Six pieces use one copy of the dough, one of the mould and at most
+ * one of the toppings. Positions are measured in mm above the marble. */
+export function workSheet(recipe:Product,brand:Brand){
+  const group=new T.Group()
+  group.name='Prep bench · '+recipe.id
+  group.position.set(-.04,1.006,.67)
+  group.scale.setScalar(.001)
+  const paper=new T.Mesh(liner().scale(589,1000,431),pastryMaterial('paper',false))
+  paper.material.side=T.DoubleSide
+  paper.name='Bench parchment'
+  paper.userData.noBake=true
+  paper.receiveShadow=true
+  group.add(paper)
+
+  const updates:((fraction:number)=>void)[]=[]
+  const {base}=recipe
+  const spiral=base==='bun', rolled=spiral||base==='croissant'
+  const scone=base==='scone', bread=base==='bread', bagel=base==='bagel', cookie=base==='cookie'
+  const filled=!rolled&&!scone&&!bread&&!bagel&&!cookie
+  const k=new Dough(recipe,false,false,brand)
+  const mould=new Dough(recipe,false,true)
+  const extras=new Dough(recipe,false,true)
+  let bottom=0
+  const curl=rolled?lamination(k,spiral):undefined
+  if(bread)rawLoaf(k)
+  else if(bagel)rawBagel(k)
+  else if(cookie)rawCookie(k)
+  else if(scone)cutRound(k)
+  else if(filled)bottom=portion(mould,k)
+  if(!rolled)finish(extras,k.survey(),true)
+
+  function layer(source:Dough,label:string,pose:Pose,material:T.MeshStandardMaterial){
+    const pieces=source.piecesForTray()
+    if(!pieces.length)return
+    const geo=mergeGeometries(pieces)
+    material.side=T.DoubleSide
+    const draw=new T.InstancedMesh(geo,material,6)
+    draw.name=label
+    draw.userData.noBake=true
+    draw.castShadow=draw.receiveShadow=true
+    draw.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    group.add(draw)
+    updates.push(progress=>{
+      for(let i=0;i<6;i++)draw.setMatrixAt(i,pose(i,progress))
+      draw.instanceMatrix.needsUpdate=true
+      draw.computeBoundingSphere()
+    })
+    return draw
+  }
+
+  const scale=new T.Vector3()
+  const matrix=new T.Matrix4()
+  const pose=(i:number,progress:number,shell=false)=>{
+    const row=Number(i>=3),col=i%3
+    const amount=smooth(progress-col*.28,0,.44)
+    let x=(col-1)*183+4*Math.sin(i*2.3),z=(row-.5)*191+4*Math.sin(i)
+    let y=1
+    let theta=.045*Math.sin(13*i+2)
+    let sx=1,sy=1,sz=1
+    if(scone){
+      theta=(i-.5)*Math.PI/3
+      const split=smooth(progress,0,.83)*29
+      x=split*Math.cos(theta)
+      z=-split*Math.sin(theta)
+    }else if(cookie) {
+      sx=sz=.683+.317*progress
+      sy=1/(sx*sx)
+    }else if(filled&&!shell){
+      y+=bottom
+      sy=.012+amount*.988
+      sz=sx=.032+.968*smooth(amount,0,.44)
+    }
+    return matrix.makeRotationY(theta).scale(scale.set(sx,sy,sz)).setPosition(x,y,z)
+  }
+  if(filled)layer(mould,'Moulds',(i,t)=>pose(i,t,true),pastryMaterial(
+    base==='tart'?'crust':base==='muffin'?'paper':'skin',false
+  ))
+  const dough=layer(k,'Dough',pose,pastryMaterial(filled?'cream':'sponge',true))!
+  const chips=extras.piecesForTray().length?layer(extras,'Inclusions',pose,pastryMaterial('chocolate',false)):undefined
+
+  if(curl){
+    updates.unshift(progress=>{
+      curl.roll(progress)
+      const geometry=dough.geometry
+      let offset=0
+      for(const {geometry:g} of curl.tracks){
+        for(const key of ['position','normal']){
+          const target=geometry.attributes[key] as T.BufferAttribute
+          target.array.set(g.attributes[key].array,offset)
+          target.needsUpdate=true
+        }
+        offset+=g.attributes.position.count*3
+      }
+      geometry.computeBoundingSphere()
+      dough.computeBoundingSphere()
+    })
+  }
+
+  if(bagel||bread)for(const mesh of [dough,chips]) {
+    if(!mesh)continue
+    const {geometry}=mesh
+    const p=geometry.attributes.position
+    const initial=Float32Array.from(p.array)
+    updates.unshift(progress=>{
+      for(let i=0;i<p.count;i++){
+        const x=initial[i*3],y=initial[i*3+1],z=initial[i*3+2]
+        if(bagel){
+          const r=Math.hypot(x,z)
+          const shift=(1-progress)*(13.5-6*smooth(r,14,57))
+          const stretch=Math.max(.083,1-shift/Math.max(1,r))
+          p.setXYZ(i,x*stretch,y*(1.24-.24*progress),z*stretch)
+        }else{
+          const slit=Math.abs(x+.21*z)-28-z*z*.012
+          const close=(1-progress)*smooth(y,30,52)*(1-smooth(Math.abs(z),17,36))
+          const lip=1-smooth(Math.abs(slit+4.9),.61,4.72)
+          const cut=1-smooth(Math.abs(slit),1.72,5.31)
+          p.setY(i,y+close*(4.71*cut-2.92*lip))
+        }
+      }
+      p.needsUpdate=true
+      geometry.computeVertexNormals()
+      geometry.computeBoundingSphere()
+    })
+  }
+  function shape(fraction:number) {
+    const progress=Math.max(0,Math.min(1,fraction))
+    for(const update of updates)update(progress)
+  }
+  function clear(){
+    for(const mesh of group.children)if(mesh instanceof T.InstancedMesh)mesh.dispose()
+    dispose(group)
+  }
+  shape(0)
+  return {group,shape,clear}
+}

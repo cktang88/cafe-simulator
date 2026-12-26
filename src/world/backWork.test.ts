@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import * as T from 'three'
+import { createGame } from '../sim'
+import { workSheet } from './backWork'
+
+const game=createGame()
+
+for(const recipe of game.products.filter(p=>p.category==='bakery')) {
+  test('a reversible six-piece sheet of '+recipe.base+' fits on the marble with four draws or fewer',()=>{
+    const {group,shape,clear}=workSheet(recipe,game.brand)
+    assert.ok(group.children.length<=4)
+    const dough=group.getObjectByName('Dough') as T.InstancedMesh
+    const state=()=>[...dough.geometry.attributes.position.array,...dough.instanceMatrix.array]
+    const before=state()
+    const snapshots=[]
+    for(const time of [0,.42,1]){
+      shape(time)
+      let tris=0
+      for(const child of group.children){
+        const mesh=child as T.Mesh
+        assert.equal(mesh.userData.noBake,true)
+        for(const a of Object.values(mesh.geometry.attributes))assert.ok(a.array.every(Number.isFinite),recipe.base)
+        const instances=mesh instanceof T.InstancedMesh
+        tris+=mesh.geometry.index!.count/3*(instances?mesh.count:1)
+        if(instances){
+          assert.equal(mesh.count,6)
+          mesh.computeBoundingBox()
+          const {min,max}=mesh.boundingBox!
+          assert.ok(min.y>-.01&&max.y<99,[child.name,min.y,max.y].join())
+          assert.ok(min.x>-288&&max.x<288&&min.z>-213&&max.z<213)
+        }
+      }
+      assert.ok(tris<32500,'sheet triangles '+tris)
+      snapshots.push(state())
+    }
+    assert.notDeepEqual(snapshots[0],snapshots[1])
+    assert.notDeepEqual(snapshots[1],snapshots[2])
+    shape(0)
+    assert.deepEqual(state(),before)
+    const parent=new T.Group()
+    parent.add(group)
+    let disposed=0
+    dough.geometry.addEventListener('dispose',()=>disposed++)
+    clear()
+    assert.equal(parent.children.length,0)
+    assert.equal(disposed,1)
+  })
+}
+
+test('the mixed recipe dough changes tone, includes chips and keeps chilled cream off the bench',()=>{
+  const recipe=game.products.find(p=>p.base==='cookie')!
+  const make=(flavor:string,topping:string)=>workSheet({...recipe,flavor,topping},game.brand)
+  const plain=make('',''),mint=make('matcha','chips'),cold=make('matcha','cream')
+  const colors=(g:T.Group)=>(g.getObjectByName('Dough') as T.Mesh).geometry.attributes.color.array
+  assert.notDeepEqual(colors(plain.group),colors(cold.group))
+  assert.ok(mint.group.getObjectByName('Inclusions'))
+  assert.ok(!cold.group.getObjectByName('Inclusions'))
+})
