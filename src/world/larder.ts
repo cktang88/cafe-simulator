@@ -22,7 +22,7 @@ const sets:Record<InteriorDesign['shelving'],Wares>={
   },
   bakery:{
     rear:[['plates','mugs','pitchers'],['trays','sacks','tea'],['pots','bread','books'],
-      ['mugs','trays','plates'],['filter','espresso','trays'],['bread','sacks','sacks']],
+      ['mugs','trays','plates'],['filter','espresso','bread'],['bread','sacks','sacks']],
     wall:[['paper','paper','trays','parcels'],['bread','bread','sacks','bread'],
       ['filter','espresso','tea','bottles'],['books','sacks','bread','pots']],
   },

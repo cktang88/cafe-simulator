@@ -1,7 +1,8 @@
 import {readable} from '../design/contrast'
 import * as T from 'three'
-import {box,cyl,group,lathe,line,mat,plane,canvasTex,random,rod,shape} from './build'
+import {box,cyl,group,lathe,line,mat,plane,canvasTex,random,shape} from './build'
 import type {Palette} from './interior'
+import {breadDisplay} from './shelfBread'
 import {lettering} from './retailCards'
 import {packaging} from './retailPackaging'
 import type {Brand} from '../sim'
@@ -68,23 +69,7 @@ export function shelfGoods(m:Palette,brand:Brand){
     cyl(g,clay,0,.351,0,.068,.004,.068,14)
     label(g,0,.153,.107,.141,index)
   }
-  function loaves(g:T.Group,r:()=>number){
-    // Slats surround the base of the tilted bread basket. Score each loaf
-    // across its long axis and vary the crust on alternate loaves.
-    box(g,m.trim,0,.016,0,.582,.028,.249)
-    for(const i of [-1,1]){
-      box(g,m.wood,i*.28,.083,0,.02,.166,.25)
-      for(const h of [.04,.10])box(g,m.wood,0,h,i*.124,.56,.047,.013)
-    }
-    for(let i=-2;i<=2;i++){
-      const loaf=group(g,i*.105,.201,.01,r()*.4-.2)
-      loaf.rotation.z=-.12+r()*.16
-      loaf.rotation.x=-.2-r()*.32
-      loaf.scale.y=.91+r()*.10
-      lathe(loaf,i%2?clay:kraft,[[0,-.168],[.049,-.124],[.05,.119],[.04,.156],[.017,.173],[0,.176]],11)
-      for(let k=0;k<4;k++)rod(loaf,paper,[-.024,.037*k,.044],[.023,.018+.037*k,.044],.003,.005,5)
-    }
-  }
+  const loaves=breadDisplay(m)
   return (parent:T.Group,name:Goods,x:number,y:number,z:number,seed:number)=>{
     if(name==='empty')return
     const r=random(seed*143+462)
@@ -146,7 +131,7 @@ export function shelfGoods(m:Palette,brand:Brand){
       jug(group(g,.202,0,0,.35),glaze(0))
     }else if(name==='sacks'){
       for(let i=-1;i<=1;i++)flour(group(g,i*.213,0,turn()*.2,turn()),i===0?.945:.81,8+i)
-    }else if(name==='bread')loaves(g,r)
+    }else if(name==='bread')loaves(g,seed%2===0,seed)
     else if(name==='trays'){
       for(let j=0;j<4;j++){
         const tray=group(g,turn()*.035,j*.045,0,turn()*.38)
