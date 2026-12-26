@@ -1,3 +1,4 @@
+import {PrintProof} from './PrintProof'
 import {useState,useReducer,useRef,useEffect} from 'react'
 import {
   Armchair,Check,ChevronLeft,ChevronRight,ClipboardList,Columns3,Compass,Eye,LayoutGrid,
@@ -61,6 +62,8 @@ export default function Studio({game,quality,exit,save}:Props){
     dispatch({edit:plan,time:performance.now(),merge})
   }
   function set(key:Detail,value:string|number|undefined,continuous?:boolean){
+    if(['ink','paper','board','lettering'].includes(key)&&!['tea','sign'].includes(angle))choose('tea')
+    if(key==='motif'&&!['sign','street'].includes(angle))choose('sign')
     if((key==='shelving'||key==='taskLight')&&!['entrance','counter','tea','shelves'].includes(angle))choose('shelves')
     edit({...p,design:{...p.design,[key]:value}},continuous?key:undefined)
   }
@@ -125,6 +128,7 @@ export default function Studio({game,quality,exit,save}:Props){
             {section==='colors'&&<p>Pick a swatch or enter a hex code. The brush uses your logo ink.</p>}
             {fields[section as FieldPage].map(([title,keys])=><div key={title} className="studio-chapter">
               <div className="design-group-title"><span>{title}</span></div>
+              {keys.some(key=>key==='ink')&&<PrintProof game={game} design={p.design}/>}
               <Controls brand={game.brand.color} design={p.design} fields={keys} edit={set}/>
             </div>)}
         </>}

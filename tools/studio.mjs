@@ -93,6 +93,18 @@ try{
     await click('Compare original')
     await page.setViewportSize({width:1280,height:755})
   }
+  if(!live){
+    await click('Colors')
+    for(const name of ['Ink','Paper'])await page.getByLabel(name+' hex code',{exact:true}).fill('#686868')
+    const proof=page.locator('.print-proof')
+    await proof.locator('figcaption').waitFor()
+    assert.ok((await proof.innerText()).includes('Honey & Oak'))
+    assert.equal(await page.getByLabel('Camera',{exact:true}).inputValue(),'tea')
+    await proof.scrollIntoViewIfNeeded()
+    await shot('proof')
+    await click('Undo')
+    await click('Undo')
+  }
   await click('Review changes')
   await page.locator('.order-sheet').waitFor()
   await shot('estimate')

@@ -250,3 +250,12 @@
   .view-canvas[data-state=unavailable]~.finder-hint{max-width:none;left:14px;right:auto;font-size:11px;bottom:60px}
   .view-canvas[data-state=working]~.finder-hint{max-width:none;border-radius:50%;bottom:19px}
 }
+.print-proof{margin:13px 0}
+.print-proof>div{padding:20px 24px 18px;text-align:center;outline:1px solid;outline-offset:-6px;box-shadow:0 2px 5px #3218073b}
+.print-proof b{font-size:25px;letter-spacing:-.03em;line-height:1.12;overflow-wrap:anywhere}
+.print-proof i{display:flex;justify-content:center;gap:6px;align-items:center;margin:7px auto 9px}
+.print-proof i::before,.print-proof i::after{content:'';width:25%;height:1px;background:currentColor}
+.print-proof>div>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:17px;line-height:1.15;text-align:left}
+.print-proof span{overflow-wrap:anywhere;font-weight:650}
+.print-proof strong{font:500 13px var(--mono)}
+.print-proof figcaption{margin-top:9px;font-size:12px;line-height:1.42;color:#743413}
