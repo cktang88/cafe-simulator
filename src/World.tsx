@@ -45,7 +45,7 @@ export function World(props:WorldProps){
  const current=useRef(props);current.current=props
  const owner=useRef<Promise<Venue|null>|null>(null)
  const zone=view==='stock'||view==='kitchen'?view:'shop'
- const stamp=zone==='shop'?JSON.stringify([g.decor,g.brand]):''
+ const stamp=JSON.stringify(zone==='shop'?[g.decor,g.brand]:[g.decor.theme,g.decor.design,g.brand])
  useEffect(()=>{
    const el=canvas.current!
    let closed=false
