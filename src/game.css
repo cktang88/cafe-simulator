@@ -22,3 +22,16 @@ button.glass:hover,.glass button:hover{background:#563a27ed}.circle,.round{borde
 .entry{padding:12px 0;font-size:14px;border-bottom:1px solid #e0d7c9}.entry b{display:block;font-size:12px;margin-bottom:4px}.entry.review,.entry.sale{color:var(--green)}.entry.loss{color:#943218}.filters{display:flex;flex-wrap:wrap;margin:0 0 14px;gap:4px}.filters button{padding:7px 10px;text-transform:capitalize;border-radius:9px;font-size:13px}.filters button[aria-pressed=true]{background:#e8deca}
 .toast{position:absolute;z-index:20;left:50%;bottom:14%;transform:translateX(-50%);background:#211810eb;color:#fff8e8;border:1px solid #fff3da36;padding:12px 22px;font-size:14px;box-shadow:0 3px 12px #190b062e;max-width:94%;width:max-content;pointer-events:none;border-radius:20px;font-weight:600;text-align:center;animation:fade .2s}
 @media(max-width:760px){.wordmark{font-size:20px;top:18px;left:18px;gap:6px}.wordmark svg{width:24px}.world>.tools{right:15px;top:15px;gap:6px}.tools .circle{height:36px;width:36px}.tools svg{width:17px}.cancel-brand{height:36px;right:102px;top:15px;font-size:13px}.overlay{padding:0}.desk{width:100vw;height:100dvh;max-height:none;border:0;border-radius:0}.desk header{padding:13px 15px;gap:10px}.desk h2{font-size:21px}.desk .eyebrow{font-size:9px}.desk header>svg{width:34px}.desk .cash{font-size:14px}.desk footer{font-size:12px;padding:11px 14px max(11px,env(safe-area-inset-bottom))}.desk footer button{flex-shrink:0}.tabs{padding:0 10px 9px}.tabs button,.setup .tabs button{padding:8px 10px}.sheet{padding:23px}.sheet h2{font-size:30px}.toast{bottom:7%}}
+.desk .setup-design{margin-left:auto;min-height:42px;font-size:14px;color:var(--green);border-bottom:1px solid #30574040}
+.desk .design-index{
+  padding:16px 22px;gap:16px;background:#183c34;color:#ffebcd;text-align:left;
+  font:620 25px/1 var(--display);letter-spacing:-.02em;justify-content:flex-start
+}
+.desk .design-index small{font:470 13px/1.35 var(--sans);display:block;margin-top:4px;color:#efe6d5;letter-spacing:0}
+.desk .design-index svg:last-child{margin-left:auto}
+@media(max-width:635px){
+  .setup .desk footer>span{display:none}
+  .desk footer .setup-design{margin-left:0;font-size:12px}
+  .desk .design-index{padding:13px 15px;font-size:23px}
+  .desk .design-index small{font-size:11px}
+}

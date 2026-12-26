@@ -1,4 +1,4 @@
-import { Check, Move, Plus, X } from 'lucide-react'
+import { Check, Move, Plus, SwatchBook, ChevronRight, X } from 'lucide-react'
 import { useState } from 'react'
 import { sceneUrl } from '../Art'
 import {
@@ -92,7 +92,7 @@ export function FurnitureArt({id}: {id: string}) {
 function Themes({game, change}: PanelProps) {
   const [id, select] = useState(game.decor.theme)
   const selected = themes.find(t => t.id === id)!
-  const active = id === game.decor.theme
+  const active = id === game.decor.theme && !game.decor.design
   const owned = game.decor.unlocked.includes(id)
   return <div className="mg-stack">
     <figure className="mg-room">
@@ -104,7 +104,7 @@ function Themes({game, change}: PanelProps) {
         <img src={sceneUrl(t.id)} alt=""/>
         <span>
           <strong>{t.name}</strong>
-          <small>{game.decor.theme === t.id ? 'In use' : game.decor.unlocked.includes(t.id) ? 'Owned' : cash(t.cost)}</small>
+          <small>{game.decor.theme === t.id && !game.decor.design ? 'In use' : game.decor.unlocked.includes(t.id) ? 'Owned' : cash(t.cost)}</small>
         </span>
       </button>)}
     </div>
@@ -138,7 +138,7 @@ function Layout({game, change}: PanelProps) {
   return <div className="mg-floor">
     <div className="mg-stack">
       <div className="mg-plan">
-        <div className="mg-counter-label">Service counter</div>
+        <div className="mg-counter-label">Entrance</div>
         <div className="mg-tiles" style={{gridTemplateColumns:`repeat(${LAYOUT_COLUMNS},minmax(0,1fr))`}}>
           {draft.decor.layout.map((id, i) => <button type="button" key={i} aria-pressed={slot === i}
             title={slotLabel(i) + ' · ' + (furnishing(id)?.name ?? 'Empty')}
@@ -147,7 +147,7 @@ function Layout({game, change}: PanelProps) {
             <small>{slotLabel(i)}</small>
           </button>)}
         </div>
-        <div className="mg-door-label">Entrance</div>
+        <div className="mg-door-label">Service counter</div>
       </div>
       <div className="mg-between">
         <strong>{slotLabel(slot)} · {furnishing(current)?.name ?? 'Open space'}</strong>
@@ -186,8 +186,13 @@ export default function Decor(props: PanelProps) {
   const [mode, setMode] = useState('layout')
   const {game} = props
   return <div className="mg-stack mg-space">
+    <button type="button" className="design-index" onClick={()=>props.go('studio')}>
+      <SwatchBook size={28} strokeWidth={1.4}/>
+      <span>Design studio<small>Style your café in 3D · Surfaces, lighting, signage and individual pieces</small></span>
+      <ChevronRight size={20}/>
+    </button>
     <div className="mg-between">
-      <Choices name="Décor section" value={mode} onChange={setMode} options={[
+      <Choices name="Décor section"  value={mode} onChange={setMode} options={[
         {id:'layout', name:'Floor plan'}, {id:'themes',name:'Interiors'},
       ]}/>
       <div className="mg-metrics">

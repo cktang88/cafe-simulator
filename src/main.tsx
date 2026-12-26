@@ -1,5 +1,5 @@
 import {createRoot} from 'react-dom/client'
-import {useEffect,useReducer,useState,useRef,type ReactNode} from 'react'
+import {useEffect,useReducer,useState,useRef,type ReactNode,lazy,Suspense} from 'react'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/fraunces'
 import '@fontsource-variable/fraunces/wght-italic.css'
@@ -20,10 +20,13 @@ import {Floor} from './Floor'
 import {Manual} from './Manual'
 import './opening.css'
 
+const Studio=lazy(()=>import('./design/Studio'))
+
 function App(){
  const [save,setSave]=useState(load)
  const {game:g,stage}=save
  const [tab,setTab]=useState(stage==='menu'?'menu':'')
+ const studioBack=useRef('')
  const [popup,show]=useState('')
  const [speed,setSpeed]=useState(1)
  const [paused,pause]=useState(g.phase==='open'||g.phase==='closing')
@@ -50,7 +53,7 @@ function App(){
    const result=fn();if(typeof result==='string'&&result){msg(result);return false}
    persist();draw();return true
  }
- const move=(t:string)=>{setEditing(false);setDirty(false);if(t==='back'){save.stage='identity';persist();draw()}setTab(t==='back'?'':t)}
+ const move=(t:string)=>{if(t==='studio')studioBack.current=tab;setEditing(false);setDirty(false);if(t==='back'){save.stage='identity';persist();draw()}setTab(t==='back'?'':t)}
  const go=(t:string)=>{if(editing&&t===(tab||'menu'))return;if(dirty)ask(t);else move(t)}
  const quick=()=>{
    if(!ticket)return
@@ -88,6 +91,7 @@ function App(){
  },[g,locked,paused,live,speed])
  useEffect(()=>{
    const handle=(e:KeyboardEvent)=>{
+     if(tab==='studio'){if(e.key==='Escape')move(studioBack.current);return}
      if(e.key==='Escape'){
        if(discard!==null)ask(null)
        else if(popup)show('')
@@ -142,7 +146,9 @@ function App(){
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={accuracy=>{
  change(()=>finishOrder(g,prep.id,accuracy));make('');msg('Technique '+Math.round(accuracy*100)+'% · Ready to serve')
  }}/>}
- {(setup||tab)&&<Desk game={g} go={go} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} onDirty={setDirty} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
+ {tab==='studio'?<Suspense fallback={<div className="overlay"><button className="solid" onClick={()=>move(studioBack.current)}>Opening design studio…</button></div>}>
+   <Studio game={g} quality={quality} exit={()=>move(studioBack.current)} save={()=>{persist();draw();msg('Design applied')}}/>
+ </Suspense>:(setup||tab)&&<Desk game={g} go={go} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} onDirty={setDirty} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
  </div>
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
  {sheet?<section className="paper sheet" role="dialog" aria-modal="true">

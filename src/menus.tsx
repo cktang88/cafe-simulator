@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Wrench,BookOpen,Boxes,Users,Shirt,Clock3,Armchair,Croissant,Megaphone,ChartNoAxesCombined,Star,ArrowRight, X, Sun, Music,SkipForward,Lightbulb, Check,Download, ChevronLeft, Store, BookHeart } from 'lucide-react'
+import { SwatchBook,Wrench,BookOpen,Boxes,Users,Shirt,Clock3,Armchair,Croissant,Megaphone,ChartNoAxesCombined,Star,ArrowRight, X, Sun, Music,SkipForward,Lightbulb, Check,Download, ChevronLeft, Store, BookHeart } from 'lucide-react'
 import {type Game, formatTime, money, weekday, profit, spending, restockQuote, chooseEvent, available} from './sim'
 import {sound,playlist} from './audio'
 import {Logo,art} from './Art'
@@ -25,6 +25,7 @@ export function Desk(props:PanelProps & {finish:()=>void,back:()=>void,editing:b
  <nav className="tabs">{tabs.slice(0,setup?3:undefined).map(([id,label,Icon])=><button key={id} aria-pressed={id===tab} onClick={()=>go(id)}><Icon size={17}/>{label}</button>)}</nav>
  <Management {...props}/>
  {setup&&<footer><span>{ready.length} ready to sell · {enabled.filter(p=>p.special).length} special{enabled.filter(p=>p.special).length===1?'':'s'}</span>
+ <button className="setup-design" disabled={editing} onClick={()=>go('studio')}><SwatchBook size={18}/>Design studio</button>
  <button className="solid" onClick={finish} disabled={editing||!ready.length}>{editing?'Finish editing':!ready.length?'Add an item':'Enter café'}<ArrowRight size={17}/></button></footer>}
  </section></div>
 }

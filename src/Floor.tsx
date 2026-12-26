@@ -1,5 +1,5 @@
 import {useState,useEffect,type ReactNode} from 'react'
-import {BookMarked,Footprints,AlarmClock,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
+import {BookMarked,SwatchBook,Footprints,AlarmClock,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
 import {Logo,ProductArt} from './Art'
 import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,MINUTES_PER_SECOND, type Game,type Order} from './sim'
 import {tabs} from './menus'
@@ -88,6 +88,7 @@ export function Floor(props:Props){
      if(n>=1&&n<=6){
        go(tabs[n-1][0])
      }else if(e.code==='KeyW'&&planning)walk(true)
+     else if(e.code==='KeyD'&&planning)go('studio')
      else if(e.code==='KeyJ')show('journal')
      else if(e.code==='KeyH')show('guide')
    }
@@ -119,6 +120,7 @@ export function Floor(props:Props){
    {controls}
  </header>
  <div className="side-tools">
+ {planning&&<button className="open-studio" aria-label="Design studio" title="Design studio (D)" onClick={()=>go('studio')}><SwatchBook size={20}/><span>Design</span></button>}
  {planning&&<button aria-label="Walk around" title="Walk around (W)" onClick={()=>walk(true)}><Footprints size={19}/><span>Walk</span></button>}
  <button title="How to play (H)" aria-label="How to play" onClick={()=>show('guide')}><CircleHelp size={19}/></button>
  <button title="Shift journal (J)" aria-label="Shift journal" onClick={()=>show('journal')}><NotebookTabs size={19}/></button>
