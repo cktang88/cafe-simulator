@@ -1,10 +1,12 @@
+import {designView,angles,type Angle} from '../src/world/designViews'
+import {currentPlan} from '../src/sim/renovation'
 import {collections} from '../src/sim/design'
 import {Lens} from '../src/world/lens'
 import {intro} from '../src/world/intro'
 import {createGame,openDay} from '../src/sim'
 import {room,aim,type View} from '../src/world/room'
 import * as T from 'three'
-const mode=location.search.slice(1)
+const [mode,angle,slot]=location.search.slice(1).split('-')
 async function inspect(){
  const g=createGame()
  const lens=new Lens(document.body.appendChild(document.createElement('canvas')),true)
@@ -21,6 +23,7 @@ async function inspect(){
    if(service)openDay(g)
    const r=await room(lens,g,view)
    aim(lens,view,service)
+   if(angle in angles)lens.config.focus.value=designView(lens.camera,angle as Angle,currentPlan(g.decor),+slot||0)
    if(service){r.sync(g.orders[0]);await new Promise(r=>setTimeout(r,1100));r.animate(.3,false)}
  }
  await loaded

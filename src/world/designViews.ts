@@ -1,0 +1,57 @@
+import * as T from 'three'
+import type {Point} from './build'
+import {seating,local} from './seating'
+import type {Plan} from '../sim/renovation'
+
+export const angles={
+  entrance:'Guest view', register:'Till', salon:'Tables', window:'Windows',
+  retail:'Market', case:'Patisserie', counter:'Service bar', bar:'Coffee', tea:'Menu',
+  pendant:'Lights', street:'Storefront', piece:'Detail',
+}
+export type Angle=keyof typeof angles
+type Frame=[Point,Point,number]
+const frames:Record<Exclude<Angle,'piece'>, Frame>={
+  entrance:[[.35,1.57,-5.69],[-.87,1.34,.53],56],
+  register:[[.015,1.5,1.18],[.005,1.38,-5],59],
+  salon:[[-.32,1.36,-1.59],[-3.32,1.05,-5.46],58],
+  window:[[.95,1.34,-3.4],[4.44,1.36,-5],64],
+  retail:[[-2.84,1.69,-2.75],[-4.91,1.77,-3.21],55],
+  case:[[1.291,1.62,-1.58],[1.738,1.381,-.07],38],
+  counter:[[1.59,1.396,-2.76],[-.45,1.08,.32],58],
+  bar:[[-.82,1.58,1.27],[-1.6,1.25,-.04],47],
+  tea:[[.18,1.66,1.435],[.03,1.896,4.24],58],
+  pendant:[[1.21,1.86,-1],[2.94,2.68,-2.53],48],
+  street:[[2.24,1.68,-15.24],[.04,2.136,-8.33],56],
+}
+
+function pieceView(plan:Plan,slot:number):Frame{
+  const f=seating(plan.layout,plan.pieces).find(item=>item.slot===slot)
+  if(!f)return frames.salon
+  const wall=f.item==='shelf'||f.item==='sofa'||f.item==='bench'
+  const high=f.item==='lamp'||f.item==='shelf'
+  const distance=wall?2.05:f.item==='communal'?2.3:1.78
+  const view=local(f,wall?.38:1.345,wall?1:.77)
+  const x=T.MathUtils.clamp(f.x+(view.x-f.x)*distance*(wall?1:.61),-4.56,4.61)
+  const z=T.MathUtils.clamp(f.z+(view.z-f.z)*distance*(wall?1:.61),-7.59,-.85)
+  const blocked=Math.hypot(x-f.x,z-f.z)<1.3
+  return [[blocked?f.x-Math.sign(f.x)*distance:x,high?1.49:1.27,blocked?f.z+.33:z],
+    [f.x,high?.97:.54,f.z],high?62:52]
+}
+
+export function designView(camera:T.PerspectiveCamera,angle:Angle,p:Plan,slot=0,yaw=0,pitch=0,zoom=1){
+  const [from,to,fov]=angle==='piece'?pieceView(p,slot):frames[angle]
+  const target=new T.Vector3(...to)
+  const offset=new T.Vector3(...from).sub(target)
+  const radius=offset.length()
+  const spherical=new T.Spherical().setFromVector3(offset)
+  spherical.theta+=yaw
+  spherical.phi=T.MathUtils.clamp(spherical.phi-pitch,.12,1.97)
+  camera.position.copy(target).add(offset.setFromSpherical(spherical))
+  if(angle!=='street')camera.position.clamp(new T.Vector3(-4.78,.23,-7.84),new T.Vector3(4.76,3.71,4.09))
+  camera.fov=T.MathUtils.clamp((fov+Math.max(0,1.34-camera.aspect)*30)/zoom,22,92)
+  camera.clearViewOffset()
+  camera.lookAt(target)
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+  return radius
+}
