@@ -65,6 +65,15 @@ export type PieceKey = typeof pieceKeys[number]
 export type Piece = { turns: number } & Partial<Pick<InteriorDesign,PieceKey>>
 export type Pieces = (Piece|null)[]
 
+// Face a new solo counter toward the nearest window. Keep this in the
+// initial placement so turning it, moving it or loading an older shop
+// always honors the player's saved orientation.
+export function startingPiece(id:string|null,slot:number):Piece|null{
+  if(id!=='stool')return null
+  if(slot<4)return {turns:3}
+  return slot%4===3?{turns:2}:null
+}
+
 // The house shade setting is in pendant dimensions. Keep the same scale
 // control, but show the real width in millimetres for each compact lamp.
 export function readingDiameter(width:number,table:boolean){

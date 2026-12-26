@@ -1,4 +1,4 @@
-import {designForPiece, type InteriorDesign, type Piece, type PieceKey} from '../sim/design'
+import {designForPiece, startingPiece, type InteriorDesign, type Piece, type PieceKey} from '../sim/design'
 import type {Plan} from '../sim/renovation'
 
 export type RecordBook={present:Plan;before:Plan[];after:Plan[];merge?:string;time:number}
@@ -33,7 +33,7 @@ export function arrange(p:Plan,a:number,destination:string|number|null):Plan{
     ;[pieces[a],pieces[b]]=[pieces[b],pieces[a]]
   }else if(layout[a]!==destination){
     layout[a]=destination
-    pieces[a]=null
+    pieces[a]=startingPiece(destination,a)
   }
   return {...p,layout,pieces}
 }

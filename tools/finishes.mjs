@@ -35,10 +35,11 @@ try{
     const {designView}=await import('/src/world/designViews.ts')
     const {fast:simplify}=await import('/src/world/fast.ts')
     const {createGame}=await import('/src/sim/index.ts')
-    const {collections}=await import('/src/sim/design.ts')
+    const {collections,startingPiece}=await import('/src/sim/design.ts')
     const {currentPlan,validPlan}=await import('/src/sim/renovation.ts')
     const {arrangeRoom,arrangements}=await import('/src/design/arrangements.ts')
     const game=createGame()
+    game.decor.pieces=game.decor.layout.map(startingPiece)
     if(returns)game.house={...game.house,clearing:'return'}
     const lens=new Lens(document.querySelector('canvas'))
     const studio=fitOut(lens,game)

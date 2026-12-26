@@ -2,7 +2,7 @@ import {
   campaigns, decorCatalog, INTEREST, MAX_HOUR, MAX_LOAN, MAX_STAFF, MIN_HOUR, RENT,
   themes, TRAIN_COST,
 } from './catalog'
-import { resolveDesign } from './design'
+import { resolveDesign, startingPiece } from './design'
 import { canSpend, cents, clamp, log, money, planningOnly, spend } from './common'
 import { available } from './products'
 import { freeQty, ingredientCost } from './inventory'
@@ -276,7 +276,11 @@ export function placeFurniture(g: Game, slot: number, id: string | null): Result
   const error = canSpend(g, cost)
   if (error) return error
   spend(g, 'improvements', cost)
-  if (g.decor.pieces && g.decor.layout[slot] !== id) g.decor.pieces[slot] = null
+  if (g.decor.layout[slot] !== id) {
+    const piece = startingPiece(id,slot)
+    if (piece) g.decor.pieces ??= g.decor.layout.map(()=>null)
+    if (g.decor.pieces) g.decor.pieces[slot] = piece
+  }
   g.decor.layout[slot] = id
   return null
 }
