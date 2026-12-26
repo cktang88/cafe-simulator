@@ -116,3 +116,20 @@ test('one indexed draw per street finish stays inside the static scene budget',(
   }
   dispose(group)
 })
+
+test('studio and service share immutable street buffers but keep independent scene nodes',()=>{
+  const a=geometryOnly(street),b=geometryOnly(street)
+  const active=b.getObjectByName('autumn') as T.Mesh<T.BufferGeometry,T.Material>
+  const other=a.getObjectByName('autumn') as T.Mesh
+  assert.notEqual(other,active)
+  assert.equal(other.geometry,active.geometry)
+  assert.equal(other.material,active.material)
+  let releases=0
+  active.geometry.addEventListener('dispose',()=>releases++)
+  active.material.addEventListener('dispose',()=>releases++)
+  other.position.x=8
+  dispose(a)
+  assert.equal(active.position.x,0)
+  assert.equal(active.parent,b)
+  assert.equal(releases,0)
+})

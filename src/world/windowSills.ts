@@ -28,7 +28,12 @@ function trailingLeaf(leaves:StreetMesh,color:number,p:Point,dir:number,len:numb
   }
 }
 
+// Shoots and stems only depend on how many pots are present. Ceramic and
+// shelf finishes remain local to the current renovation.
+const vines=new Map<string,T.Group>()
 function trailingPlants(parent:T.Group,m:Palette) {
+  const kind=m.design.foliage
+  const old=vines.get(kind)
   const stems=new StreetMesh(),leaves=new StreetMesh(),r=random(72)
   const greens=[0x405d2c,0x36522c,0x506937,0x647c3f,0x799250]
   function ivy(x:number,y:number,z:number,angle:number,scale:number,onBracket:boolean){
@@ -48,6 +53,7 @@ function trailingPlants(parent:T.Group,m:Palette) {
     lathe(container,m.ceramic,[[.077,0],[.093,.004],[.099,.011],[.105,.026],[.126,.19],
       [.133,.195],[.133,.208],[.119,.208],[.116,.169]],24)
     cyl(container,m.panels,0,.19,0,.116,.012,.116,18)
+    if(old)return
     for(let j=0;j<5;j++){
       const bias=(j-2)*.047,reach=.296+r()*.57
       const path:Point[]=[]
@@ -74,8 +80,14 @@ function trailingPlants(parent:T.Group,m:Palette) {
   }
   ivy(4.866,sill,-5.689,side,.555,false)
   ivy(2.754,sill,-7.869,0,.53,false)
-  stems.draw(parent,'window vine stems',new T.MeshLambertMaterial())
-  leaves.draw(parent,'window ivy',new T.MeshLambertMaterial({side:T.DoubleSide}),true)
+  const geometry=old??new T.Group()
+  if(!old){
+    stems.draw(geometry,'window vine stems',new T.MeshLambertMaterial())
+    leaves.draw(geometry,'window ivy',new T.MeshLambertMaterial({side:T.DoubleSide}),true)
+    for(const mesh of geometry.children)mesh.userData.shared=true
+    vines.set(kind,geometry)
+  }
+  parent.add(geometry.clone())
 }
 
 function demitasse(parent:T.Group,m:Palette) {
