@@ -1,3 +1,4 @@
+import {plannedReferral,referralOffer} from './sim/referrals'
 import {reliefRequest} from './sim/relief'
 import { available, bake, BATCH_SIZE, editProduct, fixedCosts, freeQty, ingredients, MAX_SPECIALS, openingHelp, productionQuote, type Game, type Product, type Result } from './sim'
 import { cents } from './sim/common'
@@ -125,6 +126,10 @@ export function openingAction(g:Game){
   if(supplierOffer(g,help))return {note:'No drinks',label:'Check credit',target:'finance'}
   const request=reliefRequest(g)
   if(request)return {note:'From '+request.person.name.split(' ')[0],label:'Shift request',target:'staff'}
+  const booked=g.today.referral
+  if(booked&&!booked.declined&&!plannedReferral(g))return {note:'Menu changed',label:'Check pickup',target:'staff'}
+  const introduction=referralOffer(g)
+  if(introduction)return {note:'From '+introduction.person.name.split(' ')[0],label:'Group order',target:'staff'}
   const aging=ingredients.filter(item=>g.inventory[item.id].lots[0]?.expires===g.day+1)
   const atRisk=(item:typeof ingredients[number])=>agingLot(g,item.id,1)*item.cost/item.pack
   for(const item of aging.sort((a,b)=>atRisk(b)-atRisk(a))){
