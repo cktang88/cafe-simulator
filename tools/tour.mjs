@@ -16,6 +16,12 @@ mkdirSync(frames,{recursive:true})
 const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null,hmr:false},cacheDir:'node_modules/.vite-tour',
 plugins:[{name:'floor-study',enforce:'pre',
   transform(src,id){
+    if(live&&id.endsWith('/World.tsx'))return src.replace('swap=!!fence',`
+        window.__drawn=quick?'moving':[
+          ...l.camera.position.toArray(),...l.camera.quaternion.toArray(),
+          ...l.camera.projectionMatrix.toArray(),!!l.actors.getObjectByName('clear-7-1')
+        ].join('|')
+        swap=!!fence`)
     if(live&&id.endsWith('/world/walkRender/view.ts'))return src.replace('    get ready(){return warm}', '    get ready(){window.__travel=this;return warm}')
     if(!id.endsWith('/world/venue.ts'))return
     if(live)return src.replace('const lens=new Lens(canvas,quality)','const lens=window.__lens=new Lens(canvas,quality)')
@@ -76,8 +82,12 @@ const shot=async name=>{
  if(live&&name!=='failure'){
    // The simulation and DOM can be ready while the last GPU frame still
    // shows the previous room. Wait for the submitted view to be displayed.
+   await page.waitForFunction(()=>{
+     const l=window.__lens,c=l.camera
+     const pose=[...c.position.toArray(),...c.quaternion.toArray(),...c.projectionMatrix.toArray(),!!l.actors.getObjectByName('clear-7-1')].join('|')
+     return window.__drawn===pose&&!document.querySelector('.walk-film')
+   })
    await page.evaluate(async()=>{
-     while(document.querySelector('.walk-film'))await new Promise(ok=>requestAnimationFrame(ok))
      const gl=window.__lens.renderer.getContext()
      const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
      if(!fence)return

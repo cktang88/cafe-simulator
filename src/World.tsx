@@ -102,7 +102,7 @@ export function World(props:WorldProps){
     const observer=new ResizeObserver(()=>{if(el.clientWidth!==w||el.clientHeight!==h)resized=true})
     let last=0,rainDraw=0,voiceSample=0,refresh=true,lastView='',lit='',w=0,h=0
     let shadows=true,walking=false,settle=0
-    let swap=false
+    let swap=false,pendingActors=false
     const travel=walkingVisit(l,()=>{refresh=true},()=>!dead&&!lost&&!offer?.borrowed&&onFoot())
     let offer:ReturnType<typeof offerRenderer>|undefined
     const resume=()=>{
@@ -171,7 +171,7 @@ export function World(props:WorldProps){
       if(r.syncDisplays()){travel.leave();refresh=shadows=true}
       if(active)travel.enter()
       r.sync(o)
-      const moving=r.animate(dt,!paused,speed,speaker,refresh)
+      const moving=r.animate(dt,!paused,speed,speaker,refresh)||pendingActors
       if(entrance)sound.watchDoor(entrance.rotation.y,!paused&&speed<=2)
       // Pan around the actual view, including the angle used for a table
       // visit. No renderer or game state is retained by the audio system.
@@ -193,7 +193,11 @@ export function World(props:WorldProps){
         swap=false;refresh=true
         return
       }
-      if(fence)return
+      // Picking and actors continue while WebGL completes its last frame.
+      // Remember a one-off change (e.g. a table cleared while paused)
+      // even if the room is still and no later animation requests a draw.
+      if(fence){pendingActors=moving;return}
+      pendingActors=false
       if(quick!==walking){
         walking=quick
         l.resize(w,h,l.software?(quick?.53:.87):quick?.78:1)
