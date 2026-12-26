@@ -10,6 +10,19 @@ If the shop cannot open, choose the prompt beside **Open café**. The notebook g
 - A last mug can leave you able to open for retail with no coffee to sell. If the displayed goods at suggested prices would bring in less than one day’s rent, **Finance** can still offer a coffee delivery. This requires a drink listing and no way to make food or drinks with the remaining stock, cash and bank credit. You can decline and open anyway.
 - Once trading is possible, the opening prompt can point to overdue staffing decisions or an ingredient that expires at closing. Opening normally still works.
 
+## Seasonal drinks
+
+Open **Menu** before opening or between orders. **Feature today** puts the suggested cup on the board until close. Select the drink itself to see both seasonal recipes, pick an existing one or use **Customize drink** to design your own. **Through day …** keeps the drink up for the rest of the season. The count uses current stock after waiting tickets. Posting spends nothing. Making a drink uses the usual ingredients.
+
+| Two weeks | What guests look for | First idea | Second idea |
+|---|---|---|---|
+| Spring, days 1–14 | Rose or berry | Rose matcha latte | Iced berry infusion |
+| Summer, days 15–28 | Iced drinks, berry or citrus | Iced berry matcha | Citrus iced tea |
+| Autumn, days 29–42 | Cinnamon or hazelnut | Cinnamon chai | Iced hazelnut latte |
+| Winter, days 43–56 | Hot drinks, hazelnut or chocolate | Hazelnut mocha | Chocolate chai |
+
+Spring returns on day 57. Weather still matters. For example, a wet summer morning can favor a hot berry drink. **Manage** shows cups sold today, lets you change the price, switch drinks or finish early. The feature uses one of three stars. At the end, previously listed drinks return to the ordinary menu and new recipes stay in the book. Existing orders keep the original price. **Ads → Local social ads** shows the seasonal drink while it is in stock. Launching the campaign is a separate purchase.
+
 ## Short dates and specials
 
 Choose **Stock → Expiring** or inspect a shelf in the stockroom. For goods that need using today or tomorrow, the café can suggest a recipe, including one currently off the menu.
@@ -107,6 +120,27 @@ These are daily means over three weeks. Each row starts with Jo serving all day 
 **A loan can mask the result.** Keeping a $2,000 draw unused left the busy shop with $7,644.62 in cash after 21 days. Subtracting the outstanding balance left $5,644.62, exactly $63 less than the shop without a loan. That is three weeks of interest at $3 per day. The comparison excludes the resale value of equipment and inventory.
 
 **By week nine**, most visitors in the ordinary café had been there before. Office tastings still reached office parties after the neighborhood roster filled. The busy café with one-off deliveries served 82.43 orders per day and lost 8.21 to stockouts in that week. The same plan with ordinary refills served 75.71 per day and lost 18.29 to stockouts. Each week covers two shops, so these are examples of how demand can evolve in play.
+
+### What changes with a seasonal drink
+
+[Elegy’s Nashville menu](https://www.elegycoffee.com/pages/menu) lists flavored lattes and matcha alongside the classics, often both hot and iced. [Peet’s](https://www.peets.com/pages/menu) carries related flavors across different bases. The [National Coffee Association](https://www.ncausa.org/newsroom/NCA-Coffee-tops-beverage-charts-again-specialty-coffee-hits-new-high) reports higher cold coffee consumption in summer. These are cues for the menu. The two-week calendar, weights and recipes are game design choices. Each matching flavor and summer or winter temperature multiplies the rotating drink’s relative selection weight by 1.35. Permanent stars keep their previous behavior.
+
+The [Tatte coffee bar and Elegy counter references](interior-sources.json) (`tatte-11`, `german-00`) informed the compact presentation. All eight cups are rendered in the game’s Three.js studio. [Ippodo’s iced method](https://ippodotea.com/blogs/recipes-to-brew-japanese-tea/iced-matcha-latte) pours whisked tea onto milk and ice. The berry version puts fruit in the lower layer so the top stays green.
+
+```sh
+node --import tsx tools/economy/specials.mts
+node --import tsx tools/seasonal.mjs
+node --import tsx --test src/management/seasonalMenu.test.ts src/world/drink.test.ts
+```
+
+Each run used 24 sunny Mondays, opening stock, Jo covering the full shift and the first free response at incidents. The shop, seed, price and number of stars stayed the same in each pair. The 8 AM traffic forecast matched. The table counts the selected drink’s cups and total shop depletion of its key ingredient, including waste.
+
+| Recipe and season | Ordinary star | Seasonal feature | Shop stock used, ordinary → seasonal |
+|---|---:|---:|---:|
+| Iced berry matcha in summer | 275 | 364 | 7,840 → 10,276 g berries |
+| Hazelnut mocha in winter | 201 | 348 | 2,698 → 4,725 ml syrup |
+
+A separate 112-day run used changing weather, reloaded every daily report and cycled through the same four recipe IDs twice. The browser check covers a summer opening and a winter order already waiting, from 320 × 568 through 1312 × 780.
 
 ### One year of receipts
 
