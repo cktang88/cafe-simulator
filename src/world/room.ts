@@ -6,7 +6,7 @@ import {stationLOD} from './stationLOD'
 import {storefront} from './storefront'
 import {enamel} from './enamel'
 import {retail} from './retail'
-import {lampColor} from './finishes'
+import {hangLamps} from './pendantLight'
 import * as T from 'three'
 import {light} from './light'
 import {architecture,surfaces,street} from './interior'
@@ -63,8 +63,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    root.add(r)
  }else{
    const m=surfaces(g.decor.theme,g.decor.design)
-   lighting.bounce.color.copy(lampColor(m.design.bulb))
-   lighting.bounce.intensity=.0069*m.design.brightness
+   hangLamps(l,lighting.bounce,m.design)
    const building=group(root),signs=liveSigns(g)
    building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)

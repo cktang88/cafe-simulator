@@ -12,7 +12,7 @@ import {makeBar,makeTea} from './bar'
 import {enamel} from './enamel'
 import {applyAOBytes,bounceData} from './backAO'
 import {furnish} from './furnish'
-import {lampColor} from './finishes'
+import {hangLamps} from './pendantLight'
 import {dispose,place,group} from './build'
 import {ready} from './readiness'
 import {fixtures,props,barX,barY,teaX,teaY,teaZ} from './shop'
@@ -76,8 +76,7 @@ export function fitOut(lens:Lens,g:Game){
     const [lights,bytes]=await Promise.all([sun,baking,...jobs])
     if(closed)return false
     if(bytes&&(changed(walls)||changed(cabinetry)))applyAOBytes(building,bytes)
-    lights.bounce.color.copy(lampColor(d.bulb))
-    lights.bounce.intensity=.0069*d.brightness
+    hangLamps(lens,lights.bounce,d)
     previous=plan
     previousDesign=d
     await ready()

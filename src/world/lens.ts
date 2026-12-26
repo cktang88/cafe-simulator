@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {pendantLight} from './pendantLight'
 import {projection,streetWeather,windowRain} from './weather'
 import {MovingSun,liveOptics} from './liveLight'
 
@@ -33,7 +34,7 @@ vec3 tone(vec3 v){
  return c;
 }
 `
-const optics=common+projection+streetWeather+`
+const optics=common+projection+streetWeather+pendantLight+`
 void main(){
  vec2 uv=vUv;
  float z=dist(uv);
@@ -77,7 +78,13 @@ void main(){
    }
    color+=(.088/float(bloomSamples))*bloom;
  }
- if(exterior>.5)color=streetLight(color,worldAt(uv,texture2D(depth,uv).r));
+ if(exterior>.5){
+   vec3 p=worldAt(uv,texture2D(depth,uv).r);
+   vec3 n=cross(dFdx(p),dFdy(p));
+   n*=inversesqrt(max(1e-24,dot(n,n)));
+   color=streetLight(color,p);
+   if(exterior<1.5&&lampSettings.z>.0)color=localLighting(color,p,n);
+ }
  float vig=dot(uv-.5,uv-.5);
  color*=max(.48,1.06-vig*.89);
  gl_FragColor=vec4(color,1.);
@@ -113,7 +120,9 @@ export class Stage {
  readonly staticRoot=new T.Group()
  readonly actors=new T.Group()
  readonly detail:((camera:T.PerspectiveCamera)=>void)[]=[]
- readonly config={night:{value:0},rain:{value:0},cloud:{value:0},exterior:{value:0}}
+ readonly config={night:{value:0},rain:{value:0},cloud:{value:0},exterior:{value:0},
+   lampSettings:{value:new T.Vector4(0,1,0,1)},lampTint:{value:new T.Color()},
+ }
  constructor(){
   this.scene.add(this.staticRoot,this.actors)
  }
