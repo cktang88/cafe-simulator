@@ -1,3 +1,4 @@
+import { departing } from './party'
 import { focusSpot } from './tables'
 import { character, satisfaction } from './dialogue'
 import { atmosphere, respondToNoise, seatingTime } from './house'
@@ -87,6 +88,7 @@ function lose(g: Game, order: Order, declined: boolean): void {
   if (order.status !== 'waiting') {
     g.today.waste = cents(g.today.waste + ticketCost(g, order))
   }
+  departing(g,order)
   removeTicket(g, order)
   adjustReputation(g, declined ? -.028 : -.047)
   recordLoss(g, declined ? 'Declined' : 'Timed out',
@@ -207,10 +209,10 @@ export function serveOrder(g: Game, id: string): Result {
     const until=g.time+Math.min(order.tableLimit||180,base*focusSpot(g,order,0).stay)
     const side=product.temp?order.items.slice(1).find(item=>g.products.some(p=>p.id===item.productId&&p.category==='bakery')):undefined
     g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until,
-      chairs:order.chairs,ratingIndex:daily.ratings.length-1,
+      chairs:order.chairs,companions:order.companions,ratingIndex:daily.ratings.length-1,
       ...(side?{pastry:side.productId,portions:side.qty}:{}),
     })
-  }
+  }else departing(g,order)
   removeTicket(g, order)
   if(random(g)<.18){
     const line=review(g,order,rating)

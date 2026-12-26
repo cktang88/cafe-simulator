@@ -1,3 +1,5 @@
+import {assignCompanions} from './sim/party'
+import {customerPortrait} from './sim/customers'
 import {oak} from './sim/design'
 import {makeProducts} from './sim/products'
 import {makeInventory} from './sim/inventory'
@@ -31,7 +33,12 @@ export function decodeSave(text:string):Save|null{
    }
    if(!validateGame(save?.game)||!['identity','menu','play'].includes(save.stage))return null
    if(save.stage!=='play'&&save.game.phase!=='planning')return null
-   return {game:save.game,stage:save.stage}
+   // Earlier saves only booked a chair for each companion. Give them a
+   // face once, after validation, preserving both the lead and every booking.
+   const game:Game=save.game
+   const next=game.approaching?customerPortrait(game.approaching):undefined
+   for(const q of [...game.guests,...game.orders])if(!('takeaway' in q&&q.takeaway))assignCompanions(game,q,next)
+   return {game,stage:save.stage}
  }catch{}
  return null
 }

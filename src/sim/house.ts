@@ -1,3 +1,4 @@
+import {departing} from './party'
 import { floorNotes, focusSpot } from './tables'
 export {preferenceRoll} from './common'
 import {adjustReputation,clamp,log,preferenceRoll} from './common'
@@ -114,9 +115,11 @@ export function respondToNoise(g:Game){
 export function leaveTables(g:Game,close=false){
   g.guests=g.guests.filter(q=>{
     if(!close&&q.until>g.time)return true
+    if(!close)departing(g,q)
     if(q.feedback&&q.ratingIndex!==undefined){
       log(g,q.customer+' · '+g.today.ratings[q.ratingIndex]+'★ “'+q.feedback+'”','review')
     }
     return false
   })
+  if(close)delete g.departures
 }

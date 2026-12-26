@@ -1,12 +1,13 @@
+import { assignCompanions, hostPortrait } from './party'
 import { assignSeats } from './tables'
 import { activityNow, respondToNoise } from './house'
 import { adjustReputation, canSpend, cents, clamp, log, money, pick, random, spend } from './common'
 import { ingredients } from './catalog'
-import { bookPickup, pickupProduct, type Pickup } from './customers'
+import { bookPickup, customerPortrait, pickupProduct, type Pickup } from './customers'
 import { buyStock, consume, freeQty, ingredientCost } from './inventory'
 import { withinReach } from './market'
 import { available } from './products'
-import type { Game, Incident, Result } from './types'
+import type { Game, Guest, Incident, Result } from './types'
 
 // We save the choices as plain data. Keep all effects here so a suspended
 // incident still works after closing the browser and loading the save.
@@ -264,7 +265,11 @@ export function chooseEvent(g: Game, index: number): Result {
     g.nextArrival = g.time + (g.nextArrival - g.time) / response.traffic
   }
   if (response.seats) {
-    g.guests.push({chairs,customer:incident.title, portrait:9, party:response.seats, since:g.time, activity:'chat', until:g.time+60})
+    const approaching=g.approaching?customerPortrait(g.approaching):undefined
+    const host:Guest={chairs,customer:incident.title,portrait:hostPortrait(g,approaching),party:response.seats,
+      since:g.time,activity:'chat',until:g.time+60}
+    assignCompanions(g,host,approaching)
+    g.guests.push(host)
     respondToNoise(g)
   }
   if(incident.id==='wifi'&&index===1){

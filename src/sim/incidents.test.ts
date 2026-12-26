@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {triggerIncident} from './events'
-import {bookPickup} from './customers'
+import {bookPickup,customerPortrait} from './customers'
 import {available,chooseEvent,createGame,finishOrder,freeQty,openDay,serveOrder,startOrder,tick,
   validateGame,type Game} from './index'
 
@@ -124,6 +124,13 @@ test('event promises respect existing reservations, posted rules and room geomet
   assert.equal(validateGame(structuredClone(silent)),false)
   assert.ok(chooseEvent(silent,0))
   assert.equal(chooseEvent(band,0),null)
+  for(const shop of [current,band]){
+    const host=shop.guests[0]
+    const faces=[host.portrait,...host.companions!]
+    assert.equal(new Set(faces).size,host.party)
+    assert(!faces.includes(customerPortrait(shop.approaching!)!))
+    assert(!faces.includes(shop.orders[0].portrait))
+  }
   const ids=band.guests[0].chairs!
   assert.equal(ids.length,2)
   const slot=Number(ids[0].split('-')[0])

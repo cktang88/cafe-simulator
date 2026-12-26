@@ -1,3 +1,4 @@
+import { assignCompanions, departing, facePriority } from './party'
 import { assignSeats, hasOutlet, sharesSmallTable, wouldShare } from './tables'
 import { greeting } from './dialogue'
 import { allowsLaptops, defaultHouse, intention, preferenceRoll, respondToNoise } from './house'
@@ -51,10 +52,9 @@ export function neighborhoodIndex(name:string){
 // gifts or a class's dairy matchas never become a guest's personal usual.
 const groupContacts='Aiko Faye Simone Iman Enzo Hiro Gavin Isaac Lucia Chloe Norman Victor Yara Graham Neha Louis'
   .split(' ').map((name,portrait)=>({name,portrait}))
-function distinctFaces(g:Game,choices:typeof people){
-  const varied=choices.filter(p=>!g.orders.some(o=>o.portrait===p.portrait))
-  const distinct=varied.filter(p=>!g.guests.some(s=>s.portrait===p.portrait))
-  return distinct.length?distinct:varied.length?varied:choices
+function distinctFaces(rank:number[],choices:typeof people){
+  const best=Math.min(...choices.map(p=>rank[p.portrait]))
+  return choices.filter(p=>rank[p.portrait]===best)
 }
 
 interface Persona {
@@ -210,18 +210,22 @@ function customer(g: Game) {
   const happy=familiar.filter(p=>g.visits[p.name].rating>=3)
   const loyalty=g.campaigns.some(c=>c.id==='loyalty')
   const chance=(loyalty?.56:.28)+Math.min(.12,happy.length*.0004)
-  let choices=happy.length&&random(g)<chance?happy:[]
-  if(!choices.length){
+  const rank=facePriority(g)
+  const best=Math.min(...rank)
+  const returning=happy.length&&random(g)<chance?happy.filter(p=>rank[p.portrait]===best):[]
+  let pool=returning
+  // When the only eligible regular is already at a table under a different
+  // name, let somebody else visit first. Never spend an extra random draw.
+  if(!pool.length){
     for(const block of rosters){
-      choices=block.filter(p=>!busy.has(p.name)&&!g.visits[p.name])
-      if(choices.length)break
+      const available=block.filter(p=>!busy.has(p.name)&&!g.visits[p.name]&&rank[p.portrait]===best)
+      if(available.length){pool=available;break}
     }
   }
-  if(!choices.length)choices=familiar.length?familiar:people.filter(p=>!busy.has(p.name))
-  const pool=distinctFaces(g,choices)
+  if(!pool.length)pool=distinctFaces(rank,familiar.length?familiar:people.filter(p=>!busy.has(p.name)))
   // Satisfied locals are more likely to return. A weekend visitor is
   // much less likely to become a daily fixture than a morning commuter.
-  const chosen=choices===happy?weighted(g,pool,p=>{
+  const chosen=pool===returning?weighted(g,pool,p=>{
     const v=g.visits[p.name]
     const routine=v.persona==='Visitor'?.15:v.persona==='Commuter'?(g.time<600?1.95:.43):
       v.persona==='Office run'?((g.day-1)%7<5&&g.time<900?1.2:.19):1
@@ -350,6 +354,7 @@ function addLine(order: Order, product: Product, qty: number): void {
 }
 
 function walkAway(g: Game, name: string, reason: LossReason, cause: string): void {
+  departing(g,known.get(name)!)
   recordLoss(g, reason, `${name} ${cause}`)
 }
 
@@ -489,6 +494,7 @@ export function arrive(g: Game, tutorial = false): void {
   if(!takeaway){
     order.activity=action
     order.chairs=chairs
+    assignCompanions(g,order)
     order.tableLimit=rule.tables
     if(!context&&!regular&&wouldShare(g,chairs)){
       context='I don’t mind sharing a table.'
@@ -557,7 +563,7 @@ export function bookPickup(g:Game,kind:Pickup) {
   const main=pickupProduct(g,kind)
   if(!main)return false
   const onWay=g.approaching?known.get(g.approaching)?.portrait:undefined
-  const free=distinctFaces(g,groupContacts.filter(p=>p.portrait!==onWay&&!g.orders.some(o=>o.customer===p.name)))
+  const free=distinctFaces(facePriority(g),groupContacts.filter(p=>p.portrait!==onWay&&!g.orders.some(o=>o.customer===p.name)))
   const fresh=free.filter(p=>g.visits[p.name]?.day!==g.day)
   const contact=pick(g,fresh.length?fresh:free)
   const visitor={...contact,previous:g.visits[contact.name]}
