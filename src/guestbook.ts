@@ -16,7 +16,7 @@ export function guestRecords(g:Game){
       if(item!==current.name)notes.push('Now called '+current.name)
       if(!current.enabled)notes.push('Off the menu')
     }
-    const qty=visit.party&&visit.party>1?visit.party+' × ':''
+    const qty=!visit.round&&visit.party&&visit.party>1?visit.party+' × ':''
     const order=qty+item+(visit.modifier?' · '+visit.modifier:'')
     return {name,count,visit,order,notes,portrait:customerPortrait(name),
       keywords:normalize([name,order,visit.persona,...notes].join(' '))}
@@ -34,6 +34,10 @@ function visitNotes(v:Visit):string[]{
     const method=v.takeaway?'To go':'For here'
     const switched=v.takeaway===v.wantsSeat
     notes.push(method+(switched?(v.wantsSeat?' · Wanted a seat':' · Wanted takeaway'):''))
+  }
+  if(v.round){
+    const other=v.round.map(c=>c.itemName+(c.modifier?' ('+c.modifier.toLowerCase()+')':''))
+    notes.push('Also ordered '+other.join(' and '))
   }
   const preferences=[v.oat&&'oat milk',v.decaf&&'decaf'].filter(Boolean)
   if(preferences.length)notes.push('Prefers '+preferences.join(' and '))

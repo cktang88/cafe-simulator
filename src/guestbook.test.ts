@@ -51,3 +51,15 @@ test('the guest note remembers a replacement without changing the favorite',()=>
   assert.ok(entry.keywords.includes('lukewarm'))
   assert.ok(entry.keywords.includes('remade'))
 })
+
+test('a group visit is searchable without mixing up who ordered oat milk',()=>{
+  const g=createGame()
+  g.regulars.Ivy=2
+  g.visits.Ivy={day:1,rating:4,favorite:'latte-hot',party:2,round:[
+    {favorite:'recipe-8',itemName:'Lavender Fog',base:'latte',temp:'iced',modifier:'Oat milk'},
+  ]}
+  const [entry]=guestRecords(g)
+  assert.equal(entry.order,'Latte')
+  assert.deepEqual(entry.notes,['Also ordered Lavender Fog (oat milk)'])
+  assert.ok(entry.keywords.includes('lavender fog'))
+})
