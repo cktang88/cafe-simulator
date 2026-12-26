@@ -96,6 +96,14 @@ try{
   await page.setViewportSize({width:320,height:568})
   await show('Pass to team')
   assert.equal(await page.locator('.toast').innerText(),special.customer+' → Jo Silva')
+  const overlaps=await page.locator('.service-toast').evaluate(toast=>{
+    const r=toast.getBoundingClientRect()
+    return [...document.querySelectorAll('.unpause,.ticket,.queue-item,.dialogue,.shift-status')].filter(el=>{
+      const box=el.getBoundingClientRect()
+      return box.left<r.right&&box.right>r.left&&box.top<r.bottom&&box.bottom>r.top
+    }).map(el=>el.className)
+  })
+  assert.deepEqual(overlaps,[])
   const state=await read()
   const order=state.orders.find(o=>o.id===special.id)
   assert.equal(order.assigned,'jo')
@@ -104,6 +112,9 @@ try{
   assert.equal(state.today.served,0)
   assert(validateGame(state))
   await shot('passed')
+  await show('Office')
+  assert.equal(await page.locator('.service-toast').count(),0)
+  await show('Close panel')
   // Replay just the same request with an idle barista to check the
   // live countdown, then compare with a barista scheduled later.
   async function replay(game){

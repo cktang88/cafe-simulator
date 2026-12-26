@@ -60,7 +60,7 @@ function App(){
  const [editing,setEditing]=useState(false)
  const [dirty,setDirty]=useState(false)
  const [discard,ask]=useState<string|null>(null)
- const [toast,flash]=useState('')
+ const [toast,flash]=useState<{text:string;service:boolean}|null>(null)
  const timer=useRef(0)
  const [,draw]=useReducer(n=>n+1,0)
  const [quality,qualityState]=useState(()=>preference('fx')!=='off'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
@@ -72,7 +72,11 @@ function App(){
  const live=g.phase==='open'||g.phase==='closing'
  const watchOven=room==='kitchen'&&back?.bay==='oven'
  const locked=!!(popup||tab||g.event||discard!==null||manual||!playing||(room!=='floor'&&!watchOven))
- const msg=(s:string)=>{flash(s);clearTimeout(timer.current);timer.current=window.setTimeout(()=>flash(''),2700)}
+ const msg=(text:string,service=false)=>{
+   flash({text,service})
+   clearTimeout(timer.current)
+   timer.current=window.setTimeout(()=>flash(null),2700)
+ }
  const record=(data:Save,replace=false)=>{
    const result=store.write(data,replace)
    saveState.current=result
@@ -125,14 +129,14 @@ function App(){
    const gain=g.money
    if(change(()=>serveOrder(g,order.id))){
      sound.handoff(order.takeaway)
-     msg('Served '+order.customer+'  ·  +'+money(g.money-gain))
+     msg('Served '+order.customer+'  ·  +'+money(g.money-gain),true)
      if(order.id===selected)select('')
    }
  }
  const pass=(order:Order)=>{
    if(change(()=>passToTeam(g,order.id))){
      const crew=g.staff.find(s=>s.id===order.assigned)
-     msg(order.customer+' → '+(crew?.name??'Next free teammate'))
+     msg(order.customer+' → '+(crew?.name??'Next free teammate'),true)
      if(order.id===selected)select('')
    }
  }
@@ -178,7 +182,7 @@ function App(){
        sound.ready(working)
      }
      if(g.today.served!==served&&speed<=2)sound.handoff((g.today.dining?.away??0)>away,true)
-     if(lost!==g.today.lost)msg(g.log.find(x=>x.kind==='loss')?.text||'A guest left')
+     if(lost!==g.today.lost)msg(g.log.find(x=>x.kind==='loss')?.text||'A guest left',true)
      if(now-stored>1200||g.event||g.phase==='report'||g.today.served!==served){persist();stored=now}
      draw()
    },100)
@@ -257,7 +261,7 @@ function App(){
  </div>}
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={(accuracy,readings)=>{
  if(change(()=>finishOrder(g,prep.id,accuracy,readings))){
-   sound.ready(prep);msg('Technique '+Math.round(accuracy*100)+'% · '+(prep.concern?'Check drink':'Ready to serve'))
+   sound.ready(prep);msg('Technique '+Math.round(accuracy*100)+'% · '+(prep.concern?'Check drink':'Ready to serve'),true)
  }
  make('')
  }}/>}
@@ -270,7 +274,8 @@ function App(){
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
  </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={(holds,repeats)=>{change(()=>nextDay(g,holds,repeats));visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}
- {toast&&<div role="status" className="toast">{toast}</div>}
+ {toast&&(!toast.service||live&&!locked&&room==='floor')&&
+   <div role="status" className={toast.service?'toast service-toast':'toast'} data-paused={paused||undefined}>{toast.text}</div>}
  </main>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
