@@ -1,0 +1,191 @@
+import * as T from 'three'
+
+const vertex=`
+varying vec2 vUv;
+void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }
+`
+const common=`
+varying vec2 vUv;
+uniform sampler2D src;
+uniform sampler2D depth;
+uniform vec2 pixel;
+uniform vec2 clip;
+uniform float focus;
+uniform float aperture;
+uniform float exposure;
+uniform float quality;
+uniform float night;
+uniform float rain;
+float dist(vec2 p){
+ float d=texture2D(depth,p).r;
+ return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
+}
+float noise(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005838))));}
+vec3 tone(vec3 v){
+ // Soft shoulder, a warm midtone and a cool toe.
+ v*=exposure;
+ vec3 c=(v*(2.51*v+.03))/(v*(2.43*v+.59)+.14);
+ c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.07);
+ c=pow(max(vec3(0.),c),vec3(1.08,1.105,1.125));
+ c+=vec3(.004,.003,.003);
+ return c;
+}
+`
+const optics=common+`
+void main(){
+ vec2 uv=vUv;
+ float z=dist(uv);
+ vec3 color=texture2D(src,uv).rgb;
+ vec3 sum=vec3(0.);
+ float weight=0., occ=0.;
+ float dw=clamp(abs(z-focus)/max(.01,z),0.,1.);
+ float coc=aperture*dw;
+ float sigma=max(.001*z,.004);
+ vec2 dir=vec2(.98,.2);
+ float grain=noise(gl_FragCoord.xy);
+ if(quality>.1){
+   const int count=16;
+   for(int i=0;i<count;i++){
+     float s=(float(i)+grain)/float(count);
+     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+     vec2 q=uv+dir*pixel*sqrt(s)*max(.6,coc);
+     float ds=dist(q);
+     float k=1.-smoothstep(.33,.97,(z-ds)/max(.001,z));
+     vec3 sampleColor=textureLod(src,q,max(0.,log2(max(.5,coc)*.31))).rgb;
+     k*=1.+min(2.6,max(sampleColor.r-1.,0.));
+     sum+=sampleColor*k;weight+=k;
+     vec2 p=uv+dir*pixel*(1.+s*s*min(24.,34./z));
+     float a=z-dist(p);
+     occ+=smoothstep(sigma,sigma*5.,a)*(1.-smoothstep(.048,.22,a));
+   }
+   color=mix(color,sum/max(.1,weight),smoothstep(.55,2.3,coc));
+   color*=1.-.60*occ/float(count);
+   vec3 bloom=vec3(0.);
+   for(int i=0;i<8;i++){
+     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+     vec3 c=texture2D(src,uv+dir*pixel*(2.+float(i)*2.2)).rgb;
+     bloom+=clamp(c-1.,0.,4.);
+   }
+   color+=.011*bloom;
+ }
+ float sky=smoothstep(7.,15.,z);
+ color=mix(color,color*vec3(.33,.45,.76),night*sky);
+ if(rain>.0&&sky>.0){
+    vec2 st=uv*vec2(490.,24.);st.x+=uv.y*36.;
+    float hit=step(.88,noise(floor(st)))*(1.-smoothstep(.03,.13,abs(fract(st.x)-.5)));
+    color+=mix(vec3(.04,.06,.1),vec3(.25),hit)*rain*sky;
+ }
+ float vig=dot(uv-.5,uv-.5);
+ color*=max(.48,1.06-vig*.89);
+ gl_FragColor=vec4(color,1.);
+}
+`
+const show=common+`
+void main(){
+ vec3 col=texture2D(src,vUv).rgb;
+ col=tone(col);
+ gl_FragColor=vec4(col,1.);
+ #include <colorspace_fragment>
+ gl_FragColor.rgb+=(noise(gl_FragCoord.xy)-.5)*.012;
+}
+`
+const composite=common+`
+void main(){
+ gl_FragDepth=texture2D(depth,vUv).r;
+ gl_FragColor=texture2D(src,vUv);
+}
+`
+
+// The camera can move, but most of a shift is spent at one station. Preserve
+// the opaque scene and its depth until the view, room or lighting changes.
+// Cost while serving scales with the animated cast instead of all the fixtures.
+export class Lens {
+ readonly renderer:T.WebGLRenderer
+ readonly camera=new T.PerspectiveCamera(58,1,.014,70)
+ readonly scene=new T.Scene()
+ readonly staticRoot=new T.Group()
+ readonly actors=new T.Group()
+ readonly software:boolean
+ quality=true
+ private raw:T.WebGLRenderTarget
+ private cached:T.WebGLRenderTarget
+ private composed:T.WebGLRenderTarget
+ private full=new T.Scene()
+ private ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ private screen=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial())
+ private post:T.ShaderMaterial
+ private blit:T.ShaderMaterial
+ private output:T.ShaderMaterial
+ readonly config={
+   src:{value:null as null|T.Texture},depth:{value:null as null|T.Texture},
+   pixel:{value:new T.Vector2(1,1)},clip:{value:new T.Vector2(.014,70)},
+   focus:{value:2},aperture:{value:1.6},exposure:{value:.82},quality:{value:1},
+   night:{value:0},rain:{value:0}
+ }
+ constructor(canvas:HTMLCanvasElement,quality=true){
+  const renderer=this.renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true})
+  const gl=renderer.getContext()
+  const ext=gl.getExtension('WEBGL_debug_renderer_info')
+  this.software=!!ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+  this.quality=quality
+  const type=gl.getExtension('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
+  this.raw=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),samples:this.software||!quality?0:2})
+  this.raw.texture.generateMipmaps=true;this.raw.texture.minFilter=T.LinearMipMapLinearFilter
+  this.cached=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
+  this.composed=new T.WebGLRenderTarget(1,1,{type,samples:this.software||!quality?0:2})
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+  renderer.shadowMap.autoUpdate=false
+  this.full.add(this.screen)
+  this.full.matrixWorldAutoUpdate=false
+  this.screen.frustumCulled=false
+  this.scene.add(this.staticRoot,this.actors)
+  const make=(code:string,depthWrite=false)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:code,uniforms:this.config,depthWrite,depthTest:depthWrite})
+  this.post=make(optics);this.blit=make(composite,true);this.output=make(show)
+  this.resize()
+ }
+ resize(w=innerWidth,h=innerHeight,density=1){
+  const scale=Math.min(devicePixelRatio,this.quality?1.55:1,Math.sqrt((this.software?900000:this.quality?2800000:1200000)/(w*h)))*density
+  const x=Math.max(1,Math.round(w*scale)),y=Math.max(1,Math.round(h*scale))
+  this.camera.aspect=w/h;this.camera.updateProjectionMatrix()
+  this.renderer.setSize(x,y,false)
+  this.raw.setSize(x,y);this.cached.setSize(x,y);this.composed.setSize(x,y)
+  this.config.pixel.value.set(1/x,1/y)
+  this.config.quality.value=+this.quality
+ }
+ private pass(program:T.ShaderMaterial,from:T.WebGLRenderTarget,to:T.WebGLRenderTarget|null){
+   this.config.src.value=from.texture
+   this.config.depth.value=this.raw.depthTexture
+   this.screen.material=program
+   this.renderer.setRenderTarget(to)
+   this.renderer.render(this.full,this.ortho)
+ }
+ render(refresh=true,shadow=true){
+   const r=this.renderer
+   this.actors.visible=false
+   this.staticRoot.visible=true
+   if(refresh){
+    r.shadowMap.needsUpdate=shadow
+    r.setRenderTarget(this.raw)
+    r.render(this.scene,this.camera)
+    this.pass(this.post,this.raw,this.cached)
+   }
+   const live=this.actors.children.length>0
+   if(live){
+     this.pass(this.blit,this.cached,this.composed)
+     const background=this.scene.background
+     this.staticRoot.visible=false;this.actors.visible=true
+     this.scene.background=null
+     r.autoClear=false
+     r.render(this.scene,this.camera)
+     this.scene.background=background
+     r.autoClear=true
+   }
+   this.pass(this.output,live?this.composed:this.cached,null)
+   this.staticRoot.visible=true;this.actors.visible=true
+ }
+ dispose(){
+  this.raw.dispose();this.cached.dispose();this.composed.dispose()
+  this.screen.geometry.dispose();this.blit.dispose();this.post.dispose();this.output.dispose()
+  this.renderer.dispose()
+ }
+}
