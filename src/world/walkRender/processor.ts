@@ -90,7 +90,10 @@ export function processor(api:Raster,sky:Sky){
       const slot=next++
       const moving=e.id>0,to=moving?heap.alloc(vertex.byteLength):from
       const addr=objects+32*slot
-      heap.ui(addr,8).set([to,idx,n,index.length,e.side,first(materials,e.material),moving?e.features&2:e.features,0])
+      // Moving draws receive the local cast lighting and never enter
+      // the sun bake. Keep their original receive-shadow flag.
+      const features=moving?(e.features&2)|4:e.features
+      heap.ui(addr,8).set([to,idx,n,index.length,e.side,first(materials,e.material),features,0])
       if(moving)actors.set(e.id,{from,to,skin:rig,count:n,slot})
       else still.push({slot,bound:e.bound})
     }

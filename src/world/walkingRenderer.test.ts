@@ -127,3 +127,45 @@ test('a walking guest keeps the WebGL jacket pigment on sleeves and off hands',a
   const neutral=center(2)
   assert.ok(Math.max(...neutral)-Math.min(...neutral)<12)
 })
+
+test('dining lamps reach tables and seated guests during camera travel',async()=>{
+  const settings=sun(),engine=processor(await kernel(),settings)
+  const x=1.537,z=-4.486
+  for(const id of [0,1]){
+    const matte=tri(-1,id,[.073,.046,.035])
+    const piece=matte.meshes[0]
+    const [px,py,pz]=id?[0,0,0]:[x,.74,z]
+    piece.vertex=new Float32Array([[-.45,.42],[.51,.4],[0,-.5]].flatMap(
+      ([u,v])=>[px+u,py,pz+v,0,1,0,1,1,1,0,0]))
+    piece.bound=[px,py,pz,1]
+    engine.add(matte)
+  }
+  const pose=camera(),camera3D=new T.PerspectiveCamera(60,1,.014,70)
+  camera3D.position.set(x,2,z)
+  camera3D.up.set(0,0,-1)
+  camera3D.lookAt(x,0,z)
+  camera3D.updateMatrixWorld()
+  pose.eye=camera3D.position.toArray()
+  pose.vp=new T.Matrix4().multiplyMatrices(camera3D.projectionMatrix,camera3D.matrixWorldInverse).toArray()
+  pose.palettes=[Float32Array.from(new T.Matrix4().makeTranslation(x,1.28,z).elements)]
+  const measure=({brightness=1,spread=1.31,night=1,cloud=0,room=1}={})=>{
+    const values=settings.values
+    values.splice(58,4,night,cloud,0,room)
+    values.splice(87,7,1,.61,.36,0,spread,brightness,1)
+    engine.light(values)
+    const red=()=>engine.frame(pose).rgba[(44*88+44)*4]
+    pose.moving=[]
+    const table=red()
+    pose.moving=[1,0]
+    return {table,guest:red()}
+  }
+  const unlit=measure({brightness:0}),warm=measure()
+  const day=measure({night:0}),rain=measure({night:0,cloud:1})
+  assert.deepEqual(measure({room:2}),unlit)
+  assert.deepEqual(measure({spread:.69}),unlit)
+  assert.ok(warm.table>unlit.table+18&&warm.guest>unlit.guest+16)
+  assert.equal(day.guest,unlit.guest)
+  assert.ok(day.table>unlit.table&&day.table<rain.table&&rain.table<warm.table)
+  assert.ok(rain.guest>day.guest&&rain.guest<warm.guest)
+  assert.ok(measure({brightness:.2}).guest<warm.guest)
+})

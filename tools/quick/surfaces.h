@@ -141,6 +141,32 @@ static float lantern(V3 p,float x,float z){
 static V3 root(V3 c){
   return (V3){__builtin_sqrtf(maxf(0,c.x)),__builtin_sqrtf(maxf(0,c.y)),__builtin_sqrtf(maxf(0,c.z))};
 }
+// Match the table and guest spill in pendantLight.ts and liveLight.ts.
+// The walking pass already has the world-space normal and lamp controls.
+static V3 diningLight(V3 c,V3 p,V3 n,int moving){
+  float side=__builtin_fabsf(p.x);
+  if(p.z>=.46f||p.z< -8.03f||side>5||p.y>2.84f||env->fixture.z<=0)return c;
+  float scaleLight=moving?(.372f*3.28f)*maxf(env->night,.31f*env->cloud):
+    (.43f*1.71f)*(.25f+.33f*env->cloud+1.85f*env->night);
+  if(scaleLight<=0)return c;
+  float row=minf(2,maxf(0,(-p.z-2.12f)/2.19f));
+  float weight=smooth(.24f,.76f,frac(row));
+  float k=__builtin_floorf(row)+weight;
+  V3 v={(p.x<0?-2.66f:2.66f)-p.x,2.69f-.06f*__builtin_fabsf(k-1)+env->fixture.x-p.y,
+        -2.12f-2.19f*k-p.z};
+  float lateral=square(v.x)+square(v.z)+4.7961f*weight*(1-weight);
+  float opal=smooth(.74f,1.26f,env->fixture.y);
+  float radius=minf(2.56f,maxf(.26f,.18f*env->fixture.w+.68f*v.y*env->fixture.y+.55f*opal));
+  if(lateral>=square(radius)||v.y<=.035f)return c;
+  float d2=lateral+square(v.y),incidence=dot(v,n)/__builtin_sqrtf(d2);
+  float facing=maxf(0,.13f*opal+(1-.13f*opal)*incidence);
+  float beam=1-smooth(.04f,square(radius),lateral);
+  float clearance=.34f+.66f*smooth(.035f,.68f,p.y);
+  float flux=beam*facing*clearance*smooth(.035f,.51f,v.y)/(1+.32f*d2);
+  float limit=moving?.74f:.76f;
+  V3 bounded={minf(limit,c.x),minf(limit,c.y),minf(limit,c.z)};
+  return add(c,scale(mul(root(bounded),env->lampTint),flux*env->fixture.z*scaleLight));
+}
 // Same curb posts and door lights as weather.ts, sampled only at night.
 static V3 nightLights(V3 c,V3 p){
   V3 amber={1,.519f,.218f},lighting=c;
