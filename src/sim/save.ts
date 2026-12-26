@@ -1,0 +1,192 @@
+import {
+  bases, BATCH_SIZE, campaigns, decorCatalog, flavors, ingredients, LAYOUT_COLUMNS, LAYOUT_ROWS,
+  MAX_HOUR, MAX_LOAN, MAX_PRODUCTS, MAX_SPECIALS, MAX_STAFF, MIN_HOUR, themes, toppings,
+} from './catalog'
+import { makeStaff, occupied, seats } from './business'
+import { cents, lossReasons } from './common'
+import { knownCustomer, knownPersona } from './customers'
+import { equipmentCatalog, ovenCapacity } from './equipment'
+import { matchesIncident, validIncidentId } from './events'
+import { freeQty, merge } from './inventory'
+import { available, designProduct } from './products'
+import type { Game, Ledger, Order, Product } from './types'
+
+// Check saves at the boundary. Never merge arbitrary input into the catalog or
+// repair a partly valid save in place. Older versions need an explicit migration.
+const MAX_DAY = 100_000
+const MAX_AMOUNT = 1_000_000_000
+const logos = ['sun','cup','leaf','peak','cat','flower','wheat','pastry']
+const stockIds = ingredients.map(i => i.id)
+const starterIds = new Set(bases.flatMap(b => b.temps.map(t => b.id + (t ? '-' + t : ''))))
+const employees = makeStaff()
+
+const plain = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype &&
+  Object.keys(v).every(key => !(key in Object.prototype))
+const numeric = (n: number, min = 0, max = MAX_AMOUNT) => Number.isFinite(n) && n >= min && n <= max
+const integer = (n: number, min = 0, max = MAX_AMOUNT) => Number.isInteger(n) && numeric(n,min,max)
+const dollars = (n: number, min = 0, max = MAX_AMOUNT) => numeric(n,min,max) && n === cents(n)
+const named = (v: string, max: number) => typeof v === 'string' && v.trim().length > 0 && v.length <= max
+const color = (v: string) => typeof v === 'string' && /^#[\da-f]{6}$/i.test(v)
+const distinct = (values: unknown[]) => new Set(values).size === values.length
+const sequenceId = (id: string, prefix: string, seq: number) => {
+  if (typeof id !== 'string' || !id.startsWith(prefix)) return false
+  const n = Number(id.slice(prefix.length))
+  return integer(n,1,seq) && id === prefix+n
+}
+const productId = (g: Game, id: string) => starterIds.has(id) || sequenceId(id,'custom-',g.sequence)
+const sameAmounts = (a: Record<string,number>, b: Record<string,number>) =>
+  plain(a) && Object.keys(a).length === Object.keys(b).length && Object.keys(b).every(k => numeric(b[k],.00001) && a[k] === b[k])
+
+function validProduct(g: Game, p: Product): boolean {
+  if (!plain(p) || !productId(g,p.id) || !named(p.name,32) || !dollars(p.price,.5,99.99) || !color(p.color)) return false
+  const base = bases.find(b => b.id === p.base)
+  if (!base || base.category !== p.category || !base.temps.includes(p.temp) ||
+      !flavors.some(f => f.id === p.flavor) || !toppings.some(t => t.id === p.topping)) return false
+  if (p.category === 'merch' && (p.flavor || p.topping)) return false
+  if (starterIds.has(p.id) && p.id !== base.id + (p.temp ? '-' + p.temp : '')) return false
+  if (typeof p.enabled !== 'boolean' || typeof p.special !== 'boolean' || (p.special && !p.enabled)) return false
+  if (!integer(p.sold) || !integer(p.stock,0,p.temp ? 0 : MAX_AMOUNT) ||
+      !integer(p.bakedDay,0,p.category === 'bakery' ? g.day : 0) ||
+      !integer(p.refill,0,p.temp ? 0 : p.category === 'merch' ? 100 : 4)) return false
+  const recipe = designProduct(p)
+  if ((p.milk ?? 'whole') !== recipe.milk || (p.decaf ?? false) !== recipe.decaf) return false
+  return p.cost === recipe.cost && p.suggested === recipe.suggested && sameAmounts(p.ingredients,recipe.ingredients)
+}
+
+function validPantry(g: Game): boolean {
+  if (!plain(g.inventory) || Object.keys(g.inventory).length !== stockIds.length ||
+      typeof g.autoRestock !== 'boolean') return false
+  for (const i of ingredients) {
+    const stock = g.inventory[i.id]
+    if (!plain(stock) || !integer(stock.qty) || !integer(stock.par,0,i.pack * 10) ||
+        !Array.isArray(stock.lots) || stock.lots.length > Math.max(1,i.shelfLife)) return false
+    let qty = 0, expiry = 0
+    for (const lot of stock.lots) {
+      if (!plain(lot) || !integer(lot.qty,1)) return false
+      if (i.shelfLife ? !integer(lot.expires,g.day+1,g.day+i.shelfLife) || lot.expires <= expiry : lot.expires !== 0) return false
+      qty += lot.qty
+      expiry = lot.expires
+    }
+    if (qty !== stock.qty) return false
+  }
+  if (!plain(g.equipment) || typeof g.autoService !== 'boolean' ||
+      Object.keys(g.equipment).length !== equipmentCatalog.length || !equipmentCatalog.every(spec => {
+    const machine = g.equipment[spec.id]
+    return plain(machine) && integer(machine.level,0,spec.levels.length-1) && numeric(machine.condition,0,100)
+  })) return false
+  return Array.isArray(g.batches) && g.batches.length <= ovenCapacity(g) && g.batches.every(batch =>
+    plain(batch) && g.products.some(p => p.id === batch.productId && p.category === 'bakery') &&
+    integer(batch.qty, BATCH_SIZE, BATCH_SIZE*4) && batch.qty % BATCH_SIZE === 0 &&
+    numeric(batch.readyAt,g.time,g.closeHour*60)) && g.batches.reduce((sum,b) => sum+b.qty,0) <= ovenCapacity(g)*BATCH_SIZE
+}
+
+function validLedger(g: Game, l: Ledger, day: number): boolean {
+  return plain(l) && l.day === day && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+    [l.sales,l.tips,l.wages,l.rent,l.supplies,l.advertising,l.other,l.waste,l.costOfGoods].every(n => dollars(n)) &&
+    dollars(l.improvements,-MAX_AMOUNT) && Array.isArray(l.ratings) && l.ratings.length === l.served &&
+    l.ratings.every(n => integer(n,1,5)) && plain(l.byProduct) &&
+    plain(l.productNames) && plain(l.lostByReason) &&
+    Object.keys(l.productNames).length === Object.keys(l.byProduct).length &&
+    Object.entries(l.byProduct).every(([id,count]) => productId(g,id) && integer(count,1) && named(l.productNames[id],32)) &&
+    Object.entries(l.lostByReason).every(([reason,count]) => lossReasons.some(r => r === reason) && integer(count,1)) &&
+    Object.values(l.lostByReason).reduce((sum,n) => sum+n, 0) === l.lost
+}
+
+function validBusiness(g: Game): boolean {
+  const d = g.decor
+  if (!plain(d) || !Array.isArray(d.layout) || d.layout.length !== LAYOUT_ROWS*LAYOUT_COLUMNS ||
+      !d.layout.every(id => id === null || decorCatalog.some(f => f.id === id)) ||
+      !Array.isArray(d.unlocked) || !distinct(d.unlocked) || !d.unlocked.includes(d.theme) ||
+      !d.unlocked.includes('oak') || !d.unlocked.every(id => themes.some(t => t.id === id))) return false
+  if (!Array.isArray(g.staff) || g.staff.length !== employees.length || !g.staff.every(e => {
+    if (!plain(e)) return false
+    const applicant = employees.find(a => a.id === e.id)
+    return applicant && e.name === applicant.name && e.bio === applicant.bio && e.wage === applicant.wage &&
+      typeof e.hired === 'boolean' && ['barista','cashier','all-rounder'].includes(e.role) &&
+      integer(e.startHour,g.openHour,g.closeHour-1) && integer(e.endHour,e.startHour+1,Math.min(e.startHour+10,g.closeHour)) &&
+      integer(e.trainedDay,0,g.day) && integer(e.served) &&
+      integer(e.speed,applicant.speed,100) && integer(e.hospitality,applicant.hospitality,100)
+  }) || !distinct(g.staff.map(e => e.id)) || g.staff.filter(e => e.hired).length > MAX_STAFF) return false
+  if (!Array.isArray(g.campaigns) || g.campaigns.length > campaigns.length || !g.campaigns.every(p =>
+    plain(p) && campaigns.some(c => c.id === p.id && integer(p.untilDay,g.day,g.day+c.days-1))
+  ) || !distinct(g.campaigns.map(p => p.id))) return false
+  return dollars(g.money,-MAX_AMOUNT) && dollars(g.budget,0,99999) && dollars(g.loan,0,MAX_LOAN) &&
+    numeric(g.reputation,1,5) && validLedger(g,g.today,g.day) && Array.isArray(g.history) &&
+    g.history.length === g.day - (g.phase === 'report' ? 0 : 1) &&
+    g.history.every((l,i) => validLedger(g,l,i+1))
+}
+
+function validTicket(g: Game, o: Order): boolean {
+  if (!plain(o) || !sequenceId(o.id,'order-',g.sequence) || !integer(o.portrait,0,15) ||
+      !knownCustomer(o.customer,o.portrait) || !knownPersona(o.persona) || !named(o.quote,256) ||
+      typeof o.regular !== 'boolean' || typeof o.takeaway !== 'boolean' || !integer(o.party,1,3) ||
+      !numeric(o.arrivedAt,g.openHour*60,g.time) || !numeric(o.patience,1,100) || !numeric(o.duration,.1,180) ||
+      !Array.isArray(o.items) || !integer(o.items.length,1,3)) return false
+  const recipe: Record<string,number> = {}
+  let total = 0
+  for (const [index,item] of o.items.entries()) {
+    if (!plain(item) || !named(item.name,32) || !dollars(item.price,.5,99.99) ||
+        !integer(item.qty,1,o.party) || (!index && item.qty !== o.party)) return false
+    const p = g.products.find(p => p.id === item.productId)
+    if (!p || (index && p.temp)) return false
+    if (p.temp) {
+      merge(recipe,p.ingredients,item.qty)
+      if (o.takeaway) recipe.cups = o.party
+    }
+    total += item.qty * item.price
+  }
+  if (!distinct(o.items.map(i => i.productId))) return false
+  switch (o.modifier) {
+    case 'Oat milk': recipe.oat = recipe.milk; delete recipe.milk; total += .75*o.party; break
+    case 'Decaf': recipe.decaf = recipe.beans; delete recipe.beans; break
+    case 'Extra shot': recipe.beans += 9*o.party; total += o.party; break
+    case 'Half sweet': recipe.syrup = Math.ceil(recipe.syrup/2); break
+    case 'Light ice': case 'Extra hot': case '': break
+    default: return false
+  }
+  if (cents(total) !== o.total || !sameAmounts(o.ingredients,recipe)) return false
+  if (o.status === 'waiting') return o.assigned === null && o.precision === null && o.startedAt === 0 && o.readyAt === 0
+  if (!numeric(o.startedAt,o.arrivedAt,g.time)) return false
+  if (o.status === 'ready') return o.assigned === 'player' && numeric(o.readyAt,o.startedAt,g.time) &&
+    (o.precision === null || numeric(o.precision,0,1))
+  return o.status === 'making' && o.precision === null && o.readyAt === o.startedAt + o.duration &&
+    o.readyAt >= g.time && (o.assigned === 'player' || g.staff.some(e => e.id === o.assigned && e.hired))
+}
+
+function validService(g: Game): boolean {
+  if (!Array.isArray(g.orders) || g.orders.length > 8 || !g.orders.every(o => validTicket(g,o)) ||
+      !distinct(g.orders.map(o => o.id)) || !distinct(g.orders.map(o => o.customer)) ||
+      !distinct(g.orders.filter(o => o.status === 'making').map(o => o.assigned))) return false
+  if (!Array.isArray(g.guests) || g.guests.length > 48 || !g.guests.every(s =>
+    plain(s) && named(s.customer,32) && integer(s.portrait,0,15) && integer(s.party,1,4) && numeric(s.until,g.time,g.time+180)
+  ) || occupied(g) > seats(g)) return false
+  if (!plain(g.regulars) || !plain(g.visits) || Object.keys(g.regulars).length !== Object.keys(g.visits).length ||
+      !Object.entries(g.visits).every(([name, v]) => knownCustomer(name) && integer(g.regulars[name],1) &&
+        plain(v) && integer(v.day,1,g.day) && productId(g,v.favorite) && integer(v.rating,1,5))) return false
+  return stockIds.every(id => freeQty(g,id) >= 0) && g.products.every(p => p.temp || available(g,p) >= 0)
+}
+
+export function validateGame(data: unknown): data is Game {
+  if (!plain(data)) return false
+  const g = data as unknown as Game
+  if (g.version !== 1 || !integer(g.seed,0,0xffffffff) || !integer(g.sequence) ||
+      !plain(g.brand) || !named(g.brand.name,22) || !color(g.brand.color) || !logos.includes(g.brand.logo) ||
+      !['planning','open','closing','report'].includes(g.phase) || !integer(g.day,1,MAX_DAY) ||
+      !integer(g.openHour,MIN_HOUR,MAX_HOUR-1) || !integer(g.closeHour,g.openHour+1,MAX_HOUR) ||
+      !numeric(g.time,g.openHour*60,g.closeHour*60+100) ||
+      !['Sunny','Overcast','Rain','Heat','Cold'].includes(g.weather)) return false
+  if (!Array.isArray(g.products) || g.products.length > MAX_PRODUCTS || !g.products.every(p => validProduct(g,p)) ||
+      !distinct(g.products.map(p => p.id)) || !distinct(g.products.map(p => p.name.toLowerCase())) ||
+      g.products.filter(p => p.special).length > MAX_SPECIALS || !validPantry(g) || !validBusiness(g) || !validService(g)) return false
+  const active = g.phase === 'open' || g.phase === 'closing'
+  if (!active && (g.orders.length || g.guests.length || g.batches.length)) return false
+  if (g.phase === 'planning' && g.time !== g.openHour*60) return false
+  if (g.phase === 'open' && (g.time >= g.closeHour*60 || g.nextArrival < g.time || g.nextIncident < g.time)) return false
+  if (g.event !== null && (g.phase !== 'open' || !plain(g.event) || !matchesIncident(g.event))) return false
+  return numeric(g.nextIncident,0,1441) && numeric(g.nextArrival,0,2500) &&
+    Array.isArray(g.recentIncidents) && g.recentIncidents.length <= 5 && g.recentIncidents.every(validIncidentId) &&
+    numeric(g.delay,.6,2) && numeric(g.demand,.4,8) && Array.isArray(g.log) && g.log.length <= 100 &&
+    g.log.every(entry => plain(entry) && integer(entry.day,1,g.day) && numeric(entry.time,0,1500) &&
+      named(entry.text,512) && ['info','sale','loss','review'].includes(entry.kind))
+}

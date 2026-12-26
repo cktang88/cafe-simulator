@@ -1,0 +1,209 @@
+import { bases, BATCH_SIZE, flavors, MAX_PRODUCTS, MAX_SPECIALS, toppings } from './catalog'
+import { canSpend, cents, log, money, spend } from './common'
+import { ovenCapacity, timeFactor, useEquipment } from './equipment'
+import { consume, freeQty, ingredientCost, merge, shortage } from './inventory'
+import type { Game, Product, ProductDesign, Result } from './types'
+
+export function designProduct(design: ProductDesign): Product {
+  const base = bases.find(b => b.id === design.base)!
+  const flavor = flavors.find(f => f.id === design.flavor)!
+  const topping = toppings.find(t => t.id === design.topping)!
+  const ingredients = {...base.ingredients}
+  const iced = design.temp === 'iced' && base.temps.length > 1
+  if (iced && ingredients.milk) ingredients.milk = Math.round(ingredients.milk * .8)
+  const oat = !!(design.temp && ingredients.milk && design.milk === 'oat')
+  const decaf = !!(design.temp && ingredients.beans && design.decaf)
+  if (oat) {
+    ingredients.oat = ingredients.milk
+    delete ingredients.milk
+  }
+  if (decaf) {
+    ingredients.decaf = ingredients.beans
+    delete ingredients.beans
+  }
+  merge(ingredients, flavor.ingredients)
+  merge(ingredients, topping.ingredients)
+  const suggested = cents(base.price + flavor.price + topping.price + (iced ? .25 : 0) + (oat ? .75 : 0) + (decaf ? .25 : 0))
+  // Explicitly select recipe fields: creating a variation must not copy stock or sales.
+  return {
+    name:design.name, price:cents(design.price), base:base.id, flavor:flavor.id, topping:topping.id,
+    milk:oat ? 'oat' : 'whole', decaf, temp:design.temp, color:design.color, id:'', category:base.category, enabled:true, special:false,
+    ingredients, cost:base.cost || ingredientCost(ingredients), suggested, stock:0, bakedDay:0, sold:0, refill:0,
+  }
+}
+
+export function makeProducts(): Product[] {
+  const listed = ['espresso-hot','americano-hot','latte-hot','latte-iced','cappuccino-hot',
+    'cold-brew-iced','matcha-hot','matcha-iced','chai-hot','lemonade-iced','croissant','cookie','mug']
+  return bases.flatMap(base => base.temps.map(temp => {
+    const id = base.id + (temp ? '-' + temp : '')
+    const iced = temp === 'iced' && base.temps.length > 1
+    const cookie = id === 'cookie'
+    const product = designProduct({
+      name:cookie ? 'Chocolate chip cookie' : (iced ? 'Iced ' + base.name.toLowerCase() : base.name),
+      price:base.price, base:base.id, temp, color:'#efe4ce', flavor:'', topping:cookie ? 'chips' : '',
+    })
+    product.id = id
+    product.enabled = listed.includes(id)
+    product.special = id === 'matcha-iced'
+    product.price = product.suggested
+    if (product.enabled && base.category === 'bakery') {
+      product.stock = BATCH_SIZE
+      product.bakedDay = 1
+    }
+    if (id === 'mug') product.stock = 4
+    return product
+  }))
+}
+
+function validate(g: Game, name: string, price: number, color: string, exceptId?: string): Result {
+  if (!name || name.length > 32) return 'Use a name with 1 to 32 characters.'
+  if (g.products.some(p => p.id !== exceptId && p.name.toLowerCase() === name.toLowerCase()))
+    return 'That name is already in use.'
+  if (!Number.isFinite(price) || price < .5 || price > 99.99) return 'Choose a price from $0.50 to $99.99.'
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return 'Choose a valid color.'
+  return canSpend(g)
+}
+
+export function addProduct(g: Game, design: ProductDesign): Result {
+  if (g.products.length >= MAX_PRODUCTS) return `Your recipe book holds ${MAX_PRODUCTS} items.`
+  const name = design.name.trim()
+  const error = validate(g, name, design.price, design.color)
+  if (error) return error
+  const base = bases.find(b => b.id === design.base)
+  if (!base || !base.temps.includes(design.temp)) return 'Choose a valid base and temperature.'
+  if (!flavors.some(f => f.id === design.flavor) || !toppings.some(t => t.id === design.topping)
+    || (base.category === 'merch' && (design.flavor || design.topping))) return 'Choose valid extras.'
+  const product = designProduct({...design, name})
+  product.id = 'custom-' + ++g.sequence
+  g.products.push(product)
+  return null
+}
+
+type Patch = Partial<Pick<Product,'name'|'price'|'enabled'|'special'|'color'>>
+export function editProduct(g: Game, id: string, patch: Patch): Result {
+  const product = g.products.find(p => p.id === id)
+  if (!product) return 'Choose an item.'
+  const name = (patch.name ?? product.name).trim()
+  const price = patch.price ?? product.price
+  const color = patch.color ?? product.color
+  const error = validate(g, name, price, color, id)
+  if (error) return error
+  const enabled = patch.enabled ?? (patch.special || product.enabled)
+  const special = enabled && (patch.special ?? product.special)
+  if (special && !product.special && g.products.filter(p => p.special).length >= MAX_SPECIALS)
+    return `You can feature up to ${MAX_SPECIALS} specials.`
+  Object.assign(product, {name, price:cents(price), color, enabled, special})
+  return null
+}
+
+export function removeProduct(g: Game, id: string): Result {
+  const product = g.products.find(p => p.id === id)
+  if (!product) return 'Choose an item.'
+  const phaseError = canSpend(g)
+  if (phaseError) return phaseError
+  if (product.stock || g.batches.some(b => b.productId === id))
+    return 'Sell remaining stock before removing this design.'
+  if (g.orders.some(o => o.items.some(i => i.productId === id))) return 'Finish existing orders first.'
+  g.products = g.products.filter(p => p.id !== id)
+  return null
+}
+
+export function portions(g: Game, product: Product): number {
+  if (product.category === 'merch') return available(g, product)
+  return Math.max(0, Math.floor(Math.min(...Object.entries(product.ingredients)
+    .map(([id, qty]) => freeQty(g,id) / qty + 1e-7))))
+}
+
+export function available(g: Game, product: Product): number {
+  if (product.temp) return portions(g, product)
+  return g.orders.reduce((qty, o) => o.status === 'waiting'
+    ? qty - (o.items.find(i => i.productId === product.id)?.qty ?? 0) : qty, product.stock)
+}
+
+export function bake(g: Game, productId: string, batches = 1): Result {
+  const product = g.products.find(p => p.id === productId && p.category === 'bakery')
+  if (!product) return 'Choose a pastry.'
+  if (!Number.isInteger(batches) || batches < 1 || batches > 4) return 'Bake 1 to 4 batches at a time.'
+  if (g.phase !== 'planning' && g.phase !== 'open') return 'Wait until tomorrow to bake.'
+  const qty = batches * BATCH_SIZE
+  if (g.batches.reduce((total,b) => total + b.qty, qty) > ovenCapacity(g) * BATCH_SIZE)
+    return `The oven holds ${ovenCapacity(g)} batches. Wait for a tray to finish.`
+  const readyAt = g.time + cents(bases.find(b => b.id === product.base)!.minutes * timeFactor(g,'oven'))
+  if (g.phase === 'open' && readyAt >= g.closeHour*60) return 'The oven would finish after closing.'
+  const ingredients = merge({}, product.ingredients, qty)
+  const error = shortage(g, ingredients)
+  if (error) return error
+  consume(g, ingredients)
+  useEquipment(g,'oven',batches)
+  if (g.phase === 'planning') {
+    product.stock += qty
+    product.bakedDay = g.day
+    log(g, `Baked ${qty} × ${product.name} before opening.`)
+  } else {
+    g.batches.push({productId, qty, readyAt})
+  }
+  return null
+}
+
+export function finishBatches(g: Game): void {
+  g.batches = g.batches.filter(batch => {
+    if (batch.readyAt > g.time) return true
+    const product = g.products.find(p => p.id === batch.productId)!
+    product.stock += batch.qty
+    product.bakedDay = g.day
+    log(g, `${batch.qty} × ${product.name} fresh from the oven.`)
+    return false
+  })
+}
+
+export function expireBakery(g: Game): void {
+  let pieces = 0, waste = 0
+  for (const product of g.products) {
+    if (product.category !== 'bakery') continue
+    const count = product.stock + g.batches.filter(b => b.productId === product.id).reduce((sum,b) => sum + b.qty, 0)
+    pieces += count
+    waste += count * product.cost
+    product.stock = 0
+  }
+  g.batches = []
+  if (pieces) {
+    log(g, `${pieces} unsold pastries removed at close (${money(waste)} at cost).`, 'loss')
+    g.today.waste = cents(g.today.waste + waste)
+  }
+}
+
+export function orderMerch(g: Game, productId: string, qty: number): Result {
+  const product = g.products.find(p => p.id === productId && p.category === 'merch')
+  if (!product) return 'Choose a merchandise design.'
+  if (!Number.isInteger(qty) || qty < 1 || qty > 100) return 'Order 1 to 100 pieces.'
+  const error = canSpend(g, product.cost * qty)
+  if (error) return error
+  spend(g, 'supplies', product.cost * qty)
+  product.stock += qty
+  return null
+}
+
+export function setRefill(g: Game, productId: string, qty: number): Result {
+  const product = g.products.find(p => p.id === productId && !p.temp)
+  if (!product) return 'Choose a baked good or merchandise item.'
+  const phaseError = canSpend(g)
+  if (phaseError) return phaseError
+  const max = product.category === 'merch' ? 100 : 4
+  if (!Number.isInteger(qty) || qty < 0 || qty > max) return `Choose a refill amount from 0 to ${max}.`
+  product.refill = qty
+  return null
+}
+
+export function prepareMorning(g: Game): void {
+  for (const product of g.products) {
+    if (!product.enabled || !product.refill) continue
+    const order = product.refill - product.stock
+    const error = product.category === 'bakery' ? bake(g, product.id, product.refill)
+      : order > 0 ? orderMerch(g, product.id, order) : null
+    if (error) log(g, `Refill skipped for ${product.name}. ${error}`, 'loss')
+    else if (product.category === 'merch' && order > 0) {
+      log(g, `Refilled ${order} × ${product.name} for ${money(order * product.cost)}.`)
+    }
+  }
+}

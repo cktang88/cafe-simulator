@@ -1,0 +1,127 @@
+import { INTEREST, MINUTES_PER_SECOND, RENT } from './catalog'
+import { makeStaff, projectedWages, seats } from './business'
+import { cents, ledger, log, money, pick, profit, spend, spending } from './common'
+import { arrive, nextArrival } from './customers'
+import { maintainEquipment, makeEquipment } from './equipment'
+import { scheduleIncident, triggerIncident } from './events'
+import { expireInventory, freeQty, makeInventory, restock } from './inventory'
+import { available, expireBakery, finishBatches, makeProducts, prepareMorning } from './products'
+import { pickupAt, processOrders } from './service'
+import type { Game, Result, Weather } from './types'
+
+export function createGame(seed = 2026): Game {
+  return {
+    version:1, seed:seed >>> 0, sequence:0,
+    brand:{name:'Honey & Oak', logo:'sun', color:'#285441'},
+    phase:'planning', day:1, time:420, openHour:7, closeHour:15, weather:'Sunny',
+    money:1150, reputation:4, products:makeProducts(), inventory:makeInventory(),
+    autoRestock:true, equipment:makeEquipment(), autoService:true, batches:[], staff:makeStaff(),
+    decor:{
+      theme:'oak', unlocked:['oak'],
+      layout:['plant','stool',null,'bench','lamp',null,null,'bistro',null,null,null,'bistro'],
+    },
+    campaigns:[], orders:[], guests:[], event:null, today:ledger(1), history:[], log:[],
+    regulars:{}, visits:{}, nextArrival:0, nextIncident:0, recentIncidents:[],
+    demand:1, delay:1, budget:300, loan:0,
+  }
+}
+
+export function openDay(g: Game): Result {
+  if (g.phase !== 'planning') return 'This shift has already started.'
+  const ready = g.products.filter(p => p.enabled && available(g,p) > 0)
+  if (!ready.length) return 'List at least one item with stock before opening.'
+  if (!seats(g) && !freeQty(g,'cups') && ready.every(p => p.temp))
+    return 'Stock takeaway cups or add seating before opening.'
+  g.phase = 'open'
+  g.time = g.openHour * 60
+  g.nextIncident = scheduleIncident(g,true)
+  log(g, `${g.brand.name} is open for day ${g.day}.`)
+  arrive(g,g.day === 1)
+  g.nextArrival = Math.max(nextArrival(g), g.time + (g.day === 1 ? 30 : 0))
+  return null
+}
+
+function settle(g: Game): void {
+  expireBakery(g)
+  expireInventory(g)
+  spend(g,'rent',RENT)
+  spend(g,'wages',projectedWages(g))
+  if (g.loan) spend(g,'other', g.loan*INTEREST)
+  if (g.budget && spending(g.today) > g.budget) {
+    log(g, `Spending exceeded today's target by ${money(spending(g.today) - g.budget)}.`, 'loss')
+  }
+  g.guests = []
+  g.phase = 'report'
+  g.history.push(g.today)
+  log(g, `Closed with ${g.today.served} sales. Cash flow ${money(profit(g.today))}.`)
+}
+
+export function closeDay(g: Game): Result {
+  if (g.phase !== 'open') return 'The doors are already closed.'
+  if (g.event) return 'Resolve the current event first.'
+  g.phase = 'closing'
+  if (!g.orders.length) settle(g)
+  else log(g, 'Doors closed. Finish the remaining tickets.')
+  return null
+}
+
+export function nextDay(g: Game): Result {
+  if (g.phase !== 'report') return 'Finish the current shift first.'
+  g.phase = 'planning'
+  g.day++
+  g.time = g.openHour * 60
+  g.weather = pick<Weather>(g,['Sunny','Sunny','Overcast','Overcast','Rain','Heat','Cold'])
+  g.today = ledger(g.day)
+  g.campaigns = g.campaigns.filter(c => c.untilDay >= g.day)
+  g.delay = g.demand = 1
+  if (g.autoRestock && restock(g)) log(g, 'Automatic order skipped. Not enough cash to refill to par.', 'loss')
+  maintainEquipment(g)
+  prepareMorning(g)
+  return null
+}
+
+// Jump directly between timestamps when something in the world changes. No
+// simulation step depends on the frame interval, even at accelerated speed.
+function nextChange(g: Game, target: number): number {
+  let at = target
+  if (g.phase === 'open') at = Math.min(at, g.nextArrival, g.nextIncident, g.closeHour * 60)
+  for (const batch of g.batches) at = Math.min(at,batch.readyAt)
+  for (const guest of g.guests) at = Math.min(at,guest.until)
+  for (const employee of g.staff) {
+    if (employee.hired && employee.startHour * 60 > g.time) at = Math.min(at, employee.startHour*60)
+  }
+  for (const order of g.orders) {
+    at = Math.min(at, order.arrivedAt + order.patience)
+    if (order.status === 'making') at = Math.min(at,order.readyAt)
+    if (order.status === 'waiting' && pickupAt(order) > g.time) at = Math.min(at,pickupAt(order))
+  }
+  return at
+}
+
+export function tick(g: Game, seconds: number): void {
+  if (!Number.isFinite(seconds) || seconds <= 0 || g.phase === 'planning' || g.phase === 'report' || g.event) return
+  const target = g.time + seconds * MINUTES_PER_SECOND
+  while (true) {
+    finishBatches(g)
+    g.guests = g.guests.filter(s => s.until > g.time)
+    processOrders(g)
+    if (g.phase === 'open' && g.time >= g.closeHour*60) g.phase = 'closing'
+    if (g.phase === 'closing') {
+      if (!g.orders.length) {
+        settle(g)
+        return
+      }
+    } else {
+      if (g.time >= g.nextArrival) {
+        arrive(g)
+        g.nextArrival = nextArrival(g)
+      }
+      if (g.time >= g.nextIncident) {
+        triggerIncident(g)
+        return
+      }
+    }
+    if (g.time >= target) return
+    g.time = nextChange(g,target)
+  }
+}

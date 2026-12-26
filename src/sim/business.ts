@@ -1,0 +1,211 @@
+import {
+  campaigns, decorCatalog, INTEREST, MAX_HOUR, MAX_LOAN, MAX_STAFF, MIN_HOUR, RENT,
+  themes, TRAIN_COST,
+} from './catalog'
+import { canSpend, cents, clamp, log, money, planningOnly, spend } from './common'
+import type { Employee, Game, Result, Role } from './types'
+
+export function makeStaff(): Employee[] {
+  return [
+    {id:'jo', name:'Jo Silva', bio:'Quick on the steam wand. Loves a morning rush.',
+      wage:16, speed:82, hospitality:58, role:'barista' as const},
+    {id:'mei', name:'Mei Chen', bio:'Knows every regular by name and remembers their order.',
+      wage:15, speed:57, hospitality:88, role:'cashier' as const},
+    {id:'theo', name:'Theo Davis', bio:'New to coffee. Dependable on a quiet shift.',
+      wage:13, speed:51, hospitality:60, role:'all-rounder' as const},
+    {id:'ria', name:'Ria Shah', bio:'A former shift lead who can run the whole counter.',
+      wage:19, speed:90, hospitality:90, role:'all-rounder' as const},
+    {id:'sam', name:'Sam Kim', bio:'Cafe veteran with an eye for detail.',
+      wage:16, speed:73, hospitality:74, role:'all-rounder' as const},
+  ].map(person => ({...person, startHour:7, endHour:15, hired:false, trainedDay:0, served:0}))
+}
+
+const validHour = (hour: number) => Number.isInteger(hour) && hour >= MIN_HOUR && hour <= MAX_HOUR
+export function setHours(g: Game, openHour: number, closeHour: number): Result {
+  const phaseError = planningOnly(g)
+  if (phaseError) return phaseError
+  if (!validHour(openHour) || !validHour(closeHour) || openHour >= closeHour)
+    return 'Choose whole hours between 5 AM and 11 PM, opening before closing.'
+  g.openHour = openHour
+  g.closeHour = closeHour
+  g.time = openHour * 60
+  for (const e of g.staff) {
+    // Keep shifts where possible. A completely disjoint shift moves to opening.
+    if (!e.hired || e.startHour >= closeHour || e.endHour <= openHour) {
+      e.startHour = openHour
+      e.endHour = Math.min(closeHour, openHour + 8)
+    } else {
+      e.startHour = Math.max(openHour, e.startHour)
+      e.endHour = Math.min(closeHour, e.endHour)
+    }
+  }
+  return null
+}
+
+export function setBudget(g: Game, dollars: number): Result {
+  const phaseError = canSpend(g)
+  if (phaseError) return phaseError
+  if (!Number.isFinite(dollars) || dollars < 0 || dollars > 99999) return 'Use a budget from $0 to $99,999.'
+  g.budget = cents(dollars)
+  return null
+}
+
+export function borrow(g: Game, dollars: number): Result {
+  const phaseError = canSpend(g)
+  if (phaseError) return phaseError
+  const amount = cents(dollars)
+  if (!Number.isFinite(amount) || amount <= 0 || cents(g.loan + amount) > MAX_LOAN)
+    return `You can borrow up to ${money(MAX_LOAN - g.loan)} more.`
+  g.loan = cents(g.loan + amount)
+  g.money = cents(g.money + amount)
+  log(g, `Withdrew ${money(amount)} from the credit line.`)
+  return null
+}
+
+export function repay(g: Game, dollars: number): Result {
+  const amount = cents(dollars)
+  const error = canSpend(g, amount)
+  if (error) return error
+  if (amount <= 0 || amount > g.loan) return 'Choose a payment up to the outstanding balance.'
+  g.loan = cents(g.loan - amount)
+  g.money = cents(g.money - amount)
+  log(g, `Repaid ${money(amount)} on the credit line.`)
+  return null
+}
+
+export function hire(g: Game, id: string): Result {
+  const phaseError = planningOnly(g)
+  if (phaseError) return phaseError
+  const employee = g.staff.find(e => e.id === id && !e.hired)
+  if (!employee) return 'Applicant unavailable.'
+  if (g.staff.filter(e => e.hired).length >= MAX_STAFF) return `Your team can have up to ${MAX_STAFF} employees.`
+  employee.hired = true
+  return null
+}
+
+export function fire(g: Game, id: string): Result {
+  const phaseError = planningOnly(g)
+  if (phaseError) return phaseError
+  const employee = g.staff.find(e => e.id === id && e.hired)
+  if (!employee) return 'Employee unavailable.'
+  employee.hired = false
+  return null
+}
+
+export function schedule(g: Game, id: string, startHour: number, endHour: number, role: Role): Result {
+  const phaseError = planningOnly(g)
+  if (phaseError) return phaseError
+  const e = g.staff.find(e => e.id === id && e.hired)
+  if (!e) return 'Hire this employee first.'
+  if (!validHour(startHour) || !validHour(endHour) || startHour < g.openHour ||
+      endHour > g.closeHour || endHour - startHour < 1 || endHour - startHour > 10)
+    return 'Choose a shift of 1 to 10 hours within opening hours.'
+  if (!['barista','cashier','all-rounder'].includes(role)) return 'Choose a role.'
+  Object.assign(e, {startHour, endHour, role})
+  return null
+}
+
+export function train(g: Game, id: string): Result {
+  const error = planningOnly(g) || canSpend(g, TRAIN_COST)
+  if (error) return error
+  const e = g.staff.find(e => e.id === id && e.hired)
+  if (!e) return 'Hire this employee first.'
+  if (e.trainedDay === g.day) return 'One training session per employee per day.'
+  if (e.speed === 100 && e.hospitality === 100) return 'Already fully trained.'
+  spend(g, 'other', TRAIN_COST)
+  e.speed = Math.min(100, e.speed + 8)
+  e.hospitality = Math.min(100, e.hospitality + 8)
+  e.trainedDay = g.day
+  return null
+}
+
+export function onDuty(g: Game, employee: Employee): boolean {
+  return employee.hired && (g.phase === 'open' || g.phase === 'closing') &&
+    employee.startHour*60 <= g.time && employee.endHour*60 > g.time
+}
+
+export function projectedWages(g: Game): number {
+  return cents(g.staff.reduce((sum,e) => sum + (e.hired ? e.wage * (e.endHour - e.startHour) : 0), 0))
+}
+
+export function breakEven(g: Game): number {
+  const menu = g.products.filter(p => p.enabled)
+  const contribution = menu.reduce((sum, p) => sum + p.price - p.cost, 0) / menu.length
+  if (!menu.length || contribution <= 0) return Infinity
+  return Math.ceil((RENT + projectedWages(g) + cents(g.loan * INTEREST)) / contribution)
+}
+
+export function launchCampaign(g: Game, id: string): Result {
+  const campaign = campaigns.find(c => c.id === id)
+  if (!campaign) return 'Choose a campaign.'
+  if (g.campaigns.some(c => c.id === id)) return 'Campaign already active.'
+  const error = canSpend(g, campaign.cost)
+  if (error) return error
+  if (g.phase === 'closing') return 'Launch the campaign tomorrow.'
+  spend(g, 'advertising', campaign.cost)
+  g.campaigns.push({id, untilDay:g.day + campaign.days - 1})
+  log(g, `${campaign.name} active for ${campaign.days} days.`)
+  return null
+}
+
+export function setTheme(g: Game, id: string): Result {
+  const phaseError = planningOnly(g)
+  if (phaseError) return phaseError
+  const theme = themes.find(t => t.id === id)
+  if (!theme) return 'Choose a theme.'
+  if (!g.decor.unlocked.includes(id)) {
+    const error = canSpend(g, theme.cost)
+    if (error) return error
+    spend(g, 'improvements', theme.cost)
+    g.decor.unlocked.push(id)
+  }
+  g.decor.theme = id
+  return null
+}
+
+const furniture = (id: string | null) => decorCatalog.find(item => item.id === id)
+export function furnitureQuote(g: Game, slot: number, id: string | null): number {
+  const old = g.decor.layout[slot]
+  if (old === id) return 0
+  return cents((furniture(id)?.cost ?? 0) - (furniture(old)?.cost ?? 0) * .5)
+}
+
+export function placeFurniture(g: Game, slot: number, id: string | null): Result {
+  const phaseError = planningOnly(g)
+  if (phaseError) return phaseError
+  if (!Number.isInteger(slot) || slot < 0 || slot >= g.decor.layout.length) return 'Choose a floor tile.'
+  if (id !== null && !furniture(id)) return 'Choose a furnishing.'
+  const cost = furnitureQuote(g, slot, id)
+  const error = canSpend(g, cost)
+  if (error) return error
+  spend(g, 'improvements', cost)
+  g.decor.layout[slot] = id
+  return null
+}
+
+export function seats(g: Game): number {
+  return g.decor.layout.reduce((total, id) => total + (furniture(id)?.seats ?? 0), 0)
+}
+
+export function occupied(g: Game): number {
+  const reserved = g.orders.reduce((sum,o) => sum + (o.takeaway ? 0 : o.party), 0)
+  return reserved + g.guests.reduce((sum,guest) => sum + guest.party, 0)
+}
+
+export function comfort(g: Game): number {
+  const decor = g.decor.layout.reduce((total,id) => total + (furniture(id)?.comfort ?? 0), 0)
+  const style = g.decor.theme === 'oak' ? 0 : g.decor.theme === 'fern' ? 6 : 9
+  return clamp(20 + decor + style - Math.max(0, seats(g) - 18) * 2, 0, 100)
+}
+
+export function swapFurniture(g: Game, a: number, b: number): Result {
+  const phaseError = planningOnly(g)
+  if (phaseError) return phaseError
+  const {layout} = g.decor
+  if (![a,b].every(slot => Number.isInteger(slot) && slot >= 0 && slot < layout.length))
+    return 'Choose valid floor tiles.'
+  const old = layout[a]
+  layout[a] = layout[b]
+  layout[b] = old
+  return null
+}

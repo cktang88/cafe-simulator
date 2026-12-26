@@ -1,0 +1,195 @@
+// All simulation state is plain JSON. Units are minutes since midnight, dollars,
+// and per-ingredient retail units unless a field explicitly names hours.
+export type Result = string | null // null = success, otherwise a user-facing reason
+export type Phase = 'planning' | 'open' | 'closing' | 'report'
+export type Category = 'coffee' | 'tea' | 'matcha' | 'other' | 'bakery' | 'merch'
+export type Temp = 'hot' | 'iced' | null
+export type Weather = 'Sunny' | 'Overcast' | 'Rain' | 'Heat' | 'Cold'
+export interface Brand { name: string; logo: string; color: string }
+export interface Ingredient {
+  id: string
+  name: string
+  unit: string
+  pack: number // units per pack
+  cost: number // dollars per pack
+  shelfLife: number // days, 0 for nonperishable
+}
+export interface Lot { qty: number; expires: number } // expires at start of day (0 = never)
+export interface Stock {
+  qty: number
+  lots: Lot[]
+  par: number // target qty for overnight restock
+}
+export interface ProductDesign {
+  name: string
+  base: string // id of a Base in bases
+  flavor: string // id in flavors; '' = plain
+  topping: string // id in toppings; '' = none
+  temp: Temp
+  price: number
+  color: string // hex tint on merchandise
+  milk?: 'whole' | 'oat'
+  decaf?: boolean
+}
+export interface Base {
+  id: string
+  name: string
+  category: Category
+  price: number // suggested dollars
+  ingredients: Record<string, number> // per piece
+  cost: number // wholesale cost per merch item
+  temps: Temp[]
+  minutes: number // prep time per order (baking per batch)
+}
+export interface Extra { id: string; name: string; ingredients: Record<string, number>; price: number }
+export interface Product extends ProductDesign {
+  id: string
+  category: Category
+  enabled: boolean
+  special: boolean
+  ingredients: Record<string, number>
+  cost: number // unit prep cost or merch wholesale
+  suggested: number // base value with extras
+  stock: number // finished units of baked goods or merch
+  bakedDay: number
+  refill: number // batches per morning for bakery, target stock for merchandise
+  sold: number // lifetime served
+}
+export interface Batch {
+  productId: string
+  qty: number
+  readyAt: number
+}
+export type Role = 'barista' | 'cashier' | 'all-rounder'
+export interface Employee {
+  id: string
+  name: string
+  bio: string
+  wage: number // per hour
+  speed: number // 0..100
+  hospitality: number // 0..100
+  role: Role
+  startHour: number
+  endHour: number
+  hired: boolean
+  trainedDay: number
+  served: number
+}
+export interface Decor {
+  theme: string
+  layout: (string | null)[] // decor IDs, row-major
+  unlocked: string[] // owned theme IDs
+}
+export interface Furniture { id: string; name: string; cost: number; seats: number; comfort: number }
+export interface Theme { id: string; name: string; cost: number }
+export interface Campaign {
+  id: string
+  name: string
+  description: string
+  cost: number
+  days: number
+  reach: number // demand fraction e.g. .15 = +15%
+}
+export interface Promotion { id: string; untilDay: number } // inclusive
+export interface Order {
+  id: string
+  customer: string
+  persona: string
+  portrait: number
+  quote: string
+  items: {productId: string; name: string; price: number; qty: number}[]
+  total: number
+  modifier: string
+  takeaway: boolean
+  party: number
+  regular: boolean
+  arrivedAt: number
+  patience: number // minutes total
+  precision: number | null // optional manual finish score 0..1
+  status: 'waiting' | 'making' | 'ready'
+  assigned: string | null // null, 'player', or employee id
+  duration: number // prep minutes
+  startedAt: number
+  readyAt: number
+  ingredients: Record<string, number>
+}
+export interface Guest {
+  customer: string
+  portrait: number
+  party: number
+  until: number
+}
+export interface Incident {
+  id: string
+  title: string
+  description: string
+  options: {label: string; detail: string; cost: number}[]
+}
+export interface Ledger {
+  day: number
+  sales: number
+  tips: number
+  wages: number
+  rent: number
+  supplies: number
+  advertising: number
+  improvements: number
+  other: number
+  served: number
+  lost: number
+  waste: number // dollar value, already paid in supplies
+  costOfGoods: number // dollar value, included in supplies
+  ratings: number[] // 1..5
+  byProduct: Record<string, number> // pieces sold
+  productNames: Record<string,string> // ticket labels survive later menu edits
+  lostByReason: Record<string,number>
+}
+export interface Entry { day: number; time: number; text: string; kind: 'sale'|'loss'|'info'|'review' }
+export type Station = 'espresso' | 'prep' | 'oven'
+export interface EquipmentSpec {
+  id: Station
+  name: string
+  description: string
+  serviceCost: number
+  wear: number
+  levels: {name:string; cost:number; speed:number}[]
+}
+export interface Game {
+  version: number
+  seed: number
+  sequence: number
+  brand: Brand
+  phase: Phase
+  day: number
+  time: number
+  openHour: number
+  closeHour: number
+  weather: Weather
+  money: number
+  reputation: number // 1..5
+  products: Product[]
+  inventory: Record<string, Stock>
+  autoRestock: boolean
+  equipment: Record<Station,{level:number; condition:number}>
+  autoService: boolean
+  batches: Batch[]
+  staff: Employee[] // includes applicants
+  decor: Decor
+  campaigns: Promotion[]
+  orders: Order[]
+  guests: Guest[]
+  event: Incident | null // pauses tick until decision
+  today: Ledger
+  history: Ledger[] // completed days only, most recent last
+  log: Entry[] // newest first
+  regulars: Record<string, number> // customer -> completed visits
+  visits: Record<string, Visit>
+  nextArrival: number
+  nextIncident: number
+  recentIncidents: string[]
+  demand: number
+  delay: number
+  budget: number // daily spending target
+  loan: number // outstanding balance
+}
+export interface Visit { day: number; favorite: string; rating: number }
