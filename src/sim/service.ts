@@ -1,7 +1,8 @@
 import { departing } from './party'
 import { focusSpot } from './tables'
 import { character, satisfaction } from './dialogue'
-import { taste } from './cupCheck'
+import { amountDue, complaint, cupProblem, taste } from './cupCheck'
+import { crewCheck } from './remake'
 import { atmosphere, respondToNoise, seatingTime } from './house'
 import { comfort, onDuty } from './business'
 import { adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
@@ -63,9 +64,9 @@ export function startOrder(g: Game, id: string): Result {
 
 export function finishOrder(g: Game, id: string, accuracy: number, readings?: readonly number[]): Result {
   const order = g.orders.find(o => o.id === id)
-  if (!order || order.assigned !== 'player' || order.status !== 'making') return 'No active prep for this ticket.'
+  if (!order || order.assigned !== 'player' || order.status !== 'making' || order.remedy) return 'No active prep for this ticket.'
   if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 1) return 'Invalid timing score.'
-  if(readings&&!order.remedy){
+  if(readings){
     const p=g.products.find(q=>q.id===order.items[0].productId)!
     const concern=taste(p,order,readings,character(order)==='particular')
     if(concern)order.concern=concern
@@ -126,10 +127,23 @@ function rate(g: Game, order: Order, employee?: Employee): number {
   const exacting=character(order)==='particular'
   const attention=satisfaction(order)+(exacting?(order.precision??.66)*.61-.58:0)
   const variation = (random(g) - .5)*1.18
-  return clamp(Math.round(4.6 + room + ambience + attention + value + care - elapsed*elapsed*2.55 + variation), 1, 5)
+  const score=4.6 + room + ambience + attention + value + care - elapsed*elapsed*2.55 + variation
+  if(!order.concern)return clamp(Math.round(score),1,5)
+  // A fresh cup repairs the drink. A credit acknowledges the inconvenience
+  // without fixing the taste, which matters more to a particular guest.
+  if(order.remedy==='remake')return clamp(Math.round(score+.12),1,5)
+  if(order.remedy==='credit')return clamp(Math.round(score-(exacting?.72:.4)),1,4)
+  return clamp(Math.round(score-(exacting?1.42:1.02)),1,3)
 }
 
 function review(g: Game, order: Order, rating: number): string {
+  if(order.concern){
+    if(order.remedy==='remake')return rating>=4?
+      'They made a fresh one without a fuss. The second cup was just right.':
+      'The replacement was good, but I waited a long time.'
+    const reason=complaint(order.concern)
+    return reason+(order.remedy==='credit'?' They took a little off the bill.':' I mentioned it at the counter.')
+  }
   const good = order.takeaway ? ['Packed up and ready in no time!', 'Best stop on my route.', 'Worth the detour.'] :
     order.activity==='laptop'?['I got so much done here.', 'Good spot to settle in and work.']:
     order.activity==='read'?['I got through another chapter.', 'Nice spot to read with a drink.']:
@@ -152,15 +166,18 @@ export function serveOrder(g: Game, id: string): Result {
   const order = g.orders.find(o => o.id === id)
   if (!order || order.status !== 'ready') return 'This order isn’t ready yet.'
   const employee = employeeOn(g, order)
+  const concern=cupProblem(g,order,character(order)==='particular')
+  if(concern)order.concern=concern
   const rating = rate(g, order, employee)
-  const care = order.precision===null?1:clamp(order.precision/.5,0,1)
+  const care = order.concern&&!order.remedy ? 0 : order.precision===null?1:clamp(order.precision/.5,0,1)
   const tipChance = ((rating - 2) * .21 + (order.regular ? .08 : 0))*care
   const gratuity = random(g) < tipChance ? (.07 + random(g)*.13) : 0
-  const technique = clamp(((order.precision ?? 0)-.3)/.7,0,1)
-  const tips = cents(order.total * (gratuity + .1*technique))
+  const technique = order.concern?0:clamp(((order.precision ?? 0)-.3)/.7,0,1)
+  const price=amountDue(order)
+  const tips = cents(price * (gratuity + .1*technique))
   const daily = g.today
-  g.money = cents(g.money + order.total + tips)
-  daily.sales = cents(daily.sales + order.total)
+  g.money = cents(g.money + price + tips)
+  daily.sales = cents(daily.sales + price)
   daily.tips = cents(daily.tips + tips)
   daily.costOfGoods = cents(daily.costOfGoods + ticketCost(g, order))
   daily.served++
@@ -204,6 +221,7 @@ export function serveOrder(g: Game, id: string): Result {
     base:product.base, temp:product.temp, persona:order.persona, party:order.party,
     takeaway:order.takeaway, modifier:order.modifier,
     wantsSeat:order.wantsSeat, reply:order.reply,
+    ...(order.concern?{concern:order.concern,remedy:order.remedy}:{}),
     topic:order.engaged?order.topic:prior?.topic,
     // Drink preferences outlast a visit for a pastry, souvenir or lemonade.
     oat:!!order.ingredients.oat||!!(prior?.oat&&!order.ingredients.milk),
@@ -221,13 +239,13 @@ export function serveOrder(g: Game, id: string): Result {
     })
   }else departing(g,order)
   removeTicket(g, order)
-  if(random(g)<.18){
+  if(random(g)<(order.concern?(order.remedy?.44:.78):.18)){
     const line=review(g,order,rating)
     if(order.takeaway)log(g,`${order.customer} · ${rating}★ “${line}”`,'review')
     else g.guests.at(-1)!.feedback=line
   }
   respondToNoise(g)
-  log(g, `${order.customer} paid ${money(order.total)}${tips ? ' + ' + money(tips) + ' tip' : ''}.`, 'sale')
+  log(g, `${order.customer} paid ${money(price)}${tips ? ' + ' + money(tips) + ' tip' : ''}.`, 'sale')
   return null
 }
 
@@ -321,7 +339,7 @@ export function processOrders(g: Game): void {
     if (order.status === 'making' && g.time >= order.readyAt) {
       order.status = 'ready'
       if (order.assigned !== 'player') {
-        serveOrder(g,order.id)
+        if(!crewCheck(g,order,employeeOn(g,order)!))serveOrder(g,order.id)
         continue
       }
     }

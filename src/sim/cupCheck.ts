@@ -1,4 +1,4 @@
-import {preferenceRoll} from './common'
+import {cents,preferenceRoll} from './common'
 import {drinkStation} from './equipment'
 import {preparation,techniqueScore,type Step} from './preparation'
 import type {Employee,Game,Order,Product} from './types'
@@ -26,6 +26,14 @@ export function validConcern(kind:unknown):kind is Concern {
 export const spoken=(kind:Concern)=>concerns[kind][0]
 export const complaint=(kind:Concern)=>concerns[kind][1]
 export const followUp=(kind:Concern)=>concerns[kind][2]
+
+// The remedy applies to the affected cup alone, even on an office order.
+// Keep the quoted prices for the original receipt and its ingredients.
+export function discount(o:Order){
+  const supplement=o.modifier==='Extra shot'?1:o.modifier==='Oat milk'?.75:0
+  return cents((o.items[0].price+supplement)*.25)
+}
+export const amountDue=(o:Order)=>o.remedy==='credit'?cents(o.total-discount(o)):o.total
 
 function symptom(p:Product,s:Step,low:boolean):Concern|undefined {
   switch(s.action){
