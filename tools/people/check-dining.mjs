@@ -13,7 +13,9 @@ try{
   const page=await browser.newPage()
   await page.route('**/__dining',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Visit</title>'}))
   await page.goto(new URL('/__dining',server.resolvedUrls.local[0]).href)
-  const rows=await page.evaluate(async()=>{
+  if(process.env.DEBUG)page.on('console',m=>console.log(m.text()))
+  const options={id:process.env.ID,extra:!!process.env.DESKS}
+  const rows=await page.evaluate(async options=>{
     const {makePerson}=await import('/src/world/people.ts')
     const {createGame}=await import('/src/sim/index.ts')
     const {tableDrink,tablePlace}=await import('/src/world/tableware.ts')
@@ -23,6 +25,7 @@ try{
     const seat={id:'0-0',x:0,z:0,slot:0,yaw:0,height:.48}
     game.decor.layout[0]='bistro'
     for(let id=0;id<16;id++){
+      if(options.id&&!options.id.split(',').includes(String(id)))continue
       const p=await makePerson(id,'guest'),{root}=p
       const body=root.getObjectByName('actor_body'),face=root.getObjectByName('actor_head')
       const {skinIndex,skinWeight}=body.geometry.attributes
@@ -42,6 +45,7 @@ try{
       const trackRoll=()=>{
         for(const {quaternion:{x,w}} of forearms){
           const roll=Math.abs(Math.atan(x/w))*360/Math.PI
+          if(roll>=130&&roll>row.roll)console.log('roll',id,root.userData.pastime,root.userData.drinking,roll)
           row.roll=Math.max(row.roll,roll)
         }
       }
@@ -89,14 +93,18 @@ try{
         row.hand=Math.min(row.hand,gap)
         if(gap<.009)row.contacts++
       }
-      for(const product of ['latte-hot','matcha-iced','espresso-hot']){
-        const dish=tableDrink(game.decor,seat,game.products.find(p=>p.id===product),'break')
+      const tasks=options.extra?['break','laptop','read','phone']:['break']
+      for(const action of tasks)for(const product of ['latte-hot','matcha-iced','espresso-hot']){
+        const dish=tableDrink(game.decor,seat,game.products.find(p=>p.id===product),action)
         const iced=product==='matcha-iced',s=dish.scale.x
         const cup=dish.getObjectByName('vessel')
-        Object.assign(root.userData,{pastime:'break',drink:dish})
-        const delay=1.22+2.63*(Math.sin(1.73+id*5.187)+1)/2
+        Object.assign(root.userData,{pastime:action,drink:dish})
+        const seed=(Math.sin(1.73+id*5.187)+1)/2
+        const desk=action==='laptop'||action==='read'
+        const delay=desk?6.3+4.2*seed:1.22+2.63*seed
         p.update(delay,false,false)
-        let faceGap=1,handGap=1
+        let faceGap=1,handGap=1,slip=0,clearance=1,flex=0,near=0
+        const prop=root.getObjectByName('guest-'+action)
         for(let t=0;t<90;t++){
           p.update(.05,false,false)
           trackRoll()
@@ -106,13 +114,36 @@ try{
           wrist.getWorldPosition(u)
           knuckle.getWorldPosition(dir)
           const bend=dir.sub(u).angleTo(u.clone().sub(v))*180/Math.PI
+          flex=Math.max(flex,bend)
           row.bend=Math.max(bend,row.bend)
           if(t<13||t>71)continue
           cup.getWorldQuaternion(q).invert()
           cup.getWorldPosition(at)
           u.sub(at).applyQuaternion(q)
           if(t===13)prev.copy(u)
-          row.slip=Math.max(row.slip,prev.distanceTo(u))
+          slip=Math.max(slip,prev.distanceTo(u))
+          row.slip=Math.max(row.slip,slip)
+          if(prop){
+            const w=root.position.clone(),recip=prop.quaternion.clone().invert()
+            const radius=(iced?.042:.047)*s
+            for(const h of [radius,(iced?.149:.075)*s*.88]){
+              w.set(0,h,0).applyQuaternion(cup.getWorldQuaternion(angle)).add(at)
+              w.y-=rise
+              w.sub(prop.position).applyQuaternion(recip)
+              const {x,y,z}=w
+              if(desk){
+                const gap=Math.max(Math.abs(x)-.143,y-.021,Math.abs(z)-.093)-radius
+                clearance=Math.min(clearance,gap)
+                if(action==='laptop'){
+                  const lid=Math.max(Math.abs(x)-.144,Math.abs(y-.099)-.093,Math.abs(z-.084-(y-.012)*.217)-.005)-radius
+                  if(lid<clearance){clearance=lid;near=t}
+                }
+              }else{
+                const phone=Math.max(Math.abs(x)-.037,Math.abs(y)-.077,Math.abs(z)-.006)-radius
+                if(phone<clearance){clearance=phone;near=t}
+              }
+            }
+          }
           for(const {index,left} of hands){
             if(!left)continue
             body.getVertexPosition(index,v)
@@ -134,6 +165,8 @@ try{
           }
         }
         if(cup.position.length()>.0001)throw new Error('Failed to return '+product)
+        if(options.extra)console.log('sip',id,action,product,'slip, gap, face, flex, clearance, time',...[slip,handGap,faceGap,flex,clearance,near].map((x,i)=>Math.round(x*(i===3||i===5?1:1000))))
+        if(prop)row.clearance=Math.min(row.clearance??1,clearance)
         row.wall=Math.min(row.wall,handGap)
         row.face=Math.min(row.face,faceGap)
         row.lipGap=Math.max(row.lipGap,faceGap)
@@ -144,7 +177,7 @@ try{
       p.dispose()
     }
     return rows
-  })
+  },options)
   if(process.env.DEBUG)console.table(rows)
   for(const r of rows){
     const reason=JSON.stringify(r)
@@ -152,7 +185,8 @@ try{
     assert(r.roll<130,reason)
     assert(r.lipGap<.006&&r.face>-.002,reason)
     assert(r.hand>-.004&&r.drink>.006&&r.low>-.003,reason)
-    assert(r.eyes<15&&r.contacts===7,reason)
+    if(options.extra)assert(r.clearance>=.002,reason)
+    assert(r.eyes<15&&r.contacts===(options.extra?16:7),reason)
   }
-  console.log('Checked all 16 guest rigs at laptops, reading, taking calls and texting, with 48 full sip cycles.')
+  console.log('Checked',rows.length,'guest rigs at laptops, reading, taking calls and texting, with',rows.length*(options.extra?12:3),'full sip cycles.')
 }finally{await browser?.close();await server.close()}
