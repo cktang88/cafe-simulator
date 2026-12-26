@@ -1,4 +1,6 @@
 import type {Receipt} from './farewell'
+import {StationPractice} from './StationPractice'
+import {ownerMinutes} from './sim/tasting'
 import {guestPhoto} from './guestPhoto'
 import {useState,useEffect,useLayoutEffect,useRef,type ReactNode} from 'react'
 import {BookMarked,MessageCircleWarning,SwatchBook,Footprints,Armchair,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
@@ -140,6 +142,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
  const worker=g.staff.find(s=>s.id===o.assigned)
  const progress=Math.min(100,(g.time-o.startedAt)/o.duration*100)
  const preparationTime=Math.max(1,Math.ceil((o.readyAt-g.time)/MINUTES_PER_SECOND/speed))
+ const tuned=o.status==='waiting'&&ownerMinutes(g,o)<o.duration
  const first=g.day===1&&!g.today.served&&!g.today.lost
  const number=o.id.slice(o.id.lastIndexOf('-')+1).padStart(3,'0')
  return <div className="order-slip">
@@ -178,7 +181,9 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
  <button className="outline wide in-progress" onClick={()=>select(working.id)}>
    <Coffee size={16}/>{working.customer} · {paused?'Prep paused':'In prep'}<ChevronRight size={16}/>
  </button>:blocker?<><p className="problem">{blocker}</p><button className="solid wide" onClick={()=>go('stock')}>Check stock</button></>:<>
- <button className="solid wide" onClick={quick}><Coffee size={18}/>Quick prep</button>
+ <button className="solid wide" onClick={quick} aria-label="Quick prep" title={tuned?'Dialed in · Less prep time on this drink':undefined}>
+   <Coffee size={18}/>Quick prep{tuned&&<small className="dialed">Dialed in</small>}
+ </button>
  <button className="outline wide" onClick={manual}><Sparkles size={17}/>Make by hand</button></>:
  o.status==='making'?<div className="making">
    <span><strong>{worker?worker.name+(o.remedy?' is remaking one drink':' is preparing'):o.remedy?'Remaking one drink':'Preparing'}…</strong>
@@ -244,7 +249,7 @@ export function Floor(props:Props){
  const [hour,period]=formatTime(g.time).split(' ')
  useEffect(()=>{
    const key=(e:KeyboardEvent)=>{
-     if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.repeat||props.tab||back||document.querySelector('.overlay,.hands')||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
+     if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.repeat||props.tab||back||document.querySelector('.overlay,.hands,.tasting-book[open]')||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
      if(e.key==='Escape'&&explore){walk(false);e.stopImmediatePropagation();return}
      if(explore)return
      if(floor&&o&&g.orders.length>1&&(e.key==='ArrowDown'||e.key==='ArrowUp')){
@@ -329,7 +334,8 @@ export function Floor(props:Props){
  <div className="prepare">
  {floor?<button className="engraved" onClick={open}><DoorOpen size={19}/> Open café</button>:<>
  <button className="hours-link" onClick={()=>visit('floor')}><ArrowLeft size={15}/>Back to counter</button>
- <button className="engraved" onClick={()=>go(work)}>{work==='menu'?'Edit menu':work==='stock'?'Manage stock':'Open bakery'}<ArrowRight size={17}/></button></>}
+ {work==='menu'?<StationPractice key={room} bar={room==='bar'?'espresso':'prep'} game={g} quality={quality} change={props.change} go={go}/>:
+ <button className="engraved" onClick={()=>go(work)}>{work==='stock'?'Manage stock':'Open bakery'}<ArrowRight size={17}/></button>}</>}
  </div>
  {action?<button className="preopen morning-link" onClick={()=>go(action.target)}>
    <span className="eyebrow">{action.note}</span><strong>{action.label}<ChevronRight size={18}/></strong>

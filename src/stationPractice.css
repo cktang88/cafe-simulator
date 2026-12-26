@@ -1,0 +1,72 @@
+.tasting-book{
+ color:#30251e;border:0;padding:0;border-radius:2px;text-shadow:none;margin:auto;
+ width:min(430px,94vw);max-width:100vw;max-height:94dvh;
+ background:#fff6e6 url('/ui/paper.webp') repeat center / 250px;background-blend-mode:multiply;
+ box-shadow:0 2px #a68660,0 3px #fff4e0,0 4px #a68660,0 22px 82px #1509038c;
+ scrollbar-color:#98765479 transparent;overscroll-behavior:contain
+}
+.tasting-book::backdrop{background:radial-gradient(ellipse at center,#120b0550,#120a069c)}
+.tasting-live{margin:0;width:100vw;height:100dvh;max-height:100dvh;background:#231108;overflow:hidden}
+.tasting-slip{padding:26px 30px 27px;font:535 14px/1.42 var(--sans);display:grid;gap:17px}
+.tasting-slip header,.tasting-choice,.tasting-slip footer,.tasting-drink{display:flex;align-items:center;justify-content:space-between;gap:13px}
+.tasting-slip header{align-items:start;border-bottom:1px solid #714f2d55;padding-bottom:12px}
+.tasting-slip .eyebrow{font-size:10px;color:#7b4a29}
+.tasting-slip h2,.tasting-slip h3{font:650 40px/1 var(--display);color:#19372d;letter-spacing:-.033em;overflow-wrap:anywhere}
+.tasting-slip h2:focus{outline:none}
+.tasting-slip h3{font-size:26px;margin-bottom:5px}
+.tasting-slip header button{min-height:40px;min-width:40px;margin:-5px -9px 0 0}
+.tasting-slip button:hover:not(.solid){color:#9e4c1c}
+.tasting-slip small{font:570 12px/1.4 var(--sans)}
+.tasting-slip .product-art{mix-blend-mode:multiply}
+.tasting-choice>span:last-child{display:grid;gap:2px;flex:1;min-width:0}
+.tasting-choice select{
+ font:640 17px var(--sans);width:100%;min-height:38px;text-overflow:ellipsis;
+ background:transparent;color:#1c4335;border:0;border-bottom:1px solid #2244368c;padding:0 3px 0 0;cursor:pointer
+}
+.tasting-stock{font-size:13px;color:#654628;text-wrap:pretty;margin-top:-7px}
+.tasting-slip .measurements{list-style:none;display:grid;padding:6px 0;margin:0;border-block:1px dashed #795f464f}
+.measurements li{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px;min-height:30px}
+.measurements li b{font:500 13px var(--mono);min-width:58px;text-align:end;white-space:nowrap}
+.measurements li span{margin-right:auto}
+.measurements li small,.tasting-slip [role=alert],.tasting-low{color:#954318}
+.measurements svg{color:var(--green)}
+.tasting-slip .solid{min-height:44px;font-size:14px;padding:10px 14px;border-radius:2px}
+.tasting-slip footer{border-top:1px solid #795f464f;padding-top:15px;gap:8px}
+.tasting-slip footer button:not(.solid){min-height:42px;line-height:1.2;font-size:13px;color:var(--green)}
+.tasting-impact{line-height:1.45;text-wrap:pretty}
+@media(max-width:385px),(max-height:630px){
+ .tasting-slip{padding:17px 18px 20px;gap:12px;font-size:13px}
+ .tasting-slip header{padding-bottom:10px}
+ .tasting-slip h2{font-size:33px}
+ .tasting-drink h3{font-size:23px}
+ .tasting-slip .product-art{width:57px!important;height:57px!important}
+ .tasting-slip small{font-size:11px}
+ .tasting-slip .measurements li{gap:4px;font-size:12px}
+ .tasting-slip .measurements li b{min-width:50px;font-size:12px}
+ .tasting-slip footer{padding-top:12px}
+ .tasting-slip .solid{font-size:13px;padding-inline:12px}
+ .tasting-stock{font-size:12px;margin-top:0}
+}
+@media(max-height:510px) and (min-width:535px){
+ .tasting-book:not(.tasting-live){width:min(96vw,695px)}
+ .tasting-slip{
+   grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:29px;
+   background:linear-gradient(90deg,transparent 44%,#91603514 49%,#41230644 50%,transparent 50.3% 100%)
+ }
+ .tasting-slip>:not(.measurements,footer,[role=alert],.solid){grid-column:1}
+ .tasting-slip .measurements{grid-area:1 / 2 / span 2;align-content:center}
+ .tasting-slip footer,.tasting-slip>button.solid{grid-column:2;grid-row:3 / span 2;align-self:end;border:0;padding-top:0}
+ .tasting-slip [role=alert]{grid-column:2;grid-row:3}
+ .tasting-slip [role=alert]+button.solid{grid-row:4}
+ .tasting-slip .tasting-drink{grid-row:2 / span 2}
+ .tasting-slip footer:has(button:not(.solid)){grid-row:3 / span 2}
+ .tasting-slip .tasting-impact{grid-row:4}
+ .tasting-slip .measurements li{min-height:32px}
+}
+
+.ticket .dialed{font:610 11px var(--sans);color:#fce2a8}
+@media(max-width:760px),(max-height:560px) and (orientation:landscape){
+ .ticket .wide:has(.dialed){flex-direction:column;gap:0;padding-block:3px}
+ .ticket .wide:has(.dialed) svg{display:none}
+ .ticket .dialed{font-size:10px}
+}
