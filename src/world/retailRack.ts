@@ -19,10 +19,12 @@ export function retailRack(parent:T.Group,m:Palette,brand:Brand,stock:Goods,card
   for(let i=0;i<4;i++){
     wrap.roast(fixture,-.168+i*.169,2.081,.124,.061*(i-1),.284-i*.009,i%2===0)
   }
-  bays.forEach(([x,y],i)=>cards.mount(fixture,6+i,x,i<3?1.112:y-.014,i===4?.262:.282,i<3?.52:.624,0,0))
-  cards.mount(fixture,11,-.708,1.446,.282,.624,0,0)
-  cards.mount(fixture,12,.796,1.446,.282,.624,0,0)
+  bays.forEach(([x,y],i)=>cards.mount(fixture,6+i,x,i<3?1.112:y-.014,i===4?.262:.282,i<3?.699:.82,0,0))
+  cards.mount(fixture,11,-.708,1.446,.282,.82,0,0)
+  cards.mount(fixture,12,.796,1.446,.282,.82,0,0)
   batch(fixture)
+  const sign=cards.feature(parent)
+  batch(sign)
 
   const poster=group(parent)
   wrap.printStand(poster)
@@ -37,6 +39,12 @@ export function retailRack(parent:T.Group,m:Palette,brand:Brand,stock:Goods,card
     return batch(p)
   })
   return (plan:DisplayPlan)=>{
+    const pick=[...plan.shelves,plan.shirt,plan.tote].findIndex(o=>o?.product.spotlight)
+    sign.visible=pick!==-1
+    if(sign.visible){
+      const x=pick===5?-.708:pick===6?.796:bays[pick][0]
+      sign.position.set(x-.147,pick<3?1.112:1.447,.282)
+    }
     poster.visible=!plan.shirt
     bag.visible=!plan.tote
     if(plan.shirt)stock.put(plan.shirt,{at:[-.708,1.571,.157],scale:1,yaw:0,footprint:[.865,1.061],hanging:true})

@@ -4,6 +4,7 @@ import {createCanvas,Path2D} from '@napi-rs/canvas'
 import * as T from 'three'
 import {createGame,editProduct} from '../sim'
 import {oak} from '../sim/design'
+import {setSpotlight} from '../sim/merchandising'
 import {dispose,mat} from './build'
 import type {Palette} from './interior'
 import {retail} from './retail'
@@ -82,6 +83,16 @@ test('the live rack stays over the panel rail, replaces empty facings and suppor
     const mug=merchandise.find(p=>p.base==='mug')!
     for(const item of merchandise)assert.ok(instances(root,item.id)>0,item.name)
     assert.equal(sync(),false)
+    const pick=rack.getObjectByName('retail-spotlight')!
+    assert.equal(pick.visible,false)
+    assert.equal(setSpotlight(g,'shirt',true),null)
+    assert.equal(sync(),true,'update tickets on an unchanged hanger')
+    assert.equal(pick.visible,true)
+    assert.ok(pick.position.x<-.708)
+    assert.equal(setSpotlight(g,'mug',true),null)
+    assert.equal(sync(),true)
+    assert.ok(Math.abs(pick.position.x)<.2)
+    assert.equal(sync(),false)
     mug.stock=8
     assert.equal(sync(),false)
     mug.stock=1
@@ -89,6 +100,7 @@ test('the live rack stays over the panel rail, replaces empty facings and suppor
     assert.equal(instances(root,mug.id),1)
     mug.stock=0
     assert.equal(sync(),true)
+    assert.equal(pick.visible,false)
     assert.equal(instances(root,mug.id),0)
     for(const p of merchandise)p.enabled=false
     assert.equal(sync(),true)

@@ -1,5 +1,6 @@
 // Inspect the actual 3D merchandise, independently of the room and people.
 // Set INDIVIDUAL=1 to inspect each material at full size.
+// RACK=1 FAST=1 node tools/check-merch.mjs also isolates the actual retail wall.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -23,7 +24,7 @@ try{
   await page.route('**/__merch',r=>r.fulfill({contentType:'text/html',body:
     '<!doctype html><title>Merch</title><link rel="icon" href="/bean.svg"><canvas></canvas>'}))
   await page.goto(server.resolvedUrls.local[0]+'__merch')
-  const {items,styles}=await page.evaluate(async size=>{
+  const {items,styles}=await page.evaluate(async({size,rack})=>{
     const {studio}=await import('/src/world/studio.ts')
     const {createGame}=await import('/src/sim/index.ts')
     const {edition,printStyles}=await import('/src/sim/merchPrint.ts')
@@ -42,7 +43,7 @@ try{
     const swatches=['#f7e8cd','#85392a','#4b654b','#e5c8a6','#ddad56','#2a334b']
     const styles=printStyles
     const canvas=document.querySelector('canvas')
-    const scene=studio(canvas,size)
+    const scene=rack?null:studio(canvas,size)
     const brand={name:'Honey & Oak',logo:'sun',color:'#1e4134'}
     window.paint=async(base,i)=>{
       const design={...collections.oak.design,lettering:['serif','script','sans'][items.indexOf(base)%3],motif:['grain','line','check','botanical'][items.indexOf(base)%4]}
@@ -51,10 +52,10 @@ try{
       if(!await scene.display(item,brand))throw Error('Missing merchandise')
       return canvas.toDataURL('image/png').split(',')[1]
     }
-    window.done=()=>scene.dispose()
+    window.done=()=>scene?.dispose()
     window.inventory={g,items,swatches,styles,brand}
     return {items,styles:printStyles}
-  },size)
+  },{size,rack:!!process.env.RACK})
   if(!process.env.RACK){
     const photos=[]
     for(const [y,style] of styles.entries())for(const [x,base] of items.entries()){
@@ -68,6 +69,79 @@ try{
     await sharp({create:{width:size*items.length,height:size*styles.length,channels:3,background:'#f8eee0'}})
       .composite(photos).jpeg({quality:95}).toFile(OUT+'/goods.jpg')
     console.log(photos.length,'distinct merchandise renders')
+  }else{
+    const pictures=await page.evaluate(async({fast,theme})=>{
+      const {Lens}=await import('/src/world/lens.ts')
+      const {light}=await import('/src/world/light.ts')
+      const {relight}=await import('/src/world/daylight.ts')
+      const {surfaces}=await import('/src/world/interior.ts')
+      const {collections}=await import('/src/sim/design.ts')
+      const {edition}=await import('/src/sim/merchPrint.ts')
+      const {setSpotlight}=await import('/src/sim/merchandising.ts')
+      const {retail}=await import('/src/world/retail.ts')
+      const {ready}=await import('/src/world/readiness.ts')
+      const {dispose,plane,box,group,batch}=await import('/src/world/build.ts')
+      const {g,items,swatches,brand}=window.inventory
+      const l=new Lens(document.querySelector('canvas'))
+      const lamps=await light(l.scene,false,fast)
+      lamps.sun.shadow.mapSize.set(1536,1536)
+      lamps.sun.target.position.set(-4.85,1.7,-3.21)
+      Object.assign(lamps.sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3})
+      lamps.sun.shadow.camera.updateProjectionMatrix()
+      const simple=fast?(await import('/src/world/fast.ts')).fast(l.scene):null
+      g.decor.design={...collections[theme].design}
+      g.brand=brand
+      const m=surfaces(theme,g.decor.design)
+      const frame=group(l.staticRoot)
+      plane(frame,m.floor,-2,0,-3.215,11,10,-Math.PI/2)
+      plane(frame,m.plaster,-4.997,1.9,-3.215,11,3.8,0,Math.PI/2)
+      box(frame,m.panels,-4.97,.5,-3.215,.062,1,8)
+      for(const y of [.097,1.02])box(frame,m.trim,-4.93,y,-3.215,.066,.055,8)
+      batch(frame)
+      const goods=items.map(id=>g.products.find(p=>p.id===id))
+      goods.forEach((p,i)=>{
+        p.enabled=true
+        p.stock=6
+        p.color=swatches[i]
+        p.edition=edition(['label','symbol','letters','label','letters','symbol'][i],m.design,i%2?'#fff1cd':'#23412d','large')
+      })
+      const {root,sync}=await retail(m,g)
+      l.staticRoot.add(root)
+      await ready()
+      relight(l,lamps,9,'Sunny')
+      lamps.sun.intensity*=.19
+      const shots={}
+      function shoot(name,eye,target,fov){
+        sync()
+        simple?.update()
+        l.camera.position.set(...eye)
+        l.camera.fov=fov
+        l.camera.lookAt(...target)
+        l.camera.updateProjectionMatrix()
+        l.config.aperture.value=.52
+        l.config.focus.value=Math.hypot(...eye.map((v,i)=>v-target[i]))
+        l.render(true,true)
+        shots[name]=l.renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1]
+      }
+      const wide=[[-2.76,1.61,-3.215],[-4.889,1.915,-3.215],48]
+      shoot('full',...wide)
+      setSpotlight(g,'mug',true)
+      shoot('spotlight',...wide)
+      shoot('close',[-4.04,1.62,-3.175],[-4.85,1.58,-3.3],32)
+      goods[0].stock=1
+      goods[5].stock=0
+      shoot('last',[-3.07,1.642,-2.056],[-4.84,1.84,-3.35],54)
+      dispose(root)
+      dispose(frame)
+      simple?.dispose()
+      l.dispose()
+      return shots
+    },{fast:!!process.env.FAST,theme:process.env.THEME??'oak'})
+    assert.notEqual(pictures.full,pictures.spotlight)
+    for(const [name,bytes] of Object.entries(pictures)){
+      await writeFile(OUT+'/'+name+'.jpg',Buffer.from(bytes,'base64'))
+    }
+    console.log(Object.keys(pictures).length,'retail wall renders')
   }
   await page.evaluate(()=>window.done())
   assert.deepEqual(errors,[])

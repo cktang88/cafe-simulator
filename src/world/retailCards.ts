@@ -3,7 +3,7 @@ import * as T from 'three'
 import {money, type Brand} from '../sim'
 import type {InteriorDesign} from '../sim/design'
 import {stamp} from './brand'
-import {box,canvasTex,group,plane} from './build'
+import {box,canvasTex,cyl,group,plane} from './build'
 import type {Palette} from './interior'
 import type {DisplayPlan} from './retailPlan'
 
@@ -30,27 +30,54 @@ export function labels(m:Palette,brand:Brand) {
     for(let i=0;i<uv.count;i++){
       uv.setXY(i,(slot%3+.006+uv.getX(i)*.988)/3, (4-Math.floor(slot/3)+.015+uv.getY(i)*.97)/5)
     }
+    return g
+  }
+
+  // Embossed counter sign. Reuse a spare ticket in the existing atlas.
+  // Two brass tacks fasten it beside the chosen item's price strip.
+  function feature(parent:T.Group){
+    const sign=mount(parent,13,0,1.447,.282,.65,0,0)
+    sign.name='retail-spotlight'
+    sign.scale.x=1.035
+    for(const side of [-1,1]){
+      const rivet=cyl(sign,m.brass,.066*side,0,.003,.0026,.002,.0026,12)
+      rivet.rotation.x=Math.PI/2
+    }
+    return sign
   }
   let previous=''
   function print(plan:DisplayPlan){
     const parts=[...plan.trays,...plan.shelves,plan.shirt,plan.tote]
-    const signature=JSON.stringify([brand,parts.map(o=>o&&[o.product.name,o.product.price,o.product.special,!o.count])])
+    const signature=JSON.stringify([brand,parts.map(o=>o&&[o.product.name,o.product.price,o.product.special,o.product.spotlight,!o.count])])
     if(previous===signature)return
     previous=signature
     const c=(tex.image as HTMLCanvasElement).getContext('2d')!
+    c.save()
+    c.translate(512,800)
+    c.fillStyle=d.accent
+    c.fillRect(0,0,512,200)
+    c.fillStyle=c.strokeStyle=readable(d.accent,d.paper)
+    c.lineWidth=4
+    c.strokeRect(15,15,482,170)
+    c.font='bold 90px '+lettering(d)
+    c.textAlign='center'
+    c.fillText('House pick',256,129,377)
+    c.restore()
     parts.forEach((o,i)=>{
       c.save()
       c.translate((i%3)*512,Math.floor(i/3)*200)
-      c.fillStyle=d.paper
+      const picked=o?.product.spotlight
+      const back=picked?d.ink:d.paper,ink=picked?d.paper:d.ink
+      c.fillStyle=back
       c.fillRect(0,0,512,200)
-      c.strokeStyle=d.accent
+      c.strokeStyle=picked?readable(back,d.metal):d.accent
       c.lineWidth=3
       c.strokeRect(14,14,484,172)
       if(!o) {
         stamp(c,{...brand,color:readable(d.paper,brand.color)},256,100,73)
       }else{
         c.textAlign='center'
-        c.fillStyle=readable(d.paper,d.ink)
+        c.fillStyle=readable(back,ink)
         const name=o.product.name
         const wrap=name.length>16&&name.includes(' ')
         if(wrap){
@@ -63,7 +90,7 @@ export function labels(m:Palette,brand:Brand) {
           c.font='bold 66px '+lettering(d)
           c.fillText(name,256,92,439)
         }
-        c.fillStyle=readable(d.paper,o.count?d.ink:d.accent)
+        c.fillStyle=readable(back,o.count?ink:d.accent)
         c.font='bold 42px "DM Sans Variable", sans-serif'
         c.fillText(o.count?(o.product.special?'★  ':'')+money(o.product.price):'Sold out',256,wrap?163:153,414)
       }
@@ -71,7 +98,7 @@ export function labels(m:Palette,brand:Brand) {
     })
     tex.needsUpdate=true
   }
-  return {mount,print}
+  return {mount,feature,print}
 }
 
 export type Labels=ReturnType<typeof labels>

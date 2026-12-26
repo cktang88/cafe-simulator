@@ -11,7 +11,7 @@ import {group} from './build'
 // Avoid rebuilding geometry for a regular frame, or for sales which leave all
 // the display facings full. Product edits also invalidate printed price cards.
 function watchStock(g:Game){
-  const watched=new Map<Product, {stock:number; name:string; price:number; special:boolean; color:string;edition:Product['edition']}>()
+  const watched=new Map<Product, {stock:number; name:string; price:number; special:boolean; spotlight?:true; color:string;edition:Product['edition']}>()
   return ()=>{
     let updated=false
     for(const p of g.products){
@@ -19,8 +19,8 @@ function watchStock(g:Game){
       const stock=available(g,p)
       const old=watched.get(p)
       if(old && old.stock===stock && old.name===p.name && old.price===p.price &&
-         old.special===p.special && old.color===p.color && old.edition===p.edition)continue
-      watched.set(p,{stock,name:p.name,price:p.price,special:p.special,color:p.color,edition:p.edition})
+         old.special===p.special && old.spotlight===p.spotlight && old.color===p.color && old.edition===p.edition)continue
+      watched.set(p,{stock,name:p.name,price:p.price,special:p.special,spotlight:p.spotlight,color:p.color,edition:p.edition})
       updated=true
     }
     for(const product of watched.keys()){
