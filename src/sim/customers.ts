@@ -35,6 +35,17 @@ const rosters=[people,...'BCHKPST'.split('').map(initial=>people.map(person=>({
 })))]
 const known=new Map(rosters.flat().map(p=>[p.name,p]))
 
+// A named contact collects a quoted order on behalf of other people.
+// Keep these accounts outside the walk-in roster so a hotel's three
+// gifts or a class's dairy matchas never become a guest's personal usual.
+const groupContacts='Aiko Faye Simone Iman Enzo Hiro Gavin Isaac Lucia Chloe Norman Victor Yara Graham Neha Louis'
+  .split(' ').map((name,portrait)=>({name,portrait}))
+function distinctFaces(g:Game,choices:typeof people){
+  const varied=choices.filter(p=>!g.orders.some(o=>o.portrait===p.portrait))
+  const distinct=varied.filter(p=>!g.guests.some(s=>s.portrait===p.portrait))
+  return distinct.length?distinct:varied.length?varied:choices
+}
+
 interface Persona {
   name: string
   likes: Category[]
@@ -196,9 +207,7 @@ function customer(g: Game) {
     }
   }
   if(!choices.length)choices=familiar.length?familiar:people.filter(p=>!busy.has(p.name))
-  const varied=choices.filter(p=>!g.orders.some(o=>o.portrait===p.portrait))
-  const distinct=varied.filter(p=>!g.guests.some(s=>s.portrait===p.portrait))
-  const pool=distinct.length?distinct:varied.length?varied:choices
+  const pool=distinctFaces(g,choices)
   // Satisfied locals are more likely to return. A weekend visitor is
   // much less likely to become a daily fixture than a morning commuter.
   const chosen=choices===happy?weighted(g,pool,p=>{
@@ -450,13 +459,22 @@ export function pickupProduct(g:Game,kind:Pickup) {
 export function bookPickup(g:Game,kind:Pickup) {
   const main=pickupProduct(g,kind)
   if(!main)return false
-  const pickup=beginTicket(g,customer(g),'Office run',main,3,true,'I called ahead for the group order.',48)
+  const free=distinctFaces(g,groupContacts.filter(p=>!g.orders.some(o=>o.customer===p.name)))
+  const fresh=free.filter(p=>g.visits[p.name]?.day!==g.day)
+  const contact=pick(g,fresh.length?fresh:free)
+  const visitor={...contact,previous:g.visits[contact.name]}
+  const quote={
+    bakery:'I called ahead for the pastries for our client meeting.',
+    matcha:'The three matchas for our yoga group, please.',
+    merch:'I’m picking up the hotel’s welcome gifts.',
+  }[kind]
+  const pickup=beginTicket(g,visitor,kind==='matcha'?'Visitor':'Office run',main,3,true,quote,48)
   queueTicket(g,pickup,main)
   return true
 }
 
 export function knownCustomer(name: string, portrait?: number): boolean {
-  const person=known.get(name)
+  const person=known.get(name)??groupContacts.find(p=>p.name===name)
   return !!person&&(portrait===undefined||person.portrait===portrait)
 }
 export function knownPersona(name: string): boolean {

@@ -123,12 +123,14 @@ test('an extended guest book still recognizes every repeat and never re-rolls a 
   assert(repeats>50&&usual>30)
 })
 
-test('a pastry pickup does not erase a returning guest’s beverage preferences',()=>{
+test('buying a pastry does not erase a returning guest’s beverage preferences',()=>{
   for(const modifier of ['Oat milk','Decaf']){
     const g=regular(modifier)
     const pastry=g.products.find(p=>p.id==='cookie')!
     pastry.enabled=true
-    assert(bookPickup(g,'bakery'))
+    const latte=g.products.find(p=>p.id==='latte-hot')!
+    latte.enabled=false
+    arrive(g)
     const pickup=g.orders[0]
     assert.equal(pickup.customer,'Ivy')
     assert.equal(startOrder(g,pickup.id),null)
@@ -140,6 +142,7 @@ test('a pastry pickup does not erase a returning guest’s beverage preferences'
     assert.equal(closeDay(g),null)
     assert.equal(nextDay(g),null)
     pastry.enabled=false
+    latte.enabled=true
     g.seed=1
     arrive(g)
     const drink=g.orders[0]
@@ -158,4 +161,42 @@ test('a regular who cannot substitute their drink explains the lost purchase',()
   assert.equal(g.today.lostByReason['Sold out'],1)
   assert.match(g.log[0].text,/Ivy.*No decaf/)
   assert(validateGame(g))
+})
+
+test('group contacts collect quoted items without changing personal usuals',()=>{
+  for(const modifier of ['Oat milk','Decaf']){
+    const g=regular(modifier)
+    const personal=structuredClone(g.visits.Ivy)
+    for(const id of ['cookie','mug','matcha-iced'])g.products.find(p=>p.id===id)!.enabled=true
+    for(const kind of ['matcha','bakery','merch'] as const)assert(bookPickup(g,kind))
+    assert.equal(new Set(g.orders.map(o=>o.portrait)).size,3)
+    assert(validateGame(JSON.parse(JSON.stringify(g))))
+    for(const [i,o] of [...g.orders].entries()){
+      assert.notEqual(o.customer,'Ivy')
+      assert.match(o.quote,[/yoga/,/meeting/,/hotel/][i])
+      assert.equal(o.party,3)
+      assert.equal(o.modifier,'')
+      assert.equal(startOrder(g,o.id),null)
+      assert.equal(finishOrder(g,o.id,1),null)
+      assert.equal(serveOrder(g,o.id),null)
+      assert.equal(g.visits[o.customer].favorite,o.items[0].productId)
+    }
+    assert.deepEqual(g.visits.Ivy,personal)
+    assert.equal(g.regulars.Ivy,1)
+    assert(validateGame(g))
+    assert.equal(closeDay(g),null)
+    assert.equal(nextDay(g),null)
+    g.seed=1
+    arrive(g)
+    const latte=g.orders[0]
+    assert.equal(latte.customer,'Ivy')
+    assert.equal(latte.persona,'Commuter')
+    assert.equal(latte.quote,'The usual, please!')
+    assert.equal(latte.party,2)
+    assert.equal(latte.items[0].productId,'latte-hot')
+    assert.equal(latte.modifier,modifier)
+    assert.equal(latte.ingredients.cups,2)
+    assert(!latte.ingredients.matcha)
+    assert.deepEqual(modifier==='Decaf'?latte.ingredients.decaf:latte.ingredients.oat,modifier==='Decaf'?36:420)
+  }
 })
