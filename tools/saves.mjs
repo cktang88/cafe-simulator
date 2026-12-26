@@ -7,12 +7,17 @@ import {readFileSync,mkdirSync} from 'node:fs'
 import {createGame,openDay} from '../src/sim/index.ts'
 import {decodeSave,key} from '../src/state.ts'
 
-const server=await createServer({cacheDir:'node_modules/.vite-save',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
+const server=await createServer({cacheDir:'node_modules/.vite-save',plugins:[
+  {name:'save-without-webgl',enforce:'pre',load(id){
+    if(id.endsWith('/src/World.tsx'))return 'export function World(){return null} export { World as CupPreview }'
+  }},
+],server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
 const errors=[]
 const url=server.resolvedUrls.local[0]
-const page=await browser.newPage({viewport:{width:396,height:785}})
+const context=await browser.newContext({viewport:{width:396,height:785}})
+const page=await context.newPage()
 const read=()=>page.evaluate(k=>localStorage.getItem(k),key)
 const click=name=>page.getByRole('button',{name,exact:true}).last().click()
 const upload=text=>page.locator('input[type=file][aria-label="Café Days save file"]').setInputFiles({name:'store.json',mimeType:'application/json',buffer:Buffer.from(text)})
@@ -93,6 +98,21 @@ try{
    await click('Load this café')
    await page.locator('.hud').waitFor()
    assert.deepEqual(decodeSave(await read()),expected)
+   // A second tab has the same year in memory. Changing shops in the
+   // first must block even an explicit replacement from the stale tab.
+   const peer=await context.newPage()
+   peer.on('pageerror',e=>errors.push(e.message))
+   await peer.goto(url)
+   await peer.locator('.hud').waitFor()
+   await click('Settings')
+   await upload(saved)
+   await click('Load this café')
+   assert.deepEqual(JSON.parse(await read()),JSON.parse(backup))
+   for(const name of ['Settings','Start a new café','Replace saved game'])
+     await peer.getByRole('button',{name,exact:true}).last().click()
+   await peer.getByText('Another tab changed this café. Export before reloading.').waitFor()
+   await peer.close()
+   assert.deepEqual(JSON.parse(await read()),JSON.parse(backup))
    console.log('Day',expected.game.day,'round trip',stored.length,'chars on shelf,',exported.length,'exported')
  }
  const blocked=await browser.newPage()
