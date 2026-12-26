@@ -72,10 +72,20 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     // Look toward the owner only when addressed. Continue respecting a
     // lift to the lips or a call rather than pulling the head out of a grip.
     // A held reduced-motion frame still needs a single focused pose.
-    const address=mood.checking?1:mood.atTill?.87*(1-(desk?.down??0)):mood.attentionToOwner??0
+    const parting=mood.parting
+    const collected=mood.carry?.userData.collect?.age
+    const finishing=parting&&collected!==undefined?collected:0
+    const hurry=parting?.impatient?smooth(finishing,.737,1.087):0
+    const address=mood.checking?1:mood.atTill?.87*(1-(desk?.down??0))*(1-hurry):mood.attentionToOwner??0
     listening=dt?T.MathUtils.damp(listening,address,10,dt):address
     const contact=listening*(1-sip)*(1-(desk?.call??0)*.84)
     const visiting=contact>.001?mood.ownerPoint:undefined
+    // A short answer starts as the item clears the counter. The face
+    // speaks independently so the captured talking arms can't break a grip.
+    if(parting&&finishing){
+      const reply=smooth(finishing,.527,.68)*(1-smooth(finishing,1.018,1.132))
+      speech=Math.max(speech,parting.words*reply)
+    }
     const bite=desk?.snack
     speech*=(1-sip)*(1-(bite?.chew??0))
     const company = mood.company ? smooth(seated,.55,1)*(1-sip)*(1-contact) : 0
@@ -109,14 +119,14 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const response=mood.replyStrength??0
     const responseTime=mood.replyAge??0
     const reluctant=mood.reply==='chat'&&!mood.engaged?response:0
-    const issue=mood.cupConcern??0
+    const issue=parting?(finishing?parting.disappointed:0):mood.cupConcern??0
     concern=dt?T.MathUtils.damp(concern,issue,12,dt):issue
     // A confirmed order reassures a particular guest. A brisk exchange
     // lands especially well for people who prefer a quick interaction.
     const relief=mood.reply==='confirm'?(tone==='particular'?.84:.44):
       mood.reply==='quick'?(tone==='brisk'||tone==='reserved'?.76:.32):0
     const pleased=(mood.engaged?response:relief*response)*(1-concern)
-    const ease = mood.ready ? 1 : smooth(mood.patience ?? 1, .07, .73)
+    const ease = parting?1-.84*issue:mood.ready?1:smooth(mood.patience ?? 1, .07, .73)
     welcome = T.MathUtils.damp(welcome, ease, 5, dt)
     // A warm greeting can settle into a closed-mouth listening pose. Keep
     // a quieter expression while waiting in line or concentrating on work.
@@ -129,7 +139,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     sociable=T.MathUtils.damp(sociable,engage,5,dt)
     // A collected order brings a smile at pickup. At the table, settle
     // back into a resting expression until another person makes a point.
-    gratitude=T.MathUtils.damp(gratitude,mood.ready?(1-concern)*(1-seated):0,6.8,dt)
+    const thanks=parting?(finishing?parting.smile:0):mood.ready?1:0
+    gratitude=T.MathUtils.damp(gratitude,thanks*(1-concern)*(1-seated),6.8,dt)
     const smile=T.MathUtils.lerp((.27 + .17 * seed + .104 * Math.cos(time * .82))*sociable,
       .61+.15*sociable,gratitude)
     const warmth = welcome * Math.min(.91,smile+.52*pleased) * (1 - (.57-.18*pleased)*speech) * (1-.77*reluctant)
@@ -186,7 +197,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const waiting=role==='guest'&&mood.main===false&&!mood.ready&&seated<.01
     const scan=waiting?smooth(Math.sin(time*.89),.08,.87):0
     let aside = (1 - welcome) * .26 * Math.cos(time * 1.65)
-      + reluctant*(.084+.139*Math.sin(responseTime*6.86))
+      + reluctant*(.084+.139*Math.sin(responseTime*6.86))+.43*hurry*(seed<.5?-1:1)
       + scan*(seed>.5?.24:-.31)+T.MathUtils.clamp(partner,-1.36,1.36)
     const nodAtTable=company*(.033+.014*Math.sin(time*1.43))+.156*replyNod
     let elevation=pitch*(1-company)+nodAtTable-.17*scan+.089*call+sip*(.524-.47*lift)
@@ -243,7 +254,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       // camera. A player walking around the shop won't drag everyone's gaze.
       const assent=(mood.reply==='confirm'?.106:mood.reply==='quick'?.078:.04)
         *Math.max(0,Math.sin(responseTime*7.92))*response
-      const nod = speech * .032 * Math.sin(time * 4.66)+assent
+      const goodbye=parting?parting.nod*(1-smooth(Math.abs(finishing-.922),0,.185)):0
+      const nod = speech * .032 * Math.sin(time * 4.66)+assent+goodbye
       target.set(.8 * elevation + .014 * Math.sin(time * 1.6) + nod,
         .065 * Math.sin(.79 * time) + (.72+.22*talking) * aside,
         .067 * pleased + .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time)

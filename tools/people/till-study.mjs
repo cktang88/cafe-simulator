@@ -1,5 +1,6 @@
 // Exercise the real counter poses, lighting and cameras without loading a shop.
 // OUT=frames/poses FAST=1 node tools/people/till-study.mjs 5:Ethan 2:Nia 4:Eli
+// FAST=1 MODE=pickup node tools/people/till-study.mjs 5:Ethan:18:5:remake 5:Ethan:18:2
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {strict as assert} from 'node:assert'
@@ -29,6 +30,10 @@ try{
     const {conversationView}=await import('/src/world/conversationView.ts')
     const {makePerson}=await import('/src/world/people.ts')
     const {lane}=await import('/src/world/castPath.ts')
+    const {collectAt,stepToPickup}=await import('/src/world/collection.ts')
+    const {parting}=await import('/src/world/goodbye.ts')
+    const {pickupStand}=await import('/src/world/pickup.ts')
+    const {createGame,openDay}=await import('/src/sim/index.ts')
     const {dressGuest}=await import('/src/world/wardrobe.ts')
     const {light}=await import('/src/world/light.ts')
     const {relight}=await import('/src/world/daylight.ts')
@@ -50,7 +55,7 @@ try{
     const software=fast?(await import('/src/world/fast.ts')).fast(scene):null
     const position=lane(row)
     const talk=conversationView(l)
-    window.render=async([id,name,ticks='24',voice='1'])=>{
+    window.render=async([id,name,ticks='24',voice='1',remedy])=>{
       const a=await makePerson(+id,'guest'),{root}=a
       l.actors.add(root)
       root.position.set(position.x,0,position.z)
@@ -60,16 +65,43 @@ try{
       Object.assign(data,{customer:name,member:0,main:!row,activity:'waiting',task:'line',checking:!standing,ready:false})
       l.resize(size,size)
       aim(l,'floor',true)
-      if(mode==='till'){
+      if(mode==='till'||mode==='pickup'){
         camera.position.set(-.326,1.60,.822)
         camera.lookAt(position.x,1.298,position.z)
         camera.fov=38;camera.clearViewOffset();camera.updateProjectionMatrix()
         l.config.focus.value=1.72
       }else if(mode==='talk')talk.frame(name,size,size,false)
       data.ownerPoint=root.worldToLocal(camera.position.clone())
-      for(let i=0;i<+ticks;i++)a.update(.05,false,!!+voice)
+      let stand
       const head=root.getObjectByName('actor_head'),blink=head.morphTargetDictionary.blink
-      for(let j=0;j<7&&head.morphTargetInfluences[blink]>.35;j++)a.update(.05,false,!!+voice)
+      if(mode==='pickup'){
+        const g=createGame()
+        openDay(g)
+        const order={...g.orders[0],customer:name,portrait:+id,party:1,takeaway:true,status:'ready',regular:false,
+          persona:'Commuter',activity:'break',items:[{productId:'latte-hot',qty:1,name:'Latte',price:4.5}],
+          concern:remedy?'cool':undefined,remedy}
+        g.orders=[order]
+        stand=pickupStand(l.actors,g)
+        stand.sync(order)
+        const carry=stand.take(order)
+        const stance={...position}
+        collectAt(stance,carry)
+        if(!carry.userData.collect)throw Error('No collection')
+        Object.assign(data,{checking:false,atTill:true,ready:true,holdPose:true})
+        for(let i=0;i<24;i++)a.update(.05,false,false)
+        Object.assign(data,{activity:'moving',main:false,parting:parting(order,+voice),carry})
+        root.add(carry)
+        for(let i=0;i<+ticks;i++){
+          stepToPickup(stance,carry,.05)
+          root.position.set(stance.x,0,stance.z)
+          root.rotation.y=stance.yaw
+          data.ownerPoint=root.worldToLocal(camera.position.clone())
+          a.update(.05,false,false)
+        }
+      }else{
+        for(let i=0;i<+ticks;i++)a.update(.05,false,!!+voice)
+        for(let j=0;j<7&&head.morphTargetInfluences[blink]>.35;j++)a.update(.05,false,!!+voice)
+      }
       root.updateMatrixWorld(true)
       const joints=['LUpperArm','LForearm','LHand','RUpperArm','RForearm','RHand','LEye','REye']
       const bones=joints.map(j=>root.getObjectByName(j))
@@ -81,6 +113,7 @@ try{
       l.render(true,shadows)
       const image=l.renderer.domElement.toDataURL('image/png').split(',')[1]
       talk.restore()
+      stand?.dispose()
       a.dispose()
       return {image,metrics:[yaw,...errors,...points.slice(0,6).flatMap(p=>p.toArray())].map(x=>Number(x.toFixed(3)))}
     }

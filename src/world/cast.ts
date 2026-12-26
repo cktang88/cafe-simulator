@@ -1,4 +1,5 @@
 import {collectAt,stepToPickup} from './collection'
+import {parting} from './goodbye'
 import {pickupStand} from './pickup'
 import {pickupMark} from './orderView'
 import {carryOrder,type Parcel} from './carryOrder'
@@ -572,6 +573,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       delete data.carry
       dirty=true
     }
+    if(held&&a.order&&!data.parting){
+      const visit=g.visits[a.name]
+      if(visit?.day===g.day&&visit!==a.priorVisit)data.parting=parting(a.order,visit.rating)
+    }else if(!held)data.parting=undefined
     data.snack=a.service?.snack
     data.activity=a.stage
     data.task=a.goal.kind
@@ -593,7 +598,9 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.cupGlance=talkingTo&&a.issue?smooth(dialogueAge,.1,.31)*(1-smooth(dialogueAge,.51,.87)):0
     // The normal ticket view is also off axis. A guest at the front of
     // the queue follows the cashier until they turn to another task.
-    data.atTill=a.main&&a.stage==='waiting'&&!a.staff&&a.goal.kind==='line'&&a.z> -1.3&&nearTill(camera)
+    const collecting=!!a.parcel?.userData.collect&&!!data.parting
+    const ordering=a.main&&a.stage==='waiting'&&!a.staff&&a.goal.kind==='line'&&a.z> -1.3
+    data.atTill=(ordering||collecting)&&nearTill(camera)
     if(talkingTo||data.atTill||interrupted){
       // Lens position relative to the pelvis in the actor's space. A guest
       // leaning over a book and a standing customer have different eye lines.

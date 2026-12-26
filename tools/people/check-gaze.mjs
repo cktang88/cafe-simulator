@@ -78,4 +78,71 @@ try{
    for(const [task,mean,max] of poses)assert(mean<1&&max<3,JSON.stringify({id,task,mean,max}))
  }
  console.log('Checked eye contact on all 16 guest rigs at the till, at pickup and from both sides of each table.')
+ const sales=await page.evaluate(async()=>{
+  const {makePerson}=await import('/src/world/people.ts')
+  const {pickupStand}=await import('/src/world/pickup.ts')
+  const {parting}=await import('/src/world/goodbye.ts')
+  const {stepToPickup,collectAt}=await import('/src/world/collection.ts')
+  const {createGame,openDay}=await import('/src/sim/index.ts')
+  const g=createGame(),rows=[]
+  openDay(g)
+  const template=g.orders[0]
+  for(let id=0;id<16;id++){
+   const actor=await makePerson(id,'guest'),root=actor.root,data=root.userData
+   const face=root.getObjectByName('actor_head')
+   const amount=name=>face.morphTargetInfluences[face.morphTargetDictionary[name]]
+   const eye=root.getObjectByName('REye'),rotation=root.quaternion.clone()
+   const lens=root.position.clone().set(-.329,1.566,.893)
+   const axis=lens.clone(),point=lens.clone(),toward=lens.clone()
+   for(const [rating,remedy] of [[5,'remake'],[3,'credit'],[2,undefined]]){
+    const order={...template,customer:'Eli',persona:'Commuter',status:'ready',party:1,takeaway:true,
+      portrait:id,items:[{productId:'latte-hot',qty:1,name:'Latte',price:4}],concern:remedy?'cool':undefined,remedy}
+    g.orders=[order]
+    const stand=pickupStand(root,g)
+    stand.sync(order)
+    const item=stand.take(order)
+    const stance={x:0,z:-.88,yaw:0}
+    collectAt(stance,item)
+    root.position.set(0,0,-.88)
+    root.rotation.y=0
+    Object.assign(data,{customer:'Eli',main:true,task:'line',atTill:true,holdPose:true,activity:'waiting',
+      ready:true,carry:undefined,parting:undefined,ownerPoint:root.worldToLocal(lens.clone())})
+    for(let i=0;i<24;i++)actor.update(.05,false,false)
+    Object.assign(data,{main:false,activity:'moving',task:'leave',parting:parting(order,rating),carry:item})
+    root.add(item)
+    const row={id,rating,voice:0,smile:0,brow:0,down:0,met:100,away:0}
+    for(let i=0;i<22;i++){
+      stepToPickup(stance,item,.05)
+      root.position.set(stance.x,0,stance.z)
+      root.rotation.y=stance.yaw
+      data.ownerPoint=root.worldToLocal(lens.clone())
+      actor.update(.05,false,false)
+      root.updateMatrixWorld(true)
+      axis.set(1,0,0).applyQuaternion(eye.getWorldQuaternion(rotation))
+      const angle=axis.angleTo(toward.copy(lens).sub(eye.getWorldPosition(point)))*180/Math.PI
+      if(i<11)row.down=Math.max(row.down,angle)
+      else{
+        row.voice=Math.max(row.voice,amount('aa')+amount('ee')+amount('oh'))
+        if(i>=17)row.smile=Math.max(row.smile,amount('bigSmile'))
+        if(i>=15)row.brow=Math.max(row.brow,amount('brow'))
+        row.met=Math.min(row.met,angle)
+        if(i>=19)row.away=Math.max(row.away,angle)
+      }
+    }
+    rows.push(row)
+    item.removeFromParent()
+    stand.dispose()
+   }
+   actor.dispose()
+  }
+  return rows
+ })
+ for(const row of sales){
+   const info=JSON.stringify(row)
+   assert(row.down>42&&row.met<5&&row.voice>.036,info)
+   if(row.rating===5)assert(row.smile>.5&&row.brow<.29&&row.away<2.6,info)
+   else if(row.rating===3)assert(row.smile<.1&&row.brow<.33&&row.away>3,info)
+   else assert(row.smile<.04&&row.brow>.37&&row.away>3,info)
+ }
+ console.log('Checked eye contact, a short answer and facial reactions on',sales.length,'physical handoffs.')
 }finally{await browser?.close();await app.close()}

@@ -466,6 +466,38 @@ test('a guest acknowledges a fix at pickup even after answering the initial orde
   }
 })
 
+test('a handoff acknowledges this sale, with a short glance back at the counter',async()=>{
+  for(const [rating,remedy] of [[5,'remake'],[3,'credit'],[2,undefined]] as const){
+    const {cast,g,run,find}=fixture()
+    openDay(g)
+    const order=g.orders[0]
+    const name=order.customer
+    Object.assign(order,{status:'ready',readyAt:g.time,reply:'confirm',takeaway:true,party:1,persona:'Commuter',
+      activity:'break',remedy,concern:remedy?'cool':undefined,items:[{productId:'latte-hot',name:'Latte',qty:1,price:4}]})
+    g.visits[name]={day:g.day,favorite:'latte-hot',rating:1}
+    await run(.4,order)
+    const data=find(name).userData
+    assert.equal(find(name).userData.parting,undefined)
+    g.orders=[]
+    g.visits[name]={day:g.day,favorite:'latte-hot',rating}
+    await run(.75)
+    assert(data.carry.userData.collect)
+    assert(data.atTill&&data.parting)
+    assert.equal(data.parting.impatient,rating<=3)
+    assert.equal(data.parting.smile>0,rating===5)
+    assert.equal(data.parting.nod>.16,remedy==='remake')
+    const reaction=data.parting
+    const age=data.carry.userData.collect.age
+    await run(.4,undefined,false)
+    assert.equal(data.carry.userData.collect.age,age)
+    assert.equal(data.parting,reaction)
+    await run(.45)
+    assert.equal(data.atTill,false)
+    assert.equal(data.carry.userData.collect,undefined)
+    cast.dispose()
+  }
+})
+
 test('takeaway and dine-in orders stay in hand only on the right leg of a paid visit',async()=>{
   for(const mode of ['takeaway','here','lost','second'] as const){
     const {cast,g,run,find}=fixture()
@@ -488,6 +520,7 @@ test('takeaway and dine-in orders stay in hand only on the right leg of a paid v
     const held=person.userData.carry as T.Group|undefined
     if(mode==='lost'||mode==='second'){
       assert.equal(held,undefined)
+      assert.equal(person.userData.parting,undefined)
     }else{
       assert.ok(held)
       assert.equal(held.parent,person)
@@ -498,6 +531,7 @@ test('takeaway and dine-in orders stay in hand only on the right leg of a paid v
         await run(9)
         assert.equal(person.userData.activity,'seated')
         assert.equal(person.userData.carry,undefined)
+        assert.equal(person.userData.parting,undefined)
         assert.equal(held.parent,null)
         assert.ok(person.userData.drink)
         g.guests=[]

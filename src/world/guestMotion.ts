@@ -10,6 +10,7 @@ export type TableMoment={
   visitRate?:number
   drinking?:number
   carry?:import('./carryOrder').Parcel
+  parting?:ReturnType<typeof import('./goodbye').parting>
   pastime?:Activity
   tableTime?:number
   turn?:ReturnType<typeof speaker>
