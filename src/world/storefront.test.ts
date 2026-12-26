@@ -52,6 +52,7 @@ test('moving arches keep the threshold clear across all canopy and frame styles'
       assert.ok(group.getObjectByName('upper storeys'))
       const v=new T.Vector3()
       let triangles=0
+      const foot=new T.Box3(),planters=[new T.Box3(),new T.Box3()]
       group.traverse(mesh=>{
         if(!(mesh instanceof T.Mesh))return
         assert.ok(mesh.userData.noBake)
@@ -60,12 +61,31 @@ test('moving arches keep the threshold clear across all canopy and frame styles'
         assert.ok(p.array.every(Number.isFinite))
         for(let i=0;i<p.count;i++){
           v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld)
+          if(mesh.name==='entry pots'){
+            if(Math.abs(v.x)<2)foot.expandByPoint(v)
+            else planters[Number(v.x>0)].expandByPoint(v)
+          }
+          if(mesh.name==='bay and geraniums'){
+            const normals=mesh.geometry.getAttribute('normal')
+            assert.ok(Math.hypot(normals.getX(i),normals.getY(i),normals.getZ(i))>.99,'unlit leaf or petal')
+          }
           if(v.y>.04&&v.y<2.7&&Math.abs(v.x)<.957)assert.fail('Blocked entrance '+v.toArray())
           if(v.y<3.92 && v.z> -8.249 && v.x<5.235) {
             assert.ok(v.z< -8.059 && Math.abs(v.x)>2.5 && v.y>1.5,'Exterior inside '+v.toArray())
           }
         }
       })
+      if(foliage!=='none'){
+        assert.ok(Math.abs(foot.min.y+.015)<.001,'bay pots need to meet the pavement')
+        assert.ok(foot.min.z> -9&&foot.max.z< -8.43,'bay pots cross the footpath or pier')
+      }
+      for(const box of planters){
+        if(foliage!=='garden')assert.ok(box.isEmpty())
+        else{
+          assert.ok(Math.abs(box.min.y-.7385)<.001,'pot off the ledge')
+          assert.ok(box.min.z> -8.51&&box.max.z< -8.25,'pot wider than the ledge')
+        }
+      }
       assert.ok(triangles<29000,String(triangles))
       dispose(group)
     }
