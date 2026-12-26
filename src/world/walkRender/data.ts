@@ -31,7 +31,7 @@ export function skyState(l:Lens):Sky{
   return {...sunState(l),mips:sides.flatMap(face=>(face.mipmaps||[]).map(level=>level.data))}
 }
 
-type Position={transform:T.Matrix4;first:number;length:number;material:T.Material}
+type Position={transform:T.Matrix4;tint?:T.Color;first:number;length:number;material:T.Material}
 function placements(o:T.Mesh,live=false){
   const g=o.geometry as T.BufferGeometry
   const result:Position[]=[]
@@ -51,7 +51,9 @@ function placements(o:T.Mesh,live=false){
         o.getMatrixAt(i,local)
         transform.multiply(local)
       }
-      result.push({transform,first,length,material})
+      const tint=o instanceof T.InstancedMesh&&o.instanceColor?new T.Color():undefined
+      if(tint&&o instanceof T.InstancedMesh)o.getColorAt(i,tint)
+      result.push({transform,tint,first,length,material})
     }
   }
   return result
@@ -64,7 +66,7 @@ function build(o:T.Mesh,part:Position,id:number,bank:Surfaces,into:Packet){
   const v=new Float32Array(n*11)
   const index=n<65535?new Uint16Array(length):new Uint32Array(length)
   const normalMatrix=new T.Matrix3().getNormalMatrix(transform)
-  const x=new T.Vector3()
+  const x=new T.Vector3(),tint=part.tint
   const use=m.vertexColors&&color
   const skin=id&&skinIndex&&skinWeight?new Float32Array(n*8):undefined
   const keys=skin&&new Uint32Array(skin.buffer)
@@ -74,6 +76,7 @@ function build(o:T.Mesh,part:Position,id:number,bank:Surfaces,into:Packet){
     else v[i*11+4]=1
     if(use)x.fromBufferAttribute(color,i).toArray(v,i*11+6)
     else v[i*11+6]=v[i*11+7]=v[i*11+8]=1
+    if(tint){v[i*11+6]*=tint.r;v[i*11+7]*=tint.g;v[i*11+8]*=tint.b}
     if(clothPanel)v[i*11+6]=clothPanel.getX(i)
     if(uv){v[i*11+9]=uv.getX(i);v[i*11+10]=uv.getY(i)}
     if(skin&&keys)for(let j=0;j<4;j++){

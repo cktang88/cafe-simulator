@@ -245,10 +245,12 @@ static V3 surface(const Target *t,Sample s,float *alpha){
   result=lerp(env->fog,result,negativeExp(square(env->density/s.z)));
   float exterior=env->back>1.5f?p.x-2.704f:maxf(-8.048f-p.z,p.x-5.048f);
   if(exterior>.012f){
-    float haze=(.125f+.095f*env->cloud+.13f*env->rain)*smooth(.2f,14,exterior);
+    float haze=(.048f+.051f*env->cloud+.097f*env->rain)*smooth(.2f,14,exterior)+.43f*smooth(14,37,exterior);
     V3 air=lerp(lerp((V3){.71f,.71f,.68f},(V3){.39f,.48f,.58f},env->cloud),(V3){.012f,.028f,.068f},env->night);
     V3 glow=lerp((V3){1.19f,1.19f,1.21f},(V3){.37f,.52f,.81f},env->night);
-    result=lerp(mul(result,glow),air,haze);
+    V3 outside=lerp(mul(result,glow),air,haze);
+    if(env->night>.001f&&env->back<1.5f)outside=nightLights(outside,p);
+    result=lerp(result,outside,smooth(.012f,.28f,exterior));
   }
   return result;
 }

@@ -60,7 +60,7 @@ export function surfaces(){
     const m=source as T.MeshStandardMaterial
     const id=next++,key=m.customProgramCacheKey()
     const variant=key.includes('paneLamps')?8:key.includes('float opal')?16:key.includes('uWear')?32:
-      key==='shop'||key==='lit shop'?64:key.includes('float through')?128:key==='bar-steel'?256:
+      key==='shop'||key==='lit shop'||key==='display pane'?64:key.includes('float through')?128:key==='bar-steel'?256:
       key==='bar-enamel'?512:key==='bar-glass'?1024:key==='bar-syrup'?2048:0
     const {clothTone,scarfDye}=m.userData
     const surface=actor&&m.name==='head'?16384:actor&&m.name==='body'?32768:0

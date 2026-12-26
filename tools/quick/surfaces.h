@@ -133,3 +133,34 @@ static V3 softSkin(V3 radiance,V3 tint,V3 n,V3 v,float shade,float strength){
   soft=add(soft,scale((V3){.095f,.083f,.076f},__builtin_sqrtf(light)*grazing*grazing*grazing));
   return lerp(radiance,soft,strength);
 }
+
+static float lantern(V3 p,float x,float z){
+  float d=square(p.x-x)+square(p.z-z),fall=2.98f-p.y,cone=1-smooth(0,7.5f,d);
+  return cone*cone*(.26f+.74f*sat(.52f*fall))*smooth(0,.34f,fall);
+}
+static V3 root(V3 c){
+  return (V3){__builtin_sqrtf(maxf(0,c.x)),__builtin_sqrtf(maxf(0,c.y)),__builtin_sqrtf(maxf(0,c.z))};
+}
+// Same curb posts and door lights as weather.ts, sampled only at night.
+static V3 nightLights(V3 c,V3 p){
+  V3 amber={1,.519f,.218f},lighting=c;
+  if(p.y<3.3f){
+    float glow=lantern(p,-1.64f,-16.52f)+lantern(p,14.55f,-5.76f)+lantern(p,7.45f,-.68f)+lantern(p,5.437f,-10.37f);
+    if(glow>0){
+      V3 bounded={sat(c.x),sat(c.y),sat(c.z)};
+      lighting=add(c,mul(amber,scale(add(scale(white,.029f),scale(root(bounded),.39f)),glow)));
+    }
+  }
+  if(p.z>-10.2f&&p.z<-8.04f&&__builtin_fabsf(p.x)<3.23f&&p.y<3.5f){
+    V3 d={__builtin_fabsf(p.x)-1.38f,p.y-2.161f,p.z+8.621f};
+    float beam=.32f+1.34f/(.29f+dot(d,d));
+    float glow=beam*(1-smooth(.44f,1.88f,__builtin_fabsf(d.x)))*(1-smooth(.15f,1.44f,__builtin_fabsf(d.z)));
+    lighting=add(lighting,mul(amber,scale(add(scale(white,.007f),scale(root(lighting),.32f)),glow)));
+  }
+  if(p.y>3.61f&&p.y<4.45f&&((__builtin_fabsf(p.z+8.4f)<.29f&&__builtin_fabsf(p.x)<5.3f)
+      ||(__builtin_fabsf(p.x-5.4f)<.29f&&__builtin_fabsf(p.z+1.85f)<6.44f))){
+    float band=1-smooth(.18f,.407f,__builtin_fabsf(p.y-4.035f));
+    lighting=add(lighting,scale(add(scale(white,.004f),mul(root(lighting),(V3){1.44f,.986f,.547f})),band));
+  }
+  return lerp(c,lighting,env->night);
+}
