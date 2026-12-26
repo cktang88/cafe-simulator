@@ -47,12 +47,56 @@ export function tabletop(g:T.Group,m:Palette,topY:number,w:number,depth:number,c
   return topY-thickness
 }
 
+// Ferrule and timber share a splayed axis. Shearing both sections leaves
+// each end cut parallel to the floor instead of tilting the brass boot.
+export function turnedLeg(g:T.Group,m:Palette,foot:[number,number],shoulder:[number,number,number],
+                          heel:number,top:number,boot:number) {
+  const [x,z]=foot,[end,height,back]=shoulder
+  const axis=new T.Matrix4().makeShear(0,0,(end-x)/height,(back-z)/height,0,0)
+  const leg=group(g,x,0,z)
+  function part(finish:T.Material,low:number,high:number,r0:number,r1:number) {
+    const body=new T.CylinderGeometry(r1,r0,high-low,12)
+    body.translate(0,(high+low)*.5,0).applyMatrix4(axis)
+    return shape(leg,body,finish)
+  }
+  part(m.trim,boot-.004,height,heel,top)
+  part(m.brass,0,boot,heel+.001,heel+.002)
+  shade(leg,0,0,0,heel*5.45,heel*5.45,.65,.28)
+}
+
+// Equal arc-length sampling skipped the 44 mm bend between the two long
+// rods. Reserve eight rings for the bend, including its exact low point.
+class Hairpin extends T.Curve<T.Vector3> {
+  readonly foot:T.Vector3
+  private a:T.Vector3
+  private b:T.Vector3
+  private axis:T.Vector3
+  constructor(i:number,j:number,height:number) {
+    super()
+    this.foot=new T.Vector3(-i*.019,.036,-j*.014)
+    this.axis=new T.Vector3(i*.019,0,j*.014).setLength(.022)
+    this.a=new T.Vector3(-i*.013,height,0)
+    this.b=new T.Vector3(-i*.118,height,-j*.081)
+  }
+  getPoint(t:number,p=new T.Vector3()) {
+    const step=t*12
+    p.copy(this.foot)
+    if(step<2)return p.add(this.axis).lerp(this.a,1-step*.5)
+    if(step>10)return p.sub(this.axis).lerp(this.b,(step-10)*.5)
+    const a=(step-2)*Math.PI/8
+    p.y-=.022*Math.sin(a)
+    return p.addScaledVector(this.axis,Math.cos(a))
+  }
+  getPointAt(t:number,p?:T.Vector3) { return this.getPoint(t,p) }
+  getTangentAt(t:number,p?:T.Vector3) { return this.getTangent(t,p) }
+}
+
 export function frame(g:T.Group,m:Palette,w:number,depth:number,high:number,shared:boolean){
   const kind=m.design.base
   if(kind==='pedestal'){
     for(const x of shared?[-w*.29,w*.29]:[0]){
       const post=group(g,x,0,0)
-      lathe(post,m.iron,[[0,.002],[.232,.002],[.24,.017],[.227,.033],[.136,.046],[.077,.063],[.045,.118],
+      lathe(post,m.iron,[[0,0],[.232,0],[.24,.017],[.227,.033],[.136,.046],[.077,.063],[.045,.118],
         [.042,high-.082],[.063,high-.05],[.166,high-.011],[.166,high]],24)
       for(const y of [.105,high-.066])cyl(post,m.brass,0,y,0,.064,.028)
       shade(post,0,0,0,.73,.73,.74)
@@ -67,7 +111,7 @@ export function frame(g:T.Group,m:Palette,w:number,depth:number,high:number,shar
         box(upright,m.trim,0,j<0?.065:high-.032,0,.094,.064,z*2.4,.012)
         rod(upright,m.trim,[0,.127,0],[0,high-.049,z*j],.033,.026)
         shade(upright,0,0,z*j,.167,.145,.55)
-        box(upright,m.wood,0,.024,z*j,.089,.049,.078,.006)
+        box(upright,m.wood,0,.0245,z*j,.089,.049,.078,.006)
       }
       box(upright,m.trim,0,high*.5,0,.086,high-.1,.089,.013)
       cyl(upright,m.brass,0,high*.29,0,.061,.018)
@@ -75,18 +119,17 @@ export function frame(g:T.Group,m:Palette,w:number,depth:number,high:number,shar
     box(g,m.trim,0,high*.22,0,x*2+.138,.08,.057,.005)
   }else{
     for(const i of [-1,1])for(const j of [-1,1]){
-      const f=group(g,i*x,0,j*z)
       if(kind==='hairpin'){
-        const metal=m.iron
-        line(f,metal,[[-i*.013,high,0],[0,.054,0],[-i*.015,.01,-j*.011],[-i*.032,.053,-j*.022],
-          [-i*.118,high,-j*.081]],.0105,7,15)
-        cyl(f,metal,-i*.016,.008,-j*.011,.018,.016,.014,9)
-        cyl(f,metal,-i*.065,high-.008,-j*.046,.084,.018,.084,18)
+        const f=group(g,i*x,0,j*z)
+        const path=new Hairpin(i,j,high)
+        shape(f,new T.TubeGeometry(path,12,.0105,8),m.iron)
+        const {x:heel,z:toe}=path.foot
+        cyl(f,m.iron,heel,.009,toe,.019,.018,.017,12)
+        cyl(f,m.iron,-i*.065,high-.009,-j*.046,.084,.018,.084,18)
+        shade(f,heel,0,toe,.11,.115,.63,.28)
       }else{
-        rod(f,m.trim,[0,.009,0],[-i*.047,high,-j*.057],.019,.046,12)
-        cyl(f,m.brass,-i*.003,.036,-j*.003,.022,.072,.023,12)
+        turnedLeg(g,m,[i*x,j*z],[i*(x-.047),high,j*(z-.057)],.019,.046,.072)
       }
-      shade(f,kind==='hairpin'?-i*.016:0,0,kind==='hairpin'?-j*.011:0,.11,.115,.63,.28)
     }
   }
 }

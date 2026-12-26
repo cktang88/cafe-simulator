@@ -1,4 +1,4 @@
-import {chairBack,frame,tabletop} from './joinery'
+import {chairBack,frame,tabletop,turnedLeg} from './joinery'
 import {designForPiece} from '../sim/design'
 import {furnitureMaterials} from './finishes'
 import {luminaire} from './lamps'
@@ -28,10 +28,7 @@ export function chairs(g:T.Group,m:Palette,x:number,z:number,yaw:number,stool=fa
  const height=stool?.695:.435
  const r=.199
  for(const i of [-1,1])for(const j of [-1,1]){
-   const l:Point=[i*.178,.012,j*.165],top:Point=[i*.122,height,j*.129]
-   rod(f,timber,l,top,.017,.024,10)
-   cyl(f,m.brass,l[0],.019,l[2],.018,.038,.018,10)
-   shade(f,l[0],0,l[2],.086,.086,.69,.28)
+   turnedLeg(f,m,[i*.178,j*.165],[i*.122,height,j*.129],.017,.024,.038)
  }
  const hoop=shape(f,new T.TorusGeometry(.208,.011,7,32),stool?m.brass:timber,0,.192,0)
  hoop.rotation.x=Math.PI/2
@@ -98,7 +95,7 @@ const swatches=[0x943f23,0x263930,0x957044,0x633026,0xb5a275,0xae6234,0x243231,0
 export function bookshelf(g:T.Group,m:Palette){
  const r=random(832)
  box(g,m.trim,0,.982,-.12,1.18,1.92,.085)
- for(const s of [-1,1])box(g,m.trim,.578*s,.986,0,.052,1.943,.33)
+ for(const s of [-1,1])box(g,m.trim,.578*s,.979,0,.052,1.958,.33)
  for(let j=0;j<=5;j++){
    box(g,m.wood,0,.11+j*.36,0,1.13,.034,.35)
    if(j===5)break
@@ -149,8 +146,11 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
      bookshelf(f,m)
    }else if(item==='stool'){
      chairs(f,m,0,-.335,0,true)
-     tabletop(group(f,0,0,.062),m,1,1.2,.44,true)
-     for(const sign of [-1,1])box(f,m.iron,sign*.5,.47,.064,.076,.94,.22)
+     const underside=tabletop(group(f,0,0,.062),m,1,1.2,.44,true)
+     for(const sign of [-1,1]){
+       box(f,m.iron,sign*.5,underside*.5,.064,.076,underside,.22)
+       shade(f,sign*.5,0,.064,.174,.327,.51)
+     }
      setting(f,m,.388,1,.068,i)
    }else if(item==='sofa'||item==='bench'){
      couch(group(f,0,0,-.396),m,item==='bench')
