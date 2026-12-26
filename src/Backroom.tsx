@@ -392,11 +392,15 @@ export function Backroom(props:Props){
   const cold=focus.bay==='dairy'||focus.bay==='produce'
   const title=props.room==='kitchen'?'Bakehouse':focus.bay==='desk'?'Receiving desk':cold?'Cold storage':'Dry goods'
   return <>
-  {focus.bay in stockBays && zones.map(({id,x,y,width,height},i)=>{
+  {focus.bay in stockBays && zones.map(({id,x,y,width,height,tag},i)=>{
     const next=(Object.keys(stockBays) as StockBay[]).find(k=>(stockBays[k] as readonly string[]).includes(id))!
     return <button key={id+i} type="button" className="boh-zone" aria-label={'Inspect '+byId.get(id)!.name}
       style={{left:x*100+'%',top:y*100+'%',width:width*100+'%',height:height*100+'%'}}
       onClick={()=>navigate({bay:next,item:id})}>
+      {tag&&<i aria-hidden="true" style={{
+        left:50+(tag.x-x)/width*100+'%',top:50+(tag.y-y)/height*100+'%',
+        width:tag.width/width*100+'%',height:tag.height/height*100+'%',
+      }}/>}
       <span>{byId.get(id)!.name}</span>
     </button>
   })}

@@ -11,7 +11,8 @@ export const stockBays = {
 } as const
 export type StockBay = keyof typeof stockBays
 export interface ShelfCard {id:string;position:[number,number,number];width:number}
-export interface ShelfZone {id:string;x:number;y:number;width:number;height:number}
+interface ShelfRect {x:number;y:number;width:number;height:number}
+export interface ShelfZone extends ShelfRect {id:string;tag?:ShelfRect}
 export type BackBay = StockBay | 'desk' | 'oven' | 'rack'
 export interface BackFocus {
   bay: BackBay
@@ -45,10 +46,34 @@ const shots: Record<BackBay,View> = {
   rack: [[-1.1,1.73,.59],[-1.844,1.465,-1.067],61],
 }
 
+// The tags sit on the leading edge of the shelf. The actual goods can sit
+// 30 cm deeper or occupy an entire run of shelf past their label.
+type Face = [x:number,z:number,span:number,base:number,top:number]
+const drinks:Record<string,[number,number]>={
+  milk:[0,4],oat:[4,2],cream:[6,1],cold:[7,3],chai:[10,2],tonic:[12,2],
+}
+function shelfFace({id,position:[x,y,z]}:ShelfCard):Face{
+  if(id in drinks){
+    const [first,count]=drinks[id]
+    return [1.84,-.167+(first+count/2-7)*.113,.113*count,1.83,2.131]
+  }
+  switch(id){
+    case 'egg':return [1.84,-.783,.354,1.465,1.615]
+    case 'butter':return [1.84,-.374,.32,1.465,1.59]
+    case 'lemon':return [1.84,-.562,.76,1.097,1.34]
+    case 'berries':return [1.84,.228,.76,.729,.972]
+    case 'tea':case 'matcha':case 'decaf':return [-1.739,z,.39,1.203,1.48]
+    case 'cups':return [-1.56,.379,1.132,1.203,1.59]
+    case 'syrup':return [-1.635,-.632,.44,1.2,1.593]
+    case 'beans':if(y>1.3)return [-1.672,.195,1.55,1.687,2.02]
+  }
+  return [x,z,.289,.655,1.109]
+}
+
 /** Called just after aim(), including on resize and when leaving a bay.
  * Keep the working surface in view beside the order pad or above it on
  * narrow screens. Door motion is independent of the simulation clock. */
-export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'>, view: string, active: BackFocus | null) {
+export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'>, view: string, active: BackFocus | null, viewportWidth?:number) {
   if (view !== 'kitchen' && view !== 'stock') return
   const root = l.staticRoot.getObjectByName(view)
   if (!root) return
@@ -75,7 +100,7 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
   }
   const camera = l.camera
   const narrow = camera.aspect <= 10/11
-  const width = typeof window === 'undefined' ? 1300 : window.innerWidth
+  const width = viewportWidth ?? (typeof window === 'undefined' ? 1300 : window.innerWidth)
   const paper = Math.min(.48,Math.min(444,Math.max(324,width*.35))/width)
   const usable = narrow ? Math.min(.435,camera.aspect*.89) : Math.min(.84,(1-paper)*camera.aspect)
   camera.fov = Math.atan(Math.tan(fov*Math.PI/360)*.81/usable)*360/Math.PI
@@ -97,23 +122,36 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
     camera.updateMatrixWorld()
     const height=width/camera.aspect
     const zones:ShelfZone[]=[]
-    for(const {id,position:[x,y,z],width:tag} of cards){
+    const point=camera.position.clone()
+    const project=([depth,center,span,base,rim]:Face):ShelfRect|undefined=>{
+      let left=1,right=0,top=1,bottom=0
+      for(const edge of [center-span/2,center+span/2])for(const level of [base,rim]){
+        point.set(depth,level,edge).project(camera)
+        if(point.z>=1||point.z<0)continue
+        const u=(1+point.x)/2,v=(1-point.y)/2
+        left=Math.min(left,u)
+        right=Math.max(right,u)
+        top=Math.min(top,v)
+        bottom=Math.max(bottom,v)
+      }
+      left=Math.max(left,.002)
+      right=Math.min(right,narrow?.998:1-paper-.04)
+      top=Math.max(top,narrow?.118:.15)
+      bottom=Math.min(bottom,narrow?.446:.94)
+      if((right-left)*width<5||(bottom-top)*height<3)return
+      return {x:(left+right)/2,y:(top+bottom)/2,width:right-left,height:bottom-top}
+    }
+    for(const card of cards){
+      const {id,position:[x,y,z],width:w}=card
       const {bay}=focus
       if(id==='beans' && (y>1.3)!==(bay==='roastery' || bay==='supplies'))continue
-      const chilled=bay==='dairy'||bay==='produce'
-      if((x>0)!==chilled)continue
-      // Project the product face immediately above each label. World-space
-      // extents account for the angle of view along the long shelving run.
-      const point=camera.position.clone().set(x,y+.104,z).project(camera)
-      if(point.z>=1||point.z<0)continue
-      const edge=camera.position.clone().set(x,y+.104,z+tag*.61).project(camera)
-      const top=camera.position.clone().set(x,y+.205,z).project(camera)
-      const px=(point.x+1)/2,py=(1-point.y)/2
-      const w=Math.max(29/width,Math.min(.175,Math.abs(point.x-edge.x)))
-      const h=Math.max(32/height,Math.min(.16,Math.abs(point.y-top.y)))
-      if(px<w*.36||px>(narrow?1:1-paper-.04)-w*.36||
-        py<(narrow?.118:.15)+h*.36||py>(narrow?.446:.94)-h*.36)continue
-      zones.push({id,x:px,y:py,width:w,height:h})
+      if((x>0)!==(bay==='dairy'||bay==='produce'))continue
+      // Keep these as separate rectangles on the same control. Viewed at
+      // an angle, one jar can be directly above its neighbour's price tag.
+      const face=project(shelfFace(card))
+      const tag=project([x,z,w,y-w*44/256,y+w*44/256])
+      if(face)zones.push({id,...face,tag})
+      else if(tag)zones.push({id,...tag})
     }
     focus.shelves(zones)
   }

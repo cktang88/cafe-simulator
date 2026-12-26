@@ -70,8 +70,39 @@ test('the selected shelf stays in reach on all three screen shapes',()=>{
       focusBack(lens,'stock',{bay,item,shelves:zones=>{
         projected=zones.some(zone=>zone.id===item)
         assert.equal(new Set(zones.map(z=>z.id)).size,zones.length,'each item has one hit target')
-      }})
+      }},width)
       assert.ok(projected,width+' '+item)
     }
+  }
+})
+
+test('the displayed deep jars, all ten cup stacks and their shelf cards select the correct stock',()=>{
+  const b=new Shop('stock')
+  stockLabels(b,createGame())
+  const staticRoot=b.finish()
+  const width=900,height=600
+  const camera=new T.PerspectiveCamera(62,width/height,.014,70)
+  const lens={camera,staticRoot,software:true,config:{focus:{value:0},aperture:{value:0}}} as Parameters<typeof focusBack>[0]
+  for(const bay of ['roastery','supplies'] as const){
+    focusBack(lens,'stock',{bay,item:bay==='roastery'?'matcha':'cups',shelves:zones=>{
+      const hit=(id:string,x:number,y:number,z:number)=>{
+        const p=new T.Vector3(x,y,z).project(camera)
+        const u=(p.x+1)/2,v=(1-p.y)/2
+        const target=zones.filter(zone=>[zone,zone.tag].some(r=>r&&Math.abs(u-r.x)<=r.width/2 && Math.abs(v-r.y)<=r.height/2)).at(-1)
+        assert.equal(target?.id,id,id+' at '+Math.round(u*width)+','+Math.round(v*height))
+      }
+      if(bay==='roastery'){
+        for(const [i,id] of ['decaf','tea','matcha'].entries()){
+          const z=-1.644+(1-i)*.442
+          for(const dx of [-.1015,.1015])hit(id,-1.739,1.34,z+dx)
+          for(const dx of [-.08,0,.08])hit(id,-1.439,1.173,z+dx)
+        }
+      }else{
+        for(let i=0;i<10;i++)hit('cups',-1.56,1.323,.892-.114*i)
+        for(let i=0;i<4;i++)hit('syrup',-1.635,1.34,-.464-i*.112)
+        hit('cups',-1.439,1.173,.348)
+        hit('syrup',-1.439,1.173,-.623)
+      }
+    }},width)
   }
 })
