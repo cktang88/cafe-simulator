@@ -72,23 +72,27 @@ function cornea(mat: T.MeshStandardMaterial) {
                         1.-smoothstep(.085,.282,length(uv-vec2(.492,-.036))));
       float ring = smoothstep(.72-width,.925,radial)*(1.-smoothstep(.94,1.16+width,radial));
       base *= 1.-.72*baked*(1.-width) - .33*ring;
-      float lid = .845 - .31 * smoothstep(-.08, .34, normal.y);
-      base *= lid + iris * (.24 + .54 * lower);
-      base *= mix(vec3(1.), vec3(.78, .867, 1.056), sclera);
+      float lid = .845 - .34 * smoothstep(-.095, .31, normal.y);
+      base *= lid + iris * (.178 + .44 * lower);
+      // The source pigment contains warm baked light. Rebalance the lighter
+      // irises and desaturate the whites where the cornea meets the sclera.
+      float value = dot(base, vec3(.3, .59, .11));
+      base *= mix(vec3(1.), vec3(.77, .91, 1.35), iris * smoothstep(.031, .13, value));
+      base = mix(base, mix(base, vec3(value), .41) * vec3(.872, .93, 1.141), sclera);
       base *= 1.-.25*smoothstep(1.17,1.81,radial);
       // Integrate the window reflection over the footprint of a pixel.
       // The narrow pane is dimmer and the brow shades the top of the eye.
       float spread = length(fwidth(r.xy));
-      float radius = .114 + .37 * min(.91, spread);
+      float radius = .143 + .37 * min(.91, spread);
       float cover = .063 / (.063 + .34 * spread * spread);
-      vec2 windowUV = (r.xy - vec2(.32, .24)) * vec2(1.1,.88);
-      vec2 fillUV = r.xy - vec2(-.43, .21);
-      float glint = 1. - smoothstep(.013, radius, length(windowUV));
+      vec2 windowUV = (r.xy - vec2(.292, .078)) * vec2(1.13,.82);
+      vec2 fillUV = r.xy - vec2(-.467, .085);
+      float glint = 1. - smoothstep(.021, radius, length(windowUV));
       glint += .18 * (1. - smoothstep(.01, .76 * radius, length(fillUV)));
       float border = 1.-smoothstep(.78,1.43,radial);
       vec3 wet = totalSpecular * (.194 + .355 * cover) * (.21+.79*border);
       outgoingLight = base + wet / (1. + wet * 2.2)
-        + glint * cover * (.63+.37*border) * smoothstep(.37, .72, r.z) * vec3(.81, .886, .91);
+        + glint * cover * (.63+.37*border) * smoothstep(.37, .72, r.z) * vec3(.475, .53, .579);
       #include <opaque_fragment>
     `)
   }
@@ -275,13 +279,13 @@ function groom(scene:T.Group,key:string){
 // Faces are lit as moving objects, outside the static room bake. Locate
 // the hollow under the jaw in the neutral mesh relative to the eye sockets.
 // The attenuation travels with the skin in both lighting paths.
-function jawShade(scene:T.Group,key:string) {
+function faceProfile(scene:T.Group,key:string) {
   const head=scene.getObjectByName('actor_head') as T.SkinnedMesh
   const eyes=scene.getObjectByName('actor_eyes') as T.SkinnedMesh
   eyes.geometry.computeBoundingBox()
   const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
   scalpWeight(head,center,key)
-  const {position,normal}=head.geometry.attributes
+  const {position,normal,uv}=head.geometry.attributes
   const shade=new T.Uint8BufferAttribute(new Uint8Array(position.count*3),3,true)
   const smooth=T.MathUtils.smoothstep
   // These two necklines are always covered by wool or a rolled collar.
@@ -296,7 +300,17 @@ function jawShade(scene:T.Group,key:string) {
     const under=smooth(-normal.getY(i),.01,.77)
     const collar=covered?.53*smooth(drop+.38*width,.123,.216):0
     const jaw=band*front*(1-smooth(width,.043,.087))*(.39+.32*under)
-    const shadow=jaw+collar*(1-jaw)
+    let shadow=jaw+collar*(1-jaw)
+    // Some hairstyles share this corner of the atlas with the teeth.
+    // Restrict bounce inside the mouth using both UV and skull position.
+    const u=uv.getX(i),v=uv.getY(i)
+    if(u<.198 && v>.638 && width<.042 && drop>.033 && drop<.103 && depth<.064){
+      shadow=.31+.47*smooth(width,.006,.025)+.19*smooth(depth,-.016,.009)
+    }
+    // Close the sub-millimetre gap in the neutral lip seam. Preserve all
+    // relative shape keys for speech, broad smiles and eating.
+    const seal=(1-smooth(Math.abs(v-.4045),.002,.007))*(1-smooth(width,.012,.021))
+    if(seal && Math.abs(u-.5)<.056)position.setY(i,position.getY(i)+.000518*normal.getY(i)*seal)
     shade.setXYZ(i,1-shadow*.95,1-shadow,1-shadow)
   }
   head.geometry.setAttribute('color',shade)
@@ -304,7 +318,7 @@ function jawShade(scene:T.Group,key:string) {
 }
 
 function prepare(scene: T.Group, key: string) {
-  jawShade(scene,key)
+  faceProfile(scene,key)
   wardrobe(scene, key)
   scene.traverse(mesh => {
     if (!skinned(mesh)) return
