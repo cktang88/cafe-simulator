@@ -13,7 +13,7 @@ type Shop = {
   canopy?:number
   stripe?:number
   balcony?:boolean
-  display?:'plants'|'prints'
+  display?:'plants'|'prints'|'market'
   door:number
   levels:number
 }
@@ -25,7 +25,7 @@ const units:Shop[] = [
   {wall:'stucco',wallColor:0xf5e9d9,trim:0x762f21,frame:0x483424,sill:0xf7e3c7,canopy:0xeac49b,stripe:0x8c3428,door:-1,levels:2},
   {wall:'brick',wallColor:0xc59380,trim:0x171d20,frame:0x252825,sill:0xa68065,display:'prints',door:0,levels:3,balcony:true},
   {wall:'stone',wallColor:0xf4efff,trim:0x343f50,frame:0x232c31,sill:0xffedd3,canopy:0x293344,door:1,levels:3},
-  {wall:'brick',wallColor:0xffad8c,trim:0x452d26,frame:0x332622,sill:0xe1d6bc,canopy:0xf5e2c1,display:'plants',door:-1,levels:2,balcony:true},
+  {wall:'brick',wallColor:0xffad8c,trim:0x452d26,frame:0x332622,sill:0xe1d6bc,canopy:0xf5e2c1,display:'market',door:-1,levels:2,balcony:true},
   {wall:'stone',wallColor:0xf2dcc3,trim:0x3e5040,frame:0x302c27,sill:0xb69b78,canopy:0x314e46,stripe:0xeecc92,display:'prints',door:0,levels:3},
   {wall:'stucco',wallColor:0xffcc92,trim:0x3a2222,frame:0x593829,sill:0xeecca5,door:-1,levels:2},
 ]
@@ -130,7 +130,7 @@ class Block {
     this.print('shield',n,door,1.567,-.018,.308,.308)
     if(!s.canopy)this.print('lintel',n,0,2.893,.417,w*.613,.324)
     if(n!==1&&n!==2&&n!==3&&n!==5&&n!==7)return
-    const x=(w*.5-.161)*(n===1||n===3?1:-1)
+    const x=(w*.5-.161)*(n===3?1:-1)
     const y=2.678+.131*(n%2)
     b.box(iron,x,y+.33,.214,.147,.68,.187,true)
     b.rod(iron,[x,y+.536,.22],[x,y+.536,1.334],.03,.03,7)
@@ -179,6 +179,43 @@ class Block {
         b.rod(0x516231,[px,y-.055,-.21],[tx,h,tz],.012,.006,3)
         spray(this.plants,r,[tx,h-.09,tz],.127,19,[0x385d31,0x79913c,0x9aa24e],.138,1.28)
         if(j%2)spray(this.plants,r,[tx,h+.032,tz],.106,9,[0xc65c48,0xe29d50,0xecc682],.11,1.63)
+      }
+    }
+  }
+
+  // The market shares the neighboring bookshop's proportions. Its crates
+  // have a stepped silhouette and lean towards the window. Individual
+  // apples, citrus and squash sit behind slatted wood and price tickets.
+  private market(x:number,w:number) {
+    const b=this.trim,r=this.rng,n=Math.round(w/.78)
+    const fruit=[0xbc3d22,0xe18927,0x8ba53f,0xa74231,0xe59731]
+    const step=w/n
+    for(let i=0;i<n;i++){
+      const px=x+(i+.5-.5*n)*step,y=.713+r()*.186,left=px-step*.5
+      b.box(0x775031,px,.5*y,-.221,step-.044,y,.416)
+      for(const side of [-1,1])b.box(0xa87342,px+side*(step*.5-.054),y-.045,-.178,.054,.486,.393)
+      for(let q=0;q<3;q++){
+        const row=y+.08*q
+        b.face(q%2?0x9e6331:0xb8783b,px,row-.145,.004,step-.047,.062)
+        const count=q===2?3:4
+        for(let j=0;j<count;j++){
+          const radius=.052+r()*.023,fx=left+step*(j+.5+(q===2?.5:0))/4
+          const z=-.088-.072*q,h=row+.031+r()*.021
+          const color=tint(fruit[i%5],.83+.38*r())
+          b.tube(color,[[fx,h-radius,z],[fx,h+.008,z],[fx,h+radius,z]],[.019,radius,.018],5)
+          if(q===2)b.rod(0x56442c,[fx,h+radius-.01,z],[fx+.018,h+radius+.026,z],.009,.006,3)
+        }
+      }
+      b.face(0xffedbc,px,y-.042,.019,.144,.082)
+      b.face(0x3b2617,px,y-.038,.022,.092,.021)
+      // Long-neck bottles on a narrow shelf, grouped by color.
+      b.box(0x603b25,px,1.318,-.251,step,.036,.293)
+      if(i%2)continue
+      for(let j=0;j<4;j++){
+        const fx=px+(j-1.5)*.111
+        b.tube(i===2?0x572e1a:0x25422d,[[fx,1.329,-.211],[fx,1.553,-.211],[fx,1.577,-.211],[fx,1.674,-.211]],
+          [.046,.046,.018,.018],5)
+        b.face(0xe4c48a,fx,1.442,-.164,.078,.099)
       }
     }
   }
@@ -248,9 +285,22 @@ class Block {
         b.litWindow(x,width,1.24,1.96,light,()=>{
           b.face(0x966545,x,1.397,-.45,width,2.225,.27,.18)
           if(s.display==='plants')this.florist(x,width)
+          else if(s.display==='market')this.market(x,width)
           else if(s.display==='prints')this.gallery(x,width)
           else this.shelves(x,width)
           this.lamps(x,width)
+        })
+      }else{
+        // A little light and depth where the road leads away. These
+        // distant display windows only need the silhouette of the stock.
+        b.litWindow(x,width,1.24,1.96,-.91,()=>{
+          b.face(0x906249,x,1.32,-.366,width,1.94,.23,.14)
+          b.face(0x5b3829,x,1.022,-.207,width,.083)
+          for(let j=0;j<6;j++){
+            const cx=x+(j-2.5)*width/6
+            const h=.26+.28*((j+count)%3)
+            b.face(stock[(j+count)%stock.length],cx,1.061+.5*h,-.164,width*.102,h,.5,1.1)
+          }
         })
       }
     }
@@ -308,6 +358,19 @@ class Block {
       b.face(s.frame,x,y,.081,.042,height)
       b.box(s.sill,x,y-height*.5-.081,.115,width+.34,.132,.297)
       b.box(s.sill,x,y+height*.5+.093,.076,width+.31,.137,.218)
+      if(shade>.79&&this.tenant!==5){
+        const bottom=y-height*.5-.014
+        b.box(0x8c644a,x,bottom+.121,.209,width*.879,.209,.299)
+        b.box(0xa37a50,x,bottom+.205,.209,width*.917,.044,.313)
+        const r=random(Math.round(1000*shade))
+        for(const offset of [-.295,0,.295]){
+          spray(this.plants,r,[x+offset,bottom+.279,.205],.176,24,[0x396444,0x688945,0xb9ad64],.167,1.62)
+        }
+      }else if(shade<.185){
+        // Louvered window air conditioners vary the regular sash rhythm.
+        b.box(0xbcb4a0,x,y-height*.5+.164,.211,.627,.346,.304)
+        for(let i=-3;i<=3;i++)b.face(0x665d54,x,y-height*.5+.164+.037*i,.365,.524,.018)
+      }
     }else{
       b.face(s.sill,x,y-height*.5-.078,.11,width+.33,.132)
       b.face(s.sill,x,y+height*.5+.098,.08,width+.27,.142)
