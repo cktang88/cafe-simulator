@@ -1,14 +1,44 @@
-// Fast Node geometry checks for shelf and preview levels. Add --all to
+// Node geometry checks for trays, shelves and previews. Add --all to
 // exercise every recipe. The browser also uses a licensed croissant scan.
 import { strict as assert } from 'node:assert'
 import { Box3, Mesh, Vector3, type BufferGeometry } from 'three'
 import { bases, flavors, toppings } from '../src/sim/catalog.ts'
 import { makePastry } from '../src/world/pastry.ts'
+import { trayPastry } from '../src/world/pastryTray.ts'
 
 const bakery=bases.filter(b=>b.category==='bakery')
 const all=process.argv.includes('--all')
 const combinations=flavors.flatMap(f=>toppings.map(t=>[f.id,t.id]))
 assert.equal(bakery.length,8)
+for(const [i,item] of bakery.entries()) {
+  const recipes=all ? combinations : [[flavors[i%flavors.length].id,toppings[i%toppings.length].id]]
+  let peak=0
+  for (const [flavor,topping] of recipes) for(const hot of [false,true]) {
+    const id=[item.id,flavor,topping,hot?'oven':'rack'].join('/')
+    const {geometry,garnish}=trayPastry({base:item.id,flavor,topping},hot)
+    let total=0
+    const bounds=new Box3()
+    for(const g of [geometry,garnish]){
+      if(!g)continue
+      for(const buffer of Object.values(g.attributes))
+        assert(buffer.array.every(Number.isFinite),id+' has a nonfinite attribute')
+      total+=(g.index?.count??g.attributes.position.count)/3
+      g.computeBoundingBox()
+      bounds.union(g.boundingBox!)
+    }
+    const dims=bounds.getSize(new Vector3())
+    assert(Math.abs(bounds.min.y)<.001 && dims.x<.173 && dims.z<.15 && dims.y<.13,id+' out of scale')
+    assert(total<3600,id+' exceeds tray budget with '+total+' triangles')
+    if(!hot && topping)assert(garnish,id+' lost its topping')
+    if(garnish) {
+      const top=geometry.boundingBox!.max.y
+      const bottom=garnish.boundingBox!.min.y
+      assert(bottom<=top+.001,id+' toppings suspended above the pastry')
+    }
+    peak=Math.max(peak,total)
+  }
+  console.log(item.id,'oven and rack',recipes.length,'recipes, maximum',peak,'triangles')
+}
 for(const detail of [false,true]) {
   for(const [i,item] of bakery.entries()) {
     const recipes=all ? combinations : [[flavors[i%flavors.length].id,toppings[i%toppings.length].id]]
