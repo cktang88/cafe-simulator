@@ -204,3 +204,14 @@
 .mg .cover-times small{font:500 10px/15px var(--mono)}
 .mg .coverage p{margin-top:5px}
 .mg .applicants{scroll-margin-block:12px}
+
+/* Keep the owner's choice above the shift chart and first on phones. */
+.mg .owner-plan{padding:7px 2px 4px}
+.mg .owner-plan .shift-options{margin:6px 0 8px}
+.mg .owner-plan .shift-options button{min-height:42px;padding:4px 3px}
+.mg .owner-plan .shift-options button[aria-pressed=true]{font-weight:750}
+@container desk (min-width:660px){
+ .crew.staffed{grid-template-rows:auto 1fr}
+ .crew.staffed .crew-slip{grid-column:1;grid-row:1/3}
+ .crew.staffed .owner-plan{grid-column:2;grid-row:1}
+}

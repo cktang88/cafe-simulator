@@ -4,7 +4,7 @@ import {
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
   campaigns, fire, hire, launchCampaign, MAX_HOUR, MAX_STAFF, MIN_HOUR, onDuty,
-  projectedWages, schedule, setHours, train, TRAIN_COST, weekday, type Employee, type Game, type Role,
+  projectedWages, schedule, setHours, setOwnerFocus, train, TRAIN_COST, weekday, type Employee, type Game, type OwnerFocus, type Role,
 } from '../sim'
 import { cash, LinkButton, Meter, Metric, percent, Picker, timeLabel, type PanelProps } from './common'
 import {tradingTarget} from '../sim/business'
@@ -102,6 +102,26 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
   </article>
 }
 
+function OwnerPlan({game:g,change,go}:Pick<PanelProps,'game'|'change'|'go'>){
+  const focus=g.ownerFocus??'shared'
+  const special=g.products.some(p=>p.enabled&&p.special)
+  const solo=g.phase==='open'&&!g.staff.some(person=>onDuty(g,person))
+  const roles:[OwnerFocus,string][]=[['shared','Share all'],['specials','Specials'],['requests','Requests']]
+  return <section className="owner-plan">
+    <h3>My role</h3>
+    <div className="shift-options" role="group" aria-label="My role">
+      {roles.map(([key,label])=><button key={key} type="button" aria-pressed={focus===key}
+        disabled={g.phase==='report'||g.phase==='closing'}
+        onClick={()=>change(()=>setOwnerFocus(g,key))}>{label}</button>)}
+    </div>
+    <p className="mg-copy">{solo?'You’re working solo. This choice applies when a teammate joins you.':
+      focus==='shared'?'Take any order. A free teammate picks up the next ticket automatically.':
+      focus==='specials'&&!special?'Feature a special to get first pick of its orders.':
+      <>First pick of {focus==='specials'?'specials':'requests like oat milk or decaf'}. Pass one back or the team takes over in seconds.</>}</p>
+    {focus==='specials'&&!special&&<LinkButton onClick={()=>go('menu')}>Open menu</LinkButton>}
+  </section>
+}
+
 function Coverage({game}:{game:Game}){
   const {values,busiest}=hoursForecast(game)
   const open=values.filter(v=>v.open)
@@ -161,12 +181,13 @@ export function Staff({game, change, go}: PanelProps) {
       <strong>{cash(projectedWages(game))} wages</strong>
       <LinkButton onClick={()=>go('hours')}>{timeLabel(game.openHour)} – {timeLabel(game.closeHour)}</LinkButton>
     </div>
-    <p className="mg-copy">{game.phase==='planning' ? 'Staff serve automatically. Shifts run up to 10h, paid at close.' :
+    <p className="mg-copy">{game.phase==='planning' ? 'Shifts run up to 10h, paid at close.' :
       'Change shifts and hire before opening. Staff earn overtime to finish tickets.'}</p>
     {remaining!==null && remaining<0 && <button type="button" className="mg-link mg-warn" onClick={()=>go('finance')}>
       {cash(-remaining)} over today’s budget · Review
     </button>}
     <div className={'crew'+(current?' staffed':'')}>
+      {current && <OwnerPlan game={game} change={change} go={go}/>}
       {current && <div className="crew-slip">
         {hired.length>1&&<div className="shift-switch" role="group" aria-label="Choose an employee">
           {hired.map(p=><button type="button" key={p.id} aria-pressed={p===current} onClick={()=>select(p.id)}>
