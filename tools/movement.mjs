@@ -77,6 +77,7 @@ try{
      gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pix)
      return [Math.round(submit-start),Math.round(performance.now()-start),r.info.render.calls,r.info.render.triangles]
    }
+   stage.visibility=undefined
    const cold=draw(true,true)
    const total=sum(shop,'')
    await mask?.ready
@@ -91,10 +92,11 @@ try{
        c.lookAt(a,b,d)
      }
      l.scene.overrideMaterial=mode==='flat'?plain:null
-     l.config.quality.value=mode==='full'?1:0
+     l.config.quality.value=+['full','scoped','frustum','sun','split'].includes(mode)
      r.setOpaqueSort(mode==='near'?near:null)
-     stage.visibility=mode==='travel'?undefined:mode==='mask'?mask:trim
-     const frame=draw(mode!=='cached',false,mode==='travel'||mode==='trim'||mode==='mask')
+     stage.visibility=['trim','frustum'].includes(mode)?trim:
+       ['mask','scoped','split'].includes(mode)?mask:undefined
+     const frame=draw(mode!=='cached',mode==='sun'||mode==='split',['travel','trim','mask'].includes(mode))
      return {frame,image:number===0||angles?r.domElement.toDataURL('image/png'):null}
    }
    return {build,cold,total,structure,geometry:geometry.sort((a,b)=>b[0]-a[0]).slice(0,30)}

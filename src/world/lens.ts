@@ -259,7 +259,8 @@ export class Lens {
     r.setRenderTarget(this.raw)
     // Shadows also need casters outside the camera frustum. Hardware
     // renderers do their own clipping and never pay the CPU cost here.
-    const visible=travel&&!shadow&&this.software?this.stage.visibility:null
+    const visible=this.software?this.stage.visibility:null
+    if(visible&&shadow)castShadows(r,this.scene,this.camera)
     if(visible){
       try{
         visible.trim(this.camera,this.raw.width,this.raw.height)
@@ -322,5 +323,36 @@ export class Lens {
     if(!this.renderer.getContext().isContextLost())this.renderer.resetState()
     this.renderer.dispose()
   }
+ }
+}
+
+// Only lights use layer 31 during this pass. The shadow camera keeps
+// the regular casters in its own mask, even outside the player's view.
+// Calling WebGLRenderer.render also establishes the current light state
+// and invokes the same material hooks as the ordinary combined draw.
+export function castShadows(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera){
+ const previous=camera.layers.mask
+ const shadows=new Map<T.Layers,number>()
+ function include(layers:T.Layers){
+   if(!shadows.has(layers))shadows.set(layers,layers.mask)
+   layers.enable(31)
+ }
+ try{
+   scene.traverseVisible(o=>{
+     if(!(o instanceof T.DirectionalLight||o instanceof T.PointLight||o instanceof T.SpotLight))return
+     if(!o.castShadow||!o.layers.test(camera.layers))return
+     include(o.layers)
+     const layers=o.shadow.camera.layers
+     // As in WebGLShadowMap, an unmodified shadow camera inherits the
+     // view's layer filter. Explicit extra caster layers stay intact.
+     const inherit=layers.mask===1
+     include(layers)
+     if(inherit)layers.mask|=previous
+   })
+   camera.layers.set(31)
+   renderer.render(scene,camera)
+ }finally{
+   camera.layers.mask=previous
+   shadows.forEach((mask,layer)=>{layer.mask=mask})
  }
 }
