@@ -1,3 +1,4 @@
+import {accepts,lineRequest,portionsFor,upcharge} from './round'
 import {reliefPay,scheduled,travel} from './callOut'
 import {skills,practiceLimit,signOff,demoLimit,type Skill} from './coaching'
 import {seasonEnd} from './seasons'
@@ -278,37 +279,37 @@ function validTicket(g: Game, o: Order): boolean {
       !knownCustomer(o.customer,o.portrait) || !knownPersona(o.persona) || !named(o.quote,256) ||
       typeof o.regular !== 'boolean' || typeof o.takeaway !== 'boolean' || !integer(o.party,1,3) ||
       !numeric(o.arrivedAt,g.openHour*60,g.time) || !numeric(o.patience,1,100) || !numeric(o.duration,.1,180) ||
-      !Array.isArray(o.items) || !integer(o.items.length,1,3)) return false
+      !Array.isArray(o.items) || !integer(o.items.length,1,o.party+2)) return false
   const recipe: Record<string,number> = {}
-  let total = 0
+  let total = 0, drinks=0
+  const lines=new Set<string>(),sides=new Set<string>()
   for (const [index,item] of o.items.entries()) {
     if (!plain(item) || !named(item.name,32) || !dollars(item.price,.5,99.99) ||
-        !integer(item.qty,1,o.party) || (!index && item.qty !== o.party)) return false
+        !integer(item.qty,1,o.party) || (item.modifier!==undefined&&(!index||!item.modifier))) return false
     const p = g.products.find(p => p.id === item.productId)
-    if (!p || (index && p.temp)) return false
+    if (!p) return false
     if(!index&&o.concern&&!fitsDrink(o.concern,p.base,p.temp))return false
-    if (p.temp) {
-      merge(recipe,p.ingredients,item.qty)
-      if (o.takeaway) recipe.cups = o.party
+    const modifier=lineRequest(o,index)
+    if(p.temp){
+      if(sides.size||!accepts(p,modifier))return false
+      const key=p.id+'/'+modifier
+      if(lines.has(key))return false
+      lines.add(key)
+      merge(recipe,portionsFor(p,modifier,item.qty))
+      drinks+=item.qty
+    }else{
+      if(modifier!==''||(!index&&item.qty!==o.party)||sides.has(p.category))return false
+      sides.add(p.category)
     }
-    total += item.qty * item.price
+    total += item.qty * (item.price+upcharge(modifier))
   }
-  if (!distinct(o.items.map(i => i.productId))) return false
+  if(drinks&&drinks!==o.party)return false
+  if(drinks&&o.takeaway)recipe.cups=drinks
   if(o.preorder!==undefined){
     const plan=g.preorder,item=o.items[0]
     if(o.preorder!==true||!plan||!o.regular||o.customer!==plan.customer||!o.takeaway||
       o.party!==3||o.items.length!==1||o.arrivedAt!==g.openHour*60||
       item.productId!==plan.productId||item.name!==plan.name||item.price!==plan.price||o.modifier!==plan.modifier)return false
-  }
-  switch (o.modifier) {
-    case 'Oat milk': recipe.oat = recipe.milk; delete recipe.milk; total += .75*o.party; break
-    case 'Decaf': recipe.decaf = recipe.beans; delete recipe.beans; break
-    case 'Extra shot': recipe.beans += 9*o.party; total += o.party; break
-    case 'Half sweet': recipe.syrup = Math.ceil(recipe.syrup/2); break
-    case 'Light ice': if(g.products.find(p=>p.id===o.items[0].productId)?.temp!=='iced')return false; break
-    case 'Extra hot': if(!recipe.milk||g.products.find(p=>p.id===o.items[0].productId)?.temp!=='hot')return false; break
-    case '': break
-    default: return false
   }
   if (cents(total) !== o.total || !sameAmounts(o.ingredients,recipe)) return false
   if(o.concern&&(!Object.keys(recipe).length||o.status==='waiting'||
@@ -336,6 +337,10 @@ function validVisit(g:Game,v:Visit,count:number):boolean{
       productId(g,h.item)&&integer(h.meetings,1,count)&&request(h.modifier)&&(h.check===undefined||h.check===true))||
     Object.values(v.hosts).reduce((a,h)=>a+h.meetings,0)>count))return false
   if(v.concern&&!fitsDrink(v.concern,v.base,v.temp))return false
+  if(v.round!==undefined&&(!v.temp||!v.party||v.party<2||!Array.isArray(v.round)||v.round.length!==v.party-1||
+      !v.round.every(c=>plain(c)&&productId(g,c.favorite)&&named(c.itemName,32)&&
+        (c.temp==='hot'||c.temp==='iced')&&bases.some(b=>b.id===c.base&&b.temps.includes(c.temp))&&
+        (!starterIds.has(c.favorite)||c.favorite===c.base+'-'+c.temp)&&request(c.modifier))))return false
   if(v.base===undefined)return [v.itemName,v.temp,v.persona,v.party,v.takeaway,v.modifier,v.oat,v.decaf]
     .every(field=>field===undefined)
   const base=bases.find(b=>b.id===v.base)

@@ -56,6 +56,8 @@ export function validClearing(g:Game,seats:Set<string>){
       ||p.chairs.length<1||p.chairs.length>4||typeof p.chairs[0]!=='string')return false
     const slot=resetSlot(p)
     return p.chairs.every((c:unknown)=>typeof c==='string'&&c.startsWith(slot+'-')&&seats.delete(c))
+      &&(p.others===undefined||!!p.cups&&Array.isArray(p.others)&&p.others.length>0&&
+        p.others.length===p.chairs.length-1&&p.others.every((v:unknown)=>v==='hot'||v==='iced'))
       &&[null,'hot','iced'].includes(p.cups)&&typeof p.water==='boolean'&&typeof p.returned==='boolean'
       &&Number.isInteger(p.plates)&&p.plates>=0&&p.plates<=p.chairs.length&&!!(p.plates||p.cups||p.water)
       &&Number.isFinite(p.from)&&Number.isFinite(p.due)&&p.from>=g.openHour*60&&p.from<=g.time

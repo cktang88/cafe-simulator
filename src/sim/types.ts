@@ -156,7 +156,7 @@ export interface Order {
   persona: string
   portrait: number
   quote: string
-  items: {productId: string; name: string; price: number; qty: number}[]
+  items: {productId: string; name: string; price: number; qty: number; modifier?:string}[]
   total: number
   modifier: string
   takeaway: boolean
@@ -177,6 +177,7 @@ export interface TableReset {
   from: number
   due: number
   cups: Temp
+  others?: Exclude<Temp,null>[] // mixed hot and iced returns in chair order, excluding the lead
   plates: number
   water: boolean
   returned: boolean
@@ -298,7 +299,17 @@ export interface Game {
   loan: number // outstanding bank credit
   supplierDebt?: number // balance of signed recovery agreements
 }
+// The menu can change while friends are seated. Keep the name and
+// shape served to each, in the same order as the party's chairs.
+export interface CompanionCup {
+  favorite:string
+  itemName:string
+  base:string
+  temp:Exclude<Temp,null>
+  modifier:string
+}
 export interface Visit {
+  round?: CompanionCup[] // excludes the lead, absent for identical rounds
   hosts?: Record<string,import('./familiar').Encounter>
   concern?: import('./cupCheck').Concern
   remedy?: import('./cupCheck').Remedy
