@@ -126,9 +126,34 @@ function scarf(skin:T.SkinnedMesh,style:Tartan,male:boolean) {
   return mesh
 }
 
+// The base scans extend the wrist under the shirt. On a highly pronated
+// hand the exposed palm can poke through the cuff. Taper only the hidden
+// section of the wrist in bind space, leaving all fingers untouched.
+function fitCuffs(body:T.SkinnedMesh,reach:number){
+  const {position,uv}=body.geometry.attributes
+  if(!position||!uv)return
+  const point=new T.Vector3()
+  for(const side of ['L','R']){
+    const joint=body.skeleton.bones.findIndex(b=>b.name===side+'Hand')
+    if(joint<0)continue
+    const inverse=body.skeleton.boneInverses[joint],bind=inverse.clone().invert()
+    for(let i=0;i<position.count;i++){
+      if(uv.getY(i)>.247||Math.abs(uv.getX(i)-.5)<.312)continue
+      point.fromBufferAttribute(position,i).applyMatrix4(inverse)
+      if(point.x<-.012||point.x>reach||Math.abs(point.z)>.069)continue
+      const shrink=.32*(1-T.MathUtils.smoothstep(point.x,reach-.021,reach))
+      point.y+=(.006-point.y)*shrink
+      point.z*=1-shrink
+      point.applyMatrix4(bind)
+      position.setXYZ(i,point.x,point.y,point.z)
+    }
+  }
+}
+
 export function wardrobe(scene:T.Group,key:string) {
   const style=scarves[key]
   const body=scene.getObjectByName('actor_body') as T.SkinnedMesh
+  if(key==='guest1'||key==='guest12'||key==='guest14')fitCuffs(body,key==='guest12'?.032:.038)
   if(key.startsWith('guest'))cutPanels(body.geometry,Number(key.slice(5)))
   if(key==='guest10'||key==='guest13')scene.add(headwear(body,key==='guest13'))
   if(!style)return
