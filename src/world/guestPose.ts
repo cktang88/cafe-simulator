@@ -40,6 +40,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   let weight=0,height=0,reach=0,typing=false,reading=false,mobile=false
   let speaking=0,lap=false,tilt=0,emphasis=0,turn=0
   let visitor='',member=-1,dominant=1,across=0
+  let stool=false,oval=false
   const tall=rig==='m'
 
   function prepare(dt:number,time:number,seated:number,data:TableMoment){
@@ -54,6 +55,8 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     reading=pastime==='read'
     mobile=pastime==='phone'||pastime==='call'
     lap=!atTable(furniture)
+    stool=furniture==='stool'
+    oval=!!data.oval
     const kind=weight>.99?mobile?'phone':typing?'laptop':reading?'read':undefined:undefined
     if(visitor!==(data.customer??'')||member!==(data.member??0)){
       visitor=data.customer??''
@@ -174,9 +177,15 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       }else{
         const gesture=!mobile&&sign===dominant?emphasis:0
         const rest=sign===dominant?0:across
-        aiming.set(sign*(restX-.047*gesture-.024*rest),height+(tall?.0345:.029)+.154*gesture,
-          lap?.114:restZ+.032*gesture+.036*rest)
-        hand.slerpQuaternions(forward,resting,rest).slerp(up,gesture)
+        // Shorten the reach at a bar. Narrow ovals need both wrists
+        // farther forward, with the fingertips clear of the saucer.
+        const cuff=id===3?.013:0
+        const forwardBy=oval?.031-sign*.004:(stool?-.071:-.014)-cuff
+        const reachAcross=oval?.64*rest:rest
+        const side=oval?.009+sign*.012:0
+        aiming.set(sign*(restX-.047*gesture-.024*reachAcross+side),height+(tall?.0342:.029)+.154*gesture,
+          lap?.114:restZ+forwardBy+.032*gesture+.014*reachAcross)
+        hand.slerpQuaternions(forward,resting,reachAcross).slerp(up,gesture)
         if(gesture>.3)pose='chat'
       }
       const hold=i?0:sip.state.grip

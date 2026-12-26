@@ -30,10 +30,11 @@ try{
       const p=await makePerson(id,'guest'),{root}=p
       const body=root.getObjectByName('actor_body'),face=root.getObjectByName('actor_head')
       const {skinIndex,skinWeight}=body.geometry.attributes
-      const hands=[]
+      const hands=[],sleeves=[]
       for(let i=0;i<skinIndex.count;i++)for(let j=0;j<4;j++){
         if(skinWeight.getComponent(i,j)<.4)continue
         const bone=body.skeleton.bones[skinIndex.getComponent(i,j)].name
+        if(options.extra&&bone.endsWith('Forearm'))sleeves.push({index:i})
         if(!/Hand|Finger/.test(bone))continue
         hands.push({index:i,left:bone[0]==='L'})
         break
@@ -206,36 +207,48 @@ try{
       // Sample the skin over the rim and a full-sized saucer at rest,
       // through a gesture, then again after both hands settle.
       if(options.extra){
-        const place=tablePlace('bistro',seat,'chat')
-        const pastry=platePlace('bistro',seat,'chat')
         Object.assign(root.userData,{customer:'Eli',pastime:'chat',company:true,drink:undefined})
+        const skin=hands.concat(sleeves)
         let rest=0,rim=1,plate=1
-        for(const member of [0,1]){
-          root.userData.member=member
-          const active=member?wrist:right,waiting=member?right:wrist
-          let moving=0,idle=0,start=0,still=0
-          for(let t=0;t<24;t++){
-            const effort=t>=8&&t<14?1:0
-            root.userData.turn={member,voice:effort,gesture:effort,nod:0}
-            p.update(.085,false,false)
-            if(t<5)continue
-            trackRoll()
-            root.updateMatrixWorld(true)
-            const floor=[1,1]
-            for(const {index,left} of hands){
-              body.getVertexPosition(index,v)
-              if(Math.hypot(v.x,v.z-.603)<.369)floor[+left]=Math.min(floor[+left],v.y-top)
-              const edge=Math.min(Math.hypot(v.x-place.x,v.z-place.z),Math.hypot(v.x-pastry.x,v.z-pastry.z))-.077
-              plate=Math.min(plate,Math.max(edge,v.y-top-.016))
+        for(const shape of ['round','oval','square','stool']){
+          const stool=shape==='stool',oval=shape==='oval'
+          const furniture=stool?'stool':'bistro',seatHeight=stool?.74:.48
+          Object.assign(root.userData,{oval,furniture,seatHeight})
+          const top=deskHeight(furniture,root.userData.rig,seatHeight)
+          const place=tablePlace(furniture,seat,'chat')
+          const pastry=platePlace(furniture,seat,'chat')
+          // In local coordinates the stool is 397 mm from the center of
+          // a 440 mm deep bar. Square also covers the long shared table.
+          const inside=(x,z)=>shape==='square'?z>.234:stool?z>.177:Math.hypot(x,(z-.603)/(oval?.8:1))<.369
+          for(const member of [0,1]){
+            root.userData.member=member
+            const active=member?wrist:right,waiting=member?right:wrist
+            let moving=0,idle=0,start=0,still=0
+            for(let t=0;t<24;t++){
+              const effort=t>=8&&t<14?1:0
+              root.userData.turn={member,voice:effort,gesture:effort,nod:0}
+              p.update(.085,false,false)
+              if(t<5)continue
+              trackRoll()
+              root.updateMatrixWorld(true)
+              const floor=[1,1]
+              for(const {index,left} of skin){
+                body.getVertexPosition(index,v)
+                if(inside(v.x,v.z)){
+                  rim=Math.min(rim,v.y-top)
+                  if(left!==undefined)floor[+left]=Math.min(floor[+left],v.y-top)
+                }
+                const edge=Math.min(Math.hypot(v.x-place.x,v.z-place.z),Math.hypot(v.x-pastry.x,v.z-pastry.z))-.077
+                plate=Math.min(plate,Math.max(edge,v.y-top-.016))
+              }
+              if(t===7||t===23)rest=Math.max(rest,...floor)
+              const lift=active.getWorldPosition(u).y,other=waiting.getWorldPosition(v).y
+              if(t===5){start=lift;still=other}
+              moving=Math.max(moving,lift-start)
+              idle=Math.max(idle,Math.abs(other-still))
             }
-            rim=Math.min(rim,...floor)
-            if(t===7||t===23)rest=Math.max(rest,...floor)
-            const lift=active.getWorldPosition(u).y,other=waiting.getWorldPosition(v).y
-            if(t===5){start=lift;still=other}
-            moving=Math.max(moving,lift-start)
-            idle=Math.max(idle,Math.abs(other-still))
+            if(moving<.068||idle>.006)throw Error('Unexpected wrist movement '+JSON.stringify({id,member,shape,moving,idle}))
           }
-          if(moving<.068||idle>.006)throw Error('Unexpected wrist movement '+JSON.stringify({id,member,moving,idle}))
         }
         Object.assign(row,{rest,rim,plate})
       }
