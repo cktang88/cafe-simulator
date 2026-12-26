@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {visibleGeometry} from './visibility'
+import {edgeLight} from './edgeLight'
 import {pendantLight} from './pendantLight'
 import {projection,streetWeather,windowRain} from './weather'
 import {MovingSun,liveOptics} from './liveLight'
@@ -35,7 +36,7 @@ vec3 tone(vec3 v){
  return c;
 }
 `
-const optics=common+projection+streetWeather+pendantLight+`
+const optics=common+projection+streetWeather+pendantLight+edgeLight+`
 void main(){
  vec2 uv=vUv;
  float z=dist(uv);
@@ -69,6 +70,7 @@ void main(){
      float a=z-dist(p);
      occ+=smoothstep(sigma,sigma*5.,a)*(1.-smoothstep(.048,.22,a));
    }
+   color=resolveEdge(color,uv,pixel,coc);
    color=mix(color,sum/max(.1,weight),smoothstep(.55,2.3,coc));
    color*=1.-.60*occ/float(count);
    // Rotate a compact glare kernel independently at each pixel. A fixed
@@ -182,7 +184,7 @@ export class Lens {
  readonly config={
    src:{value:null as null|T.Texture},depth:{value:null as null|T.Texture},
    pixel:{value:new T.Vector2(1,1)},clip:{value:new T.Vector2(.014,70)},
-   focus:{value:2},aperture:{value:1.6},exposure:{value:.82},quality:{value:1},
+   edgeMix:{value:1},focus:{value:2},aperture:{value:1.6},exposure:{value:.82},quality:{value:1},
    outsideActors:{value:false},visibleDepth:{value:null as null|T.Texture},weatherTime:{value:0},
    toWorld:{value:new T.Matrix4()},eye:{value:new T.Vector3()},toScreen:{value:new T.Matrix4()},
    ...this.stage.config
@@ -195,6 +197,7 @@ export class Lens {
   const ext=gl.getExtension('WEBGL_debug_renderer_info')
   this.software=!!ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
   this.quality=quality
+  this.config.edgeMix.value=this.software?1:.54
   const type=gl.getExtension('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
   this.raw=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),samples:this.software||!quality?0:2})
   this.raw.texture.generateMipmaps=false
