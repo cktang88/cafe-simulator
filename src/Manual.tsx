@@ -82,6 +82,7 @@ export function Manual({g,order,quality,skip,finish}:Props){
           const t=1-Math.abs((c.progress%2)-1)
           c.measure=s.min+t*(s.max-s.min)
           if(cursor.current)cursor.current.style.transform='translateX('+t*100+'%)'
+          c.read?.(c.measure,c.time)
           if(reading.current)reading.current.textContent=display(c.measure)
         }
       }

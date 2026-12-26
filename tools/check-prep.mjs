@@ -56,6 +56,12 @@ try{
       }))
       console.log(id,i,Date.now()-start+'ms',info)
       await page.waitForTimeout(enabled?780:120)
+      // The physical dial uses the input clock, even in a still preview.
+      const meters=await page.evaluate(()=>[
+        document.querySelector('.prep-readout span:last-child')?.textContent,
+        document.querySelector('.technique-label output').textContent,
+      ])
+      if(meters[0])assert.equal(meters[0],meters[1])
       await page.screenshot({path:directory+'/'+id+'-'+viewport.width+'-'+i+'.jpg',quality:94})
       assert.deepEqual(info.overflow,[])
       if(enabled)assert(info.canvas)

@@ -1,30 +1,13 @@
 import * as T from 'three'
 import {espressoSpout,espressoTrayY} from './barMachine'
-import {place,vec,plane,canvasTex} from './build'
+import {place,vec} from './build'
 import {updateDrink,drinkSurface} from './drink'
 import {instrument} from './prepTools'
 import {hold} from './prepGrip'
 import {grains,mound,steam,stream,vortex} from './prepFlow'
 import {serving,shot,type PrepShot,type PrepStep} from './prepStage'
 
-function display(g:T.Group) {
-  if(typeof document==='undefined')return (_grams:number)=>{}
-  const map=canvasTex(168,88,()=>{})
-  const window=plane(g,new T.MeshBasicMaterial({map}),-.4805,.218,.0724,.043,.023,0,.04)
-  window.castShadow=false
-  const ctx=(map.image as HTMLCanvasElement).getContext('2d')!
-  let last=''
-  return (grams:number)=>{
-    const text=grams.toFixed(1)
-    if(text===last)return
-    ctx.fillStyle='#191817';ctx.fillRect(0,0,168,88)
-    ctx.fillStyle='#dbfeff';ctx.font='600 52px monospace';ctx.textAlign='right'
-    ctx.fillText(text,138,61)
-    ctx.font='500 22px sans-serif';ctx.fillText('g',158,61)
-    map.needsUpdate=true
-    last=text
-  }
-}
+import {dial} from './prepDial'
 
 function teaTray(s:PrepShot,z:number,matcha=true) {
   s.center[1]+=.014
@@ -34,7 +17,7 @@ function teaTray(s:PrepShot,z:number,matcha=true) {
   place(s.still,instrument('bambooScoop'),.121,0,z+.004,1.32)
 }
 
-export const weigh:PrepStep=(r,step)=>{
+export const weigh:PrepStep=r=>{
   const x=-.481,y=.108,z=.064
   const s=shot('bar',[x,.145,z],[.088,.226,.273],[.214,.151])
   const basket=place(s.still,instrument('basket'),x,y,z)
@@ -44,9 +27,8 @@ export const weigh:PrepStep=(r,step)=>{
   bed.position.y+=.003
   const fall=grains(s.live,ground,298,.00084,.008)
   const source=vec(x,.144,.04)
-  const digits=display(s.live)
-  s.pose=({time,fill,flow,measure})=>{
-    digits(measure??(step?.target??18)*fill)
+  s.dial=dial(s.still,'grinder',-.4805,.218,.0724)
+  s.pose=({time,fill,flow})=>{
     bed.scale.y=.12+.94*fill
     fall(source,bed.position.y+.012*bed.scale.y,time,flow)
   }

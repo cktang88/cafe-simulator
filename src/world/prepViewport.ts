@@ -7,6 +7,7 @@ import {counterMaterial} from './finishes'
 import {Lens} from './lens'
 import {ibl} from './probe'
 import {fast} from './fast'
+import {dialProjection} from './prepDial'
 import {trimStation} from './prepFrustum'
 import {clearShot,type Motion,type PrepShot} from './prepStage'
 
@@ -131,6 +132,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     positionSun(shot)
     optimized?.update()
     draw(m,true)
+    if(shot.dial)return {dial:shot.dial,matrix:dialProjection(shot.dial,l.camera,f.width,f.height)}
   }
   function clear(){
     clearFence()

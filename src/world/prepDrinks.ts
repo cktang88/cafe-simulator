@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {canvasTex,group,mat,place,plane,shape,vec} from './build'
+import {group,mat,place,shape,vec} from './build'
+import {dial} from './prepDial'
 import {spin} from './barGeometry'
 import {instrument} from './prepTools'
 import {hold} from './prepGrip'
@@ -49,40 +50,19 @@ function pourTool(s:PrepShot,water:boolean,color:number) {
   }
 }
 
-// Keep the actual bench scale synchronized with the timing readout.
-function scaleFace(group:T.Group,x:number,z:number) {
-  const map=canvasTex(336,68,()=>{})
-  const window=plane(group,new T.MeshBasicMaterial({map}),x,.02014,z+.072,.084,.019,-PI/2)
-  window.castShadow=false
-  const ctx=(map.image as HTMLCanvasElement).getContext('2d')!
-  let last=''
-  return (value:number,time:number)=>{
-    const clock='00:'+String(Math.floor(time)%60).padStart(2,'0')
-    const text=value.toFixed(1)
-    if(last===clock+text)return
-    ctx.fillStyle='#101617';ctx.fillRect(0,0,336,68)
-    ctx.font='bold 40px monospace';ctx.fillStyle='#a4eef1'
-    ctx.textAlign='left';ctx.fillText(clock,8,49)
-    ctx.textAlign='right';ctx.fillText(text,294,49)
-    ctx.font='23px sans-serif';ctx.fillText('g',319,49)
-    map.needsUpdate=true
-    last=clock+text
-  }
-}
-
 function cupStation(r:PrepRecipe,span:[number,number],high=false,base?:string) {
   const iced=r.product.temp==='iced'&&!base
   const x=-.029,z=.091,y=iced?.0278:0
   const s=shot('tea',[.015,iced?.148:high?.124:.098,z],[-.071,iced?.227:.305,.394],span)
   if(iced)place(s.still,instrument('scale'),x,0,z+.013)
   const cup=place(s.live,serving(r,base),x,y,z,-.17)
-  const weigh=iced&&typeof document!=='undefined'?scaleFace(s.live,x,z):undefined
-  return {s,cup,x,y,z,weigh}
+  if(iced)s.dial=dial(s.still,'scale',x,.02014,z+.072)
+  return {s,cup,x,y,z}
 }
 
 export const pour:PrepStep=(r,step)=>{
   const p=r.product,hot=p.temp==='hot',tea=p.base.endsWith('-tea')
-  const {s,cup,x,y,z,weigh}=cupStation(r,hot?[.345,.242]:[.358,.287])
+  const {s,cup,x,y,z}=cupStation(r,hot?[.345,.242]:[.358,.287])
   s.center[1]+=hot?.016:.009
   const water=tea||p.base==='americano'||p.base==='lemonade'||(p.base==='cold-brew'&&step.action==='pour')
   if(tea)place(s.live,instrument('infusion'),x,y+Math.max(.032,vessel(p).rim*.001-.056),z,1.12)
@@ -97,8 +77,7 @@ export const pour:PrepStep=(r,step)=>{
   const rim=vessel(p).rim*.001+y
   const garnish=cup.getObjectByName('recipe-finish')
   const ice=cup.getObjectByName('floating-ice')
-  s.pose=({time,fill,flow,finish,measure})=>{
-    weigh?.(step.unit==='ml'?(measure??fill*step.target):fill*170,time)
+  s.pose=({time,fill,flow,finish})=>{
     const depth=tea?.08+.78*fill:milk?.25+.75*fill:flavor&&p.base!=='matcha-tonic'?.39*fill:.22+.78*fill
     const complete=fill>.78&&step.action==='finish'||finish>.52&&step.action==='pour'
     updateDrink(cup,depth,complete,time)
@@ -156,8 +135,8 @@ export const dripper:PrepStep=(r,step)=>{
   return s
 }
 
-export const ice:PrepStep=(r,step)=>{
-  const {s,cup,x,z,weigh}=cupStation(r,[.331,.308])
+export const ice:PrepStep=r=>{
+  const {s,cup,x,z}=cupStation(r,[.331,.308])
   const pivot=group(s.live)
   const scoop=place(pivot,instrument('scoop'),.044,.018,0)
   hold(scoop,'handle',.078,-.01,0,.18,PI*.5)
@@ -177,8 +156,7 @@ export const ice:PrepStep=(r,step)=>{
     return block
   })
   const floating=cup.getObjectByName('floating-ice')
-  s.pose=({time,fill,finish,measure})=>{
-    weigh?.(measure??fill*(step?.target??94),time)
+  s.pose=({time,fill,finish})=>{
     updateDrink(cup,.78+.22*fill,fill>.64,time)
     if(floating){
       floating.visible=fill>.28
@@ -237,8 +215,8 @@ export const blend:PrepStep=r=>{
 
 // Pour straight from the graduated blender jar. The thick mix settles on
 // the downhill side as the jug rotates around its pouring lip.
-export const pourBlend:PrepStep=(r,step)=>{
-  const {s,cup,x,y,z,weigh}=cupStation(r,[.528,.362])
+export const pourBlend:PrepStep=r=>{
+  const {s,cup,x,y,z}=cupStation(r,[.528,.362])
   s.center[0]+=.028
   s.center[1]+=.024
   const jar=place(s.live,instrument('blender'))
@@ -261,8 +239,7 @@ export const pourBlend:PrepStep=(r,step)=>{
   const lip=vec(-.087,.256,0),tip=vec(0,0,0),impact=vec(x,0,z)
   const syrup=stream(s.live,hex(blend.high),.0087)
   const garnish=cup.getObjectByName('recipe-finish')
-  s.pose=({time,fill,flow,finish,measure})=>{
-    weigh?.(measure??fill*step.target,time)
+  s.pose=({time,fill,flow,finish})=>{
     updateDrink(cup,fill,fill>.855,time)
     if(garnish)garnish.scale.y=.03+.97*smooth(fill,.78,1)
     impact.y=y+drinkSurface(cup)

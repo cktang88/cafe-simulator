@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Brand,Order,Product} from '../sim'
 import type {Step} from '../sim/preparation'
 import {dispose,shade,type Point} from './build'
+import type {dial} from './prepDial'
 import {makeDrink} from './drink'
 
 export interface PrepRecipe {
@@ -22,6 +23,7 @@ export interface PrepShot {
   center:Point
   eye:Point // offset from center
   span:[number,number] // width and height of the important action, in meters
+  dial?:ReturnType<typeof dial>
   still:T.Group
   live:T.Group
   pose:(motion:Motion)=>void

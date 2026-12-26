@@ -3,7 +3,7 @@ import type {Game,Order,Product} from './sim'
 import type {Step} from './sim/preparation'
 import type {Framing} from './world/prepViewport'
 
-export interface PrepClock {time:number;progress:number;finish:number;measure:number}
+export interface PrepClock {time:number;progress:number;finish:number;measure:number;read?:(n:number,time:number)=>void}
 interface Props {
   g:Game
   order:Order
@@ -50,9 +50,9 @@ export function Manual3D(props:Props) {
       current.current.onError()
     }
     const start=async()=>{
-      const [{borrowRenderer},{prepViewport},{prepStep},{motion,clearShot}]=await Promise.all([
+      const [{borrowRenderer},{prepViewport},{prepStep},{motion,clearShot},{mountDial}]=await Promise.all([
         import('./world/rendererLease'),import('./world/prepViewport'),
-        import('./world/prepSteps'),import('./world/prepStage'),
+        import('./world/prepSteps'),import('./world/prepStage'),import('./world/prepDial'),
       ])
       if(closed)return
       const lease=borrowRenderer(target)
@@ -70,11 +70,13 @@ export function Manual3D(props:Props) {
       const lost=()=>fail()
       lease?.signal.addEventListener('abort',lost,{once:true})
       canvas.addEventListener('webglcontextlost',lost)
+      let display:ReturnType<typeof mountDial>|undefined
       let resize=true
       const observer=new ResizeObserver(()=>{resize=true})
       observer.observe(target)
       observer.observe(opening)
       cleanup=()=>{
+        display?.remove()
         observer.disconnect()
         lease?.signal.removeEventListener('abort',lost)
         canvas.removeEventListener('webglcontextlost',lost)
@@ -95,6 +97,8 @@ export function Manual3D(props:Props) {
         const state=current.current
         const {index,step,quality}=state
         if(index!==requested){
+          display?.remove()
+          display=undefined
           requested=index
           settled=false
           void prepare(state).catch(fail)
@@ -105,10 +109,14 @@ export function Manual3D(props:Props) {
         const {time,progress,finish,measure}=state.clock.current
         const still=!quality
         const m=still?motion(1.14,.55,finish):motion(time,progress,finish)
-        m.measure=still?step.target:measure
+        m.measure=measure
         if(resize){
           resize=false
-          preview.frame(framing(target,opening),m)
+          const screen=preview.frame(framing(target,opening),m)
+          display?.remove()
+          display=screen&&mountDial(target,screen.dial,screen.matrix,step.unit)
+          state.clock.current.read=display?.read
+          display?.read(shown?measure:step.min,time)
           return
         }
         if(!preview.ready())return
