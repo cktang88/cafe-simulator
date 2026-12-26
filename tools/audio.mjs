@@ -237,6 +237,28 @@ try{
  await p.waitForFunction(()=>lastCue()?.cutoff<=1650)
  assert.ok((await p.evaluate(()=>lastCue().gain))<firstCup.gain/4)
  console.log('Live animated guest, reduced motion, pickup angles, takes and wall attenuation passed')
+ await p.waitForFunction(()=>!live.size)
+ const before=await p.evaluate(()=>starts)
+ await p.evaluate(()=>{
+   sound.room(testRoom,'floor')
+   sound.watchDoor(0)
+   sound.watchDoor(.4,true)
+ })
+ await p.waitForFunction(n=>starts===n+1,before)
+ await p.evaluate(()=>{
+   for(const angle of [.7,1.47,1.2,.13,.87,1.3])sound.watchDoor(angle,true)
+   sound.arrival() // The ticket should be silent once the door has rung.
+   sound.watchDoor(.01,true)
+   sound.watchDoor(.9,false) // Fast-forward or held scene
+   sound.watchDoor(1.4,true)
+ })
+ await p.waitForTimeout(120)
+ assert.equal(await p.evaluate(()=>starts),before+1)
+ await p.evaluate(()=>{sound.watchDoor(0);sound.watchDoor(.2,true)})
+ await p.waitForFunction(n=>starts===n+2,before)
+ await p.evaluate(()=>{sound.watchDoor();sound.arrival()})
+ await p.waitForFunction(n=>starts===n+3,before)
+ console.log('Threshold timing, held door, fast-forward, next party and fallback bell passed')
  await p.close()
 
  const q=await session(true)

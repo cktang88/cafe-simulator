@@ -91,6 +91,8 @@ export function World(props:WorldProps){
     let fence:WebGLSync|null=null
     const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!el.closest('[inert]'))
     const conversation=conversationView(l)
+    const entrance=l.actors.getObjectByName('arrivals')
+    sound.watchDoor(entrance?.rotation.y)
     const picker=makePicker(view,g)
     const heading=l.camera.position.clone()
     let previousSpot:Spot|null=null
@@ -163,6 +165,7 @@ export function World(props:WorldProps){
       if(r.syncDisplays())refresh=shadows=true
       r.sync(o)
       const moving=r.animate(dt,!paused,speed,speaker,refresh)
+      if(entrance)sound.watchDoor(entrance.rotation.y,!paused&&speed<=2)
       // Pan around the actual view, including the angle used for a table
       // visit. No renderer or game state is retained by the audio system.
       if(refresh)sound.listen(v,l.camera.position,l.camera.getWorldDirection(heading))
@@ -196,6 +199,7 @@ export function World(props:WorldProps){
       conversation.restore()
       current.current.onSpot(null)
       sound.listen()
+      sound.watchDoor()
       offer?.withdraw()
       if(fence)gl.deleteSync(fence)
       observer.disconnect()

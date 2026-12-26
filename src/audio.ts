@@ -160,6 +160,7 @@ function step(){
 const ambience=makeAmbience(url,stream)
 let room=quietRoom()
 let warmed=false
+let trackingDoor=false,doorOpen=false
 export const sound={
   listen:ambience.listen,
   actors:ambience.actors,
@@ -203,6 +204,17 @@ export const sound={
   },
   effect,
   door(){effect('door',.92,'door',entry)},
+  // The cast crosses the threshold several seconds before placing an order.
+  // A held-open door admits the rest of a party without ringing again.
+  watchDoor(angle?:number,audible=false){
+    trackingDoor=angle!==undefined
+    if(angle===undefined||angle<.04)doorOpen=false
+    else if(angle>.18&&!doorOpen){
+      doorOpen=true
+      if(audible)sound.door()
+    }
+  },
+  arrival(){if(!trackingDoor)sound.door()},
   ready(order:Order){
     // A pastry or merchandise order was plated or bagged during prep.
     if(!Object.keys(order.ingredients).length)return

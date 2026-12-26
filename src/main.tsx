@@ -150,7 +150,7 @@ function App(){
      const seq=g.sequence,served=g.today.served,lost=g.today.lost,away=g.today.dining?.away??0
      const working=g.orders.find(o=>o.assigned==='player'&&o.status==='making')
      tick(g,Math.min(.5,(now-last)/1000)*speed);last=now
-     if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.door()
+     if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.arrival()
      if(working&&working.status==='ready'&&g.orders.includes(working)){
        sound.stopPrep()
        sound.ready(working)
