@@ -29,6 +29,13 @@ async function check(name,buttons=''){
       for(const el of document.querySelectorAll('.desk,.mg,.recipe-page,.recipe-save,.mg-design,.starter-proof,.starter-changes,.starter-options,.mg-menu-row,.mg-production,.recipe-costs,.mg-choices')){
         if(el.clientWidth&&el.scrollWidth>el.clientWidth+1)issues.push(el.className+' overflow by '+(el.scrollWidth-el.clientWidth))
       }
+      const preview=document.querySelector('.mg-preview-toggle')
+      if(preview){
+        const frame=preview.getBoundingClientRect()
+        const icon=preview.querySelector('svg').getBoundingClientRect()
+        if(icon.width&&(icon.left<frame.left||icon.right>frame.right||icon.top<frame.top||icon.bottom>frame.bottom))
+          issues.push('Menu preview icon detached from its button')
+      }
       if(selector){
         const buttons=[...document.querySelectorAll(selector)]
         if(!buttons.length)issues.push('Missing action')
@@ -58,7 +65,9 @@ try{
   },game)
   await page.goto(server.resolvedUrls.local[0])
   await page.locator('.mg-menu-pane').waitFor()
-  await check('setup')
+  await check('setup','.starter-options button')
+  const drinks=await page.locator('.starter-options img').evaluateAll(els=>els.map(el=>el.src))
+  assert.equal(new Set(drinks).size,3)
   const search=role('searchbox','Search menu')
   const category=role('combobox','Menu category')
   const switches=page.getByRole('switch')

@@ -148,9 +148,9 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
   return <div className="mg-stack menu-leaf">
     <div className="mg-between mg-menu-heading">
       <div className="mg-stack mg-tight">
-        <h3>{setup ? 'Your opening menu' : 'On the board'}</h3>
+        <h3>{setup ? 'Edit your recipes' : 'On the board'}</h3>
         <div className="mg-copy menu-summary">
-          <button type="button" onClick={()=>browse('listed')}>{listed.length} listed</button>
+          <button type="button" onClick={()=>browse('listed')}>{setup&&<Check size={13}/>} {listed.length} listed</button>
           <button type="button" onClick={()=>browse('special')}><Star size={13} fill="currentColor"/> {starCount} specials</button>
           {!!soldOut.length&&<button type="button" className="mg-warn" onClick={()=>browse('sold')}>{soldOut.length} sold out</button>}
         </div>

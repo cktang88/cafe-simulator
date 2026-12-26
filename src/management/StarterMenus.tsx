@@ -27,20 +27,25 @@ export function StarterMenus({game,change,onApply}:PanelProps & {onApply:()=>voi
   }
   return <div className="starter-menus" role="group" aria-label="Starter drink sets">
     <div className="starter-caption">
-      <span className="mg-eyebrow">Try a starter menu</span>
+      <span className="mg-eyebrow">Starter menus</span>
       {undoable&&<button type="button" className="mg-link" onClick={()=>replace(undo.before)}
         aria-label={'Undo '+undo.name}><Undo2 size={14}/> Undo</button>}
     </div>
     <div className="starter-options">
       {starterMenus.map(menu=>{
         const {unchanged}=previewMenu(game,menu)
+        const drink=game.products.find(p=>p.id===(menu.id==='house'?'latte-iced':menu.special))
         return <button key={menu.id} type="button" aria-pressed={unchanged} aria-haspopup="dialog"
           title={unchanged?'Your current drinks':'Preview changes'} onClick={()=>{
             if(unchanged)return
             select(menu)
             dialog.current?.showModal()
           }}>
-          {unchanged&&<Check size={15}/>}{menu.name}
+          {drink&&<span className="starter-cup" aria-hidden>
+            <ProductArt product={drink} brand={game.brand} size={37}/>
+          </span>}
+          <span>{menu.name}</span>
+          {unchanged&&<Check size={14}/>}
         </button>
       })}
     </div>
