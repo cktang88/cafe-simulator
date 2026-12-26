@@ -1,5 +1,8 @@
 import * as T from 'three'
-import {box,cyl,group,lathe,mat,random,rod,shape} from './build'
+import {box,cyl,group,lathe,line,random,rod,shape,vec,type Point} from './build'
+import {Leaflets} from './leaflets'
+import {branchingVeins,translucentLeaves} from './plantDetails'
+import {pothos} from './windowGarden'
 import type {Palette} from './interior'
 
 // A continuous veneer around drilled holes. The shaded inner walls have real
@@ -73,56 +76,56 @@ export function frame(g:T.Group,m:Palette){
   }
 }
 
-// Curved, ribbed leaves on short individual stems. The loose crowns taper to
-// a drip tip and are sized to stay inside the wall cabinet's footprint.
+// Pots sit on real saucers. Older shoots run sideways along the narrow
+// crown rather than through the shelf or over the garments below.
 export function foliage(g:T.Group,m:Palette){
   if(m.design.foliage==='none')return
   const rand=random(822)
-  const leaves=mat(0xffffff,.48)
-  leaves.side=T.DoubleSide
-  leaves.vertexColors=true
-  const collection=m.design.foliage==='garden'?
-    [[-.972,.79],[-.646,1],[-.189,.731],[.19,.983],[.581,.747],[.961,.94]]:
-    [[-.84,.83],[.832,.88]]
-  const pos:number[]=[],colors:number[]=[],indices:number[]=[]
-  for(const [x,size] of collection) {
-    const y=2.48,z=.14
+  const leaves=new Leaflets(5)
+  const garden=m.design.foliage==='garden'
+  const collection=garden?
+    [[-.938,.759,1],[-.694,1,0],[-.174,.863,-1],[.349,.742,1],[.862,.975,-1]]:
+    [[-.84,.864,1],[.856,.806,-1]]
+  const {sin,cos,PI}=Math
+  for(const [i,[x,size,runner]] of collection.entries()){
+    const y=2.481,z=.138+rand()*.017
     const pot=group(g,x,y,z)
     pot.scale.setScalar(size)
-    lathe(pot,rand()>.5?m.ceramic:m.panels,[[0,0],[.062,0],[.073,.01],[.091,.127],[.094,.141],[.084,.142],[.08,.128]],16)
-    cyl(pot,m.iron,0,.128,0,.081,.011,.081,16)
-    cyl(pot,m.brass,0,.024,0,.075,.006,.075,16)
-    for(let i=0;i<17;i++){
-      const angle=i*2.398+rand()*.61
-      const sine=Math.sin(angle),cosine=Math.cos(angle)
-      const radius=(.027+rand()*.04)*size
-      const height=(.055+rand()*.091)*size
-      const turn=rand()
-      const green=new T.Color([0x29662e,0x44712d,0x74902a,0x394b18,0x4b672c][i%5])
-      const xx=x+radius*sine,yy=y+.131*size+height,zz=z+.67*radius*cosine
-      rod(g,m.leaf,[x+.014*sine,y+.117*size,z+.017*cosine],[xx,yy,zz],.0019,.0012,4)
-      const base=pos.length/3
-      for(let j=0;j<6;j++){
-        const t=j/5
-        const width=.003+.036*size*Math.sin(Math.PI*t)**.78
-        for(let k=0;k<3;k++){
-          const w=width*(k-1)
-          const rise=(.099*Math.sin(2.71*t)+.018*t-turn*.158*t*t)*size
-          pos.push(xx+.102*sine*t*size+w*cosine, yy+rise-(k===1?0:.009), zz+.071*cosine*t*size-w*sine)
-          const shade=[.65,1.27,.93][k]*(.86+t*.21)
-          colors.push(green.r*shade,green.g*shade,green.b*shade)
-          if(j<5&&k<2){
-            const n=base+3*j+k
-            indices.push(n,n+3,n+1,n+3,n+4,n+1)
-          }
-        }
-      }
+    const finish=i%3===1?m.panels:m.ceramic
+    const rim=i%2?.157:.131
+    lathe(pot,finish,[[.07,.005],[.073,.01],[.092,rim-.02],[.096,rim-.018],
+      [.096,rim-.004],[.094,rim],[.085,rim],[.082,rim-.029]],21)
+    lathe(pot,finish,[[.074,0],[.09,.005],[.094,.016],[.088,.019],[.081,.009],[.067,.009]],22)
+    cyl(pot,m.iron,0,rim-.019,0,.084,.012,.083,18)
+    cyl(pot,m.brass,0,.027,0,.077,.004,.077,19)
+    const place=([dx,dy,dz]:Point)=>vec(x+dx*size,y+Math.max(.004,dy)*size,z+dz*.55*size)
+    const gold=i%3===0
+    const shoots=9+i%4
+    for(let k=0;k<shoots;k++){
+      const a=2.391*k+rand()*.201,age=k/shoots
+      const r=.036+age*.115
+      const tip:Point=[r*sin(a),rim+.057+rand()*.047+r*.1,r*cos(a)*.803]
+      rod(g,m.leaf,place([.04*sin(a),rim-.016,.031*cos(a)]).toArray(),place(tip).toArray(),.0026,.0017,4)
+      const pitch=2.495-1.45*age+rand()*.26
+      pothos(leaves,rand,tip,.11+rand()*.046,a,pitch,gold,place)
     }
+    if(!runner)continue
+    const length=(garden?.31:.226)+rand()*.139
+    const path:Point[]=[]
+    for(let j=0;j<=12;j++){
+      const t=j/12
+      const droop=Math.min(1,t*1.7)
+      const tip:Point=[runner*(.035+t*length),rim-.012+.128*sin(t*PI*1.27)+.012*sin(t*12),
+        .148*droop+.012*sin(t*11)]
+      path.push(place(tip).toArray())
+      if(!j||j%2)continue
+      const sign=j%4?1:-1
+      const node:Point=[tip[0]+.023*sign,tip[1]+.016,tip[2]]
+      rod(g,m.leaf,place(tip).toArray(),place(node).toArray(),.0022,.0015,3)
+      pothos(leaves,rand,node,.128-.052*t,sign*(.968+rand()*.774),.352+rand()*1.76,gold,place)
+    }
+    line(g,m.leaf,path,.00255,4,15)
   }
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geometry.setIndex(indices)
-  geometry.computeVertexNormals()
-  shape(g,geometry,leaves)
+  const foliage=leaves.draw(g,'retail pothos',branchingVeins().clone(),.584)
+  translucentLeaves(foliage.material)
 }

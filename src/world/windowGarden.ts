@@ -16,7 +16,7 @@ type Place=(p:Point)=>T.Vector3
 // The sides fold along the midrib and curl back into a heart-shaped base.
 // A runner hangs, a new shoot opens toward the light. Angles are in the
 // shelf frame, with +Z pointing away from the window.
-function pothos(mesh:Leaflets,r:()=>number,p:Point,len:number,dir:number,pitch:number,gold:boolean,place:Place) {
+export function pothos(mesh:Leaflets,r:()=>number,p:Point,len:number,dir:number,pitch:number,gold:boolean,place:Place) {
   const shades=gold?lime:ivy
   const color=new T.Color(shades[Math.floor(r()*shades.length)]).multiplyScalar(1.15+r()*.356)
   const w=.29+r()*.132,twist=(r()-.5)*1.23

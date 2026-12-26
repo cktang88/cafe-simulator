@@ -1,6 +1,7 @@
 // Inspect the actual 3D merchandise, independently of the room and people.
 // Set INDIVIDUAL=1 to inspect each material at full size.
-// RACK=1 FAST=1 node tools/check-merch.mjs also isolates the actual retail wall.
+// RACK=1 FAST=1 node tools/check-merch.mjs isolates the actual retail wall.
+// Add WALK=1 to compare the identical camera with the walk renderer.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -70,7 +71,7 @@ try{
       .composite(photos).jpeg({quality:95}).toFile(OUT+'/goods.jpg')
     console.log(photos.length,'distinct merchandise renders')
   }else{
-    const pictures=await page.evaluate(async({fast,theme})=>{
+    const pictures=await page.evaluate(async({fast,theme,walk})=>{
       const {Lens}=await import('/src/world/lens.ts')
       const {light}=await import('/src/world/light.ts')
       const {relight}=await import('/src/world/daylight.ts')
@@ -127,6 +128,18 @@ try{
       shoot('full',...wide)
       setSpotlight(g,'mug',true)
       shoot('spotlight',...wide)
+      if(walk){
+        const {walkView}=await import('/src/world/walkRender/view.ts')
+        l.camera.updateMatrixWorld()
+        l.scene.updateMatrixWorld()
+        const view=walkView(l,()=>{})
+        try{
+          while(!view.ready&&view.active)await new Promise(resolve=>setTimeout(resolve,16))
+          if(!view.request(innerWidth,innerHeight))throw Error('Could not render walk')
+          while(view.busy)await new Promise(resolve=>setTimeout(resolve,16))
+          shots.walk=document.querySelector('.walk-film').toDataURL('image/jpeg',.968).split(',')[1]
+        }finally{view.stop()}
+      }
       shoot('close',[-4.04,1.62,-3.175],[-4.85,1.58,-3.3],32)
       goods[0].stock=1
       goods[5].stock=0
@@ -136,7 +149,7 @@ try{
       simple?.dispose()
       l.dispose()
       return shots
-    },{fast:!!process.env.FAST,theme:process.env.THEME??'oak'})
+    },{fast:!!(process.env.FAST||process.env.WALK),theme:process.env.THEME??'oak',walk:!!process.env.WALK})
     assert.notEqual(pictures.full,pictures.spotlight)
     for(const [name,bytes] of Object.entries(pictures)){
       await writeFile(OUT+'/'+name+'.jpg',Buffer.from(bytes,'base64'))
