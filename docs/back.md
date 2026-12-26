@@ -21,11 +21,11 @@ The [shared café HDR](materials.md) supplies indoor image-based lighting. The r
 
 ## Lighting and inspection
 
-Geometry receives direct light through the window and local light from fixtures. Static contact shadows use cosine-weighted hemisphere rays against a triangle scene in [Embree 4](https://www.embree.org/). A byte per vertex stores ambient occlusion. Rebuild the lighting after changing static geometry. The baker needs a C++17 compiler, OpenMP and the Embree 4 development library, and accepts `EMBREE_INCLUDE` and `EMBREE_LIBRARY` for nonstandard installation paths. The game uses the committed binary data and runs without those native dependencies.
+Geometry receives direct light through the window and local light from fixtures. Static contact shadows and diffuse illumination use cosine-weighted hemisphere rays against a triangle scene in [Embree 4](https://www.embree.org/). The baker samples two rectangular windows and globe fixtures, tracks visibility, and integrates two diffuse bounces using each material’s average linear reflectance. Three bytes per vertex store the RGB multipliers. The single-channel format remains available for ambient occlusion alone. Direct sun and specular highlights remain live. Rebuild the lighting after changing static geometry. The baker needs a C++17 compiler, OpenMP and the Embree 4 development library, and accepts `EMBREE_INCLUDE` and `EMBREE_LIBRARY` for nonstandard installation paths. The game uses the committed binary data and runs without those native dependencies.
 
 ~~~sh
 node --import tsx tools/bakeBack.mts
-node --import tsx --test src/world/backAO.test.ts
+node --import tsx --test src/world/back*.test.ts tools/bakeBounce.test.ts
 ~~~
 
 For a quick visual check with a local bare-three checkout, set `BARE_THREE` to its folder and run from the repository root.

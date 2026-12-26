@@ -94,7 +94,7 @@ function chamber(b:Shop,level:number,heating:boolean) {
 export function ovens(b:Shop,game?:Game) {
   const level=game?.equipment.oven.level??2
   const heating=!!game?.batches.length
-  b.at([2.029,0,-.143],-half,()=>{
+  b.at([2.058,0,-.143],-half,()=>{
     b.solid([0,1.175,.086],[1.275,2.35,1.018])
     wheels(b,1.064,.629)
     b.box([0,.171,0],[1.244,.134,.807],'steel',.009)
@@ -120,7 +120,7 @@ function bun(b:Shop,x:number,y:number,z:number) {
 
 export function bakeryRack(b:Shop) {
   const depth=.618, width=.71
-  b.at([-1.612,0,-1.172],-.121,()=>{
+  b.at([-1.881,0,-1.172],-.121,()=>{
     b.solid([0,1.178,0],[width,2.324,depth])
     wheels(b,width-.051,depth-.051)
     for(const front of [-1,1]) {

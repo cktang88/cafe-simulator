@@ -71,7 +71,7 @@ export class Shop {
     const tint = typeof surface === 'number' ? surface : typeof surface === 'string' ? 0xffffff : surface[1]
     let batch = this.batches.get(kind)
     if (!batch) {
-      batch = {mat:finish(kind),pieces:[],verts:0,indices:0}
+      batch = {mat:finish(kind,this.room),pieces:[],verts:0,indices:0}
       this.batches.set(kind,batch)
     }
     batch.pieces.push({geo,matrix:this.pose.clone().multiply(matrix(p,rotation,scale)),color:new T.Color(tint),uv})

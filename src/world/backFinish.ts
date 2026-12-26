@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { nearby } from './backLight'
 
 export type Finish =
   'satin'|'matte'|'rubber'|'steel'|'chrome'|'iron'|'brass'|'copper'|
@@ -7,8 +8,9 @@ export type Finish =
   'sky'|'fall'|'glow'|'heat'|'cool'|'paper'
 
 function texture(name: string, color=false) {
-  if (typeof document==='undefined') return new T.Texture()
-  const map=new T.TextureLoader().load((import.meta.env?.BASE_URL ?? 'public/')+'back/'+name+'.webp',()=>{})
+  const map=typeof document==='undefined' ? new T.Texture() :
+    new T.TextureLoader().load((import.meta.env?.BASE_URL ?? 'public/')+'back/'+name+'.webp',()=>{})
+  map.name=name
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.anisotropy = 4
   if (color) map.colorSpace = T.SRGBColorSpace
@@ -17,9 +19,16 @@ function texture(name: string, color=false) {
 
 const linear = (r:number,g:number,b:number) => new T.Color().setRGB(r,g,b)
 
-export function finish(kind: Finish): T.Material {
+export function finish(kind: Finish,room:string): T.Material {
   function standard(props: T.MeshStandardMaterialParameters) {
-    return new T.MeshStandardMaterial({name:kind,vertexColors:true,...props})
+    const mat=new T.MeshStandardMaterial({name:kind,vertexColors:true,...props})
+    switch (kind) {
+      case 'steel': case 'brass': case 'chrome': case 'copper': return nearby(mat,room,'metal')
+      case 'smoke': case 'glass': return nearby(mat,room,'glass')
+      case 'glaze': case 'marble': case 'pottery': return nearby(mat,room,'ceramic')
+      case 'glow': return nearby(mat,room,'globe')
+      default: return mat
+    }
   }
   function mapped(name:string, scale:number, roughness:number, color=linear(1,1,1)) {
     return standard({
@@ -35,7 +44,7 @@ export function finish(kind: Finish): T.Material {
     case 'concrete': return mapped('concrete',.76,.79,linear(1.8,1.56,1.37))
     case 'marble': return standard({map:texture('marble-d',true),color:0xfff0db,
       roughnessMap:texture('marble-r'), roughness:.69, metalness:.09})
-    case 'steel': return standard({color:0xf4f2ed, metalness:.92, roughness:.68,
+    case 'steel': return standard({color:0xf4f2ed, metalness:.933, roughness:.598,
       roughnessMap:texture('steel-r'),normalMap:texture('steel-n'),normalScale:new T.Vector2(.68,.68)})
     case 'iron': return standard({color:0x4c4238, roughness:.38, metalness:.78})
     case 'chrome': return standard({color:0xf3f4ef, metalness:.98, roughness:.145})
@@ -59,7 +68,7 @@ export function finish(kind: Finish): T.Material {
     case 'flour': return standard({
       map:texture('flour',true), roughness:.87, opacity:.43, transparent:true, depthWrite:false,
     })
-    case 'glow': return standard({color:0xd39146, roughness:.15, emissive:linear(2.14,1.04,.32),metalness:.13})
+    case 'glow': return standard({color:0xd39146, roughness:.15, emissive:linear(2.36,1.09,.34),metalness:.13})
     case 'sky': case 'fall': case 'heat': case 'cool': {
       const color = {
         sky:linear(4.7,3.95,2.45), fall:linear(2.65,2.17,1.56),
