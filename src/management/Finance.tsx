@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { BadgeDollarSign, Coffee, CupSoda, ReceiptText } from 'lucide-react'
+import { BadgeDollarSign, Check, Coffee, CupSoda, ReceiptText } from 'lucide-react'
 import {
   available, borrow, cashChange, fixedCosts, INTEREST, margin, MAX_LOAN, openingHelp, profit, RENT, repay,
   restockQuote, setBudget, spending, weekday, type Game, type Ledger,
 } from '../sim'
-import { cash, Choices, LinkButton, Meter, Metric, money, percent, Stepper, type PanelProps } from './common'
+import { cash, Choices, LinkButton, Meter, Metric, money, percent, Stepper, useQuote, type PanelProps } from './common'
 import {tradingTarget} from '../sim/business'
 import {ingredientCost} from '../sim/inventory'
 import {SupplierAccount} from './SupplierAccount'
@@ -34,9 +34,15 @@ function SummaryLine({label, value, emphasis = false}: {label: string; value: nu
 function Credit({game, change}: Pick<PanelProps,'game'|'change'>) {
   const [mode, setMode] = useState('borrow')
   const [amount, setAmount] = useState(100)
+  const [posted, setPosted] = useState('')
   const draw = mode === 'borrow'
   const max = draw ? MAX_LOAN - game.loan : Math.max(0, Math.min(game.money, game.loan))
   const value = Math.round(Math.min(max, amount) * 100) / 100
+  const transfer = useQuote(mode+'/'+value, () => change(() => {
+    const issue = draw ? borrow(game, value) : repay(game, value)
+    if (!issue) setPosted((draw ? 'Borrowed ' : 'Repaid ') + money(value))
+    return issue
+  }))
   return <div className="mg-card mg-stack mg-credit">
     <div className="mg-between">
       <h3>Credit line</h3>
@@ -45,13 +51,21 @@ function Credit({game, change}: Pick<PanelProps,'game'|'change'>) {
     <SummaryLine label="Balance owed" value={game.loan}/>
     <Meter value={game.loan / MAX_LOAN} name="Credit used"/>
     <small>Up to {cash(MAX_LOAN)} · {(INTEREST * 100).toFixed(2)}% daily interest on your closing balance.</small>
-    <Choices name="Credit action" value={mode} options={[{id:'borrow',name:'Borrow'},{id:'repay',name:'Repay'}]} onChange={setMode}/>
-    {value > 0 ? <>
+    <Choices name="Credit action" value={mode} options={[{id:'borrow',name:'Borrow'},{id:'repay',name:'Repay'}]} onChange={mode=>{setMode(mode);setPosted('')}}/>
+    {posted ? <>
+      <div className="mg-between">
+        <strong className="mg-row mg-green" role="status"><Check size={16}/> {posted}</strong>
+        {value>0&&<button type="button" className="mg-link" onClick={()=>setPosted('')}>
+          {draw ? 'Borrow more' : 'Another payment'}
+        </button>}
+      </div>
+      <small>{game.loan ? 'Daily interest · '+money(interest(game.loan)) : 'Your balance is clear.'}</small>
+    </> : value > 0 ? <>
       <div className="mg-between">
         <Stepper name="Credit amount" currency value={value} max={max} min={.01} step={50} onChange={setAmount}/>
         <button type="button" className="mg-link" onClick={() => setAmount(max)}>Max {cash(max)}</button>
       </div>
-      <button type="button" className="mg-primary" onClick={() => change(() => draw ? borrow(game, value) : repay(game, value))}>
+      <button type="button" className="mg-primary" data-purchase {...transfer}>
         {draw ? 'Borrow' : 'Repay'} {money(value)}
       </button>
       <small>New daily interest · {money(interest(game.loan + (draw ? value : -value)))}</small>

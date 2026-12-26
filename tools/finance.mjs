@@ -21,7 +21,7 @@ const browser = await chromium.launch({executablePath:process.env.CHROME || '/us
 const errors = []
 async function load(game, width = 1280, height = 800) {
   assert(validateGame(game))
-  const page = await browser.newPage({viewport:{width,height},reducedMotion:'reduce'})
+  const page = await browser.newPage({viewport:{width,height},reducedMotion:'reduce',hasTouch:true})
   page.setDefaultTimeout(12_000)
   page.on('pageerror',e => errors.push(e.message))
   await page.addInitScript(({key,game}) => localStorage.setItem(key,JSON.stringify({game,stage:'play'})),{key,game})
@@ -69,6 +69,35 @@ try {
   await g.getByRole('button',{name:'Repay $100.00'}).click()
   assert.match(await goal.innerText(),/\$449.00 costs/)
   await g.close()
+
+  // Blur commits a typed amount. Charging that amount under the old
+  // button, or accepting the same transfer twice, changes closing costs.
+  for (const [width,height,method] of [[390,844,'tap'],[1366,800,'click']]) {
+    const p = await load(createGame(42),width,height)
+    const button = name => p.getByRole('button',{name,exact:true})
+    const credit = p.getByRole('textbox',{name:'Credit amount'})
+    const balance = () => p.evaluate(key=>JSON.parse(localStorage.getItem(key)).game.loan,key)
+    for (const [mode,old,updated,total] of [['Borrow',100,700,700],['Repay',700,120,580]]) {
+      if (mode==='Repay') await button(mode).click()
+      await credit.fill(String(updated))
+      await button(mode+' '+money(old))[method]()
+      assert.equal(await balance(),mode==='Borrow'?0:700)
+      const next = button(mode+' '+money(updated))
+      await next.scrollIntoViewIfNeeded()
+      const bounds = await next.boundingBox()
+      const tap = () => (method==='tap'?p.touchscreen:p.mouse)[method](bounds.x+bounds.width/2,bounds.y+bounds.height/2)
+      await tap()
+      await p.waitForTimeout(425)
+      await tap()
+      assert.equal(await balance(),total)
+      if (mode==='Borrow') {
+        await button('Borrow more').click()
+        assert.equal(await balance(),total)
+      }
+    }
+    await size(p,320,568,'receipt-compact')
+    await p.close()
+  }
 
   const loss = createGame(121)
   loss.decor.layout.fill(null)
