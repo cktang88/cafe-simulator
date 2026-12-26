@@ -1,64 +1,14 @@
 import * as T from 'three'
+import {fingers,handAxes,sleeve} from './guestHands'
 import {limb} from './limb'
 import {atTable,deskHeight,deskReach,speechAt,type TableMoment} from './guestMotion'
 import {guestProp,type TableProp} from './guestProps'
 import {dispose} from './build'
 import {drinking} from './sip'
 
-const {smoothstep,degToRad,damp}=T.MathUtils
+const {smoothstep,damp}=T.MathUtils
 // The actor index determines cuff width, earring depth and hairstyle.
 const earDistance=[.1,.094,.116,.115,.105,.114,.109,.115,.108,.106,.109,.103,.115,.106,.1,.105]
-
-// Rocketbox hand axes point toward the fingertips (+X) and out of the
-// palm (+Y). Both hands use the same axes but the thumb joints mirror.
-function handAxes(x:T.Vector3,y:T.Vector3){
-  x.normalize()
-  const z=new T.Vector3().crossVectors(x,y).normalize()
-  y.crossVectors(z,x)
-  return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))
-}
-
-function fingers(actor:T.Group,side:string,sign:number){
-  const bones:T.Object3D[]=[]
-  for(let f=0;f<5;f++)for(let j=0;j<3;j++){
-    bones.push(actor.getObjectByName(side+'Finger'+f+(j?j:''))!)
-  }
-  const rotation=new T.Quaternion(),angle=new T.Euler()
-  return (weight:number,grip:'phone'|'type'|'rest'|'chat'|'page',time:number,hold=0)=>{
-    for(let f=0;f<5;f++){
-      const beat=time*(15.7+f*.728)+f*2.143+sign
-      const tap=smoothstep(Math.sin(beat),-.53,.81)*smoothstep(Math.sin(time*1.7),-.9,.32)
-      const tick=smoothstep(Math.sin(time*4.22),-.76,.72)
-      for(let j=0;j<3;j++){
-        let x=0,y=0,z=0
-        if(f===0){
-          x=j?0:81
-          y=j?0:-4
-          z=j===0?-29:j===1?16:11
-          if(grip==='phone'){
-            x=j?0:78
-            y=j?0:39
-            z=j===0?-36+tick*6:j===1?45:28
-          }
-        }else{
-          y=j?0:2-f
-          if(grip==='phone')z=(j===0?1:j===1?9:13)+(f-2)*1.23
-          if(grip==='type')z=(j===0?4+tap*4:j===1?22+tap*5:9+tap*9)-(f-2)*.4
-          if(grip==='page'||grip==='rest')z=j===0?7:j===1?10:9
-          if(grip==='chat')z=(j===0?9:j===1?16:6)+(f-1)*2.6
-        }
-        if(hold){
-          x+=(f===0?(j?0:99)-x:-x)*hold
-          y+=(f===0?(j?0:2)-y:-y)*hold
-          const curl=f===0?(j===0?-8:j===1?36:25):(j===0?5:j===1?33:20)
-          z+=(curl-z)*hold
-        }
-        angle.set(degToRad(sign*x),degToRad(sign*y),degToRad(z))
-        bones[f*3+j].quaternion.slerp(rotation.setFromEuler(angle),weight)
-      }
-    }
-  }
-}
 
 export interface GuestLook {
   target:T.Vector3
@@ -138,10 +88,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     const sign=i?-1:1
     const bend=limb(actor,side+'UpperArm',side+'Forearm',side+'Hand')
     const curl=fingers(actor,side,sign)
-    const fore=actor.getObjectByName(side+'Forearm')!.quaternion
-    const end=actor.getObjectByName(side+'Hand')!.quaternion
-    const turn=new T.Quaternion()
-    const axis=new T.Vector3(1,0,0)
+    const untwist=sleeve(actor,side)
     const restX=.218+.008*Math.sin(id*3.871+sign*1.14)
     const restZ=.18+.008*Math.sin(id*5.24+sign*.82)
     const aiming=new T.Vector3(),hand=new T.Quaternion()
@@ -190,19 +137,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       if(!i)pole.set(.64+.25*look.lift,-1-.29*look.lift,-.2+.37*look.lift)
       if(i)pole.set(mobile?-.49+.32*look.call:-.64,-1,mobile?-.31+1.37*look.call:-.2)
       bend(weight,aiming,pole,hand)
-      // A captured roll near ±π can wind a sleeve around the elbow
-      // when the IK wrist points back at the table. Share the shortest
-      // axial rotation across forearm and wrist, preserving both the
-      // reach and the absolute orientation of the hand.
-      const a=2*Math.atan2(fore.x,fore.w),b=2*Math.atan2(end.x,end.w)
-      let twist=Math.atan2(Math.sin(a+b),Math.cos(a+b))
-      // Reaching toward the ear rolls the right palm inward. Stay on
-      // that branch when the screen tilt crosses 180 degrees.
-      if(i&&mobile&&twist<-.5)twist+=Math.PI*2
-      const delta=.56*twist-a
-      turn.setFromAxisAngle(axis,weight*Math.atan2(Math.sin(delta),Math.cos(delta)))
-      fore.multiply(turn)
-      end.premultiply(turn.invert())
+      untwist(weight,!!i&&mobile)
       curl(weight,pose,time,hold)
     }
   })
