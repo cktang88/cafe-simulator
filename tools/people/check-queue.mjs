@@ -96,6 +96,40 @@ try{
         rows.push(row)
       }
       rows.push({id,turns})
+      // Fingers can extend beyond the last joint. Sample the actual
+      // skinned hand as the guest greets the cashier and queries a cup.
+      const body=root.getObjectByName('actor_body')
+      const {skinIndex,skinWeight}=body.geometry.attributes
+      const hand=[]
+      for(let i=0;i<skinIndex.count;i++)for(let j=0;j<4;j++){
+        if(skinWeight.getComponent(i,j)<.33)continue
+        const bone=body.skeleton.bones[skinIndex.getComponent(i,j)]
+        if(!/Hand|Finger/.test(bone.name))continue
+        hand.push(i)
+        break
+      }
+      const edge=-.48-lane(0).z
+      for(const ready of [false,true]){
+        const name=ready?'Priya':'Nia'
+        const row={id,name,ready,skin:hand.length,margin:1,reach:0,lift:0,loose:0}
+        Object.assign(root.userData,{customer:name,ready,cupConcern:+ready})
+        for(let i=0;i<32;i++){
+          const t=i*.05
+          root.userData.cupGlance=ready?Math.max(0,Math.min(1,(t-.1)/.21,(.87-t)/.36)):0
+          person.update(.05,false,!ready||t<.95)
+          root.updateMatrixWorld(true)
+          const l=point(arm[0][2]),r=point(arm[1][2])
+          if(i<16)row.lift=Math.max(row.lift,l.y,r.y)
+          row.loose=Math.max(row.loose,Math.min(l.y,r.y))
+          for(const index of hand){
+            body.getVertexPosition(index,v)
+            row.margin=Math.min(row.margin,Math.max(edge-v.z,v.y-1.036))
+            row.reach=Math.max(row.reach,v.z)
+          }
+        }
+        rows.push(row)
+      }
+      Object.assign(root.userData,{ready:false,cupConcern:0})
       // Standing in the second spot, aim at the shop objects in world
       // space. Both eyes must find them and then look away again.
       const spot=lane(1)
@@ -138,6 +172,7 @@ try{
   const poses=rows.filter(r=>'contact' in r)
   if(process.env.DETAIL)console.table(poses)
   if(process.env.DETAIL)console.table(rows.filter(r=>'looking' in r))
+  if(process.env.DETAIL)console.table(rows.filter(r=>'skin' in r))
   console.log('Motion ranges at the counter',Object.fromEntries(
     ['turn','lateral','contact','gesture','still','retract','elbows'].map(key=>{
       const values=poses.map(p=>p[key])
@@ -145,6 +180,12 @@ try{
     })))
   for(const row of rows){
     const reason=JSON.stringify(row)
+    if('skin' in row){
+      assert(row.skin>750&&row.margin>.012,reason)
+      assert(row.lift>1.08&&row.loose<.925,reason)
+      if(row.ready)assert(row.reach>.338&&row.reach<.4,reason)
+      continue
+    }
     if('looking' in row){
       assert(row.looking>12&&row.away>30,reason)
       if(row.name==='Priya')assert(row.near>=40&&row.far<=80,reason)

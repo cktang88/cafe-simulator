@@ -14,6 +14,7 @@ const {sin,cos}=Math
 const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 type Waiting=TableMoment & {
   customer?:string; activity?:string; task?:string; patience?:number; ready?:boolean; checking?:boolean; speech?:number
+  cupGlance?:number
 }
 
 function wristwatch(bone:T.Object3D,rig:string){
@@ -40,6 +41,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   const offset=v(-.042,-.105,tall?.055:.0505)
   let visitor='',tone:ReturnType<typeof character>='easygoing',phase=0
   let weight=0,check=0,call=0,speak=0,fold=0,turn=0,dominant=1,habit=0,shift=0,glance=0
+  let speakingFor=0,issue=0
   const sleevePoint=v(0,0,0),joint=new T.Quaternion(),local=v(0,0,0)
   let device:T.Group|undefined,watch:T.Group|undefined
   // Three skips writing a captured track if consecutive samples match.
@@ -70,6 +72,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const goal=v(0,0,0),target=v(0,0,0),pole=v(0,0,0),hand=new T.Quaternion()
     const across=handAxes(v(-s,-.23,-.17),v(-s*.21,-.22,-1))
     const open=handAxes(v(-s*.32,.29,1),v(-s*.67,.69,-.27))
+    const close=handAxes(v(-s*.83,.52,.52),v(-s*.24,.6,-1))
+    const offer=handAxes(v(-s*.19,.29,1),v(-s*.31,1,-.16))
     const relaxed=handAxes(v(-s*.135,-.95,.18),v(-s,0,-.26))
     const read=handAxes(v(-.74,.13,.64),v(-.16,-.84,.41))
     const angle=new T.Quaternion()
@@ -108,6 +112,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
           pole.lerp(local.set(.29*s,-.34,-.78),fold)
         }
         goal.lerp(target,fold)
+        // Clear the jacket and scarf on the way across the torso.
+        if(forward)goal.z+=.242*fold*(1-fold)
       }
       if(!i){
         target.set(.122,1.154+lift,.269+.008*sin(t))
@@ -135,15 +141,26 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       if(device)device.visible=call*weight>.28
       if(speak>.001){
         const beat=.5+.5*sin(t*4.71)
-        target.set(s*(.163+.048*sin(t*2.93)),1.125+lift+.095*beat,.261+.052*beat)
+        const inward=tone==='reserved'||tone==='particular'
+        const width=tone==='chatty'?.086:.048
+        target.set(s*(.163+width*sin(t*2.93)),1.125+lift+.095*beat,.261+.052*beat)
+        if(inward){
+          target.y+=.062
+          target.z-=.041
+        }
+        // The order is still on the bar. Leave room for a wide tray
+        // while opening the palm toward the item under discussion.
+        target.lerp(local.set(.13*s,1.204+lift,.247),issue)
         pole.lerp(gesturingElbow,emphasis)
         goal.lerp(target,emphasis)
-        hand.slerp(open,emphasis)
+        hand.slerp(angle.copy(inward?close:open).slerp(offer,issue),emphasis)
         if(emphasis>.23)shape='chat'
       }
       bend(weight,goal,pole,hand)
       untwist(weight,i===1&&call>.02)
-      curl(weight,shape,time,shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold:0)
+      const hold=shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold
+        :shape==='chat'&&tone==='reserved'?.54*(1-issue):0
+      curl(weight,shape,time,hold)
       if(!forward&&fold>.001){
         sleevePoint.set(0,0,0)
         joint.identity()
@@ -167,7 +184,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       applied=true
       if(device)device.visible=false
       if(watch)watch.visible=false
-      weight=check=call=speak=fold=glance=0
+      weight=check=call=speak=fold=glance=speakingFor=issue=0
       carry??=carryPose(actor,rig)
       const handoff=data.carry.userData.collect
       if(handoff){
@@ -188,11 +205,12 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     if(!data.customer||weight<.012||data.activity==='lowering'||data.activity==='seated'){
       if(device)device.visible=false
       if(watch)watch.visible=false
-      weight=check=call=speak=fold=glance=0
+      weight=check=call=speak=fold=glance=speakingFor=issue=0
       return
     }
     if(visitor!==data.customer){
       visitor=data.customer
+      speakingFor=0
       tone=character({customer:visitor})
       phase=preferenceRoll(visitor,54)*Math.PI*2
       habit=preferenceRoll(visitor,88)
@@ -213,16 +231,23 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const present=data.main&&!data.ready
     const beats=.627+.31*sin(time*2.53+phase)+.092*sin(time*.931+phase)
     const emphasis=tone==='chatty'?1:tone==='easygoing'?.872:tone==='brisk'?.667:.62
-    const speaking=present?beats*emphasis*(data.speech??1):0
+    // Give a short greeting its own beat, independent of the capture
+    // phase at arrival. Quiet guests keep that motion closer to the body.
+    const voice=present?(data.speech??1):0
+    speakingFor=voice>.15?speakingFor+dt:0
+    const start=speakingFor-.171*(1-habit)
+    const accent=smoothstep(start,0,.244)*(1-smoothstep(start,.443,.928))
+    const speaking=voice*Math.max(beats*emphasis,(.67+.28*emphasis)*accent)
+    issue=step(issue,data.checking?(data.cupGlance??0):0)
     check=step(check,checkTime)
     call=step(call,mobile?1:0)
     fold=step(fold,folded?1:0)
-    speak=step(speak,(1-check)*(data.reply?talk*(engaged?1:.54):speaking))
+    speak=step(speak,(1-check)*Math.max(issue,data.reply?talk*(engaged?1:.54):speaking))
 
     const t=time+phase
     // Sway above planted feet and let the recorded hips keep their own
     // timing. The shoulder line turns towards the active hand.
-    spine.rotateZ(weight*(.046+.066*speak+.04*call))
+    spine.rotateZ(weight*(.046+.066*speak+.04*call+.071*accent))
     const sway=.04*sin(.82*t)+.037*dominant+.035*weight*sin(.53*t+phase)
     shift=.305*sway
     spine.rotateY(weight*sway)
