@@ -12,12 +12,36 @@ try{
  await page.goto(new URL('/__look',app.resolvedUrls.local[0]).href)
  const results=await page.evaluate(async()=>{
   const {makePerson}=await import('/src/world/people.ts')
+  const {pickupMark}=await import('/src/world/orderView.ts')
+  const {lane}=await import('/src/world/castPath.ts')
   const result=[]
   for(let id=0;id<16;id++){
    const p=await makePerson(id,'guest'),{root}=p
    const eyes=['LEye','REye'].map(name=>root.getObjectByName(name))
    const point=root.position.clone(),q=root.quaternion.clone(),target=point.clone(),v=point.clone()
    const poses=[]
+   const angleToLens=eye=>{
+    const axis=point.set(1,0,0).applyQuaternion(eye.getWorldQuaternion(q))
+    return axis.angleTo(eye.getWorldPosition(v).sub(target).negate())*180/Math.PI
+   }
+   // A ticket can open before the guest has loaded. Re-aim the still
+   // pose as soon as the camera follows the guest to the side counter.
+   Object.assign(root.userData,{main:true,checking:false,atTill:true,seated:0,ready:true,holdPose:true,activity:'waiting'})
+   for(const [task,place] of [['ticket',lane(0)],['pickup',pickupMark]]){
+    root.position.set(place.x,0,place.z)
+    root.rotation.y=place.yaw
+    target.set(-.329,1.566,.893)
+    for(const offset of [0,place.x]){
+     target.x=-.329+offset
+     root.userData.ownerPoint=root.worldToLocal(target.clone())
+     p.update(0,false,false)
+    }
+    const [left,right]=eyes.map(angleToLens)
+    poses.push([task,(left+right)*.5,Math.max(left,right)])
+   }
+   root.position.set(0,0,0)
+   root.rotation.y=0
+   Object.assign(root.userData,{atTill:false,holdPose:false})
    for(const task of ['waiting','laptop','read','chat','phone','break']){
     let total=0,max=0,samples=0
     for(const sign of [-1,1]){
@@ -31,9 +55,7 @@ try{
       p.update(.073,false,j<15)
       if(j<7)continue
       for(const eye of eyes){
-       const axis=point.set(1,0,0).applyQuaternion(eye.getWorldQuaternion(q))
-       const diff=eye.getWorldPosition(v).sub(target).negate()
-       const slip=axis.angleTo(diff)*180/Math.PI
+       const slip=angleToLens(eye)
        total+=slip
        max=Math.max(max,slip)
        samples++
@@ -50,5 +72,5 @@ try{
  for(const [id,poses] of results){
    for(const [task,mean,max] of poses)assert(mean<1&&max<3,JSON.stringify({id,task,mean,max}))
  }
- console.log('Checked eye contact on all 16 guest rigs from both sides of each table, plus the counter.')
+ console.log('Checked eye contact on all 16 guest rigs at the till, at pickup and from both sides of each table.')
 }finally{await browser?.close();await app.close()}
