@@ -1,3 +1,4 @@
+import {housePour,pours} from '../sim/pours'
 import {listedPortions} from './sellable'
 import {ingredientCost} from '../sim/inventory'
 import {cents} from '../sim/common'
@@ -416,7 +417,8 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   const generated = defaultName(game, recipe)
   const item = designProduct({...recipe, name: name ?? generated})
   item.price = price ?? item.suggested
-  const snapshot = JSON.stringify([item.name, item.price, special, item.base, item.temp, item.color,
+  const pattern=housePour(item)
+  const snapshot = JSON.stringify([item.name, item.price, special, item.base, item.temp, item.color, pattern,
     item.flavor, item.topping, item.milk, item.decaf])
   const initial = useRef(snapshot)
   const dirty = snapshot !== initial.current
@@ -463,7 +465,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   const warn = !invalid && !firstOrder?.blocked && excess>0
   const save = (prepare = false) => change(() => {
     const result = editing
-      ? editProduct(game, existing.id, {name: item.name, price: item.price, color: item.color, special})
+      ? editProduct(game, existing.id, {name: item.name, price: item.price, color: item.color, special, pour:item.pour})
       : prepare && firstOrder ? addAndPrepare(game,item,special,firstOrder.charge) : addProduct(game, item)
     if (!result) {
       if (editing) screen('')
@@ -582,6 +584,12 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
               </div>}
             </div>
           </div>
+          {pattern&&<div className="recipe-art">
+            <span className="mg-eyebrow">Milk art</span>
+            <Choices name="Milk art" value={pattern}
+              options={pours.map(id=>({id,name:id[0].toUpperCase()+id.slice(1)}))}
+              onChange={pour=>setRecipe({...recipe,pour})}/>
+          </div>}
           <div className="mg-metrics recipe-costs">
             <Metric name={item.temp ? 'Ingredients' : 'Unit cost'}>{money(item.cost)}</Metric>
             <Metric name={item.temp ? 'For here' : 'Per sale'}><span className={contribution <= 0 ? 'mg-warn' : 'mg-green'}>{money(contribution)}</span></Metric>

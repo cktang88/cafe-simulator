@@ -186,6 +186,31 @@
 .ledger .recipe-page .recipe-costs { gap:10px; flex-wrap:nowrap; justify-content:space-between }
 .ledger .recipe-page .recipe-costs .mg-metric { flex:0 1 auto }
 .recipe-page .recipe-cup { margin-top:-7px }
+.recipe-page .recipe-art {
+  display:flex;align-items:center;gap:clamp(7px,1.3cqi,15px);color:var(--book);
+}
+.ledger .mg .recipe-art .mg-eyebrow { white-space:nowrap;letter-spacing:.07em }
+.ledger .mg .recipe-art .mg-choices {
+  display:grid;grid-template-columns:1fr 1fr 1.3fr 1fr;gap:4px;flex:1;min-width:0;
+}
+.ledger .mg .recipe-art .mg-choices button { padding-inline:1px;min-height:38px;font-size:clamp(11px,1.4cqi,13px) }
+@container desk (min-width:681px) {
+ .ledger .mg .recipe-page .mg-preview:has(.recipe-art) { gap:9px }
+ .recipe-page .mg-preview:has(.recipe-art) .mg-art-stage { padding-block:8px;gap:4px }
+ .recipe-page .mg-preview:has(.recipe-art) .mg-art-stage .product-art { width:145px!important;height:145px!important }
+}
+@container desk (max-width:680px) {
+ .recipe-page .recipe-art { order:-1 }
+ .ledger .mg .recipe-art .mg-choices button { font-size:12px }
+}
+@container desk (max-width:340px) {
+ .ledger .mg .recipe-art .mg-choices button { font-size:11px }
+}
+@media (max-height:510px) {
+ .recipe-page .recipe-art { flex-wrap:wrap;gap:3px }
+ .ledger .mg .recipe-art .mg-choices { min-width:179px }
+}
+
 .recipe-page .recipe-amounts { border-block:1px solid var(--rule); color:var(--book) }
 .recipe-page .recipe-amounts summary { padding-block:11px; cursor:pointer; font-weight:680; font-size:13px }
 .recipe-page .recipe-amounts>div { padding-bottom:10px }
