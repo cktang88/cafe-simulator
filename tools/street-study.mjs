@@ -11,7 +11,9 @@ const defaults={
   gallery:{from:[-4.64,1.52,-7.47],to:[-6.77,2.25,-18.78],fov:29,hour:11},
   evening:{from:[-2.85,1.59,-7.65],to:[-2.66,1.9,-18.78],fov:37,hour:21},
   side:{from:[4.55,1.55,-5.5],to:[16.67,2.21,-5.5],fov:37,hour:15},
-  crossing:{from:[4.22,1.56,-7.1],to:[6.6,1.38,-13.58],fov:52,hour:10,weather:'Rain',seconds:10},
+  yield:{from:[4.44,1.58,-6.63],to:[12.1,1.04,-7.8],fov:47,hour:7,seconds:9.6},
+  clear:{from:[4.44,1.58,-6.63],to:[12.1,1.04,-7.8],fov:47,hour:7,seconds:19.61},
+  crossing:{from:[4.22,1.56,-7.1],to:[6.6,1.38,-13.58],fov:52,hour:10,weather:'Rain',seconds:61.4},
 }
 const names=process.argv.slice(2)
 const shots=SHOTS?JSON.parse(SHOTS):(names.length?names:Object.keys(defaults)).map(name=>({name,...defaults[name]}))

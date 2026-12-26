@@ -225,18 +225,70 @@ function lights(front:StreetMesh,back:StreetMesh,trim:StreetMesh){
 }
 
 function contact(){
-  const b=new StreetMesh(),n=32,data=new Uint8Array(4*n*n)
+  const b=new StreetMesh(),n=64,data=new Uint8Array(4*n*n)
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const r=((x+.5)*2/n-1)**4+((y+.5)*2/n-1)**4
+    const r=(((x+.5)*2/n-1)*2.164)**4+(((y+.5)*2/n-1)*3.46)**4
     data.set([255,255,255,Math.round(Math.max(0,1-r)**2*255)],(y*n+x)*4)
   }
   const map=new T.DataTexture(data,n,n)
   map.magFilter=T.LinearFilter
   map.needsUpdate=true
-  b.patch(0,.016,0,5.32,2.886)
-  for(const x of ends)for(const z of ends)b.patch(x*axle,.018,z*.776,.906,.49)
+  b.patch(0,.019,0,11.5,10.)
   const shade=new T.MeshLambertMaterial({color:0x030303,map,transparent:true,opacity:.891,depthWrite:false})
-  return {b,shade}
+  const brake={value:0}
+  shade.customProgramCacheKey=()=>'car road shadow'
+  shade.onBeforeCompile=shader=>{
+    shader.uniforms.stopLamps=brake
+    shader.vertexShader='varying vec2 pavement; varying vec2 facing;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>',`
+        pavement=position.xz;
+        facing=modelMatrix[0].xz;
+        #include <begin_vertex>
+      `)
+    // The road is rendered once per camera. Sweep two rounded rectangles
+    // from the tires toward the projected roof. Both depend on the sun
+    // direction and strength, so the moving shadow tracks the tree shadows.
+    shader.fragmentShader=`
+      varying vec2 pavement;
+      varying vec2 facing;
+      uniform float stopLamps;
+      float swept(vec2 p, vec2 stepTo, vec2 radius, float softness){
+        vec2 k=stepTo/radius,q=p/radius;
+        float t=clamp(dot(q,k)/max(.0001,dot(k,k)),0.,1.);
+        vec2 edge=max(vec2(0.),abs(p-stepTo*t)-radius+.22);
+        return 1.-smoothstep(.22-softness,.22+softness,length(edge));
+      }
+    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float daylight=0.,direct=0.;
+      vec2 shadowStep=vec2(0.);
+      #if defined(CAFE_SUN) || NUM_DIR_LIGHTS > 0
+        vec3 sun=inverseTransformDirection(directionalLights[0].direction,viewMatrix);
+        vec2 side=vec2(-facing.y,facing.x);
+        shadowStep=-vec2(dot(sun.xz,facing),dot(sun.xz,side))/max(.39,sun.y);
+        daylight=smoothstep(.0,1.22,directionalLights[0].color.g);
+        direct=smoothstep(.67,6.7,directionalLights[0].color.r);
+      #endif
+      float low=swept(pavement-shadowStep*.184,shadowStep*.637,vec2(1.937,.857),.188);
+      float high=swept(pavement+vec2(.348,0.)-shadowStep*.826,shadowStep*.58,vec2(1.17,.684),.258);
+      vec2 wheel=(abs(pavement)-vec2(1.269,.774))*vec2(3.1,5.7);
+      float contact=1.-smoothstep(.03,1.,dot(wheel,wheel));
+      float shade=max(.70*direct*max(low,high),max(diffuseColor.a,.921*contact));
+      // Twin cuts of headlights on the ground and a shorter red pool that
+      // brightens when the car is waiting. The road plane clips at the curb.
+      vec2 d=vec2(pavement.x,abs(pavement.y)-.62);
+      float wide=.371+max(.0,d.x-1.93)*.31;
+      vec2 front=vec2((d.x-3.)*.385,d.y/wide);
+      vec2 rear=vec2((d.x+2.13)*1.36,d.y*1.89);
+      float head=(1.-daylight)*(1.-smoothstep(.01,1.,dot(front,front)))*smoothstep(1.91,2.91,d.x);
+      float stop=(1.-daylight)*(.17+.49*stopLamps)*(1.-smoothstep(.0,1.,dot(rear,rear)));
+      float glow=head+stop;
+      outgoingLight=mix(vec3(.005,.003,.003),vec3(.143,.103,.064),head);
+      outgoingLight+=stop*vec3(.092,.007,.004);
+      diffuseColor.a=max(shade,.72*glow);
+      #include <opaque_fragment>
+    `)
+  }
+  return {b,shade,brake}
 }
 
 function clearcoat(material:T.MeshStandardMaterial){
@@ -304,11 +356,12 @@ export function streetCar(paint:number){
   root.add(b)
   a.position.set(axle,tire,0)
   b.position.set(-axle,tire,0)
-  const {b:shadow,shade}=contact()
+  const {b:shadow,shade,brake}=contact()
   shadow.draw(root,'road contact',shade)
   return {root,pose(distance:number,braking:boolean){
     a.rotation.z=b.rotation.z=-distance/tire
     tail.emissiveIntensity=braking?2.831:.259
+    brake.value=+braking
   }}
 }
 
@@ -316,7 +369,7 @@ type Car=ReturnType<typeof streetCar>
 export function vehicles(actors:T.Group,tracks:number){
   const forecast=traffic(tracks)
   const cars=new Map<number,Car>()
-  const extent=new T.Sphere(new T.Vector3(),3.164)
+  const extent=new T.Sphere(new T.Vector3(),5.64)
   let current:Car|undefined
   function hide(){
     if(!current)return false

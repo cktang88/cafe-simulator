@@ -84,7 +84,7 @@ try{
        elapsed=walk
        for(let i=0;i<120;i++){
          r.animate(0,false,1,undefined,true)
-         if(l.actors.children.some(o=>o.userData.street&&o.visible))break
+         if(l.actors.children.some(o=>o.userData.street&&o.name.startsWith('pedestrian-')&&o.visible))break
          if(i===119)throw Error('No visible pedestrian at '+walk)
          await new Promise(resolve=>setTimeout(resolve,50))
        }
