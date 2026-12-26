@@ -344,3 +344,32 @@ test('a chair booked during turnover waits for the old occupant instead of switc
   assert.equal(find('Ken').userData.activity,'seated')
   cast.dispose()
 })
+
+test('a friend arrives with the ticket and keeps the same face after a sale and a reload',async()=>{
+  const live=fixture()
+  const {g,find,run}=live
+  openDay(g)
+  const o=g.orders[0]
+  const companion=(o.portrait+9)%16
+  const chairs=['6-0','6-1']
+  Object.assign(o,{takeaway:false,party:2,chairs,companions:[companion]})
+  await run(.1)
+  const friend=find(o.customer,1)
+  assert.equal(friend.userData.portrait,companion)
+  g.guests=[{customer:o.customer,portrait:o.portrait,party:2,chairs,companions:o.companions,until:480}]
+  g.orders=[]
+  g.visits[o.customer]={day:g.day,rating:5,favorite:o.items[0].productId}
+  await run(9)
+  assert.equal(find(o.customer,1),friend)
+  assert.equal(friend.userData.seat,chairs[1])
+  const restored=fixture(structuredClone(g))
+  await restored.run(.1)
+  for(const [j,portrait] of [o.portrait,companion].entries()){
+    const person=restored.find(o.customer,j)
+    assert.equal(person.userData.portrait,portrait)
+    assert.equal(person.userData.seat,chairs[j])
+    assert.equal(person.userData.company,true)
+  }
+  live.cast.dispose()
+  restored.cast.dispose()
+})

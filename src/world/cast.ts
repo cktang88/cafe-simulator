@@ -104,7 +104,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     dirty=true
   }
 
-  function ensure(key:string,name:string,member:number,id:number,goal:Goal,immediate:boolean,reserved:Set<number>,nearTill=false) {
+  function ensure(key:string,name:string,member:number,id:number,goal:Goal,immediate:boolean,legacy?:Set<number>,nearTill=false) {
     const existing=people.get(key)
     if(existing) {
       if(existing.stage==='outside'||existing.goal.kind==='leave'){
@@ -120,10 +120,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     }
     const staff=goal.kind==='work'
     let portrait=id
-    if(!staff && (member>0 || (goal.kind==='seat'&&!g.guests.find(q=>q.customer===name)?.chairs))) {
+    if(legacy){
       const used=new Set([...people.values()].filter(a=>!a.staff).map(a=>a.portrait))
       const free=Array.from({length:16},(_,j)=>(id+j)%16).filter(j=>!used.has(j))
-      portrait=free.find(j=>(member===0 && j===id)||!reserved.has(j))??free[0]??id
+      portrait=free.find(j=>(member===0 && j===id)||!legacy.has(j))??free[0]??id
     }
     const at=immediate?goal.at:staff?kitchen.at:
       nearTill?{x:-1.87,z:-.973,yaw:Math.PI*.5}:{x:-1.76,z:-10.28,yaw:Math.PI*.5}
@@ -176,6 +176,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const wanted=new Set<string>()
     const reserved=new Set([...line,...g.guests,...coming].map(q=>q.portrait))
     const party=[...g.guests,...line.filter(o=>!o.takeaway)]
+    for(const q of party)for(const id of q.companions??[])reserved.add(id)
     const occupied=new Set([...people.values()].map(a=>a.chair?.id))
     for(const name of tables.keys())if(!party.some(s=>s.customer===name))tables.delete(name)
     for(const seats of tables.values())for(const s of seats)occupied.add(s.id)
@@ -209,7 +210,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       const first=!i && !g.today.served && !g.today.lost
       // A call-ahead, a last-second change of menu or an event can produce
       // a new ordering guest without a scheduled walk from the pavement.
-      const a=ensure(o.customer,o.customer,0,o.portrait,goal,initial||first,reserved,!i)
+      const a=ensure(o.customer,o.customer,0,o.portrait,goal,initial||first,undefined,!i)
       if(!a)continue
       wanted.add(a.key)
       if(a.incoming)a.elapsed=0
@@ -234,7 +235,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
         continue
       }
       const goal:Goal={kind:'line',at:lane(back++)}
-      const a=ensure(q.customer,q.customer,0,q.portrait,goal,false,reserved)
+      const a=ensure(q.customer,q.customer,0,q.portrait,goal,false)
       if(!a)continue
       a.incoming=true
       a.main=false
@@ -249,7 +250,9 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
         const chair=group[j]
         const stopAtCounter=prior&&!j&&!prior.pickup&&prior.goal.kind!=='seat'
         const goal:Goal=stopAtCounter?pickup:{kind:'seat',at:chair,seat:chair}
-        const a=ensure(key,q.customer,j,(q.portrait+j*5)%16,goal,initial,reserved)
+        const face=j?q.companions?.[j-1]:q.portrait
+        const legacy=face===undefined||(!j&&!q.chairs&&!q.companions)
+        const a=ensure(key,q.customer,j,face??(q.portrait+j*5)%16,goal,initial,legacy?reserved:undefined)
         if(!a)continue
         wanted.add(key)
         a.main=false
@@ -274,7 +277,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     for(const e of staff){
       const id=g.staff.indexOf(e),key='staff:'+e.id
       const job=jobs.get(e.id)!
-      const a=ensure(key,e.name,0,id,{kind:'work',at:job.at},initial||g.phase==='planning',reserved)!
+      const a=ensure(key,e.name,0,id,{kind:'work',at:job.at},initial||g.phase==='planning')!
       if(job!==recent.get(e.id))a.holdUntil=undefined
       if(a.job?.work!==job.work&&a.stage==='waiting')a.elapsed=0
       a.job=job
