@@ -26,6 +26,7 @@ const fixture = `
     change:fn=>{const error=fn();if(error)throw Error(error);draw()},go:t=>window.opened=t,
   }))
   window.enter=v=>{room=v;focus=null;draw()}
+  window.deepLink=()=>{focus={bay:'dairy',item:'oat'};draw()}
   window.openCafe=()=>{openDay(g);draw()}
   window.advance=seconds=>{tick(g,seconds);draw()}
   window.valid=()=>validateGame(g)
@@ -72,6 +73,12 @@ async function screen(t){
 
 test('inventory orders, ready trays and quick bake work on desktop, phone and landscape', {timeout:65000},async t=>{
   const {click,page,errors,shot}=await screen(t)
+  await page.evaluate(()=>deepLink())
+  await page.getByRole('combobox',{name:'Ingredient'}).waitFor()
+  await page.evaluate(()=>placeShelves())
+  await click('Inspect Whole milk')
+  assert.equal(await page.getByRole('combobox',{name:'Ingredient'}).inputValue(),'milk')
+  await click('Close station')
   await click('Cold storage')
   await shot('dairy')
   await click('More packs')

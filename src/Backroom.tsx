@@ -10,7 +10,7 @@ import {
 } from './sim'
 import { loadOven, pullTray } from './sim/oven'
 import { unloadAt } from './sim/products'
-import { stockBays, type BackBay, type BackFocus, type StockBay, type ShelfZone } from './world/backView'
+import { stockBays, stockFocus, type BackBay, type BackFocus, type StockBay, type ShelfZone } from './world/backView'
 import './backroom.css'
 
 interface Props {
@@ -115,8 +115,8 @@ function Receiving({game:g,run,go,onFocus}:PadProps) {
   const expiresToday=ingredients.filter(i=>g.inventory[i.id].lots[0]?.expires===g.day+1)
   const quote=restockQuote(g)
   const jump=(item:Ingredient)=>{
-    const bay=(Object.keys(stockBays) as StockBay[]).find(k=>(stockBays[k] as readonly string[]).includes(item.id))!
-    onFocus({bay,item:item.id})
+    const next=stockFocus(item.id)
+    if(next)onFocus(next)
   }
   return <>
     <div className="boh-line"><strong>Supplier order</strong><b>{money(quote)}</b></div>
@@ -343,6 +343,14 @@ export function Backroom(props:Props){
     if(active)close.current?.focus({preventScroll:true})
   },[active])
   const ingredient=bay && bay in stockBays ? focus?.item : undefined
+  // A link from the inventory book arrives directly on a specific shelf.
+  // Bind its projected pick areas to this instance of the back room.
+  useLayoutEffect(()=>{
+    if(ingredient && focus && focus.shelves!==setZones){
+      setZones([])
+      onFocus({...focus,shelves:setZones})
+    }
+  },[focus,ingredient,onFocus])
   useLayoutEffect(()=>{area.current?.scrollTo(0,0)},[bay,ingredient,focus?.load,focus?.pull])
   useEffect(()=>{
     if(!note)return
@@ -393,10 +401,11 @@ export function Backroom(props:Props){
   const title=props.room==='kitchen'?'Bakehouse':focus.bay==='desk'?'Receiving desk':cold?'Cold storage':'Dry goods'
   return <>
   {focus.bay in stockBays && zones.map(({id,x,y,width,height,tag},i)=>{
-    const next=(Object.keys(stockBays) as StockBay[]).find(k=>(stockBays[k] as readonly string[]).includes(id))!
+    const next=stockFocus(id)
+    if(!next)return null
     return <button key={id+i} type="button" className="boh-zone" aria-label={'Inspect '+byId.get(id)!.name}
       style={{left:x*100+'%',top:y*100+'%',width:width*100+'%',height:height*100+'%'}}
-      onClick={()=>navigate({bay:next,item:id})}>
+      onClick={()=>navigate(next)}>
       {tag&&<i aria-hidden="true" style={{
         left:50+(tag.x-x)/width*100+'%',top:50+(tag.y-y)/height*100+'%',
         width:tag.width/width*100+'%',height:tag.height/height*100+'%',
