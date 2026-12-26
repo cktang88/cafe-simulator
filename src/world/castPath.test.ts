@@ -31,3 +31,25 @@ test('the entrance, register and chair approaches connect even with every slot f
     }
   }
 })
+
+test('quarter turns rotate both chairs and walking clearance in mixed, tightly furnished layouts',()=>{
+  const layout=['bistro','sofa','communal','communal','bistro','sofa','communal','plant','plant','bench','bench','bench']
+  const initial=seating(layout)
+  for(let rotation=0;rotation<4;rotation++){
+    const pieces=[0,3,0,3,2,3,3,1,0,1,2,1].map(t=>({turns:(t+rotation)%4}))
+    const room=new FloorRoutes(layout,pieces)
+    const arrangement=seating(layout,pieces)
+    const chairs=arrangement.flatMap(f=>f.seats)
+    for(const f of arrangement) {
+      assert.equal(f.yaw,initial[f.slot].yaw+pieces[f.slot].turns*Math.PI/2)
+      for(const seat of f.seats){
+        const side=room.beside(seat)
+        assert(distance(seat,side)<.96)
+        assert(room.clear(side))
+        assert.deepEqual(room.route(lane(0),side).at(-1),side)
+        assert.deepEqual(room.route(side,exit).at(-1),exit)
+        for(const chair of chairs)if(chair!==seat)assert(distance(chair,seat)>.49)
+      }
+    }
+  }
+})

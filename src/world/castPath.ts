@@ -1,4 +1,4 @@
-import { local, seating, type Point, type Pose, type Seat } from './seating'
+import { local, seating, type Point, type Pose, type Seat, type LayoutTurns } from './seating'
 
 export const distance=(a:Point,b:Point)=>Math.hypot(b.x-a.x,b.z-a.z)
 export const entry={x:-.334,z:-7.67}, exit={x:.334,z:-7.67}
@@ -6,7 +6,7 @@ export const lane=(i:number):Pose=>i===0?{x:0,z:-.88,yaw:0}:
   {x:i%2?-.271:-.34,z:-.95-i*.842,yaw:i%2?.13:.06}
 
 type Obstacle=Point&{c:number;s:number;w:number;d:number;r:number;slot:number}
-const cols=93, rows=70, count=cols*rows, clearance=.218
+const cols=93, rows=70, count=cols*rows, clearance=.202
 const directions=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-cols-1]
 
 function approachCost(a:Point,b:Point) {
@@ -23,8 +23,8 @@ export class FloorRoutes {
   private parent=new Int16Array(count)
   private access=new Map<string,Point>()
 
-  constructor(layout:(string|null)[]) {
-    for(const f of seating(layout)) {
+  constructor(layout:(string|null)[],pieces?:LayoutTurns) {
+    for(const f of seating(layout,pieces)) {
       const add=(p:Pose,r:number,w=0,d=0)=>this.fixtures.push({
         x:p.x,z:p.z,r,w,d,c:Math.cos(p.yaw),s:Math.sin(p.yaw),slot:f.slot,
       })
@@ -42,7 +42,7 @@ export class FloorRoutes {
       }
     }
     for(let i=0;i<count;i++){
-      const p={x:(i%cols-46)*.1,z:-7.68+Math.floor(i/cols)*.099}
+      const p={x:(i%cols-46)*.101,z:-7.719+Math.floor(i/cols)*.099}
       this.points.push(p)
       this.free[i]=this.clear(p)?1:0
     }
@@ -53,7 +53,7 @@ export class FloorRoutes {
   }
 
   clear(p:Point,r=clearance,slot=-1) {
-    if(Math.abs(p.x)>4.63 || p.z< -7.705 || p.z>-.824)return false
+    if(Math.abs(p.x)>4.661 || p.z< -7.721 || p.z>-.824)return false
     for(const b of this.fixtures) {
       if(b.slot===slot)continue
       const dx=p.x-b.x,dz=p.z-b.z
