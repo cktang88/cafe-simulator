@@ -12,16 +12,25 @@ export function local(p:Pose,side:number,forward:number):Point {
 
 export type LayoutTurns=ReadonlyArray<{turns:number}|null>
 
+// The drawings have the front windows at the top, so screen +y is world +z.
+export function fixtureYaw(item:string,slot:number,turns=0) {
+  const face=slot%4===3?-Math.PI/2:slot%4===0?Math.PI/2:0
+  const initial=item==='bistro'||item==='communal'?(slot%2?.18:-.24)
+    :item==='stool'?-Math.PI/2:face
+  return initial+turns*Math.PI/2
+}
+export function symbolAngle(item:string,slot:number,turns=0){
+  // The circular table stamp has its two chairs on the horizontal axis.
+  return (item==='bistro'?90:0)-fixtureYaw(item,slot,turns)*180/Math.PI
+}
+
 export function seating(layout:(string|null)[],pieces?:LayoutTurns) {
   const fixtures:Fixture[]=[]
   layout.forEach((item,slot)=>{
     if(!item)return
     const x=[-3.63,-1.537,1.537,3.63][slot%4]
     const z=[-6.63,-4.486,-2.32][Math.floor(slot/4)]
-    const face=slot%4===3?-Math.PI/2:slot%4===0?Math.PI/2:0
-    const initial=item==='bistro'||item==='communal'?(slot%2?.18:-.24)
-      :item==='stool'?-Math.PI/2:face
-    const yaw=initial+(pieces?.[slot]?.turns??0)*Math.PI/2
+    const yaw=fixtureYaw(item,slot,pieces?.[slot]?.turns)
     const f:Fixture={x,z,yaw,item,slot,seats:[]}
     function seat(dx:number,dz:number,turn:number,height:number) {
       f.seats.push({...local(f,dx,dz),yaw:yaw+turn,height,slot,id:slot+'-'+f.seats.length})

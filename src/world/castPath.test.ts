@@ -53,3 +53,19 @@ test('quarter turns rotate both chairs and walking clearance in mixed, tightly f
     }
   }
 })
+
+test('rotating a plan stamp points the drawn bistro chairs down the actual seating axis',async()=>{
+  const {symbolAngle}=await import('./seating')
+  for(const item of ['bistro','communal','sofa','bench']){
+    const layout=Array(12).fill(item)
+    for(let turns=0;turns<4;turns++){
+      const slots=seating(layout,layout.map(()=>({turns})))
+      for(const f of slots){
+        const angle=symbolAngle(item,f.slot,turns)*Math.PI/180
+        const a=f.seats[0], b=f.seats[1]
+        const dx=b.x-a.x,dz=b.z-a.z
+        assert.ok(Math.abs(Math.cos(angle)*dz-Math.sin(angle)*dx)<.00001)
+      }
+    }
+  }
+})

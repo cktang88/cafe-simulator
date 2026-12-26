@@ -1,3 +1,4 @@
+import {symbolAngle} from '../world/seating'
 import { Check, Move, Plus, SwatchBook, ChevronRight, X } from 'lucide-react'
 import { useState } from 'react'
 import {
@@ -18,8 +19,11 @@ function Chair({x, y, rotate = 0}: {x: number; y: number; rotate?: number}) {
   </g>
 }
 
-export function FurnitureArt({id}: {id: string}) {
-  return <svg aria-hidden className="mg-furniture-art" viewBox="0 0 100 82" stroke="#65462e" strokeWidth="1.35" strokeLinejoin="round">
+export function FurnitureArt({id,slot,turns}: {id:string;slot?:number;turns?:number}) {
+  const angle=slot===undefined?0:symbolAngle(id,slot,turns)
+
+  return <svg aria-hidden className="mg-furniture-art"
+    style={slot===undefined?undefined:{transform:'rotate('+angle+'deg) scale(.85)'}} viewBox="0 0 100 82" stroke="#65462e" strokeWidth="1.35" strokeLinejoin="round">
     {id === 'bistro' && <>
       <Chair x={21} y={41} rotate={-90}/><Chair x={79} y={41} rotate={90}/>
       <circle cx="50" cy="42" r="24" fill="#89542e"/>
@@ -144,7 +148,7 @@ function Layout({game, change}: PanelProps) {
           {draft.decor.layout.map((id, i) => <button type="button" key={i} aria-pressed={slot === i}
             title={slotLabel(i) + ' · ' + (furnishing(id)?.name ?? 'Empty')}
             aria-label={`Space ${slotLabel(i)}, ${furnishing(id)?.name ?? 'empty'}`} onClick={() => select(i)}>
-            {id ? <FurnitureArt id={id}/> : <Plus size={18}/>}
+            {id ? <FurnitureArt id={id} slot={i} turns={i===slot&&changed?0:game.decor.pieces?.[i]?.turns}/> : <Plus size={18}/>}
             <small>{slotLabel(i)}</small>
           </button>)}
         </div>

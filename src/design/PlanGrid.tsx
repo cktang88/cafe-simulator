@@ -42,7 +42,7 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
               select(i)
               if(moving)open(true)
             }}>
-            {id?<div style={{transform:'rotate('+(-90*(p.pieces[i]?.turns??0))+'deg)'}}><FurnitureArt id={id}/></div>:<Plus size={14}/>}
+            {id?<div><FurnitureArt id={id} slot={i} turns={p.pieces[i]?.turns}/></div>:<Plus size={14}/>}
             <small>{slotLabel(i)}</small>
           </button>
         })}
