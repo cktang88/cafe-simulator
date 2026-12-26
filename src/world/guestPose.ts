@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {fingers,handAxes,sleeve} from './guestHands'
+import {queuePose} from './queuePose'
 import {limb} from './limb'
 import {atTable,deskHeight,deskReach,speechAt,type TableMoment} from './guestMotion'
 import {guestProp,type TableProp} from './guestProps'
@@ -19,6 +20,7 @@ export interface GuestLook {
 }
 
 export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:number){
+  const inLine=queuePose(actor,rig,id)
   const spine=actor.getObjectByName('Spine')!
   const spine1=actor.getObjectByName('Spine1')!
   const head=actor.getObjectByName('Head')!
@@ -52,6 +54,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     }
     if(!weight){
       look.down=look.call=0
+      inLine.pose(dt,time,data,look)
       return look
     }
 
@@ -170,5 +173,5 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     }
     for(const arm of arms)arm(time)
   }
-  return {prepare,finish}
+  return {prepare,finish,restore:inLine.restore}
 }

@@ -421,6 +421,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
       blend(rest, (1 - gesture) * planted)
       blend(chat, gesture * planted)
     }
+    pastime?.restore()
     mixer.update(dt)
     if (duties) {
       const mix = duties.mix * planted, brew = duties.brew * planted
