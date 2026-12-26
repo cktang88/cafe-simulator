@@ -14,14 +14,15 @@ type State = {
 }
 const drinks = new WeakMap<T.Group,State>()
 
-function fillColumn(parent:T.Group, cup:Vessel, p:ProductDesign, blend:Blend, detail:boolean) {
+function fillColumn(parent:T.Group, cup:Vessel, p:ProductDesign, blend:Blend, detail:boolean, tonic:boolean) {
   const m = mat(0xffffff,blend.blended ? .64 : .254)
   m.map = liquidMap(p,blend,detail)
   m.opacity = blend.opacity
   m.transparent = m.opacity < 1
   if(blend.tea&&blend.opacity<.6)m.depthWrite=false
   m.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    shader.uniforms.tonic={value:tonic}
+    shader.fragmentShader = 'uniform bool tonic;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
       float depth = abs(dot(normalize(vViewPosition),normal));
       float grazing = pow(1.-depth,1.3);
       vec3 absorb = pow(max(vec3(.001),diffuseColor.rgb),vec3(.76 + .38*depth));
@@ -29,6 +30,13 @@ function fillColumn(parent:T.Group, cup:Vessel, p:ProductDesign, blend:Blend, de
       outgoingLight = mix(outgoingLight,glow,.42);
       float deep = diffuseColor.a < .60 ? diffuseColor.a + .21 : .975;
       diffuseColor.a = mix(deep,diffuseColor.a,smoothstep(.40,.88,vMapUv.y));
+      if(tonic){
+        // Light passes through the soda. The suspended green powder
+        // blocks it locally, leaving the lighter eddies translucent.
+        float powder=1.-smoothstep(.12,.60,diffuseColor.r);
+        float foot=1.-smoothstep(.0,.18,vMapUv.y);
+        diffuseColor.a=mix(.32+.28*grazing+.11*foot,.87,powder);
+      }
       #include <opaque_fragment>
     `)
   }
@@ -106,7 +114,7 @@ export function makeDrink(p:ProductDesign, detail = true, serving?:{counter?:boo
   shell.name='serving-vessel'
   makeVessel(shell,cup,detail)
   const body = group(inside)
-  const column = cup.clear ? fillColumn(body,cup,p,blend,detail) : undefined
+  const column = cup.clear ? fillColumn(body,cup,p,blend,detail,!!serving?.counter&&p.base==='matcha-tonic') : undefined
   const ice = p.temp==='iced' ? chilled(body,blend,cup,detail,p.base==='matcha-tonic',hasLemon(p),serving?.separateIce) : undefined
   const surface = group(body)
   const maxRadius = cup.radius((cup.level-cup.floor)/(cup.rim-cup.floor))
