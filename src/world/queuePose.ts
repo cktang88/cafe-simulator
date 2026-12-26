@@ -75,7 +75,9 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       let shape:'chat'|'phone'|'rest'='rest'
       // The inactive wrist hangs below the jacket pocket with a soft
       // elbow. Only one forearm lifts for a short conversational beat.
-      const emphasis=speak*(forward?1:.034)
+      // The lower hand is tucked under the opposite sleeve. Let the upper
+      // hand make the small gesture so the thumb never cuts through the cuff.
+      const emphasis=speak*T.MathUtils.lerp(forward?1:.034,i?0:.65,fold)
       const lateral=tall?.252:.224
       const height=(forward?.909:.831)+lift+.009*sin(1.32*t+s)
       const reach=(forward?.133:.074)+.014*cos(t)-s*.154*turn
@@ -84,7 +86,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       // Stagger the forearms vertically, wrists crossing just ahead of
       // the jacket. At the end of the reach the fingertips curl in.
       if(fold>.001){
-        target.set(-s*.011,1.122+lift+s*.052,.22+.014*s)
+        target.set(-s*.011,1.122+lift+s*.058,.22+.014*s)
         goal.lerp(target,fold)
         hand.slerp(across,fold)
         pole.lerp(target.set(1.21*s,-1,-.14),fold)
