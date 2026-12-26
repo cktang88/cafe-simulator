@@ -7,6 +7,7 @@ import { collections, oak } from '../sim/design'
 import { makeKitchen, makeStock } from './back'
 import { applyAOBytes } from './backAO'
 import { backLamp, dressPendants } from './backPendant'
+import { benchFinish } from './backDesign'
 
 const mesh=(room:T.Group,kind:string)=>room.getObjectByName(room.name+' · '+kind) as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
 
@@ -52,6 +53,16 @@ test('an explicit copy of the standard design keeps the lease materials',()=>{
   const copy=makeStock(game)
   for(const key of ['wood','iron','brass','concrete','plaster','pottery']){
     assert.deepEqual(mesh(base,key).material.color,mesh(copy,key).material.color)
+  }
+})
+
+test('custom counters carry their actual material through to the prep bench',()=>{
+  assert.equal(benchFinish({...oak}),'marble')
+  assert.equal(benchFinish({...oak,shade:'drum'}),'marble')
+  assert.equal(benchFinish({...oak,counter:'#c69e73'}),'timber')
+  assert.equal(benchFinish({...oak,worktop:'steel'}),'steel')
+  for(const {design} of Object.values(collections)){
+    if(design!==oak)assert.equal(benchFinish(design),design.worktop)
   }
 })
 

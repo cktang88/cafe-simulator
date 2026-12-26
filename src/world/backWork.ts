@@ -16,7 +16,7 @@ import { cutTime, shapingTool, wedge } from './backTools'
 type Pose=(index:number,progress:number)=>T.Matrix4
 
 /** Six pieces use one copy of the dough, one of the mould and at most
- * one of the toppings. Positions are measured in mm above the marble. */
+ * one of the toppings. Positions are measured in mm above the bench. */
 export function workSheet(recipe:Product,brand:Brand){
   const group=new T.Group()
   group.name='Prep bench · '+recipe.id

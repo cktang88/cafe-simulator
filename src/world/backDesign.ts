@@ -16,6 +16,10 @@ const wash=(swatch:string,reference:string)=>{
   return c
 }
 
+// The starter lease includes a separate marble pastry slab. A custom
+// worktop or counter swatch carries through to the bakehouse.
+export const benchFinish=(d:D)=>changed(d,'worktop','counter','timber')?d.worktop:'marble'
+
 export function houseMaterial(kind:Finish,d:D){
   // The workroom walls repeat every two metres. Scale maps to the same
   // physical millimetres as the dining area, preserving the tile joints.
@@ -29,7 +33,7 @@ export function houseMaterial(kind:Finish,d:D){
     const petal=d.backsplash==='petal'
     return tilework(d,d.backsplash,2,2,petal?d.panels:d.ceramic,petal?d.ceramic:d.panels,0,.42)
   }
-  if(kind==='marble'&&d.worktop!=='marble'&&d.worktop!==oak.worktop){
+  if(kind==='marble'&&benchFinish(d)!=='marble'){
     return counterMaterial(d,2.621/1.34,.641/.43)
   }
 }

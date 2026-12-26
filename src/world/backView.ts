@@ -117,7 +117,7 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
   const usable = narrow ? Math.min(.435,camera.aspect*.89) : Math.min(.84,(1-paper)*camera.aspect)
   camera.fov = Math.atan(Math.tan(fov*Math.PI/360)*.81/usable)*360/Math.PI
   if(focus.bay==='bench'){
-    // The near edge of the marble bench is the widest point in camera
+    // The near edge of the worktop is the widest point in camera
     // space. Leave the entire sheet clear of the clipboard and clock.
     const portion=narrow?1:1-paper-.06
     const fit=Math.max(.535/(camera.aspect*portion),narrow?.919:.391)
