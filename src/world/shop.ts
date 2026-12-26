@@ -1,3 +1,4 @@
+import {counterMaterial} from './finishes'
 import * as T from 'three'
 import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,rod,shade,shape,vec,canvasTex,type Point} from './build'
 import {grid,type Palette} from './interior'
@@ -143,8 +144,8 @@ export function fixtures(m:Palette,state:Game){
    box(g,m.wood,x,.495,.445,.623,.783,.02)
    box(g,m.brass,x,.841,.48,.266,.014,.041)
  }
- const counter=pbr(m.green?'oak':'timber',m.dark?0x704334:m.green?0xffedcd:0xffdec4,2.06,.33,.6,.72)
- box(g,counter,-1.26,.99,0,7.33,.089,.96,.013)
+ const counter=counterMaterial(m.design)
+ box(g,counter,-1.26,.99,0,7.33,.089,.96,m.design.edge*.001)
  grid(g,counter,-1.26,barY,0,7.295,.925,-Math.PI/2,0,.036)
  box(g,m.brass,-1.26,.957,.484,7.285,.012,.012)
  brassCase(g,m)

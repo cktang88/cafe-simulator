@@ -1,3 +1,4 @@
+import {collections} from '../src/sim/design'
 import {Lens} from '../src/world/lens'
 import {intro} from '../src/world/intro'
 import {createGame,openDay} from '../src/sim'
@@ -16,6 +17,7 @@ async function inspect(){
    const service=mode==='service'
    const view=['bar','tea','stock','kitchen'].includes(mode)?mode as View:'floor'
    if(['fern','walnut'].includes(mode))g.decor.theme=mode
+   if(mode in collections)g.decor.design=collections[mode as keyof typeof collections].design
    if(service)openDay(g)
    const r=await room(lens,g,view)
    aim(lens,view,service)

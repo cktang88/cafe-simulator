@@ -1,0 +1,118 @@
+import * as T from 'three'
+import type {InteriorDesign} from '../sim/design'
+import {lit,mat,pbr,texture} from './build'
+import {tilework,terrazzo,patternMatrix} from './tile'
+
+type D=InteriorDesign
+// The scans already contain colour. Normalize their mean albedo so a cool
+// swatch can tint leather and a warm swatch can tint the same cloth.
+const mean={
+  board:0x472011, brick:0x706965, floor:0x93704d, linen:0x91accd,
+  hide:0x522e13, marble:0xb49f7a, oak:0xa88b70, timber:0x693d1e, wall:0x735b3c, walnut:0x736f69,
+}
+function washed(name:keyof typeof mean,tint:string,x:number,y:number,normal:number,rough:number,reflectance:number){
+  const c=new T.Color(mean[name])
+  const m=pbr(name,tint,x,y,normal,rough)
+  m.color.multiply(new T.Color(1/c.r,1/c.g,1/c.b)).multiplyScalar(reflectance)
+  return m
+}
+export const polish=(d:D)=>({matte:.82,satin:.46,polished:.19})[d.sheen]
+function joinery(d:D,color:string){
+  const finish=polish(d)
+  switch(d.timber){
+    case 'oak':return washed('oak',color,1,1,.27,finish*1.46,.52)
+    case 'walnut':return washed('walnut',color,.82,1,.31,finish*1.32,.48)
+    case 'pine':return washed('timber',color,.64,.84,.28,finish*1.44,.45)
+    case 'paint':{
+      const m=mat(color,finish)
+      m.normalMap=texture('oak-n')
+      m.normalScale.setScalar(.115)
+      return m
+    }
+  }
+}
+function upholstery(d:D){
+  if(d.textile==='timber')return joinery(d,d.upholstery)
+  if(d.textile==='leather')return washed('hide',d.upholstery,.75,.75,.63,.74,.38)
+  if(d.textile==='linen')return washed('linen',d.upholstery,.95,.95,.91,1,.74)
+  const m=washed('linen',d.upholstery,.72,.72,.48,1,.43)
+  // Tinted grazing light along a brushed pile without another reflection pass.
+  m.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight += .19 * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.8) * sqrt(diffuseColor.rgb);
+      #include <opaque_fragment>
+    `)
+  }
+  return m
+}
+export function lampColor(degrees:number){
+  const warm=new T.Color(0xffb275)
+  return degrees<3200?warm.lerp(new T.Color(0xffe3bb),(degrees-2200)*.001)
+    :new T.Color(0xffe3bb).lerp(new T.Color(0xf8faff),(degrees-3200)/1800)
+}
+export function furnitureMaterials(d:D){
+  const hardware=({brushed:[.31,.83],polished:[.155,.93],patinated:[.46,.75],painted:[.37,.18]})[d.fittings]
+  const brass=mat(d.metal,hardware[0],hardware[1])
+  const lamp=lit(lampColor(d.bulb),.0126*d.brightness)
+  lamp.roughness=.18
+  lamp.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      float facing=pow(max(.0,dot(normal,normalize(vViewPosition))),.8);
+      totalEmissiveRadiance*=mix(vec3(.60,.46,.37),vec3(1.33,1.21,1.12),facing);
+    `)
+  }
+  return {
+    design:d,wood:joinery(d,d.wood),trim:joinery(d,d.trim),
+    panels:mat(d.panels,polish(d)),seat:upholstery(d),brass,lamp,
+    iron:mat(d.iron,hardware[0]+.06,.62),ceramic:mat(d.ceramic,.235),accent:mat(d.accent,.52),
+  }
+}
+export function plaster(d:D,w=12.3,h=3.92){
+  switch(d.walls){
+    case 'subway':case 'fluted': return tilework(d,d.walls,w,h,d.wall,d.accent)
+    case 'brick':return washed('brick',d.wall,4,1.35,1.4,1,.53)
+    case 'board':return washed('board',d.wall,3.3,1.6,.47,.9,.46)
+    default:return washed('wall',d.wall,2.6,1.2,.74,1,.56)
+  }
+}
+export function overhead(d:D){
+  if(d.overhead==='plaster')return washed('wall',d.ceiling,3,3,.55,1,.53)
+  if(d.overhead==='painted')return mat(d.ceiling,.91)
+  return washed('board',d.ceiling,4,6,.39,.89,.28)
+}
+export function flooring(d:D){
+  const rough=polish(d)*.68+.13
+  if(d.floor==='terrazzo')return terrazzo(d,d.tile,10,12.3,d.tileAngle)
+  if(d.floor==='parquet'||d.floor==='planks'||d.floor==='concrete'){
+    const name=d.floor==='parquet'?'floor':d.floor==='planks'?'oak':'wall'
+    const m=washed(name,d.tile,1,1,.49,rough*1.45,d.floor==='concrete'?.61:.34)
+    const span=d.floor==='concrete'?3.6:d.tileWidth*.0138
+    for(const k of ['map','normalMap','roughnessMap'] as const){
+      const t=m[k]!.clone()
+      m[k]=patternMatrix(t,10,12.3,span,span,d.tileAngle)
+    }
+    return m
+  }
+  return tilework(d,d.floor,10,12.3,d.tile,d.contrast,d.tileAngle,rough)
+}
+export function counterMaterial(d:D,w=7.3,h=.94){
+  const rough=polish(d)*.87
+  switch(d.worktop){
+    case 'timber':return washed('timber',d.counter,w*.283,h*.38,.49,rough*1.56,.315)
+    case 'oak':return washed('oak',d.counter,w*.34,h*.34,.325,rough*1.28,.49)
+    case 'concrete':return washed('wall',d.counter,w*.33,h*.33,.38,rough*1.63,.43)
+    case 'marble':return washed('marble',d.counter,w*.35,h*.35,.116,rough,.61)
+    case 'terrazzo':{
+      const m=terrazzo(d,d.counter,w,h)
+      m.roughness=rough
+      return m
+    }
+    case 'steel':{
+      const m=mat(d.counter,rough,.895)
+      m.normalMap=texture('linen-n',.2,2.5)
+      m.normalScale.setScalar(.087)
+      return m
+    }
+  }
+}
