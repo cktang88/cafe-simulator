@@ -1,0 +1,62 @@
+# Three-dimensional café characters
+
+The people in the café are skinned meshes with articulated fingers, eyes, jaws and facial expressions. A guest's portrait index also selects the corresponding 3D model. Each team member has a separate model with a forest-green apron.
+
+## Sources and redistribution
+
+The source character FBX files, clothing, texture maps, face controls and recorded body motion are from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9). **Copyright (c) 2020 Microsoft.** This copy is pinned to [`0943055db6ec`](https://github.com/microsoft/Microsoft-Rocketbox/commit/0943055db6ec570bcef9f2c8b41c9e5467c808f9).
+
+Microsoft’s [November 2020 update](https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/README.md#november-2020-license-update) explicitly releases the avatar library under the [MIT license](https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/LICENSE.md). The [complete license](../public/people/LICENSE.txt) ships in the game alongside the models. Retain it with redistributed copies. The source paper is [Gonzalez-Franco et al., *The Rocketbox Library and the Utility of Freely Available Rigged Avatars*](https://doi.org/10.3389/frvir.2020.561558). The original authors credit the Rocketbox team for the avatars, Matias Volonte for the blendshapes, and Fang Ma for tracker-compatible facial controls.
+
+### Model index
+
+Each link leads to the source directory containing the facial FBX export and textures. The game has its own fictional names, roles, histories and behavior. Character appearances can recur across different names.
+
+| Local GLB | Original directory | Rig |
+| --- | --- | --- |
+| `guest0.glb` | [Female_Adult_11](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_11) | F |
+| `guest1.glb` | [Female_Adult_04](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_04) | F |
+| `guest2.glb` | [Female_Party_02](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Party_02) | F |
+| `guest3.glb` | [Female_Adult_06](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_06) | F |
+| `guest4.glb` | [Male_Adult_20](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_20) | M |
+| `guest5.glb` | [Male_Adult_10](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_10) | M |
+| `guest6.glb` | [Male_Adult_02](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02) | M |
+| `guest7.glb` | [Male_Adult_04](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04) | M |
+| `guest8.glb` | [Female_Adult_14](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_14) | F |
+| `guest9.glb` | [Business_Female_02](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Business_Female_02) | F |
+| `guest10.glb` | [Male_Adult_03](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_03) | M |
+| `guest11.glb` | [Business_Male_02](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Business_Male_02) | M |
+| `guest12.glb` | [Business_Female_01](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Business_Female_01) | F |
+| `guest13.glb` | [Male_Adult_05](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_05) | M |
+| `guest14.glb` | [Female_Adult_07](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_07) | F |
+| `guest15.glb` | [Male_Adult_06](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_06) | M |
+| `staff0.glb` | [Female_Adult_13](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_13) | F |
+| `staff1.glb` | [Female_Adult_12](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_12) | F |
+| `staff2.glb` | [Male_Adult_12](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_12) | M |
+| `staff3.glb` | [Female_Adult_02](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_02) | F |
+| `staff4.glb` | [Male_Adult_11](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_11) | M |
+
+### Shared motion libraries
+
+`motions-f.glb` and `motions-m.glb` contain nine clips each. The upstream filenames have the corresponding `f_` or `m_` prefix and a `.max.fbx` extension. All clips except walking come from [the static-root collection](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static). The walk comes from [the horizontal-motion collection](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy).
+
+| Clip | Source stem | Application |
+| --- | --- | --- |
+| `idle` | `idle_neutral_01` | Waiting near the bar |
+| `breath` | `idle_breathe_01` | Quiet standing and portrait pose |
+| `talk` | `gestic_talk_neutral_01` | Ordering with hand gestures |
+| `walk` | `walk_neutral` | A complete walking cycle with forward travel removed |
+| `sit` | `sit_table_breathe_01` | Sitting upright at a table |
+| `seated` | `sit_table_idle_neutral_02` | Shifting while seated |
+| `listen` | `sit_chair_idle_relaxed_01` | Relaxed chair pose |
+| `work` | `work_table` | Moving hands over a work surface |
+| `prepare` | `work_mid` | Reaching and working at torso height |
+
+## Changes for the game
+
+- The assets use meters, Y up and local positive Z forward. They preserve the highest-detail source geometry, 80 joints per person and up to four normalized influences per vertex. The walking clips retain vertical motion and stride variation. Their original speeds were approximately 1.29 and 1.40 meters per second for rigs F and M. The room controls horizontal travel.
+- Ten sparse facial targets combine the source left and right expressions for smiles, cheek movement, squint, brows, eyelids and three speech shapes. The game blends them with the body animation. Ordering gestures have approximate mouth timing.
+- Color and detail maps are compressed as WebP inside each GLB. The converter changes the normal-map convention, derives an approximate roughness from the source specular maps and exports per-vertex tangent vectors. The eye surfaces have their own material. Hair cards retain alpha. The renderer adds view-dependent corneal highlights and a wrapped diffuse term to approximate light scattering through skin.
+- The aprons were constructed for this game. Each bib, waist tape, folded hem, pocket, tabs and straps form an additional skinned primitive. Their weights follow nearby torso and leg vertices with a smoother transition across the front panel. This allows the uniform to move without running a cloth simulation.
+- The motion files are shared across characters. Each person has independent joint transforms, a single shared skeleton for all their skinned parts and an animation mixer. Disposing a person releases that instance's bone texture. A bounded cache keeps recently used geometry and materials available while protecting characters still in use.
+- These are real-time crowd models designed for a counter about 1.4 m away. Extreme close-ups reveal the limits of the original geometry and thin hair cards. Work gestures are general movements. Hands and fabric can intersect nearby objects at some angles.
