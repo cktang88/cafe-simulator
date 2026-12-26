@@ -70,7 +70,7 @@ export function print(d:InteriorDesign,brand:Brand,kind:'logo'|'coffee'|'poster'
 export function packaging(d:InteriorDesign,brand:Brand) {
   const kraft=mat(0xc9945f,.86), seam=mat(0x735231,.91)
   const paper=mat(d.paper,.86), foil=mat(d.metal,.42,.49), ink=mat(d.ink,.75)
-  const bagLabel=print(d,brand,'coffee'), sticker=print(d,brand,'logo'), poster=print(d,brand,'poster')
+  const bagLabel=print(d,brand,'coffee'), sticker=print(d,brand,'logo')
 
   // The side gussets taper to the pinched seal. The top is turned down once
   // over a metal strip. The wrinkles are anchored at both folded ends.
@@ -119,7 +119,7 @@ export function packaging(d:InteriorDesign,brand:Brand) {
     const g=group(parent,-.713,2.058,.066)
     box(g,ink,0,0,0,.643,.625,.031,.005)
     box(g,foil,0,0,.018,.629,.611,.007)
-    plane(g,poster,0,0,.022,.614,.596)
+    plane(g,print(d,brand,'poster'),0,0,.022,.614,.596)
     for(const i of [-1,0,1]){
       gift(parent,-.723+.205*i,1.461,.152,1.02,i!==0)
       gift(parent,-.723+.205*i,1.586,.151,1.017,i===0)
