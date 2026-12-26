@@ -67,6 +67,34 @@ try{
         for(let i=0;i<16;i++)person.update(.05,true,false)
         row.released=!root.getObjectByName('line-phone')?.visible&&!root.getObjectByName('wristwatch')?.visible
       }
+      // Both hands meet without locking in the air. Compare the centres
+      // of the two palms while breathing, including the mirrored grip.
+      for(const name of ['Nia','Julia','June','Ana']){
+        const clasp=name==='Nia'||name==='Julia'
+        const row={id,name,clasp,near:1,far:0,bend:0,slip:0}
+        const pelvis=root.getObjectByName('Pelvis')
+        const active=name==='Ana'?0:1
+        Object.assign(root.userData,{activity:'waiting',task:'line',customer:name,main:false})
+        let last
+        for(let i=0;i<51;i++){
+          person.update(.05,false,false)
+          const wrist=point(arm[active][2])
+          if(last)row.slip=Math.max(row.slip,last.distanceTo(wrist))
+          last=wrist.clone()
+          if(i<16)continue
+          // A hand resting on a hip should follow the captured pelvis
+          // instead of floating as the guest shifts to the other foot.
+          const distance=clasp?point(arm[0][3]).distanceTo(point(arm[1][3]))
+            :Math.abs(pelvis.worldToLocal(wrist).z)
+          row.near=Math.min(row.near,distance)
+          row.far=Math.max(row.far,distance)
+          for(const [,elbow,hand,finger] of arm)
+            row.bend=Math.max(row.bend,ang(elbow,hand,finger))
+        }
+        rows.push(row)
+        root.userData.activity='moving'
+        for(let i=0;i<16;i++)person.update(.05,true,false)
+      }
       // At the counter a speech beat lifts one arm while the other
       // stays loose. At rest, both hands should settle below the edge.
       const counter=['Eli','Ethan']
@@ -192,6 +220,12 @@ try{
     })))
   for(const row of rows){
     const reason=JSON.stringify(row)
+    if('clasp' in row){
+      assert(row.bend<65 && row.slip<.16,reason)
+      if(row.clasp)assert(row.near>.034 && row.far<.052,reason)
+      else assert(row.near>.16 && row.far<.25 && row.far-row.near<.008,reason)
+      continue
+    }
     if('skin' in row){
       assert(row.skin>750&&row.margin>.012,reason)
       assert(row.lift>1.08&&row.loose<.925,reason)
