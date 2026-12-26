@@ -23,8 +23,8 @@ test('flush aisle finishes clear the sill mat and counter without replacing the 
       calls++
       faces+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3
       assert.ok(!o.castShadow&&o.receiveShadow)
-      const map=o.material.map as T.Texture
-      if(map?.image)assert.ok(map.image.width*map.image.height<1_120_000,'oversized aisle map')
+      const image=(o.material.map as T.CanvasTexture|undefined)?.image as HTMLCanvasElement|undefined
+      if(image)assert.ok(image.width*image.height<1_120_000,'oversized aisle map')
     })
     assert.equal(staticMeshes(root).length,0)
     if(kind==='none')assert.equal(calls,0)
