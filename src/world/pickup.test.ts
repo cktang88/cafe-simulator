@@ -3,6 +3,7 @@ import {strict as assert} from 'node:assert'
 import * as T from 'three'
 import {createGame,openDay,type Order} from '../sim'
 import {dispose} from './build'
+import {collectAt,stepToPickup,receive} from './collection'
 import {pickupStand} from './pickup'
 import {registerPosition} from './places'
 
@@ -68,6 +69,42 @@ test('two orders fit on the register at once for any combination of cup, tray an
       assert.ok(Math.abs(b.min.y-registerPosition[1])<.00001)
     }
     assert.ok(!boxes[0].intersectsBox(boxes[1]))
+  }
+  stand.dispose()
+})
+
+test('a pickup stays on the counter through the reach, then lifts clear in both lines',()=>{
+  const {g,add,stand}=fixture()
+  for(const beside of [true,false])for(const product of ['mug','bagel','latte-hot','matcha-iced']){
+    const order=add('Jane',product,product==='matcha-iced'?3:1)
+    g.orders=[order]
+    stand.sync(order,beside?order:undefined)
+    const parcel=stand.take(order)!
+    const start=parcel.position.clone(),angle=parcel.quaternion.clone()
+    const customer=beside?{x:.624,z:-.91,yaw:-.16}:{x:0,z:-.88,yaw:0}
+    const at={...customer}
+    collectAt(customer,parcel)
+    let n=0
+    const turn=new T.Quaternion(),up=new T.Vector3(0,1,0)
+    while(stepToPickup(customer,parcel,.025)){
+      assert.ok(++n<50)
+      const pose=parcel.userData.collect!
+      const bag=parcel.userData.kind==='bag'
+      parcel.position.set(bag?.323:.15,bag?.837:1.149,bag?.062:.331)
+      parcel.quaternion.identity()
+      receive(parcel,pose)
+      turn.setFromAxisAngle(up,customer.yaw)
+      const world=parcel.position.clone().applyQuaternion(turn).add(new T.Vector3(customer.x,0,customer.z))
+      if(n<=14){
+        assert.ok(world.distanceTo(start)<.00001)
+        assert.ok(turn.multiply(parcel.quaternion).angleTo(angle)<.00001)
+      }
+      if(n===23)assert.ok(world.y>start.y+.027)
+      if(n>14&&world.z>-.48)assert.ok(world.y>=start.y-.0001)
+    }
+    assert.ok(n>=42)
+    assert.ok(Math.abs(customer.x-at.x)<.0001&&Math.abs(customer.z-at.z)<.0001)
+    dispose(parcel)
   }
   stand.dispose()
 })

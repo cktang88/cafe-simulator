@@ -1,3 +1,4 @@
+import {collectAt,stepToPickup} from './collection'
 import {pickupStand} from './pickup'
 import {carryOrder,type Parcel} from './carryOrder'
 import {dressGuest} from './wardrobe'
@@ -331,6 +332,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       if(!a.person||a.parcel||!carrying(a))continue
       const item=stand.take(a.order!)
       if(item){
+        collectAt(a,item)
         a.parcel=a.person.root.userData.carry=item
         a.person.root.add(item)
       }
@@ -464,6 +466,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     if(a.holdUntil!==undefined&&now>=a.holdUntil)signature=''
     a.elapsed+=dt
     a.moving=false
+    if(a.parcel?.userData.collect&&stepToPickup(a,a.parcel,dt))return
     if(a.stage==='seated')return
     if(a.stage==='lowering' || a.stage==='rising'){sit(a,dt);return}
     if(a.stage==='waiting'){
@@ -586,7 +589,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.replyAge=a.replyAge
     data.engaged=a.engaged
     data.replyStrength=answering?smooth(a.replyAge,0,.23)*(1-smooth(a.replyAge,a.replyLength-.28,a.replyLength)):0
-    const settling=a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
+    const settling=!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
     const interval=!l.quality?.12:a.main?0:d>6?.14:d>3?.075:.035
     a.steps+=dt
     if(!dirty && !changed && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false

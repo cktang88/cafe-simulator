@@ -44,7 +44,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   // Three skips writing a captured track if consecutive samples match.
   // Put the unmodified capture back before the next mixer update, or a
   // long, still pose can accumulate a shoulder turn on every frame.
-  const captured:{bone:T.Object3D;angle:T.Quaternion}[]=[]
+  const captured:{bone:T.Object3D;angle:T.Quaternion;waiting?:T.Quaternion}[]=[]
   actor.traverse(bone=>{
     if(bone===spine||bone===shoulders||/^[LR](UpperArm|Forearm|Hand|Finger)/.test(bone.name))
       captured.push({bone,angle:bone.quaternion.clone()})
@@ -52,7 +52,12 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   let applied=false
   const restore=()=>{
     if(!applied)return
-    for(const {bone,angle} of captured)bone.quaternion.copy(angle)
+    const arriving=actor.parent?.userData.carry?.userData.collect
+    for(const state of captured){
+      if(arriving)state.waiting??=state.bone.quaternion.clone()
+      else state.waiting=undefined
+      state.bone.quaternion.copy(state.angle)
+    }
     applied=false
   }
 
@@ -144,7 +149,20 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       if(watch)watch.visible=false
       weight=check=call=speak=fold=0
       carry??=carryPose(actor,rig)
+      const handoff=data.carry.userData.collect
+      if(handoff){
+        const t=handoff.age
+        const lean=smoothstep(t,0,.33)*(1-smoothstep(t,.487,.826))
+        spine.rotateZ(lean*.191)
+        shoulders.rotateZ(lean*.127)
+        look.target.copy(handoff.local)
+        look.down=lean*.9
+      }
       carry(data.carry,time)
+      if(handoff&&handoff.age<.356){
+        const amount=1-smoothstep(handoff.age,0,.35)
+        for(const {bone,waiting} of captured)if(waiting)bone.quaternion.slerp(waiting,amount)
+      }
       return
     }
     if(!data.customer||weight<.012||data.activity==='lowering'||data.activity==='seated'){

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Parcel} from './carryOrder'
 import {fingers,handAxes,sleeve} from './guestHands'
+import {receive} from './collection'
 import {limb} from './limb'
 
 const {sin,cos}=Math
@@ -33,7 +34,13 @@ export function carryPose(actor:T.Group,rig:string){
       }else{
         pole.set(.32,-.42,-1)
         goal.set(tall?.029:.026,tall?.094:.098,-.024)
-        angle.multiplyQuaternions(parcel.quaternion,handle)
+        const wrist=parcel.userData.collect?.wrist
+        if(wrist){
+          const reach=1-T.MathUtils.smoothstep(parcel.userData.collect!.age,.566,.876)
+          pole.set(.32-.175*reach,-.42-.68*reach,-1+.39*reach)
+          angle.multiplyQuaternions(wrist,handle).premultiply(parcel.quaternion)
+          goal.applyQuaternion(wrist)
+        }else angle.multiplyQuaternions(parcel.quaternion,handle)
       }
       goal.applyQuaternion(parcel.quaternion).add(parcel.position)
       solve(1,goal,pole,angle)
@@ -54,6 +61,7 @@ export function carryPose(actor:T.Group,rig:string){
       parcel.position.set(.323+.012*cos(step),(tall?.837:.889)+bob,.061+.062*sin(step))
       parcel.rotation.set(-.152*sin(step-.29),.024*cos(step),.034)
     }
+    if(parcel.userData.collect)receive(parcel,parcel.userData.collect)
     for(const pose of arms)pose(parcel,time)
   }
 }

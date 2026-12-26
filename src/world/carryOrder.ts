@@ -9,7 +9,7 @@ import {vessel} from './drinkware'
 import {drinkBlend,hex} from './drinkLiquid'
 
 export type CarryKind='cup'|'bag'|'tray'
-export type Parcel=T.Group&{userData:{kind:CarryKind;radius:number;grip:number;gifts:boolean}}
+export type Parcel=T.Group&{userData:{kind:CarryKind;radius:number;grip:number;gifts:boolean;collect?:import('./collection').Collection}}
 const lid=0x302823
 
 // Use a single imprint for all copies in an order and keep the counter's
