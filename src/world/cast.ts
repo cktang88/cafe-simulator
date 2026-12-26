@@ -629,8 +629,21 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       if(partner?.stage==='seated'&&partner.chair?.slot===a.chair.slot){
         data.company=true
         data.partner=partnerAngle(a.chair,partner.chair)
+        // The mocap can place a face up to 25 cm ahead of its seat, or
+        // behind it when someone leans back. Reuse the previous eye line
+        // while the current poses are solved, without traversing either rig.
+        const otherRoot=partner.person?.root
+        const eyes=otherRoot?.userData.eyeLine as T.Vector3|undefined
+        const s=Math.sin(a.yaw),c=Math.cos(a.yaw),u=Math.sin(partner.yaw),v=Math.cos(partner.yaw)
+        const x=partner.x-a.x+(eyes?eyes.x*v+eyes.z*u:0)
+        const z=partner.z-a.z+(eyes?eyes.z*v-eyes.x*u:0)
+        const y=eyes&&otherRoot?eyes.y+otherRoot.position.y-root.position.y:
+          otherRoot?.userData.rig==='m'?1.33:1.27
+        const target=data.partnerEyes??=new T.Vector3()
+        target.set(x*c-z*s,y,z*c+x*s)
       }
     }
+    if(!data.company)data.partnerEyes=undefined
     // Resume a table already in use, including after reloading or a
     // reduced-motion visit. Resolve only the current stage, never replay
     // a dozen gestures on the first frame after turning around.

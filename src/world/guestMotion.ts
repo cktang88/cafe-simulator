@@ -1,5 +1,5 @@
 import type {Activity,Reply} from '../sim/types'
-import {MathUtils,type Group} from 'three'
+import {MathUtils,type Group,type Vector3} from 'three'
 import type {Seat} from './seating'
 
 export type TableMoment={
@@ -22,6 +22,8 @@ export type TableMoment={
   partySize?:number
   member?:number
   partner?:number
+  eyeLine?:Vector3
+  partnerEyes?:Vector3
   main?:boolean
   reply?:Reply
   replyAge?:number

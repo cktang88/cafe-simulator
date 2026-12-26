@@ -42,7 +42,10 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   const lashes=lashMotion(actor,face)
   const eyes = [actor.getObjectByName('LEye')!, actor.getObjectByName('REye')!]
   const eyeRest = eyes.map(o => o.quaternion.clone())
+  const bridge=eyes[0].position.clone().lerp(eyes[1].position,.5)
+  const friend=new T.Vector3(),fixation=new T.Vector3()
   const head = actor.getObjectByName('Head')!
+  const neck = actor.getObjectByName('Neck')
   const chain: T.Object3D[] = []
   for (let b = head.parent; b && b !== actor; b = b.parent) chain.unshift(b)
   const restHead = head.getWorldQuaternion(new T.Quaternion())
@@ -82,6 +85,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     }
     const replyNod=company&&mood.turn?.next===(mood.member??0)&&!mood.interrupted
       ?company*mood.turn.nod*(.68+.32*seed):0
+    const talking=company&&mood.partnerEyes?company*(1-(desk?.down??0)):0
     const direction=company?mood.partner??0:0
     if(role!=='staff')partner=dt?T.MathUtils.damp(partner,direction,6,dt):direction
     if(mood.customer!==visitor){
@@ -184,15 +188,25 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const nodAtTable=company*(.033+.014*Math.sin(time*1.43))+.156*replyNod
     let elevation=pitch*(1-company)+nodAtTable-.17*scan+.089*call+sip*(.524-.47*lift)
     if(bite?.reach)aside+=bite.side*.263*bite.reach*(1-bite.lift)
-    if (focus > .001 || task > .001 || visiting) {
+    if(talking)neck?.rotateX(.16*partner*talking)
+    const tracking=task>.001||visiting||mood.company
+    if(focus>.001||tracking){
       origin.set(0,0,0)
       joint.identity()
       for(const bone of chain){
-        if(task>.001||visiting)origin.add(point.copy(bone.position).applyQuaternion(joint))
+        if(tracking)origin.add(point.copy(bone.position).applyQuaternion(joint))
         joint.multiply(bone.quaternion)
       }
       neckInverse.copy(joint).invert()
-      if(task>.001||visiting)origin.add(point.copy(head.position).applyQuaternion(joint))
+      if(tracking)origin.add(point.copy(head.position).applyQuaternion(joint))
+      if(talking){
+        friend.copy(mood.partnerEyes!).sub(origin)
+        const yaw=Math.atan2(friend.x,friend.z)
+        const tilt=Math.atan2(.081-friend.y,Math.hypot(friend.x,friend.z))
+        const social=T.MathUtils.clamp(yaw,-1.93,1.93)
+        aside=T.MathUtils.lerp(aside,social,talking)
+        elevation=T.MathUtils.lerp(elevation,tilt+nodAtTable,talking)
+      }
       if(visiting){
         owner.copy(visiting).sub(origin)
         // The head follows part of the glance. Both eyes finish the turn
@@ -211,7 +225,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
         *Math.max(0,Math.sin(responseTime*7.92))*response
       const nod = speech * .032 * Math.sin(time * 4.66)+assent
       target.set(.8 * elevation + .014 * Math.sin(time * 1.6) + nod,
-        .065 * Math.sin(.79 * time) + .72 * aside,
+        .065 * Math.sin(.79 * time) + (.72+.22*talking) * aside,
         .067 * pleased + .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time)
           + contact*(.032+.021*sociable+.057*concern)*Math.cos(.61*time+4.3*seed), 'YXZ')
       look.setFromEuler(target).multiply(restHead).premultiply(neckInverse)
@@ -238,6 +252,17 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       headInverse.copy(joint).invert()
       shape[morph.blink]+=.174*down*task*(1-shape[morph.blink])
     }
+    if(mood.company){
+      // Store the physical bridge of the nose in actor coordinates. Only
+      // the head rotation changes this point, never the pupil direction.
+      const eyes=mood.eyeLine??=new T.Vector3()
+      if(task<=.001)joint.multiply(head.quaternion)
+      eyes.copy(bridge).applyQuaternion(joint).add(origin)
+      if(talking&&focus>.001){
+        friend.x+=.011*glance
+        fixation.copy(friend).applyQuaternion(headInverse)
+      }
+    }else mood.eyeLine=undefined
     // Alternate fixation between the two eyes with brief, irregular
     // saccades. Move the target for both eyes together to preserve vergence.
     if(visiting){
@@ -255,6 +280,13 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
         eye.slerp(look, .91 * focus)
       } else {
         eyes[i].rotateY(.026 * glance)
+      }
+      if(talking&&focus>.001){
+        point.copy(fixation).sub(eyes[i].position).normalize()
+        axis.set(1,0,0).applyQuaternion(eyeRest[i])
+        correction.setFromUnitVectors(axis,point).multiply(eyeRest[i])
+        look.copy(eyeRest[i]).rotateTowards(correction,.55)
+        eye.slerp(look,talking*.97)
       }
       if(visiting){
         // Each eye has its own displacement from the head. Converge on the
