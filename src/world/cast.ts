@@ -6,7 +6,7 @@ import {atTable,partnerAngle,speaker} from './guestMotion'
 import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
 import {crewJobs,crewVessel,type CrewJob} from './crew'
-import {tableDrink} from './tableware'
+import {placeSetting} from './placeSetting'
 import {makePerson,type Person} from './people'
 import {FloorRoutes,distance,entry,exit,lane} from './castPath'
 import {local,type Point,type Pose,type Seat} from './seating'
@@ -160,7 +160,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       if(tables.has(q.customer) || bookings+q.party>seatLimit)continue
       const available=seats.filter(s=>!occupied.has(s.id))
       if(available.length<q.party)continue
-      const group=chooseSeats(available,q.party,g,q.activity)
+      const booked=(q.chairs??[]).map(id=>available.find(s=>s.id===id)).filter((s):s is Seat=>!!s)
+      const group=booked.length===q.party?booked:chooseSeats(available,q.party,g,q.activity)
       for(const s of group)occupied.add(s.id)
       tables.set(q.customer,group)
       bookings+=group.length
@@ -358,9 +359,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     if(!person || a.appear>now)return false
     if(a.stage==='seated' && a.served && a.chair){
       if(!a.setting){
-        const product=g.products.find(p=>p.id===g.visits[a.name]?.favorite)
-        if(product?.temp){
-          a.setting=tableDrink(g.decor,a.chair,product,a.pastime)
+        const guest=g.guests.find(q=>q.customer===a.name)
+        if(guest){
+          const setting=placeSetting(g,a.chair,guest,a.member,a.pastime,()=>{dirty=true})
+          a.setting=setting.root
+          person.root.userData.drink=setting.drink
           l.actors.add(a.setting)
           dirty=true
         }
@@ -368,6 +371,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     }else if(a.setting){
       clearSetting(a.setting)
       a.setting=undefined
+      delete person.root.userData.drink
       dirty=true
     }
     const root=person.root

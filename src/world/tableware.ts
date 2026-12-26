@@ -17,8 +17,8 @@ export function tablePlace(item:string,seat:Seat,activity?:Activity) {
   if(item==='bench'||item==='sofa') {
     const middle=item==='bench'&&member===1
     const sign=member===0?-1:1
-    side=middle?.052:sign*(.172-(item==='bench'?.51:.307))
-    reach=middle?.465:.686
+    side=middle?0:sign*(.172-(item==='bench'?.51:.307))
+    reach=middle?.46:.734
   }
   return {...local(seat,side,reach),y:item==='stool'?1:.753}
 }

@@ -298,3 +298,23 @@ test('an answer waits for the menu to close, plays once, then gives way to the n
     cast.dispose()
   }
 })
+
+test('booked chair order determines where the lead, companion and last shared pastry go',async()=>{
+  const {cast,g,seats,run,find}=fixture()
+  openDay(g)
+  g.orders=[]
+  const chairs=seats.filter(s=>s.slot===6).map(s=>s.id).reverse()
+  assert.equal(chairs.length,2)
+  g.guests=[{customer:'Brunch',party:2,portrait:6,until:500,chairs,pastry:'cookie',portions:1}]
+  g.visits.Brunch={day:1,favorite:'latte-hot',rating:5}
+  await run(.15)
+  const lead=find('Brunch'),friend=find('Brunch',1)
+  assert.equal(lead.userData.seat,chairs[0])
+  assert.equal(friend.userData.seat,chairs[1])
+  assert.ok(lead.userData.drink.parent.getObjectByName('plate-cookie'))
+  assert.ok(!friend.userData.drink.parent.getObjectByName('plate-cookie'))
+  g.guests=[]
+  await run(.2)
+  assert.ok(!lead.userData.drink)
+  cast.dispose()
+})
