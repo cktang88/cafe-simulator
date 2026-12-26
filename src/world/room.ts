@@ -1,3 +1,4 @@
+import {relight} from './daylight'
 import {liveSigns} from './liveSigns'
 import {dressedShelves} from './larder'
 import {stationLOD} from './stationLOD'
@@ -29,9 +30,10 @@ export function aim(l:Lens,mode:View,guest=false){
  l.config.focus.value=mode==='floor'?1.85:1
  l.config.aperture.value=guest?1.8:1.1
  if(mode==='floor'){
-  c.position.set(.004,guest?1.545:1.514,guest?.887:1.386)
-  c.lookAt(.005,guest?1.39:1.34,-5)
-  c.fov=off?57:narrow?74:guest?52:58
+  c.position.set(guest?.004:-.103,guest?1.545:1.624,guest?.887:1.38)
+  if(guest)c.lookAt(.005,1.39,-5)
+  else c.lookAt(.238,1.35,-4.25)
+  c.fov=off?57:narrow?74:guest?52:54
   if(off)c.setViewOffset(1000*c.aspect,1000,0,177,1000*c.aspect,1000)
   else if(guest)c.setViewOffset(1000*c.aspect,1000,74*c.aspect,0,1000*c.aspect,1000)
  }else if(mode==='bar'){
@@ -89,19 +91,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{}}
    :createCast(l,g,seats)
  function setSun(){
-   const hour=g.time/60
-   const late=1-T.MathUtils.smoothstep(Math.min(hour-4.4,20.5-hour),0,2.9)
-   const factor=g.weather==='Rain'?.1:g.weather==='Overcast'?.38:1
-   lighting.sun.intensity=(back?9.21:6.9)*(1-late)*factor
-   lighting.sun.color.set(g.weather==='Rain'?0xbbd3ff:hour>16?0xffb275:0xffdfb1)
-   if(!back){
-    lighting.sun.position.set(5,1.64+.57*Math.max(0,Math.sin((hour-6)*Math.PI/12)),-2.24+(hour-7)*.345).multiplyScalar(3.8)
-   }
-   lighting.sky.color.set(g.weather==='Rain'||g.weather==='Overcast'?0xb5d0ff:0xffefde)
-   l.config.night.value=late
-   l.config.rain.value=g.weather==='Rain'?1:0
-   l.scene.environmentIntensity=(back?.48:.535)*(1-.46*late)
-   l.scene.fog=new T.FogExp2(late>.5?0x2d3647:g.weather==='Rain'?0xb3c1cb:0xffdfb5,g.weather==='Rain'?.056:.024)
+   relight(l,lighting,g.time/60,g.weather,back)
  }
  setSun()
  return {...cast,colliders,setSun,syncDisplays}

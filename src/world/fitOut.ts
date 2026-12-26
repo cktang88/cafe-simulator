@@ -1,3 +1,4 @@
+import {relight} from './daylight'
 import {dressedShelves} from './larder'
 import {stationLOD} from './stationLOD'
 import * as T from 'three'
@@ -38,7 +39,7 @@ export function fitOut(lens:Lens,g:Game){
   const root=lens.staticRoot
   const lighting=light(lens.scene,false,lens.software)
   const sun=lighting.then(l=>{
-    l.sun.position.set(5,1.79,-2.24).multiplyScalar(3.8)
+    relight(lens,l,7,'Sunny')
     return l
   })
   const baking=bounceData('mat/house.ao').catch(()=>null)
