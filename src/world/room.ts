@@ -51,6 +51,7 @@ export function aim(l:Lens,mode:View,guest=false){
 type RoomView=Stage & Pick<Lens,'camera'|'quality'|'software'>
 export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  const root=l.staticRoot,back=backroom(mode)
+ l.config.exterior.value=back?2:1
  const lighting=await light(l.scene,back,softwareShaders)
  let syncDisplays:()=>boolean=()=>false
  let seats:Seat[]=[],colliders:T.Box3[]=[]

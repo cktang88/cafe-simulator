@@ -27,12 +27,13 @@ export function relight(l:Pick<Stage,'scene'|'config'>,lamps:Lamps,hour:number,w
   sky.color.copy(daylight).lerp(overcast,clouded?.94:weather==='Cold'?.53:.14).lerp(blueHour,1-day)
   sky.intensity=(back?.34:clouded?.77:.565)*(.39+.61*day)
   const {scene,config}=l
+  config.cloud.value=clouded?1:0
   config.night.value=1-day
   config.rain.value=rain?1:0
   scene.environmentIntensity=(back?.48:clouded?.61:.662)*(.55+.45*day)
   const fog=scene.fog instanceof T.FogExp2?scene.fog:new T.FogExp2(0xffffff)
   fog.color.copy(clouded?overcast:daylight).lerp(blueHour,1-day)
-  fog.density=rain?.055:clouded?.038:back?.024:.029
+  fog.density=back?.021:clouded?.018:.016
   scene.fog=fog
   if(scene.background instanceof T.Color)
     scene.background.copy(fog.color).multiplyScalar(.42+3.18*day)

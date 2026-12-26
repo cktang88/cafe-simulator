@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {projection,streetWeather} from './weather'
 import {MovingSun,liveOptics} from './liveLight'
 
 const vertex=`
@@ -32,7 +33,7 @@ vec3 tone(vec3 v){
  return c;
 }
 `
-const optics=common+`
+const optics=common+projection+streetWeather+`
 void main(){
  vec2 uv=vUv;
  float z=dist(uv);
@@ -76,13 +77,7 @@ void main(){
    }
    color+=(.088/float(bloomSamples))*bloom;
  }
- float sky=smoothstep(7.,15.,z);
- color=mix(color,color*vec3(.33,.45,.76),night*sky);
- if(rain>.0&&sky>.0){
-    vec2 st=uv*vec2(490.,24.);st.x+=uv.y*36.;
-    float hit=step(.88,noise(floor(st)))*(1.-smoothstep(.03,.13,abs(fract(st.x)-.5)));
-    color+=mix(vec3(.04,.06,.1),vec3(.25),hit)*rain*sky;
- }
+ if(exterior>.5)color=streetLight(color,worldAt(uv,texture2D(depth,uv).r));
  float vig=dot(uv-.5,uv-.5);
  color*=max(.48,1.06-vig*.89);
  gl_FragColor=vec4(color,1.);
@@ -117,7 +112,7 @@ export class Stage {
  readonly staticRoot=new T.Group()
  readonly actors=new T.Group()
  readonly detail:((camera:T.PerspectiveCamera)=>void)[]=[]
- readonly config={night:{value:0},rain:{value:0}}
+ readonly config={night:{value:0},rain:{value:0},cloud:{value:0},exterior:{value:0}}
  constructor(){
   this.scene.add(this.staticRoot,this.actors)
  }
@@ -155,6 +150,7 @@ export class Lens {
    src:{value:null as null|T.Texture},depth:{value:null as null|T.Texture},
    pixel:{value:new T.Vector2(1,1)},clip:{value:new T.Vector2(.014,70)},
    focus:{value:2},aperture:{value:1.6},exposure:{value:.82},quality:{value:1},
+   toWorld:{value:new T.Matrix4()},eye:{value:new T.Vector3()},toScreen:{value:new T.Matrix4()},
    ...this.stage.config
  }
  private readonly borrowed:boolean
@@ -228,6 +224,10 @@ export class Lens {
     r.shadowMap.needsUpdate=shadow
     r.setRenderTarget(this.raw)
     r.render(this.scene,this.camera)
+    const c=this.camera
+    this.config.eye.value.setFromMatrixPosition(c.matrixWorld)
+    this.config.toWorld.value.multiplyMatrices(c.matrixWorld,c.projectionMatrixInverse)
+    this.config.toScreen.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
     this.pass(this.post,this.raw,this.cached)
    }
    const live=this.actors.children.length>0
