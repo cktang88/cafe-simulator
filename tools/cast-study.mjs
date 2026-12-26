@@ -1,0 +1,119 @@
+import {createServer} from 'vite'
+import {chromium} from 'playwright'
+import {writeFileSync, mkdirSync} from 'node:fs'
+// Reproducible service lineup with seated party, separate bar and tea shifts.
+// FAST=1 FACE=2 node tools/cast-study.mjs main:4 face:3 staff:6 tea:4 in:42
+const dir=process.env.FRAMES??'frames/cast-study'
+mkdirSync(dir,{recursive:true})
+const app=await createServer({cacheDir:'node_modules/.vite-cast-review',server:{host:'127.0.0.1',watch:null,hmr:false,port:0},plugins:[{
+ name:'review-page',
+ configureServer(server){server.middlewares.use((req,res,next)=>{
+ if(req.url==='/TEST') {
+  res.setHeader('Content-Type','text/html')
+  res.end('<!doctype html><html><head><link rel="icon" href="/bean.svg"></head><body><canvas id="c"></canvas></body></html>')
+ } else next()
+ })},
+}]})
+await app.listen()
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+try {
+ const page=await browser.newPage({viewport:{width:+process.env.W||1016,height:+process.env.H||592}})
+ page.on('pageerror',e=>{console.error(e.message);process.exitCode=1})
+ page.on('console',m=>{if(['log','error','warning'].includes(m.type()))console.log(m.text().slice(0,1200));if(m.type()==='error')process.exitCode=1})
+ await page.goto(app.resolvedUrls.local[0]+'TEST')
+ await page.evaluate(async({id,weather,fast})=>{
+ const {Lens}=await import('/src/world/lens.ts')
+ const {room,aim}=await import('/src/world/room.ts')
+ const {createGame,openDay,hire,onDuty}=await import('/src/sim/index.ts')
+ const g=createGame()
+ for(let i=0;i<2;i++)hire(g,g.staff[i].id)
+ openDay(g)
+ g.weather=weather
+ const order=g.orders[0]
+ order.customer='Nia'
+ order.portrait=id
+ order.takeaway=true
+ order.party=1
+ g.guests=[{customer:'Eli',portrait:4,party:2,until:500}]
+ const crew=g.staff.filter(e=>e.hired&&onDuty(g,e))
+ for(const [i,worker] of crew.entries()){
+   const id=i?'matcha-iced':'latte-hot'
+   const p=g.products.find(p=>p.id===id)
+   const o={...structuredClone(order),customer:i?'Priya':'Vera',portrait:i?14:8,id:'worker'+i,status:'making',assigned:worker.id}
+   o.items=[{productId:p.id,name:p.name,price:p.price,qty:1}]
+   g.orders.push(o)
+ }
+ g.visits.Eli={day:1,rating:5,favorite:'matcha-iced'}
+ const l=new Lens(document.querySelector('#c'),true)
+ l.resize(innerWidth,innerHeight)
+ window.world=l
+ const r=await room(l,g,'floor',fast)
+ await (await import('/src/world/readiness.ts')).ready()
+ if(fast)(await import('/src/world/fast.ts')).fast(l.scene)
+ aim(l,'floor',true)
+ r.sync(order)
+ const waitFor=async(target)=>{
+   for(let i=0;i<200;i++){
+     if(l.actors.children.filter(q=>q.userData.customer).length>=target)return
+     await new Promise(ok=>setTimeout(ok,60))
+   }
+ }
+ await waitFor(3+crew.length*2)
+ const run=n=>{for(let i=0;i<n;i++){r.sync(g.orders[0]);r.animate(.05,true)}}
+ run(3)
+ let last
+ window.renderView=async ([view,n,fovOffset])=>{
+   const c=l.camera
+   let at=[.004,1.545,.887],target=[.005,1.39,-5],fov=52
+   c.clearViewOffset()
+   if(view==='staff'){at=[-.67,1.61,.63];target=[-1.61,1.31,.87];fov=59}
+   if(view==='tea'){at=[1.23,1.62,3.89];target=[.16,1.25,3.26];fov=61}
+   if(view==='companions'){
+     const seat=l.actors.children.find(x=>x.userData.customer==='Eli')
+     const {x,z}=seat.position
+     at=[x+Math.sign(x)*1.74,1.31,z-.52]
+     target=[x,1.016,z-.49]
+     fov=58
+   }
+   if(view==='seats'){at=[.475,1.40,-2.68];target=[-1.54,.995,-2.35];fov=57}
+   if(view==='low'){at=[.35,.651,-2.53];target=[-1.54,.635,-2.31];fov=50}
+   if(view==='line'){at=[-2.2,1.6,-.94];target=[.26,1.22,-1.96];fov=62}
+   if(view==='face'){at=[-.18,1.576,.025];target=[-.06,1.559,-1.163];fov=38}
+   if(view==='in'){
+    if(last!==view){
+      g.orders.push({...order,customer:'Noor',id:'wait2',portrait:3})
+      r.sync(order)
+      await waitFor(4+crew.length*2)
+    }
+    at=[-.1,1.505,-4.81];target=[-.17,1.167,-8.01];fov=54
+   }
+   c.position.set(...at);c.lookAt(...target);c.fov=fov+(fovOffset||0);c.updateProjectionMatrix()
+   l.config.focus.value=c.position.distanceTo(c.position.clone().set(...target))
+   l.config.aperture.value=1.4
+   if(view==='main')aim(l,'floor',true)
+   run(n)
+   l.render(last!==view,!last)
+   last=view
+   return {image:l.renderer.domElement.toDataURL('image/jpeg',.97),actors:l.actors.children.filter(q=>q.userData.customer).map(q=>[q.userData.customer,q.userData.activity,q.position.x.toFixed(2),q.position.z.toFixed(2),q.userData.task,q.userData.work,q.visible])}
+ }
+ },{id:+(process.env.FACE||2),weather:process.env.SKY||'Sunny',fast:!!process.env.FAST})
+ await page.waitForLoadState("networkidle")
+ let last=''
+ const views=process.argv.length>2?process.argv.slice(2).map(v=>{
+   const [angle,steps='3',fov='0']=v.split(':')
+   return [angle,Number(steps),Number(fov)]
+ }):[
+   ['main',4],['main',14],['face',3],['line',6],['staff',5],['tea',4],['companions',3],['in',44],['in',9],
+ ]
+ let n=0
+ for(const v of views){
+   const {image,actors}=await page.evaluate(v=>window.renderView(v),v)
+   if(last!==v[0]){n=0; console.log(v[0],JSON.stringify(actors))}
+   else console.log(v,n,actors.at(-1))
+   await writeFileSync(dir+'/'+v[0]+'-'+String(n++).padStart(2,'0')+'.jpg',Buffer.from(image.split(',')[1],'base64'))
+   last=v[0]
+ }
+} finally {
+ await browser.close()
+ await app.close()
+}
