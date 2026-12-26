@@ -1,3 +1,4 @@
+import {chairBank,seatShading} from './seatShade'
 import {floorGlaze} from './floorGlaze'
 import {dressTable,tableCards} from './tableSetting'
 import {banquette,sofa} from './banquette'
@@ -37,6 +38,7 @@ export function chairs(g:T.Group,m:Palette,x:number,z:number,yaw:number,stool=fa
  welt.rotation.x=Math.PI/2
  if(!stool)chairBack(f,m)
  shade(f,0,.0002,0,1.06,.93,.32)
+ return f
 }
 function table(g:T.Group,m:Palette,finish:T.Material,size:number,shared:boolean,i:number,print?:ReturnType<typeof tableCards>){
  const w=shared?1.42:size*2,depth=shared?.72:size*2
@@ -69,6 +71,7 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
  let print:ReturnType<typeof tableCards>|undefined
  root.add(shared)
  const fixtures=seating(layout,pieces)
+ const lightSeat=seatShading(await chairBank())
  // Finishes that repeat through a room should batch like the house finish.
  // Scope this to one room so the renderer can release everything on exit.
  const palettes=new Map<string,Palette>()
@@ -106,7 +109,7 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
      table(f,m,wax(m),.369,big,i,print)
      for(const side of [-1,1])for(const k of big?[-.355,.355]:[0]){
        const d=side*.603,yaw=side===1?Math.PI:0
-       chairs(f,m,k,d,yaw)
+       lightSeat(chairs(f,m,k,d,yaw),m.design)
      }
    }else if(item==='plant'){
      palm(f,m,i)
@@ -120,7 +123,7 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
    }else if(item==='shelf'){
      bookshelf(f,m)
    }else if(item==='stool'){
-     chairs(f,m,0,-.335,0,true)
+     lightSeat(chairs(f,m,0,-.335,0,true),m.design,true)
      const underside=tabletop(group(f,0,0,.062),m,1,1.2,.44,true,wax(m),i)
      for(const sign of [-1,1]){
        box(f,m.iron,sign*.5,underside*.5,.064,.076,underside,.22)
@@ -143,10 +146,10 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
      const pos=group(f,0,0,.328)
      table(pos,m,wax(m),.322,false,i,print)
    }
-   if(separate)batchContacts(batch(f))
+   if(separate)batchContacts(batch(f,true))
    const half=item==='lamp'||item==='plant'?.319:.823
    boxes.push(new T.Box3(vec(x-half,0,z-half),vec(x+half,1.2,z+half)))
  }
- if(!separate)batchContacts(batch(shared))
+ if(!separate)batchContacts(batch(shared,true))
  return {root,seats,boxes}
 }
