@@ -26,8 +26,9 @@ try {
  const {Lens}=await import('/src/world/lens.ts')
  const {conversationView}=await import('/src/world/conversationView.ts')
  const {room,aim}=await import('/src/world/room.ts')
- const {createGame,openDay,hire,onDuty}=await import('/src/sim/index.ts')
- const g=createGame()
+ const {fresh}=await import('/src/state.ts')
+ const {openDay,hire,onDuty}=await import('/src/sim/index.ts')
+ const g=fresh(2026).game
  for(let i=0;i<2;i++)hire(g,g.staff[i].id)
  openDay(g)
  g.weather=weather

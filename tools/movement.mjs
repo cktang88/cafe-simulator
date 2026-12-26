@@ -30,8 +30,8 @@ try{
    const T=await import('/node_modules/three/build/three.module.js')
    const {venue}=await import('/src/world/venue.ts')
    const {aim}=await import('/src/world/room.ts')
-   const {createGame}=await import('/src/sim/index.ts')
-   const g=createGame(46235)
+   const {fresh}=await import('/src/state.ts')
+   const g=fresh(46235).game
    const store=venue(document.querySelector('canvas'),true,g)
    const {stage,room,simpler}=await store.visit(view,'first')
    const l=store.lens

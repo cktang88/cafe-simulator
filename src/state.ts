@@ -7,8 +7,8 @@ import {createGame,MAX_PRODUCTS,validateGame,type Game} from './sim'
 export type Stage='identity'|'menu'|'play'
 export type Save={game:Game,stage:Stage}
 export const key='cafedays.state.v1'
-export function fresh():Save{
-  const game=createGame(Math.floor(Math.random()*4294967296))
+export function fresh(seed=Math.floor(Math.random()*4294967296)):Save{
+  const game=createGame(seed)
   game.decor.pieces=game.decor.layout.map(startingPiece)
   return {game,stage:'identity'}
 }

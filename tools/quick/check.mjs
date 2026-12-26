@@ -27,9 +27,10 @@ try{
    const start=performance.now()
    const {venue}=await import('/src/world/venue.ts')
    const {aim}=await import('/src/world/room.ts')
-   const {createGame,hire,openDay}=await import('/src/sim/index.ts')
+   const {fresh}=await import('/src/state.ts')
+   const {hire,openDay}=await import('/src/sim/index.ts')
    const {walkView}=await import('/src/world/walkRender/view.ts')
-   const g=createGame(46235)
+   const g=fresh(46235).game
    g.decor.theme=scheme
    if(cast){
      hire(g,g.staff[0].id);openDay(g)

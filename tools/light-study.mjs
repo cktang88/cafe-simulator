@@ -33,11 +33,11 @@ try{
    const {Lens}=await import('/src/world/lens.ts')
    const {room,aim}=await import('/src/world/room.ts')
    const {ready}=await import('/src/world/readiness.ts')
-   const {createGame}=await import('/src/sim/index.ts')
+   const {fresh}=await import('/src/state.ts')
    const {collections}=await import('/src/sim/design.ts')
    const {currentPlan}=await import('/src/sim/renovation.ts')
    const {designView}=await import('/src/world/designViews.ts')
-   const g=createGame()
+   const g=fresh(2026).game
    const l=new Lens(document.querySelector('canvas'))
    g.decor.design=collections[theme].design
    const r=await room(l,g,'floor',fast)
@@ -48,7 +48,23 @@ try{
    const bounce=l.scene.children.find(o=>o.isDirectionalLight&&!o.castShadow)
    const foliage=l.scene.getObjectByName('autumn')
    let prev='',elapsed=0
-   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing})=>{
+   const opening=currentPlan(g.decor)
+   async function refit({layout=opening.layout,pieces={},legacy=false}){
+     const {surfaces}=await import('/src/world/interior.ts')
+     const {furnish}=await import('/src/world/furnish.ts')
+     const {startingPiece}=await import('/src/sim/design.ts')
+     g.decor.layout=layout
+     g.decor.pieces=layout.map((id,i)=>Object.hasOwn(pieces,i)?pieces[i]:legacy?null:startingPiece(id,i))
+     const m=surfaces(g.decor.theme,g.decor.design)
+     const next=await furnish(layout,m,g.decor.pieces,false,g.brand)
+     const old=l.staticRoot.getObjectByName('furnishings')
+     old.removeFromParent()
+     l.staticRoot.add(next.root)
+     await ready()
+     prev=''
+   }
+   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan})=>{
+     if(plan)await refit(plan)
      g.time=hour*60;g.weather=weather
      if(clearing){(g.house??={}).clearing=clearing;r.syncDisplays()}
      r.setSun()

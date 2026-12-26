@@ -4,7 +4,8 @@
 // timing, bookings and routing, including substeps at the highest game speed.
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {campaigns,chooseEvent,createGame,hire,launchCampaign,openDay,serveOrder,setHouse,startOrder,tick} from '../../src/sim/index.ts'
+import {fresh} from '../../src/state.ts'
+import {campaigns,chooseEvent,hire,launchCampaign,openDay,serveOrder,setHouse,startOrder,tick} from '../../src/sim/index.ts'
 import {createCast} from '../../src/world/cast.ts'
 import {distance,lane} from '../../src/world/castPath.ts'
 import {seating} from '../../src/world/seating.ts'
@@ -24,14 +25,14 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
  const speed=mode==='fast'?4:1
  const totals={mode,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,friends:0,sat:0,wrongChair:0,peak:0}
  for(let seed=+(process.env.FROM||1);seed<=count;seed++){
-  const game=createGame(seed)
+  const game=fresh(seed).game
   if(mode!=='owner')for(const id of ['jo','mei'])hire(game,id)
   if(mode!=='normal')for(const ad of campaigns)launchCampaign(game,ad.id)
   if(mode==='here')setHouse(game,{service:'here'})
   const actors=new T.Group(),camera=new T.PerspectiveCamera()
   camera.position.set(0,1.5,.89)
   camera.lookAt(0,1.3,-5)
-  const chairs=seating(game.decor.layout).flatMap(f=>f.seats)
+  const chairs=seating(game.decor.layout,game.decor.pieces).flatMap(f=>f.seats)
   const cast=createCast({actors,camera,software:!!process.env.SOFTWARE,quality:true},game,chairs,load)
   const arrived=new Set<string>(),seated=new Set<string>(),mismatch=new Set<string>(),switched=new Set<string>()
   const known=new Map<string,string>()

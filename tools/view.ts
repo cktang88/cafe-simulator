@@ -4,12 +4,13 @@ import {currentPlan} from '../src/sim/renovation'
 import {collections} from '../src/sim/design'
 import {Lens} from '../src/world/lens'
 import {intro} from '../src/world/intro'
-import {createGame,openDay} from '../src/sim'
+import {fresh} from '../src/state'
+import {openDay} from '../src/sim'
 import {room,aim,type View} from '../src/world/room'
 import * as T from 'three'
 const [mode,angle,slot]=location.search.slice(1).split('-')
 async function inspect(){
- const g=createGame()
+ const g=fresh(2026).game
  const lens=new Lens(document.body.appendChild(document.createElement('canvas')),true)
  if(new URLSearchParams(location.hash.slice(1)).has("native"))lens.resize(innerWidth,innerHeight,Math.max(1,Math.sqrt(innerWidth*innerHeight/900000)))
  lens.renderer.domElement.style.cssText='display:block;width:100vw;height:100dvh'

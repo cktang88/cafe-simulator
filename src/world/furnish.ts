@@ -53,6 +53,7 @@ export function bookshelf(g:T.Group,m:Palette){
 }
 export async function furnish(layout:Game['decor']['layout'],house:Palette,pieces?:Game['decor']['pieces'],separate=false,brand?:Brand){
  const root=new T.Group()
+ root.name='furnishings'
  const seats:Seat[]=[],boxes:T.Box3[]=[]
  const shared=new T.Group()
  let print:ReturnType<typeof tableCards>|undefined
