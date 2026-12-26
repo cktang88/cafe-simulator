@@ -353,7 +353,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       if(!a.setting){
         const product=g.products.find(p=>p.id===g.visits[a.name]?.favorite)
         if(product?.temp){
-          a.setting=tableDrink(g.decor,a.chair,product)
+          a.setting=tableDrink(g.decor,a.chair,product,a.pastime)
           l.actors.add(a.setting)
           dirty=true
         }
@@ -384,7 +384,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.stride=a.stride
     data.seated=pose
     data.main=a.main
-    data.pastime=a.pastime
+    data.pastime=a.stage==='seated'?a.pastime:undefined
     data.quiet=g.house?.sound==='quiet'
     data.furniture=a.chair?g.decor.layout[a.chair.slot]:undefined
     data.company=false

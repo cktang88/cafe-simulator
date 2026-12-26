@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Role, Work } from './people'
 import {bowl,tray} from './workPose'
+import type {GuestLook} from './guestPose'
 import {speechAt,type TableMoment} from './guestMotion'
 
 type Mood = TableMoment & {patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
@@ -30,7 +31,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
   const smooth = T.MathUtils.smoothstep
   let welcome = 1, attention = role === 'guest' ? 1 : 0
 
-  return (dt:number, time:number, step:number, speech:number, standing:number, mood:Mood) => {
+  return (dt:number, time:number, step:number, speech:number, standing:number, mood:Mood, desk?:GuestLook) => {
     const seated = role === 'seated' ? 1 : 1 - standing
     const company = mood.company ? smooth(seated, .55, 1) : 0
     if (seated>.6) speech=Math.max(speech,speechAt(mood,time-seed*9,seed)*smooth(seated,.6,1))
@@ -65,8 +66,10 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
       task=T.MathUtils.damp(task,active?1-step:0,9,dt)
       if(active)station=T.MathUtils.damp(station,mood.work==='mix'?1:0,9,dt)
     }
+    if(desk)task=desk.down
+    const call=desk?.call??0
     const focus = (role==='seated'?1:attention) * (1 - step) *
-      ((role==='seated'?0:standing) + company)
+      ((role==='seated'?0:standing) + company + call)
     const glance = Math.tanh(5 * Math.sin(time * 1.34))
     // A guest behind the person ordering may glance at the menu or
     // someone moving in the room. Keep the speaker's gaze on the till.
@@ -76,7 +79,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
       + scan*(seed>.5?.24:-.31)+T.MathUtils.clamp(partner,-1.36,1.36)
     const nodAtTable=company*(.061+.046*Math.sin(time*1.43)
       +.05*smooth(Math.sin(time*2.17),.28,.87)*Math.sin(time*5.97))
-    const elevation=pitch*(1-company)+nodAtTable-.17*scan
+    const elevation=pitch*(1-company)+nodAtTable-.17*scan+.089*call
     if (focus > .001 || task > .001) {
       origin.set(0,0,0)
       joint.identity()
@@ -94,7 +97,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
         .065 * Math.sin(.79 * time) + .72 * aside,
         .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time), 'YXZ')
       look.setFromEuler(target).multiply(restHead).premultiply(neckInverse)
-      head.quaternion.slerp(look, (.793 + .067 * speech + .127*company) * focus)
+      head.quaternion.slerp(look, (.793 + .067 * speech + .127*(company+call)) * focus)
       headInverse.copy(head.quaternion).invert().multiply(neckInverse)
     }
     if(task>.001){
@@ -106,6 +109,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
       aim.x+=.004*Math.tanh(5*Math.sin(time*1.73))
       aim.z+=.003*Math.sin(time*1.04)
       if(mood.whiskOffset)aim.addScaledVector(mood.whiskOffset,.4*station)
+      if(desk)aim.copy(desk.target)
       const dx=aim.x-origin.x,dz=aim.z-origin.z
       const angle=Math.atan2(origin.y+.081-aim.y,Math.hypot(dx,dz-.092))
       const down=Math.min(1.09,.78*angle)+.013*Math.cos(time*2.04)

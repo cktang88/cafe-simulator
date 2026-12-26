@@ -5,6 +5,7 @@ import {dispose as disposeAttachments} from './build'
 import {expression} from './expression'
 import {workPose} from './workPose'
 import {seatPose} from './seatPose'
+import {guestPose} from './guestPose'
 import {wardrobe} from './wardrobe'
 import {apronFabric, knit} from './textiles'
 
@@ -263,6 +264,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     fallback: index % 2 ? 'brew' : 'mix',
   } : undefined
   const fitLegs = role === 'staff' ? undefined : seatPose(actor, rig, seed)
+  const pastime = role==='guest' ? guestPose(root,actor,rig,index,seed) : undefined
   const animateFace = expression(actor, role, rig, seed)
   let age = 0, speech = 0, step = 0, done = false
 
@@ -319,7 +321,9 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
       root.userData.workBlend = root.userData.work === 'mix' ? mix : root.userData.work === 'brew' ? brew : 0
     }
     fitLegs?.(role === 'seated' ? 1 : 1 - standing, root.userData.seatHeight)
-    animateFace(dt, time, step, speech, standing, root.userData)
+    const look=pastime?.prepare(dt,time,1-standing,root.userData)
+    animateFace(dt, time, step, speech, standing, root.userData,look)
+    pastime?.finish(time)
   }
 
   update(0, false, false)
