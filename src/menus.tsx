@@ -1,34 +1,11 @@
 import { useState } from 'react'
-import { SwatchBook,Wrench,BookOpen,Boxes,Users,Shirt,Clock3,Armchair,Croissant,Megaphone,ChartNoAxesCombined,Star,ArrowRight, X, Sun, Music,SkipForward,Lightbulb, Check,Download, ChevronLeft, Store, BookHeart } from 'lucide-react'
-import {type Game, formatTime, money, weekday, profit, spending, restockQuote, chooseEvent, available} from './sim'
+import { Star, ArrowRight, Music, SkipForward, Lightbulb, Check, Download, Store, BookHeart } from 'lucide-react'
+import {type Game, formatTime, money, weekday, profit, spending, restockQuote, chooseEvent} from './sim'
 import {sound,playlist} from './audio'
-import {Logo,art} from './Art'
 import type {PanelProps} from './management/common'
-import Management from './management'
 import type {Save} from './state'
 
-export const tabs=[
- ['menu','Menu',BookOpen],['bakery','Bakery',Croissant],['merch','Merch',Shirt],['stock','Stock',Boxes],['staff','Team',Users],['decor','Décor',Armchair],['marketing','Ads',Megaphone],['hours','Hours',Clock3],['finance','Finance',ChartNoAxesCombined],['equipment','Gear',Wrench]
-] as const
-export function Desk(props:PanelProps & {finish:()=>void,back:()=>void,editing:boolean}){
- const {tab,game:g,setup,go,back,finish,editing}=props
- const enabled=g.products.filter(p=>p.enabled)
- const ready=enabled.filter(p=>available(g,p)>0)
- return <div className={'overlay desk-overlay'+(setup?' setup':'')}>
- <section className="desk paper" role="dialog" aria-label={setup?'Set up your menu':'Management'}>
- <header>
- {setup?<><button className="round" onClick={back} aria-label="Back to identity"><ChevronLeft/></button><div><span className="eyebrow">02 / 02 · {g.brand.name}</span><h2>Set up your menu</h2></div></>:<>
- <Logo brand={g.brand} size={43}/><div><span className="eyebrow">{g.brand.name}</span><h2>{({menu:'Menu board',bakery:'Bakery',stock:'Stockroom',merch:'Merchandise',staff:'Your team',decor:'Floor & décor',hours:'Opening hours',equipment:'Equipment',finance:'Finances',marketing:'Advertising'} as Record<string,string>)[tab]}</h2></div></>}
- <span className="cash">{money(g.money)}</span>
- {!setup&&<button onClick={()=>go('')} className="round" aria-label="Close panel"><X size={20}/></button>}
- </header>
- <nav className="tabs">{tabs.slice(0,setup?3:undefined).map(([id,label,Icon])=><button key={id} aria-pressed={id===tab} onClick={()=>go(id)}><Icon size={17}/>{label}</button>)}</nav>
- <Management {...props}/>
- {setup&&<footer><span>{ready.length} ready to sell · {enabled.filter(p=>p.special).length} special{enabled.filter(p=>p.special).length===1?'':'s'}</span>
- <button className="setup-design" disabled={editing} onClick={()=>go('studio')}><SwatchBook size={18}/>Design studio</button>
- <button className="solid" onClick={finish} disabled={editing||!ready.length}>{editing?'Finish editing':!ready.length?'Add an item':'Enter café'}<ArrowRight size={17}/></button></footer>}
- </section></div>
-}
+export {Desk,tabs} from './management/Ledger'
 
 export function Report({game:g,advance}:{game:Game,advance:()=>void}){
  const l=g.today

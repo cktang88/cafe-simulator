@@ -1,0 +1,85 @@
+import {Armchair,ArrowRight,BookOpen,BookMarked,Boxes,ChartNoAxesCombined,ChevronLeft,Clock3,Croissant,Megaphone,Shirt,SwatchBook,Users,Wrench,X} from 'lucide-react'
+import {Logo} from '../Art'
+import {available,money,seats,weekday,MAX_STAFF,restockQuote,type Game} from '../sim'
+import {cash,timeLabel,type PanelProps} from './common'
+import Management from './index'
+import {Frontispiece} from './Frontispiece'
+import './ledger.css'
+
+export const tabs=[
+ ['menu','Menu',BookOpen,'Menu board'],['bakery','Bakery',Croissant,'Bakery'],['merch','Merch',Shirt,'Merchandise'],
+ ['stock','Stock',Boxes,'Stockroom'],['staff','Team',Users,'Your team'],['decor','Décor',Armchair,'Floor & décor'],
+ ['marketing','Ads',Megaphone,'Advertising'],['hours','Hours',Clock3,'Opening hours'],
+ ['finance','Finance',ChartNoAxesCombined,'Finances'],['equipment','Gear',Wrench,'Equipment'],
+] as const
+
+const number=(i:number)=>String(i+1).padStart(2,'0')
+function Directory({game:g,go}:PanelProps){
+ const listed=g.products.filter(p=>p.enabled)
+ const staff=g.staff.filter(p=>p.hired)
+ const low=Math.round(Math.min(...Object.values(g.equipment).map(s=>s.condition)))
+ const stock=restockQuote(g)
+ const note:Record<typeof tabs[number][0],string>={
+   menu:listed.filter(p=>p.temp).length+' drinks',
+   bakery:g.batches.length?g.batches.length+' in oven':listed.filter(p=>p.category==='bakery').length+' listed',
+   merch:listed.filter(p=>p.category==='merch').length+' listed',
+   stock:stock?cash(stock)+' to refill':'Stocked',
+   staff:staff.length+' of '+MAX_STAFF+' hired',
+   decor:seats(g)+' seats',
+   marketing:g.campaigns.length+' running',
+   hours:timeLabel(g.openHour)+' – '+timeLabel(g.closeHour),
+   finance:cash(g.budget)+' budget',
+   equipment:low===100?'Serviced':low+'% minimum',
+ }
+ return <div className="mg ledger-index">
+  <div className="flyleaf">
+    <div className="volume-title"><span>House records</span><h3>{g.brand.name}</h3></div>
+    <Frontispiece game={g}/>
+    <div className="bookplate"><span>{weekday(g.day)} · Day {g.day}</span><i/>{g.weather}</div>
+    <button onClick={()=>go('studio')}><SwatchBook size={19}/>Design studio <ArrowRight size={16}/></button>
+  </div>
+  <div className="contents">
+    <h3>Contents</h3>
+    {tabs.map(([id,short,Icon,name],i)=><button key={id} aria-label={short} onClick={()=>go(id)}>
+      <small>{number(i)}</small><Icon size={19} strokeWidth={1.55}/>
+      <strong>{name}</strong><i/><span>{note[id]}</span>
+    </button>)}
+  </div>
+ </div>
+}
+
+type DeskProps=PanelProps & {finish:()=>void;back:()=>void;editing:boolean}
+export function Desk(props:DeskProps){
+ const {tab,game:g,setup,go,back,finish,editing}=props
+ const enabled=g.products.filter(p=>p.enabled)
+ const ready=enabled.filter(p=>available(g,p)>0)
+ const index=tabs.findIndex(([id])=>id===tab)
+ const office=tab==='office'
+ const count=enabled.filter(p=>p.special).length
+ const title=office?'Office':setup?'Set up your menu':tabs[index]?.[3]
+ const mark=setup?'Opening day':weekday(g.day)+' · Day '+g.day
+ return <div className={'overlay desk-overlay'+(setup?' setup':'')}>
+  <section className={'desk paper ledger'+(office?' directory':'')} role="dialog" aria-modal="true" aria-label={setup?'Set up your menu':'Management'} data-page={tab}>
+    <header>
+      {setup?<button onClick={back} className="back-cover" aria-label="Back to identity"><ChevronLeft size={22}/></button>:
+        <span className="owner-seal"><Logo brand={{...g.brand,color:'#f2d9a9'}} size={45}/></span>}
+      <div><span className="eyebrow">{mark} · {g.brand.name}</span><h2>{title}</h2></div>
+      <span className="cash"><small>Cash</small>{money(g.money)}</span>
+      {!setup&&<button onClick={()=>go('')} className="back-cover" aria-label="Close panel" title="Close (Esc)"><X size={21}/></button>}
+    </header>
+    {!office&&<nav className="tabs" aria-label="Notebook index">
+      {!setup&&<button className="index-trigger" title="Office index" onClick={()=>go('office')}><BookMarked size={17}/><span>Office</span></button>}
+      {tabs.slice(0,setup?3:undefined).map(([id,label,Icon,name],i)=><button key={id}
+        title={name} aria-label={label} aria-pressed={id===tab} onClick={()=>go(id)}>
+        <Icon size={19} strokeWidth={1.55}/><span>{label}</span><small aria-hidden>{number(i)}</small>
+      </button>)}
+    </nav>}
+    {office?<Directory {...props}/>:<Management {...props}/>}
+    {setup&&<footer>
+      <span><b>{ready.length}</b> ready to sell <i/> {count} special{count===1?'':'s'}</span>
+      <button className="setup-design" disabled={editing} onClick={()=>go('studio')}><SwatchBook size={18}/>Design studio</button>
+      <button className="solid" onClick={finish} disabled={editing||!ready.length}>{editing?'Finish editing':!ready.length?'Add an item':'Enter café'}<ArrowRight size={17}/></button>
+    </footer>}
+  </section>
+ </div>
+}

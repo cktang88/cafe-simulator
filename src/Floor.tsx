@@ -86,7 +86,7 @@ export function Floor(props:Props){
      if(explore)return
      const n=Number(e.key)
      if(n>=1&&n<=6){
-       go(tabs[n-1][0])
+       go(n===6?'office':tabs[n-1][0])
      }else if(e.code==='KeyW'&&planning)walk(true)
      else if(e.code==='KeyD'&&planning)go('studio')
      else if(e.code==='KeyJ')show('journal')
@@ -150,7 +150,7 @@ export function Floor(props:Props){
  {tabs.slice(0,6).map(([id,label,Icon],i)=>{
    const office=i===5
    const Symbol=office?BookMarked:Icon
-   return <button key={id} title={office?'Office · Décor, hours, marketing, finance and gear (6)':label+' ('+(i+1)+')'} onClick={()=>go(id)}>
+   return <button key={id} title={office?'Office · Décor, hours, marketing, finance and gear (6)':label+' ('+(i+1)+')'} onClick={()=>go(office?'office':id)}>
     <Symbol size={24} strokeWidth={1.55}/><span>{office?'Office':label}</span>
     {id==='bakery'&&g.batches.length>0&&<i/>}
    </button>
