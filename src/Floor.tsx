@@ -1,5 +1,5 @@
 import {useState,useEffect,type ReactNode} from 'react'
-import {Footprints,AlarmClock,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
+import {BookMarked,Footprints,AlarmClock,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
 import {Logo,ProductArt} from './Art'
 import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,MINUTES_PER_SECOND, type Game,type Order} from './sim'
 import {tabs} from './menus'
@@ -25,7 +25,7 @@ const stations:Record<string,[number,number,string,string,LucideIcon][]>={
 export function Face({id}:{id:number}){
  return <span className="portrait" style={{backgroundImage:'url('+import.meta.env.BASE_URL+'people/portrait'+id+'.webp'+')',backgroundSize:'cover'}}/>
 }
-function Ticket({game:g,ticket:o,quick,manual,change,go,speed,paused,pause}:Props & {ticket:Order}){
+function Ticket({game:g,ticket:o,quick,manual,change,go,speed}:Props & {ticket:Order}){
  const [decline,set]=useState(false)
  const remain=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
  const seconds=Math.ceil(remain*o.patience/MINUTES_PER_SECOND/speed)
@@ -33,30 +33,38 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,paused,pause}:Prop
  const worker=g.staff.find(s=>s.id===o.assigned)
  const progress=Math.min(100,(g.time-o.startedAt)/o.duration*100)
  const first=g.day===1&&!g.today.served&&!g.today.lost
- return <section className="paper ticket" aria-label="Selected ticket">
+ const number=o.id.slice(o.id.lastIndexOf('-')+1).padStart(3,'0')
+ return <div className="order-slip">
+ <div className="check-clip" aria-hidden="true"/>
+ <section className="ticket" aria-label="Selected ticket">
+ <div className="order-id"><span>ORDER Nº {number}</span><span>{formatTime(o.arrivedAt)}</span></div>
  <div className="ticket-heading"><div><span className="eyebrow">{o.regular?'Regular · ':''}{o.persona}</span><h2>{o.customer}</h2></div>
  <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
- <p className="quote">“{o.quote}”</p>
+
  <div className="patience"><span style={{width:remain*100+'%',background:remain<.25?'#b5452a':remain<.5?'#d2993e':'#528055'}}/></div>
  <div className="remaining"><span>{remain<.25?'About to leave':remain<.5?'Getting impatient':'Happy to wait'}</span> <b>{seconds}s</b></div>
+ <div className="ticket-lines">
  <div className="items">{o.items.map(item=>{
  const p=g.products.find(p=>p.id===item.productId)!
  return <div key={p.id} className="ordered"><ProductArt product={p} brand={g.brand} size={48}/><div><strong>{item.qty>1?item.qty+' × ':''}{item.name}</strong>
  <small>{[p.temp&&p.temp==='iced'?'Iced':p.temp?'Hot':p.category==='bakery'?'Bakery':'Retail',p.milk==='oat'&&'Oat milk',p.decaf&&'Decaf',p.flavor,p.topping].filter(Boolean).join(' · ')}</small></div>
- <span>{money(item.price*item.qty)}</span></div>})}</div>
+ <span className="price">{money(item.price*item.qty)}</span></div>})}</div>
  {o.modifier&&<div className="modifier">{o.modifier} {o.total-o.items.reduce((v,p)=>v+p.price*p.qty,0)>.001&&' · +'+money(o.total-o.items.reduce((v,p)=>v+p.price*p.qty,0))}</div>}
- <div className="total"><span>Total</span><b>{money(o.total)}</b></div>
+ </div>
+ <div className="total"><span>Total</span>
+ {o.status==='waiting'&&!decline&&<button className="decline" onClick={()=>set(true)}>Decline order</button>}
+ <b>{money(o.total)}</b></div>
+ <div className="ticket-buttons">
  {decline?<><p>Turn away {o.customer}?</p><div className="row"><button onClick={()=>set(false)}>Keep order</button><button className="mini danger" onClick={()=>change(()=>dismissOrder(g,o.id))}>Decline</button></div></>:<>
  {o.status==='waiting'?blocker?<><p className="problem">{blocker}</p>{!blocker.includes('current order')&&<button className="solid wide" onClick={()=>go('stock')}>Check stock</button>}</>:<>
  <button className="solid wide" onClick={quick}><Coffee size={18}/>Quick prep</button>
  <button className="outline wide" onClick={manual}><Sparkles size={17}/>Make by hand</button></>:
  o.status==='making'?<div className="making">{worker?worker.name+' is preparing':'Preparing'}…<div><span style={{width:progress+'%'}}/></div></div>:
  <button className="solid wide serve" onClick={quick}><HandCoins size={20}/> Serve {o.customer}</button>}
- {paused&&o.status!=='ready'&&<button className="resume-link" onClick={pause}><Play size={14}/>Resume time</button>}
- {o.status==='waiting'&&<button className="decline" onClick={()=>set(true)}>Decline order</button>}
- {first&&o.status==='waiting'&&!blocker&&<p className="first-tip">Quick prep follows the recipe for you. Try making it by hand for extra tips.</p>}
+ {first&&o.status==='waiting'&&!blocker&&<p className="first-tip">Earn extra tips by making it by hand.</p>}
  </>}
- </section>
+ </div>
+ </section></div>
 }
 
 export function Floor(props:Props){
@@ -70,49 +78,81 @@ export function Floor(props:Props){
  const work=room==='kitchen'?'bakery':room==='stock'?'stock':'menu'
  const sceneName=rooms.find(([key])=>key===room)![1]
  const [explore,walk]=useState(false)
+ const [hour,period]=formatTime(g.time).split(' ')
  useEffect(()=>{
-   const exit=(e:KeyboardEvent)=>{if(e.key==='Escape'&&explore){walk(false);e.stopImmediatePropagation()}}
-   window.addEventListener('keydown',exit,true)
-   return ()=>window.removeEventListener('keydown',exit,true)
- },[explore])
+   const key=(e:KeyboardEvent)=>{
+     if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.repeat||props.tab||document.querySelector('.overlay,.hands')||e.target instanceof HTMLInputElement)return
+     if(e.key==='Escape'&&explore){walk(false);e.stopImmediatePropagation();return}
+     if(explore)return
+     const n=Number(e.key)
+     if(n>=1&&n<=6){
+       go(tabs[n-1][0])
+     }else if(e.code==='KeyW'&&planning)walk(true)
+     else if(e.code==='KeyJ')show('journal')
+     else if(e.code==='KeyH')show('guide')
+   }
+   window.addEventListener('keydown',key,true)
+   return ()=>window.removeEventListener('keydown',key,true)
+ },[explore,planning,props.tab,go])
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
  <World g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  <div className="vignette"/>
  {explore?<WalkPad close={()=>walk(false)}/>:<>
-  <header className="hud">
- <button className="brand-tag glass" title="Edit café identity" onClick={edit}><span><Logo brand={g.brand} size={40}/></span><b>{g.brand.name}</b></button>
- <div className="clock glass"><Weather size={21}/><div><span>Day {g.day} · {weekday(g.day).slice(0,3)}</span><strong>{formatTime(g.time)}</strong></div>
- {!planning&&<><button aria-label={paused?'Resume':'Pause'} title="Pause or resume (Space)" onClick={pause}>{paused?<Play size={19} fill="currentColor"/>:<Pause size={18} fill="currentColor"/>}</button>
- <button title="Change game speed" aria-label="Change speed" onClick={()=>setSpeed(speed===1?2:speed===2?4:speed===4?.5:1)}>{speed}×</button></>}</div>
- <div className="stats glass"><button title="Finances" onClick={()=>go('finance')}>{money(g.money)}</button><button title="Rating and reviews" onClick={()=>show('journal')}><Star size={16} fill="#ffd493"/>{g.reputation.toFixed(2)}</button></div>
- {controls}
+ <header className="hud">
+   <button className="brand-tag" title="Edit café identity" onClick={edit}>
+    <span className="seal"><Logo brand={{...g.brand,color:'#ffdfad'}} size={48}/></span>
+    <span className="store-details"><b>{g.brand.name}</b><small>Day {g.day} <i/> {weekday(g.day)}</small></span>
+   </button>
+   <div className="clock">
+    <button className="dial" title={'Set hours · '+g.weather} onClick={()=>go('hours')}>
+      <Weather size={21} strokeWidth={1.6}/><strong>{hour}</strong><small>{period}</small>
+    </button>
+    {!planning&&<div className="pace">
+     <button aria-label={paused?'Resume':'Pause'} title="Pause or resume (Space)" onClick={pause}>{paused?<Play size={13} fill="currentColor"/>:<Pause size={13} fill="currentColor"/>}</button>
+     <button title="Change game speed" aria-label="Change speed" onClick={()=>setSpeed(speed===1?2:speed===2?4:speed===4?.5:1)}>{speed}×</button>
+    </div>}
+   </div>
+   <div className="stats">
+     <button title="Rating and reviews" onClick={()=>show('journal')}><Star size={17} fill="currentColor"/>{g.reputation.toFixed(2)}</button>
+     <button title="Finances" onClick={()=>go('finance')}>{money(g.money)}</button>
+   </div>
+   {controls}
  </header>
  <div className="side-tools">
- {planning&&<button className="circle glass" aria-label="Walk around" title="Walk around" onClick={()=>walk(true)}><Footprints size={20}/></button>}
- <button className="circle glass" title="How to play" aria-label="How to play" onClick={()=>show('guide')}><CircleHelp size={20}/></button>
- <button className="circle glass" title="Shift journal" aria-label="Shift journal" onClick={()=>show('journal')}><NotebookTabs size={19}/></button>
- {!planning&&g.phase==='open'&&<button className="circle glass" title="Close early" aria-label="Close early" onClick={()=>show('closing')}><DoorOpen size={19}/></button>}
+ {planning&&<button aria-label="Walk around" title="Walk around (W)" onClick={()=>walk(true)}><Footprints size={19}/><span>Walk</span></button>}
+ <button title="How to play (H)" aria-label="How to play" onClick={()=>show('guide')}><CircleHelp size={19}/></button>
+ <button title="Shift journal (J)" aria-label="Shift journal" onClick={()=>show('journal')}><NotebookTabs size={19}/></button>
+ {!planning&&g.phase==='open'&&<button title="Close early" aria-label="Close early" onClick={()=>show('closing')}><DoorOpen size={19}/></button>}
  </div>
  {(planning||!floor)?<>
- <div className="pins">{stations[room].map(([x,y,id,label,Icon])=><button key={label} style={{left:x+'%',top:y+'%'}} onClick={()=>station(id)} className="pin glass"><span><Icon size={17}/></span>{label}</button>)}</div>
- <div className="prepare glass">
- {floor?<><div><span className="eyebrow">{g.weather} · Day {g.day}</span><h2>Before opening</h2><button onClick={()=>go('hours')}><AlarmClock size={15}/>{formatTime(g.openHour*60)} – {formatTime(g.closeHour*60)}<ChevronRight size={14}/></button></div>
- <button className="hero-button" onClick={open}><DoorOpen size={19}/> Open café</button></>:<>
- <div><span className="eyebrow">Behind the counter</span><h2>{sceneName}</h2><button onClick={()=>visit('floor')}><ArrowLeft size={15}/>Back to counter</button></div>
- <button className="hero-button" onClick={()=>go(work)}>{work==='menu'?'Edit menu':work==='stock'?'Manage stock':'Open bakery'}<ArrowRight size={17}/></button></>}
+ <div className="pins">{stations[room].map(([x,y,id,label,Icon])=><button key={label} style={{left:x+'%',top:y+'%'}} onClick={()=>station(id)} className="pin"><span><Icon size={18} strokeWidth={1.65}/></span><b>{label}</b></button>)}</div>
+ <div className="prepare">
+ {floor?<><button className="hours-link" onClick={()=>go('hours')}><AlarmClock size={15}/>{formatTime(g.openHour*60)} – {formatTime(g.closeHour*60)}<ChevronRight size={13}/></button>
+ <button className="engraved" onClick={open}><DoorOpen size={19}/> Open café</button></>:<>
+ <button className="hours-link" onClick={()=>visit('floor')}><ArrowLeft size={15}/>Back to counter</button>
+ <button className="engraved" onClick={()=>go(work)}>{work==='menu'?'Edit menu':work==='stock'?'Manage stock':'Open bakery'}<ArrowRight size={17}/></button></>}
  </div>
+ {floor?<div className="preopen"><span className="eyebrow">{g.weather}</span><h2>Before opening</h2></div>:<div className="preopen"><span className="eyebrow">Behind the counter</span><h2>{sceneName}</h2></div>}
  </>:<>
- <div className="shift-status glass"><span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span> <button title="Team on duty" onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button><button title="Occupied seats" onClick={()=>go('decor')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button><span>{g.today.served} served</span></div>
+ <div className="shift-status"><span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span> <button title="Team on duty" onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button><button title="Occupied seats" onClick={()=>go('decor')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button><span>{g.today.served} served</span></div>
  {o?<><div className="queue">
- {g.orders.map(q=><button key={q.id} className="glass" aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
+ {g.orders.map(q=><button key={q.id} className="queue-item" aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
  <Face id={q.portrait}/><span><b>{q.customer}</b><small>{q.status==='ready'?'Ready':q.status==='waiting'?'Waiting':q.assigned==='player'?'In prep':g.staff.find(s=>s.id===q.assigned)?.name}</small></span>
  {q.status==='ready'&&<Check size={16}/>}</button>)}</div>
+ <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span><p>“{o.quote}”</p></div>
  <Ticket key={o.id} {...props} ticket={o}/>
- </>:<div className="next glass"><BellRing size={18}/>{g.phase==='closing'?'Closing up':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/MINUTES_PER_SECOND/speed))+'s'}</div>}
- {paused&&<button className="unpause glass" onClick={pause}><Play size={18}/>Resume</button>}
+ </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/MINUTES_PER_SECOND/speed))+'s'}</div>}
+ {paused&&<button className="unpause" onClick={pause}><Play size={18}/>Resume</button>}
  </>}
- <nav className="dock glass" aria-label="Manage café">
- {tabs.map(([id,label,Icon])=><button key={id} onClick={()=>go(id)}><Icon size={23} strokeWidth={1.7}/><span>{label}</span>{id==='bakery'&&g.batches.length>0&&<i/>}</button>)}
+ <nav className="dock" aria-label="Manage café">
+ {tabs.slice(0,6).map(([id,label,Icon],i)=>{
+   const office=i===5
+   const Symbol=office?BookMarked:Icon
+   return <button key={id} title={office?'Office · Décor, hours, marketing, finance and gear (6)':label+' ('+(i+1)+')'} onClick={()=>go(id)}>
+    <Symbol size={24} strokeWidth={1.55}/><span>{office?'Office':label}</span>
+    {id==='bakery'&&g.batches.length>0&&<i/>}
+   </button>
+ })}
  </nav>
  </>}
  </div>
