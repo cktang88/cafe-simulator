@@ -387,3 +387,8 @@
 }
 .clock-held{display:flex;align-items:center;gap:5px;color:var(--amber);font-size:12px;white-space:nowrap}
 @media(max-width:700px){.clock-held{font-size:10px}.clock-held svg{width:10px}}
+.identity .no-gl .fallback-stamp{position:absolute;left:71.3%;top:58.1%;width:14.7%;height:26.5%;transform:translate(-50%,-50%) scaleX(.92);pointer-events:none;opacity:.91}
+.fallback-stamp svg{width:100%;height:100%;filter:brightness(.92)}
+.identity .no-gl canvas{visibility:hidden}
+.identity .no-gl small{inset:auto 2% 2% auto;font-size:12px;text-shadow:0 1px 3px #100904}
+@media (max-width:760px){.identity .no-gl small{inset:auto 0 8%;text-align:center}}

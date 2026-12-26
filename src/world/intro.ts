@@ -56,9 +56,9 @@ export function frameIntro(lens:Lens){
  lens.config.aperture.value=Math.min(36,1/lens.config.pixel.value.y*.018)
  lens.config.exposure.value=.89
 }
-export async function intro(lens:Lens,b:Brand,backdrop=false){
+export async function intro(lens:Lens,b:Brand,backdrop=false,blank=false){
  const g=lens.staticRoot
- const {root,relabel}=travelCup(b)
+ const {root,relabel}=travelCup(b,blank)
  g.add(root)
  if(backdrop)root.traverse(o=>{
    if(o instanceof T.Mesh){

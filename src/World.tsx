@@ -1,6 +1,6 @@
 import {useRef,useEffect,useState} from 'react'
 import {ChevronDown,ChevronLeft,ChevronRight,ChevronUp, X} from 'lucide-react'
-import {art} from './Art'
+import {art,Logo} from './Art'
 import {focusBack,type BackFocus} from './world/backView'
 import type {Game,Order,Brand} from './sim'
 import type {View} from './world/room'
@@ -32,8 +32,10 @@ export function CupPreview({brand}:{brand:Brand}){
  },[])
  useEffect(()=>redraw.current(),[brand])
  return <div className={'hero-world'+(failed?' no-gl':'')}>
-   <div className="countertop" style={{backgroundImage:'url('+art(failed?'intro':'countertop')+')'}}/>
-   <canvas ref={canvas} title="Drag to turn the cup" aria-label="Your café on a 3D cup"/>
+   <div className="countertop" style={{backgroundImage:'url('+art(failed?'intro':'countertop')+')'}}>
+     {failed&&<div className="fallback-stamp"><Logo brand={brand} size={200} paper="#fff6e8"/></div>}
+   </div>
+   <canvas ref={canvas} title={failed?undefined:"Drag to turn the cup"} aria-label="Your café on a 3D cup"/>
    {failed&&<small>Enable WebGL 2 for a live cup preview</small>}
  </div>
 }

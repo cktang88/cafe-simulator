@@ -15,7 +15,7 @@ async function inspect(){
  lens.renderer.domElement.style.cssText='display:block;width:100vw;height:100dvh'
  const start=performance.now()
  const loaded=new Promise<void>(resolve=>{T.DefaultLoadingManager.onLoad=()=>resolve()})
- if(mode==='intro'||mode==='countertop')await intro(lens,g.brand,mode==='countertop')
+ if(mode==='intro'||mode==='countertop')await intro(lens,g.brand,mode==='countertop',mode==='intro')
  else{
    const service=mode==='service'
    const view=['bar','tea','stock','kitchen'].includes(mode)?mode as View:'floor'
