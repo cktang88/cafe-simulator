@@ -48,3 +48,20 @@ MODES=sun,split,full,scoped REPEAT=2 DENSITY=.87 VIEW=kitchen OUT=frames/oven no
 The movement harness records submit time and wall time in milliseconds, draw calls, and triangle counts in that order. Each mode ends with the mean GPU-process CPU time for the repeated poses. It excludes the first draw in that mode. `travel` uses the reduced stations, `trim` adds frustum clipping and `mask` adds per-pixel visibility. `sun` and `split` rebuild shadows. `full` and `scoped` keep the existing shadow map. The latter mode in each pair applies the visibility filter.
 
 On Chromium SwiftShader with a 960 × 570 viewport and .87 density, one café view fell from 662,164 to 127,148 triangles with the same shadow map. The two saved PNGs matched byte-for-byte after decoding. Coverage and driver timing vary with camera, view size, device and other running tasks. These are software measurements only.
+
+## Walking when WebGL runs on the CPU
+
+Hardware WebGL stays in Three.js throughout. On software GL, walking can hand the short moving view to a dedicated WebAssembly worker. The camera, scene geometry, textures, skinning matrices, guest routes, clock and interaction targets still come from the live Three.js room. The optional worker uses a smaller framebuffer, perspective-correct interpolation, mipmaps, a sun depth map, the same prefiltered environment and simplified material lighting. Motion skips some effects such as facial morphs, contact occlusion and rain on glass. At rest the full WebGL view takes over after the GPU fence signals completion.
+
+Only one room can use this worker. It is disabled on browsers reporting less than 4 GB of device memory. Each scene upload is split into chunks. One frame may be in flight at a time, so a busy renderer cannot queue up stale camera poses. The worker adjusts its budget from 82,500 to 205,000 pixels according to recent frame times. It restarts above 190 MiB of allocated scene data and rejects allocations above 216 MiB. These figures describe the worker allocator alone. A room switch, failed download, unsupported SIMD, upload timeout or graphics recovery leaves the normal Three.js path available.
+
+The checked-in [module](../public/engine/foot.wasm) can be rebuilt from [travel.c](../tools/quick/travel.c) with Zig 0.14.1. The paired study uses the same game camera and a loaded room with five animated people. The walking tour checks inputs, camera handoff, paused changes, room switches, guest dialogue and table service.
+
+```sh
+sh tools/quick/build.sh
+node --import tsx --test src/world/{walkBuffers,walkingRenderer,walkingVisit}.test.ts
+BENCH=9 CAST=2 WEBGL=1 ANGLE='[null,[-0.18,1.58,0,-0.06,1.56,-1.16],[3.47,1.615,-3.57,-0.58,1.53,0.72]]' node tools/quick/check.mjs
+WEBGL=1 WORKER=1 PORTRAIT=1 W=855 H=550 node --import tsx tools/tour.mjs
+```
+
+At an 835 × 498 viewport on the four-core development host, the second and third poses in the paired study had rolling worker render times of 108 and 101 ms. Synchronous SwiftShader redraws with readback took 1,425 and 1,968 ms. The worker took 3.86 seconds to warm up in the background and used 139,385,040 bytes after the first cast upload. The timings exclude browser presentation and measure different amounts of postprocessing. These numbers describe a software renderer under a specific load. Measure on the target hardware before setting a frame-rate expectation.
