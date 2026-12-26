@@ -16,11 +16,24 @@ takes = {
     "pack": (.311, 1.45), "plate": (.029, .94), "serve": (.122, .57), "door": (0, .68),
 }
 music = ("morning", "dusk", "noon", "quiet", "apricot", "rain")
+beds = {"conversation": 27.6, "typing": 28.2, "closed": 21.3}
 def master(name):
     with wave.open(str(source/(name + ".wav"))) as raw:
         assert raw.getsampwidth() == 2
         rate=raw.getframerate()
         x=np.frombuffer(raw.readframes(-1),"<i2").reshape(-1,raw.getnchannels()).astype(np.float32)/32768.
+    if name in beds:
+        x=x[int(.25*rate):-int(1.36*rate)]
+        seam=int(rate*1.4)
+        w=np.linspace(0,np.pi*.5,seam)[:,None]
+        y=np.concatenate([np.sin(w)*x[:seam]+np.cos(w)*x[-seam:],x[seam:-seam]],axis=0)
+        y*=10**(beds[name]/20)
+        y=y/(1+(np.abs(y)/.87)**4)**.25
+        subprocess.run(["ffmpeg","-y","-loglevel","error","-f","s16le","-ar",str(rate),"-ac",str(y.shape[1]),
+            "-i","pipe:0","-af","highpass=f=80:width_type=q:width=0.74","-codec:a","libmp3lame","-b:a","96k",
+            str(target/(name+".mp3"))],input=np.round(y*32765).astype("<i2").tobytes(),check=True)
+        print(name,round(len(y)/rate,3),flush=True)
+        return
     if name in takes:
         start, end=takes[name]
         x=x[round(start*rate):round(end*rate)].mean(axis=1,keepdims=True)
@@ -57,5 +70,5 @@ def master(name):
         "-map_metadata","-1",str(target/(name+".mp3"))],input=x.astype("<f4").tobytes(),check=True)
     print(name, round(len(x)/rate,3),flush=True)
 
-for name in sys.argv[2:] or [*takes,"room",*music]:
+for name in sys.argv[2:] or [*takes,"room",*beds,*music]:
     master(name)
