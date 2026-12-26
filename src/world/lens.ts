@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {projection,streetWeather} from './weather'
+import {projection,streetWeather,windowRain} from './weather'
 import {MovingSun,liveOptics} from './liveLight'
 
 const vertex=`
@@ -83,7 +83,7 @@ void main(){
  gl_FragColor=vec4(color,1.);
 }
 `
-const show=common+`
+const show=common+projection+windowRain+`
 #ifdef LIVE_PEOPLE
  ${liveOptics}
 #endif
@@ -92,6 +92,7 @@ void main(){
  #ifdef LIVE_PEOPLE
  col=finishCast(col,vUv);
  #endif
+ if(exterior>.5&&rain>.0)col=onGlass(col);
  col=tone(col);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
@@ -150,6 +151,7 @@ export class Lens {
    src:{value:null as null|T.Texture},depth:{value:null as null|T.Texture},
    pixel:{value:new T.Vector2(1,1)},clip:{value:new T.Vector2(.014,70)},
    focus:{value:2},aperture:{value:1.6},exposure:{value:.82},quality:{value:1},
+   visibleDepth:{value:null as null|T.Texture},weatherTime:{value:0},
    toWorld:{value:new T.Matrix4()},eye:{value:new T.Vector3()},toScreen:{value:new T.Matrix4()},
    ...this.stage.config
  }
@@ -254,8 +256,19 @@ export class Lens {
        this.staticRoot.visible=true
      }
    }
-   this.pass(finish,live?this.composed:this.cached,null)
+   this.config.visibleDepth.value=live?this.composed.depthTexture:this.raw.depthTexture
+   this.finish=finish
+   this.finishTarget=live?this.composed:this.cached
+   this.present()
+
    this.staticRoot.visible=true;this.actors.visible=true
+ }
+ private finish?:T.ShaderMaterial
+ private finishTarget?:T.WebGLRenderTarget
+ // An idle rainy day can animate the glass without submitting the café,
+ // its people, shadow maps or the depth-of-field kernel again.
+ present(){
+   if(this.finish&&this.finishTarget)this.pass(this.finish,this.finishTarget,null)
  }
  dispose(){
   this.raw.dispose();this.cached.dispose();this.composed.dispose()

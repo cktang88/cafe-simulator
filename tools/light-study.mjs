@@ -48,7 +48,7 @@ try{
    const bounce=l.scene.children.find(o=>o.isDirectionalLight&&!o.castShadow)
    const foliage=l.scene.getObjectByName('autumn')
    let prev=''
-   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov})=>{
+   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0})=>{
      g.time=hour*60;g.weather=weather
      r.setSun()
      if(position)light.position.set(...position).multiplyScalar(3.8)
@@ -68,6 +68,7 @@ try{
      if(camera)l.camera.position.set(...camera)
      if(look)l.camera.lookAt(...look)
      if(fov){l.camera.fov=fov;l.camera.updateProjectionMatrix()}
+     l.config.weatherTime.value=seconds
      l.config.exposure.value=exposure
      l.render(true,key!==prev)
      prev=key

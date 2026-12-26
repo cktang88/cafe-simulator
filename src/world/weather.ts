@@ -66,3 +66,54 @@ vec3 streetLight(vec3 c,vec3 p) {
 }
 `
 
+// The water film belongs to the pane. Coordinates here are measured on the
+// glazing, so walking or looking around never drags a drop across a window.
+// Small stationary beads catch the sky. Larger ones slowly gather and run.
+export const windowRain=/* glsl */ `
+uniform float weatherTime;
+uniform sampler2D visibleDepth;
+vec3 beading(vec2 p, float footprint, float running) {
+  vec2 grid=mix(vec2(27.),vec2(12.,2.35),running);
+  vec2 cell=floor(p*grid);
+  vec3 rand=weatherSeed(cell+running*384.);
+  float t=weatherTime*(.059+.127*rand.z)+rand.y;
+  float age=fract(t);
+  float drip=smoothstep(.33,.55,age)*.18+.82*smoothstep(.60,.98,age);
+  vec2 center=mix(vec2(.16)+rand.xy*.68,vec2(.16+rand.x*.68,.884-.785*drip),running);
+  vec2 xy=(fract(p*grid)-center)/grid;
+  xy.x+=running*(sin(84.*p.y+rand.x*86.)*.0014+sin(41.*p.y)*.0011);
+  float radius=mix(.0016+.0035*rand.z,.0046+.0029*rand.z,running);
+  xy.y*=mix(1.,.70,running);
+  vec2 n=xy/radius;
+  float edge=length(n);
+  float aa=clamp(footprint/radius,.15,1.5);
+  float mask=(1.-smoothstep(1.-.65*aa,1.+aa,edge));
+  mask*=smoothstep(.23,.52,rand.z);
+  mask*=mix(.82,smoothstep(0.,.24,age)*(1.-smoothstep(.91,1.,age)),running);
+  float trace=running*(1.-smoothstep(.08,.55+.3*aa,abs(n.x)))*smoothstep(.0,1.,n.y)*(1.-smoothstep(1.,13.,n.y));
+  float glint=1.-smoothstep(.0,.48+.36*aa,length(n-vec2(-.1,-.5)));
+  return vec3(mask,mask*glint+.065*trace,mask*(.5+.5*n.y));
+}
+vec3 onGlass(vec3 c) {
+  float d=texture2D(visibleDepth,vUv).r;
+  vec3 p=worldAt(vUv,d);
+  if(pastWall(p)<.024||pastWall(eye)>=0.)return c;
+  vec3 ray=p-eye;
+  float front=exterior<1.5?(-8.048-eye.z)/min(-.00001,ray.z):2.;
+  float side=((exterior>1.5?2.704:5.048)-eye.x)/max(.00001,ray.x);
+  vec3 hit=eye+ray*min(front,side);
+  // No fixed glass below the fanlight while the doors swing open.
+  if(front<side&&abs(hit.x)<1.045&&hit.y<2.89)return c;
+  vec2 surface=vec2(front<side?hit.x:hit.z,hit.y);
+  float z=length(hit-eye);
+  float footprint=z*pixel.y;
+  float fade=1.-smoothstep(.005,.014,footprint);
+  if(fade<=.0)return c;
+  vec3 film=beading(surface,footprint,1.);
+  if(footprint<.007)film+=beading(surface,footprint,0.)*(1.-smoothstep(.003,.007,footprint));
+  float dark=min(1.,.29*film.x+.39*film.z);
+  vec3 refraction=texture2D(src,vUv+vec2(.0032,.0105)*film.z).rgb;
+  vec3 cool=mix(vec3(.58,.68,.81),vec3(.18,.14,.089),night);
+  return mix(c,mix(c,refraction,film.x*.56)*(1.-dark)+cool*film.y,rain*fade);
+}
+`

@@ -94,7 +94,7 @@ export function World(props:WorldProps){
     let previousSpot:Spot|null=null
     let resized=true
     const observer=new ResizeObserver(()=>{if(el.clientWidth!==w||el.clientHeight!==h)resized=true})
-    let last=0,refresh=true,lastView='',lit='',w=0,h=0
+    let last=0,rainDraw=0,refresh=true,lastView='',lit='',w=0,h=0
     let shadows=true,walking=false,settle=0
     let offer:ReturnType<typeof offerRenderer>|undefined
     const resume=()=>{
@@ -168,8 +168,13 @@ export function World(props:WorldProps){
           current.current.onSpot(currentSpot)
         }
       }
-      if(refresh||moving){
-        l.render(refresh,shadows)
+      const rain=!paused&&g.weather==='Rain'
+      if(rain)l.config.weatherTime.value+=dt
+      const drops=rain&&ms-rainDraw>(l.software?325:65)
+      if(refresh||moving||drops){
+        if(refresh||moving)l.render(refresh,shadows)
+        else l.present()
+        rainDraw=ms
         fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
         if(!el.classList.contains('shown'))current.current.setUnavailable(false)
         el.classList.add('shown');el.dataset.view=v
