@@ -1,0 +1,125 @@
+import * as T from 'three'
+import type {Brand, Product} from '../sim'
+import {canvasTex, group, vec, type Point} from './build'
+import {makeMerch} from './merch'
+import {makePastry} from './pastry'
+import type {Facing} from './retailPlan'
+
+type Pose = {
+  at:Point
+  yaw:number
+  scale:number
+  footprint:[number,number]
+  hanging?:boolean
+}
+
+function signature(p:Product,b:Brand) {
+  return JSON.stringify([p.id,p.base,p.flavor,p.topping,p.color,p.category==='merch' && b])
+}
+
+// Each product is authored at real size. Retain its material layers (including
+// screen prints and chocolate) and instance those layers across the display.
+async function productInstances(product:Product,brand:Brand) {
+  const source=product.category==='merch'
+    ? await makeMerch(product,brand,false)
+    : await makePastry(product,false)
+  const root=new T.Group()
+  root.name='retail-item:'+product.id
+  source.updateMatrixWorld()
+  const batches: {draw:T.InstancedMesh; transform:T.Matrix4}[]=[]
+  source.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    const draw=new T.InstancedMesh(o.geometry,o.material,24)
+    draw.castShadow=draw.receiveShadow=true
+    if(o.userData.shared)draw.userData.shared=true
+    draw.count=0
+    root.add(draw)
+    batches.push({draw, transform:o.matrixWorld.clone()})
+  })
+  function show(poses:Pose[]){
+    root.visible=!!poses.length
+    const matrix=new T.Matrix4(),combined=new T.Matrix4()
+    for(const {draw,transform} of batches){
+      draw.count=poses.length
+      if(!draw.count)continue
+      poses.forEach(({at,yaw,scale},i)=>{
+        matrix.makeRotationY(yaw).scale(vec(scale,scale,scale)).setPosition(...at)
+        draw.setMatrixAt(i,combined.multiplyMatrices(matrix,transform))
+      })
+      draw.instanceMatrix.needsUpdate=true
+      draw.computeBoundingSphere()
+      draw.computeBoundingBox()
+    }
+  }
+  return {root,show}
+}
+
+function contactShadows(root:T.Group) {
+  const map=canvasTex(128,128,c=>{
+    const radial=c.createRadialGradient(64,64,0,64,64,64)
+    radial.addColorStop(0,'#fff')
+    radial.addColorStop(.31,'#ffffffe1')
+    radial.addColorStop(.54,'#ffffff77')
+    radial.addColorStop(.79,'#ffffff14')
+    radial.addColorStop(1,'#ffffff00')
+    c.fillStyle=radial
+    c.fillRect(0,0,128,128)
+  })
+  const material=new T.MeshBasicMaterial({map,transparent:true,opacity:.79,depthWrite:false,color:0x1d0c04})
+  const draw=new T.InstancedMesh(new T.PlaneGeometry(),material,56)
+  draw.name='retail-contact'
+  root.add(draw)
+  return (poses:Pose[])=>{
+    const matrix=new T.Matrix4()
+    draw.count=poses.length
+    poses.forEach(({at:[x,y,z],yaw,footprint:[width,depth],hanging},i)=>{
+      matrix.makeRotationY(yaw)
+      if(hanging)matrix.setPosition(x,y+depth*.27,z-.109)
+      else matrix.multiply(new T.Matrix4().makeRotationX(-Math.PI/2)).setPosition(x,y+.00033,z)
+      matrix.scale(vec(width,depth,1))
+      draw.setMatrixAt(i,matrix)
+    })
+    draw.instanceMatrix.needsUpdate=true
+    draw.computeBoundingSphere()
+  }
+}
+
+type Pool=Awaited<ReturnType<typeof productInstances>>
+type Line={product:Product; poses:Pose[]}
+export function goods(parent:T.Group,brand:Brand) {
+  const root=group(parent)
+  const shadows=contactShadows(root)
+  const models=new Map<string,Pool>()
+  const pending=new Map<string,Promise<void>>()
+  const lines=new Map<string,Line>()
+  let changed=false
+  function clear() { lines.clear() }
+  function put({product}:Facing,pose:Pose){
+    const key=signature(product,brand)
+    let line=lines.get(key)
+    if(!line)lines.set(key,line={product,poses:[]})
+    line.poses.push(pose)
+  }
+  function draw(){
+    for(const [key,model] of models)model.show(lines.get(key)?.poses ?? [])
+    for(const [key,line] of lines){
+      if(models.has(key)||pending.has(key))continue
+      pending.set(key,productInstances(line.product,brand).then(model=>{
+        models.set(key,model)
+        pending.delete(key)
+        model.show(lines.get(key)?.poses ?? [])
+        root.add(model.root)
+        changed=true
+      }))
+    }
+    shadows([...lines.values()].flatMap(line=>line.poses))
+  }
+  function loaded() {
+    const result=changed
+    changed=false
+    return result
+  }
+  return {put,clear,draw,loaded,ready:()=>Promise.all(pending.values())}
+}
+
+export type Goods=ReturnType<typeof goods>
