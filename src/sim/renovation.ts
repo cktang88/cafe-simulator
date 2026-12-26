@@ -24,8 +24,8 @@ const trades:[string,number,Detail[]][]=[
   ['Service bar',85,['worktop','counter','facing','backsplash','edge','panels','enamel']],
   ['Joinery',56,['timber','wood','trim','sheen','fittings','metal','table','corner','bend','thickness','chair','base']],
   ['Upholstery',34,['upholstery','textile','quilting']],
-  ['Lighting',42,['bulb','brightness','drop','diameter','shade']],
-  ['Styling',24,['arrangement','art','retail','rug','foliage','board','paper','ink','accent','ceramic','lettering','motif']],
+  ['Lighting',42,['taskLight','bulb','brightness','drop','diameter','shade']],
+  ['Styling',24,['shelving','arrangement','art','retail','rug','foliage','board','paper','ink','accent','ceramic','lettering','motif']],
 ]
 export function renovationQuote(g:Game,p:Plan){
   const before=currentPlan(g.decor)

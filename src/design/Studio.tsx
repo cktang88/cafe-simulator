@@ -61,6 +61,7 @@ export default function Studio({game,quality,exit,save}:Props){
     dispatch({edit:plan,time:performance.now(),merge})
   }
   function set(key:Detail,value:string|number|undefined,continuous?:boolean){
+    if((key==='shelving'||key==='taskLight')&&!['entrance','counter','tea','shelves'].includes(angle))choose('shelves')
     edit({...p,design:{...p.design,[key]:value}},continuous?key:undefined)
   }
   function choose(v:Angle){look(v);scale(1)}

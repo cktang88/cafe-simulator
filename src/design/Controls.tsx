@@ -15,10 +15,10 @@ export const labels:Record<Detail,string>={
   foliage:'Planting',rug:'Doormat',retail:'Retail wall',lettering:'Type',motif:'Motif',board:'Menu board',
   tileWidth:'Tile width',joint:'Grout width',tileAngle:'Floor angle',windowArc:'Window arch',
   edge:'Edge radius',corner:'Corner radius',bend:'Chair curve',thickness:'Top thickness',
-  bulb:'Warmth',brightness:'Intensity',drop:'Pendant drop',diameter:'Shade width',
+  shelving:'Bar shelves',taskLight:'Shelf lighting',bulb:'Warmth',brightness:'Intensity',drop:'Pendant drop',diameter:'Shade width',
 }
 const pretty:Record<string,string>={
-  frame:'Framed',petal:'Petal tile',checker:'Check',diamond:'Diagonal',fishscale:'Scallop',subway:'Subway tile',
+  pottery:'Potter’s studio',minimal:'Minimal',coffee:'Roastery',library:'Library',bakery:'Bakehouse',frame:'Framed',petal:'Petal tile',checker:'Check',diamond:'Diagonal',fishscale:'Scallop',subway:'Subway tile',
   schoolhouse:'Schoolhouse',bell:'Bell shade',globe:'Opal globe',hairpin:'Hairpin',
   grid:'Fine grid',channel:'Channeled',type:'Lettering',script:'Handwritten',sans:'Sans serif',
   board:'Wood panel',line:'Keyline',grain:'Wheat',slats:'Letter rails',timber:'Timber',paint:'Painted',
@@ -27,7 +27,7 @@ const pretty:Record<string,string>={
 const title=(s:string)=>pretty[s]??s[0].toUpperCase()+s.slice(1)
 function unit(k:Measure){
   if(k==='tileAngle')return '°'
-  if(k==='brightness'||k==='windowArc'||k==='bend'||k==='corner')return '%'
+  if(k==='taskLight'||k==='brightness'||k==='windowArc'||k==='bend'||k==='corner')return '%'
   return k==='bulb'?' K':' mm'
 }
 type Props={
@@ -92,7 +92,7 @@ export const fields={
   bar:[
     ['Millwork',['worktop','counter','edge','facing','backsplash','panels','contrast','grout','tileWidth','joint']],
     ['Metal & glaze',['enamel','ceramic','metal','fittings','sheen']],
-    ['Counter display',['board','lettering','paper','ink','motif']],
+    ['Counter display',['shelving','taskLight','board','lettering','paper','ink','motif']],
   ],
   seating:[
     ['Tables',['table','corner','thickness','base','arrangement']],
@@ -101,10 +101,10 @@ export const fields={
   ],
   lights:[
     ['Pendant lights',['shade','drop','diameter','bulb','brightness']],
-    ['Fixtures',['fittings','metal','iron']],
+    ['Fixtures',['taskLight','fittings','metal','iron']],
   ],
   styling:[
-    ['Around the room',['art','retail','foliage','arrangement','rug','awning']],
+    ['Around the room',['shelving','art','retail','foliage','arrangement','rug','awning']],
     ['Printed matter',['board','lettering','motif','paper','ink','accent']],
     ['On the table',['ceramic','upholstery']],
   ],
