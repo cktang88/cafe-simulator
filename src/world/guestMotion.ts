@@ -32,6 +32,7 @@ export type TableMoment={
   quiet?:boolean
   furniture?:string
   oval?:boolean
+  seat?:string
   seatHeight?:number
 }
 

@@ -17,7 +17,7 @@ export function fingers(actor:T.Group,side:string,sign:number){
     bones.push(actor.getObjectByName(side+'Finger'+f+(j?j:''))!)
   }
   const rotation=new T.Quaternion(),angle=new T.Euler()
-  return (weight:number,grip:'phone'|'type'|'rest'|'chat'|'page'|'handle'|'shot'|'cup'|'support',time:number,hold=0,pinch=0,pocket=0,hook=0)=>{
+  return (weight:number,grip:'phone'|'type'|'rest'|'chat'|'page'|'handle'|'shot'|'cup'|'support'|'drape'|'clasp',time:number,hold=0,pinch=0,pocket=0,hook=0)=>{
     for(let f=0;f<5;f++){
       const beat=time*(15.7+f*.728)+f*2.143+sign
       const tap=smoothstep(Math.sin(beat),-.53,.81)*smoothstep(Math.sin(time*1.7),-.9,.32)
@@ -39,6 +39,15 @@ export function fingers(actor:T.Group,side:string,sign:number){
           if(grip==='type')z=(j===0?4+tap*4:j===1?22+tap*5:9+tap*9)-(f-2)*.4
           if(grip==='page'||grip==='rest')z=j===0?7:j===1?10:9
           if(grip==='chat')z=(j===0?9:j===1?16:6)+(f-1)*2.6
+        }
+        if(grip==='drape'||grip==='clasp'){
+          // With the wrist supported, the little finger folds farther
+          // than the index. Keep the thumb out of the curled fingers.
+          const closed=grip==='clasp'
+          x=f||j?0:closed?89:97
+          y=f?j?0:4-f*1.47:j?0:11
+          z=!f?j===0?-29:j===1?28:14:
+            (j===0?8:j===1?17:8)+(f-1)*(j===1?4.1:1.57)+(closed?(j===1?21:6):0)
         }
         if(grip==='support'){
           x=f===0&&!j?114:0

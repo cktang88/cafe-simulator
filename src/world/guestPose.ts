@@ -10,7 +10,12 @@ import {eating} from './eating'
 import {preferenceRoll} from '../sim/common'
 
 const {smoothstep,damp}=T.MathUtils
-// The actor index determines cuff width, earring depth and hairstyle.
+// Heights over each garment's knee seam and sleeve, in millimetres.
+const legEase=[23,8,-3,65,21,27,10,23,23,16,7,26,7,0,6,15]
+const lapEase=[5,-10,-11,32,-6,9,-7,6,-10,-6,0,5,-19,-10,-9,-7]
+const armEase=[0,0,0,24,0,0,0,0,0,14,0,0,3,0,8,0]
+const handGap=[95,95,84,93,89,89,89,89,71,95,89,82,95,89,82,89]
+// The actor index also determines earring depth and hairstyle.
 const earDistance=[.1,.094,.116,.115,.105,.114,.109,.115,.108,.106,.109,.103,.115,.106,.1,.105]
 
 export interface GuestLook {
@@ -41,6 +46,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   let speaking=0,lap=false,tilt=0,emphasis=0,turn=0
   let visitor='',member=-1,dominant=1,across=0
   let stool=false,oval=false,folded=false
+  let stance=0,rail=0
   const tall=rig==='m'
 
   function prepare(dt:number,time:number,seated:number,data:TableMoment){
@@ -63,6 +69,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       member=data.member??0
       phase=visitor?preferenceRoll(visitor,714+member)*41:seed*41
       dominant=(visitor?preferenceRoll(visitor,67+member*313):seed)<.47?1:-1
+      stance=visitor?preferenceRoll(visitor,371+member*313):seed
     }
     if(kind!==last){
       if(prop)dispose(prop)
@@ -107,6 +114,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     // Keep the same preferred side as in line. The other arm lies
     // diagonally along the near edge of the table while listening.
     folded=lap&&!typing&&!reading&&!mobile
+    rail=folded&&furniture==='sofa'&&data.seat&&stance>.45?(data.seat.endsWith('-0')?-1:1):0
     const relaxed=!lap&&(pastime==='chat'||pastime==='break')
     const rest=relaxed?.91+.086*Math.sin(time*.61+phase):0
     across=dt?damp(across,rest,6,dt):rest
@@ -161,11 +169,16 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     const forward=handAxes(new T.Vector3(-sign*.52,-.04,.88),palm.clone())
     const resting=handAxes(new T.Vector3(-sign*.931,-.04,.365),palm.clone())
     const up=handAxes(new T.Vector3(-sign*.54,.53,.67),new T.Vector3(-sign*.6,.41,-.42))
+    const knee=handAxes(new T.Vector3(-sign*.24,-.605,1),new T.Vector3(-sign*.38,-1,-.21))
+    const low=handAxes(new T.Vector3(-sign*.74,-.239,.63),new T.Vector3(-sign*.52,-1,-.54))
+    const outer=handAxes(new T.Vector3(sign*.092,-.39,1),new T.Vector3(-sign*.23,-1,-.28))
+    const under=handAxes(new T.Vector3(-sign*.77,-.228,.68),new T.Vector3(-sign*.28,.82,-.63))
+    const over=handAxes(new T.Vector3(-sign*.74,-.195,.63),new T.Vector3(-sign*.49,-.79,-.39))
     const drinking=handAxes(new T.Vector3(-.29,.302,.92),new T.Vector3(-.95,0,-.31))
     const cupPosition=new T.Vector3(),cupAngle=new T.Quaternion()
     const grip=handAxes(new T.Vector3(.301,.96,-.204),new T.Vector3(.203,0,-1))
     return (time:number)=>{
-      let pose:'phone'|'type'|'rest'|'chat'|'page'='rest'
+      let pose:Parameters<typeof curl>[1]='rest'
       if(typing){
         // Wider coat cuffs on these visitors need extra desk clearance.
         const cuff=id===3?.009:id===9?.001:0
@@ -195,11 +208,35 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
           lap?.114:restZ+forwardBy+.032*gesture+.014*reachAcross)
         hand.slerpQuaternions(forward,resting,reachAcross).slerp(up,gesture)
         if(lap){
-          const cuff=id===3?.049:0
-          aiming.set(sign*.112+turn*.013,height+.018+.129*gesture+cuff,.16+.063*gesture-.026*sign*turn)
-          hand.slerpQuaternions(angled,up,gesture)
-        }
-        if(gesture>.3)pose='chat'
+          // The sofa's outside arm is 367 mm outboard of the seat. On
+          // a shared bench keep both sleeves inside one place setting.
+          const cuff=id===3?.051:id===13?.022:0
+          const top=sign===dominant
+          pose='drape'
+          if(sign===rail){
+            aiming.set(sign*.354,(tall?.682:.665)+.001*armEase[id],.139)
+            hand.copy(outer)
+          }else if(!rail&&stance>.35&&stance<.7&&!mobile){
+            // Lay the preferred hand across the other palm. It can
+            // lift naturally to make a point and settle back again.
+            const base=height+cuff+(id===3?.026:id===0?.021:.012)
+            const gap=.001*handGap[id]
+            aiming.set(sign*(top?.071:.083),top?base+gap:base,top?.205:.178)
+            hand.copy(top?over:under)
+            if(!top)pose='clasp'
+          }else{
+            const toward=top!==(stance<.35)
+            const rise=toward?.017+.001*legEase[id]:.044+.001*lapEase[id]
+            aiming.set(sign*(toward?.091:.133),height+cuff+rise,(toward?.184:.156)-turn*sign*.014)
+            hand.copy(toward?knee:low)
+            if(!toward)pose='clasp'
+          }
+          if(gesture){
+            aiming.lerp(cupPosition.set(sign*.136,height+.219+cuff,.235),gesture)
+            aiming.y+=.053*Math.sin(Math.PI*gesture)
+            hand.slerp(up,gesture)
+          }
+        }else if(gesture>.3)pose='chat'
       }
       const hold=i?0:sip.state.grip
       if(hold){
@@ -212,7 +249,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       }
       if(!i)pole.set(.64+.25*look.lift,-1-.29*look.lift,-.2+.37*look.lift)
       if(i)pole.set(mobile?-.49+.32*look.call:-.64,-1,mobile?-.31+1.37*look.call:-.2)
-      const elbowX=folded?sign*(tall?.205:.186):undefined
+      const elbowX=folded?sign*(sign===rail?.316:tall?.205:.186):undefined
       const pinch=meal.side===sign?meal.reach:0
       if(pinch){
         aiming.lerp(meal.at,pinch)
