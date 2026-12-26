@@ -13,30 +13,26 @@ function addPoint(line:number[],x:number,y:number) {
   return [...line,x,y]
 }
 
-export function Pen({ink,strokes=[],set}:{
-  ink:string;strokes?:number[][];set:(lines?:number[][])=>void
+export function Pen({ink,strokes=[],set,undo,restore}:{
+  ink:string;strokes?:number[][];set:(lines?:number[][])=>void;undo:()=>void;restore:boolean
 }){
+  const pad=useRef<SVGSVGElement>(null)
   const active=useRef<number|null>(null)
   const [line,trace]=useState<number[]>([])
   const [cursor,move]=useState([50,50])
-  const [cleared,restore]=useState<number[][]>()
   const full=strokes.length>=maxStrokes
-  const undo=()=>{
-    if(strokes.length)set(strokes.length===1?undefined:strokes.slice(0,-1))
-    else {set(cleared);restore(undefined)}
-  }
   function sample(e:React.PointerEvent<SVGSVGElement>,points:number[]) {
     const box=e.currentTarget.getBoundingClientRect()
     return addPoint(points,bound((e.clientX-box.x)*100/box.width),bound((e.clientY-box.y)*100/box.height))
   }
   function finish(points:number[]){
-    if(points.length&&!full){set([...strokes,points]);restore(undefined)}
+    if(points.length&&!full)set([...strokes,points])
     active.current=null
     trace([])
   }
   return <div className="pen">
     <div className="pen-paper" style={{backgroundColor:readable(ink,'#fff4de')}}>
-      <svg tabIndex={0} role="application" aria-label="Draw your emblem" aria-describedby="pen-hint"
+      <svg ref={pad} tabIndex={0} role="application" aria-label="Draw your emblem" aria-describedby="pen-hint"
         viewBox="0 0 100 100" fill="none" strokeWidth="6" stroke={ink}
         strokeLinecap="round" strokeLinejoin="round"
         onPointerDown={e=>{
@@ -78,10 +74,10 @@ export function Pen({ink,strokes=[],set}:{
         <span className="by-hand">Draw on the paper to sign your cup.</span>
         <span className="by-key">Arrows move the pen. Space starts or ends a line.</span>
       </>}</p>
-      <button type="button" disabled={!strokes.length&&!cleared} onClick={undo}>
-        <Undo2 size={17}/>{cleared?'Restore':'Undo'}
+      <button type="button" disabled={!strokes.length&&!restore} onClick={()=>{undo();pad.current?.focus({preventScroll:true})}}>
+        <Undo2 size={17}/>{restore?'Restore':'Undo'}
       </button>
-      <button type="button" disabled={!strokes.length} onClick={()=>{restore(strokes);set(undefined)}}>
+      <button type="button" disabled={!strokes.length} onClick={()=>{set(undefined);pad.current?.focus({preventScroll:true})}}>
         <Eraser size={17}/>Clear
       </button>
     </div>

@@ -14,16 +14,36 @@ export function Motifs({brand:b,pick}:{brand:Brand;pick:(logo:typeof emblems[num
   </div>
 }
 
-export function PrintOptions({brand:b,set,close}:{
-  brand:Brand;set:(b:Brand)=>void;close:(apply:boolean)=>void
+export function PrintOptions({brand:b,set,drawings,record,close}:{
+  brand:Brand;set:(b:Brand)=>void
+  drawings:Brand['strokes'][];record:(s:Brand['strokes'][])=>void
+  close:(apply:boolean)=>void
 }) {
   const [preset,remember]=useState(()=>emblems.find(id=>id===b.logo)??'sun')
   const mode=b.logo==='monogram'||b.logo==='drawing'?b.logo:'preset'
   const auto=monogram({...b,initials:undefined})
   const blank=mode==='drawing'&&!b.strokes?.length
+  function draw(strokes?:number[][]){
+    record([...drawings.slice(-31),b.strokes])
+    set({...b,strokes})
+  }
+  function undo(){
+    if(drawings.length){
+      set({...b,strokes:drawings.at(-1)})
+      record(drawings.slice(0,-1))
+    }else if(b.strokes?.length){
+      set({...b,strokes:b.strokes.length===1?undefined:b.strokes.slice(0,-1)})
+    }
+  }
   return <form className="brand-form print-form" aria-label="Customize logo"
     onSubmit={e=>{e.preventDefault();if(!blank)close(true)}}
-    onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close(false)}}}>
+    onKeyDown={e=>{
+      if(e.key==='Escape'){e.stopPropagation();close(false)}
+      if(mode==='drawing'&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
+        e.preventDefault()
+        if(!e.repeat)undo()
+      }
+    }}>
     <button type="button" className="print-link back" autoFocus onClick={()=>close(false)}>
       <ArrowLeft size={17}/>Back
     </button>
@@ -42,7 +62,7 @@ export function PrintOptions({brand:b,set,close}:{
         aria-pressed={mode===id} onClick={()=>set({...b,logo:id==='preset'?preset:id})}>{label}</button>)}
     </div>
     <div className={'print-options '+mode}>
-      {mode==='drawing'?<Pen strokes={b.strokes} ink={b.color} set={strokes=>set({...b,strokes})}/>:
+      {mode==='drawing'?<Pen strokes={b.strokes} ink={b.color} set={draw} undo={undo} restore={blank&&!!drawings.at(-1)?.length}/>:
        mode==='monogram'?<>
         <label className="formlabel" htmlFor="initials">One to three letters</label>
         <div className="namefield"><input autoComplete="off" id="initials" autoCapitalize="characters"

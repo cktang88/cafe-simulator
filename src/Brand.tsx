@@ -29,6 +29,10 @@ function suggestions(previous:string){
 export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Brand)=>void,edit?:boolean}){
   const [b,set]=useState(initial)
   const [draft,preview]=useState<Brand|null>(null)
+  // Keep the print draft and stroke history here while switching tools or
+  // returning to the café name. Only approval updates the brand or its undo.
+  const [paused,pause]=useState<Brand|null>(null)
+  const [drawings,record]=useState<Brand['strokes'][]>([])
   const [history,remember]=useState<Brand[]>([])
   const group=useRef('')
   const deck=useRef<string[]>([])
@@ -65,7 +69,11 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
     change({...b,name:deck.current.pop()!})
   }
   function close(apply:boolean){
-    if(apply&&draft)change(draft)
+    if(apply&&draft){
+      change(draft)
+      pause(null)
+      record([])
+    }else pause(draft&&JSON.stringify(b)!==JSON.stringify(draft)?draft:null)
     preview(null)
     requestAnimationFrame(()=>customize.current?.focus({preventScroll:true}))
   }
@@ -77,7 +85,7 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
   }}>
     <CupPreview brand={draft??b}/>
     <div className="scrim"/>
-    {draft?<PrintOptions brand={draft} set={preview} close={close}/>:
+    {draft?<PrintOptions brand={draft} set={preview} drawings={drawings} record={record} close={close}/>:
     <form className="brand-form" onSubmit={e=>{
       e.preventDefault()
       if(visibleName(b.name))save({...b,name:b.name.trim()})
@@ -99,7 +107,11 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
       </div>
       <div className="formlabel emblem-label">House emblem
         <button ref={customize} className="print-link" type="button" aria-label="Customize logo"
-          onClick={()=>{preview(b);screen.current?.scrollTo(0,0)}}>
+          title={paused?'Resume your logo draft':undefined}
+          onClick={()=>{
+            preview(paused?{...paused,name:b.name,color:b.color}:b)
+            screen.current?.scrollTo(0,0)
+          }}>
           {own?<Mark brand={b} size={23}/>:<PenTool size={16}/>}
           Customize logo
         </button>
