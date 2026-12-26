@@ -26,7 +26,10 @@ type Actor=Pose & {
   patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean; incoming?:boolean
 }
 type StageView=Pick<Lens,'actors'|'camera'|'quality'|'software'>
-const departure:Goal={kind:'leave',at:{...exit,yaw:Math.PI}}
+// Guests meet the exit lane *inside* the café, so the final steps through
+// the door are always forward. Crossing in front of someone entering traps
+// both if a large party is already lined up behind them.
+const departure:Goal={kind:'leave',at:{x:.357,z:-7.17,yaw:Math.PI}}
 const pickup:Goal={kind:'pickup',at:{x:.624,z:-.91,yaw:-.16}}
 const kitchen:Goal={kind:'off',at:{x:-4.11,z:2.69,yaw:-Math.PI/2}}
 const smooth=T.MathUtils.smoothstep
@@ -280,7 +283,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     else if(a.stage==='outside' || a.goal.kind==='off')nextStage(a,'finished')
     else if(a.goal.kind==='leave'){
       nextStage(a,'outside')
-      a.route=[{x:.386,z:-8.21},{x:.334,z:-9.33},{x:.548,z:-9.87},{x:5.96,z:-9.62}]
+      a.route=[exit,{x:.334,z:-9.33},{x:.548,z:-9.87},{x:5.96,z:-9.62}]
     } else if(a.goal.seat){
       for(const b of people.values())if(b!==a&&b.chair===a.goal.seat)return
       a.chair=a.goal.seat
@@ -325,7 +328,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     if(a.stage==='entering'&&a.z>=entry.z-.02){reached(a);return}
     // The exit is an aperture, not a point. Parties can approach the
     // threshold abreast, then file through without each blocking the center.
-    if(a.stage==='moving' && a.goal.kind==='leave' && next===a.goal.at && d<.45 && a.x>0){
+    if(a.stage==='moving' && a.goal.kind==='leave'&&a.z< -6.87&&a.x>.131&&a.x<.69){
       reached(a)
       return
     }
@@ -352,17 +355,27 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const step=Math.min(d,dt*speed*a.stride)
     const inside=!a.staff && a.stage==='moving'
     const neighbors=[...people.values()].filter(b=>b!==a && b.appear<=now && distance(a,b)<.91)
+    const crossing=a.stage==='entering'&&a.z> -9.14||a.stage==='outside'&&a.z> -9.36
+    const gap=a.staff?.50:crossing?.435:inside&&a.z< -6.38?.461:.50
     // Keep left on entry and right on exit. If a neighbor slows down, try
     // progressively wider sidesteps, bearing away from them before reversing.
-    for(const angle of [0,-.41,.41,-.84,.84,-1.27,1.27,-1.65,1.65]){
+    const straight=a.stage==='entering' ? -desired : Math.PI-desired
+    for(const angle of crossing?[0,straight,straight-.23,straight+.23,straight-.64,straight+.64]:[0,-.41,.41,-.84,.84,-1.27,1.27,-1.65,1.65]){
       const heading=desired+angle
       const p={x:a.x+step*Math.sin(heading),z:a.z+step*Math.cos(heading)}
       if(inside && !floor.clear(p,.18))continue
+      // Protect the short apron at each side of the sill. People coming
+      // in from the front window tables meet the exit from behind it.
+      if(inside&&p.z< -7.06&&p.z<a.z&&Math.abs(p.x)<.94&&p.x<.13)continue
       if(a.stage==='entering' && p.z> -9.17 && Math.abs(p.x-entry.x)>Math.max(.13,Math.abs(a.x-entry.x)))continue
-      if(a.stage==='outside' && p.z> -9.17 && Math.abs(p.x-exit.x)>Math.max(.19,Math.abs(a.x-exit.x)))continue
+      if(a.stage==='outside' && p.z> -9.17 && Math.abs(p.x-exit.x)>Math.max(.14,Math.abs(a.x-exit.x)))continue
       if(a.staff && (p.x< -4.17||p.x>1.97||p.z<.825||p.z>3.226))continue
-      if(neighbors.some(b=>distance(p,b)<Math.min(.5,distance(a,b)-.0001)))continue
-      a.yaw=turned(a.yaw,desired+.51*angle,dt)
+      if(neighbors.some(b=>{
+        const separation=crossing&&b.stage!==a.stage?
+          Math.max(.33,gap-Math.min(1,a.blocked*2)*.11):gap
+        return distance(p,b)<Math.min(separation,distance(a,b)-.0001)
+      }))continue
+      a.yaw=turned(a.yaw,crossing?heading:desired+.51*angle,dt)
       a.x=p.x
       a.z=p.z
       a.moving=true
