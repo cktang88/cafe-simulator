@@ -5,7 +5,7 @@ import {bowl,tray} from './workPose'
 import type {GuestLook} from './guestPose'
 import {speechAt,type TableMoment} from './guestMotion'
 
-type Mood = TableMoment & {customer?:string, checking?:boolean,lookYaw?:number, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
+type Mood = TableMoment & {customer?:string, checking?:boolean,ownerPoint?:T.Vector3, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
 
 // Eyelashes are part of the hair cutout mesh. They have their own shape
 // deltas for blink, squint and cheek rise, with a different target order.
@@ -46,7 +46,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   const restHead = head.getWorldQuaternion(new T.Quaternion())
   const look = new T.Quaternion(), neckInverse = new T.Quaternion()
   const headInverse = new T.Quaternion(), target = new T.Euler()
-  const origin=new T.Vector3(),point=new T.Vector3(),aim=new T.Vector3(),axis=new T.Vector3()
+  const owner=new T.Vector3(),origin=new T.Vector3(),point=new T.Vector3(),aim=new T.Vector3(),axis=new T.Vector3()
   const joint=new T.Quaternion(),correction=new T.Quaternion()
   let station=0,task=0,partner=0
   const lidInterval = 3.15 + 1.66 * seed
@@ -57,18 +57,19 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   const smooth = T.MathUtils.smoothstep
   let welcome = 1, attention = role === 'guest' ? 1 : 0
   let visitor:string|undefined, tone:ReturnType<typeof character>|undefined
-  let sociable=.19,gratitude=0,listening=0,barista=0
+  let sociable=.19,gratitude=0,listening=0
 
   return (dt:number, time:number, step:number, speech:number, standing:number, mood:Mood, desk?:GuestLook) => {
     const seated = role === 'seated' ? 1 : 1 - standing
     const sip=desk?.sip??0,lift=desk?.lift??0
     // Look toward the owner only when addressed. Continue respecting a
     // lift to the lips or a call rather than pulling the head out of a grip.
-    listening=T.MathUtils.damp(listening,mood.checking?1:0,8,dt)
-    if(mood.checking)barista=T.MathUtils.damp(barista,mood.lookYaw??0,9,dt)
+    // A held reduced-motion frame still needs a single focused pose.
+    listening=dt?T.MathUtils.damp(listening,mood.checking?1:0,10,dt):mood.checking?1:0
     const contact=listening*(1-sip)*(1-(desk?.call??0)*.84)
+    const visiting=contact>.001?mood.ownerPoint:undefined
     const company = mood.company ? smooth(seated, .55, 1)*(1-sip)*(1-contact) : 0
-    if (seated>.6) speech=Math.max(speech,speechAt(mood,time-seed*9,seed)*smooth(seated,.6,1))
+    if (seated>.6) speech=Math.max(speech,speechAt(mood,time-seed*9,seed)*smooth(seated,.6,1)*(1-contact))
     speech*=1-sip
     if(role!=='staff')partner=T.MathUtils.damp(partner,company?mood.partner??0:0,6,dt)
     const phase = (time + .18 * Math.sin(time * .91) + .09 * Math.cos(time * 1.39)) % lidInterval - 1.5
@@ -140,24 +141,30 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     // someone moving in the room. Keep the speaker's gaze on the till.
     const waiting=role==='guest'&&mood.main===false&&!mood.ready&&seated<.01
     const scan=waiting?smooth(Math.sin(time*.89),.08,.87):0
-    const other = (1 - welcome) * .26 * Math.cos(time * 1.65)
+    let aside = (1 - welcome) * .26 * Math.cos(time * 1.65)
       + reluctant*(.084+.139*Math.sin(responseTime*6.86))
       + scan*(seed>.5?.24:-.31)+T.MathUtils.clamp(partner,-1.36,1.36)
-    const aside=T.MathUtils.lerp(other,barista,contact)
     const nodAtTable=company*(.061+.046*Math.sin(time*1.43)
       +.05*smooth(Math.sin(time*2.17),.28,.87)*Math.sin(time*5.97))
-    const elevation=T.MathUtils.lerp(pitch*(1-company)+nodAtTable-.17*scan+.089*call+sip*(.524-.47*lift),
-      .039-.262*seated,contact)
-    if (focus > .001 || task > .001) {
+    let elevation=pitch*(1-company)+nodAtTable-.17*scan+.089*call+sip*(.524-.47*lift)
+    if (focus > .001 || task > .001 || visiting) {
       origin.set(0,0,0)
       joint.identity()
       for(const bone of chain){
-        if(task>.001)origin.add(point.copy(bone.position).applyQuaternion(joint))
+        if(task>.001||visiting)origin.add(point.copy(bone.position).applyQuaternion(joint))
         joint.multiply(bone.quaternion)
       }
       neckInverse.copy(joint).invert()
+      if(task>.001||visiting)origin.add(point.copy(head.position).applyQuaternion(joint))
+      if(visiting){
+        owner.copy(visiting).sub(origin)
+        const yaw=Math.atan2(owner.x,owner.z)
+        const tilt=Math.atan2(.081-owner.y,Math.hypot(owner.x,owner.z))
+        aside=T.MathUtils.lerp(aside,T.MathUtils.clamp(yaw,-1.21,1.21),contact)
+        elevation=T.MathUtils.lerp(elevation,T.MathUtils.clamp(tilt,-.47,.53),contact)
+      }
     }
-    if (focus > .001) {
+    if (focus > .001 || visiting) {
       // All rotations here are in the visitor's space, independent of the
       // camera. A player walking around the shop won't drag everyone's gaze.
       const assent=(mood.reply==='confirm'?.106:mood.reply==='quick'?.078:.04)
@@ -173,7 +180,6 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     if(task>.001){
       // Start the nod at the neck. The eyes complete the turn separately,
       // converging on the liquid even when the capture leans over the bowl.
-      origin.add(point.copy(head.position).applyQuaternion(joint))
       aim.copy(tray).lerp(bowl,station)
       aim.y+=.067+.011*station
       aim.x+=.004*Math.tanh(5*Math.sin(time*1.73))
@@ -201,6 +207,15 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
         eye.slerp(look, .91 * focus)
       } else {
         eyes[i].rotateY(.026 * glance)
+      }
+      if(visiting){
+        // Each eye has its own displacement from the head. Converge on the
+        // owner's eyes as we complete the turn, avoiding a fixed distant stare.
+        point.copy(owner).applyQuaternion(headInverse).sub(eyes[i].position).normalize()
+        axis.set(1,0,0).applyQuaternion(eyeRest[i])
+        correction.setFromUnitVectors(axis,point).multiply(eyeRest[i])
+        look.copy(eyeRest[i]).rotateTowards(correction,.51)
+        eye.slerp(look,contact*.93)
       }
       if(task>.001){
         point.copy(aim).sub(origin).applyQuaternion(headInverse).sub(eyes[i].position).normalize()

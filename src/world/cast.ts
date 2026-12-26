@@ -485,9 +485,14 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.seated=pose
     data.main=a.main
     const talkingTo=!a.staff&&!a.member&&a.name===dialogue&&(a.stage==='seated'||a.stage==='waiting')
-    const yaw=Math.atan2(-dx,-dz)-a.yaw
-    data.lookYaw=talkingTo?T.MathUtils.clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-1.21,1.21):0
     data.checking=talkingTo
+    if(talkingTo){
+      // Lens position relative to the pelvis in the actor's space. A guest
+      // leaning over a book and a standing customer have different eye lines.
+      const aim=data.ownerPoint??=new T.Vector3()
+      const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+      aim.set(-dx*c+dz*s,camera.y-root.position.y,-dz*c-dx*s)
+    }
     data.pastime=a.stage==='seated'?a.pastime:undefined
     data.quiet=g.house?.sound==='quiet'||!!(a.chair&&g.guests.find(q=>q.customer===a.name)?.lowVoices)
     data.furniture=a.chair?g.decor.layout[a.chair.slot]:undefined

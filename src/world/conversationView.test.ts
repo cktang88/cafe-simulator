@@ -74,3 +74,51 @@ test('a turn toward the owner animates only the addressed customer on a held clo
  assert(!guest.userData.checking)
  cast.dispose()
 })
+
+test('a seated guest, laptop and fresh water fit beside the slip from either approach',async()=>{
+ const {seating,local}=await import('./seating')
+ const {waterPlace}=await import('./placeSetting')
+ const {tablePlace}=await import('./tableware')
+ const camera=new T.PerspectiveCamera(65,1.5,.014,70)
+ const actors=new T.Group(),customer=new T.Group()
+ actors.add(customer)
+ const config={focus:{value:2.45},aperture:{value:.54}} as Lens['config']
+ const view=conversationView({camera,actors,config})
+ for(const furniture of ['bistro','communal','stool','bench','sofa']){
+  for(const chair of seating([furniture])[0].seats){
+   for(const side of [-1,1]){
+    const player=local(chair,1.15*side,-.24)
+    customer.position.set(chair.x,chair.height-.48+.018,chair.z)
+    customer.rotation.y=chair.yaw
+    customer.userData={customer:'Carmen',rig:'f',seat:chair.id,member:0,activity:'seated',furniture}
+    camera.position.set(player.x,1.615,player.z)
+    camera.lookAt(chair.x,1.26,chair.z)
+    const original=camera.clone()
+    for(const [w,h] of [[900,600],[393,852],[1280,720],[768,1024],[741,561]]){
+     camera.aspect=w/h
+     assert(view.frame('Carmen',w,h,true))
+     assert.equal(view.speaker,'Carmen')
+     camera.updateMatrixWorld()
+     const localEye=local(chair,.048*side,.15)
+     const face={...localEye,y:customer.position.y+1.269}
+     const water=waterPlace(furniture,chair)
+     const glass={...water,y:water.y+.066}
+     const coffee=tablePlace(furniture,chair,'laptop')
+     const drink={...coffee,y:coffee.y+.056}
+     for(const [key,point] of Object.entries({face,glass,drink})){
+      const p=new T.Vector3().copy(point).project(camera)
+      const x=(1+p.x)/2,y=(1-p.y)/2
+      const note=JSON.stringify({furniture,key,seat:chair.id,w,h,side,x,y})
+      assert(x>.035&&x<(w<741?.965:.522),note)
+      assert(y>.072&&y<(w<741?.52:.958),note)
+     }
+    }
+    customer.userData.activity='rising'
+    assert(view.frame('Carmen',741,561,true))
+    assert.equal(view.speaker,'')
+    assert.deepEqual(camera.position,original.position)
+    assert.deepEqual(camera.quaternion.toArray(),original.quaternion.toArray())
+   }
+  }
+ }
+})
