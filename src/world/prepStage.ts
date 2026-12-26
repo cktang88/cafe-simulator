@@ -50,7 +50,7 @@ export function motion(time:number,progress:number,finish:number):Motion {
   }
 }
 
-export function serving(r:PrepRecipe,base?:string) {
+export function serving(r:PrepRecipe,base?:string,separateIce=false) {
   const p=r.product
   const product=base?{...p,temp:'hot' as const,base,flavor:'',topping:''}
     :r.order.modifier==='Oat milk'?{...p,milk:'oat' as const}:p
@@ -58,7 +58,7 @@ export function serving(r:PrepRecipe,base?:string) {
   // stays on the bar. Print only the vessel that leaves with the guest.
   const takeaway=r.order.takeaway&&(!base||base===p.base&&p.temp==='hot')
   const profile=vessel(product,takeaway)
-  const cup=makeDrink(product,r.detail,{counter:true,takeaway,lightIce:r.order.modifier==='Light ice'})
+  const cup=makeDrink(product,r.detail,{counter:true,takeaway,separateIce})
   cup.userData.rim=profile.rim*.001
   if(takeaway)labelCup(cup,profile,r.brand)
   if(typeof document!=='undefined'){

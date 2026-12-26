@@ -13,7 +13,7 @@ import {steam,stream,vortex} from './prepFlow'
 import {serving,shot,type PrepRecipe,type PrepShot,type PrepStep} from './prepStage'
 import {drinkSurface,updateDrink} from './drink'
 import {drinkBlend,hex,liquidMap} from './drinkLiquid'
-import {crystalShape,iceMaterial} from './drinkIce'
+import {scoopIce} from './scoop'
 
 const {sin,cos,PI}=Math
 const smooth=T.MathUtils.smoothstep
@@ -40,7 +40,7 @@ function pourTool(s:PrepShot,water:boolean,color:number) {
   }
 }
 
-function cupStation(r:PrepRecipe,span:[number,number],high=false,base?:string) {
+function cupStation(r:PrepRecipe,span:[number,number],high=false,base?:string,separateIce=false) {
   const iced=r.product.temp==='iced'&&!base
   const x=-.029,z=.091,y=iced?.0278:0
   // Reserve the bench-scale digits below the glass, especially on a
@@ -48,7 +48,7 @@ function cupStation(r:PrepRecipe,span:[number,number],high=false,base?:string) {
   const height=iced?Math.max(.365,span[1]):span[1]
   const s=shot('tea',[.015,iced?.148:high?.124:.098,z],[-.071,iced?.227:.305,.394],[span[0],height])
   if(iced)place(s.still,instrument('scale'),x,0,z+.013)
-  const cup=place(s.live,serving(r,base),x,y,z,-.17)
+  const cup=place(s.live,serving(r,base,separateIce),x,y,z,-.17)
   if(iced)s.dial=dial(s.still,'scale',x,.02014,z+.072)
   return {s,cup,x,y,z}
 }
@@ -179,54 +179,8 @@ export const dripper:PrepStep=(r,step)=>{
 }
 
 export const ice:PrepStep=r=>{
-  const {s,cup,x,z}=cupStation(r,[.331,.308])
-  const pivot=group(s.live)
-  s.carried='scoop'
-  const scoop=place(pivot,instrument('scoop'),.044,.018,0)
-  hold(scoop,'handle',.078,-.01,0,.18,PI*.5)
-  const light=r.order.modifier==='Light ice'
-  const frost=iceMaterial()
-  frost.vertexColors=true
-  frost.color.setHex(0xacc7cb)
-  frost.transparent=true
-  frost.opacity=.786
-  frost.depthWrite=false
-  // The crystal shader evaluates fracture lines in millimeters.
-  const crystal=crystalShape(true).scale(22,24,23)
-  const cubes=Array.from({length:light?3:6},()=>{
-    const block=shape(s.live,crystal,frost)
-    block.name='falling-cube'
-    block.scale.setScalar(.001)
-    block.renderOrder=9
-    return block
-  })
-  const floating=cup.getObjectByName('floating-ice')
-  const levels=coldLevels(r.product,r.order)
-  s.pose=({time,fill,finish})=>{
-    // Only displace liquid as the falling cubes reach the surface.
-    let entered=0
-    for(let i=0;i<cubes.length;i++){
-      const falling=T.MathUtils.clamp((fill-.13)*1.91-i*.181,0,1)
-      const f=Math.max(falling,smooth(finish,.105+.049*i,.509+.029*i))
-      entered+=smooth(f,.81,1)
-    }
-    const fraction=entered/cubes.length
-    updateDrink(cup,levels.ice(fraction),finish>.73,time)
-    if(floating){
-      floating.visible=entered>.001
-      floating.scale.y*=Math.sqrt(fraction)
-    }
-    pivot.position.set(x+.009+.117*finish,.278+.037*finish+.005*sin(7*time),z)
-    pivot.rotation.set(0,.16,.59+.39*fill-.67*finish,'YXZ')
-    for(const [i,c] of cubes.entries()){
-      // A very early tap still empties the scoop before the lid lands.
-      const falling=T.MathUtils.clamp((fill-.13)*1.91-i*.181,0,1)
-      const f=Math.max(falling,smooth(finish,.105+.049*i,.509+.029*i))
-      c.visible=f<1
-      c.position.set(x+.008+(.011+.021*i/cubes.length)*(1-f)-.011*f,.29-.139*f*f,z+.011*sin(8*i+f))
-      c.rotation.set(i+.18+f*2.4,i*2.3+.94*f,.4+i+f*1.4)
-    }
-  }
+  const {s,cup}=cupStation(r,[.331,.308],false,undefined,true)
+  s.pose=scoopIce(s,cup,r)
   return s
 }
 

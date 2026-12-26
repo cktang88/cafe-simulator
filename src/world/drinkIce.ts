@@ -63,7 +63,7 @@ export function crystalShape(detail:boolean) {
   return g
 }
 
-function crystals(body:T.Group, blend:Blend, cup:Vessel, detail:boolean, lemon:boolean, light:boolean) {
+function crystals(body:T.Group, blend:Blend, cup:Vessel, detail:boolean, lemon:boolean) {
   const rng = random(413 + hex(blend.high))
   const phase = rng()*tau
   const ice = new Details(), block = crystalShape(detail)
@@ -73,7 +73,6 @@ function crystals(body:T.Group, blend:Blend, cup:Vessel, detail:boolean, lemon:b
   for (let layer=0;layer<layers;layer++) {
     const count = layer===0 ? 7 : 5
     for (let i=0;i<count;i++) {
-      if (light && (i+layer)%2) continue
       const a = phase + layer*.52 + i*tau/(layer ? 5 : 6) + rng()*.16
       // Keep the front edge free for the lemon wheel.
       if (lemon && i!==6 && layer<2 && Math.cos(a-.428)>.794) continue
@@ -136,8 +135,8 @@ function condensation(g:T.Group, cup:Vessel, detail:boolean, carbonated:boolean,
   return dropsMesh
 }
 
-export function chilled(body:T.Group, blend:Blend, cup:Vessel, detail:boolean, tonic:boolean, lemon:boolean, light=false) {
-  const move = blend.ice ? crystals(body,blend,cup,detail,lemon,light) : undefined
+export function chilled(body:T.Group, blend:Blend, cup:Vessel, detail:boolean, tonic:boolean, lemon:boolean, separateIce=false) {
+  const move = blend.ice && !separateIce ? crystals(body,blend,cup,detail,lemon) : undefined
   const beads = condensation(body,cup,detail,tonic,hex(blend.low))
   return (fraction:number,time:number) => {
     move?.(fraction,time)

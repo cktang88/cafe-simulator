@@ -69,7 +69,15 @@ test('the final gesture carries the lid to the rim after every cube has landed',
         leftCounter=true
       }
       if(m.finish>.66){
-        s.live.traverse(o=>{if(o.name==='falling-cube')assert(!o.visible)})
+        const ice=s.live.getObjectByName('floating-ice')
+        if(id==='matcha-iced'){
+          assert(ice instanceof T.InstancedMesh)
+          const matrix=new T.Matrix4()
+          for(let i=0;i<ice.count;i++){
+            ice.getMatrixAt(i,matrix)
+            assert(matrix.elements[13]<level-.01,'ice should be clear of the lid')
+          }
+        }
       }
       if(Math.abs(lid.position.x-cup.position.x)<.026)assert(lid.position.y>=level-.0001)
     }

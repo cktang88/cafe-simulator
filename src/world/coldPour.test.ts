@@ -72,3 +72,40 @@ test('chai concentrate, oat milk and matcha have distinct dosing and color',asyn
   assert(layer.hint.includes(tonic.ingredients.tonic+' ml'))
   assert.equal(layer.target,45)
 })
+
+test('a light scoop transfers three pieces and a full scoop transfers six to the same glass',async()=>{
+  const product=drinks.find(p=>p.base==='matcha')!
+  const m=new T.Matrix4(),pt=new T.Vector3()
+  for(const modifier of ['','Light ice']){
+    const order={takeaway:true,modifier}
+    const shot=await prepStep({product,brand:g.brand,order,detail:false},preparation(product,order).at(-1)!)
+    const cup=shot.live.getObjectByName('drink-'+product.id) as T.Group
+    const ice=shot.live.getObjectByName('floating-ice')!
+    assert(ice instanceof T.InstancedMesh)
+    assert.equal(ice.count,modifier?3:6)
+    assert.equal(shot.live.getObjectsByProperty('name','floating-ice').length,1)
+    for(const duration of [.03,1.3]){
+      let last=0
+      for(let i=0;i<=72;i++){
+        const time=duration*Math.min(1,i/50)
+        const motionStep=motion(time,time/2.1,Math.max(0,(i-50)/22))
+        shot.pose(motionStep)
+        const level=drinkSurface(cup)
+        assert(level>=last)
+        last=level
+        for(let j=0;j<ice.count;j++){
+          ice.getMatrixAt(j,m)
+          pt.setFromMatrixPosition(m).sub(cup.position)
+          assert(Number.isFinite(pt.length()))
+          if(!i)assert(pt.y>.22,'All cubes should start in the scoop')
+          if(pt.y<=.155)assert(Math.hypot(pt.x,pt.z)<.022,'Cube clears the mouth')
+          if(motionStep.finish>.65){
+            assert(pt.y<level&&pt.y>level-.04)
+            assert(Math.hypot(pt.x,pt.z)<.019)
+          }
+        }
+      }
+    }
+    clearShot(shot)
+  }
+})
