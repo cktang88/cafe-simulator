@@ -1,7 +1,7 @@
 import type { Game } from '../sim'
 import {bakeryRack,chinaShelf,ovens} from './backAppliances'
 import {berryVase,pastryBench} from './backPastry'
-import { Shop, half, pi, type V, type Surface } from './backKit'
+import { Shop, half, pi, surfaceGrid, type V, type Surface } from './backKit'
 import { bolt, bottle, bowl, canister, jar, pothos, shelf, spoon, toolPot, towel } from './backProps'
 
 function spiceShelves(b:Shop) {
@@ -121,7 +121,26 @@ function sinkCounter(b:Shop) {
   const left=-2.162,right=1.271, center=(left+right)/2, width=right-left
   const y=1.009,z=-2.136
   b.solid([center,.5,z],[width,1,.723])
-  b.box([center,.562,z],[width-.053,.792,.657],['steel',0x919491],.009)
+  const sink=-.753
+  for(const [a,c] of [[left+.027,sink-.368],[sink+.368,right-.027]]) {
+    b.box([(a+c)*.5,.562,z],[c-a,.792,.657],['steel',0x919491],.009)
+  }
+  b.box([sink,.436,z],[.744,.54,.653],'steel')
+  // Stainless draw-formed basin, sloping to a strainer a quarter metre
+  // below the counter. The rear faucet remains clear of the rolled lip.
+  const wall=surfaceGrid(48,8,(s,t)=>{
+    const round=(v:number)=>Math.sign(v)*Math.abs(v)**.29
+    const r=.911+.089*Math.sin(t*half)
+    return [sink+.358*round(Math.sin(-2*pi*s))*r,.731+t*.269,z+.244*round(Math.cos(-2*pi*s))*r]
+  })
+  b.add(wall,'steel')
+  b.deck([sink,.733,z],[.695,.467],'steel',[1,1],[24,16])
+  b.cyl([sink,.736,z],.058,.006,'chrome',.056,22)
+  b.cyl([sink,.742,z],.041,.008,'iron',.041,20)
+  for(let i=0;i<5;i++) b.at([sink,.747,z],pi*i/5,()=>{
+    b.box([0,0,0],[.004,.002,.083],'chrome')
+  })
+  b.cyl([sink,.749,z],.011,.008,'steel',.009,11)
   for(let i=0;i<4;i++) {
     const x=left+(i+.5)*width/4
     b.box([x,.559,z+.343],[width/4-.022,.775,.03],'steel',.008)
@@ -129,7 +148,6 @@ function sinkCounter(b:Shop) {
     b.box([x,.88,z+.388],[.25,.019,.043],'chrome',.005)
     for(const dx of [-.312,.312]) b.cyl([x+dx,.082,z+.242],.027,.163,'steel',.025,10)
   }
-  const sink=-.753
   for (const [x1,x2] of [[left,sink-.367],[sink+.367,right]]) {
     b.box([(x1+x2)/2,y-.036,z],[x2-x1,.072,.706],'steel',.009)
     b.deck([(x1+x2)/2,y+.0006,z],[x2-x1-.021,.685],'steel',[1,1],[22,9])
@@ -140,6 +158,10 @@ function sinkCounter(b:Shop) {
   }
   b.box([center,y+.093,-2.464],[width,.207,.052],'steel',.011)
   b.rod([left,y+.202,-2.443],[right,y+.202,-2.443],.012,'chrome')
+  for(let i=0;i<7;i++) {
+    const x=sink+.432+i*.059
+    b.rod([x,y,z-.184],[x,y,z+.17],.004,['steel',0xd3d5d6],.004,7)
+  }
   b.at([sink-.139,y,z-.293],0,()=>faucet(b,true))
   bottle(b,[-.339,y,-2.35],.044,.216,['glaze',0x73310b],true)
   toolPot(b,[1.037,y,-2.274])

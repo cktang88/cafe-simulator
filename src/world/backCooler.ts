@@ -20,10 +20,11 @@ function greens(b:Shop,p:V,scale:number) {
   b.at(p,0,()=>{
     for(let i=0;i<9;i++) {
       const height=.119+b.rand()*.116
-      const leaf=surfaceGrid(4,4,(u,v)=>{
+      const leaf=surfaceGrid(6,6,(u,v)=>{
         const x=u*2-1
-        const wave=.017*Math.sin(14*u+19*v)
-        return [x*(.011+.048*Math.sin(pi*v*.87)),v*height+wave*v,.086*v*v+.029*x*x*v+wave]
+        const wave=.014*Math.sin(14*u+21*v)*v
+        const side=.011+(1-.117*x*x)*.069*Math.sin(pi*v*.785)
+        return [x*side,v*height+wave*v-.028*x*x*v,.093*v*v+.029*x*x*v+wave]
       })
       b.add(leaf,['leaf',b.pick([0x69ab3c,0x96c345,0x68bd32,0x6d9929])],[0,0,0],[b.rand()*.55-.127,2.399*i,0])
     }
@@ -32,7 +33,7 @@ function greens(b:Shop,p:V,scale:number) {
 
 function fruit(b:Shop,p:V,lemon:boolean) {
   const mat:Surface=lemon?['glaze',b.pick([0xffd335,0xeac726,0xffbb36])]:['glaze',b.pick([0xb51f15,0xdb2615,0xdb3b0b])]
-  b.ball(p,lemon?[.046,.042,.061]:[.051,.054,.052],mat,9,[b.rand()*.57,b.rand()*pi,.2])
+  b.ball(p,lemon?[.046,.042,.061]:[.051,.054,.052],mat,11,[b.rand()*.57,b.rand()*pi,.2])
   if(!lemon) b.rod([p[0],p[1]+.045,p[2]],[p[0]+.009,p[1]+.066,p[2]],.0031,'wood',.0028,4,true)
 }
 
@@ -41,6 +42,7 @@ function produce(b:Shop,p:V,food:Produce) {
   b.at(p,0,()=>{
     const w=.355,d=.339,h=food==='berries'?.106:.154
     b.box([0,h*.5,0],[w,h,d],'glass',.018)
+    b.box([0,.002,0],[w,.011,d],['pottery',0xb4beae],.004)
     b.box([0,h,.164],[w,.01,.017],'chrome',.003)
     b.box([0,.017,.164],[w,.01,.014],['steel',0xc3d0ba])
     for(const side of [-1,1]) {
@@ -48,17 +50,17 @@ function produce(b:Shop,p:V,food:Produce) {
       b.box([side*(w*.5-.004),h*.5,.161],[.008,h,.008],stainless)
     }
     if(food==='greens') {
-      for(let k=0;k<4;k++) greens(b,[(k%2-.5)*.174,.047,k<2?.07:-.065],.909)
+      for(let k=0;k<4;k++) greens(b,[(k%2-.5)*.174,.011,k<2?.07:-.065],.909)
     } else if(food==='berries') {
       for(let layer=0;layer<2;layer++) {
-        const y=layer*.139
+        const y=layer*.127
         for(let j=0;j<2;j++) for(let i=0;i<6;i++) {
           const x=(i-2.5)*.053
-          b.ball([x+.019*b.rand(),y+.044+j*.049,.12-j*.014],[.029,.038,.029],
+          b.ball([x+.019*b.rand(),y+.04+j*.052,.12-j*.014],[.029,.038,.029],
             ['glaze',b.pick([0xe34a32,0xae132a,0xc9281b])],7,[.421,.572,.615])
           b.ball([x+.016,y+.074+j*.049,.13-j*.014],[.026,.007,.021],['leaf',0x7da633],5)
         }
-        b.box([0,y+.123,0],[w,.011,d],'glass',.004)
+        b.box([0,y+.123,0],[w,.009,d],['pottery',0x98a69c],.004)
         if(layer===1) {
           b.box([0,y+.061,0],[w,.121,d],'glass',.012)
           b.box([0,y+.118,.164],[w,.01,.014],'steel')
@@ -67,16 +69,19 @@ function produce(b:Shop,p:V,food:Produce) {
     } else if(food==='carrots') {
       for(let i=0;i<10;i++) {
         const x=(i%5-2)*.057, z=i<5?.054:-.081
-        b.rod([x,.026,z+.06],[x-.019,.204,z-.041],.011,['glaze',0xe56922],.032,9)
+        b.rod([x,.011,z+.06],[x-.019,.204,z-.041],.011,['glaze',0xe56922],.032,9)
         b.rod([x-.019,.196,z-.041],[x-.023,.262,z-.034],.014,['leaf',0x7c9a43],.009,6)
       }
     } else {
       for(let j=0;j<2;j++) for(let i=0;i<3;i++) {
         const x=(i-1)*.109
-        fruit(b,[x,.069+j*.096,.102-.017*j],food==='lemon')
-        fruit(b,[x+.017,.07+j*.107,-.04],food==='lemon')
+        const h=food==='lemon'?.046:.057
+        const drop=food==='lemon'?.081:.097
+        const dx=.008*Math.sin(5*i+2*j)
+        fruit(b,[x+dx,h+j*drop,.097-.028*j],food==='lemon')
+        fruit(b,[x+.008,h+j*drop,-.034+.017*j],food==='lemon')
       }
-      fruit(b,[.051,.238,.008],food==='lemon')
+      fruit(b,[.051,food==='lemon'?.187:.224,.008],food==='lemon')
     }
   })
 }
@@ -139,7 +144,7 @@ function fridge(b:Shop) {
       produce(b,[x,y+.037,.123],food)
     })
   }
-  b.light([.093,1.419,.192],0xc8ebff,1.24,1.356)
+  b.light([.013,1.485,.301],0xc8ebff,.473,1.313)
 }
 
 function trolley(b:Shop) {

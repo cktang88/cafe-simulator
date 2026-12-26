@@ -7,7 +7,7 @@ import { canister, pothos, shelf } from './backProps'
 
 function wallClock(b:Shop,minutes:number) {
   b.cyl([0,0,0],.259,.057,'iron',.254,48,[half,0,0])
-  b.cyl([0,0,.031],.237,.012,0xf8ebd5,.237,48,[half,0,0])
+  b.cyl([0,0,.031],.237,.012,'dial',.237,48,[half,0,0])
   b.ring([0,0,.037],.244,.009,'rubber',42,0)
   for (let i=0;i<60;i++) {
     b.at([0,0,.039],[0,0,i*pi/30],()=>{

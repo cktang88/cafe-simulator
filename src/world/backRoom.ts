@@ -184,7 +184,36 @@ export function buildRoom(b:Shop) {
   }
   b.plane([-2.5,1.75,0],[5,3.5],wall,half,[2.5,1.75],[28,21])
   b.at([2.5,0,-1.03],-half,()=>windowWall(b,wall))
-  b.at([0,0,2.5],pi,()=>fireDoor(b))
+  b.at([0,0,2.5],pi,()=>{
+    fireDoor(b)
+    for(const side of [-1,1]) {
+      b.box([side*2.476,1.75,.023],[.051,3.5,.055],'wood')
+    }
+    b.box([1.454,1.965,.031],[1.061,.104,.047],'wood',.006)
+    for(const x of [1.03,1.45,1.86]) {
+      b.curve([[x,1.98,.043],[x,1.926,.081],[x,1.924,.117],[x,1.954,.131]],.007,'brass',6,9)
+    }
+    for (const [x,color] of [[1.029,0x4a5743],[1.459,0x967250]]) {
+      const bend=(u:number,v:number)=>.007*Math.sin(18*u+5*v)+.009*Math.sin(8*u+2*v)
+      const bib=surfaceGrid(16,18,(u,v)=>{
+        const width=.383-.175*Math.max(0,v-.677)*3.1
+        return [x+width*(u-.5),.81+v*.865,.079+.047*(1-v)+bend(u,v)]
+      })
+      b.add(bib,['paper',color])
+      b.curve([[x-.095,1.66,.085],[x,1.956,.115],[x+.095,1.66,.085]],.009,['paper',color],5,7)
+      b.add(surfaceGrid(11,6,(u,v)=>[x+(u-.5)*.264,1.035+v*.129,.13+bend(.156+u*.68,.264+v*.15)]),['paper',color])
+      b.rod([x-.133,1.162,.132],[x+.133,1.162,.132],.002,['paper',0xd8bb93],.002,4)
+    }
+    b.box([-1.384,1.579,.041],[.867,.659,.063],'beech',.009)
+    b.box([-1.384,1.579,.077],[.812,.605,.014],['crumb',0x916443])
+    for (const [i,x,y] of [[0,-1.597,1.591],[1,-1.367,1.511],[2,-1.158,1.625]]) {
+      b.at([x,y,.091+i*.003],[0,0,.085-i*.078],()=>{
+        b.box([0,0,0],[.217,.317,.003],['paper',0xffefcf])
+        for(let j=0;j<10;j++) b.box([0,.11-j*.023,.003],[.17-(j%3)*.022,.002,.001],0xbca082)
+        b.ball([0,.137,.004],.009,'brass',8)
+      })
+    }
+  })
   beams(b)
   if (kitchen) {
     for(const x of [-1.108,1.108]) b.at([x,0,-1.007],0,()=>pendant(b,false))

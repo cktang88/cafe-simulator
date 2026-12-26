@@ -5,7 +5,7 @@ export type Finish =
   'satin'|'matte'|'rubber'|'steel'|'chrome'|'iron'|'brass'|'copper'|
   'wood'|'beech'|'plaster'|'tile'|'concrete'|'marble'|'pottery'|
   'glass'|'smoke'|'milk'|'crumb'|'glaze'|'towel'|'rug'|'flour'|'leaf'|
-  'sky'|'fall'|'glow'|'heat'|'cool'|'paper'
+  'sky'|'fall'|'glow'|'heat'|'cool'|'paper'|'powder'|'dial'
 
 function texture(name: string, color=false) {
   const map=typeof document==='undefined' ? new T.Texture() :
@@ -76,6 +76,8 @@ export function finish(kind: Finish,room:string): T.Material {
       }[kind]
       return new T.MeshBasicMaterial({vertexColors:true,color,side:T.DoubleSide})
     }
+    case 'powder': return standard({roughness:.955,emissive:linear(.235,.173,.096)})
+    case 'dial': return standard({roughness:.526,color:0xf3dfb4,emissive:linear(.12,.088,.053)})
     case 'matte': return standard({roughness:.74})
     case 'rubber': return standard({color:0x231f1a, roughness:.6})
     default: return standard({roughness:.38})

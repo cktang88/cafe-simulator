@@ -5,7 +5,7 @@ import { bowl, plate, porcelain, towel, toolPot } from './backProps'
 /** A single, curled strip of laminated pastry. The seam travels with the
  * angle around the axis so each wrap narrows toward the middle of the roll. */
 export function croissant(b:Shop,p:V,rotation:number,baked=false) {
-  const layers=baked?3:3.47
+  const layers=baked?3:3.275
   const wobble=b.rand()*pi
   const roll=surfaceGrid(baked?27:85,baked?8:18,(u,v)=>{
     const x=u*2-1
@@ -15,21 +15,21 @@ export function croissant(b:Shop,p:V,rotation:number,baked=false) {
     const seam=Math.abs(x)*layers+shift
     const t=seam-Math.floor(seam)
     const spiral=.913+.149*t-.121*Math.pow(1-t,6)
-    const tip=Math.pow(Math.max(0,1-Math.abs(x)**1.54),.54)
+    const tip=Math.pow(Math.max(0,1-Math.abs(x)**1.38),.711)
     const r=(.007+.029*tip)*spiral*(1+.024*Math.sin(21*x+theta+wobble))
-    const width=x*(baked?.103:.092)+.003*bend
-    const z=bend*r*(baked?1.18:1.069)+x*x*(baked?.033:.021)
+    const width=x*(baked?.103:.092)+.006*bend*(1-x*x)+.005*Math.sin(wobble)*Math.cos(theta)
+    const z=bend*r*(baked?1.18:1.069)+x*x*(baked?.033:.011+.014*Math.sin(wobble))
     const y=Math.max(.0014,(.006+.024*tip)+r*Math.cos(theta))*(baked?1.051:.9)
     return [width,y,z]
   },(u,v)=>{
     const x=u*2-1,theta=-2*pi*v
     const seam=Math.abs(x)*layers+(.155+.14*Math.sin(theta)+.043*Math.cos(theta*2))*(1-x*x)
     const t=seam-Math.floor(seam)
-    const light=.685+.42*Math.sin(t*pi*.835)+b.rand()*.094
+    const light=.768+.379*Math.sin(t*pi*.835)+b.rand()*.094
     const crisp=(.5+Math.cos(theta)*.5)*(.75+.24*Math.cos(x*4))
     return baked?[light,light*(1-.62*crisp),light*(1-.8*crisp)]:[light,light,light*(.94+.053*t)]
   })
-  b.add(roll,baked?['glaze',0xef9c44]:['crumb',0xffd392],p,rotation)
+  b.add(roll,baked?['glaze',0xef9c44]:['crumb',0xffdda7],p,rotation)
 }
 
 export function swirl(b:Shop,p:V,fruit=false) {
@@ -65,10 +65,10 @@ function dough(b:Shop) {
   b.deck([-.037,.00135,.651],[1.661,.598],'flour')
   b.deck([.228,.00185,.721],[1.059,.398],'flour')
   const grain=new T.OctahedronGeometry(1)
-  for(let i=0;i<337;i++) {
+  for(let i=0;i<648;i++) {
     const x=(b.rand()+b.rand()-1)*.841, z=.684+(b.rand()+b.rand()-1)*.266
-    const r=.00065+b.rand()**2*.00266
-    b.add(grain,['crumb',0xfff9e1],[x,.0017,z],b.rand()*pi,[r*1.7,r,r])
+    const r=.00091+b.rand()**2*.00317
+    b.add(grain,['powder',0xfff9e1],[x,.0017,z],b.rand()*pi,[r*1.7,r,r])
   }
 }
 
@@ -106,6 +106,12 @@ function pin(b:Shop) {
     })
     const dust=surfaceGrid(3,18,(s,t)=>[(s-.5)*.282,.0414*Math.cos((t-.5)*pi),-.0414*Math.sin((t-.5)*pi)])
     b.add(dust,'flour')
+    const mote=new T.OctahedronGeometry(1)
+    for(let i=0;i<98;i++) {
+      const theta=(b.rand()-.37)*pi, r=.0414
+      const size=.00068+b.rand()*.0011
+      b.add(mote,['crumb',0xf7eee3],[(b.rand()-.5)*.277,r*Math.cos(theta),r*Math.sin(theta)],0,[size*1.51,size,size])
+    }
   })
 }
 

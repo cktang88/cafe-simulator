@@ -111,7 +111,7 @@ export function ovens(b:Shop,game?:Game) {
 }
 
 function bun(b:Shop,x:number,y:number,z:number) {
-  b.ball([x,y+.026,z],[.081,.045,.074],['crumb',0xdf8e3e],10)
+  b.ball([x,y+.026,z],[.081,.045,.074],['glaze',0xd48a43],14)
   for(let i=0;i<3;i++) {
     const r=(i-1)*.028
     b.ball([x+r,y+.068-4.8*r*r,z],[.008,.004,.035],['crumb',0xffe8a1],6,[0,.451,-6*r])
@@ -120,7 +120,7 @@ function bun(b:Shop,x:number,y:number,z:number) {
 
 export function bakeryRack(b:Shop) {
   const depth=.618, width=.71
-  b.at([-1.881,0,-1.172],-.121,()=>{
+  b.at([-1.876,0,-1.167],.208,()=>{
     b.solid([0,1.178,0],[width,2.324,depth])
     wheels(b,width-.051,depth-.051)
     for(const front of [-1,1]) {
