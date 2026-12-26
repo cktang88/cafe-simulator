@@ -70,8 +70,9 @@ export async function intro(lens:Lens,b:Brand,backdrop=false){
  counter.color.multiplyScalar(1.45)
  box(g,counter,0,-.017,0,1.32,.034,.629,.004)
  shade(g,0,0,0,.176,.175,.76,.33)
+ shade(g,-.061,.00021,.045,.245,.125,.64,.67).rotation.set(-Math.PI/2,0,.54)
  shade(g,0,.00015,0,.094,.094,.88,.5)
- const dark=mat(0x6b3921,.36)
+ const dark=mat(0x714131,.27)
  dark.bumpMap=grain(243);dark.bumpScale=.000025
  const r=random(714)
  for(let i=0;i<12;i++){
@@ -80,11 +81,11 @@ export async function intro(lens:Lens,b:Brand,backdrop=false){
  }
  napkin(g)
  const plate=mat(0xbba27f,.36)
- saucer(g,plate,.151,.001,-.033,1.1)
+ saucer(g,plate,.151,.001,-.033,1.235)
  shade(g,.14,.001,-.033,.287,.262,.76,.53)
  const [env,bread]=await Promise.all([environment(),model('croissant')])
  if(!lens.staticRoot.parent)return relabel
- place(g,bread,.155,.016,-.029,.382).scale.setScalar(1.01)
+ place(g,bread,.158,.023,-.029,.382).scale.setScalar(.976)
  shade(g,.139,.014,-.027,.172,.091,.64)
  // A second, shallower focus setup at the service bar. The shop behind it
  // has real distance, so the same optics also resolve the contour of the lid.
@@ -122,20 +123,22 @@ export async function intro(lens:Lens,b:Brand,backdrop=false){
  back.traverse(o=>o.castShadow=false)
  lens.scene.environment=env;lens.scene.environmentIntensity=.33
  const sun=new T.DirectionalLight(0xffe4be,6.94)
- sun.position.set(.948,.557,-.521)
+ sun.position.set(.948,.532,-.438)
  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
  Object.assign(sun.shadow.camera,{left:-.31,right:.31,bottom:-.31,top:.31,near:.05,far:2})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.00045;sun.shadow.radius=3
  const fill=new T.DirectionalLight(0xffe6cc,.77)
  fill.position.set(.37,.28,.8)
  lens.scene.add(sun,fill,new T.HemisphereLight(0xffedcc,0xd27d49,.34))
+ const glint=new T.PointLight(0xffc792,.009,.17,1.9)
+ glint.position.set(-.075,.066,.133);lens.scene.add(glint)
  const cutter=mat(0x26201b)
  cutter.colorWrite=false;cutter.depthWrite=false
  for(let i=0;i<3;i++){
-   const beam=box(g,cutter,.66,.434,-.487+i*.204,.02,.81,.048)
+   const beam=box(g,cutter,.66,.434,-.457+i*.204,.02,.81,.026)
    beam.rotation.x=.02
  }
- for(let i=0;i<18;i++){
+ for(let i=0;i<12;i++){
   const leaf=ball(g,cutter,.68,.327+r()*.14,-.25+r()*.404,.021,8)
   leaf.scale.set(1,1.4,.45);leaf.rotation.x=r()*2
  }

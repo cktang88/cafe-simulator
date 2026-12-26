@@ -51,7 +51,7 @@ void main(){
      vec2 q=uv+dir*pixel*sqrt(s)*max(.6,coc);
      float ds=dist(q);
      float k=1.-smoothstep(.33,.97,(z-ds)/max(.001,z));
-     vec3 sampleColor=textureLod(src,q,max(0.,log2(max(.5,coc)*.31))).rgb;
+     vec3 sampleColor=textureLod(src,q,max(0.,log2(max(.5,coc)*.41))).rgb;
      k*=1.+min(2.6,max(sampleColor.r-1.,0.));
      sum+=sampleColor*k;weight+=k;
      vec2 p=uv+dir*pixel*(1.+s*s*min(24.,34./z));
@@ -64,7 +64,7 @@ void main(){
    for(int i=0;i<8;i++){
      dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
      vec3 c=texture2D(src,uv+dir*pixel*(2.+float(i)*2.2)).rgb;
-     bloom+=clamp(c-1.,0.,4.);
+     bloom+=clamp(c-1.,0.,mix(4.,.12,smoothstep(2.,10.,coc)));
    }
    color+=.011*bloom;
  }

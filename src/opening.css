@@ -32,7 +32,7 @@
 .world>.tools{top:clamp(14px,4.3vh,55px);right:4.8vw;gap:14px}
 .tools .glass.circle,.cancel-brand.glass{
  background:none;border:0;backdrop-filter:none;box-shadow:none;
- filter:drop-shadow(0 1px 5px #100905cc);color:#fff4d8
+ filter:drop-shadow(0 1px 2px #110705) drop-shadow(0 0 9px #140706cf);color:#fff4d8
 }
 .tools .glass.circle:hover,.cancel-brand.glass:hover{background:none;transform:scale(1.1);color:#ffd693}
 .tools svg{stroke-width:1.65;width:23px;height:23px}
@@ -113,7 +113,7 @@
 }
 @media(max-aspect-ratio:6/5) and (min-width:761px){
  .identity .brand-form{margin-left:6vw;width:40vw}
- .identity .hero-world{--anchor:75%;height:85%;top:7.5%;mask-image:linear-gradient(transparent,#000 10%,#000 85%,transparent)}
+ .identity .hero-world{--anchor:73%;height:73%;top:13.5%;mask-image:linear-gradient(transparent,#000 10%,#000 85%,transparent)}
  .brand-form h1{font-size:5.8vw}
  .brand-form .swatches{gap:2.1vw;padding-inline:4px}
 }
@@ -148,4 +148,18 @@
  .identity .scrim{background:linear-gradient(90deg,#100805f7,#100805bc 45%,transparent 70%)}
  .identity .brand-form{width:43%;margin:0 0 0 6%;padding-top:65px}
  .brand-form h1{font-size:5vw}.brand-form .swatches{gap:2.2vw}
+}
+
+@media(max-width:760px) and (min-height:755px) and (orientation:portrait){
+ .identity .brand-form{margin-top:41.5dvh}
+ .brand-form h1{margin-top:12px;margin-bottom:2.8dvh}
+ .brand-form .formlabel{margin-top:2.85dvh;margin-bottom:10px}
+ .brand-form .stamps{gap:3px;margin-inline:-7px}
+ .brand-form .stamps button{min-height:42px}
+ .brand-form .swatches{gap:3.4vw}
+ .brand-form .engraved{margin-top:3.6dvh}
+}
+@media(max-width:420px) and (min-height:808px){
+ .brand-form .namefield{height:47px}
+ .brand-form .formlabel{font-size:11px}
 }

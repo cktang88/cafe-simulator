@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {travelCup} from './brand'
-import {dispose} from './build'
+import {dispose,shade} from './build'
 import type {Brand} from '../sim'
 
 // Same physical camera as the opening shot. The backdrop is a separate
@@ -13,13 +13,15 @@ export function displayCup(el:HTMLCanvasElement, initial:Brand) {
  camera.position.set(0,.123,.407);camera.lookAt(0,.0805,0)
  const cup=travelCup(initial)
  scene.add(cup.root)
- const sun=new T.DirectionalLight(0xffebca,4.83)
+ shade(scene,0,-.001,0,.116,.105,.78,.51)
+ shade(scene,0,-.0001,0,.072,.075,.95,.75)
+ const sun=new T.DirectionalLight(0xffeac4,6.12)
  sun.position.set(.948,.55,-.51)
- const fill=new T.DirectionalLight(0xffedde,1.26)
- fill.position.set(.49,.28,.85)
- const rim=new T.DirectionalLight(0xffe7c2,1.15)
+ const fill=new T.DirectionalLight(0xffeddb,1.19)
+ fill.position.set(.68,.31,.74)
+ const rim=new T.DirectionalLight(0xffdbbb,.76)
  rim.position.set(-.55,.18,-.18)
- const toplight=new T.HemisphereLight(0xfff3ec,0xe4ad77,1.14)
+ const toplight=new T.HemisphereLight(0xfff3ec,0xe4ad77,.81)
  scene.add(sun,fill,rim,toplight)
  r.toneMapping=T.ACESFilmicToneMapping
  r.toneMappingExposure=1.18
