@@ -6,7 +6,7 @@ export {
   onDuty, placeFurniture, projectedWages, repay, schedule, seats, setBudget, setHours,
   setTheme, swapFurniture, train,
 } from './business'
-export { buyStock, restock, restockQuote, setAutoRestock, setPar } from './inventory'
+export { buyStock, freeQty, restock, restockQuote, setAutoRestock, setPar } from './inventory'
 export { addProduct, available, bake, designProduct, editProduct, orderMerch, portions, removeProduct, setRefill } from './products'
 export { forecast } from './customers'
 export { chooseEvent } from './events'

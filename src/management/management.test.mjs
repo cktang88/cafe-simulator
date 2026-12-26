@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
-test('manage a café from setup to the next morning', { timeout: 180_000 }, async t => {
+async function launch(t) {
   const server = await createServer({
     cacheDir: 'node_modules/.vite-management-test',
     server: { host: '127.0.0.1', port: 0, watch: null, hmr: false },
@@ -35,7 +35,11 @@ test('manage a café from setup to the next morning', { timeout: 180_000 }, asyn
     await input.press('Enter')
   }
   const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('cafedays.state.v1')).game)
+  return {page, errors, role, click, choose, set, state}
+}
 
+test('manage a café from setup to the next morning', { timeout: 180_000 }, async t => {
+  const {page, errors, role, click, choose, set, state} = await launch(t)
   await role('textbox', 'Café name').fill('Daybreak')
   await click('leaf logo')
   await click('Set up menu')
@@ -181,5 +185,56 @@ test('manage a café from setup to the next morning', { timeout: 180_000 }, asyn
   assert.ok(next.history[0].wages > 0)
   assert.equal(next.products.find(p => p.name === 'Berry cloud').price, 7.25)
   assert.equal(next.products.find(p => p.name === 'Berry muffin').stock, 6)
+  assert.deepEqual(errors, [])
+})
+
+test('make first orders, buy just the quoted packs and fill the oven during service', {timeout: 120_000}, async t => {
+  const {page, errors, role, click, choose, set, state} = await launch(t)
+  await click('Set up menu')
+  await click('Bakery')
+  const cake = role('group', 'Cake slice')
+  assert.match(await cake.innerText(), /Off menu/)
+  await role('switch', 'Cake slice on menu').check()
+  await set('Cake slice batches', '4')
+  await click(/^Bake 24/)
+  assert.equal((await state()).inventory.egg.qty, 0)
+  await click('New bake')
+  await role('textbox', 'Menu name').fill('Morning crescent')
+  await page.getByText('1 × Eggs').waitFor()
+  await click('Add, restock & bake 6 · $3.85')
+  const first = await state()
+  assert.equal(first.inventory.egg.qty, 11)
+  assert.equal(first.products.at(-1).stock, 6)
+  assert.equal(first.today.supplies, 3.85)
+  await click('New bake')
+  await role('textbox', 'Menu name').fill('Berry crescent')
+  await click('Add & bake 6')
+  assert.equal((await state()).products.at(-1).stock, 6)
+  const card = role('group', 'Berry crescent')
+  for (const item of ['Berries', 'Pastry flour', 'Butter']) await card.getByText('1 × ' + item).waitFor()
+  await card.getByRole('button', {name:'Restock & bake 6 · $11.80'}).click()
+  const more = await state()
+  assert.equal(more.products.at(-1).stock, 12)
+  assert.equal(more.today.supplies, 15.65)
+  assert.equal(more.inventory.berries.qty, 496)
+  await click('Merch')
+  await click('Design item')
+  await choose('Style','shirt')
+  await role('textbox', 'Menu name').fill('City tee')
+  await click('Add & order 1 · $11.50')
+  const merch = await state()
+  assert.equal(merch.products.at(-1).stock, 1)
+  assert.equal(merch.today.supplies, 27.15)
+  await click('Enter café')
+  await click('Open café')
+  await click('Bakery')
+  await set('Cake slice batches', '3')
+  await cake.getByRole('button', {name:/bake 18/i}).click()
+  assert.equal((await state()).batches[0].qty, 18)
+  assert.ok(await role('button','Increase Berry crescent batches').isDisabled())
+  await card.getByRole('button', {name:/bake 6/i}).click()
+  await card.getByText('Oven full').waitFor()
+  assert.equal((await state()).batches[1].qty, 6)
+  assert.equal(await card.getByRole('button', {name:/bake 6/i}).count(), 0)
   assert.deepEqual(errors, [])
 })

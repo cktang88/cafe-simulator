@@ -2,9 +2,10 @@ import { ArrowLeft, Check, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Logo, ProductArt } from '../Art'
 import {
-  addProduct, available, bake, bases, BATCH_SIZE, designProduct, editProduct, flavors,
-  formatTime, ingredients, MAX_PRODUCTS, MAX_SPECIALS, orderMerch, ovenCapacity, portions, removeProduct, setRefill, timeFactor, toppings,
-  type Category, type Game, type Product, type ProductDesign, type Temp,
+  addAndPrepare, addProduct, available, bases, BATCH_SIZE, designProduct, editProduct, flavors,
+  formatTime, freeQty, ingredients, MAX_PRODUCTS, MAX_SPECIALS, ovenCapacity, prepareStock,
+  productionQuote, removeProduct, setRefill, toppings,
+  type Category, type Game, type Product, type ProductDesign, type ProductionQuote, type Temp,
 } from '../sim'
 import { Choices, LinkButton, Metric, money, percent, Picker, Stepper, type PanelProps } from './common'
 import './products.css'
@@ -166,16 +167,33 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
   </div>
 }
 
+function QuoteDetails({quote}: {quote: ProductionQuote}) {
+  if (!quote.packs.length && !quote.blocked) return null
+  return <div className="mg-callout mg-warn mg-stack mg-tight" role="status">
+    {quote.packs.length > 0 && <>
+      <strong>Supplier packs needed</strong>
+      {quote.packs.map(line => <span key={line.id} className="mg-between">
+        <span>{line.packs} × {line.name}</span>
+        <span>{money(line.cost)}</span>
+      </span>)}
+    </>}
+    {quote.blocked && <span>{quote.blocked}</span>}
+  </div>
+}
+
 function ProductionCard(props: ItemProps) {
-  const {game, product, change, go, screen} = props
-  const [quantity, setQuantity] = useState(1)
+  const {game, product, change, screen} = props
+  const [requested, setQuantity] = useState(1)
   const baking = product.category === 'bakery'
-  const units = baking ? quantity * BATCH_SIZE : quantity
-  const total = product.cost * units
+  const first = productionQuote(game, product, requested)
+  const maximum = Math.max(1, first.limit)
+  const quantity = Math.min(requested, maximum)
+  const quote = requested === quantity ? first : productionQuote(game,product,quantity)
+  const {units, readyAt, charge} = quote
   const waiting = game.batches.filter(b => b.productId === product.id)
-  const insufficient = baking && portions(game, product) < units
-  const base = bases.find(b => b.id === product.base)!
-  return <div className="mg-card mg-stack mg-production">
+  const nextTray = !quote.limit && Math.min(...game.batches.map(b => b.readyAt))
+  const canSchedule = !baking || !quote.blocked || charge > 0
+  return <div className="mg-card mg-stack mg-production" role="group" aria-label={product.name}>
     <div className="mg-between">
       <button type="button" className="mg-product-link" data-item={product.id} aria-label={`Edit ${product.name}`} onClick={() => screen('edit/' + product.id)}>
         <ProductArt brand={game.brand} product={product} size={70}/>
@@ -187,21 +205,23 @@ function ProductionCard(props: ItemProps) {
       <span className={'mg-badge' + (available(game,product) ? '' : ' mg-warn')}>{available(game, product)} in stock</span>
       <small>{money(product.cost)} cost · {money(product.price - product.cost)} per sale</small>
     </div>
+    {!product.enabled && <small className="mg-warn">Off menu. Stock won't sell until listed.</small>}
     {waiting.map((b,i) => <span className="mg-callout" key={i}>{b.qty} in the oven · Ready at {formatTime(b.readyAt)}</span>)}
     <hr className="mg-rule"/>
-    <div className="mg-between">
+    {canSchedule && <div className="mg-between">
       <div className="mg-stack mg-tight">
         <strong>{baking ? `${quantity} batch${quantity > 1 ? 'es' : ''} · ${units} pieces` : `${quantity} unit${quantity > 1 ? 's' : ''}`}</strong>
-        <small>{baking ? (game.phase === 'planning' ? 'Ready before opening' : `About ${Math.round(base.minutes * timeFactor(game,'oven'))} min`) : 'Delivered immediately'}</small>
+        <small>{!baking ? 'Delivered immediately' : readyAt ? 'Ready at ' + formatTime(readyAt) : 'Ready before opening'}</small>
       </div>
-      <Stepper name={product.name + (baking ? ' batches' : ' units')} min={1} max={baking ? 4 : 100} value={quantity} onChange={setQuantity}/>
-    </div>
-    {insufficient ? <div className="mg-callout mg-warn mg-between">
-      <span>Ingredients for {Math.floor(portions(game,product) / BATCH_SIZE)} batches</span>
-      {!props.setup && <LinkButton onClick={() => go('stock')}>Visit pantry</LinkButton>}
-    </div> : <button type="button" className="mg-primary" disabled={!baking && total > game.money}
-      onClick={() => change(() => baking ? bake(game, product.id, quantity) : orderMerch(game, product.id, quantity))}>
-      {baking ? <><Wheat size={17}/> Bake {units} · {money(total)} in ingredients</> : <><PackageOpen size={17}/> Order · {money(total)}</>}
+      <Stepper name={product.name + (baking ? ' batches' : ' units')} min={1} max={maximum} value={quantity} onChange={setQuantity}/>
+    </div>}
+    {nextTray ? <div className="mg-callout mg-between"><strong>Oven full</strong> Tray free at {formatTime(nextTray)}</div> :
+      <QuoteDetails quote={quote}/>}
+    {canSchedule && <button type="button" className="mg-primary" disabled={!!quote.blocked}
+      onClick={() => change(() => prepareStock(game,product.id,quantity,charge))}>
+      {!baking ? <><PackageOpen size={17}/> Order · {money(charge)}</> :
+        charge ? <><Wheat size={17}/> Restock &amp; bake {units} · {money(charge)}</> :
+        <><Wheat size={17}/> Bake {units} · use pantry stock</>}
     </button>}
     <div className="mg-between">
       <div className="mg-stack mg-tight">
@@ -312,14 +332,16 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
     setRecipe({...recipe, base: id, temp: next.temps.includes(item.temp) ? item.temp : next.temps[0],
       milk: next.ingredients.milk ? item.milk : 'whole', decaf: !!next.ingredients.beans && item.decaf})
   }
-  const save = () => change(() => {
+  const firstOrder = !editing && (baking || merchandising) ? productionQuote(game,item) : null
+  const invalid = duplicate || !item.name.trim()
+  const save = (prepare = false) => change(() => {
     const result = editing
       ? editProduct(game, existing.id, {name: item.name, price: item.price, color: item.color, special})
-      : addProduct(game, item)
+      : prepare && firstOrder ? addAndPrepare(game,item,special,firstOrder.charge) : addProduct(game, item)
     if (!result) {
       if (editing) screen('')
       else {
-        if (special) editProduct(game, game.products.at(-1)!.id, {special:true})
+        if (special && !prepare) editProduct(game, game.products.at(-1)!.id, {special:true})
         props.created()
       }
     }
@@ -400,10 +422,21 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
           </div>
           <Stepper name="Menu price" value={item.price} onChange={setPrice} min={.5} max={99.99} step={.25} currency/>
         </div>
-        <button type="button" className="mg-primary" disabled={duplicate || !item.name.trim()} onClick={save}>
+        {firstOrder && <div className="mg-stack mg-tight">
+          <QuoteDetails quote={firstOrder}/>
+          <button type="button" className="mg-primary" disabled={invalid || !!firstOrder.blocked} onClick={() => save(true)}>
+            {merchandising ? <><PackageOpen size={17}/> Add &amp; order 1 · {money(firstOrder.charge)}</> :
+              firstOrder.charge ? <><Wheat size={17}/> Add, restock &amp; bake {whole} · {money(firstOrder.charge)}</> :
+              <><Wheat size={17}/> Add &amp; bake {whole}</>}
+          </button>
+          {!firstOrder.blocked && <small>{merchandising ? 'One piece delivered immediately.' :
+            firstOrder.readyAt ? 'Ready at ' + formatTime(firstOrder.readyAt) :
+            firstOrder.charge ? 'Remaining supplies go in the pantry.' : 'Use pantry stock before opening.'}</small>}
+        </div>}
+        <button type="button" className={firstOrder && !firstOrder.blocked ? 'mg-button' : 'mg-primary'} disabled={invalid} onClick={() => save()}>
           {editing ? <><Check size={17}/> Save changes</> : <><Plus size={17}/> Add to menu</>}
         </button>
-        {!editing && (baking || merchandising) && <small>{baking ? 'Bake a batch' : 'Order stock'} after saving to start selling.</small>}
+        {firstOrder && <small>Save the design now, stock it later.</small>}
         {editing && !setup && !isDrink(item.category) && tab === 'menu' && <LinkButton onClick={() => go(item.category)}>
           {baking ? 'Bake a batch' : 'Order more goods'}
         </LinkButton>}
@@ -446,7 +479,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
             const ingredient = ingredients.find(i => i.id === id)!
             return <div className="mg-between mg-copy" key={id}>
               <span>{ingredient.name}</span>
-              <strong className={game.inventory[id].qty < qty * whole ? 'mg-warn' : ''}>{Math.round(qty * whole * 100) / 100} {ingredient.unit}</strong>
+              <strong className={freeQty(game,id) < qty * whole ? 'mg-warn' : ''}>{Math.round(qty * whole * 100) / 100} {ingredient.unit}</strong>
             </div>
           })}
         </div>}
