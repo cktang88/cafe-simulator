@@ -13,8 +13,8 @@ function dragonTree(stems:StreetMesh,leaves:Leaflets){
   const r=random(17693)
   const shades=[0x4d6d32,0x618438,0x3e5824,0x67833b,0x3b6b34,0x445e25]
   const stemsAt=[
-    [.024,-.047,.05,1.594,.055,47],[-.061,.017,-.136,1.251,.078,42],
-    [.056,.054,.145,1.021,.084,38],[-.024,.072,-.083,.669,.097,30],
+    [.024,-.047,.05,1.764,.052,49],[-.061,.017,-.117,1.36,.067,44],
+    [.056,.054,.146,1.073,.084,39],[-.024,.072,-.083,.779,.097,30],
   ]
   for(const [bx,bz,x,height,z,count] of stemsAt){
     const bend=(r()-.5)*.14
@@ -37,8 +37,8 @@ function dragonTree(stems:StreetMesh,leaves:Leaflets){
       const a=i*2.4+.37*r(),dir=vec(sin(a),0,cos(a)),side=vec(cos(a),0,-sin(a))
       const p=point(1-.077*age/height)
       const pitch=.056+age*.928+.305*r(),curl=.28+2.121*age+.321*r()
-      const length=(.337+.064*age+.117*r())*(.575+.258*height-.45*dir.dot(p))
-      const width=.011+.007*r(),roll=(r()-.5)*2.05,drift=(r()-.5)*.096
+      const length=(.337+.064*age+.117*r())*(.537+.263*height-.53*dir.dot(p))
+      const width=.013+.008*r(),roll=(r()-.5)*2.05,drift=(r()-.5)*.096
       const tint=age<.145?0x9ca553:shades[Math.floor(r()*shades.length)]
       const color=new T.Color(tint).multiplyScalar(1.24-.27*age)
       leaves.add(color,(t,s)=>{
@@ -47,7 +47,7 @@ function dragonTree(stems:StreetMesh,leaves:Leaflets){
         const lift=length*(sin(d)-sin(pitch))/curl
         const w=width*(sin(t*PI)**.42)*(1.35-.865*t)
         const arch=w*(.438*Math.abs(s)+s*roll*t)
-        return p.clone().addScaledVector(dir,out*(.741+.12*cos(a))-arch*cos(d))
+        return p.clone().addScaledVector(dir,out*(.754+.073*cos(a))-arch*cos(d))
           .addScaledVector(side,s*w+drift*t*t).addScaledVector(up,lift+arch*sin(d))
       })
     }
@@ -60,8 +60,8 @@ function rubberTree(stems:StreetMesh,leaves:Leaflets){
   const r=random(496)
   const shades=[0x335543,0x3b6241,0x366047,0x456845,0x376042,0x426c4b]
   const stemsAt=[
-    [.011,.011,-.019,1.572,.077,21],[-.036,-.051,-.159,1.346,.107,17],
-    [.074,.002,.15,1.118,.084,13],[-.044,.068,-.077,.761,.101,11],
+    [.011,.011,-.019,1.713,.094,22],[-.036,-.051,-.125,1.508,.095,19],
+    [.074,.002,.15,1.214,.084,15],[-.044,.068,-.077,.871,.111,12],
     [.012,.087,.045,.473,.092,8],
   ]
   for(const [bx,bz,x,height,z,count] of stemsAt){
@@ -77,7 +77,7 @@ function rubberTree(stems:StreetMesh,leaves:Leaflets){
       widths.push(.004+age*.012)
       const a=start+i*2.39+.288*r(),dir=vec(sin(a),0,cos(a)),side=vec(cos(a),0,-sin(a))
       const p=node.clone().addScaledVector(dir,.033+.015*r()).addScaledVector(up,.018+.027*r())
-      const size=(.245+.102*r())*(.655+.198*height-.77*dir.dot(p))
+      const size=(.245+.102*r())*(.639+.159*height-.736*dir.dot(p))
       const length=size*(.946+.151*cos(a))*(age<.06?.926:1)*(1-.636*Math.max(0,.938-p.y))
       const d=.31-.751*age+.528*r()+(age<.045?.296:0)
       stems.rod(age<.22?0x9c5434:0x617137,node.toArray(),p.toArray(),.0043,.0033,5)

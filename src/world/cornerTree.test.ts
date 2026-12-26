@@ -37,7 +37,7 @@ test('front planters clear the sill, panels, art, turned benches and walking cam
     }
     assert.ok(triangles<6000)
     const height=new T.Box3().setFromObject(plant,true).max.y
-    assert.ok(height>1.61&&height<1.96)
+    assert.ok(height>1.72&&height<2.08)
   }
   assert.deepEqual(seen,new Set(['Dragon tree','Rubber tree']))
 })
