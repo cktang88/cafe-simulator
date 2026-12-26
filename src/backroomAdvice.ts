@@ -2,6 +2,7 @@ import { available, bake, BATCH_SIZE, editProduct, fixedCosts, freeQty, ingredie
 import { cents } from './sim/common'
 import { ingredientCost } from './sim/inventory'
 import { withinReach } from './sim/market'
+import { supplierOffer } from './sim/recovery'
 import { restoreSpecial } from './sim/products'
 import { listedPortions } from './management/sellable'
 
@@ -120,6 +121,7 @@ export function openingAction(g:Game){
   if(bills.wages&&g.money<bills.total&&(g.supplierDebt||g.money<=0))
     return {note:'Low cash',label:'Check shifts',target:'staff'}
   if(g.preorder)return {note:'At opening',label:'Team pickup',target:'menu'}
+  if(supplierOffer(g,help))return {note:'No drinks',label:'Check credit',target:'finance'}
   const aging=ingredients.filter(item=>g.inventory[item.id].lots[0]?.expires===g.day+1)
   const atRisk=(item:typeof ingredients[number])=>agingLot(g,item.id,1)*item.cost/item.pack
   for(const item of aging.sort((a,b)=>atRisk(b)-atRisk(a))){

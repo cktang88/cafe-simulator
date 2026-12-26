@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {acceptSupplierCredit,fixedCosts,INTEREST,MAX_LOAN,openingHelp,supplierPayment,supplierTerms,type SupplierQuote} from '../sim'
 import {cash,LinkButton,money,percent,type PanelProps} from './common'
+import {supplierOffer} from '../sim/recovery'
 
 type Props = Pick<PanelProps,'game'|'change'|'go'>
 
@@ -17,6 +18,7 @@ function Agreement({game,change,offer}:Props & {offer:SupplierQuote}){
         <span className="mg-eyebrow">From the roaster · Day {game.day}</span>
         <h3>Supplier credit</h3>
       </div>
+      {offer.retailOnly&&<strong>You can open with merchandise alone or add coffee.</strong>}
       <p>We can {offer.cash<0?'cover the overdraft and ':''}deliver coffee on account. Your till will start at {money(0)}. We’ll list <strong>{offer.name}</strong> at {money(offer.price)}.</p>
       <RepaymentTerms/>
       <small>{offer.bank>0?'Uses the rest of your bank credit first. ':''}You’ll still owe the bank {cash(MAX_LOAN)} at {money(MAX_LOAN*INTEREST)} interest a day.</small>
@@ -47,11 +49,11 @@ function Agreement({game,change,offer}:Props & {offer:SupplierQuote}){
 export function SupplierAccount(props:Props){
   const {game,go}=props
   const help=openingHelp(game)
-  const offer=help?.offer
+  const offer=supplierOffer(game,help)
   const {wages,total}=fixedCosts(offer?{...game,loan:MAX_LOAN}:game)
   const payment=supplierPayment(game,game.money-total)
   const planning=game.phase==='planning'
-  if(!game.supplierDebt&&!help&&game.money>=total)return null
+  if(!game.supplierDebt&&!help&&!offer&&game.money>=total)return null
   return <div className="mg-stack">
     {offer?<Agreement {...props} offer={offer}/>:<>
       {help&&help.tab!=='finance'&&<p className="mg-callout mg-warn">{help.message}</p>}

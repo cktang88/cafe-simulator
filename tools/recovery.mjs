@@ -63,6 +63,37 @@ async function capture(page,name){
 }
 
 try{
+  const lastMug=structuredClone(empty)
+  lastMug.products.find(p=>p.id==='mug').stock=1
+  for(const e of lastMug.staff)e.hired=false
+  assert.equal(openingHelp(lastMug),null)
+  for(const [width,height] of [[1280,800],[320,568]]){
+    const page=await load(lastMug,width,height)
+    await page.locator('.morning-link').click()
+    const notice=page.getByRole('region',{name:'Supplier credit'})
+    assert.match(await notice.innerText(),/open with merchandise alone/)
+    await capture(page,'mug-'+width)
+    await page.getByRole('button',{name:'Review agreement'}).click()
+    await page.getByRole('button',{name:'Cancel',exact:true}).click()
+    const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
+    assert.deepEqual(await state(),lastMug)
+    if(width===320){
+      await page.getByRole('button',{name:'Review agreement'}).click()
+      await page.getByRole('button',{name:'Sign for $1,258.12'}).click()
+      await page.getByText(/Delivery received/).waitFor()
+      const saved=await state()
+      assert.ok(validateGame(saved))
+      assert.equal(saved.money,0)
+      assert.equal(saved.inventory.beans.qty,1000)
+      assert.equal(saved.products.find(p=>p.id==='mug').stock,1)
+      assert.equal(saved.supplierDebt,offer.balance)
+    }
+    await page.reload()
+    await page.getByRole('button',{name:'Open café'}).click()
+    assert.equal((await state()).phase,'open')
+    await page.close()
+  }
+  console.log('A single remaining mug allows optional supplier credit and retail-only opening')
   for(const [width,height] of [[1280,800],[390,844],[320,568]]){
     for(const route of ['menu','stock','finance']){
       const g=structuredClone(empty)
