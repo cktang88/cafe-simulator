@@ -19,6 +19,24 @@ node --import tsx tools/check-bar.ts
 
 Use `espresso` or `tea` as the last argument to the bake command for a single station. The second command can run without Embree. It checks both files against the mesh layout, verifies finite vertex attributes and counter clearances, and enforces the station budgets of 200,000 triangles and 40 material batches each. Run it before committing updated geometry and its corresponding file under `public/bar/`.
 
+## The group head and tray
+
+In [field photograph 04-066](https://commons.wikimedia.org/wiki/File:Espresso_making_on_Faema_espresso_machine_in_Brno%2C_Brno-City_District.jpg), the cup and steel grate catch much more light than the body of the machine. Four under-hood pools brighten the slats, with an interruption under the saucer. Glossy surfaces use two prefiltered cubemaps made in the actual 3D shop. One records the room in front of the operator. The other records the chamber, including the drain slots, side plates and underside of the group. Each has six faces at four sizes from 64 to 8 pixels. The 208 KiB download is shared by the live shop, design studio and preparation screen.
+
+The shader intersects a reflected ray with the chamber and room bounds. Under the active group, it also intersects a simplified profile of the current vessel, saucer and handle. This approximates a soft reflection in brushed steel without rendering another camera during play. The maps represent the default shop. Machine enamel, the active vessel and night tint change live. Furniture edits, people and individual letters on paper cups do not appear in the reflection.
+
+Coffee accelerates under gravity. Air and syrup streaks travel down each strand according to their time of flight, becoming lighter towards the end of the pull. The camera looks over the high rim of a latte cup and drops a little for espresso in a demitasse.
+
+Rebuild the station maps after changing the chamber. Check the real material, its base lighting and the panel without a cup at the same pose. The checker also accepts `FAST=1` for the software shader.
+
+```sh
+node tools/bakeSteel.mjs
+node --import tsx --test src/world/{probe,steel,prepFlow}.test.ts
+node tools/check-steel.mjs full side latte small paper splash
+FILL=.35 FLOW=.76 SEC=1.4 node tools/check-steel.mjs latte small
+node tools/check-prep.mjs latte-hot espresso-hot cortado-hot
+```
+
 ## Milk art and iced drinks
 
 Choose **Milk art** in a hot latte, flat white, cortado, mocha or matcha recipe. The heart, tulip, rosetta or plain finish is part of the saved recipe and follows the drink to the menu, manual station and guest table. Icing the drink or covering it in cream or a thick foam cap hides the choice. A light drizzle still shows the design underneath.
