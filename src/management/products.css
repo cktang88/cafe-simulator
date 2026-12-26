@@ -159,3 +159,99 @@
  .ledger .starter-plate h2 { font-size:24px;margin:0 }
  .starter-actions { padding:6px 16px }
 }
+
+/* While editing, the action strip replaces the setup controls. Only the
+   recipe page scrolls, so Save never covers fields or scrolls out of reach. */
+.setup .ledger:has(.recipe-editor)>footer { display:none }
+.desk-overlay .ledger .mg:has(>.recipe-editor) {
+  --page-x:clamp(15px,2.5vw,35px);
+  padding:0; overflow:hidden;
+}
+.recipe-editor { display:grid; grid-template-rows:minmax(0,1fr) auto; height:100% }
+.ledger .mg .recipe-page {
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  padding:14px var(--page-x) 24px; gap:10px; scroll-padding-block:12px;
+}
+.recipe-page .recipe-nav button { min-height:36px }
+.recipe-page .recipe-fields { gap:12px }
+.recipe-page .recipe-fields h3 { margin-bottom:1px }
+.recipe-page .recipe-fields .mg-choices { width:100% }
+.recipe-page .mg-check { min-height:29px }
+.recipe-editor .recipe-price { gap:6px }
+.recipe-editor .recipe-price .mg-stack { gap:0 }
+.recipe-editor .recipe-price .mg-link { min-height:26px }
+.recipe-page .mg-design { gap:clamp(17px,3cqi,43px) }
+.recipe-page .mg-art-stage { gap:7px }
+.recipe-page .mg-art-stage>.mg-stack { max-width:100% }
+.recipe-page .mg-art-stage h3 { text-wrap:balance }
+.ledger .recipe-page .recipe-costs { gap:10px; flex-wrap:nowrap; justify-content:space-between }
+.ledger .recipe-page .recipe-costs .mg-metric { flex:0 1 auto }
+.recipe-page .recipe-cup { margin-top:-7px }
+.recipe-page .recipe-amounts { border-block:1px solid var(--rule); color:var(--book) }
+.recipe-page .recipe-amounts summary { padding-block:11px; cursor:pointer; font-weight:680; font-size:13px }
+.recipe-page .recipe-amounts>div { padding-bottom:10px }
+.recipe-save {
+  padding:12px var(--page-x) max(12px,env(safe-area-inset-bottom));
+  display:flex;align-items:center;gap:12px;
+  border-top:1px solid var(--rule); background-color:#bf915411;
+}
+.recipe-save .recipe-note { flex:1;min-width:0;display:flex;align-items:center;gap:12px;color:var(--mg-muted);font-size:13px }
+.recipe-save>.recipe-price { margin-right:auto; gap:12px }
+.recipe-save .recipe-price .mg-stack { font-size:13px; line-height:1.1 }
+.recipe-save .recipe-price .mg-link { font-size:12px; color:var(--mg-muted) }
+.recipe-save .recipe-price .mg-stepper { border-color:#73542d6e }
+.recipe-save .recipe-price .mg-stepper button { min-height:40px }
+.ledger .recipe-save>button { padding:8px clamp(14px,2cqi,24px); min-height:44px; font-size:14px }
+@container desk (max-width:680px) {
+ .ledger .mg .recipe-page { padding-top:7px; gap:7px }
+ .recipe-page .recipe-nav { gap:6px }
+ .recipe-page .recipe-nav button { font-size:12px;padding:4px 0 }
+ .recipe-page .recipe-nav .mg-button { border:none }
+ .recipe-page .mg-design { gap:12px }
+ .recipe-page .recipe-amounts { order:2 }
+ .recipe-page .recipe-fields { gap:10px }
+ .recipe-page .recipe-fields h3 { font-size:21px }
+ .recipe-page .recipe-fields .mg-grid { gap:7px }
+ .recipe-page .mg-design .mg-art-stage { justify-content:flex-start; padding:8px; gap:10px }
+ .recipe-page .mg-design .mg-art-stage h3 { font-size:22px }
+ .recipe-page .recipe-cup { font-size:11px; order:-1 }
+ .recipe-save[data-stock=true] .recipe-note { display:none }
+ .recipe-save[data-stock=true] button { flex:1 1 40%; align-self:stretch }
+ .recipe-save[data-stock=true] button:last-child { flex-basis:60% }
+}
+@container desk (max-width:480px) {
+ .recipe-save { padding:8px 12px max(8px,env(safe-area-inset-bottom)); gap:8px }
+ .ledger .recipe-save>button { font-size:13px;padding:7px;gap:4px }
+ .recipe-save>.recipe-price { flex-direction:column-reverse; align-items:center; flex-wrap:nowrap;gap:0 }
+ .recipe-save>.recipe-price strong { display:none }
+ .recipe-save>.recipe-price .mg-link { min-height:24px }
+ .recipe-save[data-stock=false]>button { margin-bottom:23px; min-width:118px }
+ .recipe-save[data-stock=false] { padding-bottom:max(0px,env(safe-area-inset-bottom)) }
+
+ .recipe-editor .recipe-price .mg-link { font-size:12px }
+ .recipe-page .mg-design .mg-art-stage .product-art { width:80px!important;height:80px!important }
+ .ledger .recipe-page .recipe-costs .mg-metric>span { font-size:9px;letter-spacing:.08em }
+}
+@container desk (max-width:380px) {
+ .recipe-save>button svg { display:none }
+ .recipe-page .recipe-fields .mg-choices button { padding-inline:3px }
+ .recipe-page .mg-swatches { gap:8px }
+ .recipe-page .mg-design .mg-art-stage h3 { font-size:20px }
+}
+@media (max-height:490px) {
+ .recipe-save { padding-block:5px }
+ .ledger .recipe-save>button { min-height:38px; padding-block:6px }
+}
+@media (max-height:490px) and (min-width:560px) {
+  .ledger .mg .recipe-page { padding-top:2px; gap:3px }
+  .ledger .mg .recipe-page .mg-design { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px }
+  .ledger .mg .recipe-page .mg-preview { display:flex; gap:10px }
+  .recipe-page .mg-design .mg-art-stage .product-art { width:73px!important;height:73px!important }
+  .recipe-page .mg-design .mg-art-stage h3 { font-size:18px }
+  .recipe-page .mg-design .mg-art-stage { padding:6px }
+  .recipe-page .recipe-fields h3 { display:none }
+  .recipe-page .recipe-fields .mg-choices button { font-size:11px;padding-inline:3px }
+  .recipe-page .mg-design .recipe-costs .mg-metric>span { font-size:9px;letter-spacing:0 }
+  .recipe-page .mg-design .recipe-costs .mg-metric>strong { font-size:20px }
+  .recipe-save .recipe-price .mg-stepper button { min-height:36px }
+}

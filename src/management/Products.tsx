@@ -1,3 +1,5 @@
+import {ingredientCost} from '../sim/inventory'
+import {cents} from '../sim/common'
 import {StarterMenus} from './StarterMenus'
 import {printColors} from '../design/contrast'
 import { ArrowLeft, Check, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
@@ -311,6 +313,18 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
     destination.current = next
     discard.current?.showModal()
   }
+  useLayoutEffect(() => {
+    const back = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== 'Escape' ||
+        !discard.current || discard.current.open || discard.current.closest('[inert]')) return
+      event.stopPropagation()
+      event.preventDefault()
+      if (confirm) setConfirm(false)
+      else leave('')
+    }
+    document.addEventListener('keydown',back)
+    return () => document.removeEventListener('keydown',back)
+  })
   const merchandising = item.category === 'merch'
   const baking = item.category === 'bakery'
   const base = bases.find(b => b.id === item.base)!
@@ -319,7 +333,9 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
     item.milk === 'oat' ? {id:'oat', name:'Oat milk'} : null,
     item.decaf ? {id:'decaf', name:'Decaf'} : null,
   ]
-  const contribution = item.price - item.cost
+  const contribution = cents(item.price - item.cost)
+  const cup = ingredientCost({cups:1})
+  const takeaway = cents(contribution - cup)
   const duplicate = game.products.some(p => !(editing && p.id === existing.id) && p.name.toLowerCase() === item.name.trim().toLowerCase())
   const changedBase = (id: string) => {
     const next = bases.find(b => b.id === id)!
@@ -341,143 +357,154 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
     }
     return result
   })
+  const priceField = <div className="mg-between recipe-price">
+    <div className="mg-stack mg-tight">
+      <strong>Menu price</strong>
+      <button type="button" className="mg-link" aria-label={'Use suggested '+money(item.suggested)}
+        onClick={() => setPrice(null)}>Use suggested {money(item.suggested)}</button>
+    </div>
+    <Stepper name="Menu price" value={item.price} onChange={setPrice} min={.5} max={99.99} step={.25} currency/>
+  </div>
   const whole = baking ? BATCH_SIZE : 1
   const productTitle = merchandising ? 'merchandise' : baking ? 'baked good' : 'drink'
   const section = tab === 'menu' ? 'menu' : tab === 'bakery' ? 'bakery' : 'merch'
-  return <div className="mg-stack">
-    <div className="mg-between">
-      <button type="button" className="mg-link" onClick={() => leave('')}><ArrowLeft size={16}/> Back to {section}</button>
-      {editing && <button type="button" className="mg-button" disabled={game.products.length >= MAX_PRODUCTS}
-        onClick={() => leave('copy/' + existing.id)}><Copy size={15}/> Create variation</button>}
-    </div>
-    <dialog className="mg-draft" ref={discard} aria-labelledby="draft-title" aria-describedby="draft-warning"
-      onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
-      <div className="mg-stack">
-        <h2 id="draft-title">Leave this recipe?</h2>
-        <p id="draft-warning">Changes to this draft will be lost.</p>
-        <div className="mg-between">
-          <button type="button" className="mg-button" onClick={() => discard.current?.close()}>Keep editing</button>
-          <button type="button" className="mg-danger" onClick={() => {
-            discard.current?.close()
-            screen(destination.current)
-          }}>Discard</button>
-        </div>
+  return <div className="recipe-editor">
+    <div className="recipe-page mg-stack">
+      <div className="mg-between recipe-nav">
+        <button type="button" className="mg-link" onClick={() => leave('')}><ArrowLeft size={16}/> Back to {section}</button>
+        {editing && <button type="button" className="mg-button" disabled={game.products.length >= MAX_PRODUCTS}
+          onClick={() => leave('copy/' + existing.id)}><Copy size={15}/> Create variation</button>}
       </div>
-    </dialog>
-    <div className="mg-split mg-design">
-      <div className="mg-stack mg-card">
-        <h3>{editing ? 'Edit' : 'New'} {productTitle}</h3>
-        {!editing && <>
-          {isDrink(item.category) && <Choices name="Drink category" value={item.category} options={categories.filter(c => isDrink(c.id))}
-            onChange={id => changedBase(bases.find(b => b.category === id)!.id)}/>}
-          <Picker name={merchandising ? 'Style' : 'Base'} value={item.base} options={bases.filter(b => b.category === item.category)}
-            onChange={changedBase}/>
-          {item.temp && <Choices name="Temperature" options={base.temps.map(t => ({
-            id: t!, name: t === 'iced' ? <><Snowflake size={14}/> Iced</> : <><Flame size={14}/> Hot</>,
-          }))} value={item.temp} onChange={temp => setRecipe({...recipe, temp: temp as Temp})}/>}
-          {item.temp && !!(base.ingredients.milk || base.ingredients.beans) && <div className="mg-row mg-wrap mg-space">
-            {!!base.ingredients.milk && <label className="mg-check">
-              <input type="checkbox" checked={item.milk === 'oat'}
-                onChange={e => setRecipe({...recipe, milk:e.target.checked ? 'oat' : 'whole'})}/>
-              Oat milk
-            </label>}
-            {!!base.ingredients.beans && <label className="mg-check">
-              <input type="checkbox" checked={!!item.decaf} onChange={e => setRecipe({...recipe, decaf:e.target.checked})}/>
-              Decaf
-            </label>}
-          </div>}
-          {!merchandising && <div className="mg-grid">
-            <Picker name="Flavor" value={item.flavor} options={flavors} onChange={flavor => setRecipe({...recipe, flavor})}/>
-            <Picker name="Topping" value={item.topping} options={toppings} onChange={topping => setRecipe({...recipe, topping})}/>
-          </div>}
-        </>}
-        {merchandising && <div className="mg-stack mg-tight">
-          <span className="mg-field">Color</span>
-          <div className="mg-row mg-wrap mg-swatches" role="group" aria-label="Merchandise color">
-            {colorways.map(([title, color]) => <button type="button" style={{backgroundColor:color}}
-              key={color} aria-label={title} title={title} aria-pressed={color === item.color} onClick={() => setRecipe({...recipe, color})}/>)}
-            <input type="color" aria-label="Custom color" title="Custom color" value={item.color}
-              onChange={e => setRecipe({...recipe, color:e.target.value})}/>
+      <dialog className="mg-draft" ref={discard} aria-labelledby="draft-title" aria-describedby="draft-warning"
+        onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
+        <div className="mg-stack">
+          <h2 id="draft-title">Leave this recipe?</h2>
+          <p id="draft-warning">Changes to this draft will be lost.</p>
+          <div className="mg-between">
+            <button type="button" className="mg-button" onClick={() => discard.current?.close()}>Keep editing</button>
+            <button type="button" className="mg-danger" onClick={() => {
+              discard.current?.close()
+              screen(destination.current)
+            }}>Discard</button>
           </div>
-        </div>}
-        <label className="mg-field">Menu name
-          <input value={item.name} maxLength={32} onChange={e => setName(e.target.value)}
-            placeholder={generated} aria-invalid={duplicate || !item.name.trim()}/>
-          {duplicate && <span className="mg-warn">Choose a different name. This one is in use.</span>}
-        </label>
-        <label className="mg-check">
-          <input type="checkbox" checked={special} disabled={!canFeature} onChange={() => setSpecial(!special)}/>
-          {canFeature ? 'Feature as a special' : 'All special slots are in use'}
-        </label>
-        <div className="mg-between">
-          <div className="mg-stack mg-tight">
-            <strong>Menu price</strong>
-            <button type="button" className="mg-link" onClick={() => setPrice(null)}>Use suggested {money(item.suggested)}</button>
-          </div>
-          <Stepper name="Menu price" value={item.price} onChange={setPrice} min={.5} max={99.99} step={.25} currency/>
         </div>
-        {firstOrder && <div className="mg-stack mg-tight">
-          <QuoteDetails quote={firstOrder}/>
-          <button type="button" className="mg-primary" disabled={invalid || !!firstOrder.blocked} onClick={() => save(true)}>
-            {merchandising ? <><PackageOpen size={17}/> Add &amp; order 1 · {money(firstOrder.charge)}</> :
-              firstOrder.charge ? <><Wheat size={17}/> Add, restock &amp; bake {whole} · {money(firstOrder.charge)}</> :
-              <><Wheat size={17}/> Add &amp; bake {whole}</>}
-          </button>
-          {!firstOrder.blocked && <small>{merchandising ? 'One piece delivered immediately.' :
-            firstOrder.readyAt ? 'Ready at ' + formatTime(firstOrder.readyAt) :
-            firstOrder.charge ? 'Remaining supplies go in the pantry.' : 'Use pantry stock before opening.'}</small>}
-        </div>}
-        <button type="button" className={firstOrder && !firstOrder.blocked ? 'mg-button' : 'mg-primary'} disabled={invalid} onClick={() => save()}>
-          {editing ? <><Check size={17}/> Save changes</> : <><Plus size={17}/> Add to menu</>}
-        </button>
-        {firstOrder && <small>Save the design now, stock it later.</small>}
-        {editing && !setup && !isDrink(item.category) && tab === 'menu' && <LinkButton onClick={() => go(item.category)}>
-          {baking ? 'Bake a batch' : 'Order more goods'}
-        </LinkButton>}
-        {editing && <div className="mg-between">
-          {confirm ? <>
-            <span className="mg-copy">Delete this item?</span>
-            <div className="mg-row">
-              <button type="button" className="mg-button" onClick={() => setConfirm(false)}>Cancel</button>
-              <button type="button" className="mg-danger" onClick={() => change(() => {
-                const result = removeProduct(game,existing.id)
-                if (!result) screen('')
-                return result
-              })}>Delete</button>
-            </div>
-          </> : <button type="button" className="mg-link mg-warn" onClick={() => setConfirm(true)}><Trash2 size={15}/> Delete item</button>}
-        </div>}
-      </div>
-      <div className="mg-stack mg-preview">
-        <div className="mg-art-stage">
-          <ProductArt brand={game.brand} product={item} size={154}/>
-          <div className="mg-stack mg-tight">
-            <h3>{item.name || generated}</h3>
-            <p>{money(item.price)}</p>
-            {options.some(option => option?.id) && <div className="mg-extras">
-              {options.map(extra => extra?.id &&
-                <span key={extra.id}><i style={{backgroundColor:extras[extra.id]}}/>{extra.name}</span>)}
+      </dialog>
+      <div className="mg-split mg-design">
+        <div className="mg-stack recipe-fields">
+          <h3>{editing ? 'Edit' : 'New'} {productTitle}</h3>
+          {!editing && <>
+            {isDrink(item.category) && <Choices name="Drink category" value={item.category} options={categories.filter(c => isDrink(c.id))}
+              onChange={id => changedBase(bases.find(b => b.category === id)!.id)}/>}
+            <Picker name={merchandising ? 'Style' : 'Base'} value={item.base} options={bases.filter(b => b.category === item.category)}
+              onChange={changedBase}/>
+            {item.temp && <Choices name="Temperature" options={base.temps.map(t => ({
+              id: t!, name: t === 'iced' ? <><Snowflake size={14}/> Iced</> : <><Flame size={14}/> Hot</>,
+            }))} value={item.temp} onChange={temp => setRecipe({...recipe, temp: temp as Temp})}/>}
+            {item.temp && !!(base.ingredients.milk || base.ingredients.beans) && <div className="mg-row mg-wrap mg-space">
+              {!!base.ingredients.milk && <label className="mg-check">
+                <input type="checkbox" checked={item.milk === 'oat'}
+                  onChange={e => setRecipe({...recipe, milk:e.target.checked ? 'oat' : 'whole'})}/>
+                Oat milk
+              </label>}
+              {!!base.ingredients.beans && <label className="mg-check">
+                <input type="checkbox" checked={!!item.decaf} onChange={e => setRecipe({...recipe, decaf:e.target.checked})}/>
+                Decaf
+              </label>}
             </div>}
-          </div>
-        </div>
-        <div className="mg-metrics">
-          <Metric name="Unit cost">{money(item.cost)}</Metric>
-          <Metric name="Per sale"><span className={contribution < 0 ? 'mg-warn' : 'mg-green'}>{money(contribution)}</span></Metric>
-          <Metric name="Margin">{percent(contribution / item.price)}</Metric>
-        </div>
-        {contribution <= 0 && <p className="mg-callout mg-warn">This price leaves nothing to cover rent or staff.</p>}
-        {item.price > item.suggested * 1.25 && <p className="mg-callout mg-warn">A high price may turn some guests away.</p>}
-        {!merchandising && <div className="mg-stack mg-tight">
-          <span className="mg-eyebrow">{baking ? `Per batch of ${whole}` : 'Per drink'}</span>
-          {Object.entries(item.ingredients).map(([id,qty]) => {
-            const ingredient = ingredients.find(i => i.id === id)!
-            return <div className="mg-between mg-copy" key={id}>
-              <span>{ingredient.name}</span>
-              <strong className={freeQty(game,id) < qty * whole ? 'mg-warn' : ''}>{Math.round(qty * whole * 100) / 100} {ingredient.unit}</strong>
+            {!merchandising && <div className="mg-grid mg-pair">
+              <Picker name="Flavor" value={item.flavor} options={flavors} onChange={flavor => setRecipe({...recipe, flavor})}/>
+              <Picker name="Topping" value={item.topping} options={toppings} onChange={topping => setRecipe({...recipe, topping})}/>
+            </div>}
+          </>}
+          {merchandising && <div className="mg-stack mg-tight">
+            <span className="mg-field">Color</span>
+            <div className="mg-row mg-wrap mg-swatches" role="group" aria-label="Merchandise color">
+              {colorways.map(([title, color]) => <button type="button" style={{backgroundColor:color}}
+                key={color} aria-label={title} title={title} aria-pressed={color === item.color} onClick={() => setRecipe({...recipe, color})}/>)}
+              <input type="color" aria-label="Custom color" title="Custom color" value={item.color}
+                onChange={e => setRecipe({...recipe, color:e.target.value})}/>
             </div>
-          })}
-        </div>}
+          </div>}
+          <label className="mg-field">Menu name
+            <input aria-label="Menu name" value={item.name} maxLength={32} onChange={e => setName(e.target.value)}
+              placeholder={generated} aria-invalid={duplicate || !item.name.trim()}/>
+            {invalid && <span role="alert" className="mg-warn">{duplicate?'That name is in use. Try another.':'Name your item before saving.'}</span>}
+          </label>
+          <label className="mg-check">
+            <input type="checkbox" checked={special} disabled={!canFeature} onChange={() => setSpecial(!special)}/>
+            {canFeature ? 'Feature as a special' : 'All special slots are in use'}
+          </label>
+          {firstOrder && priceField}
+          {firstOrder && <QuoteDetails quote={firstOrder}/>}
+          {editing && !setup && !isDrink(item.category) && tab === 'menu' && <LinkButton onClick={() => go(item.category)}>
+            {baking ? 'Bake a batch' : 'Order more goods'}
+          </LinkButton>}
+          {editing && <div className="mg-between">
+            {confirm ? <>
+              <span className="mg-copy">Delete this item?</span>
+              <div className="mg-row">
+                <button type="button" className="mg-button" onClick={() => setConfirm(false)}>Cancel</button>
+                <button type="button" className="mg-danger" onClick={() => change(() => {
+                  const result = removeProduct(game,existing.id)
+                  if (!result) screen('')
+                  return result
+                })}>Delete</button>
+              </div>
+            </> : <button type="button" className="mg-link mg-warn" onClick={() => setConfirm(true)}><Trash2 size={15}/> Delete item</button>}
+          </div>}
+        </div>
+        <div className="mg-stack mg-preview">
+          <div className="mg-art-stage">
+            <ProductArt brand={game.brand} product={item} size={154}/>
+            <div className="mg-stack mg-tight">
+              <h3>{item.name || generated}</h3>
+              <p>{money(item.price)}</p>
+              {options.some(option => option?.id) && <div className="mg-extras">
+                {options.map(extra => extra?.id &&
+                  <span key={extra.id}><i style={{backgroundColor:extras[extra.id]}}/>{extra.name}</span>)}
+              </div>}
+            </div>
+          </div>
+          <div className="mg-metrics recipe-costs">
+            <Metric name={item.temp ? 'Ingredients' : 'Unit cost'}>{money(item.cost)}</Metric>
+            <Metric name={item.temp ? 'For here' : 'Per sale'}><span className={contribution <= 0 ? 'mg-warn' : 'mg-green'}>{money(contribution)}</span></Metric>
+            {item.temp ? <Metric name="To go"><span className={takeaway <= 0 ? 'mg-warn' : 'mg-green'}>{money(takeaway)}</span></Metric> :
+              <Metric name="Margin">{percent(contribution / item.price)}</Metric>}
+          </div>
+          {item.temp && <small className="recipe-cup">Per sale after ingredients. To go includes a {money(cup)} cup.</small>}
+          {contribution <= 0 ? <p className="mg-callout mg-warn">This price leaves nothing for rent or staff.</p> :
+            item.temp && takeaway <= 0 && <p className="mg-callout mg-warn">A cup uses up the margin on this drink.</p>}
+          {item.price > item.suggested * 1.25 && <p className="mg-callout mg-warn">A high price may turn some guests away.</p>}
+          {!merchandising && <details className="recipe-amounts">
+            <summary>{baking ? `Supplies per batch of ${whole}` : 'Ingredients per drink'}</summary>
+            <div className="mg-stack mg-tight">
+              {Object.entries(item.ingredients).map(([id,qty]) => {
+                const ingredient = ingredients.find(i => i.id === id)!
+                return <div className="mg-between mg-copy" key={id}>
+                  <span>{ingredient.name}</span>
+                  <strong className={freeQty(game,id) < qty * whole ? 'mg-warn' : ''}>{Math.round(qty * whole * 100) / 100} {ingredient.unit}</strong>
+                </div>
+              })}
+            </div>
+          </details>}
+        </div>
       </div>
+    </div>
+    <div className="recipe-save" data-stock={!!firstOrder}>
+      {firstOrder ? <div className="recipe-note" role="status">
+        {invalid ? <span className="mg-warn">{duplicate ? 'Name in use' : 'Name your item'}</span> :
+          <span>{firstOrder.blocked ? 'List now, stock later' : merchandising ? 'Stock one now or order later' :
+            firstOrder.readyAt ? 'Ready at '+formatTime(firstOrder.readyAt) : firstOrder.charge ? 'Extra stock goes to the pantry' :
+            'Bake now or stock later'}</span>}
+      </div> : priceField}
+      <button type="button" className={firstOrder && !firstOrder.blocked ? 'mg-button' : 'mg-primary'} disabled={invalid} onClick={() => save()}>
+        {invalid ? (duplicate ? 'Name in use' : 'Name your item') : editing ? <><Check size={17}/> Save changes</> : <><Plus size={17}/> Add to menu</>}
+      </button>
+      {firstOrder && <button type="button" className="mg-primary" disabled={invalid || !!firstOrder.blocked} onClick={() => save(true)}>
+        {merchandising ? <><PackageOpen size={17}/> Add &amp; order 1 · {money(firstOrder.charge)}</> :
+          firstOrder.charge ? <><Wheat size={17}/> Add, restock &amp; bake {whole} · {money(firstOrder.charge)}</> :
+          <><Wheat size={17}/> Add &amp; bake {whole}</>}
+      </button>}
     </div>
   </div>
 }

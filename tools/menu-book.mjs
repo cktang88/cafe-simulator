@@ -1,0 +1,108 @@
+// node --import tsx tools/menu-book.mjs
+// Stable layout and menu controls can be checked without creating a GL context.
+import {createServer} from 'vite'
+import {chromium} from 'playwright'
+import {mkdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {createGame,validateGame} from '../src/sim/index.ts'
+
+const server=await createServer({cacheDir:'node_modules/.vite-menu-book',server:{port:0,host:'127.0.0.1',watch:null,hmr:false},logLevel:'error'})
+await server.listen()
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--disable-webgl','--no-sandbox']})
+const page=await browser.newPage({viewport:{width:1312,height:780},reducedMotion:'reduce'})
+const role=(kind,name)=>page.getByRole(kind,{name,exact:typeof name==='string'}).last()
+const click=name=>role('button',name).click()
+const field=name=>role('textbox',name)
+const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cafedays.state.v1')))
+const errors=[]
+const out=process.env.FRAMES??'frames/menu-book'
+mkdirSync(out,{recursive:true})
+page.setDefaultTimeout(8000)
+page.on('pageerror',e=>errors.push(e.message))
+const widths=[[1312,780],[960,640],[820,640],[667,375],[568,320],[390,844],[320,568]]
+async function check(name,buttons=''){
+  for(const [width,height] of widths){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>document.fonts.ready)
+    const result=await page.evaluate(selector=>{
+      const issues=[]
+      for(const el of document.querySelectorAll('.desk,.mg,.recipe-page,.recipe-save,.mg-design,.starter-proof,.starter-changes,.starter-options,.mg-menu-row,.mg-production,.recipe-costs,.mg-choices')){
+        if(el.clientWidth&&el.scrollWidth>el.clientWidth+1)issues.push(el.className+' overflow by '+(el.scrollWidth-el.clientWidth))
+      }
+      if(selector){
+        const buttons=[...document.querySelectorAll(selector)]
+        if(!buttons.length)issues.push('Missing action')
+        for(const button of buttons){
+          const b=button.getBoundingClientRect()
+          if(!b.width||b.left<0||b.right>innerWidth+.5||b.top<0||b.bottom>innerHeight+.5||!button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))
+            issues.push(button.textContent+' obscured or outside window')
+        }
+      }
+      const panel=document.querySelector('.recipe-page')??document.querySelector('.mg')
+      const words=panel.innerText.split(/\s+/).length
+      const controls=[...panel.querySelectorAll('button,input,select')].filter(el=>el.clientHeight&&!el.disabled).length
+      return {issues,words,controls,depth:(panel.scrollHeight/panel.clientHeight).toFixed(1)}
+    },buttons)
+    if(result.issues.length)errors.push({name,width,...result})
+    if([320,390,667,1312].includes(width)){
+      console.log(name,width,result.words+' words',result.controls+' controls',result.depth+' screens')
+      await page.screenshot({path:out+'/'+name+'-'+width+'.jpg',quality:94})
+    }
+  }
+}
+
+try{
+  const game=createGame(42)
+  await page.addInitScript(game=>{
+    if(!localStorage.getItem('cafedays.state.v1'))localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'menu'}))
+  },game)
+  await page.goto(server.resolvedUrls.local[0])
+  await page.locator('.mg-menu-pane').waitFor()
+  await check('setup')
+  await click('Espresso bar')
+  await check('proof','.starter-actions button')
+  await page.keyboard.press('Escape')
+  await click('New recipe')
+  await check('drink','.recipe-save button')
+  await page.keyboard.press('Escape')
+  assert.equal((await state()).stage,'menu')
+  await click('New recipe')
+  await field('Menu name').fill('Moonlight')
+  await page.keyboard.press('Escape')
+  await click('Keep editing')
+  assert.equal(await field('Menu name').inputValue(),'Moonlight')
+  await page.keyboard.press('Escape')
+  await click('Discard')
+  await click('Edit Latte')
+  await field('Menu price').fill('5.67')
+  await field('Menu price').press('Enter')
+  await check('price','.recipe-save button')
+  const prices=await page.locator('.recipe-costs strong').allTextContents()
+  const [ingredients,here,away]=prices.map(text=>Number(text.replace('$','')))
+  assert.equal(Math.round((here-away)*100),17)
+  assert.equal(Math.round((ingredients+here)*100),567)
+  await click('Save changes')
+  assert.equal((await state()).game.products.find(p=>p.id==='latte-hot').price,5.67)
+  await click('Bakery')
+  await check('bakery')
+  await click('New bake')
+  await check('bake','.recipe-save button')
+  await click('Back to bakery')
+  await click('Merch')
+  await check('merch')
+  await click('Design item')
+  await check('shirt','.recipe-save button')
+  await click('Back to merch')
+  await click('Enter café')
+  await click('Menu')
+  await click('New recipe')
+  await check('live','.recipe-save button')
+  await page.keyboard.press('Escape')
+  await page.locator('.mg-menu-pane').waitFor()
+  assert.ok(validateGame((await state()).game))
+  assert.deepEqual(errors,[])
+  console.log('Verified recipe navigation, mobile actions, cash and packaging in '+widths.length+' viewport sizes')
+}finally{
+  await browser.close()
+  await server.close()
+}
