@@ -13,7 +13,7 @@
 .mg .supply-receipt p{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:4px;font-weight:610}
 .pantry .stock-tools{border-block:1px solid var(--stroke);margin:9px 0 14px}
 .pantry .supply-tabs{display:flex;gap:clamp(4px,2.7cqi,24px)}
-.mg .supply-tabs button{font-weight:580;min-height:45px;color:#584538;letter-spacing:-.01em;border-block:2px solid transparent}
+.mg .supply-tabs button{min-width:44px;font-weight:580;min-height:45px;color:#584538;letter-spacing:-.01em;border-block:2px solid transparent}
 .mg .supply-tabs button[aria-pressed=true]{font-weight:730;color:var(--book);border-bottom-color:currentColor}
 .mg .supply-tabs button:hover{color:var(--rust)}
 .mg .supply-search{display:flex;gap:8px;align-items:center;border-left:1px solid var(--stroke);padding-left:14px;max-width:32%;width:212px}

@@ -331,12 +331,13 @@
 .ticket .ticket-lines{overflow-y:auto;flex:0 1 auto;scrollbar-width:thin;min-height:48px;overscroll-behavior:contain}
 .ticket .ticket-lines .items{border-top:none;margin-top:0}
 .ticket .ticket-lines{border-top:1px dashed #72553999;margin-top:9px}
-.ticket .total .decline{display:flex;margin:0 auto 0 4px;font:620 11px var(--sans);text-decoration:underline;text-underline-offset:2px;min-height:23px}
+.ticket .total .decline{display:flex;margin:0 auto 0 4px;font:620 11px var(--sans);text-decoration:underline;text-underline-offset:2px;min-height:39px;margin-block:-8px}
 .ticket .total b{margin-left:auto}
 .ticket .total .decline:hover{color:#972916}
 @media(max-width:760px){
  .ticket .ticket-lines{min-height:45px;margin-top:5px}
- .ticket .total .decline{padding:2px 5px;min-height:21px}
+ .ticket .total .decline{padding:2px 5px;min-height:30px;margin-block:-4px}
+ @media(min-height:655px){.ticket .total .decline{min-height:36px;margin-block:-6px}}
  .ticket .total{padding-bottom:0}
  .ticket .ticket-heading .method{font-size:10px}
 }
