@@ -7,6 +7,7 @@ import {createGame,projectedWages,validateGame} from '../src/sim/index.ts'
 const server=await createServer({cacheDir:'node_modules/.vite-ledger',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
+const focused=!!process.env.OPERATIONS_ONLY
 const errors=[]
 const issue=(...e)=>{errors.push(e);console.error(...e)}
 const page=await browser.newPage({viewport:{width:1366,height:800},reducedMotion:'reduce',hasTouch:true})
@@ -42,37 +43,41 @@ try{
  },game)
  await page.goto(server.resolvedUrls.local[0])
  await page.locator('.mg-menu-pane').waitFor()
- await shot('menu')
- await click('New recipe')
- await shot('new')
- await click('Back to menu')
- await click('Bakery')
- await shot('bakery')
- await click('Merch')
- await shot('merch')
- await click('Menu')
- for(const [w,h] of [[1280,720],[1024,768],[768,1024],[393,812],[360,730],[320,590],[844,390]]){
-   await size(w,h)
-   await shot('setup-'+w,![360,768].includes(w))
+ if(!focused){
+   await shot('menu')
+   await click('New recipe')
+   await shot('new')
+   await click('Back to menu')
+   await click('Bakery')
+   await shot('bakery')
+   await click('Merch')
+   await shot('merch')
+   await click('Menu')
+   for(const [w,h] of [[1280,720],[1024,768],[768,1024],[393,812],[360,730],[320,590],[844,390]]){
+     await size(w,h)
+     await shot('setup-'+w,![360,768].includes(w))
+   }
+   await size(1366,800)
  }
- await size(1366,800)
  await click('Enter café')
  await click('Office')
- await shot('office')
- await size(390,844)
- await shot('office-mobile')
- await click('Team')
- await shot('team-mobile')
- await size(1366,800)
- await shot('team')
- const tabs=['Hours','Menu','Finance','Ads','Gear','Stock','Décor','Bakery','Merch','Team']
- for(const tab of tabs){await click(tab);await shot(tab)}
- console.log('Captured opening, office and all ten chapters')
- for(const [w,h] of [[960,648],[820,585],[640,900],[393,820],[360,740],[320,590],[844,390]]){
-   await size(w,h)
-   for(const tab of tabs){
-      await click(tab)
-      await shot(tab+'-'+w,w===393||tab==='Gear'&&w===844)
+ if(!focused){
+   await shot('office')
+   await size(390,844)
+   await shot('office-mobile')
+   await click('Team')
+   await shot('team-mobile')
+   await size(1366,800)
+   await shot('team')
+   const tabs=['Hours','Menu','Finance','Ads','Gear','Stock','Décor','Bakery','Merch','Team']
+   for(const tab of tabs){await click(tab);await shot(tab)}
+   console.log('Captured opening, office and all ten chapters')
+   for(const [w,h] of [[960,648],[820,585],[640,900],[393,820],[360,740],[320,590],[844,390]]){
+     await size(w,h)
+     for(const tab of tabs){
+        await click(tab)
+        await shot(tab+'-'+w,w===393||tab==='Gear'&&w===844)
+     }
    }
  }
  // The list changes order under the finger when an applicant is hired.
@@ -130,8 +135,36 @@ try{
  assert.equal(projectedWages(reduced),3*16+8*19)
  assert.equal(validateGame(reduced),true)
  console.log('Replayed taps, rush shifts, three hires, role choice, training and dismissal')
+ await click('Hours')
+ const slider=page.getByRole('slider',{name:'Expected parties by hour'})
+ const selected=async()=>Number(await slider.getAttribute('aria-valuenow'))
+ assert.equal(await selected(),8)
+ await page.getByRole('button',{name:'Next hour'}).tap()
+ assert.equal(await selected(),9)
+ await click('Previous hour')
+ assert.equal(await selected(),8)
+ await slider.press('End')
+ assert.equal(await selected(),22)
+ await slider.press('ArrowLeft')
+ assert.equal(await selected(),21)
+ await slider.press('Home')
+ assert.equal(await selected(),5)
+ await slider.tap({position:{x:11,y:24}})
+ assert.equal(await selected(),5)
+ await slider.tap({position:{x:(await slider.boundingBox()).width-10,y:24}})
+ assert.equal(await selected(),22)
+ await page.getByRole('button',{name:/^Late/}).click()
+ assert.equal(await selected(),15)
+ const alternate=await saved()
+ assert.equal(alternate.openHour,14)
+ assert.equal(validateGame(alternate),true)
+ await shot('hours-late-390')
+ await click('Undo hours')
+ assert.deepEqual((await saved()).staff,reduced.staff)
+ assert.equal((await saved()).openHour,reduced.openHour)
+ console.log('Verified tactile and keyboard hour selection and undoing a shift change')
  assert.deepEqual(errors,[])
- console.log('Checked every chapter at seven additional sizes')
+ if(!focused)console.log('Checked every chapter at seven additional sizes')
 }finally{
  await browser.close();await server.close()
 }

@@ -7,25 +7,6 @@
 .mg .mg-campaign-social { background: #e4eaee; color: #354960; }
 .mg .mg-campaign-loyalty { background: #f2dcd6; color: #843b47; }
 .mg .mg-campaign > :last-child, .mg .mg-staff-card > .mg-primary { margin-top: auto; }
-.mg .mg-hours select { min-width: 105px; }
-.mg .mg-presets .mg-button { flex: 1 1 auto; }
-.mg .mg-chart { display: flex; align-items: stretch; height: 160px; gap: clamp(2px, .6cqi, 7px); }
-.mg .mg-chart button {
-  flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end;
-}
-.mg .mg-chart button span { display: block; min-height: 4px; max-height: calc(100% - 24px); width: 100%; border-radius: 5px; background: var(--mg-line); }
-.mg .mg-chart button.mg-open-hour span { background: #60836c; }
-.mg .mg-chart button.mg-open-hour:hover span { background: var(--mg-green); }
-.mg .mg-chart button[aria-pressed=true] span { outline: 2px solid var(--mg-clay); outline-offset: 1px; }
-.mg .mg-chart small { font-size: 11px; }
-@container desk (max-width: 530px) {
-  .mg .mg-presets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .mg .mg-presets .mg-button { padding: 8px; font-size: 12px; }
-  .mg .mg-chart { height: 128px; }
-  .mg .mg-chart small { font-size: 10px; }
-  .mg .mg-hours { width: 100%; }
-  .mg .mg-hours .mg-field { flex: 1; }
-}
 
 /* A clipped photo on each application and one open time card at a time. */
 .mg .staff-cost,.mg .shift-total{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;color:var(--book);justify-content:space-between}
@@ -103,4 +84,51 @@
 @container desk (max-width:519px){
   .mg .applicant .mg-primary>span>span{display:block}
   .mg .applicant .mg-primary>span{line-height:1.55}
+}
+
+/* One scrubber spans the full chart. The larger steps beneath it provide
+   precise hourly control without requiring a tap on an individual bar. */
+.mg .hour-book{display:grid;gap:16px}
+.mg .mg-hours select{min-width:106px}
+.mg .mg-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.mg .mg-presets button{flex-direction:column;gap:2px;border-bottom:1px solid var(--rule);padding:5px;min-height:50px}
+.mg .mg-presets button span{font-size:12px;font-weight:500}
+.mg .mg-presets button:hover{background:var(--mg-back)}
+.mg .mg-presets button[aria-pressed=true]{background:var(--mg-soft);box-shadow:inset 0 -2px var(--book);color:var(--book)}
+.mg .hours-change{gap:0 10px;border-left:2px solid var(--mg-clay);padding-left:10px;color:var(--mg-clay);font-size:13px}
+.mg .hour-book button{min-height:44px}
+.mg .traffic{padding:15px 18px 10px;background:#fffaf059;box-shadow:0 1px 4px #5534161a;border:1px solid var(--rule)}
+.mg .traffic>.mg-between>span{color:var(--book);font-size:13px}
+.mg .mg-chart{height:clamp(105px,22dvh,198px);display:flex;align-items:stretch;touch-action:pan-y;cursor:ew-resize;user-select:none;margin:9px 0;background:repeating-linear-gradient(0deg,#95643920 0 1px,transparent 1px 29px);background-position:0 -22px}
+.mg .mg-chart:focus-visible{outline:2px solid var(--mg-clay);outline-offset:4px}
+.mg .mg-chart>div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center}
+.mg .mg-chart span{width:77%;max-width:32px;min-height:4px;background:repeating-linear-gradient(-45deg,#d0b596 0 1px,#ede1cf 1px 4px)}
+.mg .mg-chart .mg-open-hour span{background:linear-gradient(#375e4f,#5e7960)}
+.mg .mg-chart>div:hover span{filter:brightness(.84)}
+.mg .mg-chart>div[data-active]{background-color:#b5672212}
+.mg .mg-chart>div[data-active] span{outline:2px solid var(--mg-clay);outline-offset:1px}
+.mg .mg-chart small{height:22px;font:500 11px/25px var(--mono);color:#705744}
+.mg .mg-chart>div[data-active] small{color:var(--mg-clay);font-weight:650}
+.mg .traffic-hour{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:5px;align-items:center;text-align:center;margin:0 auto;max-width:475px}
+.mg .traffic-hour output{font-size:14px}
+.mg .traffic-hour b{color:var(--book);font-size:16px}
+.mg .traffic-hour small{display:block}
+.mg .hours-bill{display:flex;flex-wrap:wrap;align-items:center;gap:7px 17px}
+@container desk (max-width:530px){
+ .mg .hour-book{gap:12px}
+ .mg .mg-presets{grid-template-columns:repeat(2,1fr)}
+ .mg .mg-presets button{flex-direction:row;gap:5px;font-size:12px}
+ .mg .mg-hours{width:100%}
+ .mg .mg-hours .mg-field{flex:1}
+ .mg .mg-chart{height:clamp(98px,15dvh,136px)}
+ .mg .mg-chart small{font-size:10px}
+ .mg .traffic{padding:12px}
+ .mg .traffic>.mg-between{gap:3px 8px}
+ .mg .hours-bill{gap:4px 13px}
+}
+@container desk (max-width:360px){
+ .mg .mg-presets button{flex-direction:column;gap:1px}
+ .mg .traffic{padding:10px 8px}
+ .mg .mg-chart small{font-size:9px}
+ .mg .traffic-hour small{font-size:11px}
 }

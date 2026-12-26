@@ -1,13 +1,14 @@
 import {
-  BriefcaseBusiness, Check, GraduationCap, Heart, MessagesSquare, Newspaper, UserPlus,
+  BriefcaseBusiness, Check, ChevronLeft, ChevronRight, Undo2, GraduationCap, Heart, MessagesSquare, Newspaper, UserPlus,
 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
-  breakEven, campaigns, fire, forecast, hire, launchCampaign, MAX_HOUR, MAX_STAFF, MIN_HOUR, onDuty,
+  campaigns, fire, hire, launchCampaign, MAX_HOUR, MAX_STAFF, MIN_HOUR, onDuty,
   projectedWages, schedule, setHours, train, TRAIN_COST, weekday, type Employee, type Game, type Role,
 } from '../sim'
 import { cash, LinkButton, Meter, Metric, percent, Picker, timeLabel, type PanelProps } from './common'
-import {budgetLeft, extraItems, rushShift} from './shiftPlan'
+import {tradingTarget} from '../sim/business'
+import {budgetLeft, extraItems, hoursForecast, rushShift} from './shiftPlan'
 import './operations.css'
 
 const roles: {id: Role; name: string; description: string}[] = [
@@ -164,33 +165,100 @@ export function Staff({game, change, go}: PanelProps) {
   </div>
 }
 
-function hoursForecast(game: Game) {
-  const values = Array.from({length: MAX_HOUR - MIN_HOUR}, (_, index) => {
-    const hour = MIN_HOUR + index
-    return {
-      hour, expected: forecast(game, hour),
-      open: game.openHour <= hour && game.closeHour > hour,
-      staff: game.staff.filter(e => e.hired && e.startHour <= hour && hour < e.endHour).length,
-    }
-  })
-  const total = values.reduce((sum, value) => value.open ? sum + value.expected : sum, 0)
-  return {values, total}
+const presets=[
+  ['Breakfast',6,12],['Daytime',7,15],['Afternoon',11,19],['Late',14,22],
+] as const
+
+function Traffic({game}: {game:Game}) {
+  const {values, peak, busiest, total} = hoursForecast(game)
+  const [hour, setHour] = useState<number | null>(null)
+  const selected = values.find(v => v.hour === hour) ?? busiest
+  const staff = selected.staff.map(p=>p.name.split(' ')[0]).join(', ')
+  const crew = !selected.open ? 'Closed' : staff ? 'With '+staff : 'You solo'
+  const parties = selected.expected.toFixed(1)+' parties'
+  const move = (h:number) => setHour(Math.max(MIN_HOUR,Math.min(MAX_HOUR-1,h)))
+  const scrub = (e:React.PointerEvent<HTMLDivElement>) => {
+    const r=e.currentTarget.getBoundingClientRect()
+    move(MIN_HOUR+Math.floor(values.length*(e.clientX-r.x)/r.width))
+  }
+  return <section className="traffic">
+    <div className="mg-between">
+      <h3>Foot traffic</h3><span>~{Math.round(total)} parties this shift</span>
+    </div>
+    <div className="mg-chart" role="slider" aria-label="Expected parties by hour" tabIndex={0}
+      aria-valuemin={MIN_HOUR} aria-valuemax={MAX_HOUR-1} aria-valuenow={selected.hour}
+      aria-valuetext={timeLabel(selected.hour)+', '+parties+', '+crew}
+      onPointerDown={e=>{
+        if(!e.isPrimary||e.button!==0)return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        scrub(e)
+      }}
+      onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))scrub(e)}}
+      onKeyDown={e=>{
+        const keys:Record<string,number>={
+          ArrowLeft:selected.hour-1, ArrowDown:selected.hour-1, Home:MIN_HOUR,
+          ArrowRight:selected.hour+1, ArrowUp:selected.hour+1, End:MAX_HOUR-1,
+        }
+        if(!Object.hasOwn(keys,e.key))return
+        e.preventDefault()
+        move(keys[e.key])
+      }}>
+      {values.map(v => <div key={v.hour} className={v.open?'mg-open-hour':''}
+        data-active={v.hour===selected.hour || undefined} aria-hidden="true">
+        <span style={{height:percent(.79 * v.expected / (peak.expected || 1))}}></span>
+        <small>{v.hour % 12 || 12}</small>
+      </div>)}
+    </div>
+    <div className="traffic-hour">
+      <button type="button" className="mg-button" aria-label="Previous hour"
+        disabled={selected.hour===MIN_HOUR} onClick={()=>move(selected.hour-1)}><ChevronLeft size={18}/></button>
+      <output aria-live="polite">
+        <b>{timeLabel(selected.hour)}</b> · {parties}
+        <small>{selected.open?'Open · '+crew:'If you opened · Currently closed'}</small>
+      </output>
+      <button type="button" className="mg-button" aria-label="Next hour"
+        disabled={selected.hour===MAX_HOUR-1} onClick={()=>move(selected.hour+1)}><ChevronRight size={18}/></button>
+    </div>
+  </section>
 }
 
 export function Hours({game, change, go}: PanelProps) {
   const {openHour, closeHour} = game
-  const {values, total} = hoursForecast(game)
-  const peak = values.reduce((a,b) => a.expected > b.expected ? a : b)
-  const [hour, setHour] = useState<number | null>(null)
-  const selected = values.find(v => v.hour === hour) ?? peak
   const locked = game.phase !== 'planning'
-  const set = (start: number, end: number) => change(() => setHours(game, start, end))
-  const target = breakEven(game)
-  return <div className="mg-stack mg-space">
+  const [prior, remember] = useState<{open:number;close:number;staff:Employee[]}|null>(null)
+  const set = (start: number, end: number) => {
+    if (start===openHour && end===closeHour) return
+    const staff=game.staff.map(p=>({...p}))
+    change(() => {
+      const error = setHours(game,start,end)
+      if (!error) remember({open:openHour,close:closeHour,staff})
+      return error
+    })
+  }
+  const changed=prior?.staff.filter(old=>old.hired&&game.staff.some(p=>p.id===old.id&&
+    (p.startHour!==old.startHour||p.endHour!==old.endHour))) ?? []
+  const restore = () => {
+    if(!prior)return
+    change(()=>{
+      const error=setHours(game,prior.open,prior.close)
+      if(error)return error
+      // A former employee may have a custom offer. setHours also adjusts
+      // applicants, for whom schedule() rightly rejects a shift assignment.
+      for(const p of prior.staff) {
+        const person=game.staff.find(e=>e.id===p.id)!
+        person.startHour=p.startHour
+        person.endHour=p.endHour
+      }
+      remember(null)
+    })
+  }
+  const target = tradingTarget(game)
+  const count = locked ? target.remaining : target.items
+  return <div className="hour-book">
     <div className="mg-between">
       <div className="mg-stack mg-tight">
         <h3>{weekday(game.day)} · {game.weather}</h3>
-        <p className="mg-copy">{locked ? 'Adjust your schedule before opening tomorrow.' : 'This schedule repeats until you change it.'}</p>
+        <p className="mg-copy">{locked ? 'Adjust hours tomorrow before opening.' : 'Repeats daily until you change it.'}</p>
       </div>
       <div className="mg-row mg-hours">
         <HourPicker name="Open" min={MIN_HOUR} max={MAX_HOUR - 1} value={openHour} disabled={locked}
@@ -200,37 +268,20 @@ export function Hours({game, change, go}: PanelProps) {
       </div>
     </div>
     {!locked && <div className="mg-row mg-wrap mg-presets">
-      {[['Breakfast',6,12],['Daytime',7,15],['Afternoon',11,19],['Late',14,22]].map(([label,start,end]) =>
-        <button type="button" className="mg-button" key={label} aria-pressed={openHour === start && closeHour === end}
-          onClick={() => set(Number(start), Number(end))}>
-          {label} · {timeLabel(Number(start))}–{timeLabel(Number(end))}
+      {presets.map(([label,start,end]) =>
+        <button type="button" key={label} aria-pressed={openHour === start && closeHour === end} onClick={() => set(start,end)}>
+          {label}<span>{timeLabel(start)}–{timeLabel(end)}</span>
         </button>)}
     </div>}
-    <div className="mg-card mg-stack">
-      <div className="mg-between">
-        <h3>Foot traffic</h3><span className="mg-badge">Peak around {timeLabel(peak.hour)}</span>
-      </div>
-      <div className="mg-chart" role="group" aria-label="Expected parties by hour">
-        {values.map(v => <button type="button" key={v.hour} className={v.open ? 'mg-open-hour' : ''}
-          aria-pressed={v.hour === selected.hour} onClick={() => setHour(v.hour)}
-          aria-label={`${timeLabel(v.hour)}, ${v.expected.toFixed(1)} parties, ${v.open ? v.staff + ' staff' : 'closed'}`}>
-          <span style={{height:percent(.8 * v.expected / (peak.expected || 1))}}></span>
-          <small>{v.hour % 12 || 12}</small>
-        </button>)}
-      </div>
-      <div className="mg-between mg-copy">
-        <span>{timeLabel(selected.hour)} · {selected.expected.toFixed(1)} parties expected · {selected.open ? selected.staff + ' staff' : 'Closed'}</span>
-        <span>Green bars show open hours</span>
-      </div>
-    </div>
-    <div className="mg-metrics">
+    {!!changed.length && <div role="status" className="mg-between hours-change">
+      <span>Shift changed for {changed.map(p=>p.name.split(' ')[0]).join(', ')}.</span>
+      <button type="button" className="mg-link" onClick={restore}><Undo2 size={15}/>Undo hours</button>
+    </div>}
+    <Traffic key={openHour+'-'+closeHour} game={game}/>
+    <div className="hours-bill">
       <Metric name="Open">{closeHour - openHour}h</Metric>
-      <Metric name="Expected parties">~{Math.round(total)}</Metric>
       <Metric name="Wages">{cash(projectedWages(game))}</Metric>
-      <Metric name="Break-even">{Number.isFinite(target) ? `${target} items` : '—'}</Metric>
-    </div>
-    <div className="mg-between">
-      <p className="mg-copy">Changing hours can shorten or move staff shifts. Review coverage after a change.</p>
+      <Metric name={locked?'To break even':'Break-even'}>{Number.isFinite(count) ? count===0?'Met':`~${count} items` : 'No margin'}</Metric>
       <LinkButton onClick={() => go('staff')}>Review shifts</LinkButton>
     </div>
   </div>
