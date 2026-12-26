@@ -1,10 +1,11 @@
+import {palm} from './palm'
 import {chairBack,frame,tabletop,turnedLeg} from './joinery'
 import {designForPiece} from '../sim/design'
 import {furnitureMaterials} from './finishes'
 import {luminaire} from './lamps'
 import * as T from 'three'
-import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,rod,shade,shape,vec,canvasTex,type Point} from './build'
-import {grid,type Palette} from './interior'
+import {ball,batch,box,cyl,group,lathe,mat,random,rod,shade,shape,vec} from './build'
+import type {Palette} from './interior'
 import type {Game} from '../sim'
 import {seating,type Seat} from './seating'
 export type {Seat} from './seating'
@@ -110,7 +111,6 @@ export function bookshelf(g:T.Group,m:Palette){
 export async function furnish(layout:Game['decor']['layout'],house:Palette,pieces?:Game['decor']['pieces'],separate=false){
  const root=new T.Group()
  const seats:Seat[]=[],boxes:T.Box3[]=[]
- const foliage=layout.includes('plant')?await model('potted_plant_04'):null
  const shared=new T.Group()
  root.add(shared)
  for(const {slot:i,item,x,z,yaw:face,seats:spots} of seating(layout,pieces)){
@@ -128,13 +128,8 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
        const d=side*.603,yaw=side===1?Math.PI:0
        chairs(f,m,k,d,yaw)
      }
-   }else if(item==='plant'&&foliage){
-     const plant=place(f,foliage.clone(),0,.004,0,i)
-     const flowerPot=group(f)
-     lathe(flowerPot,m.ceramic,[[0,.001],[.133,.001],[.156,.024],[.177,.217],[.177,.236],[.166,.239],[.159,.227],[.156,.154]],28)
-     cyl(flowerPot,m.brass,0,.203,0,.177,.009)
-     plant.scale.setScalar(2.33)
-     shade(f,0,.002,0,.88,.88,.6)
+   }else if(item==='plant'){
+     palm(f,m,i)
    }else if(item==='lamp'){
      lathe(f,m.iron,[[0,0],[.227,0],[.207,.032],[.043,.055],[.024,.1],[.022,1.5],[0,1.52]],30)
      cyl(f,m.brass,0,1.477,0,.07,.17)
