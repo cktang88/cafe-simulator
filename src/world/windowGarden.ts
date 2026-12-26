@@ -45,7 +45,7 @@ const vines=new Map<string,T.Group>()
 export function trailingPlants(parent:T.Group,m:Palette,sill:number){
   const garden=m.design.foliage==='garden'
   const lush=garden&&m.design.motif==='botanical'
-  const key=lush?'botanical':m.design.foliage
+  const key=(lush?'botanical':m.design.foliage)+(m.design.dressing==='open'?'':'-dressed')
   const old=vines.get(key)
   const stems=new StreetMesh(),leaves=new Leaflets(5),r=random(72)
   function grow(x:number,y:number,z:number,a:number,size:number,finish:T.Material,reach:number,fan=false){
@@ -104,8 +104,9 @@ export function trailingPlants(parent:T.Group,m:Palette,sill:number){
     bracket(parent,m,-1.425,2.662,-7.805,0,.521)
     grow(-1.474,2.662,-7.805,0,1.075,m.panels,.826)
   }
-  grow(4.866,sill,-5.689,side,.562,m.ceramic,.348)
-  grow(2.754,sill,-7.869,0,.55,m.ceramic,.292)
+  const clearance=m.design.dressing==='open'?0:.046
+  grow(4.866-clearance,sill,-5.689,side,.562,m.ceramic,.348)
+  grow(2.754,sill,-7.869+clearance,0,.55,m.ceramic,.292)
   const geometry=old??new T.Group()
   if(!old){
     stems.draw(geometry,'window vine stems',new T.MeshLambertMaterial())

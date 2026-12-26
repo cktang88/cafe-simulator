@@ -105,9 +105,10 @@ export function windows(g:T.Group,m:Palette) {
 }
 
 // A narrow keeper and lever on the central stile of each casement.
-export function latch(parent:T.Group,m:Palette,bars:number,r:number,sill:number,top:number) {
+export function latch(parent:T.Group,m:Palette,bars:number,r:number,sill:number,top:number,guestSide=true) {
   const u=bars%2 ? r/bars : 0
-  const y=sill+(top-sill)*(bars===7?.5:bars===2?.39:.4)
+  const handle=sill+(top-sill)*(bars===7?.5:bars===2?.39:.4)
+  const y=guestSide&&m.design.dressing!=='open'?Math.max(handle,.864+m.design.privacy*.001):handle
   box(parent,m.brass,u,y,.038,.042,.106,.016)
   rod(parent,m.brass,[u,y,.042],[u,y,.086],.012,.009,8)
   rod(parent,m.brass,[u-.018,y,.086],[u+.089,y,.086],.011,.008,8)

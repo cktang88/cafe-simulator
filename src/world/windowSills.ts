@@ -1,3 +1,4 @@
+import {dressed} from './windowDressing'
 import {readable} from '../design/contrast'
 import * as T from 'three'
 import type {Brand} from '../sim'
@@ -30,6 +31,7 @@ export function dressSills(parent:T.Group,m:Palette,brand?:Brand) {
   })}):null
   for(const [i,[x,z,angle]] of [[-2.681,-7.865,0],[4.869,-2.86,side],[4.87,-.899,side]].entries()){
     const shelf=group(parent,x,sill,z,angle)
+    if(i!==2&&dressed(m.design))shelf.translateZ(.044)
     if(i!==1)demitasse(shelf,m)
     if(mode==='flowers'){
       if(m.design.foliage!=='none')smallVase(shelf,m,0,0,0,i+3,false,14).scale.setScalar(1.13)

@@ -1,3 +1,4 @@
+import {windowDressing} from './windowDressing'
 import {serviceDoor} from './serviceDoor'
 import {pendants} from './pendantPlan'
 import {luminaire} from './lamps'
@@ -52,7 +53,7 @@ function wallPower(details:T.Group,m:Palette){
  }
 }
 
-function arch(g:T.Group,detail:T.Group,m:Palette,x:number,z:number,w:number,door=false){
+function arch(g:T.Group,detail:T.Group,m:Palette,x:number,z:number,w:number,door=false,guestSide=true){
  const a=group(g,x,0,z)
  const r=w/2-.04,sill=door?.015:.71
  const rise=(door?.734:r)*Math.max(.06,m.design.windowArc/100)
@@ -88,7 +89,7 @@ function arch(g:T.Group,detail:T.Group,m:Palette,x:number,z:number,w:number,door
    box(a,m.trim,0,sill,.012,w+.16,.098,.38,.012)
    box(a,m.wood,0,sill+.059,.021,w+.2,.032,.415,.008)
    for(let j=0;j<3;j++)box(a,m.trim,(j-1)*r*.6,.35,.064,r*.55,.51,.034)
-   latch(pane,m,bars,r,sill,top)
+   latch(pane,m,bars,r,sill,top,guestSide)
  }else{
    box(a,m.stone,0,.012,0,w,.025,.33)
  }
@@ -155,7 +156,7 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  const win=group(g,5,0,-8,-Math.PI/2),lights=group(details,5,0,-8,-Math.PI/2)
  for(let i=0;i<4;i++){
   const x=i*3.08+1.51
-  arch(win,lights,m,x,0,2.54)
+  arch(win,lights,m,x,0,2.54,false,i<2)
   box(win,m.plaster,x-1.52,ceiling/2,-.1,.53,ceiling,.21)
   box(win,m.trim,x-1.51,.39,.04,.53,.78,.1)
  }
@@ -182,7 +183,7 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
      o.castShadow=false
    }
  })
- g.add(details)
+ g.add(details,windowDressing(m,brand))
  const doors=dynamic??g
  doors.add(doorway(m))
  return g
