@@ -111,8 +111,12 @@ test('local lighting hooks, transparency and instanced alpha-cutout shadows surv
   assert.equal(converted(a).depthWrite,false)
   for(const mesh of [a,b]){
     const proxy=converted(mesh)
-    const shader={vertexShader:proxy.vertexShader,fragmentShader:proxy.fragmentShader}
+    const shader={vertexShader:proxy.vertexShader,fragmentShader:proxy.fragmentShader,uniforms:proxy.uniforms}
     Reflect.apply(proxy.onBeforeCompile,proxy,[shader,{}])
+    if(mesh===a){
+      const {backTint,backFixture}=shader.uniforms
+      assert.deepEqual([...backTint.value.toArray(),...backFixture.value.toArray()],glass.userData.fixture)
+    }
     assert.doesNotMatch(shader.vertexShader,/#include <begin_vertex>/)
     assert.doesNotMatch(shader.fragmentShader,/#include/)
     assert.match(shader.fragmentShader,mesh===a?/backSource/:/shopLight/)
