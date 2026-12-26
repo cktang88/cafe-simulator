@@ -167,7 +167,7 @@ export class StreetMesh {
   }
 
   // Shared rings follow each bend, avoiding gaps between cylinder ends.
-  tube(color:Finish, path:Point[], widths:number[], steps=6) {
+  tube(color:Finish, path:Point[], widths:number[], steps=6,grain=0) {
     const ink = hue(color)
     const p = vec(0,0,0), d = p.clone(), n = p.clone()
     const axis = vec(1,0,0), perp = p.clone()
@@ -184,8 +184,16 @@ export class StreetMesh {
       for (let i=0;i<=steps;i++) {
         const t=i*Math.PI*2/steps
         n.copy(axis).multiplyScalar(Math.cos(t)).addScaledVector(perp,Math.sin(t))
-        p.fromArray(path[j]).addScaledVector(n,r)
-        this.vertex([p.x,p.y,p.z],n,ink,j ? 1 : .77,i/steps,length)
+        // Gentle fluting follows the growth direction, strongest at the
+        // buttresses. Matching endpoints keep the texture seam closed.
+        let scale=1,tone=j?1:.77
+        if(grain){
+          const ridge=Math.sin(t*5+grain+length*.32)+.58*Math.cos(t*3-grain+length*.87)
+          scale+=ridge*(j<3?.081:.042)
+          tone=(.94+.14*ridge+.08*Math.cos(length*4.2+t*2))*(j===0?.45:j===1?.63:j===2?.88:1)
+        }
+        p.fromArray(path[j]).addScaledVector(n,r*scale)
+        this.vertex([p.x,p.y,p.z],n,ink,tone,i/steps,length)
         if (i===steps||!j) continue
         const l=k+i, m=l-steps-1
         this.faces.push(m,m+1,l,l,m+1,l+1)

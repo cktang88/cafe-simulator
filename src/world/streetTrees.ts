@@ -63,35 +63,83 @@ function tree(bark:StreetMesh,leaves:StreetMesh,point:Point,seed:number,near:boo
   leaves.frame(x,z)
   const rng = random(seed*336+389)
   const palette = autumn[seed%autumn.length]
-  const trunk = 0xc7a587, twig = 0xc49976
-  const radius = .124+rng()*.051, lean = rng()-.59, bend = rng()-.33
-  const spread = near ? 1.42 : 1.86
-  const base = h*(.301+.058*rng())
-  const fork:Point = [lean*.27,base,bend*.26]
-  bark.tube(trunk,[[0,-.04,0],[.01,.12,.01],[lean*.08,.69,bend*.04],
-    [lean*.16,1.18,bend*.22],fork,[lean*.48,base+.57,bend*.42],[lean*.55,base+.86,bend*.43]],
-    [radius*1.58,radius*1.23,radius,radius*.91,radius*.82,radius*.58,radius*.42],near ? 11 : 7)
+  // Separate the growth stream from the foliage scatter. A change in
+  // canopy density must never move a limb, even in the leafless months.
+  const leaf=random(7108+seed*241)
+  const trunk = seed%3===0?0xd6b491:seed%3===1?0xc2a58c:0xe5caae
+  const twig = 0xbf9272
+  // Distinct street trees, not a repeated radial split under every arch.
+  // Crooked plane to the left, upright maple to the right. Keep the run
+  // between 0.65 and 1.9 m inside the protection of each guard.
+  const habit=seed%5
+  const radius = [.161,.127,.135,.176,.14][habit]*(near?1:.91)
+  const spread = [1.67,1.26,1.53,1.8,1.47][habit]*(near?1:1.095)
+  const base = [1.72,2.18,1.98,1.59,2.09][habit]+.18*(rng()-.5)
+  const bend = (near?1:.88)*[.164,-.086,-.172,.137,-.05][habit]
+  const tilt = (rng()-.5)*.26
+  const side = habit%2===0?-1:1
+  const fork:Point = [bend*1.34,base,tilt]
+  const path:Point[]=[
+    [0,-.052,0],[-bend*.09,.059,-.006],[bend*.11,.258,.022],
+    [bend*.37,.719,tilt*.24],[bend*1.06,base-.279,tilt*.64],fork,
+    [fork[0]+side*.119,base+.388,tilt+.033],
+    [fork[0]+side*.204,base+.912,tilt-.024],
+    [fork[0]+side*.136,base+(h-base)*.57,tilt-.108],
+    [fork[0]+side*.274,h-.52,tilt+.015],
+    [fork[0]+side*.174,h-.11,tilt+.157],
+  ]
+  const widths=[1.63,1.32,1.095,1,.89,.954,.772,.565,.38,.162,.022].map(n=>n*radius)
+  bark.tube(trunk,path,widths,near?11:6,seed+1)
+  if(near)for(let i=0;i<5;i++){
+    // A buttress ends in the soil. Stagger the roots in azimuth, never
+    // allowing the lowest rings to reach the ironwork around the well.
+    const angle=1.256*i+seed*2.32+(rng()-.5)*.36
+    const dx=sin(angle),dz=cos(angle),reach=.236+.109*rng()
+    bark.tube(0x927458,[[dx*radius*.48,.29+.19*rng(),dz*radius*.48],
+      [dx*radius*.92,.114,dz*radius*.92],[dx*reach*.77,.018,dz*reach*.77],
+      [dx*reach,-.034,dz*reach]],[.039,.074,.05,.028],5)
+  }
   const phase = rng()*tau
   const arms = near ? 9 : 7
   for (let i=0;i<arms;i++) {
-    const theta = phase+i*2.39
-    const d = spread*(1.07-.76*i/arms) + .14*rng()
-    const high = h*(.559+i*.388/(arms-1)) + .31*(rng()-.64)
-    const anchor:Point = [fork[0]+lean*.22*i/arms,base+.797*i/arms,fork[2]+bend*.14*i/arms]
-    const shoulder:Point = [anchor[0]+d*.34*sin(theta+.13),anchor[1]+.44+.21*rng(),
-      anchor[2]+d*.34*cos(theta+.13)]
-    const joint:Point = [.71*d*sin(theta-.1),high-.45-.21*rng(),.71*d*cos(theta-.1)]
-    const elbow:Point = [shoulder[0]*.39+joint[0]*.61+.069*sin(theta*2),
-      shoulder[1]*.54+joint[1]*.46-.081,shoulder[2]*.39+joint[2]*.61+.083*cos(theta*3)]
+    const theta=phase+i*2.39996+(rng()-.5)*.71
+    const d=spread*(.92-.55*i/arms)*(.82+.41*rng())
+    const t=i/(arms-1)
+    // Stagger the laterals vertically along real trunk segments. Avoid
+    // evenly spaced umbrella spokes floating off the leaning leader.
+    const f=(i===0?0:i===1?.32+rng()*.54:.5+t*2.68+.28*(rng()-.5))
+    const at=5+Math.floor(f),next=path[at+1],prev=path[at]
+    const weight=f%1
+    const anchor=prev.map((x,j)=>x+(next[j]-x)*weight) as Point
+    const high=Math.max(anchor[1]+.57,h*(.563+t*.362)+.38*(rng()-.6))
+    const lateral=side*Math.cos(theta+.87)*.31+(rng()-.5)*.48
+    const forward=theta+lateral
+    const shoulder:Point = [anchor[0]+d*.35*sin(forward),anchor[1]+(high-anchor[1])*(.22+.21*rng()),
+      anchor[2]+d*.35*cos(forward)]
+    const joint:Point = [anchor[0]*.79+.776*d*sin(theta-.17),high-.32-.22*rng(),
+      anchor[2]*.86+.776*d*cos(theta-.17)]
+    const elbow:Point = [shoulder[0]*.39+joint[0]*.61+.126*sin(theta*2),
+      shoulder[1]*.54+joint[1]*.46-.073,shoulder[2]*.39+joint[2]*.61+.106*cos(theta*3)]
     const limb=[anchor,shoulder,elbow,joint]
-    const start=.064-.021*i/arms
-    if(near)bark.tube(trunk,rounded(limb),[start,.051,.044,.038,.035,.029],6)
-    else bark.tube(trunk,limb,[start,.046,.037,.029],4)
+    const start=radius*(i===0?.65:i===1?.51:.42-.24*t)
+    if(near)bark.tube(trunk,rounded(limb),[start,start*.821,start*.681,start*.597,start*.473,.022],6)
+    else bark.tube(trunk,limb,[start,start*.75,start*.58,.022],4)
+    if(near&&i<6){
+      // Fine zigzag growth visible through the middle panes and in winter.
+      const tw=forward-.79*side
+      const spur:Point=[elbow[0]+.31*sin(tw),elbow[1]+.12+rng()*.34,elbow[2]+.31*cos(tw)]
+      const tip:Point=[spur[0]+.28*sin(tw-.81),spur[1]+rng()*.36,spur[2]+.26*cos(tw-.81)]
+      // Rounded elbows pass a little inside the polygon corner.
+      const root:Point=elbow.map((x,j)=>x*.74+joint[j]*.26) as Point
+      bark.tube(twig,[root,spur,tip],[.019,.011,.0025],4)
+      bark.rod(twig,spur,[spur[0]+.17,spur[1]+.195,spur[2]-.085],.006,.001,3)
+      spray(leaves,leaf,tip,.267,13,palette,.159,.98)
+    }
     const forks = near ? 3 : 2
     for (let k=0;k<forks;k++) {
-      const a = theta+(k/(forks-1)-.5)*.91 + .17*(rng()-.5)
-      const r = d*(.89+.19*rng())
-      const end:Point = [r*sin(a),high+(rng()-.5)*.68,r*cos(a)]
+      const a = theta+(k/(forks-1)-.5)*1.06 + .19*(rng()-.5)
+      const r = d*(.87+.24*rng())
+      const end:Point = [r*sin(a)+anchor[0]*.68,high+(rng()-.5)*.61,r*cos(a)+anchor[2]*.75]
       const step:Point = [(end[0]+joint[0])*.5+.18*rng()-.09,(end[1]+joint[1])*.5-.075,
         (end[2]+joint[2])*.5+.23*rng()-.115]
       if(near)bark.tube(twig,rounded([joint,step,end]),[.026,.019,.014,.006],5)
@@ -101,9 +149,9 @@ function tree(bark:StreetMesh,leaves:StreetMesh,point:Point,seed:number,near:boo
         const dir = a+sign*(.78+rng()*.63)
         const tip:Point = [end[0]+sin(dir)*.39,end[1]+rng()*.53-.13,end[2]+cos(dir)*.39]
         bark.rod(twig,step,tip,.009,.0027,3)
-        spray(leaves,rng,tip,.52,near ? 43 : 24,palette,near ? .194 : .231,shadow)
+        spray(leaves,leaf,tip,.52,near ? 40 : 22,palette,near ? .194 : .231,shadow)
       }
-      spray(leaves,rng,end,.58,near ? 30 : 14,palette,near ? .176 : .229,shadow*.87)
+      spray(leaves,leaf,end,.58,near ? 29 : 12,palette,near ? .176 : .229,shadow*.87)
     }
   }
 }
