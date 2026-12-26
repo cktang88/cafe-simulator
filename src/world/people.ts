@@ -48,7 +48,7 @@ function skinned(object: T.Object3D): object is T.SkinnedMesh {
 // across. Filter the two window reflections and conserve their energy as
 // the projected footprint of a pixel grows. The upper lid shades the iris.
 function cornea(mat: T.MeshStandardMaterial) {
-  mat.roughness = .285
+  mat.roughness = .34
   mat.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 r = reflect(-normalize(vViewPosition), normal);
@@ -62,9 +62,16 @@ function cornea(mat: T.MeshStandardMaterial) {
       float sclera = smoothstep(.97-width, 1.23+width, radial);
       float lower = smoothstep(-.18, .76, uv.y);
       vec3 base = max(vec3(0.), outgoingLight - totalSpecular);
-      float lid = .85 - .28 * smoothstep(-.08, .34, normal.y);
+      // Fade the two highlights painted into the source texture before
+      // adding the actual view-dependent window catchlight below.
+      float baked = max(1.-smoothstep(.136,.417,length(uv-vec2(-.515,-.286))),
+                        1.-smoothstep(.085,.282,length(uv-vec2(.492,-.036))));
+      float ring = smoothstep(.72-width,.925,radial)*(1.-smoothstep(.94,1.16+width,radial));
+      base *= 1.-.72*baked*(1.-width) - .33*ring;
+      float lid = .845 - .31 * smoothstep(-.08, .34, normal.y);
       base *= lid + iris * (.24 + .54 * lower);
-      base *= mix(vec3(1.), vec3(.85, .953, 1.18), sclera);
+      base *= mix(vec3(1.), vec3(.78, .867, 1.056), sclera);
+      base *= 1.-.25*smoothstep(1.17,1.81,radial);
       // Integrate the window reflection over the footprint of a pixel.
       // The narrow pane is dimmer and the brow shades the top of the eye.
       float spread = length(fwidth(r.xy));
@@ -74,9 +81,10 @@ function cornea(mat: T.MeshStandardMaterial) {
       vec2 fillUV = r.xy - vec2(-.43, .21);
       float glint = 1. - smoothstep(.013, radius, length(windowUV));
       glint += .18 * (1. - smoothstep(.01, .76 * radius, length(fillUV)));
-      vec3 wet = totalSpecular * (.385 + .41 * cover);
+      float border = 1.-smoothstep(.78,1.43,radial);
+      vec3 wet = totalSpecular * (.194 + .355 * cover) * (.21+.79*border);
       outgoingLight = base + wet / (1. + wet * 2.2)
-        + glint * cover * smoothstep(.37, .72, r.z) * vec3(.87, .94, 1.);
+        + glint * cover * (.63+.37*border) * smoothstep(.37, .72, r.z) * vec3(.81, .886, .91);
       #include <opaque_fragment>
     `)
   }
@@ -89,7 +97,7 @@ function cornea(mat: T.MeshStandardMaterial) {
 function complexion(mat: T.MeshStandardMaterial) {
   const face=mat.name==='head'
   mat.normalScale.multiplyScalar(face?.99:.77)
-  if(face)mat.customProgramCacheKey=()=>'complexion-1'
+  if(face)mat.customProgramCacheKey=()=>'complexion-2'
   mat.onBeforeCompile = shader => {
     const physical = T.ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
@@ -116,14 +124,26 @@ function complexion(mat: T.MeshStandardMaterial) {
         diffuseColor.rgb *= mix(vec3(1.), vec3(.81, .965, 1.32), faceSkin);
         float skinRough = clamp(roughnessFactor, .456, .67);
         #ifdef FACE_PROFILE
-          // The facial islands of the Rocketbox atlas are shared. The T-zone
-          // catches a stronger reflection than the cheeks and jaw.
+          // The source atlas uses the same nose, lips, temples and ears
+          // across the cast. Dye only warm skin within those islands.
+          vec2 side=vec2(abs(vMapUv.x-.5),vMapUv.y);
+          vec2 cheek=(side-vec2(.115,.344))*vec2(14.8,23.);
+          float flush=exp(-dot(cheek,cheek));
+          vec2 mouth=(side-vec2(.0,.407))*vec2(22.,73.);
+          float lip=exp(-dot(mouth,mouth))*smoothstep(.07,.29,warmth);
+          vec2 ear=(side-vec2(.245,.363))*vec2(29.,18.);
+          float rim=exp(-dot(ear,ear));
+          vec2 socket=(side-vec2(.067,.287))*vec2(19.,39.);
+          float orbit=exp(-dot(socket,socket));
+          float tint=.74*flush+.91*lip+.72*rim;
+          diffuseColor.rgb*=1.+faceSkin*(vec3(.113,-.096,-.054)*tint-.17*orbit);
+          // The T-zone catches a stronger reflection than the cheeks and jaw.
           vec2 bridge = (vMapUv - vec2(.5,.298)) * vec2(32.,11.4);
           vec2 forehead = (vMapUv - vec2(.5,.201)) * vec2(8.8,19.);
           float oil = max(exp(-dot(bridge,bridge)), exp(-dot(forehead,forehead)));
           float gloss = smoothstep(.02,.15,albedo.r);
-          skinRough = clamp(.491 + 1.4*(roughnessFactor-.545)
-                             - gloss*(.096*oil+.017), .364, .71);
+          skinRough = clamp(.507 + 1.28*(roughnessFactor-.545)
+                             - gloss*(.087*oil+.019+.073*lip)+.047*orbit, .378, .71);
         #endif
         roughnessFactor = mix(.86, skinRough, faceSkin);
       `)
@@ -141,6 +161,15 @@ function complexion(mat: T.MeshStandardMaterial) {
         float shadow = .62 + .38*smoothstep(.009, .062, brightness);
         soft += sheen * (1.25 - .18*fuzz) * shadow / (1. + 2.2 * sheen);
         soft += vec3(.095,.083,.076) * sqrt(brightness) * fuzz;
+        #ifdef FACE_PROFILE
+          // A crease beneath the lower lip retains the original pigment.
+          // Thin, backlit skin transmits the warm components more strongly.
+          float profile = smoothstep(.14,.81,grazing);
+          vec3 transmitted = sqrt(max(vec3(.0),skin))*vec3(.123,.027,.012);
+          soft += transmitted*(rim*(.41+profile)+flush*profile*.43);
+          float seam=1.-smoothstep(.0006,.0041+fwidth(vMapUv.y),abs(vMapUv.y-.407));
+          soft*=1.-lip*seam*.227;
+        #endif
         outgoingLight = mix(outgoingLight, soft, faceSkin);
         #include <opaque_fragment>
       `)
