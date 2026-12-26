@@ -1,3 +1,4 @@
+import {Introduction} from './Introduction'
 import {shiftEnd} from '../sim/callOut'
 import {ReliefNote,RotaLabel} from './ReliefNote'
 import {coverLocked,trialShift} from '../sim/relief'
@@ -233,6 +234,7 @@ export function Staff({game, change, go}: PanelProps) {
       {cash(-remaining)} over today’s budget · Review
     </button>}
     <ReliefNote game={game} change={change}/>
+    <Introduction game={game} change={change}/>
     <div className={'crew'+(current?' staffed':'')}>
       {current && <OwnerPlan game={game} change={change} go={go}/>}
       {current && <div className="crew-slip">

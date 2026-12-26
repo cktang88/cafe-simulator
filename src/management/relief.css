@@ -21,6 +21,7 @@
 .ledger .mg .cover-actions .mg-field select {flex:1;min-width:0;height:43px;font-size:13px}
 .mg .cover-actions>div:last-child {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mg .cover-actions .mg-primary {padding-inline:12px}
+.mg .club-offer .mg-link {min-width:54px}
 .mg .rota-label {display:block;color:var(--mg-clay);line-height:1.35;font-size:12px}
 @container desk (max-width:620px) {
  .mg .cover-request {grid-template-columns:1fr}
@@ -34,4 +35,19 @@
  .mg .cover-story img {display:none}
  .mg .cover-actions button {font-size:12px;padding-inline:8px}
  .mg .cover-booked strong {font-size:16px}
+}
+
+.mg .club-menu {display:flex;align-items:center;gap:4px}
+.mg .club-menu strong {font:660 17px/1.08 var(--display);overflow-wrap:anywhere;display:block}
+.mg .club-menu button {border-bottom:2px solid var(--rule);color:var(--book);flex:none}
+.mg .club-menu button[aria-pressed=true] {border-color:var(--book);background:#2144360e}
+.mg .club-menu>div {padding-left:3px;min-width:0}
+.mg .club-menu small {margin-top:3px}
+@container desk (min-width:620px) {
+ .mg .club-offer {grid-template-columns:minmax(0,1fr) minmax(297px,42%)}
+}
+@container desk (max-width:340px) {
+ .mg .club-menu strong {font-size:15px}
+ .mg .club-menu button {width:42px}
+ .mg .club-menu button .product-art {transform:scale(.88)}
 }

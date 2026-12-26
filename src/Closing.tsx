@@ -1,3 +1,4 @@
+import {groupName} from './sim/referrals'
 import {useMemo,useState} from 'react'
 import {ArrowRight,Star} from 'lucide-react'
 import {cashChange,margin,money,profit,teamTips,weekday,type Game} from './sim'
@@ -29,6 +30,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  const earnings=margin(l)
  const direct=teamTips(l)
  const team=g.staff.filter(e=>e.hired)
+ const referral=l.referral
  const sick=l.sick
  const cover=sick?.relief&&g.staff.find(e=>e.id===sick.relief!.id)
  const relief=l.relief
@@ -64,6 +66,8 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     {!!direct&&<p>Guests tipped the team {money(direct)} directly.</p>}
    </details>
    {g.day%7===0&&<WeekTape game={g}/>}
+   {referral?.ticket&&<p>{groupName(referral.id)} · {referral.paid?
+     money(referral.paid)+' paid · '+referral.rating+'★':'Missed pickup'}</p>}
    {sick&&<p>
      {g.staff.find(e=>e.id===sick.id)?.name.split(' ')[0]} left sick on full pay.
      {cover&&<> {cover.name.split(' ')[0]} covered · {l.byEmployee?.[cover.id]??0} served · {money(sick.relief!.paid)} paid</>}

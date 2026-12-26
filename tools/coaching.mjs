@@ -55,7 +55,7 @@ try{
       for(const e of document.querySelectorAll('.team-book,.crew,button,.practice-stamps,.crew-subjects,.crew-note,.cover-booked,.cover-request,.cover-actions,.crew-lesson,.crew-live-lesson,.mg,.mg-staff-card')){
         if(!e.closest('.mg'))continue
         if(e.clientWidth<e.scrollWidth-2)issues.push('overflow '+e.className)
-        if(e.matches('.cover-actions button,.cover-booked button,.crew-subjects button,.crew-lesson button,.applicant .mg-primary')){
+        if(e.matches('.club-menu button,.cover-actions button,.cover-booked button,.crew-subjects button,.crew-lesson button,.applicant .mg-primary')){
           const b=e.getBoundingClientRect()
           if(b.width<40||b.height<39)issues.push('small '+e.textContent)
         }
@@ -130,8 +130,10 @@ try{
   assert.equal((await read()).staff[2].practice.coffee,12)
   const week=createGame(91)
   assert.equal(hire(week,'jo'),null)
+  let illness
   const close=()=>{
     while(week.phase!=='report'){
+      if(week.event?.id==='sick')illness=structuredClone(week)
       if(week.event)assert.equal(chooseEvent(week,week.event.options.findIndex(o=>!o.cost)),null)
       tick(week,1200)
     }
@@ -141,6 +143,7 @@ try{
     close()
     assert.equal(nextDay(week),null)
   }
+  const noCover=structuredClone(week)
   await load(week,false)
   await tap(/Shift request/)
   const note=page.locator('.cover-request')
@@ -174,11 +177,44 @@ try{
   assert.equal(nextDay(week),null)
   await load(week)
   assert.match(await portrait('Jo Silva').innerText(),/Thanks for the cover/)
+  const club=page.locator('.club-offer')
+  await club.waitFor()
+  assert.match(await club.innerText(),/running club/)
+  await tap('Pass',club)
+  assert.ok((await read()).today.referral.declined)
+  await tap('Undo',page.locator('.cover-booked'))
+  await club.locator('.club-menu button').last().tap()
+  await sweep('referral',club)
+  await tap(/^Take order/,club)
+  const booked=await read()
+  assert.ok(booked.today.referral)
+  assert.equal(openDay(booked),null)
+  assert.match(booked.orders[0].quote,/Jo sent us/)
+  assert.ok(validateGame(booked))
   await tap(/Review Mei/)
   assert.match(await portrait('Mei Chen').innerText(),/Yesterday’s trial/)
   await tap(/^Hire/,portrait('Mei Chen'))
   assert.ok((await read()).staff[1].hired)
   console.log('Reviewed an optional request, back to original shifts, solo cover, trial wages and recovery')
+  Object.assign(week,noCover)
+  while(!illness&&week.day<15){
+    assert.equal(openDay(week),null)
+    close()
+    assert.equal(nextDay(week),null)
+  }
+  assert.ok(illness)
+  await load(illness,false)
+  await page.locator('.situation').waitFor()
+  await sweep('unwell',page.locator('.situation'))
+  await tap(/^Call /,page.locator('.situation'))
+  await tap('Team')
+  await page.locator('.live-list').waitFor()
+  assert.match(await page.locator('.live-list').innerText(),/Home sick/)
+  assert.match(await page.locator('.live-list').innerText(),/Arrives|cover paid/)
+  const staffed=await read()
+  assert.ok(validateGame(staffed))
+  assert.ok(staffed.today.sick?.relief)
+  await sweep('on-call',page.locator('.live-list'))
   assert.deepEqual(errors,[])
   console.log('Reviewed applicants, practice, return visits, teaching and next skill at',views.length,'sizes')
 }finally{
