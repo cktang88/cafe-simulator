@@ -20,7 +20,7 @@ import type {Lens} from './lens'
 // A chair edit should never reload the kitchen, change the menu, or start a
 // fresh renderer. Static block order matches tools/bakeRoom.mts exactly.
 const common:Detail[]=['wood','trim','timber','sheen','fittings','iron','metal','ceramic','panels','paper','accent']
-const walls:Detail[]=[...common,'ceiling','wall','walls','overhead','mullions','windowArc','floor','tile','contrast',
+const walls:Detail[]=[...common,'foliage','arrangement','ceiling','wall','walls','overhead','mullions','windowArc','floor','tile','contrast',
   'grout','tileWidth','joint','tileAngle','art','retail','bulb','brightness','shade','diameter','drop','motif','ink','lettering']
 const cabinetry:Detail[]=[...common,'facing','worktop','backsplash','contrast','grout','tileWidth','joint',
   'counter','edge','rug','board','ink','lettering','motif']
@@ -60,9 +60,9 @@ export function fitOut(lens:Lens,g:Game){
     const m=surfaces(g.decor.theme,d)
     const jobs:Promise<unknown>[]=[]
     const replace=(target:T.Group,obj:T.Group)=>closed?dispose(obj):update(target,obj)
-    if(changed(walls))replace(shell,architecture(m))
+    if(changed(walls))replace(shell,architecture(m,undefined,g.brand))
     if(changed(cabinetry))replace(bar,fixtures(m,g))
-    if(changed([...printing,'wall','awning','windowArc']))replace(facade,storefront(m,g))
+    if(changed([...printing,'walls','foliage','board','bulb','brightness','wall','awning','windowArc']))replace(facade,storefront(m,g))
     if(changed(['enamel','sheen']))enamel(machine,d)
     if(!sameSeats||changed(furnishings))
       jobs.push(furnish(plan.layout,m,plan.pieces,true).then(f=>replace(seats,f.root)))

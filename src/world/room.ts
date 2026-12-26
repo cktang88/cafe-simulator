@@ -58,7 +58,7 @@ export async function room(l:Lens,g:Game,mode:View){
    lighting.bounce.color.copy(lampColor(m.design.bulb))
    lighting.bounce.intensity=.0069*m.design.brightness
    const building=group(root)
-   building.add(architecture(m,l.actors),fixtures(m,g))
+   building.add(architecture(m,l.actors,g.brand),fixtures(m,g))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
    root.add(street(),storefront(m,g))
    place(root,enamel(makeBar(),m.design),barX,barY,0)
