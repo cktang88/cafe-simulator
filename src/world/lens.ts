@@ -44,7 +44,14 @@ void main(){
  vec2 dir=vec2(.98,.2);
  float grain=noise(gl_FragCoord.xy);
  if(quality>.1){
-   const int count=16;
+   #ifdef SOFTWARE_OPTICS
+    const int count=6;
+    const int bloomSamples=3;
+   #else
+    const int count=16;
+    const int bloomSamples=8;
+   #endif
+   float lod=max(0.,log2(max(.5,coc)*.41));
    for(int i=0;i<count;i++){
      float s=(float(i)+grain)/float(count);
      dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
@@ -61,12 +68,12 @@ void main(){
    color=mix(color,sum/max(.1,weight),smoothstep(.55,2.3,coc));
    color*=1.-.60*occ/float(count);
    vec3 bloom=vec3(0.);
-   for(int i=0;i<8;i++){
+   for(int i=0;i<bloomSamples;i++){
      dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
-     vec3 c=texture2D(src,uv+dir*pixel*(2.+float(i)*2.2)).rgb;
+     vec3 c=texture2D(src,uv+dir*pixel*(2.+float(i)*(15.4/float(bloomSamples-1)))).rgb;
      bloom+=clamp(c-1.,0.,mix(4.,.12,smoothstep(2.,10.,coc)));
    }
-   color+=.011*bloom;
+   color+=(.088/float(bloomSamples))*bloom;
  }
  float sky=smoothstep(7.,15.,z);
  color=mix(color,color*vec3(.33,.45,.76),night*sky);
@@ -133,7 +140,8 @@ export class Lens {
   this.quality=quality
   const type=gl.getExtension('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
   this.raw=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),samples:this.software||!quality?0:2})
-  this.raw.texture.generateMipmaps=true;this.raw.texture.minFilter=T.LinearMipMapLinearFilter
+  this.raw.texture.generateMipmaps=!this.software
+  this.raw.texture.minFilter=this.software?T.LinearFilter:T.LinearMipMapLinearFilter
   this.cached=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
   this.composed=new T.WebGLRenderTarget(1,1,{type,samples:this.software||!quality?0:2})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -144,6 +152,7 @@ export class Lens {
   this.scene.add(this.staticRoot,this.actors)
   const make=(code:string,depthWrite=false)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:code,uniforms:this.config,depthWrite,depthTest:depthWrite})
   this.post=make(optics);this.blit=make(composite,true);this.output=make(show)
+  if(this.software)this.post.defines.SOFTWARE_OPTICS=1
   if(!existing)this.resize()
  }
  resize(w=innerWidth,h=innerHeight,density=1,pixelBudget=this.software?900000:this.quality?2800000:1200000){
@@ -167,6 +176,20 @@ export class Lens {
    this.actors.visible=false
    this.staticRoot.visible=true
    if(refresh){
+    // The blur kernel never requests mip levels for normal room views.
+    // Keep the pyramid on wide-aperture close-ups of drinks and tools.
+    if(this.software){
+      const mips=this.config.quality.value>.1&&this.config.aperture.value*.41>1
+      if(this.raw.texture.generateMipmaps!==mips){
+        this.raw.dispose()
+        this.raw.texture.generateMipmaps=mips
+        this.raw.texture.minFilter=mips?T.LinearMipMapLinearFilter:T.LinearFilter
+        // Keep the full disk on close-ups where broad highlights reveal
+        // the sampling pattern. Ordinary rooms can use the shorter kernel.
+        this.post.defines=mips?{}:{SOFTWARE_OPTICS:1}
+        this.post.needsUpdate=true
+      }
+    }
     for(const update of this.detail)update(this.camera)
     r.shadowMap.needsUpdate=shadow
     r.setRenderTarget(this.raw)
