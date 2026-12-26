@@ -9,6 +9,8 @@ import type {BackFocus} from './world/backView'
 import {World,WalkPad} from './World'
 import type {View} from './world/room'
 import './floor.css'
+import {Speaker} from './Conversation'
+import {guestLine} from './sim/dialogue'
 
 type Props=PanelProps&{
  room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
@@ -26,7 +28,7 @@ const stations:Record<string,[number,number,string,string,LucideIcon][]>={
 export function Face({id}:{id:number}){
  return <span className="portrait" style={{backgroundImage:'url('+import.meta.env.BASE_URL+'people/portrait'+id+'.webp'+')',backgroundSize:'cover'}}/>
 }
-function Ticket({game:g,ticket:o,quick,manual,change,go,speed}:Props & {ticket:Order}){
+function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show}:Props & {ticket:Order}){
  const [decline,set]=useState(false)
  const lines=useRef<HTMLDivElement>(null)
  const [overflow,showOverflow]=useState(false)
@@ -51,7 +53,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed}:Props & {ticket:O
  <div className="check-clip" aria-hidden="true"/>
  <section className="ticket" data-length={o.items.length} aria-label="Selected ticket">
  <div className="order-id"><span>ORDER Nº {number}</span><span>{formatTime(o.arrivedAt)}</span></div>
- <div className="ticket-heading"><div><span className="eyebrow">{o.regular?'Regular · ':''}{o.persona}</span><h2>{o.customer}</h2></div>
+ <div className="ticket-heading"><div><span className="eyebrow">{o.regular?'Visit '+((g.regulars[o.customer]??0)+1)+' · ':''}{o.persona}</span><h2><Speaker order={o} open={()=>show('talk')}/></h2></div>
  <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
 
  <div className="patience"><span style={{width:remain*100+'%',background:remain<.25?'#b5452a':remain<.5?'#d2993e':'#528055'}}/></div>
@@ -109,12 +111,13 @@ export function Floor(props:Props){
        go(n===6?'office':tabs[n-1][0])
      }else if(e.code==='KeyW'&&planning&&!unavailable)walk(true)
      else if(e.code==='KeyD'&&planning)go('studio')
+     else if(e.code==='KeyT'&&floor&&o)show('talk')
      else if(e.code==='KeyJ')show('journal')
      else if(e.code==='KeyH')show('guide')
    }
    window.addEventListener('keydown',key,true)
    return ()=>window.removeEventListener('keydown',key,true)
- },[explore,planning,props.tab,go,back,unavailable])
+ },[explore,planning,props.tab,go,back,unavailable,floor,o])
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
  <World backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  <div className="vignette"/>
@@ -172,7 +175,7 @@ export function Floor(props:Props){
  {g.orders.map(q=><button key={q.id} className="queue-item" aria-label={q.customer+' · '+(q.status==='making'?'In prep':q.status)} aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
  <Face id={q.portrait}/><span><b>{q.customer}</b><small>{q.status==='ready'?'Ready':q.status==='waiting'?'Waiting':q.assigned==='player'?'In prep':g.staff.find(s=>s.id===q.assigned)?.name}</small></span>
  {q.status==='ready'&&<Check size={16}/>}</button>)}</div>
- <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span><p>“{o.quote}”</p></div>
+ <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span>{!o.reply&&<button className="invite" onClick={()=>show('talk')}>Reply <small>T</small></button>}<p>“{guestLine(g,o)}”</p></div>
  <Ticket key={o.id} {...props} ticket={o}/>
  </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/MINUTES_PER_SECOND/speed))+'s'}</div>}
  {paused&&<button className="unpause" onClick={pause}><Play size={18}/>Resume</button>}

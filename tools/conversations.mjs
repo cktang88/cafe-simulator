@@ -1,0 +1,110 @@
+// Browser coverage for human interaction without loading a 3D scene.
+import {createServer} from 'vite'
+import {chromium} from 'playwright'
+import {mkdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {createGame,openDay,validateGame,setHouse} from '../src/sim/index.ts'
+import {arrive} from '../src/sim/customers.ts'
+const dir='frames/talk'
+mkdirSync(dir,{recursive:true})
+const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null,hmr:false},cacheDir:'node_modules/.vite-guest-lines'})
+await server.listen()
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
+const page=await browser.newPage({viewport:{width:1412,height:785},reducedMotion:'reduce'})
+const errors=[]
+page.setDefaultTimeout(9800)
+page.on('pageerror',e=>errors.push(e.message))
+const button=name=>page.getByRole('button',{name,exact:typeof name==='string'}).first()
+const click=name=>button(name).click()
+const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cafedays.state.v1')).game)
+const sizing=[[1440,900],[820,1160],[940,650],[393,844],[320,568],[667,375],[568,320]]
+const capture=async(label)=>{
+  await page.evaluate(()=>document.fonts.ready)
+  const problems=await page.evaluate(()=>{
+    const popup=document.querySelector('.counter-talk')
+    const within=popup?'.counter-talk,.counter-talk button,.sheet,.talk-pause,.caller':'.ticket,.ticket-heading,.queue,.dialogue'
+    const issues=[]
+    for(const box of document.querySelectorAll(within))
+      if(box.clientWidth&&box.scrollWidth>box.clientWidth+2)issues.push(box.className+' overflow by '+(box.scrollWidth-box.clientWidth))
+    for(const button of document.querySelectorAll(popup?'.counter-talk button,.dismiss':'.speaker,.invite,.ticket button.wide,.queue-item')){
+      const rect=button.getBoundingClientRect()
+      if(rect.width<1)continue
+      const {x,y,width,height}=rect
+      if(y+height>innerHeight+2||x<0||x+width>innerWidth+2||y<0)issues.push(button.className+' outside')
+      const top=document.elementFromPoint(x+width/2,y+height/2)
+      if(!button.contains(top))issues.push(button.className+' blocked by '+top?.className)
+    }
+    return issues
+  })
+  await page.screenshot({path:dir+'/'+label+'.jpg',quality:94})
+  if(problems.length)errors.push([label,problems])
+}
+try{
+  const g=createGame(727)
+  assert.equal(setHouse(g,{service:'here'}),null)
+  assert.equal(openDay(g),null)
+  Object.assign(g.orders[0],{customer:'Alice',portrait:1,persona:'Student',quote:'I’m working through a reading list.'})
+  assert.ok(validateGame(g))
+  await page.addInitScript(g=>{
+    localStorage.setItem('cd.sound','off')
+    if(!localStorage.getItem('cafedays.state.v1'))localStorage.setItem('cafedays.state.v1',JSON.stringify({game:g,stage:'play'}))
+  },g)
+  await page.goto(server.resolvedUrls.local[0])
+  await page.locator('.speaker').waitFor()
+  await click('Dismiss 3D notice')
+  for(const [width,height] of sizing){
+    await page.setViewportSize({width,height})
+    await capture('first-'+width)
+    await click('Talk to Alice')
+    await capture('choices-'+width)
+    await page.keyboard.press('Escape')
+  }
+  await page.keyboard.press('t')
+  await click('Small talk')
+  await capture('answer')
+  const before=await state()
+  assert.ok(before.orders[0].engaged)
+  assert.equal(before.time,g.time)
+  await click('Back to the counter')
+  await page.reload()
+  await page.setViewportSize({width:390,height:844})
+  await click('Talk to Alice')
+  assert.equal(await page.locator('.counter-talk blockquote').innerText(),'“'+before.orders[0].answer+'”')
+  assert.equal(await button('Small talk').count(),0)
+  await click('Back to the counter')
+  await click('Quick prep')
+  if(await button('Resume').count())await button('Resume').first().click()
+  await click('Serve Alice')
+  const after=await state()
+  assert.ok(validateGame(after))
+  assert.equal(after.visits.Alice.reply,'chat')
+  assert.equal(after.guests.length,1)
+  assert.equal(after.today.served,1)
+  const second=createGame(525)
+  openDay(second)
+  let long
+  for(let i=0;i<1200;i++){
+    second.orders=[]
+    arrive(second)
+    const o=second.orders[0]
+    if(o&&o.items.length===3&&o.modifier){long=o;break}
+  }
+  assert.ok(long)
+  for(const [i,item] of long.items.entries())item.name=['Lemon pomegranate pistachio tea','Spiced pistachio biscuit','Recycled canvas market tote'][i]
+  assert.ok(validateGame(second))
+  await page.evaluate(game=>localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'})),second)
+  await page.reload()
+  await click('Dismiss 3D notice')
+  for(const [width,height] of sizing){
+    await page.setViewportSize({width,height})
+    await capture('rush-'+width)
+    await click(/^Talk to /)
+    await capture('check-'+width)
+    await page.keyboard.press('Escape')
+  }
+  await click(/^Talk to /)
+  await click('Read it back')
+  assert.equal((await state()).orders[0].reply,'confirm')
+  assert.deepEqual(errors,[])
+  console.log('Seven sizes, a long three-item readback, small talk, reload, serving, keyboard and touch-sized actions passed.')
+}finally{console.log(JSON.stringify(errors));await browser.close();await server.close()}
