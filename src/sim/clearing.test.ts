@@ -112,3 +112,30 @@ test('older rules load and visits without a physical chair never leave unreachab
   assert.equal(waitingSeats(g),0)
   assert.ok(validateGame(g))
 })
+
+test('self-return lowers only dine-in service tips and consumes no extra randomness',()=>{
+  let income=0
+  for(const service of ['here','takeaway'] as const){
+    for(let i=1;i<=24;i++){
+      const g=createGame(400+i)
+      setHouse(g,{service})
+      openDay(g)
+      const order=g.orders[0]
+      if(!order)continue
+      startOrder(g,order.id)
+      finishOrder(g,order.id,.9)
+      const copy=structuredClone(g)
+      setHouse(copy,{clearing:'return'})
+      serveOrder(g,order.id)
+      serveOrder(copy,order.id)
+      assert.equal(copy.seed,g.seed)
+      assert.equal(copy.today.sales,g.today.sales)
+      if(service==='takeaway')assert.equal(copy.today.tips,g.today.tips)
+      else {
+        assert.ok(copy.today.tips<=g.today.tips)
+        income+=g.today.tips-copy.today.tips
+      }
+    }
+  }
+  assert.ok(income>.2)
+})

@@ -174,7 +174,10 @@ export function serveOrder(g: Game, id: string): Result {
   const gratuity = random(g) < tipChance ? (.07 + random(g)*.13) : 0
   const technique = order.concern?0:clamp(((order.precision ?? 0)-.3)/.7,0,1)
   const price=amountDue(order)
-  const tips = cents(price * (gratuity + .1*technique))
+  // The posted dish return sign changes the ordinary service tip,
+  // independently of a gratuity earned by hand-finishing a drink.
+  const serviceFactor=!order.takeaway&&g.house?.clearing==='return'?.86:1
+  const tips = cents(price * (gratuity*serviceFactor + .1*technique))
   const daily = g.today
   g.money = cents(g.money + price + tips)
   daily.sales = cents(daily.sales + price)
