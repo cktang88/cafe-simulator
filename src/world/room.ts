@@ -22,10 +22,14 @@ import type {Lens,Stage} from './lens'
 
 export type View='floor'|'bar'|'tea'|'stock'|'kitchen'
 export const backroom=(s:string)=>s==='kitchen'||s==='stock'
-export function aim(l:Lens,mode:View,guest=false){
+export function aim(l:Lens,mode:View,guest=false,width=0,height=0){
  const c=l.camera
  c.rotation.order='YXZ'
- const narrow=c.aspect<1,off=narrow&&guest&&mode==='floor'
+ const narrow=c.aspect<1
+ // The ticket moves below the customer on phones, including nearly
+ // square screens. These are CSS viewport units, independent of DPR.
+ const bottomSlip=width?width<=760&&(height>560||narrow):narrow
+ const off=bottomSlip&&guest&&mode==='floor'
  c.clearViewOffset()
  c.near=.014
  l.config.clip.value.set(.014,70)
@@ -35,10 +39,15 @@ export function aim(l:Lens,mode:View,guest=false){
   // Aim past the guest's right shoulder. The door stile passes beside
   // their face and the next customer remains visible to the left.
   c.position.set(guest?-.329:-.103,guest?1.566:1.624,guest?.893:1.38)
-  if(guest)c.lookAt(narrow?.008:.043,1.477,-.884)
+  if(guest)c.lookAt(off?.008:.043,1.477,-.884)
   else c.lookAt(.238,1.35,-4.25)
   c.fov=off?57:narrow?74:guest?52:54
-  if(off)c.setViewOffset(1000*c.aspect,1000,0,177,1000*c.aspect,1000)
+  if(off){
+    // Keep the eyes below the two rows of controls, with room for
+    // dialogue under the chin before the slip starts.
+    const offset=height?Math.min(.169,Math.max(.106,.385-157/height)):.169
+    c.setViewOffset(1000*c.aspect,1000,0,1000*offset,1000*c.aspect,1000)
+  }
   else if(guest)c.setViewOffset(1000*c.aspect,1000,74*c.aspect,0,1000*c.aspect,1000)
  }else if(mode==='bar'){
    c.position.set(barX,1.471,narrow?1.37:1.03)

@@ -242,6 +242,12 @@
  .next{bottom:106px;right:50%;transform:translateX(50%);white-space:nowrap}
  .unpause{top:24%;font-size:14px}
 }
+@media(max-width:760px) and (min-height:561px),(max-width:760px) and (orientation:portrait){
+ .floor.service .unpause{
+   left:auto;right:max(var(--edge),env(safe-area-inset-right));transform:none;
+   top:clamp(137px,21dvh,186px);min-height:44px;padding:8px 10px;gap:5px;font-size:13px
+ }
+}
 @media(max-width:412px){
  .hud .brand-tag{max-width:51%}
  .brand-tag .seal svg{width:31px;height:31px}

@@ -57,8 +57,12 @@
  .modal .sheet:has(.counter-talk) .dismiss{top:10px;right:9px}
 }
 @media(max-width:390px) and (max-height:660px) and (orientation:portrait){
- .service .unpause{top:153px;padding:6px 14px}
  .service .render-notice{top:180px;max-width:72vw}
+}
+
+@media(max-width:760px) and (min-height:561px) and (max-height:680px){
+ .service .dialogue{padding-block:4px;bottom:calc(42dvh + 78px)}
+ .service .dialogue p{-webkit-line-clamp:1}
 }
 
 /* Keep the person across the bar in view and put the conversation over

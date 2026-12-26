@@ -132,7 +132,7 @@ export function World(props:WorldProps){
       const newView=[v,!free&&!!o,free,JSON.stringify(current.current.backFocus)].join()
       if(lastView!==newView){
         conversation.restore()
-        aim(l,v,!free&&!!o)
+        aim(l,v,!free&&!!o,w,h)
         if(free){
           l.camera.position.y=1.615
           l.camera.fov=l.camera.aspect<1?79:65
