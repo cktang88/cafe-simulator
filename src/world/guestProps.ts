@@ -71,6 +71,7 @@ function laptop(index:number,lap:boolean){
   })
   plane(root,caps,0,.0152,.025,.25,.097,Math.PI/2,Math.PI)
   const lid=group(root,0,.012,.084)
+  lid.name='cover'
   lid.rotation.x=.214
   box(lid,shell,0,.089,0,.287,.184,.007,.003)
   box(lid,black,0,.09,-.0038,.283,.178,.002,.001)
@@ -141,23 +142,52 @@ function book(index:number,lap:boolean){
   const canvas=mat(bindings[index%bindings.length],.82),paper=mat(0xd5bf9c,.83)
   const page=print(768,512,spread)
   // A shallow arch on either side of the binding catches the window light.
-  const geo=new T.PlaneGeometry(.259,.174,32,2)
-  const p=geo.getAttribute('position')
-  for(let i=0;i<p.count;i++){
-    const d=Math.abs(p.getX(i))/.1295
-    p.setXYZ(i,-p.getX(i),.014+.009*Math.sin(Math.PI*d**.62),p.getY(i))
-  }
-  geo.computeVertexNormals()
-  shape(root,geo,page)
+  const cover=group(root,0,.023,0)
+  cover.name='cover'
   for(const sign of [-1,1]){
-    box(root,canvas,sign*.068,.002,0,.135,.004,.183,.001)
-    box(root,paper,sign*.065,.009,0,.129,.01,.175,.002)
-    box(root,paper,sign*.064,.014,0,.113,.006,.174,.002)
-    box(root,paper,sign*.058,.018,0,.079,.004,.174,.002)
+    const leaf=sign<0?group(cover,0,-.023,0):root
+    const geo=new T.PlaneGeometry(.1295,.174,16,2)
+    const p=geo.getAttribute('position'),uv=geo.getAttribute('uv')
+    for(let i=0;i<p.count;i++){
+      const x=sign*.06475-p.getX(i),d=Math.abs(x)/.1295
+      uv.setX(i,.5-x/.259)
+      p.setXYZ(i,x,.014+.009*Math.sin(Math.PI*d**.62),p.getY(i))
+    }
+    geo.computeVertexNormals()
+    shape(leaf,geo,page)
+    box(leaf,canvas,sign*.068,.002,0,.135,.004,.183,.001)
+    box(leaf,paper,sign*.065,.009,0,.129,.01,.175,.002)
+    box(leaf,paper,sign*.064,.014,0,.113,.006,.174,.002)
+    box(leaf,paper,sign*.058,.018,0,.079,.004,.174,.002)
   }
   box(root,canvas,0,.005,-.007,.006,.003,.206,.001)
-  if(!lap&&canPaint())shade(root,0,.0001,0,.41,.281,.72,.61)
+  if(!lap&&canPaint())shade(root,0,.0001,0,.41,.281,.72,.61).name='contact'
   return root
+}
+
+// The regular open prop stays fully batched. Only someone packing up
+// needs a separate transform for the two halves of the book or laptop.
+export function foldingProp(kind:'laptop'|'read',index:number,lap=false){
+  const object=kind==='laptop'?laptop(index,lap):book(index,lap)
+  object.name='guest-'+kind
+  const cover=object.getObjectByName('cover') as T.Group
+  const contact=object.getObjectByName('contact')
+  cover.removeFromParent()
+  batch(object).add(batch(cover))
+  function close(fraction:number){
+    if(kind==='laptop'){
+      cover.rotation.x=.214-(Math.PI/2+.214)*fraction
+      cover.position.y=.012+.009*fraction
+    }else{
+      cover.rotation.z=-Math.PI*fraction
+      if(contact){
+        const folded=1-Math.max(0,Math.cos(cover.rotation.z))
+        contact.scale.x=1-.5*folded
+        contact.position.x=.06775*folded
+      }
+    }
+  }
+  return {object,close}
 }
 
 export function guestProp(kind:TableProp,index:number,lap=false){

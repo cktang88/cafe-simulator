@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import * as T from 'three'
 import {dispose} from './build'
-import {guestProp} from './guestProps'
+import {guestProp,foldingProp} from './guestProps'
 import {atTable,deskHeight,deskReach} from './guestMotion'
 import {seating,local} from './seating'
 import {tablePlace} from './tableware'
@@ -18,6 +18,30 @@ test('the book, phone and laptop use real-world dimensions with batched geometry
     if(kind!=='phone')assert.ok(Math.abs(bounds.min.y)<.00001)
     assert.ok(prop.getObjectsByProperty('isMesh',true).length<=5)
     dispose(prop)
+  }
+})
+
+test('packing leaves the open work surface in place and folds about a fixed hinge',()=>{
+  for(const kind of ['laptop','read'] as const){
+    const open=guestProp(kind,2),prop=foldingProp(kind,2)
+    const start=new T.Box3().setFromObject(open,true)
+    const bounds=new T.Box3().setFromObject(prop.object,true)
+    assert.ok(start.min.distanceTo(bounds.min)<.0001&&start.max.distanceTo(bounds.max)<.0001)
+    for(let frame=0;frame<=20;frame++){
+      prop.close(frame/20)
+      bounds.setFromObject(prop.object,true)
+      assert.ok(Math.abs(bounds.min.y)<.0001)
+      assert.ok(bounds.max.z<.127&&bounds.min.z>-.111)
+      assert.ok(bounds.max.x<.145&&bounds.min.x>-.145)
+      if(frame===10)assert.ok(bounds.max.y>.14)
+    }
+    assert.ok(bounds.max.y<=(kind==='laptop'?.026:.047))
+    assert.ok(kind==='laptop'?bounds.min.x<-.14:bounds.min.x>-.004)
+    prop.close(0)
+    bounds.setFromObject(prop.object,true)
+    assert.ok(start.max.distanceTo(bounds.max)<.0001)
+    dispose(open)
+    dispose(prop.object)
   }
 })
 
