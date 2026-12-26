@@ -6,6 +6,7 @@ import {atTable,partnerAngle,speaker} from './guestMotion'
 import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
 import {castClock} from './castClock'
+import {approaches} from './entrances'
 import {crewJobs,crewVessel,type CrewJob} from './crew'
 import {placeSetting} from './placeSetting'
 import {makePerson,type Person} from './people'
@@ -22,7 +23,7 @@ type Actor=Pose & {
   appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
   pastime?:Activity; clockOffset:number
   reply?:Reply; engaged?:boolean; replyAge:number; replyLength:number
-  patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean
+  patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean; incoming?:boolean
 }
 type StageView=Pick<Lens,'actors'|'camera'|'quality'|'software'>
 const departure:Goal={kind:'leave',at:{...exit,yaw:Math.PI}}
@@ -64,6 +65,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
   }))
   const direction=new T.Vector3()
   const elapsed=castClock()
+  const forecast=approaches()
   let now=0,nextEntrance=0,nextShift=0,alive=true,dirty=true,initial=true,signature=''
   let reducedClock=0
 
@@ -93,24 +95,32 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     dirty=true
   }
 
-  function ensure(key:string,name:string,member:number,id:number,goal:Goal,immediate:boolean,reserved:Set<number>) {
+  function ensure(key:string,name:string,member:number,id:number,goal:Goal,immediate:boolean,reserved:Set<number>,nearTill=false) {
     const existing=people.get(key)
     if(existing) {
+      if(existing.stage==='outside'||existing.goal.kind==='leave'){
+        existing.appear=now
+        existing.pickup=existing.served=false
+        if(existing.stage==='outside'){
+          nextStage(existing,'entering')
+          existing.route=[{x:.1,z:-9.7},{x:-.334,z:-9.01},entry]
+        }
+      }
       assign(existing,goal)
       return existing
     }
     const staff=goal.kind==='work'
     let portrait=id
-    if(!staff) {
+    if(!staff && (member>0 || (goal.kind==='seat'&&!g.guests.find(q=>q.customer===name)?.chairs))) {
       const used=new Set([...people.values()].filter(a=>!a.staff).map(a=>a.portrait))
       const free=Array.from({length:16},(_,j)=>(id+j)%16).filter(j=>!used.has(j))
-      if(!free.length)return
-      portrait=free.find(j=>(member===0 && j===id)||!reserved.has(j))??free[0]
+      portrait=free.find(j=>(member===0 && j===id)||!reserved.has(j))??free[0]??id
     }
-    const at=immediate?goal.at:staff?kitchen.at:{x:-1.76,z:-10.28,yaw:Math.PI*.5}
-    const appear=immediate?now:Math.max(now,staff?nextShift:nextEntrance)
+    const at=immediate?goal.at:staff?kitchen.at:
+      nearTill?{x:-1.87,z:-.973,yaw:Math.PI*.5}:{x:-1.76,z:-10.28,yaw:Math.PI*.5}
+    const appear=immediate||nearTill?now:Math.max(now,staff?nextShift:nextEntrance)
     if(!immediate && staff)nextShift=appear+.6
-    if(!immediate && !staff)nextEntrance=appear+.61
+    if(!immediate && !staff && !nearTill)nextEntrance=appear+.61
     const a:Actor={
       ...at,key,name,member,portrait,staff,goal,clockOffset:18*preferenceRoll(name,55),replyAge:0,replyLength:0,stage:immediate?'waiting':'entering',
       elapsed:0,appear,blocked:0,steps:0,stride:1,moving:false,seated:0,
@@ -122,7 +132,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       a.seated=1
       nextStage(a,'seated')
     }
-    if(!immediate && staff)startPath(a)
+    if(!immediate && (staff||nearTill))startPath(a)
     people.set(key,a)
     void load(a.portrait,staff?'staff':'guest').then(person=>{
       if(!alive||people.get(key)!==a){person.dispose();return}
@@ -141,17 +151,19 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
   function sync(ticket?:Order) {
     const staff=clockedIn(g)
     const selected=ticket && g.orders.find(o=>o.id===ticket.id)
-    const line=selected?[selected,...g.orders.filter(o=>o.id!==selected.id)]:g.orders
+    const line=g.orders
+    const coming=forecast(g)
     for(const o of line){
       const a=people.get(o.customer)
       if(a)a.patience=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
     }
-    const current=[g.day,g.phase,...line.map(o=>o.id+o.status+o.assigned+(o.reply??'')),
+    const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.assigned+(o.reply??'')),
+      ...coming.map(o=>'next:'+o.customer),
       ...g.guests.map(q=>q.customer+activityNow(g,q)+(q.shortened?'!':'')),...staff.map(e=>e.id+e.role)].join('|')
     if(!initial && current===signature)return
     signature=current
     const wanted=new Set<string>()
-    const reserved=new Set([...line,...g.guests].map(q=>q.portrait))
+    const reserved=new Set([...line,...g.guests,...coming].map(q=>q.portrait))
     const party=[...g.guests,...line.filter(o=>!o.takeaway)]
     const occupied=new Set([...people.values()].map(a=>a.chair?.id))
     for(const name of tables.keys())if(!party.some(s=>s.customer===name))tables.delete(name)
@@ -172,15 +184,25 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       bookings+=group.length
     }
 
-    // Initial restored orders and the first order of a shift must be
-    // actionable immediately. Later arrivals enter from the pavement.
+    // People who have ordered wait to the side when another person needs
+    // the register. Picking a ticket changes attention, never queue order.
+    const waiting=line.filter(o=>o.status==='waiting')
+    const preparing=line.filter(o=>o.status!=='waiting')
+    const aside=waiting.length>0||coming.length>0
+    let back=0
     for(const [i,o] of line.entries()){
       if(i>=(l.quality?8:4) && !people.has(o.customer))continue
-      const goal:Goal={kind:'line',at:lane(i)}
+      const checkOut=o.status!=='waiting'&&aside&&preparing[0]===o
+      const place=checkOut?pickup.at:lane(back++)
+      const goal:Goal={kind:'line',at:place}
       const first=!i && !g.today.served && !g.today.lost
-      const a=ensure(o.customer,o.customer,0,o.portrait,goal,initial||first,reserved)
+      // A call-ahead, a last-second change of menu or an event can produce
+      // a new ordering guest without a scheduled walk from the pavement.
+      const a=ensure(o.customer,o.customer,0,o.portrait,goal,initial||first,reserved,!i)
       if(!a)continue
       wanted.add(a.key)
+      if(a.incoming)a.elapsed=0
+      a.incoming=false
       if(a.reply!==o.reply){
         a.reply=o.reply
         a.engaged=o.engaged
@@ -188,9 +210,18 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
         a.replyLength=o.reply?T.MathUtils.clamp((o.answer?.length??30)*.046+.45,1.2,3.9):0
       }
       a.ready=o.status==='ready'
-      a.main=!i
+      a.main=o===(selected??line[0])
       a.pastime=undefined
-      if(a.main && distance(a,lane(0))<.92)a.pickup=true
+      if(distance(a,lane(0))<.90)a.pickup=true
+    }
+    for(const q of coming){
+      if(back>=8)break
+      const goal:Goal={kind:'line',at:lane(back++)}
+      const a=ensure(q.customer,q.customer,0,q.portrait,goal,false,reserved)
+      if(!a)continue
+      a.incoming=true
+      a.main=false
+      wanted.add(a.key)
     }
     for(const q of party) {
       const pending='items' in q
@@ -256,7 +287,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       nextStage(a,'lowering')
     } else {
       nextStage(a,'waiting')
-      if(a.goal.kind==='line' && a.main)a.pickup=true
+      if(a.goal.kind==='line'&&distance(a,lane(0))<.90)a.pickup=true
     }
   }
 
@@ -288,7 +319,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const next=a.route[0]
     if(!next){reached(a);return}
     const d=distance(a,next)
-    if(a.stage==='outside' && a.x>5.48){reached(a);return}
+    if(a.stage==='outside' && a.x>2.61){reached(a);return}
+    // The doorway is a crossing, not a point everyone must stand on.
+    // Once across, keep moving forward to leave room for the next person.
+    if(a.stage==='entering'&&a.z>=entry.z-.02){reached(a);return}
     // The exit is an aperture, not a point. Parties can approach the
     // threshold abreast, then file through without each blocking the center.
     if(a.stage==='moving' && a.goal.kind==='leave' && next===a.goal.at && d<.45 && a.x>0){
@@ -314,7 +348,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     }
     const desired=Math.atan2(next.x-a.x,next.z-a.z)
     const speed=(a.person?.root.userData.rig==='f'?1.29:1.4)
-    a.stride=a.main?1.26:a.staff?.91:.963+(a.portrait%5)*.03
+    a.stride=a.main?1.26:a.staff?.91:a.incoming?1.10:.963+(a.portrait%5)*.03
     const step=Math.min(d,dt*speed*a.stride)
     const inside=!a.staff && a.stage==='moving'
     const neighbors=[...people.values()].filter(b=>b!==a && b.appear<=now && distance(a,b)<.91)
@@ -324,6 +358,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       const heading=desired+angle
       const p={x:a.x+step*Math.sin(heading),z:a.z+step*Math.cos(heading)}
       if(inside && !floor.clear(p,.18))continue
+      if(a.stage==='entering' && p.z> -9.17 && Math.abs(p.x-entry.x)>Math.max(.13,Math.abs(a.x-entry.x)))continue
+      if(a.stage==='outside' && p.z> -9.17 && Math.abs(p.x-exit.x)>Math.max(.19,Math.abs(a.x-exit.x)))continue
       if(a.staff && (p.x< -4.17||p.x>1.97||p.z<.825||p.z>3.226))continue
       if(neighbors.some(b=>distance(p,b)<Math.min(.5,distance(a,b)-.0001)))continue
       a.yaw=turned(a.yaw,desired+.51*angle,dt)

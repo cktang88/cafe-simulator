@@ -97,7 +97,7 @@ test('one persistent actor joins the line, picks up, sits, rises and leaves thro
   cast.dispose()
 })
 
-test('changing the selected ticket lets two customers exchange places while maintaining separation',async()=>{
+test('selection changes attention, then a guest moves to pickup without cutting the line',async()=>{
   const {cast,g,find,run}=fixture()
   openDay(g)
   const first=g.orders[0]
@@ -110,8 +110,16 @@ test('changing the selected ticket lets two customers exchange places while main
     await run(.05,next)
     assert(distance(lead.position,other.position)>.48)
   }
-  assert(distance(other.position,lane(0))<.02,'selected order reaches the counter')
-  assert(distance(lead.position,lane(1))<.02,'previous lead yields')
+  assert(distance(lead.position,lane(0))<.02)
+  assert(distance(other.position,lane(1))<.02)
+  assert.equal(other.userData.main,true)
+  first.status='making'
+  for(let i=0;i<55;i++){
+    await run(.05,next)
+    assert(distance(lead.position,other.position)>.48)
+  }
+  assert(distance(other.position,lane(0))<.02,'next person reaches the counter')
+  assert(lead.position.x>.53&&lead.position.z> -1.15,'first person waits by pickup')
   cast.dispose()
 })
 
