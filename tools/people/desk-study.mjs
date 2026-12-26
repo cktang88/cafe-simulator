@@ -54,7 +54,7 @@ try{
     camera.clearViewOffset()
     camera.fov=36
     camera.updateProjectionMatrix()
-    window.render=async([id,name,task,arrival='0',view='front',offset='68'])=>{
+    window.render=async([id,name,task,arrival='0',view='front',offset='68',mode='visit'])=>{
       const a=await makePerson(+id,'guest'),{root}=a
       l.actors.add(root)
       root.position.y=root.userData.rig==='f'?.018:.007
@@ -72,8 +72,11 @@ try{
         a.update(1/30,false,false)
       }
       if(+arrival){
-        data.checking=true
-        for(let j=0;j<+arrival;j++)a.update(1/30,false,j>5)
+        if(mode==='pack'){
+          data.pastime='break'
+          data.packing={prop:task,angle:1.13,immediate:false}
+        }else data.checking=true
+        for(let j=0;j<+arrival;j++)a.update(1/30,false,data.checking&&j>5)
       }
       l.render(true,shadows)
       const image=l.renderer.domElement.toDataURL('image/png').split(',')[1]

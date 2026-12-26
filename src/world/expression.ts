@@ -65,6 +65,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   let welcome = 1, attention = role === 'guest' ? 1 : 0
   let visitor:string|undefined, tone:ReturnType<typeof character>|undefined
   let sociable=.19,gratitude=0,listening=0,concern=0
+  let workPitch=0,workYaw=0,watching=false
 
   return (dt:number, time:number, step:number, speech:number, standing:number, mood:Mood, desk?:GuestLook) => {
     const seated = role === 'seated' ? 1 : 1 - standing
@@ -119,7 +120,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const response=mood.replyStrength??0
     const responseTime=mood.replyAge??0
     const reluctant=mood.reply==='chat'&&!mood.engaged?response:0
-    const issue=parting?(finishing?parting.disappointed:0):mood.cupConcern??0
+    const issue=parting?(finishing?parting.disappointed:0):Math.max(mood.cupConcern??0,desk?.distraction??0)
     concern=dt?T.MathUtils.damp(concern,issue,12,dt):issue
     // A confirmed order reassures a particular guest. A brisk exchange
     // lands especially well for people who prefer a quick interaction.
@@ -277,13 +278,19 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       const angle=Math.atan2(origin.y+.081-aim.y,Math.hypot(dx,dz-.092))
       const down=Math.min(1.09,.78*angle)+.013*Math.cos(time*2.04)
       const yaw=.7*Math.atan2(dx,Math.max(.188,dz))
-      target.set(down,yaw,.037*Math.cos(.72*time),'YXZ')
+      // Eyes dart to a nearby voice first. Keep the neck's turn slow
+      // enough to follow a closing cover all the way across the lap.
+      const lead=mood.packing&&watching?dt:0
+      workPitch=turnToward(workPitch,down,15,3.5,lead)
+      workYaw=turnToward(workYaw,yaw,15,3.5,lead)
+      target.set(workPitch,workYaw,.037*Math.cos(.72*time),'YXZ')
       look.setFromEuler(target).multiply(restHead).premultiply(neckInverse)
       head.quaternion.slerp(look,task)
       joint.multiply(head.quaternion)
       headInverse.copy(joint).invert()
       shape[morph.blink]+=.174*down*task*(1-shape[morph.blink])
     }
+    watching=task>.001
     if(mood.company){
       // Store the physical bridge of the nose in actor coordinates. Only
       // the head rotation changes this point, never the pupil direction.

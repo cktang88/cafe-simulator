@@ -174,12 +174,27 @@ export function foldingProp(kind:'laptop'|'read',index:number,lap=false){
   const contact=object.getObjectByName('contact')
   cover.removeFromParent()
   batch(object).add(batch(cover))
+  // The curved spread sits higher in the middle than at the cut edge.
+  // Fill the squeezed page block and wrap the spine only as it shuts.
+  const binding=kind==='read'?group(object,0,.014,0):undefined
+  if(binding){
+    box(binding,mat(0xd5bf9c,.83),.065,.005,0,.129,.011,.174,.001)
+    box(binding,mat(bindings[index%bindings.length],.82),.001,.0045,0,.006,.036,.183,.002)
+    binding.visible=false
+    binding.scale.y=0
+  }
   function close(fraction:number){
     if(kind==='laptop'){
       cover.rotation.x=.214-(Math.PI/2+.214)*fraction
       cover.position.y=.012+.009*fraction
     }else{
       cover.rotation.z=-Math.PI*fraction
+      const shut=T.MathUtils.smoothstep(fraction,.84,1)
+      cover.position.y=.023-.009*shut
+      if(binding){
+        binding.visible=shut>0
+        binding.scale.y=shut
+      }
       if(contact){
         const folded=1-Math.max(0,Math.cos(cover.rotation.z))
         contact.scale.x=1-.5*folded

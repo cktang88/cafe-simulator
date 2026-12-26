@@ -3,7 +3,8 @@ import {fingers,handAxes,sleeve} from './guestHands'
 import {queuePose} from './queuePose'
 import {limb} from './limb'
 import {atTable,deskHeight,deskReach,inputBurst,readAcross,speechAt,turnToward,type TableMoment} from './guestMotion'
-import {guestProp,type TableProp} from './guestProps'
+import {packing} from './packing'
+import {foldingProp,guestProp,type TableProp} from './guestProps'
 import {dispose} from './build'
 import {drinking} from './sip'
 import {eating} from './eating'
@@ -24,6 +25,7 @@ export interface GuestLook {
   call:number
   sip:number
   lift:number
+  distraction?:number
   snack?:ReturnType<typeof eating>['state']
 }
 
@@ -48,9 +50,12 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   let stool=false,oval=false,folded=false
   let stance=0,rail=0
   const tall=rig==='m'
+  const packingUp=packing(tall,id)
+  let hinged:ReturnType<typeof foldingProp>|undefined
 
   function prepare(dt:number,time:number,seated:number,data:TableMoment){
-    const {pastime,furniture,seatHeight}=data
+    const {furniture,seatHeight,packing}=data
+    const pastime=packing?.prop??data.pastime
     weight=smoothstep(seated,.41,.94)
     sip.prepare(bite.busy?0:dt,data)
     bite.prepare(dt,data,!!sip.state.grip)
@@ -71,14 +76,20 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       dominant=(visitor?preferenceRoll(visitor,67+member*313):seed)<.47?1:-1
       stance=visitor?preferenceRoll(visitor,371+member*313):seed
     }
-    if(kind!==last){
+    const folding=kind&&packing?.prop
+    if(kind!==last||!!hinged!==!!folding){
       if(prop)dispose(prop)
-      prop=kind?guestProp(kind,id,lap):undefined
+      hinged=folding?foldingProp(folding,id,lap):undefined
+      prop=hinged?.object??(kind?guestProp(kind,id,lap):undefined)
       if(prop)root.add(prop)
-      handClock=time+phase
+      if(!folding)handClock=time+phase
       screen=mobile?prop?.getObjectByName('messages'):undefined
       last=kind
     }
+    const busy=data.checking||data.interrupted
+    packingUp.step(dt,!!(busy||look.sip),packing)
+    look.distraction=packing ? .18+.56*packingUp.glance : 0
+    hinged?.close(packingUp.fold)
     if(!weight){
       atEar=paused=emphasis=turn=look.down=look.call=0
       inLine.pose(dt,time,data,look)
@@ -88,11 +99,10 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     // A paused view may apply a shoulder turn numerous times without
     // advancing the captured track. Restore before the next mixer pass.
     inLine.capture()
-    const busy=data.checking||data.interrupted
     // Advance key taps, wrist motion and texting with one clock. Hold
     // that clock while listening, taking a drink or reading the screen.
     const typingNow=typing||pastime==='phone'
-    const active=typingNow&&!busy?inputBurst(time+phase,mobile)*(1-look.sip):0
+    const active=typingNow&&!busy&&!packing?inputBurst(time+phase,mobile)*(1-look.sip):0
     writing=dt?damp(writing,active,18,dt):active
     handClock+=dt*writing
     data.typing=typing?writing:undefined
@@ -131,8 +141,9 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     // On a desk the saucer sits beyond the keyboard. Lean into the
     // first and last part of the reach, then sit back for the sip.
     const leanIn=(typing||reading)?sip.state.grip*(1-look.lift)*.044:0
-    spine.rotateZ((posture+leanIn)*.61)
-    spine1.rotateZ((posture+leanIn)*.39)
+    const leanOver=posture+leanIn-.091*packingUp.glance+.098*Math.sin(Math.PI*packingUp.fold)
+    spine.rotateZ(leanOver*.61)
+    spine1.rotateZ(leanOver*.39)
     if(turn){
       const yaw=weight*turn*(1-look.sip)
       spine.rotateX(.114*yaw)
@@ -148,8 +159,9 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       look.target.copy(phone)
     }else if(typing||reading){
       prop?.position.set(0,height,reach)
-      const scan=reading?readAcross(time+phase):.05*Math.tanh(Math.sin(time*2.15)*1.8)
+      const scan=packing?0:reading?readAcross(time+phase):.05*Math.tanh(Math.sin(time*2.15)*1.8)
       look.target.set(scan,height+(typing?.111:.019),reach+(typing?.11:.026))
+      if(packing)packingUp.aim(look.target,packing.angle,height,reach)
     }
     return look
   }
@@ -237,6 +249,10 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
             hand.slerp(up,gesture)
           }
         }else if(gesture>.3)pose='chat'
+      }
+      if(packingUp.grasp){
+        packingUp.hand(!!i,aiming,hand,height,reach)
+        pose='page'
       }
       const hold=i?0:sip.state.grip
       if(hold){
