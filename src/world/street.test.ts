@@ -72,7 +72,7 @@ test('neighborhood lines both streets with recessed shops and covered displays',
     assert.ok(mesh.userData.noBake && !mesh.castShadow)
     const p=mesh.geometry.getAttribute('position')
     for(let i=0;i<p.count;i++){
-      assert.ok(p.getX(i)>=14 || p.getZ(i)<=-16)
+      assert.ok(p.getX(i)>=14 || p.getZ(i)<=-16 || p.getX(i)<-5.2 || p.getZ(i)>4.5)
     }
   }
   dispose(group)

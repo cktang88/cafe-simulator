@@ -4,6 +4,7 @@ import {batch,box,cyl,group,mat,pbr,plane,rod,type Point} from './build'
 import type {Palette} from './interior'
 import {StreetMesh} from './streetMesh'
 import {printSigns} from './storefrontSigns'
+import {upperStoreys} from './storefrontUpper'
 
 type Signs=ReturnType<typeof printSigns>
 type Pigment=number|T.Color
@@ -18,6 +19,7 @@ class Joinery {
   private metal=new StreetMesh()
   private stone=new StreetMesh(1.8)
   private canvas=new StreetMesh(.84)
+  private glass=new StreetMesh()
   private dark:T.Color
   private timber:T.Color
   private trim:T.Color
@@ -38,7 +40,7 @@ class Joinery {
   }
 
   frame(x:number,z:number,yaw:number){
-    for(const b of [this.paint,this.wood,this.metal,this.stone,this.canvas])b.frame(x,z,yaw)
+    for(const b of [this.paint,this.wood,this.metal,this.stone,this.canvas,this.glass])b.frame(x,z,yaw)
   }
 
   cornice(width:number){
@@ -95,6 +97,18 @@ class Joinery {
     const base=door ? 2.892 : 3.64-rise
     const low=door ? .013 : .678
     this.arch(x,r,base,rise)
+    // The existing pane faces into the café. The outer face catches the
+    // sky only when viewed from the sidewalk. Door leaves swing separately.
+    const edge=(i:number):Point=>{
+      const t=i*pi/20
+      return [x-r*Math.cos(t),base+rise*Math.sin(t),.001]
+    }
+    for(let i=0;i<20;i++) {
+      const a=edge(i),b=edge(i+1)
+      const foot=base-.012
+      this.glass.quad(0xdce9ed,[a[0],foot,.001],[b[0],foot,.001],b,a)
+    }
+    if(!door)this.glass.face(0xe0e9de,x,(base+low-.012)*.5,.001,r*2,base-low-.012,.41,1)
     for(const s of [-1,1]){
       const px=x+s*(r+.046)
       this.wood.box(this.trim,px,(base+low)*.5,.046,.117,base-low,.092)
@@ -160,6 +174,21 @@ class Joinery {
     const stone=pbr('marble',0xffffff,1,1,.22,.69)
     stone.color.setRGB(1.77,2.29,3.51)
     this.stone.draw(g,'sills and lintels',stone)
+    const pane=mat(0xffffff,.122,.34)
+    pane.transparent=true
+    pane.opacity=.099
+    pane.depthWrite=false
+    pane.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 view=normalize(vViewPosition);
+        float fresnel=pow(1.-abs(dot(view,normal)),4.);
+        vec3 reflected=inverseTransformDirection(reflect(-view,normal),viewMatrix);
+        outgoingLight+=vec3(.57,.68,.74)*smoothstep(-.12,.49,reflected.y);
+        diffuseColor.a*=1.+4.*fresnel;
+        #include <opaque_fragment>
+      `)
+    }
+    this.glass.draw(g,'exterior glass',pane)
     if(d.awning!=='none'){
       const linen=pbr('linen',0xffffff,1,1,.43,.92)
       linen.color.setRGB(3.11,2.31,1.61)
@@ -224,6 +253,7 @@ export function storefront(m:Palette,game:Game):T.Group {
   for(let i=0;i<5;i++)joinery.pier(6.178-i*3.08,.389)
   plane(flank,signs.fascia,0,4.007,.149,6.029,.565)
   joinery.finish(g)
+  upperStoreys(g,m.design)
   g.add(batch(signage))
   g.traverse(o=>{
     o.userData.noBake=true

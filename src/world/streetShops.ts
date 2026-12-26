@@ -297,5 +297,9 @@ export function shops(g:T.Group) {
   row(corner,-36.88,-half,[6.2,5.2,6.7],[4,2,0],false)
   row(7.89,front,half,[5.59,6.73],[1,3],false)
   row(35.79,-11.1,Math.PI,[5.73,7.17,6.17],[2,5,4],false)
+  // The café shares its party walls with two small commercial terraces.
+  // They close the opposite ends of the sidewalk in exterior views.
+  row(-5.25,-8.25,Math.PI,[6.18,6.73,5.84],[3,1,2],false)
+  row(5.25,22.98,half,[5.93,6.21,6.29],[1,6,5],false)
   block.finish(g)
 }
