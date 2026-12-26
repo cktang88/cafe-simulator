@@ -26,9 +26,17 @@ Sources checked on 26 December 2026. Reviews are useful evidence about the exper
 
 **Small talk** is optional. Regulars can follow up on a previous conversation, exacting guests care about an accurate read-back, and a commuter in a hurry often appreciates a quick response. Payment remains tied to serving the order. [Characters and recorded motion](people.md) and [audio](audio.md) cover the 3D and sound production.
 
+## Working a line
+
+Tap a portrait or press **↑** or **↓** to change tickets. On a phone, tap the ticket count beside the clock to step through the line. The red countdown on a portrait warns that someone may leave soon. A star marks an order the crew is holding for you. Choose **Pass to team** if you want the next available employee to handle it.
+
+Tap a guest’s name or their words, or press **T**. Service pauses while you talk. Use the arrows to choose a reply, then **Enter** to say it. **Escape** goes back without answering. To check on a seated party, tap the seat count and choose their name.
+
+If you switch tickets during prep, tap the button marked **In prep** or **Prep paused** to return to your order. **Resume** restarts the clock. When several drinks are ready, the slip above the portraits keeps the most urgent other handoff in reach. You can serve it without losing the order you were reading.
+
 ## At pickup
 
-An exacting guest can notice an overlong shot, clumps of matcha or too much ice. Even a good cup can cool or melt on the counter. When **Check drink** appears on a ready ticket, tap it or press **T** to hear the guest. The clock stops while you talk. You can also serve immediately and accept the effect on tips and reviews.
+An exacting guest can notice an overlong shot, clumps of matcha or too much ice. Even a good cup can cool or melt on the counter. When **Check drink** appears on a ready ticket, tap it or press **T** to hear the guest. The clock stops while you talk. The handoff shortcut also opens that conversation. Only **Serve anyway** on the guest’s receipt bypasses it. Doing so can cost you tips and hurt the review.
 
 **Remake one drink** shows the cost and prep time. The first cup goes to waste. The second uses fresh stock, including a lid and cup for takeaway. Staff keep the original ticket, place and deadline. **Take 25% off one drink** includes that cup’s oat milk or extra shot. Food, gifts and the rest of the round keep their original prices. Either choice settles that complaint once. The [register](register.md) and the receipt update together.
 
@@ -37,3 +45,15 @@ An exacting guest can notice an overlong shot, clumps of matcha or too much ice.
 ## Testing a change
 
 Run `node --import tsx --test src/sim/{house,tables,dialogue,incidents,cupCheck,remake}.test.ts` for focused simulation checks. Run `node --import tsx tools/policies.mjs` for phone and desktop controls. `node --import tsx tools/check-cup.mjs` checks both remedies through handoff and reload. Set `WEBGL=1` to check the speaking guest and the remake in the 3D café. `node tools/audio.mjs` checks the browser mix. The [review board](priorities.md) records larger trials.
+
+For queue and conversation checks, run the commands below from the project root. The last check projects eyes from the animated guest rigs onto the live interface without rendering the shop.
+
+```sh
+node --import tsx tools/service-queue.mjs
+node --import tsx tools/handoff.mjs
+node --import tsx tools/conversations.mjs
+node --import tsx tools/check-in.mjs
+READY=1 node --import tsx tools/people/check-till.mjs
+```
+
+Use `WEBGL=1 TICKETS=1 node --import tsx tools/check-cup.mjs` to render just the phone and desktop pickup views.
