@@ -4,6 +4,7 @@ import { cents, clamp, pick, random, recordLoss, weighted, type LossReason } fro
 import { drinkStation, timeFactor } from './equipment'
 import { freeQty, merge } from './inventory'
 import { available } from './products'
+import { marketShares, priceTolerance, withinReach } from './market'
 import type { Category, Game, Order, Product } from './types'
 
 // A face stays paired with its name when that guest comes back. Prefer fresh
@@ -68,11 +69,21 @@ const hourlyTraffic = [2.2, 4, 6.3, 8.6, 7.1, 4.8, 4.5, 6.9, 6.2, 4.8, 5.2, 4.7,
 // listed products. Compare each item with the suggested price for its
 // actual recipe. Category weights keep a rack of shirts from drowning out
 // the coffee board. Saturation limits the effect of a single loss leader.
-export function pricingImpact(g: Game) {
-  const weight = [.82,.14,.04]
+function board(g:Game){
+  const stocked=g.products.filter(p=>p.enabled&&available(g,p)>0)
+  const menu=stocked.filter(withinReach)
+  return {stocked,menu}
+}
+
+export function pricingImpact(g:Game){
+  const {menu,stocked}=board(g)
+  return prices(menu.length?menu:stocked)
+}
+
+function prices(menu:Product[]) {
+  const weight = marketShares
   const sums = [0,0,0], counts = [0,0,0]
-  for (const p of g.products) {
-    if (!p.enabled || available(g,p)<1) continue
+  for (const p of menu) {
     const group = p.temp ? 0 : p.category==='bakery' ? 1 : 2
     const exposure = p.special ? 1.6 : 1
     sums[group] += exposure * Math.log(clamp(p.price/p.suggested,.55,2))
@@ -94,10 +105,10 @@ export function forecast(g: Game, hour: number): number {
   const weekend = (g.day - 1) % 7 >= 5
   const day = weekend ? (hour < 9 ? .66 : hour < 14 ? 1.3 : 1.1) : 1
   const reach = g.campaigns.reduce((boost,p) => boost + campaigns.find(c => c.id === p.id)!.reach, 1)
-  const menu = g.products.filter(p => p.enabled)
+  const {menu,stocked}=board(g)
   const selection = .84 + Math.min(menu.length, 12) * .01 +
-    Math.min(menu.filter(p => p.special && available(g,p)>0).length, 3) * .035
-  const {traffic}=pricingImpact(g)
+    Math.min(menu.filter(p => p.special).length, 3) * .035
+  const {traffic}=prices(menu.length?menu:stocked)
   const reputation = 1 + (g.reputation - 4) * .22
   const room = .86 + comfort(g) / 350
   return cents((hourlyTraffic[Math.floor(hour) - 5] ?? 0) * weather * day * reach * selection * reputation * room * traffic * g.demand)
@@ -238,13 +249,11 @@ export function arrive(g: Game, tutorial = false): void {
   const merch = menu.filter(p => p.category === 'merch')
   const choose = (options: Product[]) => weighted(g, options, p => preference(g,profile,p,previous?.favorite))
   // The opening visitor gives a new café some leeway, but still has a budget.
-  const tolerance = Math.max(tutorial?1.16:0,profile.budget * (.98 + random(g) * .25))
+  const tolerance = Math.max(tutorial?1.16:0,priceTolerance(profile.budget,random(g)))
   const affordable = (p: Product) => p.price / p.suggested <= tolerance
   const options = menu.filter(affordable)
   if (!menu.length) return walkAway(g, name, 'Sold out', 'found the menu sold out.')
   if (!options.length) return walkAway(g, name, 'High prices', 'found the menu too expensive.')
-  if (!tutorial && !drinks.length && random(g) > (bakes.length ? .54 : profile.shop))
-    return walkAway(g, name, 'No drinks', 'wanted a drink, but none were available.')
 
   const partyRoll = random(g)
   const group = tutorial ? 1 : partyRoll < profile.group ? (partyRoll < profile.group*.25 ? 3 : 2) : 1
@@ -252,28 +261,38 @@ export function arrive(g: Game, tutorial = false): void {
   // before choosing a product so a long drink menu doesn't crowd out
   // people buying a gift, picking up breakfast or returning for a pastry.
   const food=bakes.filter(affordable),gifts=merch.filter(affordable)
+  const beverages=drinks.filter(affordable)
   const favorite=options.find(p=>p.id===previous?.favorite)
   function purpose() {
-    if(tutorial)return drinks.find(p=>p.id==='latte-hot'&&affordable(p))
-    if(!food.length&&!gifts.length)return
+    if(tutorial)return beverages.find(p=>p.id==='latte-hot')??choose(beverages)??choose(food)??choose(gifts)
+    if(!food.length&&!gifts.length)return choose(beverages)
     if(favorite&&!favorite.temp&&random(g)<.49)return favorite
-    const gift=gifts.length?profile.shop*.34+(gifts.some(p=>p.special)?.024:0):0
+    // A shopper looking for breakfast will not buy a shirt in its place.
+    // Keep these choices separate even when there is no coffee on offer.
+    const gift=gifts.length?profile.shop*(drinks.length?.34:.53)+(gifts.some(p=>p.special)?.024:0):0
     const breakfast=g.time<10*60?1.28:1
     const snack=food.length?profile.pastry*.22*breakfast+(food.some(p=>p.special)?.041:0):0
     const roll=random(g)
     if(roll<gift)return choose(gifts)
     if(roll<gift+snack)return choose(food)
+    if(drinks.length)return choose(beverages)
+    // Some guests settle for a pastry if they cannot get their drink.
+    if(food.length&&roll<gift+.23+profile.pastry*.41)return choose(food)
   }
-  const target=purpose() || choose(drinks.filter(affordable))
-  if (!target && drinks.length && !tutorial)
-    return walkAway(g,name,'High prices','decided the drinks were outside their budget.')
-  const main = target || choose(options)!
+  const main=purpose()
+  if(!main){
+    if(drinks.length)return walkAway(g,name,'High prices','decided the drinks were outside their budget.')
+    if(g.products.some(p=>p.enabled&&p.temp))return walkAway(g,name,'Sold out','couldn’t get a drink before they sold out.')
+    return walkAway(g,name,'No drinks','wanted a drink, but none were on the menu.')
+  }
   const party = main.category==='merch' ? 1 : Math.min(group, available(g,main))
   const wantsSeat = main.category !== 'merch' && random(g) < profile.dineIn
   const room = seats(g) - occupied(g) >= party
   if (!tutorial && wantsSeat && !room && random(g) < .58) return walkAway(g, name, 'No seating', 'couldn’t find a seat.')
   const needCups = !!main.temp && freeQty(g, 'cups') < party
-  if (needCups && !room) return walkAway(g, name, 'No cups', 'needed a takeaway cup.')
+  const inAHurry=profile.name==='Commuter'||profile.name==='Office run'||profile.name==='Shift worker'
+  if (needCups && (!room||!tutorial&&!wantsSeat&&random(g)<(inAHurry?.93:.54)))
+    return walkAway(g, name, 'No cups', 'needed a takeaway cup.')
   const takeaway = !needCups && (!wantsSeat || !room)
   const regular = !!previous
   const quote=regular && main.id === previous.favorite ? 'The usual, please!' :
