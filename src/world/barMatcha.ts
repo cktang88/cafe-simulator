@@ -81,7 +81,7 @@ export function bowl(k:Fixture,filled=true) {
 
 // A curved bamboo scoop cut from the wall of a tube. Two thin surfaces
 // and rolled edges preserve its hollow section from both sides.
-function scoop(k:Fixture) {
+export function scoop(k:Fixture) {
   const point = (u:number,v:number):XYZ => {
     const tip = Math.max(0,(u-.785)/.215)
     const w = 3.9 + 1.9*tip
@@ -101,7 +101,7 @@ function scoop(k:Fixture) {
   k.shadow([0,.25,0],174,16,true)
 }
 
-function teaTin(k:Fixture) {
+export function teaTin(k:Fixture) {
   k.shadow([0,.3,0],119,119)
   k.lathe('steel',0xe6d1bd,origin,[
     [0,2],[37,1],[40,1],[41,4],[41,44],[40,46],[40,49],[40,55],

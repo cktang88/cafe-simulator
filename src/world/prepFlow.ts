@@ -83,7 +83,7 @@ export function steam(parent:T.Group,radius=.044) {
     root.position.copy(source)
     root.visible=amount>.001
     if(!root.visible)return
-    material.opacity=.128*amount
+    material.opacity=.066*amount
     for(let i=0;i<cloud.count;i++) {
       const t=(time*(.52+.08*(i%4))+i*.59)%1
       const side=i%2?1:-1

@@ -2,7 +2,7 @@
 // Build each prop just once, and move an independent group for each step.
 import * as T from 'three'
 import {Fixture,origin,right,turn,silver,steel,brass,walnut,vanilla,spin} from './barGeometry'
-import {bowl,whiskBrush,sieve} from './barMatcha'
+import {bowl,whiskBrush,sieve,scoop as bambooScoop,teaTin} from './barMatcha'
 import {pourKettle,iceScoop} from './barTea'
 import {pitcher,scale} from './barTools'
 import {seeded} from './barMaterials'
@@ -81,8 +81,19 @@ function citrus(k:Fixture) {
   })
 }
 
+function teaTray(k:Fixture) {
+  k.shadow([0,-13.6,0],481,325,true)
+  k.box('wood',0x56321e,[0,-9,0],[413,9,297],3)
+  for(let i=-8;i<=8;i++)k.box('wood',i%2?0x75442d:0x7c492d,[0,-3,i*16.42],[397,6,16],1.2)
+  for(const sign of [-1,1]){
+    k.box('wood',0x592e19,[sign*201,-.8,0],[9,21,288],2.6)
+    k.box('wood',0x744220,[0,-.8,sign*144],[411,21,9],2.7)
+    k.rod('copper',brass,[-198,9,sign*144],[198,9,sign*144],.86,8)
+  }
+}
+
 const tools={
-  basket,filterCone,infusion,citrus,sieve,whisk:whiskBrush,scoop:iceScoop,kettle:pourKettle,
+  basket,filterCone,infusion,citrus,sieve,teaTray,bambooScoop,teaTin,whisk:whiskBrush,scoop:iceScoop,kettle:pourKettle,
   bowl:(k:Fixture)=>bowl(k,false),
   pitcher:(k:Fixture)=>pitcher(k,origin,0,false,false),
   scale:(k:Fixture)=>scale(k,origin),

@@ -1,0 +1,64 @@
+import * as T from 'three'
+import type {Brand,Order,Product} from '../sim'
+import type {Step} from '../sim/preparation'
+import {dispose,shade,type Point} from './build'
+import {makeDrink} from './drink'
+
+export interface PrepRecipe {
+  product:Product
+  brand:Brand
+  order:Pick<Order,'takeaway'|'modifier'>
+  detail:boolean
+}
+export interface Motion {
+  time:number
+  fill:number
+  flow:number
+  finish:number
+  measure?:number
+}
+export interface PrepShot {
+  station:'bar'|'tea'|'wrap'
+  center:Point
+  eye:Point // offset from center
+  span:[number,number] // width and height of the important action, in meters
+  still:T.Group
+  live:T.Group
+  pose:(motion:Motion)=>void
+}
+export type PrepStep=(r:PrepRecipe,step:Step)=>PrepShot
+
+export function shot(station:PrepShot['station'],center:Point,eye:Point,span:[number,number]):PrepShot {
+  return {station,center,eye,span,still:new T.Group(),live:new T.Group(),pose:()=>{}}
+}
+
+// The meter can sweep both ways, but the cup only fills in one direction.
+// Slow to a trickle for a late input, then settle when the player commits.
+export function motion(time:number,progress:number,finish:number):Motion {
+  const settle=T.MathUtils.smoothstep(finish,0,1)
+  const charge=1-Math.exp(-2.04*progress)
+  const fill=.125+.763*charge
+  return {
+    time,fill:fill+(1-fill)*settle,finish:settle,
+    flow:(1-.69*charge)*(1-T.MathUtils.smoothstep(finish,.04,.75)),
+  }
+}
+
+export function serving(r:PrepRecipe,base?:string) {
+  const p=r.product
+  const product=base?{...p,temp:'hot' as const,base,flavor:'',topping:''}
+    :r.order.modifier==='Oat milk'?{...p,milk:'oat' as const}:p
+  const cup=makeDrink(product,r.detail)
+  if(typeof document!=='undefined'){
+    const size=p.temp==='iced'&&!base?.12:product.base==='espresso'?.145:.215
+    shade(cup,0,.00014,0,size,size,.69)
+  }
+  return cup
+}
+
+export function clearShot(s:PrepShot) {
+  for(const root of [s.still,s.live]){
+    root.traverse(m=>{if(m instanceof T.InstancedMesh)m.dispose()})
+    dispose(root)
+  }
+}
