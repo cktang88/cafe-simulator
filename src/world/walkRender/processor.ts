@@ -47,7 +47,7 @@ export function processor(api:Raster,sky:Sky){
   const still:{slot:number;bound:number[]}[]=[],actors=new Map<number,Handle>()
   let next=0
   function light(values:number[]){
-    if(values.length!==94||sky.count<0||sky.count>3)throw Error('Invalid lighting')
+    if(values.length!==95||sky.count<0||sky.count>3)throw Error('Invalid lighting')
     heap.f(lights,96).set(values)
     const refs=heap.ui(lights,96)
     refs[55]=cube

@@ -12,7 +12,7 @@ async function kernel(){
   return instance.exports as Raster
 }
 const sun=():Sky=>{
-  const values=new Array<number>(94).fill(0)
+  const values=new Array<number>(95).fill(0)
   const ident=new T.Matrix4()
   ident.toArray(values)
   values[41]=.82
@@ -168,4 +168,46 @@ test('dining lamps reach tables and seated guests during camera travel',async()=
   assert.ok(day.table>unlit.table&&day.table<rain.table&&rain.table<warm.table)
   assert.ok(rain.guest>day.guest&&rain.guest<warm.guest)
   assert.ok(measure({brightness:.2}).guest<warm.guest)
+})
+
+test('walking keeps both menu rows, pastry tickets and apron on the task-light circuit',async()=>{
+  const settings=sun(),engine=processor(await kernel(),settings)
+  const pose=camera(),camera3D=new T.PerspectiveCamera(60,1,.014,70)
+  // A fixed receiver on the board, another on each ticket rail and an
+  // animated receiver facing the staff side of the tea counter.
+  const probes=[
+    {x:.634,y:2.66,z:4.16,towards:-1},
+    {x:.634,y:1.79,z:4.16,towards:-1},
+    {x:1.755,y:1.237,z:-.259,towards:-1},
+    {x:1.755,y:1.478,z:-.259,towards:-1},
+    {x:-.61,y:1.13,z:2.93,towards:1},
+  ]
+  for(const [i,{x,y,z,towards}] of probes.entries()){
+    const moving=i===4,part=tri(0,+moving,[.073,.046,.035])
+    const piece=part.meshes[0]
+    piece.vertex=new Float32Array([[-.09,-.08],[.09,-.08],[0,.1]].flatMap(
+      ([u,v])=>[x+u*towards,y+v,z,0,0,towards,1,1,1,0,0]))
+    piece.bound=[x,y,z,.18]
+    engine.add(part)
+  }
+  pose.palettes=[Float32Array.from(new T.Matrix4().elements)]
+  pose.moving=[1,0]
+  const measure=(task:number,room=1)=>{
+    const values=settings.values
+    values[58]=1
+    values[61]=room
+    values.splice(87,8,1,.61,.36,0,1.31,1,1,task)
+    engine.light(values)
+    return probes.map(({x,y,z,towards})=>{
+      camera3D.position.set(x,y,z+towards*.22)
+      camera3D.lookAt(x,y,z)
+      camera3D.updateMatrixWorld()
+      pose.eye=camera3D.position.toArray()
+      pose.vp=new T.Matrix4().multiplyMatrices(camera3D.projectionMatrix,camera3D.matrixWorldInverse).toArray()
+      return engine.frame(pose).rgba[(44*88+44)*4]
+    })
+  }
+  const dark=measure(0),bright=measure(1)
+  bright.forEach((value,i)=>assert.ok(value>dark[i]+12,'receiver '+i))
+  assert.deepEqual(measure(0,2),measure(1,2))
 })

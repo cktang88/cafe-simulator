@@ -20,6 +20,7 @@ export function sunState(l:Lens){
       ...camera.position.toArray(),config.exposure.value,...(scene.background as T.Color).toArray(),u.uEnvPower.value,
       ...orientation.elements,0,sun.shadow.normalBias,sun.shadow.bias,config.night.value,config.cloud.value,
       config.rain.value,config.exterior.value,...points,0,...config.lampTint.value.toArray(),...config.lampSettings.value.toArray(),
+      config.taskLight.value,
     ]
     return {values,count:u.uPointCount.value}
   }finally{light.dispose()}

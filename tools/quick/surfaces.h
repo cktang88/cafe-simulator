@@ -141,31 +141,101 @@ static float lantern(V3 p,float x,float z){
 static V3 root(V3 c){
   return (V3){__builtin_sqrtf(maxf(0,c.x)),__builtin_sqrtf(maxf(0,c.y)),__builtin_sqrtf(maxf(0,c.z))};
 }
-// Match the table and guest spill in pendantLight.ts and liveLight.ts.
-// The walking pass already has the world-space normal and lamp controls.
-static V3 diningLight(V3 c,V3 p,V3 n,int moving){
-  float side=__builtin_fabsf(p.x);
-  if(p.z>=.46f||p.z< -8.03f||side>5||p.y>2.84f||env->fixture.z<=0)return c;
-  float scaleLight=moving?(.372f*3.28f)*maxf(env->night,.31f*env->cloud):
-    (.43f*1.71f)*(.25f+.33f*env->cloud+1.85f*env->night);
-  if(scaleLight<=0)return c;
+// Match the local pools in pendantLight.ts and liveLight.ts. The depth
+// buffer is not needed here because samples already have a surface normal.
+static float diningLight(V3 p,V3 n){
   float row=minf(2,maxf(0,(-p.z-2.12f)/2.19f));
   float weight=smooth(.24f,.76f,frac(row));
   float k=__builtin_floorf(row)+weight;
   V3 v={(p.x<0?-2.66f:2.66f)-p.x,2.69f-.06f*__builtin_fabsf(k-1)+env->fixture.x-p.y,
         -2.12f-2.19f*k-p.z};
-  float lateral=square(v.x)+square(v.z)+4.7961f*weight*(1-weight);
+  float lateral=square(v.x)+square(v.z)+square(2.19f)*weight*(1-weight);
   float opal=smooth(.74f,1.26f,env->fixture.y);
   float radius=minf(2.56f,maxf(.26f,.18f*env->fixture.w+.68f*v.y*env->fixture.y+.55f*opal));
-  if(lateral>=square(radius)||v.y<=.035f)return c;
+  if(lateral>=square(radius)||v.y<=.035f)return 0;
   float d2=lateral+square(v.y),incidence=dot(v,n)/__builtin_sqrtf(d2);
   float facing=maxf(0,.13f*opal+(1-.13f*opal)*incidence);
   float beam=1-smooth(.04f,square(radius),lateral);
   float clearance=.34f+.66f*smooth(.035f,.68f,p.y);
-  float flux=beam*facing*clearance*smooth(.035f,.51f,v.y)/(1+.32f*d2);
+  return beam*facing*clearance*smooth(.035f,.51f,v.y)/(1+.32f*d2);
+}
+static float barLight(V3 p,V3 n,int moving){
+  float x=p.x< -1.565f?-2.52f:p.x<.34f?-.61f:1.29f;
+  float extra=0,radius;
+  if(moving){
+    float first=p.x<-.61f?-2.52f:-.61f,pitch=p.x<-.61f?1.91f:1.90f;
+    float weight=smooth(.29f,.71f,(p.x-first)/pitch);
+    x=first+pitch*weight;
+    extra=2.8f*weight*(1-weight);
+  }
+  V3 v={x-p.x,2.32f+env->fixture.x-p.y,-.18f-p.z};
+  if(v.y<=.02f)return 0;
+  if(moving)radius=minf(1.78f,.38f+.35f*env->fixture.w+
+    .95f*env->fixture.y*minf(1.12f,maxf(.66f,.5f+.51f*v.y)));
+  else radius=minf(.945f,.16f*env->fixture.w+.473f*v.y*env->fixture.y);
+  float radial=square(v.x)+square(v.z)+extra;
+  if(radial>=square(radius))return 0;
+  float d2=dot(v,v),incidence=dot(v,n)/__builtin_sqrtf(d2);
+  if(moving)return (1-smooth(.12f,square(radius),radial))*maxf(0,.23f+.77f*incidence)
+        *smooth(.02f,.48f,v.y)/(.54f+d2+extra);
+  return .92f*(1-smooth(.014f,1,radial/square(radius)))*maxf(0,incidence)
+        *smooth(.08f,.55f,v.y)/(1+.32f*d2);
+}
+static float stripWash(float level,float depth,float first,float pitch,float tiers){
+  float i=minf(tiers-1,maxf(0,__builtin_ceilf((level-first)/pitch)));
+  float below=first+i*pitch-level,reach=maxf(.08f,depth);
+  float profile=reach/(.18f+square(reach)+square(below));
+  float under=smooth(.006f,.115f,below)*(1-smooth(.36f,i<.5f?.823f:.61f,below));
+  return under*profile*(1-smooth(.25f,.56f,__builtin_fabsf(depth)));
+}
+static float taskWash(V3 p,V3 n,V3 c){
+  float wash=0,x=__builtin_fabsf(p.x),up=maxf(0,n.y);
+  if(p.z>3.365f){
+    float shelf=1-smooth(1.02f,1.32f,__builtin_fabsf(x-2.94f));
+    wash=1.21f*shelf*stripWash(p.y,p.z-3.976f,1.553f,.49f,3);
+    float sink=1-smooth(.032f,.23f,__builtin_fabsf(p.y-.948f));
+    wash+=.45f*shelf*sink*up*(1-smooth(.2f,.48f,__builtin_fabsf(p.z-3.976f)));
+    float board=(1-smooth(1.08f,1.59f,x))*smooth(4.02f,4.142f,p.z);
+    float beam=smooth(1.12f,1.82f,p.y)*(1-smooth(2.83f,3.128f,p.y));
+    float spot=1-smooth(.18f,.71f,__builtin_fabsf(x-.634f));
+    float pigment=dot(c,(V3){.5f,.4f,.1f});
+    float reflectance=.34f+1.41f*smooth(.014f,.104f,pigment);
+    wash+=reflectance*board*beam*(.68f+.38f*spot*smooth(1.46f,2.72f,p.y));
+    float work=(1-smooth(.9f,1.72f,x))*(1-smooth(.24f,.5f,__builtin_fabsf(p.z-3.83f)));
+    wash+=work*(1-smooth(.96f,1.59f,p.y))*(.12f+.31f*up);
+  }else if(__builtin_fabsf(p.z+.022f)<.59f&&__builtin_fabsf(p.x-1.755f)<.93f){
+    float tray=1-smooth(.48f,.74f,__builtin_fabsf(p.x-1.755f));
+    float front=1-smooth(.27f,.53f,__builtin_fabsf(p.z+.022f));
+    float tiers=smooth(.97f,1.19f,p.y)*(1-smooth(1.55f,1.68f,p.y));
+    wash+=.94f*tray*front*tiers*(.73f+.27f*up);
+  }else if(p.x< -4.03f&&__builtin_fabsf(p.z-.19f)<1.95f){
+    float shelf=1-smooth(1.45f,1.8f,__builtin_fabsf(p.z-.19f));
+    wash+=1.21f*shelf*stripWash(p.y,-4.546f-p.x,1.248f,.536f,4);
+  }
+  return wash*(.31f+.69f*smooth(-.76f,.12f,n.y))*env->taskLight;
+}
+static float worktop(V3 p,V3 n){
+  float side=p.z>2?1:-1,depth=p.z>2?3.83f:.17f;
+  float band=1-smooth(.53f,1.64f,__builtin_fabsf(p.z-depth));
+  float width=1-smooth(2.32f,3.72f,__builtin_fabsf(p.x));
+  float face=maxf(0,.33f+.67f*(-.47f*n.y+.88f*side*n.z));
+  float height=smooth(.86f,1.15f,p.y)*(1-smooth(1.58f,2.04f,p.y));
+  return .86f*env->taskLight*width*band*height*face*smooth(.12f,.53f,p.z);
+}
+static V3 roomLight(V3 c,V3 p,V3 n,int moving){
+  if(p.z< -8.03f||p.z>4.31f||__builtin_fabsf(p.x)>5||p.y>3.24f||env->fixture.z<=0)return c;
+  float strength=moving?.372f*maxf(env->night,.31f*env->cloud):.43f*(.25f+.33f*env->cloud+1.85f*env->night);
+  if(strength<=0)return c;
+  float flux=0;
+  if(p.z<.46f&&p.y<2.84f)flux+=(moving?3.28f:1.71f)*diningLight(p,n);
+  if(p.z> -1.96f&&p.z<1.6f&&p.y<2.84f)flux+=barLight(p,n,moving);
+  if(moving&&p.z>.12f)flux+=worktop(p,n);
+  flux*=env->fixture.z;
+  if(!moving&&p.y>.764f&&env->taskLight>0)flux+=taskWash(p,n,c)*(.42f+env->night*.21f);
+  if(flux<=0)return c;
   float limit=moving?.74f:.76f;
   V3 bounded={minf(limit,c.x),minf(limit,c.y),minf(limit,c.z)};
-  return add(c,scale(mul(root(bounded),env->lampTint),flux*env->fixture.z*scaleLight));
+  return add(c,scale(mul(root(bounded),env->lampTint),flux*strength));
 }
 // Same curb posts and door lights as weather.ts, sampled only at night.
 static V3 nightLights(V3 c,V3 p){

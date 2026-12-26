@@ -16,6 +16,7 @@ typedef struct {
   u32 lightCount;
   V3 lampTint;
   V4 fixture;
+  float taskLight;
 } Lighting;
 static const Lighting *env;
 static float linear[256];
@@ -242,7 +243,7 @@ static V3 surface(const Target *t,Sample s,float *alpha){
     if(m->flags&4088u)result=special(result,color,p,v,n,rough,m->flags,alpha);
   }
   result=lerp(env->fog,result,negativeExp(square(env->density/s.z)));
-  if(env->back==1&&!(m->flags&1))result=diningLight(result,p,n,d->features&4);
+  if(env->back==1&&!(m->flags&1))result=roomLight(result,p,n,d->features&4);
   float exterior=env->back>1.5f?p.x-2.704f:maxf(-8.048f-p.z,p.x-5.048f);
   if(exterior>.012f){
     float haze=(.048f+.051f*env->cloud+.097f*env->rain)*smooth(.2f,14,exterior)+.43f*smooth(14,37,exterior);
