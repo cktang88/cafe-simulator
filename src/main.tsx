@@ -13,7 +13,7 @@ import { ArrowRight,Check,Coffee,Settings2,Volume2,VolumeX,X, CircleHelp, DoorCl
 import {openStore,type Save,type WriteState} from './state'
 import {preference,setPreference} from './preferences'
 import {sound,prepCue} from './audio'
-import {tick,openDay,nextDay,closeDay,serveOrder,startOrder,finishOrder,formatTime,money} from './sim'
+import {tick,openDay,openingHelp,nextDay,closeDay,serveOrder,startOrder,finishOrder,formatTime,money} from './sim'
 import {BrandEditor} from './Brand'
 import {Desk,Journal,Report,Settings,Situation,tabs,Guide} from './menus'
 import {art} from './Art'
@@ -189,7 +189,11 @@ function App(){
  <Floor game={g} go={go} change={change} tab={tab} quality={quality} visit={visit} room={room} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
- open={()=>{if(change(()=>openDay(g))){pause(false);sound.effect('door',1,'door');select('')}}} show={show} controls={controls}/>
+ open={()=>{
+   const help=openingHelp(g)
+   if(help){go(help.tab);if(!help.offer)msg(help.message);return}
+   if(change(()=>openDay(g))){pause(false);sound.effect('door',1,'door');select('')}
+ }} show={show} controls={controls}/>
  </div>}
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={accuracy=>{
  change(()=>finishOrder(g,prep.id,accuracy));sound.effect('plate');make('');msg('Technique '+Math.round(accuracy*100)+'% · Ready to serve')

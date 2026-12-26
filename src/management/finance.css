@@ -15,3 +15,25 @@
 @container desk (max-width: 640px) {
   .mg .mg-finance { grid-template-columns: minmax(0,1fr); }
 }
+
+/* A folded offer from the roaster tucked into the accounts book. */
+.mg .roaster-letter {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,1fr); gap:26px;
+  padding:20px 24px; color:#442f20; overflow-wrap:anywhere;
+  background:linear-gradient(104deg,#fff9e775,transparent 68%),var(--paper-fiber, url('/ui/paper.webp')) #f3e1bd;
+  background-blend-mode:normal,multiply; background-size:auto,260px;
+  border:1px solid #ae80443d; box-shadow:0 2px #bda37a74,0 6px 8px #68441718;
+}
+.mg .roaster-letter h3 { color:var(--mg-green); }
+.mg .roaster-invoice { border-left:1px dashed #8a612774; padding-left:25px; }
+.mg .roaster-invoice dl { margin:0; }
+.mg .roaster-invoice dl>div {
+  display:flex; align-items:baseline; gap:5px 12px; flex-wrap:wrap;
+  font-size:13px; border-bottom:1px solid #a5804b3a; padding:4px 0;
+}
+.mg .roaster-invoice dl>div:last-child { font-weight:740; color:var(--mg-green); border-bottom:3px double #8a612770; }
+.mg .roaster-invoice dd { margin:0 0 0 auto; font:500 13px var(--mono); }
+@container desk (max-width: 640px) {
+  .mg .roaster-letter { grid-template-columns:minmax(0,1fr); padding:16px; gap:12px; }
+  .mg .roaster-invoice { padding:0; border:none; }
+}

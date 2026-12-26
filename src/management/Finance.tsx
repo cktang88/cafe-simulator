@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { BadgeDollarSign, ReceiptText } from 'lucide-react'
 import {
-  borrow, breakEven, fixedCosts, INTEREST, margin, MAX_LOAN, profit, RENT, repay,
+  borrow, breakEven, cashChange, fixedCosts, INTEREST, margin, MAX_LOAN, profit, RENT, repay,
   restockQuote, setBudget, spending, weekday, type Game, type Ledger,
 } from '../sim'
 import { cash, Choices, LinkButton, Meter, Metric, money, Stepper, type PanelProps } from './common'
+import {SupplierAccount} from './SupplierAccount'
 import './finance.css'
 
 const interest = (balance: number) => Math.round((balance * INTEREST + Number.EPSILON) * 100) / 100
@@ -55,7 +56,7 @@ function Credit({game, change}: Pick<PanelProps,'game'|'change'>) {
 
 function Days({all, selected, select}: {all: Ledger[]; selected: Ledger; select: (day: number) => void}) {
   const [mode, setMode] = useState('sales')
-  const metric = (l: Ledger) => mode === 'sales' ? l.sales : mode === 'flow' ? profit(l) : margin(l)
+  const metric = (l: Ledger) => mode === 'sales' ? l.sales : mode === 'flow' ? cashChange(l) : margin(l)
   const entries = all.slice(-10)
   const max = Math.max(1, ...entries.map(metric))
   const min = Math.min(0, ...entries.map(metric))
@@ -120,12 +121,17 @@ function DailyLedger({game, ledger, all, select, go}: {
       <SummaryLine label="Cash out" value={spending(ledger)} emphasis/>
     </div>
     <div className="mg-callout">
-      <SummaryLine label="Net cash flow" value={profit(ledger)} emphasis/>
-      <small>Before borrowing and repayments</small>
+      <SummaryLine label="Before financing" value={profit(ledger)}/>
+      {!!ledger.creditChange&&<SummaryLine label="Bank credit change" value={ledger.creditChange}/>}
+      {!!ledger.supplierDrawn&&<SummaryLine label="Supplier advance" value={ledger.supplierDrawn}/>}
+      {!!ledger.supplierPaid&&<SummaryLine label="Supplier payment" value={-ledger.supplierPaid}/>}
+      <SummaryLine label="Net cash flow" value={cashChange(ledger)} emphasis/>
     </div>
     <div className="mg-stack mg-tight">
       <SummaryLine label="Goods sold at cost" value={ledger.costOfGoods}/>
       <SummaryLine label="Waste at cost" value={ledger.waste}/>
+      {!!ledger.wasteAtClose?.pantry&&<small>Expired ingredients · {money(ledger.wasteAtClose.pantry)}</small>}
+      {!!ledger.wasteAtClose?.bakery&&<small>Unsold pastries · {money(ledger.wasteAtClose.bakery)}</small>}
       <SummaryLine label="Trading profit" value={margin(ledger)} emphasis/>
       <small>Counts goods sold and waste in place of stock purchases. Excludes décor and equipment upgrades.</small>
     </div>
@@ -171,6 +177,7 @@ export default function Finance({game, change, go}: PanelProps) {
       <Metric name="Fixed costs" note="Rent, shifts and interest">{money(fixed)}</Metric>
       <Metric name="Break-even" note={Number.isFinite(target) ? 'Typical mix of stocked items' : 'Check stock and prices'}>{Number.isFinite(target) ? target + ' items' : '—'}</Metric>
     </div>
+    <SupplierAccount game={game} change={change} go={go}/>
     <div className="mg-split mg-finance">
       <div className="mg-stack">
         {all.length > 1 && <Days all={all} selected={selected} select={setDay}/>}

@@ -1,6 +1,7 @@
 import {nextDay} from './game'
 import {cents,money} from './common'
 import {fixedCosts} from './business'
+import {openingHelp} from './recovery'
 import {BATCH_SIZE} from './catalog'
 import {restockQuote} from './inventory'
 import {equipmentCatalog} from './equipment'
@@ -45,9 +46,8 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set()){
   const fixed=fixedCosts(copy)
   const committed=cents(total+fixed.total)
   const overBudget=copy.budget ? Math.max(0,cents(committed-copy.budget)) : 0
-  return {lines,issues,total,balance:copy.money,fixed,committed,overBudget}
+  return {lines,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy)}
 }
-
 
 // A canceled ticket or a spoiled carton during service also counts as
 // waste. Never infer its source from a rounded total or the truncated log.
