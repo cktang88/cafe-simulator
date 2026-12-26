@@ -10,6 +10,7 @@ import { cents, clamp, pick, random, recordLoss, weighted, type LossReason } fro
 import { drinkStation, timeFactor } from './equipment'
 import { freeQty, merge } from './inventory'
 import { available } from './products'
+import { giftDisplay } from './merchandising'
 import { marketShares, priceTolerance, withinReach } from './market'
 import type { Category, Game, Order, Preorder, Product, Visit } from './types'
 
@@ -442,7 +443,6 @@ export function arrive(g: Game, tutorial = false): void {
   const drinks = menu.filter(p => p.temp)
   const bakes = menu.filter(p => p.category === 'bakery')
   const merch = menu.filter(p => p.category === 'merch')
-  const choose = (options: Product[]) => weighted(g, options, p => preference(g,profile,p,previous?.favorite))
   // The opening visitor gives a new café some leeway, but still has a budget.
   const tolerance = Math.max(tutorial?1.16:0,priceTolerance(profile.budget,random(g)))
   const affordable = (p: Product) => p.price / p.suggested <= tolerance
@@ -463,13 +463,16 @@ export function arrive(g: Game, tutorial = false): void {
   // people buying a gift, picking up breakfast or returning for a pastry.
   const food=bakes.filter(affordable),gifts=merch.filter(affordable)
   const beverages=drinks.filter(affordable)
+  const rack=giftDisplay(g,gifts)
+  const choose = (options: Product[]) => weighted(g,options,p=>
+    preference(g,profile,p,previous?.favorite)*(p.category==='merch'?rack.attention(p):1))
   function purpose() {
     if(tutorial)return beverages.find(p=>p.id==='latte-hot')??choose(beverages)??choose(food)??choose(gifts)
     if(favorite&&random(g)<(favorite.temp?.71:favorite.category==='bakery'?.52:.16))return favorite
     if(!food.length&&!gifts.length)return choose(beverages)
     // A shopper looking for breakfast will not buy a shirt in its place.
     // Keep these choices separate even when there is no coffee on offer.
-    const gift=gifts.length?profile.shop*(drinks.length?.34:.53)+(gifts.some(p=>p.special)?.024:0):0
+    const gift=rack.interest*(profile.shop*(drinks.length?.34:.53)+(gifts.some(p=>p.special)?.024:0))
     const breakfast=g.time<10*60?1.28:1
     const snack=food.length?profile.pastry*.22*breakfast+(food.some(p=>p.special)?.041:0):0
     const roll=random(g)
@@ -561,7 +564,8 @@ export function arrive(g: Game, tutorial = false): void {
         (takeaway?'I’ll get it to go this time.':'I can stay for a bit today.'):
       familiar&&modifier===previous.modifier?'The usual, please!':
       regular?pick(g,['Good to see you again!','I’ll try something different today.','Back for another visit!']):
-      main.category==='merch' ? pick(g,['This is a gift for a friend.', 'Can you wrap that up for me?', 'I spotted this in your window.']) :
+      main.category==='merch' ? pick(g,['This is a gift for a friend.', 'Could you leave the price off the gift?',
+        !rack.visible.has(main)?'Do you have one in the back?':main.spotlight?'Your featured design caught my eye.':'I saw this on your display.']) :
       main.base==='bagel' ? pick(g,['One bagel, please.', 'Those bagels look fresh.', 'Can I get one from that tray?']) :
       main.base==='bread' ? pick(g,['One of those little loaves, please.', 'I could smell the bread from outside.', 'I like a good dark crust.']) :
       main.category==='bakery' ? pick(g,['Just something sweet today.', 'I could smell the baking outside.', 'That one looks delicious!']) :
@@ -606,7 +610,7 @@ export function arrive(g: Game, tutorial = false): void {
     }
     const souvenir = choose(gifts)
     if (main.category !== 'merch' && souvenir &&
-        random(g) < profile.shop + (regular ? .03 : 0) + (cashier ? .025 : 0) + (souvenir.special ? .06 : 0))
+        random(g) < rack.attention(souvenir)*(profile.shop + (regular ? .03 : 0) + (cashier ? .025 : 0) + (souvenir.special ? .06 : 0)))
       addLine(order, souvenir, 1)
   }
   if(!tutorial&&!context)order.quote=greeting(g,order)

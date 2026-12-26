@@ -1,25 +1,13 @@
-import {available, type Game, type Product} from '../sim'
+import type {Game} from '../sim'
+import {displayGoods,stocked,type Facing,type Rack,type RackStyle} from '../sim/merchandising'
+export type {Facing,RackStyle} from '../sim/merchandising'
 
-export type RackStyle = 'pegboard' | 'shelves' | 'none'
-export type Facing = {product: Product; count: number}
-export interface DisplayPlan {
-  trays: (Facing | null)[]
-  shelves: (Facing | null)[]
-  shirt: Facing | null
-  tote: Facing | null
+export interface DisplayPlan extends Rack {
+  trays:(Facing|null)[]
 }
 
-export const shelfWidths = [.716, .716, .716, .715, .715]
-const capacities: Record<string,number> = {cup:5, bottle:5, mug:4, hat:3, shirt:1, tote:1}
-
-// Special and newly designed items get first choice of a facing. A facsimile
-// on the rack never creates inventory or competes with waiting guests.
 export function planDisplay(g:Game,style:RackStyle):DisplayPlan {
-  const stocked = g.products.filter(p=>p.enabled && !p.temp)
-    .map((product,index)=>({product,index,count:Math.max(0,available(g,product))}))
-    .sort((a,b)=>Number(!!b.count)-Number(!!a.count) || Number(b.product.special)-Number(a.product.special) ||
-      (b.product.id.startsWith('custom-')?b.index:-1)-(a.product.id.startsWith('custom-')?a.index:-1))
-  const pastries = stocked.filter(f=>f.product.category==='bakery').slice(0,6)
+  const pastries=stocked(g,'bakery').slice(0,6)
   const trays: DisplayPlan['trays'] = Array(6).fill(null)
   // Give each design a tray, then divide busy lines over adjacent trays.
   // Do not scatter a single remaining pastry over multiple displays.
@@ -43,23 +31,7 @@ export function planDisplay(g:Game,style:RackStyle):DisplayPlan {
     }
   }
 
-  const shelves: DisplayPlan['shelves'] = shelfWidths.map(()=>null)
-  const small=stocked.filter(f=>f.product.category==='merch' && f.count &&
-    f.product.base!=='shirt' && f.product.base!=='tote')
-  function hanging(base:string){
-    const facing=stocked.find(f=>f.count && f.product.base===base)
-    return facing ? {product:facing.product,count:1} : null
-  }
-  if(style==='none')return {trays,shelves,shirt:null,tote:null}
-  // The low cubbies accept caps. The floating ledges above are shallower.
-  const positions: Record<string,number[]> = {
-    mug:[0,2,4,3,1], hat:[1,2,0], bottle:[2,3,0,1], cup:[3,4,2,0,1],
-  }
-  for(const {product,count} of small){
-    const place=positions[product.base].find(i=>!shelves[i])
-    if(place!==undefined)shelves[place]={product,count:Math.min(count,capacities[product.base])}
-  }
-  return {trays,shelves,shirt:hanging('shirt'),tote:hanging('tote')}
+  return {trays,...displayGoods(g,style)}
 }
 
 // Only identify changes which require rendering the static scene again.
@@ -68,6 +40,6 @@ export function visibleStock(plan:DisplayPlan) {
   return JSON.stringify([...plan.trays,...plan.shelves,plan.shirt,plan.tote].map(line=>{
     if(!line)return null
     const {product:p,count}=line
-    return [p.id,p.base,p.color,p.name,p.price,p.special,p.flavor,p.topping,p.edition,count]
+    return [p.id,p.base,p.color,p.name,p.price,p.special,p.spotlight,p.flavor,p.topping,p.edition,count]
   }))
 }

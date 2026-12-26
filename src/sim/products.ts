@@ -110,6 +110,7 @@ export function editProduct(g: Game, id: string, patch: Patch): Result {
     else delete product.edition
   }
   Object.assign(product, {name, price:cents(price), color, enabled, special})
+  if (!enabled) delete product.spotlight
   // Manually taking the item off the menu or removing its star supersedes
   // any pending restoration. A rename or price correction does not.
   if (!special) {

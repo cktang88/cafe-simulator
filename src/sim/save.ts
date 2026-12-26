@@ -54,6 +54,7 @@ function validProduct(g: Game, p: Product): boolean {
   if (p.category === 'merch' && (p.flavor || p.topping)) return false
   if (starterIds.has(p.id) && p.id !== base.id + (p.temp ? '-' + p.temp : '')) return false
   if (typeof p.enabled !== 'boolean' || typeof p.special !== 'boolean' || (p.special && !p.enabled)) return false
+  if (p.spotlight !== undefined && (p.spotlight !== true || p.category !== 'merch' || !p.enabled)) return false
   if (p.daySpecial !== undefined && (g.phase === 'report' || !p.special || p.category === 'merch' ||
       !['listed','off'].includes(p.daySpecial))) return false
   if(p.rotation!==undefined){
@@ -324,7 +325,7 @@ export function validateGame(data: unknown): data is Game {
       !['Sunny','Overcast','Rain','Heat','Cold'].includes(g.weather)) return false
   if (!Array.isArray(g.products) || g.products.length > MAX_PRODUCTS || !g.products.every(p => validProduct(g,p)) ||
       !distinct(g.products.map(p => p.id)) || !distinct(g.products.map(p => p.name.toLowerCase())) ||
-      g.products.filter(p=>p.rotation).length>1 ||
+      g.products.filter(p=>p.rotation).length>1 || g.products.filter(p=>p.spotlight).length>1 ||
       g.products.filter(p => p.special).length > MAX_SPECIALS || !validPantry(g) || !validBusiness(g) || !validService(g)) return false
   if (g.departures!==undefined && ((g.phase!=='open'&&g.phase!=='closing') ||
       !Array.isArray(g.departures) || g.departures.length>16 ||
