@@ -61,6 +61,7 @@ export function World(props:WorldProps){
    let cleanup=()=>{}
    const el=canvas.current!
    el.classList.remove('shown')
+   delete el.dataset.speaker
    let lost=false
    const loss=(event:Event)=>{
      event.preventDefault()
@@ -178,6 +179,7 @@ export function World(props:WorldProps){
         fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
         if(!el.classList.contains('shown'))current.current.setUnavailable(false)
         el.classList.add('shown');el.dataset.view=v
+        if(el.dataset.speaker!==conversation.speaker)el.dataset.speaker=conversation.speaker
         offer??=offerRenderer(l,resume)
         refresh=shadows=false
       }
