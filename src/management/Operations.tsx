@@ -1,5 +1,5 @@
 import {
-  BriefcaseBusiness, Check, ChevronLeft, ChevronRight, Undo2, GraduationCap, Heart, MessagesSquare, Newspaper, UserPlus,
+  Check, ChevronLeft, ChevronRight, Undo2, GraduationCap, UserPlus,
 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -8,7 +8,8 @@ import {
 } from '../sim'
 import { cash, LinkButton, Meter, Metric, percent, Picker, timeLabel, type PanelProps } from './common'
 import {tradingTarget} from '../sim/business'
-import {budgetLeft, extraItems, hoursForecast, rushShift} from './shiftPlan'
+import {Logo} from '../Art'
+import {budgetLeft, campaignEstimate, extraItems, hoursForecast, rushShift} from './shiftPlan'
 import './operations.css'
 
 const roles: {id: Role; name: string; description: string}[] = [
@@ -317,41 +318,88 @@ export function Hours({game, change, go}: PanelProps) {
   </div>
 }
 
-const channels = {flyers: Newspaper, social: MessagesSquare, loyalty: Heart, office: BriefcaseBusiness}
+const message:Record<string,string>={
+  flyers:'Introduce your café to people on the block.',
+  social:'Put today’s specials in local feeds.',
+  loyalty:'Invite happy regulars back for another visit.',
+  office:'Bring in team orders, especially at morning and lunch rushes.',
+}
+
+function AdProof({game, id}: {game:Game;id:string}) {
+  const promoted=game.products.find(p=>p.enabled&&p.special)??game.products.find(p=>p.enabled)
+  const paper=({office:'#344454',loyalty:'#25413b',social:'#ead0c7'} as Record<string,string>)[id]??'#f1ddae'
+  const heading=id==='loyalty'?'Come again':id==='social'?promoted?.name:id==='office'?'Coffee run':'Now brewing'
+  return <div className={'proof-print '+id} aria-hidden="true">
+    <Logo brand={game.brand} size={58} paper={paper}/>
+    <div>
+      <b>{game.brand.name}</b>
+      <span>{heading??'Join us for coffee'}</span>
+      {id==='loyalty'?<i>{Array.from({length:6},(_,n)=><em key={n}/>)}</i>:
+       <small>{timeLabel(game.openHour)} – {timeLabel(game.closeHour)}</small>}
+    </div>
+  </div>
+}
+
 export function Marketing({game, change, go}: PanelProps) {
-  const {total} = hoursForecast(game)
-  return <div className="mg-stack mg-space">
-    <div className="mg-between">
-      <div className="mg-stack mg-tight">
+  const [selected, select]=useState('')
+  const featured=campaigns.find(c=>c.id===selected)??campaigns.find(c=>!game.campaigns.some(p=>p.id===c.id))??campaigns[0]
+  const estimates=campaigns.map(c=>campaignEstimate(game,c))
+  const {active,extra,items,untilDay,remaining}=estimates[campaigns.indexOf(featured)]
+  const locked=game.phase==='closing'||game.phase==='report'
+  const budget=budgetLeft(game)
+  const preview=useRef<HTMLDivElement>(null)
+  const open=(id:string)=>{
+    select(id)
+    requestAnimationFrame(()=>preview.current?.querySelector('.ad-action')?.scrollIntoView({block:'nearest'}))
+  }
+  const launch=()=>change(()=>{
+    const error=launchCampaign(game,featured.id)
+    if(!error)select(featured.id)
+    return error
+  })
+  return <div className="campaigns">
+    <div className="ad-index">
+      <div className="mg-between">
         <h3>Local campaigns</h3>
-        <p className="mg-copy">About {Math.round(total)} parties expected across today’s hours. Promotions start immediately.</p>
+        <LinkButton onClick={()=>go('finance')}>Budget</LinkButton>
       </div>
-      <LinkButton onClick={() => go('finance')}>Budget</LinkButton>
+      <div className="ad-list" role="group" aria-label="Select a campaign">
+        {campaigns.map((c,index)=>
+          <button type="button" key={c.id} aria-pressed={featured.id===c.id} onClick={()=>open(c.id)}>
+            <strong>{c.name}</strong>
+            {estimates[index].active?
+              <span><Check size={14}/>Through day {estimates[index].untilDay}</span>:
+              <span>{cash(c.cost)} · {c.days} days</span>}
+          </button>)}
+      </div>
+      {budget!==null && <p className={'mg-copy'+(budget<0?' mg-warn':'')}>
+        {cash(Math.abs(budget))} {budget<0?'over':'left in'} today’s budget
+      </p>}
     </div>
-    <div className="mg-grid">
-      {campaigns.map(c => {
-        const active = game.campaigns.find(p => p.id === c.id)
-        const Icon = channels[c.id as keyof typeof channels] ?? Newspaper
-        return <article key={c.id} className="mg-card mg-stack mg-campaign">
-          <div className="mg-between">
-            <div className="mg-row">
-              <span className={'mg-monogram mg-campaign-' + c.id}><Icon size={20}/></span>
-              <h3>{c.name}</h3>
-            </div>
-            <span className="mg-badge">+{percent(c.reach)} traffic</span>
-          </div>
-          <p className="mg-copy">{c.description}</p>
-          <div className="mg-between">
-            <span>{c.days} days · {cash(c.cost)}</span>
-            {active ? <span className="mg-badge"><Check size={14}/> Through day {active.untilDay}</span>
-              : <button type="button" className="mg-primary" data-purchase disabled={game.money < c.cost || game.phase === 'closing'}
-                  onClick={() => change(() => launchCampaign(game, c.id))}>
-                  {game.phase === 'closing' ? 'Available tomorrow' : 'Launch ' + c.name.toLowerCase()}
-                </button>}
-          </div>
-        </article>
-      })}
+    <div className="ad-proof" ref={preview} aria-live="polite" aria-atomic="true">
+      <AdProof game={game} id={featured.id}/>
+      <h3>{featured.name}</h3>
+      <p>{message[featured.id]}</p>
+      <div className="ad-estimate">
+        <div><strong>{extra>0&&extra<1?'<1':extra===0?'0':'~'+Math.max(1,Math.round(extra))}</strong>
+          <span>{game.phase==='planning'?'extra parties today':'extra parties by close'}</span>
+        </div>
+        <div><strong>{Number.isFinite(items)?'~'+items:'—'}</strong>
+          <span>{Number.isFinite(items)?'extra items to cover '+cash(featured.cost):'No margin to cover the cost'}</span>
+        </div>
+      </div>
+      <div className="ad-action">
+        {active?<p role="status"><Check size={18}/>Paid {cash(featured.cost)} · Through day {untilDay}</p>:<>
+          <button type="button" className="mg-primary" data-purchase
+            aria-label={'Launch '+featured.name.toLowerCase()} disabled={locked||game.money<featured.cost} onClick={launch}>
+            {locked?'Available tomorrow':game.money<featured.cost?'Need '+cash(Math.round((featured.cost-game.money)*100)/100)+' more':'Launch · '+cash(featured.cost)}
+          </button>
+          {!locked&&<small className={remaining!==null&&remaining<0?'mg-warn':''}>
+            {remaining!==null&&remaining<0?'Over budget by '+cash(-remaining)+' · ':''}
+            Pay once · Today through day {untilDay}
+          </small>}
+        </>}
+      </div>
     </div>
-    <p className="mg-small">Costs come out of cash once, on launch. Today counts as the first day even if your doors are already open.</p>
   </div>
 }

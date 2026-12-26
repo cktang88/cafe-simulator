@@ -1,9 +1,10 @@
 // Browser checks for the management book. No 3D device required.
+import {campaignEstimate} from '../src/management/shiftPlan.ts'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {mkdirSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
-import {createGame,projectedWages,validateGame} from '../src/sim/index.ts'
+import {campaigns,createGame,projectedWages,validateGame} from '../src/sim/index.ts'
 const server=await createServer({cacheDir:'node_modules/.vite-ledger',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
@@ -169,6 +170,34 @@ try{
  assert.deepEqual((await saved()).staff,reduced.staff)
  assert.equal((await saved()).openHour,reduced.openHour)
  console.log('Verified tactile and keyboard hour selection and undoing a shift change')
+ await click('Ads')
+ const pick=page.getByRole('group',{name:'Select a campaign'})
+ const adCard=page.locator('.ad-proof')
+ const before=await saved()
+ const office=campaigns.find(p=>p.id==='office')
+ const estimate=campaignEstimate(before,office)
+ await pick.getByRole('button',{name:/^Office tasting/}).tap()
+ assert.equal((await adCard.locator('.ad-estimate strong').allTextContents()).join(' '),
+              '~'+Math.round(estimate.extra)+' ~'+estimate.items)
+ assert.match(await adCard.locator('.ad-action').innerText(),/Over budget/)
+ assert.deepEqual((await saved()).campaigns,[])
+ await shot('office-offer-390')
+ const launch=adCard.getByRole('button',{name:'Launch office tasting'})
+ await launch.scrollIntoViewIfNeeded()
+ const offer=await launch.boundingBox()
+ const touch=[offer.x+offer.width/2,offer.y+offer.height/2]
+ await page.touchscreen.tap(...touch)
+ await page.touchscreen.tap(...touch)
+ const promoted=await saved()
+ assert.deepEqual(promoted.campaigns,[{id:'office',untilDay:game.day+office.days-1}])
+ assert.equal(promoted.money,before.money-office.cost)
+ assert.equal(promoted.today.advertising,office.cost)
+ assert.equal(validateGame(promoted),true)
+ assert.match(await adCard.locator('.ad-action').innerText(),/Paid/)
+ await pick.getByRole('button',{name:/^Loyalty cards/}).tap()
+ await shot('loyalty-offer-390')
+ assert.equal((await saved()).money,promoted.money)
+ console.log('Verified promotion estimates, budget warning, branded offers and a single launch charge')
  assert.deepEqual(errors,[])
  if(!focused)console.log('Checked every chapter at seven additional sizes')
 }finally{

@@ -3,10 +3,7 @@
   border-radius: 50%; background: var(--mg-soft); color: var(--mg-green);
   font: 560 17px var(--serif, serif); letter-spacing: -.025em;
 }
-.mg .mg-campaign-flyers { background: var(--mg-peach); color: var(--mg-clay); }
-.mg .mg-campaign-social { background: #e4eaee; color: #354960; }
-.mg .mg-campaign-loyalty { background: #f2dcd6; color: #843b47; }
-.mg .mg-campaign > :last-child, .mg .mg-staff-card > .mg-primary { margin-top: auto; }
+.mg .mg-staff-card > .mg-primary { margin-top: auto; }
 
 /* A clipped photo on each application and one open time card at a time. */
 .mg .staff-cost,.mg .shift-total{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;color:var(--book);justify-content:space-between}
@@ -131,6 +128,70 @@
  .mg .traffic{padding:10px 8px}
  .mg .mg-chart small{font-size:9px}
  .mg .traffic-hour small{font-size:11px}
+}
+
+/* A single proof beside the costs keeps the offer and the spend together. */
+.mg .campaigns{display:grid;grid-template-columns:minmax(0,1fr) minmax(291px,1fr);align-items:start;gap:clamp(19px,5cqi,57px);padding:clamp(0px,2cqi,18px) 0}
+.mg .ad-index{min-width:0}
+.mg .ad-index .mg-link{min-height:44px}
+.mg .ad-list{border-top:1px solid var(--rule);margin:15px 0 12px}
+.mg .ad-list button{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:14px 12px;min-height:62px;text-align:left;width:100%;color:var(--ink);border-bottom:1px solid var(--rule)}
+.mg .ad-list button:hover{background:#62412c0b}
+.mg .ad-list button[aria-pressed=true]{background:var(--mg-soft);box-shadow:inset 3px 0 var(--book);color:var(--book)}
+.mg .ad-list strong{font:670 clamp(20px,2.65cqi,25px)/1.1 var(--display)}
+.mg .ad-list button span{font-size:13px;display:inline-flex;align-items:center;gap:4px;flex:none}
+.mg .ad-proof{padding:0 clamp(12px,2.7cqi,28px) 19px;background:linear-gradient(#fff9ec62,#fff9ec96),var(--grain);background-size:auto,250px;box-shadow:0 2px 6px #482d1526;border-bottom:2px solid #9f81454a;min-width:0;text-align:center}
+.mg .proof-print{position:relative;display:flex;gap:10px;justify-content:center;align-items:center;background:#f1ddae;margin:8px auto 18px;max-width:315px;min-height:132px;outline:1px solid currentColor;outline-offset:-6px;box-shadow:0 2px 4px #5334164f;transform:rotate(-2.5deg);padding:18px;color:#784129;background-image:var(--grain);background-blend-mode:multiply;background-size:250px}
+.mg .proof-print:before{content:"";position:absolute;top:-6px;left:35%;width:29%;height:18px;background:#c6ae73a6;transform:rotate(4deg)}
+.mg .proof-print>div{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.mg .proof-print b{font:700 clamp(20px,2.6cqi,26px)/1.02 var(--display);overflow-wrap:anywhere}
+.mg .proof-print small{color:inherit;font:630 10px/1.4 var(--sans);letter-spacing:.1em;text-transform:uppercase}
+.mg .proof-print span{font:590 20px/1 var(--written);overflow-wrap:anywhere}
+.mg .proof-print.social{background-color:#ead0c7;color:#793223;transform:rotate(1.5deg)}
+.mg .proof-print.loyalty{background-color:#25413b;color:#fff2ce;transform:rotate(-1.5deg)}
+.mg .proof-print i{display:flex;gap:3px;margin-top:3px}
+.mg .proof-print em{width:12px;height:12px;border:1px solid currentColor;border-radius:50%}
+.mg .proof-print em:first-child{background:currentColor}
+.mg .proof-print.office{color:#f3e6c7;background-color:#344454;transform:rotate(2deg)}
+.mg .ad-proof p{font-size:13px;margin-top:6px;color:var(--mg-muted)}
+.mg .ad-estimate{display:grid;grid-template-columns:1fr 1fr;padding-top:12px;margin:15px 0;border-top:1px dashed var(--rule)}
+.mg .ad-estimate div{padding:0 9px}
+.mg .ad-estimate div+div{border-left:1px solid var(--rule)}
+.mg .ad-estimate strong{display:block;color:var(--book);font:670 29px/1 var(--display)}
+.mg .ad-estimate span{display:block;font-size:12px;line-height:1.3;margin-top:4px}
+.ledger .mg .ad-action button{width:100%;min-height:45px;font-size:15px}
+.mg .ad-action{min-height:63px;scroll-margin-block:13px}
+.mg .ad-action p{display:inline-flex;align-items:center;gap:6px;font-weight:680;color:var(--book);border-block:1px solid #18413070;padding:8px 6px;transform:rotate(-1deg)}
+.mg .ad-action>small{display:block;margin-top:6px}
+@container desk (max-width:645px){
+  .mg .campaigns{display:flex;flex-direction:column;gap:13px;padding:0;align-items:stretch}
+  .mg .ad-list{display:grid;grid-template-columns:1fr 1fr;margin:4px 0 7px;gap:0 3px}
+  .mg .ad-list button{flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 5px;text-align:center;min-height:64px}
+  .mg .ad-list button[aria-pressed=true]{box-shadow:inset 0 -2px var(--book)}
+  .mg .ad-list strong{font-size:20px}
+  .mg .ad-list button span{font-size:12px}
+  .mg .ad-proof{padding-bottom:12px}
+  .mg .ad-index>p{text-align:center;font-size:12px}
+  .mg .proof-print{min-height:98px;margin-bottom:13px}
+  .mg .ad-estimate{margin:12px 0}
+}
+@container desk (max-width:330px){
+ .mg .ad-list strong{font-size:18px}
+ .mg .ad-estimate div{padding-inline:4px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ @container desk (min-width:480px){
+  .mg .campaigns{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0}
+  .mg .proof-print{min-height:80px;margin-bottom:10px;padding:10px 14px}
+  .mg .proof-print svg{width:40px;height:40px}
+  .mg .proof-print span{font-size:17px}
+  .mg .ad-index h3,.mg .ad-proof h3{font-size:21px}
+  .mg .ad-list{margin-top:3px}
+  .mg .ad-list button{min-height:54px;padding:5px 4px}
+  .mg .ad-estimate{margin:9px 0;padding-top:7px}
+  .mg .ad-estimate strong{font-size:24px}
+  .mg .ad-proof p{font-size:12px;margin-top:3px}
+ }
 }
 
 .mg .coverage{padding:18px 2px 2px;border-top:1px solid var(--rule)}
