@@ -1,11 +1,12 @@
 // Run on its own to inspect the bakery shelves with the room's baked light.
 // FAST=1 THEME=archive node tools/check-shelves.mjs side counter card
+// SERVICE=1 THEME=archive node tools/check-shelves.mjs service case sold
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 
-const {OUT='frames/shelves',FAST,W=920,H=570,THEME='mill',BARE}=process.env
+const {OUT='frames/shelves',FAST,W=920,H=570,THEME='mill',BARE,SERVICE}=process.env
 const server=await createServer({cacheDir:'node_modules/.vite-shelves',logLevel:'warn',
   server:{host:'127.0.0.1',port:0,watch:null,hmr:false}})
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
@@ -20,15 +21,15 @@ try{
   const url=server.resolvedUrls.local[0]
   await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="/bean.svg"/><canvas></canvas>'}))
   await page.goto(url)
-  const {shots,batches,vertices,triangles}=await page.evaluate(async({fast,only,theme,bare})=>{
+  const {shots,batches,vertices,triangles}=await page.evaluate(async({fast,only,theme,bare,service})=>{
     const {Lens}=await import('/src/world/lens.ts')
     const {light}=await import('/src/world/light.ts')
     const {relight}=await import('/src/world/daylight.ts')
     const {surfaces}=await import('/src/world/interior.ts')
     const {dressedShelves,larder}=await import('/src/world/larder.ts')
-    const {plane,box,dispose}=await import('/src/world/build.ts')
+    const {plane,box,dispose,place}=await import('/src/world/build.ts')
     const {counterMaterial,lampColor}=await import('/src/world/finishes.ts')
-    const {createGame}=await import('/src/sim/index.ts')
+    const {createGame,bake,editProduct}=await import('/src/sim/index.ts')
     const {ready}=await import('/src/world/readiness.ts')
     await Promise.all(['DM Sans','Cormorant Garamond','Caveat'].map(async name=>{
       const id=name.toLowerCase().replace(' ','-')
@@ -58,15 +59,30 @@ try{
     plane(root,m.plaster,0,1.96,4.32,10,3.92,0,Math.PI)
     plane(root,m.plaster,-5,1.96,0,10,3.92,0,Math.PI/2)
     plane(root,m.floor,0,0,0,10,9,-Math.PI/2)
-    box(root,m.trim,0,.451,3.922,9.88,.90,.788)
-    box(root,m.stone,0,.91,3.914,9.88,.06,.86)
-    box(root,m.panels,-1.26,.475,0,7.2,.95,.809)
-    box(root,counterMaterial(m.design),-1.26,.991,0,7.33,.09,.96,m.design.edge*.001)
+    let displayStock
+    if(service){
+      const {fixtures,barX,barY}=await import('/src/world/shop.ts')
+      const {makeBar}=await import('/src/world/bar.ts')
+      const {retail}=await import('/src/world/retail.ts')
+      for(const id of ['bagel','bread']){
+        const issue=editProduct(shop,id,{enabled:true})||bake(shop,id)
+        if(issue)throw new Error(issue)
+      }
+      root.add(fixtures(m,shop))
+      place(root,makeBar(),barX,barY,0)
+      displayStock=await retail(m,shop)
+      root.add(displayStock.root)
+    }else{
+      box(root,m.trim,0,.451,3.922,9.88,.90,.788)
+      box(root,m.stone,0,.91,3.914,9.88,.06,.86)
+      box(root,m.panels,-1.26,.475,0,7.2,.95,.809)
+      box(root,counterMaterial(m.design),-1.26,.991,0,7.33,.09,.96,m.design.edge*.001)
+    }
     await ready()
     relight(l,lamps,9,'Overcast')
     quick?.update()
     const shots={}
-    function render(name,eye,target,fov){
+    function render(name,eye,target,fov,refresh=false){
       if(only.length&&!only.includes(name))return
       l.camera.position.set(...eye)
       l.camera.fov=fov
@@ -74,7 +90,7 @@ try{
       l.camera.updateProjectionMatrix()
       l.config.aperture.value=.82
       l.config.focus.value=Math.hypot(...eye.map((v,i)=>v-target[i]))
-      l.render(true,!Object.keys(shots).length)
+      l.render(true,refresh||!Object.keys(shots).length)
       shots[name]=l.renderer.domElement.toDataURL('image/jpeg',.96)
     }
     render('wall',[-2.46,1.59,-.26],[-4.66,1.85,.15],58)
@@ -88,11 +104,21 @@ try{
     render('tongs',[-3.706,1.714,-.526],[-3.747,1.045,-.185],39)
     render('staff',[-3.233,1.611,.774],[-3.77,1.17,.01],46)
     render('pantry',[-3.902,1.615,.884],[-4.61,1.51,.62],42)
+    if(displayStock){
+      render('service',[-1.25,1.62,-4.073],[-1.25,1.316,.4],56)
+      render('barista',[-2.29,1.612,1.217],[-3.18,1.22,-.1],57)
+      const displayCase=(name,refresh=false)=>render(name,[1.623,1.431,-1.117],[1.757,1.379,0],39,refresh)
+      displayCase('case')
+      for(const p of shop.products)if(p.category==='bakery')p.stock=0
+      if(!displayStock.sync())throw new Error('Case did not react to sold-out stock')
+      quick?.update()
+      displayCase('sold',true)
+    }
     quick?.dispose()
     dispose(root)
     l.dispose()
     return {shots,batches,vertices,triangles}
-  },{fast:!!FAST,only:process.argv.slice(2),theme:THEME,bare:!!BARE})
+  },{fast:!!FAST,only:process.argv.slice(2),theme:THEME,bare:!!BARE,service:!!SERVICE})
   assert.deepEqual(errors,[])
   console.log(THEME,{batches,vertices,triangles})
   for(const [name,shot] of Object.entries(shots)){
