@@ -37,6 +37,13 @@ test('repainted shelves retain their lighting and leave the barista’s side cle
     assert.equal(staticMeshes(root).length<32,true)
     assert.ok(bytes.byteLength<195000)
     assert.ok(applyAOBytes(root,bytes.buffer),shelving+' needs rebaking')
+    const lights=root.getObjectByName('Menu lights')!
+    const glow=new T.Box3().setFromObject(lights,true)
+    assert.ok(lights.children.filter(o=>o instanceof T.Mesh).length===2)
+    assert.ok(glow.min.y>2.985&&glow.max.y<3.28)
+    assert.ok(glow.min.x> -1.33&&glow.max.x<1.33)
+    assert.ok(glow.min.z<4.12&&glow.max.z>=4.3)
+    assert.equal(staticMeshes(lights).length,0)
     const display=cornerDisplay(root)
     if(shelving==='bagels'||shelving==='bakery'){
       const {min,max}=display

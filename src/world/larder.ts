@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Brand} from '../sim'
 import type {InteriorDesign} from '../sim/design'
-import {batch,box,group,lit,rod,shade} from './build'
+import {batch,box,cyl,group,lit,rod,shade} from './build'
 import {shelfGoods,type Goods} from './shelfGoods'
 import type {Palette} from './interior'
 import {lampColor} from './finishes'
@@ -51,6 +51,31 @@ const sets:Record<InteriorDesign['shelving'],Wares>={
     wall:[['trays','paper','empty','paper'],['empty','tea','filter','empty'],
       ['pots','empty','empty','books'],['empty','pitchers','pots','empty']],
   },
+}
+
+// Shallow picture lights over the menu. Narrow returns keep the tube
+// hidden from customers while the opening faces the board below.
+function menuLights(parent:T.Group,m:Palette,led:T.Material){
+  const lamps=group(parent,0,3.104,4.298)
+  lamps.name='Menu lights'
+  for(const x of [-.634,.634]){
+    for(const sign of [-1,1]){
+      const end=x+sign*.421
+      cyl(lamps,m.brass,end,0,-.306,.032,.022,.032,12).rotation.z=Math.PI/2
+      const arm=x+sign*.251
+      cyl(lamps,m.brass,arm,0,-.004,.048,.014,.048,12).rotation.x=Math.PI/2
+      rod(lamps,m.brass,[arm,0,-.011],[arm,0,-.296],.009,.009,7)
+    }
+    const hood=group(lamps,x,0,-.306)
+    hood.rotation.x=-.44
+    cyl(hood,m.brass,0,.003,0,.029,.84,.029,12).rotation.z=Math.PI/2
+    box(hood,led,0,-.022,0,.799,.012,.034)
+  }
+  batch(lamps)
+  lamps.traverse(o=>{
+    o.userData.noBake=true
+    if(o instanceof T.Mesh&&o.material===led)o.castShadow=false
+  })
 }
 
 export function larder(m:Palette,brand:Brand){
@@ -118,6 +143,7 @@ export function larder(m:Palette,brand:Brand){
   // A shallow cornice caps the display and supports the plant on top.
   box(side,m.trim,0,2.93,.049,3.445,.092,.46,.011)
   batch(g)
+  menuLights(g,m,led)
   g.name='Service shelving'
   return g
 }
