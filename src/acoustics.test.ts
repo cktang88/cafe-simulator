@@ -13,11 +13,15 @@ const floor=()=>{const g=createGame();g.phase='open';return g}
 test('walking, seated and busy guests follow the available pose, including when held',()=>{
   const g=floor()
   g.guests=[guest('laptop')]
-  const person={visible:true,userData:{customer:'Ruby',activity:'moving',pastime:'laptop',tableVoice:0,checking:false,drinking:0}}
+  const person={visible:true,userData:{customer:'Ruby',activity:'moving',pastime:'laptop',tableVoice:0,checking:false,drinking:0,typing:1}}
   const gain=(moving=true)=>fieldFor(roomMix(g,'floor'),'typing',undefined,tableGains([person],moving)).gain
   assert.equal(gain(),0)
   person.userData.activity='seated'
   assert.ok(gain()>.5)
+  person.userData.typing=0
+  assert.equal(gain(),0)
+  assert.ok(gain(false)>.5)
+  person.userData.typing=1
   person.userData.drinking=1
   assert.ok(gain()<.1)
   assert.ok(gain(false)>.5)
