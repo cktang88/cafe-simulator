@@ -154,23 +154,42 @@ export function forecast(g: Game, hour: number): number {
   return cents((hourlyTraffic[Math.floor(hour) - 5] ?? 0) * weather * reach * selection * reputation * room * traffic * g.demand)
 }
 
+// Each wave puts part of a half hour's traffic into its first eight minutes
+// without increasing the hourly total. The book and the street use the same
+// clock, including the gentler rush on opening day.
+function arrivalBand(g:Game,time:number) {
+  const hour=Math.floor(time/60)
+  const start=Math.floor(time/30)*30
+  if(!businessDay(g)||!officeHour(hour))return {end:start+30,factor:1}
+  const peak=g.campaigns.some(c=>c.id==='office') ? 2.6 : g.day===1 ? 1.3 : 1.95
+  return time<start+8 ? {end:start+8,factor:peak} : {end:start+30,factor:(30-8*peak)/22}
+}
+
+// The next walk-in's time is already fixed. Count that party once, then
+// estimate arrivals after them without drawing from the simulation's RNG.
+export function remainingArrivals(g:Game,hour:number) {
+  const end=(hour+1)*60
+  if(g.phase!=='open'||hour<g.openHour||hour>=g.closeHour||g.nextArrival>=end)return 0
+  const rate=Math.max(.25,forecast(g,hour))
+  if(g.nextArrival<hour*60)return rate
+  let time=g.nextArrival, count=1
+  while(time<end){
+    const band=arrivalBand(g,time)
+    count+=(band.end-time)*rate*band.factor/60
+    time=band.end
+  }
+  return count
+}
+
 export function nextArrival(g: Game): number {
   // Integrate a random headway across rate changes. A lull at 6:58 can't
-  // push the first commuter past the next half-hour rush. Each wave puts
-  // part of that half hour's traffic into its first eight minutes without
-  // creating extra customers beyond the posted hourly forecast.
+  // push the first commuter past the next half-hour rush.
   let left=.18+.82*(random(g)+random(g))
   let time=g.time
-  const office=g.campaigns.some(c=>c.id==='office')
-  const peak=office ? 2.6 : g.day===1 ? 1.3 : 1.95
   let lastHour=-1, hourlyRate=0
   while(time<g.closeHour*60){
     const hour=Math.floor(time/60)
-    const start=Math.floor(time/30)*30
-    const wave=businessDay(g)&&officeHour(hour)
-    const early=wave&&time<start+8
-    const end=early?start+8:start+30
-    const factor=wave ? (early ? peak : (30-8*peak)/22) : 1
+    const {end,factor}=arrivalBand(g,time)
     if(hour!==lastHour){
       hourlyRate=Math.max(.25,forecast(g,hour))/60
       lastHour=hour

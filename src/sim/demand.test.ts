@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
-import {arrive,nextArrival} from './customers'
+import {arrive,nextArrival,remainingArrivals} from './customers'
 import {
   campaigns, chooseEvent, createGame, editProduct, forecast, hire, launchCampaign, openDay,
   orderMerch, pricingImpact, tick, validateGame, type Game,
@@ -91,4 +91,31 @@ test('weekday commuter and lunch waves preserve the expected number of visits',(
   assert(weekday.morning>saturday.morning*1.25)
   assert(weekday.morningShare>.55&&weekday.lunchShare>.55)
   assert(saturday.morningShare<.4&&saturday.lunchShare<.4)
+})
+
+test('a live forecast includes the next party once, then only the rest of the wave',()=>{
+  const g=createGame(13)
+  assert.equal(launchCampaign(g,'office'),null)
+  assert.equal(openDay(g),null)
+  g.time=8*60+5
+  g.nextArrival=8*60+8
+  const before=structuredClone(g)
+  assert.equal(remainingArrivals(g,7),0)
+  // The first eight minutes used 8 × 2.6 normal minutes of traffic.
+  const remaining=1+forecast(g,8)*(60-8*2.6)/60
+  assert.ok(Math.abs(remainingArrivals(g,8)-remaining)<1e-8)
+  assert.equal(remainingArrivals(g,9),forecast(g,9))
+  assert.equal(remainingArrivals(g,g.closeHour),0)
+  assert.deepEqual(g,before)
+
+  g.day=7
+  assert.ok(Math.abs(remainingArrivals(g,8)-(1+forecast(g,8)*52/60))<1e-8)
+  g.nextArrival=9*60
+  assert.equal(remainingArrivals(g,8),0)
+  assert.ok(Math.abs(remainingArrivals(g,9)-(1+forecast(g,9)))<1e-8)
+  g.nextArrival=g.closeHour*60
+  assert.equal(remainingArrivals(g,g.closeHour-1),0)
+  g.phase='closing'
+  g.nextArrival=9*60
+  assert.equal(remainingArrivals(g,9),0)
 })
