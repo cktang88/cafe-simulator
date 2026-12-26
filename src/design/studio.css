@@ -173,6 +173,10 @@
 .estimates>div{display:flex;justify-content:space-between;gap:12px;padding:10px 1px;border-bottom:1px solid var(--rule);font:570 14px var(--sans);text-align:left}
 .estimates b{font:500 13px var(--mono)}
 .estimates .order-total{border-top:1px solid #967549;font-weight:750}
+.included-finishes{text-align:left;border-bottom:1px solid var(--rule);font:570 14px var(--sans)}
+.included-finishes summary{cursor:pointer;padding:11px 1px}
+.included-finishes summary b{float:right;color:var(--cover)}
+.included-finishes p{font-size:13px;line-height:1.6;color:#665340}
 .estimates p,.order-sheet .plan-warning{margin:10px 0}
 .design-studio .plan-warning{color:#9a371f}
 @media (min-aspect-ratio:6/5) and (max-height:680px), (max-width:980px){
@@ -260,3 +264,27 @@
 .print-proof span{overflow-wrap:anywhere;font-weight:650}
 .print-proof strong{font:500 13px var(--mono)}
 .print-proof figcaption{margin-top:9px;font-size:12px;line-height:1.42;color:#743413}
+
+.viewfinder{container-type:inline-size}
+.shot-select label.light-study{min-width:118px;padding-inline:12px 9px}
+.shot-select select option{background:#fff5df;color:#30251c}
+.viewfinder .view-canvas[data-state=ready]~.finder-hint{max-width:calc(94% - 414px)}
+@container (max-width: 740px) {
+ .shot-select label.light-study{min-width:48px;padding-inline:8px;gap:3px}
+ .shot-select .light-study span{display:none}
+ .viewfinder .view-canvas[data-state=ready]~.finder-hint{max-width:calc(93% - 344px)}
+}
+@container (max-width: 484px) {
+ .shot-select label{min-width:98px;padding-inline:6px;gap:4px}
+ .shot-select label.light-study{padding-inline:5px;min-width:38px}
+ .shot-select label:not(.light-study) svg:first-child{display:none}
+ .shot-select button{min-width:36px}
+ .view-canvas:is([data-state=working],[data-state=ready])~.finder-hint{display:none}
+}
+@container (max-width: 310px) {
+ .shot-select label{min-width:90px;max-width:30cqw}
+ .shot-select label span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .shot-select label.light-study{min-width:33px;max-width:33px;padding-inline:6px}
+ .shot-select label.light-study svg:last-of-type{display:none}
+ .shot-select button{min-width:32px}
+}

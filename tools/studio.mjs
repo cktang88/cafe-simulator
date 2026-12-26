@@ -7,7 +7,7 @@ import {mkdirSync} from 'node:fs'
 import {createGame,validateGame} from '../src/sim/index.ts'
 
 const live=!!process.env.WEBGL
-const server=process.env.URL?null:await createServer({cacheDir:'node_modules/.vite-studio',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
+const server=process.env.URL?null:await createServer({cacheDir:'node_modules/.vite-studio'+(live?'-webgl':'-fallback'),server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
 await server?.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage',live?'--enable-unsafe-swiftshader':'--disable-webgl']})
 const page=await browser.newPage({viewport:{width:1400,height:856}})
@@ -67,6 +67,16 @@ try{
   await fit()
   await click(/The Mill/)
   await shot('mill')
+  if(live){
+    await fit()
+    const lighting=page.getByLabel('Preview lighting')
+    for(const mode of ['night','rain','morning']){
+      await lighting.selectOption(mode)
+      await page.locator('.view-canvas[data-state=ready][data-light='+mode+']').waitFor()
+      await shot(mode)
+      assert.equal((await state()).game.time,createGame(73).time)
+    }
+  }
   assert.equal((await state()).game.decor.design,undefined)
   await click('Room')
   await page.getByLabel('Floor',{exact:true}).selectOption('diamond')
@@ -108,6 +118,13 @@ try{
   await click('Review changes')
   await page.locator('.order-sheet').waitFor()
   await shot('estimate')
+  if(!live){
+    const included=page.locator('.included-finishes')
+    assert.equal(await included.count(),1)
+    await included.locator('summary').click()
+    assert.match(await included.innerText(),/Flooring/)
+    await included.locator('summary').click()
+  }
   await click('Apply design')
   await page.locator('.drawing-book').waitFor({state:'detached'})
   const saved=await state()

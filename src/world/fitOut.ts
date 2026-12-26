@@ -35,6 +35,11 @@ function update(root:T.Group,child:T.Group){
   for(const prev of [...root.children])dispose(prev)
   root.add(child)
 }
+const lightingStudies={
+  morning:[7,'Sunny'],midday:[12,'Sunny'],rain:[11,'Rain'],sunset:[18.42,'Sunny'],night:[20.5,'Sunny'],
+} as const
+export type LightingStudy=keyof typeof lightingStudies
+
 export function fitOut(lens:Lens,g:Game){
   const root=lens.staticRoot
   const lighting=light(lens.scene,false,lens.software)
@@ -55,8 +60,18 @@ export function fitOut(lens:Lens,g:Game){
   let previous:Plan|undefined
   let previousDesign:InteriorDesign|undefined
   let closed=false
-  async function apply(plan:Plan){
-    if(closed||previous===plan)return false
+  let study:LightingStudy='morning'
+  async function apply(plan:Plan,light:LightingStudy='morning'){
+    if(closed)return false
+    const newLight=light!==study
+    if(newLight){
+      const [hour,weather]=lightingStudies[light]
+      const lamps=await sun
+      if(closed)return false
+      relight(lens,lamps,hour,weather)
+      study=light
+    }
+    if(previous===plan)return newLight
     const d=plan.design
     const changed=(keys:Detail[])=>!previousDesign||keys.some(k=>d[k]!==previousDesign![k])
     const sameSeats=previous?.layout===plan.layout&&previous?.pieces===plan.pieces

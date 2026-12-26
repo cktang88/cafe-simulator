@@ -45,6 +45,7 @@ export default function Studio({game,quality,exit,save}:Props){
   const scheme=Object.values(collections).find(c=>same(c.design,p.design))
   const editing=!same(p,start)
   const {lines,total}=renovationQuote(game,p)
+  const included=lines.filter(line=>!line.cost)
   const planning=game.phase==='planning'
   const affordable=total<=0||total<=game.money
   function leave(){
@@ -157,10 +158,15 @@ export default function Studio({game,quality,exit,save}:Props){
           <button className="order-design" onClick={()=>prompt('')}>Keep editing</button>
           <button className="decline-design" onClick={exit}>Discard changes</button>
         </>:<>
-          {game.day===1&&<p>All finishes are included before the first opening. Furniture is priced separately.</p>}
+          {game.day===1&&<p>Finishes are free before opening day. You pay for new furniture.</p>}
           <div className="estimates">
             {!lines.length&&<p>{editing?'Rearranging the floor is free.':'No changes yet.'}</p>}
-            {lines.map(line=><div key={line.name}><span>{line.name}</span><b>{line.cost?money(line.cost):'Included'}</b></div>)}
+            {included.length===1&&<div><span>{included[0].name}</span><b>Included</b></div>}
+            {included.length>1&&<details className="included-finishes">
+              <summary>{included.length} finishes<b>Included</b></summary>
+              <p>{included.map(line=>line.name).join(' · ')}</p>
+            </details>}
+            {lines.filter(line=>line.cost).map(line=><div key={line.name}><span>{line.name}</span><b>{money(line.cost)}</b></div>)}
             <div className="order-total"><span>{total<0?'Refund':'Total'}</span><b>{money(Math.abs(total))}</b></div>
             <div><span>Remaining cash</span><b>{money(game.money-total)}</b></div>
           </div>

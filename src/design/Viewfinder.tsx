@@ -1,17 +1,25 @@
 import {useEffect,useRef,useState} from 'react'
-import {Aperture,ChevronDown,Minus,Plus,RotateCcw,ScanLine} from 'lucide-react'
+import {Aperture,ChevronDown,Minus,Plus,RotateCcw,ScanLine,CloudRain,Moon,Sunrise,Sun,Sunset} from 'lucide-react'
+import type {LightingStudy} from '../world/fitOut'
 import type {Game} from '../sim'
 import {angles,type Angle} from '../world/designViews'
 import type {Shot,PreviewState} from '../world/preview'
 import {art} from '../Art'
 
+const studies={
+  morning:['Morning',Sunrise],midday:['Midday',Sun],rain:['Rain',CloudRain],
+  sunset:['Sunset',Sunset],night:['Night',Moon],
+} as const
+
 type Props=Shot&{quality:boolean;game:Game;choose:(view:Angle)=>void;focus:(slot:number)=>void;scale:(zoom:number)=>void}
 export function Viewfinder(p:Props){
   const {quality,game,slot,plan,view,zoom,scale,choose}=p
+  const [lighting,relight]=useState<LightingStudy>('morning')
+  const [lightName,LightIcon]=studies[lighting]
   const [state,status]=useState<PreviewState>('working')
   const host=useRef<HTMLDivElement>(null)
-  const current=useRef(p)
-  current.current=p
+  const current=useRef({...p,lighting})
+  current.current={...p,lighting}
   const viewer=useRef<ReturnType<typeof import('../world/preview').preview>|undefined>(undefined)
   useEffect(()=>{
     let dead=false
@@ -25,7 +33,7 @@ export function Viewfinder(p:Props){
     })
     return ()=>{dead=true;viewer.current?.close();viewer.current=undefined}
   },[quality,game])
-  useEffect(()=>{viewer.current?.set({plan,view,slot,zoom})},[plan,view,slot,zoom])
+  useEffect(()=>{viewer.current?.set({plan,view,slot,zoom,lighting})},[plan,view,slot,zoom,lighting])
   function adjust(f:number){scale(Math.min(2.52,Math.max(.72,zoom*f)))}
   return <div className="viewfinder" style={{backgroundImage:'url('+art(game.decor.theme)+')'}}>
     <div ref={host} className="view-canvas" aria-label="Interactive 3D room" data-state={state}
@@ -37,6 +45,12 @@ export function Viewfinder(p:Props){
           {Object.entries(angles).map(([value,name])=><option key={value} value={value}>{name}</option>)}
         </select>
       </label>
+      {state!=='unavailable'&&<label className="light-study" title={'Lighting · '+lightName}>
+        <LightIcon size={18}/><span>{lightName}</span><ChevronDown size={14}/>
+        <select aria-label="Preview lighting" value={lighting} onChange={e=>relight(e.target.value as LightingStudy)}>
+          {Object.entries(studies).map(([value,[label]])=><option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>}
       <button aria-label="Zoom out" onClick={()=>adjust(.85)}><Minus size={17}/></button>
       <button aria-label="Zoom in" onClick={()=>adjust(1.18)}><Plus size={17}/></button>
       <button aria-label="Reset camera" onClick={()=>{scale(1);viewer.current?.reset()}}><RotateCcw size={17}/></button>

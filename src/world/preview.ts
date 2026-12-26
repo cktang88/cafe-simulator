@@ -4,10 +4,10 @@ import type {Plan} from '../sim/renovation'
 import {borrowRenderer,type RendererLease} from './rendererLease'
 import {dispose} from './build'
 import {Lens} from './lens'
-import {fitOut} from './fitOut'
+import {fitOut,type LightingStudy} from './fitOut'
 import {designView,type Angle} from './designViews'
 
-export type Shot={plan:Plan;view:Angle;slot:number;zoom:number}
+export type Shot={plan:Plan;view:Angle;slot:number;zoom:number;lighting?:LightingStudy}
 export type PreviewState='working'|'ready'|'unavailable'
 
 export function preview(host:HTMLElement,g:Game,quality:boolean,initial:Shot,
@@ -36,6 +36,7 @@ function mount(host:HTMLElement,g:Game,initial:Shot,
   const scene=fitOut(lens,g)
   let simpler:ReturnType<typeof fast>|undefined
   let desired=initial
+  let rendering=initial
   let dead=false,busy=false,needs=true,first=true
   let yaw=0,pitch=0
   let focus=0
@@ -61,21 +62,26 @@ function mount(host:HTMLElement,g:Game,initial:Shot,
       fence=null
     }
     busy=false
+    if(needs){
+      schedule()
+      return
+    }
     first=false
+    host.dataset.light=rendering.lighting??'morning'
     host.dataset.ready='true'
     report('ready')
-    if(needs)schedule()
   }
   async function draw(){
     if(dead||busy||!needs||!host.clientWidth||!host.clientHeight)return
     busy=true;needs=false
-    const {plan,view,slot,zoom}=desired
+    rendering=desired
+    const {plan,view,slot,zoom,lighting}=rendering
     try {
-      const changed=await scene.apply(plan)
+      const changed=await scene.apply(plan,lighting)
       if(dead)return
       if(lens.software&&!simpler)simpler=fast(lens.scene)
       if(changed||first)simpler?.update()
-      if(desired.plan!==plan){
+      if(desired.plan!==plan||desired.lighting!==lighting){
         busy=false
         needs=true
         schedule()
@@ -107,7 +113,7 @@ function mount(host:HTMLElement,g:Game,initial:Shot,
   }
   function set(shot:Shot){
     if(dead)return
-    const changed=desired.plan!==shot.plan
+    const changed=desired.plan!==shot.plan||desired.lighting!==shot.lighting
     if(shot.view!==desired.view||shot.slot!==desired.slot){yaw=pitch=0}
     desired=shot
     if(changed||lens.software)report('working')
