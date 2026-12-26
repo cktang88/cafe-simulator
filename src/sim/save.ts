@@ -11,7 +11,7 @@ import {
 } from './catalog'
 import { makeStaff, occupied, seats, validFocus } from './business'
 import { cents, lossReasons } from './common'
-import { knownCustomer, knownPersona, walkInName } from './customers'
+import { knownCustomer, knownPersona, returningChoice, walkInName } from './customers'
 import { equipmentCatalog, ovenCapacity } from './equipment'
 import { matchesIncident, validIncidentId } from './events'
 import { freeQty, merge } from './inventory'
@@ -187,6 +187,12 @@ function validTicket(g: Game, o: Order): boolean {
     total += item.qty * item.price
   }
   if (!distinct(o.items.map(i => i.productId))) return false
+  if(o.preorder!==undefined){
+    const plan=g.preorder,item=o.items[0]
+    if(o.preorder!==true||!plan||!o.regular||o.customer!==plan.customer||!o.takeaway||
+      o.party!==3||o.items.length!==1||o.arrivedAt!==g.openHour*60||
+      item.productId!==plan.productId||item.name!==plan.name||item.price!==plan.price||o.modifier!==plan.modifier)return false
+  }
   switch (o.modifier) {
     case 'Oat milk': recipe.oat = recipe.milk; delete recipe.milk; total += .75*o.party; break
     case 'Decaf': recipe.decaf = recipe.beans; delete recipe.beans; break
@@ -239,6 +245,19 @@ function validVisit(g:Game,v:Visit):boolean{
   }
 }
 
+function validPreorder(g:Game){
+  const plan=g.preorder
+  if(plan===undefined)return true
+  if(!plain(plan)||!named(plan.name,32)||!named(plan.customer,32)||!walkInName(plan.customer)||
+    !dollars(plan.price,.5,99.99)||!integer(plan.until,g.day,g.day+2)||plan.until%7!==5||
+    (g.day===plan.until&&g.phase==='report'))return false
+  const p=g.products.find(p=>p.id===plan.productId)
+  const v=g.visits[plan.customer]
+  if(!p?.temp||!v?.persona||g.regulars[plan.customer]<2||v.favorite!==plan.productId||
+    plan.price>p.suggested*1.2||typeof plan.modifier!=='string'||returningChoice(p,v)!==plan.modifier)return false
+  return g.orders.some(o=>o.preorder)||v.day===(g.phase==='planning'?g.day-1:g.day)
+}
+
 function validService(g: Game): boolean {
   if (!Array.isArray(g.orders) || g.orders.length > 8 || !g.orders.every(o => validTicket(g,o)) ||
       !distinct(g.orders.map(o => o.id)) || !distinct(g.orders.map(o => o.customer)) ||
@@ -255,7 +274,7 @@ function validService(g: Game): boolean {
     !distinct([...g.orders,...g.guests].map(q=>q.customer))) return false
   if (!plain(g.regulars) || !plain(g.visits) || Object.keys(g.regulars).length !== Object.keys(g.visits).length ||
       !Object.entries(g.visits).every(([name, v]) => knownCustomer(name) && integer(g.regulars[name],1) &&
-        validVisit(g,v))) return false
+        validVisit(g,v))||!validPreorder(g)) return false
   const rated=new Set<number>()
   for(const q of g.guests){
     const i=q.ratingIndex

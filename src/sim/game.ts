@@ -9,6 +9,7 @@ import { expireInventory, makeInventory, restock } from './inventory'
 import { expireBakery, finishBatches, makeProducts, prepareMorning, repeatCandidates, restoreSpecial, setRefill, unloadAt } from './products'
 import { teamPickupAt, processOrders } from './service'
 import { openingHelp, settleSupplier } from './recovery'
+import { bookMorning, preorderPlan, queuePreorder } from './preorder'
 import type { Game, Result, Weather } from './types'
 
 export function createGame(seed = 2026): Game {
@@ -36,7 +37,9 @@ export function openDay(g: Game): Result {
   g.time = g.openHour * 60
   g.nextIncident = scheduleIncident(g,true)
   log(g, `${g.brand.name} is open for day ${g.day}.`)
-  arrive(g,g.day === 1)
+  const pickup=preorderPlan(g)
+  if(pickup)queuePreorder(g,pickup.ticket)
+  else arrive(g,g.day === 1)
   setWalkIn(g, Math.max(nextArrival(g), g.time + (g.day === 1 && g.orders.length ? 30 : 0)))
   return null
 }
@@ -77,8 +80,9 @@ export function closeDay(g: Game): Result {
 
 // Holds are one opening only. Saved refill targets and standing service
 // instructions are independent of the day's cash decisions.
-export function nextDay(g: Game, holds?: ReadonlySet<string>, repeats?: ReadonlySet<string>): Result {
+export function nextDay(g: Game, holds?: ReadonlySet<string>, repeats?: ReadonlySet<string>, pickup?:boolean): Result {
   if (g.phase !== 'report') return 'Finish the current shift first.'
+  bookMorning(g,pickup)
   const choices = repeats?.size ? repeatCandidates(g).filter(row=>repeats.has(row.id)) : []
   g.phase = 'planning'
   for (const {id,target} of choices) setRefill(g,id,target)

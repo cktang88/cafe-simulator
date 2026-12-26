@@ -5,6 +5,7 @@ import { buyStock, ingredientCost } from './inventory'
 import { withinReach } from './market'
 import { addProduct, available, bake, designProduct, editProduct, orderMerch } from './products'
 import type { PackLine } from './production'
+import { preorderPlan } from './preorder'
 import type { Game, Product, Result } from './types'
 
 export const supplierTerms = {fee:.03, reserve:100, share:.25} as const
@@ -126,12 +127,15 @@ export interface OpeningHelp {
   tab:'policies'|'menu'|'bakery'|'merch'|'stock'|'finance'
   offer?:SupplierQuote
   starter?:StarterQuote
+  pickup?:true
 }
 
 /** Called before opening and on tomorrow's private preview. No changes to the
  * player's stock, menu, credit or random sequence while looking for a way out. */
 export function openingHelp(g:Game):OpeningHelp | null {
   if (g.phase!=='planning') return null
+  const pickup=preorderPlan(g)
+  if(pickup)return pickup.issue?{tab:'menu',message:pickup.issue,pickup:true}:null
   if (g.house?.service==='here'&&!seats(g)&&g.products.some(p=>p.enabled&&p.category!=='merch'))
     return {tab:'policies',message:'Switch on takeaway or add seating before offering table service.'}
   const needsCup = (!seats(g)||g.house?.service==='takeaway') && !g.inventory.cups.qty

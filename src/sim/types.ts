@@ -119,7 +119,16 @@ export interface House {
 export type Activity = 'laptop' | 'phone' | 'chat' | 'call' | 'read' | 'break'
 export type Reply = 'chat' | 'confirm' | 'quick'
 export type OwnerFocus = 'shared' | 'specials' | 'requests'
+export interface Preorder {
+  customer:string
+  productId:string
+  name:string
+  price:number // promised unit price, before the guest's usual modifier
+  modifier:string
+  until:number // last collection day, inclusive
+}
 export interface Order {
+  preorder?:true
   concern?: import('./cupCheck').Concern
   remedy?: import('./cupCheck').Remedy
   passed?: true // release this waiting ticket to the team immediately
@@ -224,6 +233,7 @@ export interface EquipmentSpec {
   levels: {name:string; cost:number; speed:number}[]
 }
 export interface Game {
+  preorder?:Preorder
   house?: House
   version: number
   seed: number

@@ -8,6 +8,7 @@ import { comfort, onDuty } from './business'
 import { adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
 import { drinkStation, useEquipment } from './equipment'
 import { consume, ingredientCost, shortage } from './inventory'
+import { settlePreorder } from './preorder'
 import type { Employee, Game, Order, Result } from './types'
 
 function stockIssue(g: Game, order: Order): Result {
@@ -93,6 +94,7 @@ function removeTicket(g: Game, order: Order): void {
 }
 
 function lose(g: Game, order: Order, declined: boolean): void {
+  settlePreorder(g,order)
   if (order.status !== 'waiting') {
     g.today.waste = cents(g.today.waste + ticketCost(g, order))
   }
@@ -219,7 +221,7 @@ export function serveOrder(g: Game, id: string): Result {
   // Count that handoff, but preserve the guest's own profile and usual.
   const oldPickup=prior && order.persona==='Office run' && order.party===3 &&
     order.takeaway && order.quote==='I called ahead for the group order.'
-  g.visits[order.customer] = oldPickup ? {...prior,day:g.day,rating} : {
+  g.visits[order.customer] = oldPickup||order.preorder ? {...prior,day:g.day,rating} : {
     day:g.day, favorite:main.productId, rating, itemName:main.name,
     base:product.base, temp:product.temp, persona:order.persona, party:order.party,
     takeaway:order.takeaway, modifier:order.modifier,
@@ -231,6 +233,7 @@ export function serveOrder(g: Game, id: string): Result {
     decaf:!!order.ingredients.decaf||!!(prior?.decaf&&!order.ingredients.beans),
   }
   adjustReputation(g, (rating - g.reputation) * .024)
+  settlePreorder(g,order,rating)
   if (!order.takeaway) {
     const activity=order.activity??(order.party>1?'chat':'break')
     const base=seatingTime(order.persona,activity,random(g))

@@ -10,7 +10,7 @@ import { drinkStation, timeFactor } from './equipment'
 import { freeQty, merge } from './inventory'
 import { available } from './products'
 import { marketShares, priceTolerance, withinReach } from './market'
-import type { Category, Game, Order, Product, Visit } from './types'
+import type { Category, Game, Order, Preorder, Product, Visit } from './types'
 
 // A face stays paired with its name when that guest comes back. Prefer fresh
 // faces while someone is at the counter and avoid selling twice in one day.
@@ -204,6 +204,7 @@ function persona(g: Game): Persona {
 
 function customer(g: Game) {
   const busy=new Set([...g.orders,...g.guests].map(o=>o.customer))
+  if(g.preorder)busy.add(g.preorder.customer)
   const familiar=Object.keys(g.visits).flatMap(name=>{
     const who=known.get(name)
     return who&&!busy.has(name)&&g.visits[name].day!==g.day?[who]:[]
@@ -317,7 +318,7 @@ function request(order:Order,modifier:string){
 
 // A returning customer's substitution must be checked before counting
 // portions. For example, an oat latte needs no remaining dairy milk.
-function returningChoice(p:Product,v:Visit):string|null{
+export function returningChoice(p:Product,v:Visit):string|null{
   const a=p.ingredients
   if(!p.temp||!v.base)return ''
   if(v.oat&&a.milk&&v.decaf&&a.beans)return null
@@ -553,12 +554,33 @@ function beginTicket(g:Game, visitor:ReturnType<typeof customer>, profile:string
   return order
 }
 
-function queueTicket(g:Game,order:Order,main:Product){
+function timeTicket(g:Game,order:Order,main:Product){
   order.total = cents(order.total)
   if (main.temp) order.duration *= timeFactor(g,drinkStation(main))
   order.duration = cents(order.duration * g.delay)
+}
+
+function queueTicket(g:Game,order:Order,main:Product){
+  timeTicket(g,order,main)
   g.orders.push(order)
   respondToNoise(g)
+}
+
+// Preview the exact batch the regular will collect. The lightweight copy
+// keeps the quoted ticket ID out of the game's sequence until doors open.
+export function preorderTicket(g:Game,plan:Preorder,product:Product) {
+  const person=known.get(plan.customer)
+  const previous=g.visits[plan.customer]
+  if(!person||!previous?.persona)return
+  const main={...product,name:plan.name,price:plan.price}
+  const quote=g.day===plan.until?'Last round for the team. They’ve been asking about your café.':
+    g.day===plan.until-1?'Back for the morning meeting. Same three again, please.':
+    'Morning! I’m picking up the three drinks we booked for the team.'
+  const order=beginTicket({...g},{...person,previous},previous.persona,main,3,true,quote,36)
+  request(order,plan.modifier)
+  order.preorder=true
+  timeTicket(g,order,main)
+  return order
 }
 
 // A caller asks for three identical items. Check the same unreserved

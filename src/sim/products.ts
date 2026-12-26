@@ -116,6 +116,7 @@ export function restoreSpecial(product: Product) {
 }
 
 export function removeProduct(g: Game, id: string): Result {
+  if(g.preorder?.productId===id)return 'Cancel the team pickup before removing its recipe.'
   const product = g.products.find(p => p.id === id)
   if (!product) return 'Choose an item.'
   const phaseError = canSpend(g)

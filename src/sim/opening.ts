@@ -5,16 +5,17 @@ import {openingHelp} from './recovery'
 import {BATCH_SIZE} from './catalog'
 import {restockQuote} from './inventory'
 import {equipmentCatalog} from './equipment'
+import {preorderPlan} from './preorder'
 import type {Game,Ledger} from './types'
 
 export type MorningLine={id:string;label:string;quantity:number;quote:number;cost:number;held:boolean;skipped:boolean}
 
 // Forecast by running the same transition on a private copy. Supply lots,
 // cash, capacity, the PRNG and standing refills in the real game stay intact.
-export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:ReadonlySet<string>){
+export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:ReadonlySet<string>,pickup?:boolean){
   if(g.phase!=='report')throw Error('Close out the previous shift before planning the next one.')
   const copy:Game=structuredClone({...g,history:[],log:[]})
-  nextDay(copy,holds,repeats)
+  nextDay(copy,holds,repeats,pickup)
   const lines:MorningLine[]=[]
   const add=(id:string,label:string,quantity:number,quote:number,cost:number,fulfilled:boolean)=>{
     const held=holds.has(id)
@@ -47,7 +48,7 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:
   const fixed=fixedCosts(copy)
   const committed=cents(total+fixed.total)
   const overBudget=copy.budget ? Math.max(0,cents(committed-copy.budget)) : 0
-  return {lines,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy)}
+  return {lines,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy),pickup:preorderPlan(copy)}
 }
 
 // A canceled ticket or a spoiled carton during service also counts as
