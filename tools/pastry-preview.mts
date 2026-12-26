@@ -10,7 +10,7 @@ export default async function() {
   const pastry=await makePastry({
     base,name:base,price:4,color:'#dfb080',temp:null,
     flavor:process.env.FLAVOR??'',
-    topping:process.env.TOPPING??(base==='cookie'?'chips':''),
+    topping:process.env.TOPPING??(base==='cookie'?'chips':base==='bagel'?'sesame':''),
   },process.env.DETAIL!=='shelf')
   scene.add(pastry)
   const size=new T.Box3().setFromObject(pastry,true).getSize(new T.Vector3())
