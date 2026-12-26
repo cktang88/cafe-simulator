@@ -1,8 +1,9 @@
 import type {Activity,Reply} from '../sim/types'
-import {MathUtils} from 'three'
+import {MathUtils,type Group} from 'three'
 import type {Seat} from './seating'
 
 export type TableMoment={
+  drink?:Group
   pastime?:Activity
   tableTime?:number
   company?:boolean

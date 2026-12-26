@@ -3,8 +3,11 @@ import {limb} from './limb'
 import {atTable,deskHeight,deskReach,speechAt,type TableMoment} from './guestMotion'
 import {guestProp,type TableProp} from './guestProps'
 import {dispose} from './build'
+import {drinking} from './sip'
 
 const {smoothstep,degToRad,damp}=T.MathUtils
+// The actor index determines cuff width, earring depth and hairstyle.
+const earDistance=[.1,.094,.116,.115,.105,.114,.109,.115,.108,.106,.109,.103,.115,.106,.1,.105]
 
 // Rocketbox hand axes point toward the fingertips (+X) and out of the
 // palm (+Y). Both hands use the same axes but the thumb joints mirror.
@@ -21,7 +24,7 @@ function fingers(actor:T.Group,side:string,sign:number){
     bones.push(actor.getObjectByName(side+'Finger'+f+(j?j:''))!)
   }
   const rotation=new T.Quaternion(),angle=new T.Euler()
-  return (weight:number,grip:'phone'|'type'|'rest'|'chat'|'page',time:number)=>{
+  return (weight:number,grip:'phone'|'type'|'rest'|'chat'|'page',time:number,hold=0)=>{
     for(let f=0;f<5;f++){
       const beat=time*(15.7+f*.728)+f*2.143+sign
       const tap=smoothstep(Math.sin(beat),-.53,.81)*smoothstep(Math.sin(time*1.7),-.9,.32)
@@ -44,6 +47,12 @@ function fingers(actor:T.Group,side:string,sign:number){
           if(grip==='page'||grip==='rest')z=j===0?7:j===1?10:9
           if(grip==='chat')z=(j===0?9:j===1?16:6)+(f-1)*2.6
         }
+        if(hold){
+          x+=(f===0?(j?0:99)-x:-x)*hold
+          y+=(f===0?(j?0:2)-y:-y)*hold
+          const curl=f===0?(j===0?-8:j===1?36:25):(j===0?5:j===1?33:20)
+          z+=(curl-z)*hold
+        }
         angle.set(degToRad(sign*x),degToRad(sign*y),degToRad(z))
         bones[f*3+j].quaternion.slerp(rotation.setFromEuler(angle),weight)
       }
@@ -55,6 +64,8 @@ export interface GuestLook {
   target:T.Vector3
   down:number
   call:number
+  sip:number
+  lift:number
 }
 
 export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:number){
@@ -65,7 +76,8 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   for(let b:T.Object3D|null=head;b&&b!==actor;b=b.parent)chain.unshift(b)
   const headPosition=new T.Vector3(),point=new T.Vector3(),q=new T.Quaternion()
   const phone=new T.Vector3(),rotation=new T.Quaternion(),euler=new T.Euler()
-  const look:GuestLook={target:new T.Vector3(),down:0,call:0}
+  const look:GuestLook={target:new T.Vector3(),down:0,call:0,sip:0,lift:0}
+  const sip=drinking(root,id,seed)
   let prop:T.Group|undefined,last:TableProp|undefined
   let weight=0,height=0,reach=0,typing=false,reading=false,mobile=false
   let speaking=0,lap=false,tilt=0
@@ -74,6 +86,9 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   function prepare(dt:number,time:number,seated:number,data:TableMoment){
     const {pastime,furniture,seatHeight}=data
     weight=smoothstep(seated,.41,.94)
+    sip.prepare(dt,data)
+    look.sip=sip.state.grip
+    look.lift=sip.state.lift
     typing=pastime==='laptop'
     reading=pastime==='read'
     mobile=pastime==='phone'||pastime==='call'
@@ -96,14 +111,15 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     look.down=focusing*weight
     height=deskHeight(furniture,rig,seatHeight)
     reach=deskReach(furniture)
-    speaking=speechAt(data,time-seed*9,seed)
+    speaking=speechAt(data,time-seed*9,seed)*(1-look.sip)
     // Tilt primarily at the waist. The preserved spine curve and shoulder
     // motion keep the hands from moving the entire torso like a rigid lever.
     const lean=tall?(id%3===2?.098:-.043):id%3===2?.163:.313
-    const posture=weight*((typing||reading)?lean+(lap?-.12:0):mobile?lean*.37:0)
+    const posture=weight*((typing||reading)?lean+(lap?-.12:0):mobile?lean*.37:lean*look.sip)
+      +.025*Math.sin(time*1.16)*weight*(typing||reading?0:1)
     spine.rotateZ(posture*.61)
     spine1.rotateZ(posture*.39)
-    if(data.company)spine1.rotateX(-.26*weight*(data.partner??0))
+    if(data.company)spine1.rotateX(-.26*weight*(data.partner??0)*(1-look.sip))
     if(mobile){
       const t=time*1.63
       tilt=.689+.03*Math.cos(t)
@@ -129,16 +145,21 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     const flat=handAxes(new T.Vector3(-sign*.23,-.112,1),palm.clone())
     const forward=handAxes(new T.Vector3(-sign*.52,-.04,.88),palm.clone())
     const up=handAxes(new T.Vector3(-sign*.54,.53,.67),new T.Vector3(-sign*.6,.41,-.42))
+    const drinking=handAxes(new T.Vector3(-.29,.302,.92),new T.Vector3(-.95,0,-.31))
+    const cupPosition=new T.Vector3(),cupAngle=new T.Quaternion()
     const grip=handAxes(new T.Vector3(.301,.96,-.204),new T.Vector3(.203,0,-1))
     return (time:number)=>{
       let pose:'phone'|'type'|'rest'|'chat'|'page'='rest'
       if(typing){
+        // Wider coat cuffs on these visitors need extra desk clearance.
+        const cuff=id===3?.021:id===9?.001:0
         const t=time*3.771+sign
-        aiming.set(sign*(.112-.009*Math.sin(t)),height+(tall?.064:.061)+.0023*Math.sin(t*3),reach-.135+.009*Math.cos(t*1.1))
+        aiming.set(sign*(.112-.009*Math.sin(t)),height+(tall?.064:.061)+cuff+.0023*Math.sin(t*3),reach-.135+.009*Math.cos(t*1.1))
         hand.copy(angled)
         pose='type'
       }else if(reading){
-        aiming.set(sign*.151,height+(tall?.064:.061),reach-.117)
+        const cuff=id===3?.028:id===14?.008:0
+        aiming.set(sign*.151,height+(tall?.064:.061)+cuff,reach-.117)
         hand.copy(flat)
         pose='page'
       }else if(i&&mobile){
@@ -151,26 +172,39 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         hand.slerpQuaternions(forward,up,gesture)
         if(gesture>.3)pose='chat'
       }
+      const hold=i?0:look.sip
+      if(hold){
+        const {angle,at,iced,size}=sip.state
+        cupPosition.set((iced?.04:.046)*size+(tall?.0465:.0405)-(iced?.001:0),iced?.066:.024,-.078)
+          .applyQuaternion(angle).add(at)
+        cupAngle.multiplyQuaternions(angle,drinking)
+        aiming.lerp(cupPosition,hold)
+        hand.slerp(cupAngle,hold)
+      }
+      if(!i)pole.set(.64+.25*look.lift,-1-.29*look.lift,-.2+.37*look.lift)
       if(i)pole.set(mobile?-.49+.32*look.call:-.64,-1,mobile?-.31+1.37*look.call:-.2)
       bend(weight,aiming,pole,hand)
-      curl(weight,pose,time)
+      curl(weight,pose,time,hold)
     }
   })
 
   function finish(time:number){
     if(!weight)return
+    if(look.sip||look.call>.001){
+      headPosition.set(0,0,0)
+      q.identity()
+      for(const bone of chain){
+        headPosition.add(point.copy(bone.position).applyQuaternion(q))
+        q.multiply(bone.quaternion)
+      }
+      sip.move(headPosition,q)
+    }
     if(mobile){
       rotation.setFromEuler(euler.set(tilt,-.061,.052,'YXZ'))
       if(look.call>.001){
         // The ear moves with the head capture. Transform through only the
         // neck chain, avoiding a scene traversal just to place a handset.
-        headPosition.set(0,0,0)
-        q.identity()
-        for(const bone of chain){
-          headPosition.add(point.copy(bone.position).applyQuaternion(q))
-          q.multiply(bone.quaternion)
-        }
-        headPosition.add(point.set(.057,.034,tall?-.106:-.1).applyQuaternion(q))
+        headPosition.add(point.set(.057,.034,-earDistance[id]).applyQuaternion(q))
         phone.lerp(headPosition,look.call)
         q.setFromEuler(euler.set(-.071,-Math.PI/2-.053,.393,'YXZ'))
         rotation.slerp(q,look.call)
