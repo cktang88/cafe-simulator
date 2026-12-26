@@ -60,3 +60,32 @@ test('restored shifts must enter play, with their original order and stock',()=>
   saved.stage='play'
   assert.deepEqual(decodeSave(JSON.stringify(saved)),saved)
 })
+
+test('pre-bread backups gain unlisted recipes once without changing an active service or customer recipe',()=>{
+  const saved=fresh()
+  saved.stage='play'
+  const g=saved.game
+  assert.equal(openDay(g),null)
+  delete g.inventory.breadMix
+  delete g.inventory.sesame
+  g.products=g.products.filter(p=>p.base!=='bagel' && p.base!=='bread')
+  const muffin=g.products.find(p=>p.id==='muffin')!
+  muffin.name='Sesame bagel'
+  const old=JSON.stringify(saved)
+  const migrated=decodeSave(old)!
+  assert.equal(migrated.game.money,g.money)
+  assert.deepEqual(migrated.game.orders,g.orders)
+  assert.deepEqual(migrated.game.products.slice(0,g.products.length),g.products)
+  assert.equal(migrated.game.products.length,g.products.length+1)
+  assert.equal(migrated.game.products.at(-1)!.id,'bread')
+  assert(!migrated.game.products.at(-1)!.enabled)
+  assert.deepEqual(migrated.game.inventory.sesame,{qty:250,par:250,lots:[{qty:250,expires:0}]})
+  const storage=shelf(old)
+  const session=openStore(storage)
+  assert.equal(session.recovery,null)
+  assert.deepEqual(session.initial,migrated)
+  assert.equal(session.write(session.initial),'saved')
+  assert.deepEqual(openStore(storage).initial,migrated)
+  delete migrated.game.inventory.breadMix
+  assert.equal(decodeSave(JSON.stringify(migrated)),null)
+})

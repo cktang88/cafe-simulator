@@ -43,13 +43,13 @@ export const ingredients: Ingredient[] = [
   ingredient('cups', 'Cups & lids', 'pc', 50, 8.5),
   // A dry high-protein wheat blend includes starter and salt. Water is
   // supplied by the shop, as it is for the coffee and tea recipes.
-  ingredient('breadMix', 'Bread flour & starter', 'g', 1000, 3.2),
+  ingredient('breadMix', 'Bread flour & starter', 'g', 2000, 6.4),
   ingredient('sesame', 'Sesame blend', 'g', 250, 3.5),
 ]
 export const initialPacks: Record<string, number> = {
   beans: 1, decaf: 1, milk: 3, oat: 2, cold: 1, matcha: 1, tea: 1, chai: 1, tonic: 1,
   cocoa: 1, syrup: 1, berries: 1, lemon: 1, cream: 1, flour: 2, butter: 2,
-  sugar: 1, egg: 1, chips: 1, nuts: 1, cups: 2, breadMix: 2, sesame: 1,
+  sugar: 1, egg: 1, chips: 1, nuts: 1, cups: 2, breadMix: 1, sesame: 1,
 }
 
 const both: Temp[] = ['hot', 'iced']

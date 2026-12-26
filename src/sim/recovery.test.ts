@@ -60,6 +60,14 @@ test('seed 121 can trade again after exhausting supplies, wages, furniture and b
   assert(g.money<0)
   assert.equal(g.loan,MAX_LOAN)
   assert(validateGame(g))
+  // The cookie and coffee run no longer exhausts the whole pantry. Use
+  // the remaining bread blend before requesting emergency credit.
+  assert.match(openingHelp(g)!.message,/Bake and list Sesame bagel/)
+  ok(bake(g,'bread',2))
+  assert.match(openingHelp(g)!.message,/List Country loaf/)
+  ok(editProduct(g,'bread',{enabled:true}))
+  shift(g)
+  ok(nextDay(g))
   const saved=structuredClone(g)
   assert.match(openDay(g)!,/Finance/)
   const offer=openingHelp(g)!.offer!
