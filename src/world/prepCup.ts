@@ -1,36 +1,9 @@
-import {readable} from '../design/contrast'
 import * as T from 'three'
-import {stamp} from './brand'
-import {ball,canvasTex,cyl,group,lathe,mat,shade,shape} from './build'
-import {panel} from './merchSurface'
+import {ball,cyl,group,lathe,mat,shade,shape} from './build'
 import {vessel,type Vessel} from './drinkware'
 import {hold} from './prepGrip'
 import type {PrepRecipe,PrepShot} from './prepStage'
-import type {Brand} from '../sim'
-
-// Wrap the café's actual seal around a tapered cup. Mapping arc length at
-// each height avoids stretching the lower half of the print on small cups.
-export function labelCup(cup:T.Group,v:Vessel,brand:Brand){
-  const size=Math.min(47,(v.rim-v.floor)*.68)
-  const label=mat(0xfffbea,.78)
-  if(typeof document!=='undefined'){
-    label.map=canvasTex(384,384,c=>{
-      c.fillStyle=readable(brand.color,'#fff7e6')
-      c.beginPath();c.arc(192,192,127.5,0,2*Math.PI);c.fill()
-      stamp(c,brand,192,192,120)
-    })
-    label.alphaTest=.48
-  }
-  const spot=panel(cup,label,26,5,(u,w)=>{
-    const y=v.floor+(v.rim-v.floor)*.52+size*(w-.5)
-    const r=v.radius((y-v.floor)/(v.rim-v.floor))+(v.clear?1.1:.83)
-    const a=(u-.5)*size/r
-    return [r*Math.sin(a),y,r*Math.cos(a)]
-  },{print:(u,v)=>[u,v]})
-  spot.scale.setScalar(.001)
-  spot.name='cup-seal'
-  spot.renderOrder=8
-}
+export {labelCup} from './cupSeal'
 
 function lidProfile(g:T.Group,v:Vessel,dome:boolean){
   const rim=v.radius(1)*.001
