@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,openDay,closeDay,nextDay,dismissOrder,setRefill,setPar,validateGame,hire,tick,chooseEvent,type Game} from './index'
+import {createGame,openDay,closeDay,nextDay,dismissOrder,setRefill,setPar,validateGame,setHouse,startOrder,finishOrder,serveOrder,type Game} from './index'
+import {arrive} from './customers'
 import {openingPlan} from './opening'
 import {repeatCandidates} from './products'
 const sku=(g:Game,base:string)=>g.products.find(p=>p.base===base)!
@@ -66,12 +67,23 @@ test('manual stock orders never hide automatic retail orders or failed purchases
 
 function sellOut(){
   const g=createGame(23)
-  assert.equal(hire(g,'jo'),null)
+  // A takeaway bake sale with a gift shelf. Sell through the real till
+  // without depending on a specific full day’s mix of drinks and incidents.
+  const drinks=g.products.filter(p=>p.temp&&p.enabled)
+  for(const p of drinks)p.enabled=false
+  assert.equal(setHouse(g,{service:'takeaway'}),null)
   assert.equal(openDay(g),null)
-  while(g.phase!=='report'){
-    if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>o.cost===0)),null)
-    tick(g,1200)
+  for(let i=0;i<120&&g.products.some(p=>p.enabled&&p.stock>0);i++){
+    if(!g.orders.length)arrive(g)
+    const o=g.orders[0]
+    if(!o)continue
+    assert.equal(startOrder(g,o.id),null)
+    assert.equal(finishOrder(g,o.id,1),null)
+    assert.equal(serveOrder(g,o.id),null)
   }
+  for(const p of drinks)p.enabled=true
+  assert.equal(closeDay(g),null)
+  assert.equal(g.phase,'report')
   return g
 }
 test('closing repeats are opt-in, quoted before charging and persist past a one-day hold',()=>{
