@@ -74,9 +74,13 @@ test('inventory orders, ready trays and quick bake work on desktop, phone and la
   const {click,page,errors,shot}=await screen(t)
   await click('Cold storage')
   await shot('dairy')
+  await click('More packs')
+  await click('More packs')
+  await page.getByRole('button',{name:'Receive 6,000 ml · $11.40'}).waitFor()
   await page.evaluate(()=>placeShelves())
   await click('Inspect Cold brew concentrate')
   assert.equal(await page.getByLabel('Ingredient').inputValue(),'cold')
+  await page.getByRole('button',{name:'Receive 1,000 ml · $8.40'}).waitFor()
   await page.getByRole('button',{name:'Inspect Whole milk'}).press('Enter')
   assert.equal(await page.getByLabel('Ingredient').inputValue(),'milk')
   await click('More packs')
@@ -166,5 +170,48 @@ test('inventory orders, ready trays and quick bake work on desktop, phone and la
   await click('Quick bake')
   assert.equal(await page.evaluate(()=>window.opened),'bakery')
   assert.equal(await page.evaluate(()=>valid()),true)
+  assert.deepEqual(errors,[])
+})
+
+
+test('a sideways swipe, short drag or changing price never purchases supplier stock',{timeout:45000},async t=>{
+  const {page,click,errors}=await screen(t)
+  await page.setViewportSize({width:900,height:600})
+  await page.evaluate(()=>{
+    for(const id of ['flour','butter'])Object.assign(game.inventory[id],{qty:0,lots:[]})
+    enter('kitchen')
+  })
+  await click('Oven')
+  await page.getByLabel('Pastry').selectOption('cookie')
+  await click('Prepare tray')
+  await page.evaluate(()=>placeHandle())
+  const button=page.getByRole('button',{name:'Push tray · $7.30'})
+  const rect=await button.boundingBox()
+  const x=rect.x+rect.width/2,y=rect.y+14
+  const unchanged=async()=>{
+    const [cash,pieces]=await page.evaluate(()=>[game.money,game.products.find(p=>p.id==='cookie').stock])
+    assert.equal(cash,1150)
+    assert.equal(pieces,6)
+    assert.equal(await page.evaluate(()=>gripDistance()),0)
+  }
+  for(const [dx,dy] of [[133,0],[-130,-41],[0,-29],[0,110],[133,-70]]){
+    await page.mouse.move(x,y)
+    await page.mouse.down()
+    await page.mouse.move(x+dx,y+dy,{steps:4})
+    await page.mouse.up()
+    await unchanged()
+  }
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.evaluate(()=>{
+    Object.assign(game.inventory.flour,{qty:1000,lots:[{qty:1000,expires:0}]})
+    advance(0)
+  })
+  await page.getByRole('button',{name:'Push tray · $5.50'}).waitFor()
+  await page.mouse.up()
+  await unchanged()
+  await click('Push tray · $5.50')
+  assert.equal(await page.evaluate(()=>game.money),1144.5)
+  assert.equal(await page.evaluate(()=>game.products.find(p=>p.id==='cookie').stock),12)
   assert.deepEqual(errors,[])
 })

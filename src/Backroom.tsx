@@ -76,7 +76,7 @@ function Supplies({game:g,focus,onFocus,run,go}:PadProps) {
   const need=Math.max(0,Math.ceil((stock.par-stock.qty)/item.pack))
   return <>
     <label className="boh-choice">
-      <select aria-label="Ingredient" value={id} onChange={e=>{set(1);onFocus({bay:focus.bay,item:e.target.value})}}>
+      <select aria-label="Ingredient" value={id} onChange={e=>onFocus({bay:focus.bay,item:e.target.value})}>
         {ids.map(key=><option key={key} value={key}>{byId.get(key)!.name}</option>)}
       </select><ChevronDown size={19}/>
     </label>
@@ -181,7 +181,7 @@ function CoolingRack({game:g,focus,onFocus,run,go}:PadProps){
 function TrayGrip({focus,onFocus,grip,accept,charge}:Pick<PadProps,'focus'|'onFocus'|'grip'>&{
   accept:()=>void; charge:number
 }){
-  const pointer=useRef<{id:number;y:number;moved:boolean;progress:number}|null>(null)
+  const pointer=useRef<{id:number;x:number;y:number;charge:number;moved:boolean;progress:number}|null>(null)
   const pulling=!!focus.pull
   const cost=charge?' · '+money(charge):''
   function cancel(){
@@ -193,13 +193,13 @@ function TrayGrip({focus,onFocus,grip,accept,charge}:Pick<PadProps,'focus'|'onFo
     onPointerDown={e=>{
       if(!e.isPrimary || e.button!==0)return
       e.currentTarget.setPointerCapture(e.pointerId)
-      pointer.current={id:e.pointerId,y:e.clientY,moved:false,progress:0}
+      pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY,charge,moved:false,progress:0}
     }}
     onPointerMove={e=>{
       const p=pointer.current
       if(!p || e.pointerId!==p.id)return
       const dy=(e.clientY-p.y)*(pulling?1:-1)
-      if(!p.moved && Math.abs(dy)<5)return
+      if(!p.moved && Math.hypot(e.clientX-p.x,dy)<5)return
       p.moved=true
       const amount=Math.round(24*Math.max(0,Math.min(1,dy/Math.min(93,window.innerHeight*.12))))/24
       if(p.progress===amount)return
@@ -210,8 +210,14 @@ function TrayGrip({focus,onFocus,grip,accept,charge}:Pick<PadProps,'focus'|'onFo
       const p=pointer.current
       if(!p || p.id!==e.pointerId)return
       pointer.current=null
-      if(p.moved && p.progress<.78)onFocus({...focus,drag:0})
-      else accept()
+      // Capture keeps sending releases outside the handle. Check the final
+      // displacement too, since a fast swipe can skip pointermove entirely.
+      const dx=e.clientX-p.x
+      const dy=(e.clientY-p.y)*(pulling?1:-1)
+      const tap=!p.moved && Math.hypot(dx,dy)<5
+      const slide=dy>=.78*Math.min(93,window.innerHeight*.12) && dy>Math.abs(dx)
+      if((tap || slide) && p.charge===charge)accept()
+      else onFocus({...focus,drag:0})
     }}
     onPointerCancel={cancel}
     onLostPointerCapture={cancel}
@@ -333,7 +339,8 @@ export function Backroom(props:Props){
   useLayoutEffect(()=>{
     if(active)close.current?.focus({preventScroll:true})
   },[active])
-  useLayoutEffect(()=>{area.current?.scrollTo(0,0)},[bay,focus?.load,focus?.pull])
+  const ingredient=bay && bay in stockBays ? focus?.item : undefined
+  useLayoutEffect(()=>{area.current?.scrollTo(0,0)},[bay,ingredient,focus?.load,focus?.pull])
   useEffect(()=>{
     if(!note)return
     const timer=setTimeout(()=>tell(''),3600)
@@ -399,7 +406,7 @@ export function Backroom(props:Props){
       onClick={()=>navigate(start(id))}>{names[id]}</button>)}</nav>}
     <div className="boh-scroll" ref={area}>
       {bay==='desk'?<Receiving {...pad}/>:bay==='rack'?<CoolingRack {...pad}/>:
-        bay==='oven'?<Oven {...pad}/>:<Supplies key={bay} {...pad}/>}
+        bay==='oven'?<Oven {...pad}/>:<Supplies key={bay+'-'+ingredient} {...pad}/>}
     </div>
     {!!note && <div role="status" className={'boh-note'+(error?' boh-error':'')}>
       {error?<CircleAlert size={16}/>:<Check size={16}/>} {note}
