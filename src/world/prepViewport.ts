@@ -126,7 +126,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     const budget=l.software?398000:quality?1830000:700000
     l.resize(f.width,f.height,1,budget)
     setCamera(l,shot,f)
-    closeups.get(shot.station)?.frame(l.camera,sunDirection)
+    closeups.get(shot.station)?.frame(l.camera,sunDirection,shot.carried)
     l.config.quality.value=1
     l.config.exposure.value=.685
     positionSun(shot)
@@ -147,7 +147,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     if(name!=='wrap'&&!stations.has(name)){
       const bar=name==='bar'?makeBar():makeTea()
       stations.set(name,bar)
-      if(l.software)closeups.set(name,trimStation(bar))
+      closeups.set(name,trimStation(bar,!l.software))
       l.staticRoot.add(bar)
     }
     for(const [key,o] of stations)o.visible=key===name

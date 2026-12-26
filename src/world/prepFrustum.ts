@@ -1,13 +1,15 @@
 import * as T from 'three'
+import type {CarriedTool} from './barGeometry'
 
 // The stations batch a whole 2.8 m work surface by finish. At arm's length
 // nearly every batch intersects the camera even when few triangles do. On
 // software renderers build two short draw lists for the current angle, one
 // for the camera and one retaining the offscreen shapes that cast shadows.
-export function trimStation(station:T.Group) {
+export function trimStation(station:T.Group,portableOnly=false) {
   const draws=station.children.flatMap(o=>{
     if(!(o instanceof T.Mesh)||!o.geometry.index)return []
     const original:T.BufferGeometry=o.geometry
+    if(portableOnly&&!original.userData.carried)return []
     const source=original.index!
     const length=source.count
     const pos=original.attributes.position
@@ -23,7 +25,7 @@ export function trimStation(station:T.Group) {
     o.geometry=geo
     o.onBeforeShadow=()=>geo.setDrawRange(length,casters)
     o.onAfterShadow=()=>geo.setDrawRange(0,visible)
-    function frame(planes:T.Plane[]){
+    function frame(planes:T.Plane[],carried?:CarriedTool){
       // A bit shared at all three vertices identifies a separating plane.
       // Crossing triangles and triangles enclosing the screen stay intact.
       mask.fill(0)
@@ -37,8 +39,10 @@ export function trimStation(station:T.Group) {
         }
       }
       visible=0;casters=0
+      const skip=carried&&original.userData.carried?.[carried]
       const a=source.array
       for(let j=0;j<length;j+=3){
+        if(skip&&j===skip[0]){j=skip[1]-3;continue}
         const u=a[j],v=a[j+1],w=a[j+2]
         const outside=mask[u]&mask[v]&mask[w]
         if(!(outside&63)){
@@ -62,7 +66,7 @@ export function trimStation(station:T.Group) {
     return [{frame,dispose}]
   })
   return {
-    frame(camera:T.PerspectiveCamera,light:T.Vector3){
+    frame(camera:T.PerspectiveCamera,light:T.Vector3,carried?:CarriedTool){
       camera.updateMatrixWorld()
       const matrix=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       const visible=new T.Frustum().setFromProjectionMatrix(matrix).planes
@@ -81,7 +85,7 @@ export function trimStation(station:T.Group) {
         return q
       })
       const planes=visible.concat(shadows)
-      for(const {frame} of draws)frame(planes)
+      for(const {frame} of draws)frame(planes,carried)
     },
     dispose(){for(const draw of draws)draw.dispose()},
   }

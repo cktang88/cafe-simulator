@@ -19,7 +19,7 @@ function kettle(k:Fixture) {
     k.put('enamel',0x39312d,new THREE.CapsuleGeometry(3.8,15,3,10),[0,0,2],[0,0,right])
     k.cylinder('light',warm(3.1),[5,0,5.7],1.54,.73,12,[right,0,0])
   })
-  pourKettle(k)
+  k.portable('kettle',()=>pourKettle(k))
 }
 
 export function pourKettle(k:Fixture) {

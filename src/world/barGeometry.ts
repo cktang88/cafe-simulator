@@ -81,7 +81,19 @@ export function plate(width:number, height:number, depth:number, r:number, bevel
   return geo
 }
 
+export type CarriedTool='kettle'|'pitcher'|'whisk'|'blender'
 export class Fixture {
+  private carried?:CarriedTool
+
+  // Each tool forms a contiguous set of triangles in every material batch.
+  // Retain those ranges when merging so a close-up can lift the actual
+  // tool off the counter without rebaking shadows or cloning all vertices.
+  portable(tool:CarriedTool,draw:()=>void){
+    this.carried=tool
+    draw()
+    this.carried=undefined
+  }
+
   private parts = new Map<Surface, THREE.BufferGeometry[]>()
   private local = new THREE.Matrix4()
 
@@ -120,6 +132,7 @@ export class Fixture {
     shape.setAttribute('color',new THREE.BufferAttribute(rgb,3))
     if (!shape.index) shape.setIndex(new THREE.BufferAttribute(Uint16Array.from({length:count}, (_,i)=>i),1))
     if (!this.parts.has(surface)) this.parts.set(surface,[])
+    if(this.carried)shape.userData.carried=this.carried
     this.parts.get(surface)!.push(shape)
   }
 
@@ -161,6 +174,16 @@ export class Fixture {
     const palette = barFinishes()
     for (const [kind,parts] of this.parts) {
       const geometry = mergeGeometries(parts)!
+      let offset=0
+      for(const part of parts){
+        const tool=part.userData.carried as CarriedTool|undefined
+        const end=offset+part.index!.count
+        if(tool){
+          const sets=geometry.userData.carried??={}
+          sets[tool]=[sets[tool]?.[0]??offset,end]
+        }
+        offset=end
+      }
       geometry.scale(.001,.001,.001)
       const material = palette[kind]
       const mesh = new THREE.Mesh(geometry,material)

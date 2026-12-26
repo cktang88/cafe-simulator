@@ -19,6 +19,7 @@ const smooth=T.MathUtils.smoothstep
 function pourTool(s:PrepShot,water:boolean,color:number) {
   const pivot=group(s.live)
   if(water){
+    s.carried='kettle'
     const kettle=place(pivot,instrument('kettle'),.136,-.156,0)
     hold(kettle,'whisk',.104,.09,0,.76,.32)
   }else{
@@ -219,6 +220,7 @@ export const pourBlend:PrepStep=r=>{
   const {s,cup,x,y,z}=cupStation(r,[.528,.362])
   s.center[0]+=.028
   s.center[1]+=.024
+  s.carried='blender'
   const jar=place(s.live,instrument('blender'))
   hold(jar,'whisk',.114,.155,0,.47)
   const blend=drinkBlend(r.product)

@@ -65,6 +65,7 @@ export const extract:PrepStep=r=>{
 export const steamMilk:PrepStep=r=>{
   const x=.329,z=.206
   const s=shot('bar',[x,.165,z],[.074,.282,.253],[.231,.174])
+  s.carried='pitcher'
   const jug=place(s.live,instrument('pitcher'),x,.087,z,-.78)
   hold(jug,'handle',.061,.066,0,1.47)
   const swirl=vortex(s.live,.036,r.order.modifier==='Oat milk'?0xe5c399:0xf1dfc5,0xfffaf3,144)
@@ -119,6 +120,7 @@ export const whisk:PrepStep=r=>{
   const s=shot('tea',[0,.063,z],[-.063,.352,.246],[.278,.21])
   teaTray(s,z,r.product.base!=='cocoa')
   place(s.still,instrument('bowl'),0,0,z)
+  s.carried='whisk'
   const brush=place(s.live,instrument('whisk'))
   hold(brush,'whisk',0,.143,0,1.23)
   const cocoa=r.product.base==='cocoa'

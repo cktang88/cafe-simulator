@@ -53,3 +53,38 @@ test('close-up trimming conserves the camera and shadow silhouettes of both stat
     meshes.forEach((o,i)=>assert.equal(o.geometry,sources[i]))
   }
 })
+
+test('taking a tool removes exactly its triangles and shadows and leaves the dock behind',()=>{
+  for(const [station,tools] of [[makeBar(),['pitcher']],[makeTea(),['kettle','whisk','blender']]] as const){
+    const meshes=station.children as T.Mesh[]
+    const originals=meshes.map(o=>o.geometry)
+    const c=camera(0,.24,0,0,1.1,3.5)
+    for(const portableOnly of [false,true]){
+      const cut=trimStation(station,portableOnly)
+      for(const tool of tools){
+        cut.frame(c,sun,tool)
+        let removed=0
+        for(const [i,mesh] of meshes.entries()){
+          const source=originals[i]
+          const carried=source.userData.carried?.[tool]
+          if(!carried)continue
+          const [first,end]=carried
+          const expected=source.index!.count-(end-first)
+          assert.equal(mesh.geometry.drawRange.count,expected)
+          const kept=mesh.geometry.index!.array
+          for(let j=0;j<expected;j+=19)assert.equal(kept[j],source.index!.array[j<first?j:j+end-first])
+          mesh.onBeforeShadow.call(mesh,...([] as unknown as Parameters<T.Mesh['onBeforeShadow']>))
+          assert.equal(mesh.geometry.drawRange.count,expected)
+          mesh.onAfterShadow.call(mesh,...([] as unknown as Parameters<T.Mesh['onAfterShadow']>))
+          removed+=end-first
+        }
+        assert(removed>1000,tool)
+        cut.frame(c,sun)
+        meshes.forEach((o,i)=>{
+          if(o.geometry!==originals[i])assert.equal(o.geometry.drawRange.count,originals[i].index!.count)
+        })
+      }
+      cut.dispose()
+    }
+  }
+})

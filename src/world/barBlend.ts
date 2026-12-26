@@ -163,7 +163,7 @@ function mint(k:Fixture) {
 export function blendTools(k:Fixture) {
   k.at([961,0,-88],[0,-.04,0],()=>{
     blenderBase(k)
-    k.at([0,181,0],origin,()=>blenderJar(k,true))
+    k.at([0,181,0],origin,()=>k.portable('blender',()=>blenderJar(k,true)))
   })
   k.at([1212,0,-146],[0,.11,0],()=>{
     k.shadow([0,.25,0],164,164,true)

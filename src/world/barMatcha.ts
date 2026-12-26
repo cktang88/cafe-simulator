@@ -16,7 +16,7 @@ function whisk(k:Fixture) {
     [40,35],[33,42],[27,45],[21,51],[17,66],[15,77],[10,77],[9,49],[0,46],
   ],36)
   k.ring('satin',0xb38f6b,[0,2,0],31,1.5,32)
-  whiskBrush(k)
+  k.portable('whisk',()=>whiskBrush(k))
 }
 
 export function whiskBrush(k:Fixture) {

@@ -188,6 +188,6 @@ export function coffeeTools(k:Fixture) {
 
 function syrupStation(k:Fixture) {
   syrups(k,[552,0,-168],4)
-  pitcher(k,[460,0,171],.43)
+  k.portable('pitcher',()=>pitcher(k,[460,0,171],.43))
   pitcher(k,[628,0,41],.38,true)
 }
