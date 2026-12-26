@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {dispose as disposeAttachments} from './build'
 import {expression} from './expression'
+import {skinLight} from './skinLight'
 import {workPose} from './workPose'
 import {seatPose} from './seatPose'
 import {guestPose} from './guestPose'
@@ -97,22 +98,20 @@ function cornea(mat: T.MeshStandardMaterial) {
 function complexion(mat: T.MeshStandardMaterial) {
   const face=mat.name==='head'
   mat.normalScale.multiplyScalar(face?.99:.77)
-  if(face)mat.customProgramCacheKey=()=>'complexion-2'
+  if(face)mat.customProgramCacheKey=()=>'complexion-3'
   mat.onBeforeCompile = shader => {
     const physical = T.ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
       `
       float cosTheta = dot(geometryNormal, directLight.direction);
-      vec3 scatter = vec3(.40, .19, .105);
-      vec3 wrapped = max(vec3(0.), (cosTheta + scatter) / (1. + scatter));
-      vec3 softLight = directLight.color * max(vec3(0.), wrapped - max(0., cosTheta));
-      reflectedLight.directDiffuse += (irradiance + softLight * faceSkin * .74)
+      vec3 softLight = directLight.color * skinWrap(cosTheta);
+      reflectedLight.directDiffuse += (irradiance + softLight * faceSkin)
         * diffuseBRDF * (1. - F);
       `
     )
     if(face) shader.fragmentShader='#define FACE_PROFILE\n'+shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <lights_physical_pars_fragment>', 'float faceSkin;\n' + physical)
+      .replace('#include <lights_physical_pars_fragment>', 'float faceSkin;\n' + skinLight + physical)
       .replace('#include <roughnessmap_fragment>', `
         #include <roughnessmap_fragment>
         vec3 albedo = diffuseColor.rgb;

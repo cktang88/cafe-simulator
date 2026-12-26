@@ -1,3 +1,5 @@
+import {skinLight} from './skinLight'
+
 // Matrices and the perspective eye are supplied by Three. All irradiance
 // entering or leaving this pass is linear. The main lens applies its optics
 // and tone curve afterwards. Direct canvas previews use the output branch.
@@ -87,6 +89,9 @@ in vec3 vShadow;
 out vec4 outputColor;
 uniform mat4 viewMatrix;
 uniform vec3 cameraPosition;
+#ifdef USE_SKINNING
+${skinLight}
+#endif
 uniform mat3 uOrientation;
 uniform vec3 uProbe[10];
 uniform float uEnvPower;
@@ -217,10 +222,9 @@ void main() {
     if(max3(key)>.001)reflectedLight.directSpecular+=direct(n,v,uSun,f0,NV,NL,microRough,key,irradiance);
     float NF=saturate(dot(n,uFill));
     #ifdef USE_SKINNING
-      vec3 tint=vec3(.40,.19,.105);
-      vec3 warmSun=max(vec3(0.),(dot(n,uSun)+tint)/(1.+tint)-NL);
-      vec3 warmFill=max(vec3(0.),(dot(n,uFill)+tint)/(1.+tint)-NF);
-      irradiance+=.74*faceSkin*(warmSun*uSunLight*sunMask+warmFill*uFillLight);
+      vec3 warmSun=skinWrap(dot(n,uSun));
+      vec3 warmFill=skinWrap(dot(n,uFill));
+      irradiance+=faceSkin*(warmSun*uSunLight*sunMask+warmFill*uFillLight);
     #endif
     if(NF>.001)reflectedLight.directSpecular+=direct(n,v,uFill,f0,NV,NF,microRough,uFillLight*NF,irradiance);
     for(int i=0;i<uPointCount;i++){
