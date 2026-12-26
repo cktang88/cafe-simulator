@@ -160,3 +160,32 @@ test('a deleted coffee board gets a fresh, uniquely named listing without discar
   ok(openDay(g))
   assert(acceptSupplierCredit(g,offer.confirmation))
 })
+
+test('a solo shop can restock, pay off the agreement and keep its reserve',()=>{
+  const g=stranded()
+  const offer=openingHelp(g)!.offer!
+  let paid=0
+  for(let day=1;day<=30;day++){
+    // Include equipment service and supplies booked by nextDay in today's flow.
+    const startingCash=g.money
+    const settled=g.supplierDebt===0
+    if(day===1)ok(acceptSupplierCredit(g,offer.confirmation))
+    else {
+      ok(nextDay(g))
+      if(g.inventory.beans.qty<1000)ok(buyStock(g,'beans',1))
+      if(g.inventory.cups.qty<50)ok(buyStock(g,'cups',1))
+    }
+    shift(g,true)
+    const payment=g.today.supplierPaid??0
+    paid=cents(paid+payment)
+    assert.equal(g.money,cents(startingCash+cashChange(g.today)))
+    assert.equal(g.supplierDebt,cents(offer.balance-paid))
+    assert(!payment||g.money>=100)
+    if(settled){
+      assert.equal(payment,0)
+      assert.equal(paid,offer.balance)
+      return
+    }
+  }
+  assert.fail('expected the supplier agreement to be paid off within 30 days')
+})
