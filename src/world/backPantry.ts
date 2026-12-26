@@ -3,6 +3,7 @@ import type { Game } from '../sim'
 import { Shop, half, pi, surfaceGrid, type Pair, type V, type Surface } from './backKit'
 import { bottle, canister, jar, pothos } from './backProps'
 import { carton, kraft } from './backPacking'
+import { facing } from './backLevels'
 import { metro } from './backAppliances'
 
 function sack(b:Shop,p:V) {
@@ -47,7 +48,7 @@ function dispenser(b:Shop,p:V,tint:number) {
   b.rod([p[0],p[1]+.382,p[2]],[p[0]+.014,p[1]+.393,p[2]+.029],.005,'chrome',.005,6)
 }
 
-function bulk(b:Shop,p:V,color:number,fraction:()=>number) {
+function bulk(b:Shop,p:V,color:number,id:string,fraction:()=>number) {
   const height=()=>{
     const f=Math.max(0,Math.min(1,fraction()))
     return Math.max(.001,.046*Math.min(1,f/.25)+.327*f)
@@ -70,11 +71,14 @@ function bulk(b:Shop,p:V,color:number,fraction:()=>number) {
         b.add(grain,['crumb',color])
       },[1,height()/h,1])
     })
-    b.box([0,.414,0],[.299,.032,.371],['pottery',0xe5ded4],.013)
-    b.box([0,.434,0],[.307,.024,.382],['pottery',0xeeeae2],.011)
-    b.box([0,.446,0],[.273,.015,.339],['pottery',0xe9e2da],.007)
-    b.box([0,.402,.187],[.112,.041,.014],'steel',.004)
-    b.box([0,.399,.196],[.081,.017,.008],0x524b40)
+    const lid=b.transition(()=>b.focus?.item===id)
+    b.motion(lid,(_,amount)=>new Matrix4().makeTranslation(0,.016*amount,-.152*amount),()=>{
+      b.box([0,.414,0],[.299,.032,.371],['pottery',0xe5ded4],.013)
+      b.box([0,.434,0],[.307,.024,.382],['pottery',0xeeeae2],.011)
+      b.box([0,.446,0],[.273,.015,.339],['pottery',0xe9e2da],.007)
+      b.box([0,.402,.187],[.112,.041,.014],'steel',.004)
+      b.box([0,.399,.196],[.081,.017,.008],0x524b40)
+    })
   })
 }
 
@@ -119,16 +123,16 @@ function nearShelves(b:Shop,g?:Game) {
   wicker(b,[.472,.151,.071],.324,.432,.287)
   tin(b,[.786,.151,.082],0xb9b6a7)
   const grains:[string,number,number][]=[
-    ['sugar',0xfaf4e8,1164],['flour',0xf7ebcf,2975],['flour',0xf9ecd1,3000],
+    ['chips',0x542e20,716],['flour',0xf7ebcf,2975],['nuts',0xbe8851,427],
     ['sugar',0xe9d2a3,1470],['beans',0x694632,1544],['cocoa',0x824f33,517],
   ]
   for(let i=0;i<grains.length;i++) {
     const [key,color,capacity]=grains[i]
-    bulk(b,[-.785+.314*i,.655,.102],color,()=>g?(g.inventory[key]?.qty??0)/capacity:.677)
+    bulk(b,[-.785+.314*i,.655,.102],color,key,()=>g?(g.inventory[key]?.qty??0)/capacity:.677)
   }
   for(let i=0;i<10;i++) {
-    cups(b,[-.853+i*.114,1.203,.274],8+Math.floor(b.rand()*13))
-    cups(b,[-.849+i*.114,1.203,.133],14+Math.floor(b.rand()*8))
+    facing(b,g,'cups',10,i,()=>cups(b,[-.853+i*.114,1.203,.274],8+Math.floor(b.rand()*13)))
+    facing(b,g,'cups',10,i+10,()=>cups(b,[-.849+i*.114,1.203,.133],14+Math.floor(b.rand()*8)))
   }
   for(let i=0;i<3;i++) {
     const x=.277+i*.014
@@ -136,11 +140,12 @@ function nearShelves(b:Shop,g?:Game) {
     b.box([x,1.235+i*.071,.325],[.091,.024,.009],0x483427)
   }
   for(let k=0;k<2;k++) for(let i=0;i<4;i++) {
-    dispenser(b,[.503+i*.112,1.2,.199-k*.182],b.pick([0x783917,0x813f09,0x573016,0xa45110]))
+    facing(b,g,'syrup',187.5,k*4+i,()=>dispenser(b,[.503+i*.112,1.2,.199-k*.182],
+      b.pick([0x783917,0x813f09,0x573016,0xa45110])))
   }
   for(let i=0;i<7;i++) {
-    sack(b,[-.828+i*.224,1.687,.162])
-    sack(b,[-.837+i*.231,1.687,-.046])
+    facing(b,g,'beans',1000/7,i,()=>sack(b,[-.828+i*.224,1.687,.162]))
+    facing(b,g,'beans',1000/7,i+7,()=>sack(b,[-.837+i*.231,1.687,-.046]))
   }
   for(let i=0;i<2;i++) jar(b,[.658+.18*i,1.687,.111],.089,.289,0x4a2919,.733)
   for(let i=0;i<5;i++) jar(b,[-.82+i*.232,2.108,.121],.112,.332,0x4a2c18,.71+.054*b.rand())
@@ -151,7 +156,7 @@ function nearShelves(b:Shop,g?:Game) {
   pothos(b,[.753,2.566,.201],1.108,.71)
 }
 
-function deepShelves(b:Shop) {
+function deepShelves(b:Shop,g?:Game) {
   metro(b,1.418,.777,[.149,.651,1.199,1.682,2.104,2.564])
   for(let i=0;i<3;i++) {
     const x=(i-1)*.442
@@ -160,10 +165,13 @@ function deepShelves(b:Shop) {
     wicker(b,[x,2.567,.018],.374,.449,.247)
     for(let j=0;j<2;j++) {
       const dx=x+(j-.5)*.203
-      canister(b,[dx,.652,.073],.087,.196,'steel',12)
-      canister(b,[dx,.849,.073],.087,.196,'steel',12)
-      jar(b,[dx,1.203,.095],.093,.277,b.pick([0xfdedcd,0x47291b,0xf8d08d,0xc7b085]),.691)
-      sack(b,[dx,1.683,.134])
+      const key=['decaf','tea','matcha'][i]
+      const pack=[250,150,100][i]
+      facing(b,g,key,pack/4,j,()=>canister(b,[dx,.652,.073],.087,.196,'steel',12))
+      facing(b,g,key,pack/4,j+2,()=>canister(b,[dx,.849,.073],.087,.196,'steel',12))
+      const tint=b.pick([0xfdedcd,0x47291b,0xf8d08d,0xc7b085])
+      facing(b,g,key,pack/2,j,()=>jar(b,[dx,1.203,.095],.093,.277,g?[0x452720,0x666534,0x7fa332][i]:tint,.691))
+      facing(b,g,key,pack/2,j,()=>sack(b,[dx,1.683,.134]))
     }
   }
   pothos(b,[.482,2.565,.261],1.19,1.385)
@@ -174,5 +182,5 @@ export function pantry(b:Shop,g?:Game) {
     for(let i=0;i<5;i++) carton(b,[-2.344,i*.417,z],[.242,.411,.752],true)
   }
   b.at([-1.834,0,.039],half,()=>nearShelves(b,g))
-  b.at([-1.834,0,-1.644],half,()=>deepShelves(b))
+  b.at([-1.834,0,-1.644],half,()=>deepShelves(b,g))
 }

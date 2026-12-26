@@ -1,4 +1,5 @@
 import {Matrix4} from 'three'
+import {stockLabels} from './backLabels'
 import {coldRoom} from './backCooler'
 import {pantry} from './backPantry'
 import {packingDesk} from './backPacking'
@@ -31,6 +32,7 @@ export function storeroom(b:Shop,game?:Game) {
   packingDesk(b)
   pantry(b,game)
   coldRoom(b,game)
+  if(game)stockLabels(b,game)
   b.deck([-.046,.009,-1.033],[1.141,1.564],'rug',[1,1],[20,33])
   b.at([.58,2.365,-2.445],0,()=>wallClock(b,game))
   b.at([-.364,1.997,-2.5],0,()=>shelf(b,1.086,.288,'iron'))
