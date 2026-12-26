@@ -55,10 +55,10 @@ export async function retail(m:Palette,g:Game){
     tickets.print(plan)
     caseGoods.clear()
     trays(plan)
-    caseGoods.draw()
+    caseGoods.draw(g.products)
     stock?.clear()
     rack?.(plan)
-    stock?.draw()
+    stock?.draw(g.products)
     return true
   }
   sync()

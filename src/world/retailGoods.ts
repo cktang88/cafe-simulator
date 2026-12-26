@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Brand, Product} from '../sim'
-import {canvasTex, group, vec, type Point} from './build'
+import {canvasTex, dispose, group, vec, type Point} from './build'
 import {makeMerch} from './merch'
 import {makePastry} from './pastry'
 import type {Facing} from './retailPlan'
@@ -30,7 +30,7 @@ async function productInstances(product:Product,brand:Brand) {
   const batches: {draw:T.InstancedMesh; transform:T.Matrix4}[]=[]
   source.traverse(o=>{
     if(!(o instanceof T.Mesh))return
-    const draw=new T.InstancedMesh(o.geometry,o.material,24)
+    const draw=new T.InstancedMesh(o.geometry,o.material,edible?24:5)
     draw.castShadow=draw.receiveShadow=true
     draw.name=o.name
     if(edible && ['skin','crust','sponge','croissant','kettle'].includes(o.name))
@@ -66,7 +66,11 @@ async function productInstances(product:Product,brand:Brand) {
       draw.computeBoundingBox()
     }
   }
-  return {root,show}
+  function retire(){
+    for(const {draw} of batches)draw.dispose()
+    dispose(root)
+  }
+  return {product,root,show,retire}
 }
 
 function contactShadows(root:T.Group) {
@@ -115,14 +119,24 @@ export function goods(parent:T.Group,brand:Brand) {
     if(!line)lines.set(key,line={product,poses:[]})
     line.poses.push(pose)
   }
-  function draw(){
-    for(const [key,model] of models)model.show(lines.get(key)?.poses ?? [])
+  function draw(products:Product[]){
+    for(const [key,model] of models){
+      const current=lines.get(key)
+      // Keep a sold-out sample warm. Retire superseded prints, maps and
+      // instance buffers, including edits made while a design was hidden.
+      if(!current&&(!products.includes(model.product)||signature(model.product,brand)!==key)){
+        models.delete(key)
+        model.retire()
+      }else model.show(current?.poses??[])
+    }
     for(const [key,line] of lines){
       if(models.has(key)||pending.has(key))continue
       pending.set(key,productInstances(line.product,brand).then(model=>{
-        models.set(key,model)
         pending.delete(key)
-        model.show(lines.get(key)?.poses ?? [])
+        const latest=lines.get(key)
+        if(!latest){model.retire();return}
+        models.set(key,model)
+        model.show(latest.poses)
         root.add(model.root)
         changed=true
       }))

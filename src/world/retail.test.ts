@@ -107,3 +107,28 @@ test('the live rack stays over the panel rail, replaces empty facings and suppor
     for(const item of merchandise)assert.equal(instances(root,item.id),0)
   }
 })
+
+test('rapid edits retire old prints without replacing a newer live design',async t=>{
+  Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Path2D})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document');Reflect.deleteProperty(globalThis,'Path2D')})
+  const g=createGame()
+  const {root,sync}=await retail(materials(),g)
+  t.after(()=>dispose(root))
+  const match=()=>root.getObjectsByProperty('name','retail-item:mug')
+  const previous=match()[0]
+  const cup=previous.children[0] as T.InstancedMesh<T.BufferGeometry,T.MeshStandardMaterial>
+  let textureFreed=false,bufferFreed=false
+  cup.material.map!.addEventListener('dispose',()=>{textureFreed=true})
+  cup.addEventListener('dispose',()=>{bufferFreed=true})
+  for(const style of ['symbol','house','symbol'] as const){
+    assert.equal(editProduct(g,'mug',{edition:{style,ink:style==='symbol'?'#1a2234':'#eecc99'}}),null)
+    assert.equal(sync(),true)
+  }
+  assert.ok(textureFreed&&bufferFreed)
+  await new Promise(resolve=>setTimeout(resolve,0))
+  assert.equal(sync(),true)
+  assert.equal(sync(),false)
+  assert.equal(match().length,1)
+  assert.notEqual(match()[0],previous)
+  assert.equal(instances(root,'mug'),4)
+})
