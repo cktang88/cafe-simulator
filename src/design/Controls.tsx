@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {ChevronDown,RotateCcw,Paintbrush} from 'lucide-react'
 import {
-  choices,dimensions,pigments,readingDiameter,type Detail,type InteriorDesign,type ColorRole,type Measure,
+  choices,dimensions,pigments,readingDiameter,visibleDetail,type Detail,type InteriorDesign,type ColorRole,type Measure,
   type Choice,type Piece,
 } from '../sim/design'
 
@@ -19,6 +19,7 @@ export const labels:Record<Detail,string>={
   shelving:'Bar shelves',taskLight:'Shelf lighting',bulb:'Warmth',brightness:'Intensity',drop:'Pendant drop',diameter:'Shade width',
 }
 const pretty:Record<string,string>={
+  open:'Clear glass',shutters:'Wood shutters',etched:'Etched band',
   pottery:'Potter’s studio',minimal:'Minimal',coffee:'Roastery',library:'Library',bakery:'Bakehouse',bagels:'Bagel shop',frame:'Framed',petal:'Petal tile',checker:'Check',diamond:'Diagonal',fishscale:'Scallop',subway:'Subway tile',
   schoolhouse:'Schoolhouse',bell:'Bell shade',globe:'Opal globe',hairpin:'Hairpin',
   lamp:'Table lamp',card:'Table card',grid:'Fine grid',channel:'Channeled',type:'Lettering',script:'Handwritten',sans:'Sans serif',
@@ -61,7 +62,9 @@ function ColorChip({name,value,set,brand,reset}:{name:string;value:string;set:(s
 export function Controls({design:d,fields,patch,edit,brand}:Props){
   const smallLamp=fields.includes('arrangement')&&fields.includes('shade')
   return <div className="design-fields">{fields.map(k=>{
-    const name=k==='shade'&&smallLamp?'Lamp shade':labels[k],v=d[k]
+    if(!visibleDetail(d,k))return null
+    const name=k==='shade'&&smallLamp?'Lamp shade':
+      k==='curtain'&&d.dressing==='etched'?'Etch tint':k==='privacy'&&d.dressing==='etched'?'Band height':labels[k],v=d[k]
     const reset=patch&&Object.hasOwn(patch,k)?()=>edit(k,undefined):undefined
     if(k in pigments)return <ColorChip key={k} name={name} value={d[k as ColorRole]} brand={brand} reset={reset}
       set={value=>edit(k,value,true)}/>
@@ -81,7 +84,7 @@ export function Controls({design:d,fields,patch,edit,brand}:Props){
       <span>{name}</span>
       {reset&&<button title="Match room" aria-label={'Match house '+name} onClick={reset}><RotateCcw size={14}/></button>}
       <label><select aria-label={name} value={v} onChange={e=>edit(k,e.target.value)}>
-        {choices[k as Choice].map(id=><option key={id} value={id}>{title(id)}</option>)}
+        {choices[k as Choice].map(id=><option key={id} value={id}>{k==='dressing'&&id==='linen'?'Café curtains':title(id)}</option>)}
       </select><ChevronDown size={15}/></label>
     </div>
   })}</div>
@@ -90,7 +93,7 @@ export const fields={
   building:[
     ['Underfoot',['floor','tile','contrast','grout','tileWidth','joint','tileAngle']],
     ['Walls & millwork',['walls','wall','panels','overhead','ceiling','trim']],
-    ['Glazing',['windowArc','mullions','iron','awning']],
+    ['Windows',['dressing','privacy','curtain','windowArc','mullions','iron','awning']],
   ],
   bar:[
     ['Millwork',['worktop','counter','edge','facing','backsplash','panels','contrast','grout','tileWidth','joint']],

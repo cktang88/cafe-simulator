@@ -64,6 +64,9 @@ export default function Studio({game,quality,exit,save}:Props){
   }
   function set(key:Detail,value:string|number|undefined,continuous?:boolean){
     if(['ink','paper','board','lettering'].includes(key)&&!['tea','sign'].includes(angle))choose('tea')
+    if(['dressing','privacy','curtain'].includes(key)&&!['window','glazing'].includes(angle))choose('glazing')
+    if(['windowArc','mullions'].includes(key)&&angle!=='window')choose('window')
+    if(key==='awning'&&angle!=='street')choose('street')
     if(key==='motif'&&!['sign','street'].includes(angle))choose('sign')
     if((key==='shelving'||key==='taskLight')&&!['entrance','counter','tea','shelves'].includes(angle))choose('shelves')
     edit({...p,design:{...p.design,[key]:value}},continuous?key:undefined)
