@@ -77,7 +77,7 @@ function laptop(index:number,lap:boolean){
   box(lid,black,0,.09,-.0038,.283,.178,.002,.001)
   plane(lid,print(512,320,laptopDisplay,true),0,.093,-.005,.272,.163,0,Math.PI)
   for(let i=0;i<3;i++)box(lid,track,(i-1)*.008,.089,.0038,.005,.014-.003*Math.abs(1-i),.0007,.0003)
-  if(!lap&&canPaint())shade(root,0,.0001,0,.463,.31,.78,.625)
+  if(!lap&&canPaint())shade(root,0,.0001,0,.463,.31,.78,.625).name='contact'
   return root
 }
 
@@ -202,7 +202,7 @@ export function foldingProp(kind:'laptop'|'read',index:number,lap=false){
       }
     }
   }
-  return {object,close}
+  return {object,close,contact}
 }
 
 export function guestProp(kind:TableProp,index:number,lap=false){

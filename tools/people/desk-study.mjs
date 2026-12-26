@@ -72,14 +72,27 @@ try{
         a.update(1/30,false,false)
       }
       if(+arrival){
-        if(mode==='pack'){
+        if(mode==='pack'||mode==='go'){
           data.pastime='break'
-          data.packing={prop:task,angle:1.13,immediate:false}
+          data.packing={prop:task,angle:1.13,immediate:mode==='go'}
         }else data.checking=true
-        for(let j=0;j<+arrival;j++)a.update(1/30,false,data.checking&&j>5)
+        for(let j=0;j<+arrival;j++){
+          const go=mode==='go'
+          if(go){
+            data.packing.collect=1-((t)=>t*t*(3-2*t))(Math.max(0,1-j/39))
+            data.packing.leaving=j>=39
+            data.seated=Math.max(0,Math.min(1,1-(j-39)/24))
+            if(data.seated<1)l.staticRoot.visible=false
+            camera.position.y=1.36+(1-data.seated)*.45
+            camera.lookAt(0,1.044+(1-data.seated)*.41,.139)
+          }
+          a.update(1/30,!data.seated,data.checking&&j>5)
+        }
+        if(mode==='go')camera.lookAt(0,1.044+(1-data.seated)*.41,.139)
       }
       l.render(true,shadows)
       const image=l.renderer.domElement.toDataURL('image/png').split(',')[1]
+      l.staticRoot.visible=true
       const props=root.getObjectByName('guest-phone')
       const metrics=[data.tableVoice,props?.position.y??0,root.getObjectByName('RHand').getWorldPosition(root.position.clone()).y]
       a.dispose()

@@ -56,7 +56,8 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   function prepare(dt:number,time:number,seated:number,data:TableMoment){
     const {furniture,seatHeight,packing}=data
     const pastime=packing?.prop??data.pastime
-    weight=smoothstep(seated,.41,.94)
+    const going=!!packing?.leaving
+    weight=going?1:smoothstep(seated,.41,.94)
     sip.prepare(bite.busy?0:dt,data)
     bite.prepare(dt,data,!!sip.state.grip)
     look.sip=Math.max(meal.reach,sip.state.grip)
@@ -88,7 +89,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     }
     const busy=data.checking||data.interrupted
     packingUp.step(dt,!!(busy||look.sip),packing)
-    look.distraction=packing ? .18+.56*packingUp.glance : 0
+    look.distraction=packing&&!packing.routine ? .18+.56*packingUp.glance : 0
     hinged?.close(packingUp.fold)
     if(!weight){
       atEar=paused=emphasis=turn=look.down=look.call=0
@@ -115,7 +116,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     look.call=smoothstep(atEar,0,1)
     if(screen)screen.visible=pastime==='phone'&&look.call<.62
     const focusing=mobile?1-look.call:typing||reading?1:0
-    look.down=focusing*weight*(1-look.sip)
+    look.down=focusing*weight*(1-look.sip)*(1-(packing?.collect??0))
     height=deskHeight(furniture,rig,seatHeight)
     reach=deskReach(furniture)
     speaking=speechAt(data,time-seed*9,seed)*(1-look.sip)*(1-meal.chew)
@@ -141,7 +142,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     // On a desk the saucer sits beyond the keyboard. Lean into the
     // first and last part of the reach, then sit back for the sip.
     const leanIn=(typing||reading)?sip.state.grip*(1-look.lift)*.044:0
-    const leanOver=posture+leanIn-.091*packingUp.glance+.098*Math.sin(Math.PI*packingUp.fold)
+    const leanOver=(posture+leanIn-.091*packingUp.glance+.098*Math.sin(Math.PI*packingUp.fold))*(1-(packing?.collect??0))
     spine.rotateZ(leanOver*.61)
     spine1.rotateZ(leanOver*.39)
     if(turn){
@@ -158,7 +159,10 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         (tall?.359:.305)+.008*Math.sin(time*1.931)-.022*drop)
       look.target.copy(phone)
     }else if(typing||reading){
-      prop?.position.set(0,height,reach)
+      if(hinged){
+        packingUp.move(hinged.object,height,reach,seated,time)
+        if(hinged.contact)hinged.contact.visible=(packing?.collect??0)<.29
+      }else prop?.position.set(0,height,reach)
       const scan=packing?0:reading?readAcross(time+phase):.05*Math.tanh(Math.sin(time*2.15)*1.8)
       look.target.set(scan,height+(typing?.111:.019),reach+(typing?.11:.026))
       if(packing)packingUp.aim(look.target,packing.angle,height,reach)
@@ -252,7 +256,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       }
       if(packingUp.grasp){
         packingUp.hand(!!i,aiming,hand,height,reach)
-        pose='page'
+        pose=!i&&(root.userData.packing?.collect??0)>.37?'support':'page'
       }
       const hold=i?0:sip.state.grip
       if(hold){
