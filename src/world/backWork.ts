@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Brand, Game, Product } from '../sim/types'
 import type { Shop } from './backKit'
 import { benchRecipe } from './backBench'
-import { dispose } from './build'
+import { dispose, texture } from './build'
 import { liner } from './pastryLiners'
 import { Dough, pastryMaterial, smooth } from './pastryKit'
 import { finish } from './pastryFinish'
@@ -11,6 +11,7 @@ import { benchContact } from './backPaper'
 import { lamination } from './backLamination'
 import { portion, cutRound } from './backPortion'
 import { rawBagel, rawCookie, rawLoaf } from './backRaw'
+import { cutTime, shapingTool, wedge } from './backTools'
 
 type Pose=(index:number,progress:number)=>T.Matrix4
 
@@ -85,9 +86,9 @@ export function workSheet(recipe:Product,brand:Brand){
     let sx=1,sy=1,sz=1
     if(scone){
       theta=(i-.5)*Math.PI/3
-      const split=smooth(progress,0,.83)*29
-      x=split*Math.cos(theta)
-      z=-split*Math.sin(theta)
+      const gap=wedge(theta,progress)
+      x=gap.x
+      z=gap.z
     }else if(cookie) {
       sx=sz=.683+.317*progress
       sy=1/(sx*sx)
@@ -144,8 +145,8 @@ export function workSheet(recipe:Product,brand:Brand){
           const slit=Math.abs(x+.21*z)-28-z*z*.012
           // The leading edge of the blade moves across each loaf. As it
           // reaches a cut, reveal the interior below the flour and raised lip.
-          const cutAt=.5+x/151
-          const score=smooth(progress,cutAt-.119,cutAt+.119)
+          const cutAt=cutTime(x,z)
+          const score=smooth(progress,cutAt-.033,cutAt+.035)
           const crust=smooth(y,30,52)*(1-smooth(Math.abs(z),17,36))
           const lip=1-smooth(Math.abs(slit+4.9),.61,4.72)
           const cut=1-smooth(Math.abs(slit),1.72,5.31)
@@ -162,6 +163,8 @@ export function workSheet(recipe:Product,brand:Brand){
       geometry.computeBoundingSphere()
     })
   }
+  const tool=shapingTool(group,dough,k)
+  if(tool)updates.push(tool)
   if(!cups)updates.push(()=>contact.shade(dough))
   function shape(fraction:number) {
     const progress=Math.max(0,Math.min(1,fraction))
@@ -179,6 +182,9 @@ export function workSheet(recipe:Product,brand:Brand){
 // No additional geometry is built on an ordinary visit to the kitchen.
 // Loading ingredients is a preview until the shared oven transaction runs.
 export function shapeBatch(b:Shop,g:Game) {
+  // Ask for the small shared walnut scan alongside the room. Waiting until
+  // the stroke starts can show an untextured handle for the first frame.
+  if(typeof document!=='undefined')texture('walnut-d')
   let current:ReturnType<typeof workSheet>|undefined
   const progress=()=>b.focus?.bay==='bench'?(b.focus.shaped?1:b.focus.drag??0):0
   let drawn=0

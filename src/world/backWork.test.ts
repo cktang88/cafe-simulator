@@ -8,30 +8,34 @@ import { shapeBatch, workSheet } from './backWork'
 const game=createGame()
 
 for(const recipe of game.products.filter(p=>p.category==='bakery')) {
-  test('a reversible six-piece sheet of '+recipe.base+' fits on the marble with four draws or fewer',()=>{
+  test('a reversible six-piece sheet of '+recipe.base+' fits on the bench in four draws plus the tool',()=>{
     const {group,shape,clear}=workSheet(recipe,game.brand)
-    assert.ok(group.children.length<=4)
+    assert.ok(group.children.filter(o=>o instanceof T.Mesh).length<=4)
     const dough=group.getObjectByName('Dough') as T.InstancedMesh
     const state=()=>[...dough.geometry.attributes.position.array,...dough.instanceMatrix.array]
     const before=state()
     const snapshots=[]
     for(const time of [0,.42,1]){
       shape(time)
-      let tris=0
-      for(const child of group.children){
-        const mesh=child as T.Mesh
+      let tris=0,toolTris=0,draws=0
+      group.traverseVisible(mesh=>{
+        if(!(mesh instanceof T.Mesh))return
+        draws++
         assert.equal(mesh.userData.noBake,true)
-        for(const a of Object.values(mesh.geometry.attributes))assert.ok(a.array.every(Number.isFinite),recipe.base)
+        for(const a of Object.values((mesh.geometry as T.BufferGeometry).attributes))assert.ok(a.array.every(Number.isFinite),recipe.base)
         const instances=mesh instanceof T.InstancedMesh
-        tris+=mesh.geometry.index!.count/3*(instances?mesh.count:1)
+        if(mesh.parent===group)tris+=mesh.geometry.index!.count/3*(instances?mesh.count:1)
+        else toolTris+=mesh.geometry.index!.count/3
         if(instances){
           assert.equal(mesh.count,6)
           mesh.computeBoundingBox()
           const {min,max}=mesh.boundingBox!
-          assert.ok(min.y>-.01&&max.y<99,[child.name,min.y,max.y].join())
+          assert.ok(min.y>-.01&&max.y<99,[mesh.name,min.y,max.y].join())
           assert.ok(min.x>-288&&max.x<288&&min.z>-213&&max.z<213)
         }
-      }
+      })
+      assert.ok(draws<=(time>0&&time<1?6:4),'draw calls '+draws)
+      assert.ok(toolTris<2400,'tool triangles '+toolTris)
       assert.ok(tris<32500,'sheet triangles '+tris)
       snapshots.push(state())
     }
@@ -133,4 +137,36 @@ test('a scoring gesture leaves the right cut intact until the blade reaches it',
   shape(0)
   assert.deepEqual(Array.from(color.array),initial)
   clear()
+})
+
+test('the knives and press work on the dough and leave the bench after each gesture',()=>{
+  for(const base of ['scone','bread','cookie']){
+    const {group,shape,clear}=workSheet(game.products.find(p=>p.base===base)!,game.brand)
+    const tool=group.getObjectByName('Shaping tool')!
+    assert.ok(!tool.visible)
+    const at=(t:number)=>{
+      shape(t)
+      assert.equal(tool.visible,true)
+      return tool.position.clone()
+    }
+    if(base==='scone'){
+      for(let i=0;i<3;i++){
+        assert.ok(at((i+.49)/3).y<2)
+        assert.equal(tool.rotation.y,i*Math.PI/3)
+        assert.ok(at((i+.94)/3).y>40)
+      }
+    }else if(base==='bread'){
+      const a=at(.255),b=at(.745)
+      assert.ok(a.x<0&&b.x>0)
+      assert.ok(at(.5).y>a.y+18)
+      assert.ok(at(.177).z<at(.32).z)
+    }else assert.ok(at(.23).y>at(.77).y+6)
+    const start=at(.42)
+    shape(1)
+    assert.ok(!tool.visible)
+    assert.deepEqual(at(.42),start)
+    shape(0)
+    assert.ok(!tool.visible)
+    clear()
+  }
 })
