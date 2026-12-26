@@ -1,7 +1,7 @@
 import type {Receipt} from './farewell'
 import {guestPhoto} from './guestPhoto'
 import {useState,useEffect,useLayoutEffect,useRef,type ReactNode} from 'react'
-import {BookMarked,MessageCircleWarning,SwatchBook,Footprints,AlarmClock,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
+import {BookMarked,MessageCircleWarning,SwatchBook,Footprints,Armchair,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
 import {Logo,ProductArt} from './Art'
 import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,ownerUntil,MINUTES_PER_SECOND, type Game,type Order} from './sim'
 import {tabs} from './menus'
@@ -29,11 +29,29 @@ const rooms=[
  ['floor','Counter',Store],['bar','Espresso bar',Coffee],['tea','Tea station',Leaf],['kitchen','Kitchen',Croissant],['stock','Stockroom',Boxes]
 ] as const
 const stations:Record<string,[number,number,string,string,LucideIcon][]>={
- floor:[[16,56,'bar','Espresso bar',Coffee],[74,54,'decor','Seating',Users]],
  bar:[[13,38,'stock','Coffee beans',Boxes],[55,33,'menu','Drink recipes',BookOpen],[85,61,'tea','Tea station',Leaf]],
  tea:[[18,50,'menu','Matcha & tea',Leaf],[56,30,'stock','Ingredients',Boxes],[78,53,'bar','Espresso bar',Coffee]],
 
 }
+function Destinations({game,visit,go}:Pick<Props,'game'|'visit'|'go'>){
+ const count=seats(game)
+ const label=count?count+(count===1?' seat':' seats'):'Add seats'
+ const detail=label+' · Edit floor plan'+(game.house?.service==='takeaway'?' · Takeaway only':'')
+ return <nav aria-label="Workrooms and seating" className="behind">
+   {rooms.slice(1).map(([id,name,Icon])=><button key={id} onClick={()=>visit(id)} aria-label={name} title={name}>
+      <Icon size={17}/><span>{name}</span>
+      <span className="compact">{id==='tea'?'Tea':id==='bar'?'Espresso':name}</span>
+   </button>)}
+   <button className="seat-plan" onClick={()=>go('decor')} aria-label="Seating" aria-description={detail} title={detail}>
+     <Armchair size={18}/>{label}
+   </button>
+ </nav>
+}
+function Hour({value}:{value:number}){
+ const [hour,period]=formatTime(value*60).split(' ')
+ return <><strong>{parseInt(hour,10)}</strong><small> {period}</small></>
+}
+
 export function Face({id,name}:{id:number;name:string}){
  return <span className="portrait"><img loading="lazy" src={guestPhoto(id,name)} alt="" style={{display:'block',width:'100%',height:'100%',objectFit:'cover'}}/></span>
 }
@@ -264,9 +282,12 @@ export function Floor(props:Props){
    </button>
    {props.notice&&<Feedback notice={props.notice}/>}
    <div className="clock">
-    <button className="dial" title={'Set hours · '+g.weather} onClick={()=>go('hours')}>
+    {planning&&floor?<button className="dial schedule" title={'Set hours · '+g.weather} onClick={()=>go('hours')}
+     aria-label={'Set hours · '+formatTime(g.openHour*60)+' to '+formatTime(g.closeHour*60)+' · '+g.weather}>
+      <Weather size={21} strokeWidth={1.6}/><Hour value={g.openHour}/><span>–</span><Hour value={g.closeHour}/><ChevronRight size={15}/>
+    </button>:<button className="dial" title={'Set hours · '+g.weather} onClick={()=>go('hours')}>
       <Weather size={21} strokeWidth={1.6}/><strong>{hour}</strong><small>{period}</small>
-    </button>
+    </button>}
     {held?<div className="clock-held"><Pause size={13} fill="currentColor"/> Time held</div>:!planning&&<div className="pace">
      <button aria-label={paused?'Resume':'Pause'} title="Pause or resume (Space)" onClick={pause}>{paused?<Play size={13} fill="currentColor"/>:<Pause size={13} fill="currentColor"/>}</button>
      <button title="Change game speed" aria-label="Change speed" onClick={()=>setSpeed(speed===1?2:speed===2?4:speed===4?.5:1)}>{speed}×</button>
@@ -296,16 +317,12 @@ export function Floor(props:Props){
  </div>}
  {(planning||!floor)?<>
  {workshop?<Backroom game={g} room={room} focus={back} onFocus={setBack} change={props.change} go={go} paused={paused}/>:<>
- <div className={'pins'+(floor?' on-floor':'')}>{stations[room].map(([x,y,id,label,Icon])=><button key={label} style={{left:x+'%',top:y+'%'}} onClick={()=>station(id)} className="pin"><span><Icon size={18} strokeWidth={1.65}/></span><b>{label}</b></button>)}</div>
- {floor&&<nav aria-label="At the back" className="behind">
-   <button onClick={()=>visit('tea')}><Leaf size={17}/>Tea station</button>
-   <button onClick={()=>visit('kitchen')}><Croissant size={17}/>Kitchen</button>
-   <button onClick={()=>visit('stock')}><Boxes size={17}/>Stockroom</button>
- </nav>}</>}
+ {floor?<Destinations game={g} visit={visit} go={go}/>:<div className="pins">
+   {stations[room].map(([x,y,id,label,Icon])=><button key={label} style={{left:x+'%',top:y+'%'}} onClick={()=>station(id)} className="pin"><span><Icon size={18} strokeWidth={1.65}/></span><b>{label}</b></button>)}
+ </div>}</>}
  {!back&&<>
  <div className="prepare">
- {floor?<><button className="hours-link" onClick={()=>go('hours')}><AlarmClock size={15}/>{formatTime(g.openHour*60)} – {formatTime(g.closeHour*60)}<ChevronRight size={13}/></button>
- <button className="engraved" onClick={open}><DoorOpen size={19}/> Open café</button></>:<>
+ {floor?<button className="engraved" onClick={open}><DoorOpen size={19}/> Open café</button>:<>
  <button className="hours-link" onClick={()=>visit('floor')}><ArrowLeft size={15}/>Back to counter</button>
  <button className="engraved" onClick={()=>go(work)}>{work==='menu'?'Edit menu':work==='stock'?'Manage stock':'Open bakery'}<ArrowRight size={17}/></button></>}
  </div>

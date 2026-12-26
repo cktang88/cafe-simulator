@@ -28,7 +28,7 @@
 }
 .floor .side-tools .pocket-guide{display:none}
 /* A landscape phone opens the little guide as a two-page spread. */
-@media(orientation:landscape) and (max-height:565px) and (min-width:540px){
+@media(orientation:landscape) and (max-height:560px) and (min-width:540px){
  .planning .side-tools button:has(.pocket-guide){width:auto;gap:5px;padding-inline:5px}
  .planning .side-tools .pocket-guide{display:inline;margin:0;font-size:12px}
  .modal .sheet:has(.shift-guide){

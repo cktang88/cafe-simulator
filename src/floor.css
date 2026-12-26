@@ -382,17 +382,38 @@
  .ticket:is([data-length="2"],[data-length="3"]) .items{padding:1px 0}
  .ticket:is([data-length="2"],[data-length="3"]) .total{padding-top:3px}
 }
-/* Destinations behind the camera read as directions on the wall, distinct
-   from the two physical work surfaces in front of the player. */
+/* Keep pale labels legible across bright pendants on any camera crop. */
+.planning:not(.away) .vignette::after{
+ content:'';position:absolute;inset:0 0 auto;
+ height:calc(clamp(18px,3.3vh,44px) + 128px);
+ background:linear-gradient(transparent,#150d0738 62%,transparent)
+}
+/* Shop layout and the camera can change independently. Keep room links
+   on the same line as the other directions instead of pinning over tables. */
 .behind{
- position:absolute;top:calc(clamp(18px,3.3vh,44px) + 66px);left:var(--edge);
- display:flex;align-items:center;gap:18px;text-shadow:0 1px 4px #120b05
+ position:absolute;top:calc(clamp(18px,3.3vh,44px) + 57px);left:var(--edge);
+ display:flex;align-items:center;gap:clamp(14px,1.6vw,26px);
+ text-shadow:0 2px 7px #130902,0 1px 2px #130902;white-space:nowrap
 }
 .behind button,.visit-workroom{
- display:flex;gap:7px;align-items:center;font:660 13px var(--sans);min-height:33px;text-shadow:inherit
+ display:flex;gap:7px;align-items:center;font:660 13px var(--sans);min-height:36px;text-shadow:inherit
 }
+.behind .compact{display:none}
 .behind svg{color:var(--amber);filter:drop-shadow(0 1px 3px #0c08046b)}
 .behind button:hover{color:var(--amber)}
+.behind .seat-plan::before{content:'';height:17px;width:1px;background:#ddc09469;margin-right:clamp(7px,1vw,19px)}
+.schedule span{font-size:16px;color:var(--amber);font-weight:560}
+.clock .schedule{min-height:40px}
+.clock .schedule small{align-self:center;margin-block:6px 0}
+.clock .schedule:hover svg:last-child{transform:translateX(2px)}
+@media(max-height:820px) and (min-width:761px){
+ .behind{top:67px}
+}
+@media(max-width:920px){
+ .behind{gap:12px}
+ .behind button{gap:5px;font-size:12px}
+ .behind .seat-plan::before{margin-right:6px}
+}
 .ledger .mg button.visit-workroom{font-size:14px;min-height:30px;color:#27543d;justify-content:flex-start;text-decoration:underline;text-underline-offset:4px;width:max-content}
 .render-notice{
  position:absolute;left:50%;top:calc(clamp(18px,3.3vh,44px) + 120px);transform:translateX(-50%);
@@ -401,22 +422,46 @@
 }
 .render-notice button{width:32px;min-height:32px}
 @media(max-width:760px){
- .behind{top:104px;gap:16px;left:50%;transform:translateX(-50%);white-space:nowrap}
- .behind button{font-size:12px;gap:5px}
- .behind svg{width:15px}
- .render-notice{top:146px;font-size:11px}
+ .planning:not(.away) .vignette::after{height:180px;background:linear-gradient(transparent,#150d0740 45%,#150d078c 74%,transparent)}
+ .clock .schedule{min-height:31px;gap:6px}
+ .behind{top:102px;left:12px;right:12px;gap:0;justify-content:space-between}
+ .behind button{min-width:44px;min-height:43px}
+ .behind svg{width:17px}
+ .render-notice{top:151px;font-size:11px}
  .service .render-notice{top:calc(24% + 24px)}
- .pins.on-floor .pin:nth-child(1){left:21%!important;top:54%!important}
- .pins.on-floor .pin:nth-child(2){left:79%!important;top:49%!important}
+}
+@media(max-width:530px),(max-height:560px) and (orientation:landscape) and (max-width:740px){
+ .behind button{flex-direction:column;gap:4px;font-size:11px}
+ .behind span,.behind .seat-plan::before{display:none}
+ .behind .compact{display:block}
+}
+@media(max-width:380px){
+ .clock .schedule{gap:5px}
+ .clock .schedule svg:first-child{display:none}
+ .clock .schedule strong{font-size:21px}
+ .clock .schedule small{font-size:9px}
+}
+@media(max-width:350px){
+ .behind{left:8px;right:8px}
+ .behind button{font-size:10px}
+ .clock .schedule svg:last-child{display:none}
 }
 @media(max-height:560px) and (orientation:landscape){
- .behind{top:44px;right:var(--edge);left:auto;transform:none;gap:12px}
+ .planning:not(.away) .vignette::after{height:110px;background:linear-gradient(transparent,#150d0787 65%,transparent)}
+ .behind{top:48px;right:var(--edge);left:auto;gap:12px}
  .behind button{min-height:31px;font-size:11px}
- .render-notice{top:79px;font-size:11px}
+ .clock .schedule{min-height:30px;gap:6px}
+ .render-notice{top:90px;font-size:11px}
  .service .render-notice{top:106px;left:calc(50% - 96px);font-size:10px;white-space:normal;max-width:36vw}
- .pins.on-floor .pin:nth-child(2){left:77%!important;top:49%!important}
  .service .unpause{left:calc(50% - 90px);top:83px;font-size:12px;padding:8px 14px}
  .service .dialogue{left:calc(50% - 90px);max-width:calc(100vw - 378px)}
+}
+@media(max-height:560px) and (orientation:landscape) and (max-width:740px){
+ .behind{gap:8px}
+ .behind button{font-size:10px;min-height:42px}
+ .behind svg{width:15px;height:15px}
+ .clock .schedule{gap:5px}
+ .clock .schedule svg:last-child{display:none}
 }
 .clock-held{display:flex;align-items:center;gap:5px;color:var(--amber);font-size:12px;white-space:nowrap}
 @media(max-width:700px){.clock-held{font-size:10px}.clock-held svg{width:10px}}
