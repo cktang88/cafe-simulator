@@ -1,8 +1,10 @@
 import * as T from 'three'
+import {localMaterial,tintStrands} from './localPaint'
 import {preferenceRoll} from '../sim/house'
 import {guestLook} from '../guestLook'
 import {eyewear} from './eyewear'
 import {features} from './features'
+import {colorWrap} from './headscarf'
 
 // Jacket fronts, backs and sleeves share the body texture with bare hands,
 // the neck, shoes and trousers. Cut the panels once in the source A-pose.
@@ -74,21 +76,12 @@ const swatches=[
 // and darker dye lots without changing the textures or compiling new shaders.
 const lots=[0,-.5,.5,-.375,.375,-.25,.25,-.125]
 const collars=[0xc6b394,0xe0d4bf,0x767270,0x404c4b]
+const wraps=[0x87a7c5,0x507f7c,0x8c7487,0x394e69,0xbe8671,0xd5c8b9,
+  0x98a890,0x8d4651,0xb2a9bd,0x47505b,0xc6a98c,0xffffff]
 const midtones=[.041,.027,1,.11,.024,.051,.52,.015,.21,.02,.046,.016,.008,.34,.016,.081]
 const strength=[1,.45,1,1,.91,1,1.14,.53,1,.54,.83,.4,.46,1,.46,1]
 
 type Layer=T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
-function localMaterial(mesh:Layer){
-  const shared=mesh.material
-  const own=shared.clone()
-  own.onBeforeCompile=shared.onBeforeCompile
-  own.customProgramCacheKey=shared.customProgramCacheKey
-  mesh.material=own
-  // build.dispose releases a local material without touching the GLB's maps.
-  mesh.userData.localPaint=true
-  return own
-}
-
 function tintBody(mesh:Layer,id:number,color:T.Color,original=false){
   const m=localMaterial(mesh)
   const base=m.onBeforeCompile,key=m.customProgramCacheKey()
@@ -146,6 +139,16 @@ export function dressGuest(root:T.Group,portrait:number,name:string,member:numbe
   const start=portrait===12?3:portrait*5+Math.floor(portrait/options)*7
   const selection=index===undefined?Math.floor(preferenceRoll(name,607+member*313)*options):
     (index+start)%options
+  if(portrait===3){
+    const head=root.getObjectByName('actor_head') as Layer|undefined
+    if(head?.geometry.hasAttribute('clothPanel')){
+      const pigment=new T.Color(wraps[selection])
+      const m=localMaterial(head)
+      wovenPanels(m)
+      colorWrap(m,pigment)
+      tintStrands(root,pigment)
+    }
+  }
   // Use the existing lapels on tailored jackets and a rolled collar under
   // the V-neck and canvas coat. Only one neck layer is drawn at a time.
   const scarf=root.getObjectByName('woven scarf') as Layer|undefined

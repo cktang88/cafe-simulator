@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {localMaterial,tintStrands} from './localPaint'
 import {preferenceRoll} from '../sim/common'
 
 // Measure in millimetres from the sockets, independently of actor scale.
@@ -51,12 +52,6 @@ const blonde:[number,number,number][]=[
   [1,1,1],[.31,.32,.38],[.56,.44,.35],[.45,.54,.68],
   [.77,.88,1.19],[.16,.142,.175],[.44,.32,.27],
 ]
-function local<TM extends T.Material>(material:TM){
-  const own=material.clone()
-  own.onBeforeCompile=material.onBeforeCompile
-  own.customProgramCacheKey=material.customProgramCacheKey
-  return own
-}
 export function features(root:T.Group,id:number,identity:string,member:number){
   const face=root.getObjectByName('actor_head') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>|undefined
   const weights=face?.morphTargetInfluences,m=face?.morphTargetDictionary
@@ -70,17 +65,11 @@ export function features(root:T.Group,id:number,identity:string,member:number){
   const index=Math.floor(roll(156)*palette.length)
   if(!index)return
   const color=new T.Color(...palette[index])
-  const head=face.material=local(face.material)
-  face.userData.localPaint=true
+  const head=localMaterial(face)
   const base=head.onBeforeCompile
   head.onBeforeCompile=(shader,renderer)=>{
     base.call(head,shader,renderer)
     shader.uniforms.hairTone.value=color
   }
-  const cards=root.getObjectByName('actor_opacity') as T.SkinnedMesh|undefined
-  if(!cards)return
-  const strands=cards.material=Array.isArray(cards.material)?cards.material.map(local):local(cards.material)
-  const first=(Array.isArray(strands)?strands[0]:strands) as T.MeshStandardMaterial
-  first.color.multiply(color)
-  cards.userData.localPaint=true
+  tintStrands(root,color)
 }

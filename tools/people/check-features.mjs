@@ -27,6 +27,20 @@ try{
       dressGuest(root,id,name,0)
       const head=root.getObjectByName('actor_head'),frame=root.getObjectByName('spectacles')
       const controls=shapes.map(key=>head.morphTargetDictionary[key])
+      if(id===3){
+        const {clothPanel}=head.geometry.attributes
+        const dressed=clothPanel.array.reduce((sum,x)=>sum+(x===255),0)
+        if(dressed!==668)throw Error('Scarf no longer covers exactly the cloth islands')
+        // Some speech targets move folds against the jaw. Eyelids and
+        // brows should always remain on the undyed facial islands.
+        for(const key of ['blink','squint','brow']){
+          const target=head.geometry.morphAttributes.position[head.morphTargetDictionary[key]]
+          for(let i=0;i<clothPanel.count;i++){
+            if(!clothPanel.getX(i))continue
+            if(target.getX(i)||target.getY(i)||target.getZ(i))throw Error('Facial expression overlaps scarf')
+          }
+        }
+      }
       const signature=()=>controls.map(i=>head.morphTargetInfluences[i]).join(',')
       const before=signature()
       if(!before||unique.has(before))throw Error('Missing or repeated head weights for '+name)
