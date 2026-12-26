@@ -154,7 +154,12 @@ export function dispose(obj:T.Object3D){
  const materials=new Set<T.Material>()
  obj.traverse(o=>{
  if(o instanceof T.Light)o.dispose()
- if(o instanceof T.Mesh&&o.userData.shared&&o.userData.localPaint)o.material.dispose()
+ if(o instanceof T.Mesh&&o.userData.shared&&o.userData.localPaint){
+   // Every material in a localized set belongs to the clone. Its maps
+   // and the skinned geometry are still shared with other visitors.
+   if(Array.isArray(o.material))for(const m of new Set(o.material))m.dispose()
+   else o.material.dispose()
+ }
  if(o instanceof T.Mesh&&o.userData.shared&&o.userData.localGeometry)o.geometry.dispose()
  if(o instanceof T.Mesh&&!o.userData.shared){
    o.geometry.dispose()

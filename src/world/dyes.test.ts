@@ -86,3 +86,16 @@ test('the full ribbed sleeve is dyed down to the cuff without touching the hand'
   cutPanels(geo,0)
   assert.deepEqual(Array.from(geo.getAttribute('clothPanel').array),[255,0,0])
 })
+
+test('a visitor releases a complete set of local hair and eyelash materials once, preserving shared maps',()=>{
+  const map=new T.Texture(),hair=new T.MeshStandardMaterial({map}),lashes=new T.MeshBasicMaterial({map})
+  const mesh=new T.Mesh(new T.PlaneGeometry(),[hair,lashes,hair])
+  Object.assign(mesh.userData,{shared:true,localPaint:true})
+  const released:string[]=[]
+  hair.addEventListener('dispose',()=>released.push('hair'))
+  lashes.addEventListener('dispose',()=>released.push('lashes'))
+  mesh.geometry.addEventListener('dispose',()=>released.push('geometry'))
+  map.addEventListener('dispose',()=>released.push('map'))
+  dispose(mesh)
+  assert.deepEqual(released,['hair','lashes'])
+})
