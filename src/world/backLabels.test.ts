@@ -5,6 +5,7 @@ import { buyStock, createGame, ingredients } from '../sim'
 import { Shop } from './backKit'
 import { shelfLabel, stockLabels } from './backLabels'
 import { focusBack, stockBays, type StockBay } from './backView'
+import { coldRoom } from './backCooler'
 import { pantry } from './backPantry'
 
 test('batch cards print total on hand and the oldest lot’s last usable day',()=>{
@@ -104,5 +105,29 @@ test('the displayed deep jars, all ten cup stacks and their shelf cards select t
         hit('syrup',-1.439,1.173,-.623)
       }
     }},width)
+  }
+})
+
+
+test('supplier wraps leave with the last bottle, tea jar or roast bag and return on delivery',()=>{
+  const b=new Shop('stock'),g=createGame()
+  coldRoom(b,g)
+  pantry(b,g)
+  const root=b.finish()
+  const mesh=root.getObjectByName('stock · supplier') as T.Mesh
+  const ix=mesh.geometry.index!
+  const original=ix.array.slice()
+  assert.equal(mesh.userData.noBake,true)
+  assert.ok(ix.count/3<2200)
+  const uv=mesh.geometry.attributes.uv
+  assert.ok(uv.array.every(x=>x>0&&x<1))
+  for(const id of ['milk','oat','cream','cold','chai','tonic','beans','matcha','decaf','tea','syrup']){
+    const old=g.inventory[id]
+    g.inventory[id]={...old,qty:0,lots:[]}
+    assert.equal(root.userData.syncBack(),true)
+    assert.notDeepEqual(ix.array,original,id)
+    g.inventory[id]=old
+    assert.equal(root.userData.syncBack(),true)
+    assert.deepEqual(ix.array,original,id)
   }
 })

@@ -291,7 +291,7 @@ export class Shop {
       mesh.name = this.room + ' · ' + kind
       mesh.castShadow = !mat.transparent && kind !== 'sky'
       mesh.receiveShadow = !mat.transparent
-      if (kind === 'sky' || kind === 'glow' || kind === 'fall') mesh.userData.noBake = true
+      if (kind === 'supplier' || kind === 'sky' || kind === 'glow' || kind === 'fall') mesh.userData.noBake = true
       this.root.add(mesh)
     }
     this.cache.clear()

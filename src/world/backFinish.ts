@@ -1,3 +1,4 @@
+import { supplierSheet } from './backSuppliers'
 import {scan} from './readiness'
 import * as T from 'three'
 import { nearby } from './backLight'
@@ -6,7 +7,7 @@ export type Finish =
   'satin'|'matte'|'rubber'|'steel'|'chrome'|'iron'|'brass'|'copper'|
   'wood'|'beech'|'plaster'|'tile'|'concrete'|'marble'|'pottery'|
   'glass'|'smoke'|'milk'|'crumb'|'glaze'|'towel'|'rug'|'flour'|'leaf'|
-  'sky'|'fall'|'glow'|'heat'|'cool'|'paper'|'powder'|'dial'
+  'sky'|'fall'|'glow'|'heat'|'cool'|'paper'|'powder'|'dial'|'supplier'
 
 function texture(name: string, color=false) {
   const map=typeof document==='undefined' ? new T.Texture() :
@@ -38,6 +39,7 @@ export function finish(kind: Finish,room:string): T.Material {
     })
   }
   switch (kind) {
+    case 'supplier': return supplierSheet()
     case 'wood': return mapped('wood',.7, .94, linear(1.58,2.17,2.32))
     case 'beech': return mapped('wood',.45,.64,linear(3.66,8.9,9.25))
     case 'plaster': return mapped('plaster',.76, .9, linear(2.27,2.05,1.88))

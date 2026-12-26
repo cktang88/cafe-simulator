@@ -3,10 +3,11 @@ import type { Game } from '../sim'
 import { Shop, half, pi, surfaceGrid, type Pair, type V, type Surface } from './backKit'
 import { bottle, canister, jar, pothos } from './backProps'
 import { carton, kraft } from './backPacking'
+import { wrap } from './backSuppliers'
 import { facing } from './backLevels'
 import { metro } from './backAppliances'
 
-function sack(b:Shop,p:V) {
+function sack(b:Shop,p:V,espresso=false) {
   // A rounded gusset pinches toward the folded seam at the bag's top.
   const shape=surfaceGrid(16,9,(s,t)=>{
     const a=s*2*pi
@@ -22,6 +23,7 @@ function sack(b:Shop,p:V) {
   const paper:Surface=['paper',b.pick(kraft)]
   b.at(p,(b.rand()-.5)*.12,()=>{
     b.add(shape,paper)
+    if(espresso)wrap(b,'beans',[0,.148,0],0,.156)
     b.box([.007,.328,0],[.183,.036,.018],paper,.005,[.174,0,0])
     b.box([.006,.333,.016],[.034,.025,.013],'rubber',.003)
     b.curve([[-.005,.338,.024],[-.003,.359,.016],[.015,.359,.016],[.017,.338,.024]],.002,'chrome',4,6)
@@ -39,7 +41,8 @@ function cups(b:Shop,p:V,count:number) {
     ['paper',0xd7a673],.035,14)
 }
 
-function dispenser(b:Shop,p:V,tint:number) {
+function dispenser(b:Shop,p:V,tint:number,tag:boolean) {
+  if(tag)wrap(b,'syrup',[p[0],p[1]+.099,p[2]],.053,.088,.16*Math.cos(23*p[0]))
   bottle(b,p,.049,.302,['glaze',tint],false,11)
   b.turned(p,[[.049,.01],[.052,.013],[.052,.171],[.048,.201],[.04,.214],[.019,.23],
     [.019,.287],[.024,.292],[.024,.306]],'glass',11)
@@ -143,11 +146,11 @@ function nearShelves(b:Shop,g?:Game) {
   }
   for(let k=0;k<2;k++) for(let i=0;i<4;i++) {
     facing(b,g,'syrup',187.5,k*4+i,()=>dispenser(b,[.503+i*.112,1.2,.199-k*.182],
-      b.pick([0x783917,0x813f09,0x573016,0xa45110])))
+      b.pick([0x783917,0x813f09,0x573016,0xa45110]),!!g))
   }
   for(let i=0;i<7;i++) {
-    facing(b,g,'beans',1000/7,i,()=>sack(b,[-.828+i*.224,1.687,.162]))
-    facing(b,g,'beans',1000/7,i+7,()=>sack(b,[-.837+i*.231,1.687,-.046]))
+    facing(b,g,'beans',1000/7,i,()=>sack(b,[-.828+i*.224,1.687,.162],!!g))
+    facing(b,g,'beans',1000/7,i+7,()=>sack(b,[-.837+i*.231,1.687,-.046],!!g))
   }
   for(let i=0;i<2;i++) jar(b,[.658+.18*i,1.687,.111],.089,.289,0x4a2919,.733)
   for(let i=0;i<5;i++) jar(b,[-.82+i*.232,2.108,.121],.112,.332,0x4a2c18,.71+.054*b.rand())
@@ -172,7 +175,10 @@ function deepShelves(b:Shop,g?:Game) {
       facing(b,g,key,pack/4,j,()=>canister(b,[dx,.652,.073],.087,.196,'steel',12))
       facing(b,g,key,pack/4,j+2,()=>canister(b,[dx,.849,.073],.087,.196,'steel',12))
       const tint=b.pick([0xfdedcd,0x47291b,0xf8d08d,0xc7b085])
-      facing(b,g,key,pack/2,j,()=>jar(b,[dx,1.203,.095],.093,.277,g?[0x452720,0x666534,0x7fa332][i]:tint,.691))
+      facing(b,g,key,pack/2,j,()=>{
+        jar(b,[dx,1.203,.095],.093,.277,g?[0x452720,0x666534,0x7fa332][i]:tint,.691)
+        if(g)wrap(b,key,[dx,1.313,.095],.094,.127,.21*Math.sin(19*dx))
+      })
       facing(b,g,key,pack/2,j,()=>sack(b,[dx,1.683,.134]))
     }
   }

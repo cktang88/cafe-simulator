@@ -1,6 +1,7 @@
 import { Shop, half, pi, surfaceGrid, type V, type Surface } from './backKit'
 import type { Game } from '../sim/types'
 import { dairy } from './backDairy'
+import { wrap } from './backSuppliers'
 import { facing } from './backLevels'
 import { chilledSide } from './backView'
 import { wheels } from './backAppliances'
@@ -11,8 +12,9 @@ const gasket:Surface=['iron',0x615954]
 
 const beverage:Record<string,number>={milk:0xffffff,oat:0xe5d3ba,cream:0xffffff,cold:0x45241b,chai:0xbf773f,tonic:0xf3ffff}
 const caps:Record<string,number>={milk:0xffffff,oat:0x6ea5ce,cream:0xa85351,cold:0x604632,chai:0xd1864e,tonic:0x6fba99}
-function milk(b:Shop,p:V,id:string) {
+function milk(b:Shop,p:V,id:string,tag:boolean) {
   b.at(p,0,()=>{
+    if(tag)wrap(b,id,[0,.098,0],.0502,.093,.16*Math.sin(45*p[0]+37*p[2]))
     b.turned([0,0,0],[[.036,.006],[.046,.016],[.046,.186],[.043,.203],[.029,.234],[.023,.254],[.023,.267],[0,.267]],
       ['milk',beverage[id]],11)
     b.turned([0,0,0],[[.04,.001],[.049,.012],[.049,.184],[.046,.204],[.026,.255],[.025,.293],[.03,.297]],
@@ -151,7 +153,7 @@ function fridge(b:Shop,g?:Game) {
         const slot:[string,number,number]=j<4 ? ['milk',1500,j+row*4] :
           j<6 ? ['oat',1000,j-4+row*2] : j===6 ? ['cream',500,row] :
           j<10 ? ['cold',1000/3,j-7+row*3] : j<12 ? ['chai',500,j-10+row*2] : ['tonic',500,j-12+row*2]
-        const draw=()=>milk(b,[(j-6.5)*.113,y+.035,.225-row*.154],g?slot[0]:'milk')
+        const draw=()=>milk(b,[(j-6.5)*.113,y+.035,.225-row*.154],g?slot[0]:'milk',!!g&&i===4)
         if(i===3)b.reveal(()=>!g,draw)
         else facing(b,g,...slot,draw)
       }
