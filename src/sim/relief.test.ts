@@ -64,8 +64,9 @@ test('Timesheets are optional, bounded to ten hours per person, and only saved a
   for(const shift of g.history)delete shift.hours
   reload(g)
   assert.equal(steadyHours(g,g.staff[0]),5)
-  for(const row of [{jo:0},{jo:10.25},{jo:1.53},{eve:7},{jo:1,mei:2,ria:3,theo:4}]){
-    g.history[0].hours=row as Record<string,number>
+  const rows:Record<string,number>[]=[{jo:0},{jo:10.25},{jo:1.53},{eve:7},{jo:1,mei:2,ria:3,theo:4}]
+  for(const row of rows){
+    g.history[0].hours=row
     assert.equal(validateGame(g),false)
   }
   g.history[0].hours={jo:7.25}
