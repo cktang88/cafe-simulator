@@ -15,7 +15,7 @@ import {
 import { makeStaff, occupied, seats, validFocus } from './business'
 import { cents, lossReasons, teamTips } from './common'
 import { knownCustomer, knownPersona, returningChoice, walkInName } from './customers'
-import { equipmentCatalog, ovenCapacity } from './equipment'
+import { drinkStation, equipmentCatalog, ovenCapacity } from './equipment'
 import { matchesIncident, validIncidentId } from './events'
 import { freeQty, merge } from './inventory'
 import { available, designProduct, unloadAt } from './products'
@@ -104,6 +104,15 @@ function validPantry(g: Game): boolean {
 
 const knownStaff=(id:string)=>employees.some(e=>e.id===id)
 const request=(s:string)=>['','Oat milk','Decaf','Half sweet','Light ice','Extra hot','Extra shot'].includes(s)
+function testedRecipe(g:Game,id:string,station:'espresso'|'prep'){
+  if(!productId(g,id))return false
+  // Recipes may since have been retired. Historic custom ids are never reused.
+  const recipe=g.products.find(p=>p.id===id)
+  if(recipe)return !!recipe.temp&&drinkStation(recipe)===station
+  if(!starterIds.has(id))return true
+  const base=bases.find(b=>b.temps.some(t=>t&&b.id+'-'+t===id))
+  return !!base&&drinkStation({category:base.category,base:base.id})===station
+}
 function validLedger(g: Game, l: Ledger, day: number): boolean {
   return plain(l) && l.day === day && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     (l.byEmployee===undefined||plain(l.byEmployee)&&
@@ -136,8 +145,12 @@ function validLedger(g: Game, l: Ledger, day: number): boolean {
     (l.creditChange === undefined || dollars(l.creditChange,-MAX_LOAN,MAX_LOAN)) &&
     (l.supplierDrawn === undefined || dollars(l.supplierDrawn)) &&
     (l.supplierPaid === undefined || dollars(l.supplierPaid)) &&
+    (l.tasting===undefined||plain(l.tasting)&&dollars(l.tasting.cost,.01,l.waste)&&integer(l.tasting.cups,1)&&
+      [l.tasting.espresso,l.tasting.prep].filter(id=>id!==undefined).length<=l.tasting.cups&&
+      (l.tasting.espresso===undefined||testedRecipe(g,l.tasting.espresso,'espresso'))&&
+      (l.tasting.prep===undefined||testedRecipe(g,l.tasting.prep,'prep')&&l.tasting.prep!==l.tasting.espresso))&&
     (l.wasteAtClose === undefined || (plain(l.wasteAtClose) && dollars(l.wasteAtClose.bakery) &&
-      dollars(l.wasteAtClose.pantry) && cents(l.wasteAtClose.bakery + l.wasteAtClose.pantry) <= l.waste)) &&
+      dollars(l.wasteAtClose.pantry) && cents(l.wasteAtClose.bakery + l.wasteAtClose.pantry + (l.tasting?.cost??0)) <= l.waste)) &&
     dollars(l.improvements,-MAX_AMOUNT) && Array.isArray(l.ratings) && l.ratings.length === l.served &&
     l.ratings.every(n => integer(n,1,5)) && plain(l.byProduct) &&
     plain(l.productNames) && plain(l.lostByReason) &&

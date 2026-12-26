@@ -228,6 +228,8 @@ export interface Ledger {
   served: number
   lost: number
   waste: number // dollar value, already paid in supplies
+  // The value of opening samples is already included in waste.
+  tasting?: {cost:number; cups:number; espresso?:string; prep?:string}
   wasteAtClose?: {bakery:number; pantry:number} // earlier saves keep only the total
   costOfGoods: number // dollar value, included in supplies
   ratings: number[] // 1..5

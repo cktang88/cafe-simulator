@@ -74,10 +74,12 @@ export function wasteNote(ledger:Ledger):string {
   if(!waste)return ''
   if(!wasteAtClose)return `Waste at cost · ${money(waste)}`
   const {bakery,pantry}=wasteAtClose
-  const service=cents(waste-bakery-pantry)
+  const samples=ledger.tasting?.cost??0
+  const service=cents(waste-bakery-pantry-samples)
   const lines=[]
   if(pantry)lines.push(`Expired ingredients ${money(pantry)}`)
   if(bakery)lines.push(`Unsold pastries ${money(bakery)}`)
+  if(samples)lines.push(`Test pours ${money(samples)}`)
   if(service)lines.push(`Service waste ${money(service)}`)
   const hint=pantry&&pantry>=bakery?' Review stock targets.':bakery?' Try a smaller bake.':''
   return lines.join(' · ')+'.'+hint

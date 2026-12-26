@@ -41,7 +41,7 @@ export function makeEquipment(): Game['equipment'] {
   }
 }
 
-export function drinkStation(p: Product): Station {
+export function drinkStation(p: Pick<Product,'base'|'category'>): Exclude<Station,'oven'> {
   return p.category === 'coffee' && p.base !== 'cold-brew' ? 'espresso' : 'prep'
 }
 

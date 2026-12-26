@@ -1,3 +1,4 @@
+import { ownerMinutes } from './tasting'
 import { handoffLesson, practicing, trained, workStation } from './coaching'
 import { meet, remembers } from './familiar'
 import { departing } from './party'
@@ -58,7 +59,7 @@ function start(g: Game, order: Order, employee?: Employee): void {
   delete order.passed
   order.status = 'making'
   order.assigned = employee?.id ?? 'player'
-  if (employee) order.duration = staffMinutes(g,order,employee)
+  order.duration = employee ? staffMinutes(g,order,employee) : ownerMinutes(g,order)
   order.startedAt = g.time
   order.readyAt = g.time + order.duration
   respondToNoise(g)
