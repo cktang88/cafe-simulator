@@ -4,6 +4,9 @@ import {
 } from './catalog'
 import { resolveDesign } from './design'
 import { canSpend, cents, clamp, log, money, planningOnly, spend } from './common'
+import { available } from './products'
+import { freeQty } from './inventory'
+import { marketShares, withinReach } from './market'
 import type { Employee, Game, Result, Role } from './types'
 
 export function makeStaff(): Employee[] {
@@ -129,11 +132,32 @@ export function projectedWages(g: Game): number {
   return cents(g.staff.reduce((sum,e) => sum + (e.hired ? e.wage * (e.endHour - e.startHour) : 0), 0))
 }
 
+export function fixedCosts(g: Game) {
+  const wages = projectedWages(g)
+  const interest = cents(g.loan * INTEREST)
+  return {wages, interest, total:cents(RENT + wages + interest)}
+}
+
+// Use the same mix as the footfall model. One expensive souvenir shouldn't
+// outweigh a whole coffee board, even when there are few listed drinks.
 export function breakEven(g: Game): number {
-  const menu = g.products.filter(p => p.enabled)
-  const contribution = menu.reduce((sum, p) => sum + p.price - p.cost, 0) / menu.length
-  if (!menu.length || contribution <= 0) return Infinity
-  return Math.ceil((RENT + projectedWages(g) + cents(g.loan * INTEREST)) / contribution)
+  const sums = [0,0,0], weights = [0,0,0]
+  const canServeDrinks = seats(g) > 0 || freeQty(g,'cups') > 0
+  for (const p of g.products) {
+    if (!p.enabled || !withinReach(p) || (p.temp && !canServeDrinks) || available(g,p) < 1) continue
+    const group = p.temp ? 0 : p.category === 'bakery' ? 1 : 2
+    const weight = (p.special ? 1.6 : 1) * clamp(1.25 - (p.price/p.suggested - 1)*2, .05, 2.5)
+    sums[group] += (p.price - p.cost) * weight
+    weights[group] += weight
+  }
+  let share = 0, contribution = 0
+  for (const [i, fraction] of marketShares.entries()) {
+    if (!weights[i]) continue
+    share += fraction
+    contribution += fraction * sums[i] / weights[i]
+  }
+  if (contribution <= 0) return Infinity
+  return Math.ceil(fixedCosts(g).total / (contribution / share) - 1e-9)
 }
 
 export function launchCampaign(g: Game, id: string): Result {

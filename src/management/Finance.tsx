@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { BadgeDollarSign, ReceiptText } from 'lucide-react'
 import {
-  borrow, breakEven, INTEREST, margin, MAX_LOAN, profit, projectedWages, RENT, repay,
+  borrow, breakEven, fixedCosts, INTEREST, margin, MAX_LOAN, profit, RENT, repay,
   restockQuote, setBudget, spending, weekday, type Game, type Ledger,
 } from '../sim'
 import { cash, Choices, LinkButton, Meter, Metric, money, Stepper, type PanelProps } from './common'
@@ -160,8 +160,7 @@ export default function Finance({game, change, go}: PanelProps) {
   const [day, setDay] = useState(game.day)
   const all = game.history.at(-1)?.day === game.day ? game.history : [...game.history, game.today]
   const selected = all.find(l => l.day === day) ?? game.today
-  const wages = projectedWages(game)
-  const fixed = RENT + wages + interest(game.loan)
+  const {wages, total:fixed} = fixedCosts(game)
   const expense = spending(game.today) + (game.phase === 'report' ? 0 : fixed)
   const remaining = game.budget - expense
   const target = breakEven(game)
@@ -170,7 +169,7 @@ export default function Finance({game, change, go}: PanelProps) {
       <Metric name="Cash on hand">{money(game.money)}</Metric>
       <Metric name="Sales today">{money(game.today.sales)}</Metric>
       <Metric name="Fixed costs" note="Rent, shifts and interest">{money(fixed)}</Metric>
-      <Metric name="Break-even" note="At average menu margin">{Number.isFinite(target) ? target + ' items' : '—'}</Metric>
+      <Metric name="Break-even" note={Number.isFinite(target) ? 'Typical mix of stocked items' : 'Check stock and prices'}>{Number.isFinite(target) ? target + ' items' : '—'}</Metric>
     </div>
     <div className="mg-split mg-finance">
       <div className="mg-stack">

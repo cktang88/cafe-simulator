@@ -2,7 +2,7 @@ export * from './types'
 export * from './catalog'
 export { formatTime, margin, money, profit, spending, weekday } from './common'
 export {
-  borrow, breakEven, comfort, fire, furnitureQuote, hire, launchCampaign, occupied,
+  borrow, breakEven, comfort, fire, fixedCosts, furnitureQuote, hire, launchCampaign, occupied,
   onDuty, placeFurniture, projectedWages, repay, schedule, seats, setBudget, setHours,
   setComfort, comfortQuote, setTheme, swapFurniture, train,
 } from './business'
