@@ -9,7 +9,10 @@ export type Spot = 'espresso'|'tea'|'staff'|'bakery'|'menu'|'merch'|'register'|'
   'hours'|'water'|'passage'|'floor'|'decor'|BackBay|`clear:${number}`|`guest:${string}`|`ticket:${string}`
 type Box=[name:Spot,x:number,y:number,z:number,w:number,h:number,d:number]
 type Point={x:number,y:number,z:number}
-type Actor={visible:boolean,position:Point,userData:{customer?:string,member?:number,activity?:string,work?:string}}
+type Actor={visible:boolean,position:Point,userData:{
+  customer?:string,member?:number,activity?:string,work?:string,ticket?:string,
+  pickup?:{width:number;height:number;depth:number}
+}}
 export const waterPoint=[2.943,.92,.005] as const
 export const registerPosition=[.98,1.036,.025] as const
 export const serviceDoorPosition=[-4.814,1.35,2.661] as const
@@ -19,7 +22,6 @@ const shop:Box[]=[
   ['water',...waterPoint,.956,.991,.684],
   ['bakery',1.755,1.29,-.022,1.15,1.07,.65],
   ['register',registerPosition[0],registerPosition[1]+.16,registerPosition[2],.318,.32,.221],
-  ['register',.22,1.242,-.006,1.376,.696,.783],
   ['espresso',-1.607,1.258,0,2.17,.951,.864],
   ['tea',.149,1.202,3.834,1.705,.783,.858],
   ['menu',.09,2.237,4.111,3.278,1.237,.348],
@@ -27,6 +29,7 @@ const shop:Box[]=[
   ['stock',-3.108,1.654,3.985,2.496,2.04,.628],
   ['stock',-4.695,1.643,.203,.579,2.111,3.143],
 ]
+const counter:Box=['register',.22,1.242,-.006,1.376,.696,.783]
 const back:Box=['floor',0,1.25,2.408,1.18,2.198,.177]
 const stock:Box[]=[
   back,['desk',.25,1.106,-2.138,2.179,1.37,.691],
@@ -85,9 +88,14 @@ export function makePicker(view:View,g:Game){
     }
     for(const box of zones)consider(box)
     if(dining)for(const actor of actors){
-      const {customer,activity}=actor.userData
-      if(!actor.visible||!customer)continue
-      const {x,z}=actor.position
+      if(!actor.visible)continue
+      const {customer,activity,ticket,pickup}=actor.userData
+      const {x,y,z}=actor.position
+      if(pickup&&ticket&&g.orders.some(o=>o.id===ticket&&o.status==='ready')){
+        const {width,height,depth}=pickup
+        consider(['ticket:'+ticket as Spot,x,y+height*.5,z+.058,width,height,depth])
+      }
+      if(!customer)continue
       if(actor.userData.work){
         consider(['staff',x,1.34,z,.518,1.028,.484])
       }else if(activity==='seated'&&g.guests.some(q=>q.customer===customer)){
@@ -97,6 +105,9 @@ export function makePicker(view:View,g:Game){
         if(ticket)consider(['ticket:'+ticket.id as Spot,x,1.287,z,.633,1.115,.572])
       }
     }
+    // The broad register target is a convenience for an empty worktop.
+    // Allow a more specific cup or name slip to be selected through it.
+    if(dining&&!(spot as Spot|null)?.startsWith('ticket:'))consider(counter)
     return spot as Spot|null
   }
 }

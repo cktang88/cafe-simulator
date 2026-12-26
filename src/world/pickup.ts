@@ -60,7 +60,8 @@ function setOut(parent:T.Group,g:Game,order:Order,slot:number){
   item.rotation.y=kind==='cup'?-.12:kind==='bag'?.158:0
   const bounds=new T.Box3().setFromObject(item,true)
   item.position.y=-bounds.min.y
-  const {x,z}=bounds.getSize(new T.Vector3())
+  const {x,y,z}=bounds.getSize(new T.Vector3())
+  root.userData.pickup={width:Math.max(.156,x+.04),height:Math.max(.139,y+.019),depth:z+.169}
   root.add(item)
   if(typeof document!=='undefined')shade(root,0,0,0,x*1.31+.027,z*1.31+.027,.76,.68)
   slip(root,order,bounds.max.z+.07)

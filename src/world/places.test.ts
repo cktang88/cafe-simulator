@@ -87,3 +87,23 @@ test('the same reticle tracks service, clearing and neighbours at a shared table
   delete g.clearing
   assert.equal(pick(...aim,[guest]),'decor')
 })
+
+test('aiming at an order on the counter serves its owner even with a different ticket selected',()=>{
+  const g=createGame()
+  openDay(g)
+  const pick=makePicker('floor',g)
+  const orders=['A','B'].map((id,i)=>({...g.orders[0],customer:id,id,portrait:i,status:'ready' as const}))
+  g.orders=orders
+  const items=orders.map(({id},i)=>({visible:true,position:vector([.13+.435*i,1.036,-.38]),
+    userData:{ticket:id,pickup:{width:.156,height:.206,depth:.281}}}))
+  for(const eye of [[-.103,1.624,1.38],[.4,1.591,-1.45]]){
+    for(const [i,item] of items.entries()){
+      const {x,z}=item.position
+      assert.equal(pick(...ray(eye,[x,1.109,z]),items),'ticket:'+orders[i].id)
+      assert.equal(pick(...ray(eye,[x,1.038,z+.124]),items),'ticket:'+orders[i].id)
+    }
+    assert.equal(pick(...ray(eye,[.35,1.13,-.33]),items),'register')
+  }
+  g.orders=[]
+  assert.equal(pick(...ray([0,1.66,.8],[.13,1.16,-.38]),items),'register')
+})
