@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {formatTime,money,type Game,type Order} from '../sim'
+import {lineRequest,upcharge} from '../sim/round'
 import {cents} from '../sim/common'
 import {amountDue,discount} from '../sim/cupCheck'
 import type {InteriorDesign} from '../sim/design'
@@ -11,11 +12,11 @@ import {lettering} from './retailCards'
 // Menu edits should never reprice an active ticket. Show the upcharge for
 // an extra shot or substituted milk as a separate receipt line.
 export function registerLines(o:Order){
-  const lines=o.items.map(({qty,name,price})=>({qty,name,price:cents(qty*price)}))
-  if(o.modifier){
-    const amount=o.total-lines.reduce((sum,row)=>sum+row.price,0)
-    lines.splice(1,0,{qty:0,name:o.modifier,price:cents(Math.max(0,amount))})
-  }
+  const lines=o.items.flatMap(({qty,name,price},i)=>{
+    const row={qty,name,price:cents(qty*price)}
+    const request=lineRequest(o,i)
+    return request?[row,{qty:0,name:request,price:cents(qty*upcharge(request))}]:[row]
+  })
   if(o.remedy==='credit')lines.push({qty:0,name:'25% off one drink',price:-discount(o)})
   return lines
 }
@@ -43,10 +44,14 @@ function print(c:CanvasRenderingContext2D,g:Game,d:InteriorDesign,ticket?:Order)
     c.font='640 45px '+sans
     c.fillText(ticket.takeaway?'To go':'For here',734,69,209)
     const lines=registerLines(ticket)
+    // Five purchases, three drink requests and a credit can share one
+    // screen. Keep all baselines above the fixed total on a long receipt.
+    const spacing=246/lines.length
     for(const [i,{qty,name,price}] of lines.entries()){
-      const y=lines.length===5?145+i*49:lines.length===4?162+i*61:174+i*73
+      const y=lines.length>5?107+spacing*(i+.8):lines.length===5?145+i*49:lines.length===4?162+i*61:174+i*73
       c.fillStyle=qty?ink:readable(paper,d.accent)
-      c.font=(!qty?'550 37px ':lines.length===5?'630 39px ':lines.length===4?'630 44px ':'630 51px ')+sans
+      c.font=lines.length>5?(qty?'630 ':'550 ')+Math.floor(spacing*.83)+'px '+sans:
+        (!qty?'550 37px ':lines.length===5?'630 39px ':lines.length===4?'630 44px ':'630 51px ')+sans
       c.textAlign='left'
       if(qty)c.fillText(''+qty,30,y,55)
       c.fillText(name,qty?99:124,y,qty?435:410)

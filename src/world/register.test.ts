@@ -86,3 +86,26 @@ test('the register stays attached to its stand and repaints once per lead ticket
   assert.equal(paint(),1)
   assert.equal(paint(),0)
 })
+
+test('the register attaches upcharges to individual cups on a full mixed ticket',()=>{
+  const g=createGame()
+  openDay(g)
+  const o=g.orders[0]
+  o.modifier='Decaf'
+  o.party=3
+  o.items=[
+    {name:'Latte',productId:'latte-hot',qty:1,price:4.5},
+    {name:'Latte',productId:'latte-hot',qty:1,price:4.5,modifier:'Extra shot'},
+    {name:'Matcha',productId:'matcha-iced',qty:1,price:5,modifier:'Oat milk'},
+    {name:'Cookie',productId:'cookie',qty:1,price:3},
+    {name:'Mug',productId:'mug',qty:1,price:14.5},
+  ]
+  o.total=33.25
+  o.remedy='credit'
+  const lines=registerLines(o)
+  assert.deepEqual(lines.map(l=>[l.name,l.price]),[
+    ['Latte',4.5],['Decaf',0],['Latte',4.5],['Extra shot',1],['Matcha',5],
+    ['Oat milk',.75],['Cookie',3],['Mug',14.5],['25% off one drink',-1.13],
+  ])
+  assert.equal(cents(lines.reduce((sum,row)=>sum+row.price,0)),amountDue(o))
+})

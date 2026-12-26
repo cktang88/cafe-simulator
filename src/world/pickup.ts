@@ -1,6 +1,7 @@
 import {canPaint} from '../paint'
 import * as T from 'three'
 import type {Game,Order} from '../sim'
+import {lineRequest} from '../sim/round'
 import {amountDue} from '../sim/cupCheck'
 import {box,canvasTex,dispose,group,mat,plane,shade} from './build'
 import {carryOrder,type Parcel} from './carryOrder'
@@ -32,8 +33,19 @@ function slip(root:T.Group,order:Order,z:number){
     c.fillText(order.customer,149,144,270)
     c.restore()
     c.textAlign='left'
+    const step=Math.min(35,124/order.items.length)
+    c.font=Math.min(23,Math.floor(step*.82))+'px monospace'
+    for(const [i,row] of order.items.entries()){
+      const modifier=lineRequest(order,i)
+      const y=181+step*(i+.89)
+      c.textAlign='left'
+      c.fillText(row.qty+' '+row.name,22,y,modifier?163:272)
+      if(modifier){
+        c.textAlign='right'
+        c.fillText(modifier,294,y,98)
+      }
+    }
     c.font='23px monospace'
-    for(const [i,row] of order.items.slice(0,3).entries())c.fillText(row.qty+' '+row.name,22,217+35*i,272)
     c.fillRect(22,315,272,2)
     c.textAlign='right'
     c.fillText('$'+amountDue(order).toFixed(2),294,352)
