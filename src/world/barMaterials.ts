@@ -1,0 +1,241 @@
+// All marks and surface finishes here are procedural. The same geometry can
+// also be built headlessly by the ambient-occlusion baker.
+import * as THREE from 'three'
+import { localReflections } from './barLight.ts'
+
+export function seeded(seed: number) {
+  return () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+}
+
+function canvas(w: number, h: number, paint:(c: CanvasRenderingContext2D) => void) {
+  if (typeof document === 'undefined') return new THREE.Texture()
+  const el = document.createElement('canvas')
+  el.width = w
+  el.height = h
+  paint(el.getContext('2d')!)
+  const tex = new THREE.CanvasTexture(el)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  return tex
+}
+
+// Directional scratches in the roughness channel soften the reflected room
+// without baking highlights or a particular time of day into the steel.
+function grain(kind:'steel'|'wood'|'glaze'|'linen') {
+  const random = seeded(24041)
+  const n = 256
+  const pixels = new Uint8Array(n*n*4)
+  const lines = Array.from({length:n}, () => random()-.5)
+  for (let y=0; y<n; y++) for (let x=0; x<n; x++) {
+    const i = 4*(y*n + x), r = random()
+    const u = 2*Math.PI*x/n, v = 2*Math.PI*y/n
+    let b: number
+    if (kind==='steel') {
+      b = .75 + .28*lines[y] + .17*(r-.5) + .055*Math.cos(u*4+v*73)
+    } else if (kind==='wood') {
+      const warp = u + .052*Math.sin(3*u+v) + .08*Math.sin(v) + .016*Math.sin(u*4-v*3)
+      const pore = Math.pow(.5+.5*Math.cos(47*warp + 3*Math.sin(warp*6)), 3)
+      b = .75 + .18*Math.cos(warp*11) + .14*lines[x] + .11*(r-.5) - .24*pore
+    } else if (kind==='linen') {
+      b = .88 + .08*Math.sin(x*Math.PI*.5)*Math.cos(y*Math.PI*.5) + .12*(r-.5)
+    } else {
+      b = r < .012 ? .18 + random()*.54 : .98 + .04*(r-.5)
+    }
+    const value = Math.min(255,Math.round(255*b))
+    pixels[i] = pixels[i+1] = pixels[i+2] = value
+    pixels[i+3] = 255
+  }
+  const map = new THREE.DataTexture(pixels,n,n)
+  map.generateMipmaps = true
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.magFilter = THREE.LinearFilter
+  map.anisotropy = 4
+  map.needsUpdate = true
+  return map
+}
+
+function dialFace() {
+  return canvas(512,512, c => {
+    const shade = c.createRadialGradient(264,266,52,256,256,256)
+    shade.addColorStop(0,'#fdf5e4')
+    shade.addColorStop(.9,'#ece2cf')
+    shade.addColorStop(1,'#847464')
+    c.fillStyle = shade
+    c.fillRect(0,0,512,512)
+    c.translate(256,256)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = 'bold 36px sans-serif'
+    for (let i=0;i<=60;i++) {
+      const theta = Math.PI * (-.75 + 1.5*i/60)
+      c.save()
+      c.rotate(theta)
+      c.fillStyle = i>=50 ? '#a03c21' : '#231b18'
+      const major = !(i%10)
+      c.fillRect(major ? -3 : -1.6,-219,major ? 6 : 3,major ? 30 : 14)
+      if (major) {
+        c.translate(0,-164)
+        c.rotate(-theta)
+        c.fillText(String(i/5),0,0)
+      }
+      c.restore()
+    }
+    c.lineWidth = 7
+    c.strokeStyle = '#41816b'
+    c.beginPath()
+    c.arc(0,0,226,0,.314)
+    c.stroke()
+    c.fillStyle = '#3d3430'
+    c.font = 'bold 22px sans-serif'
+    c.fillText('B A R',0,88)
+    c.font = '19px sans-serif'
+    c.fillText('PRESSURE',0,125)
+    c.rotate(Math.PI*.224)
+    c.beginPath()
+    c.moveTo(-6,82)
+    c.lineTo(-8,-3)
+    c.lineTo(0,-201)
+    c.lineTo(9,10)
+    c.lineTo(7,82)
+    c.closePath()
+    c.fillStyle = '#281a14'
+    c.fill()
+    c.fillStyle = '#8e331f'
+    c.fillRect(-5,47,10,34)
+  })
+}
+
+function printed(map: THREE.Texture, roughness=.52) {
+  return new THREE.MeshStandardMaterial({map, roughness, vertexColors:true})
+}
+
+function scaleFace() {
+  return canvas(768,192,c => {
+    c.fillStyle = '#101617'
+    c.fillRect(0,0,768,192)
+    c.strokeStyle = '#dadcd9'
+    c.lineWidth = 3
+    c.fillStyle = '#a4eef1'
+    c.font = 'bold 70px monospace'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText('00:00    0.0',380,101)
+    c.font = '25px sans-serif'
+    c.fillText('g',650,117)
+    for (const x of [63,705]) {
+      c.beginPath()
+      c.arc(x,96,31,0,Math.PI*2)
+      c.stroke()
+      c.fillText(x<100 ? 'T' : '⏻',x,97)
+    }
+  })
+}
+
+function coffeeBag() {
+  return canvas(384,512,c => {
+    c.fillStyle = '#efdfbf'
+    c.fillRect(0,0,384,512)
+    c.strokeStyle = '#443426'
+    c.lineWidth = 3
+    c.strokeRect(12,12,360,488)
+    c.fillStyle = '#29231c'
+    c.textAlign = 'center'
+    c.font = 'bold 34px serif'
+    c.fillText('HOUSE ROAST',192,79)
+    c.font = '18px sans-serif'
+    c.fillText('W A S H E D   •   N °  0 4',192,117)
+    c.beginPath()
+    c.ellipse(192,225,84,83,0,0,Math.PI*2)
+    c.stroke()
+    for (let i=0;i<7;i++) {
+      c.beginPath()
+      c.moveTo(122+i*5,245+i*5)
+      c.bezierCurveTo(210,241+i*6,143,198+i*7,233+i*4,180+i*7)
+      c.stroke()
+    }
+    c.fillRect(28,345,328,2)
+    c.font='italic 24px serif'
+    c.fillText('Caramel  •  Cacao  •  Fig',192,390)
+    c.font='bold 17px sans-serif'
+    c.fillText('W H O L E   B E A N   /   1 K G',192,456)
+  })
+}
+
+function millMarkings() {
+  return canvas(1024,96,c => {
+    c.fillStyle = '#191917'
+    c.fillRect(0,0,1024,96)
+    c.textAlign = 'center'
+    c.fillStyle = '#f0dfbd'
+    c.font = 'bold 33px sans-serif'
+    for (let i=0;i<50;i++) {
+      const x = (i+.5)*1024/50
+      c.fillRect(x-1.8,7,3.6,i%5 ? 15 : 29)
+      if (!(i%5)) c.fillText(String(i),x,77)
+    }
+  })
+}
+
+function contact(box: boolean) {
+  const map = canvas(128,128,c => {
+    const data = c.createImageData(128,128)
+    for (let iy=0; iy<128; iy++) for (let ix=0; ix<128; ix++) {
+      const x = (ix-63.5)/64, y = (iy-63.5)/64
+      const d = box ? Math.pow(x**8 + y**8,.125) : Math.hypot(x,y)
+      const f = THREE.MathUtils.smoothstep(d,box?.62:.41,1)
+      data.data[(iy*128+ix)*4+3] = 202*(1-f)
+    }
+    c.putImageData(data,0,0)
+  })
+  return new THREE.MeshBasicMaterial({
+    map, transparent:true, depthWrite:false, vertexColors:true, toneMapped:false,
+  })
+}
+
+function glass(opacity:number) {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color:0xeef7f5, transparent:true, opacity, roughness:.066, metalness:.13,
+    reflectivity:.7, vertexColors:true, depthWrite:false, side:THREE.FrontSide,
+  })
+  return localReflections(mat)
+}
+
+function makeFinishes() {
+  const brushed = grain('steel')
+  const standard = (roughness:number, metalness:number) =>
+    new THREE.MeshStandardMaterial({roughness, metalness, vertexColors:true})
+  const steel = localReflections(standard(.39,.945))
+  steel.roughnessMap = brushed
+  const gloss = localReflections(standard(.207,.92))
+  gloss.roughnessMap = brushed
+  const brushedCopper = localReflections(standard(.34,.98))
+  brushedCopper.roughnessMap = brushed
+  const timber = printed(grain('wood'),.33)
+  const speckle = printed(grain('glaze'),.24)
+  const cloth = printed(grain('linen'),.94)
+  const display = printed(scaleFace(),.25)
+  display.emissiveMap = display.map
+  display.emissive.setHex(0x748e94)
+  display.emissiveIntensity = .92
+  const gauge = printed(dialFace(),.35)
+  gauge.emissiveMap = gauge.map
+  gauge.emissive.setHex(0xffe7bf)
+  gauge.emissiveIntensity = .68
+  return {
+    steel, gloss, copper:brushedCopper, nickel:localReflections(standard(.215,.975)), chrome:localReflections(standard(.125,1)),
+    enamel:standard(.26,.28), rubber:standard(.72,.04), ceramic:standard(.23,.025),
+    dry:standard(.865,.01), satin:standard(.43,.1), glossy:standard(.16,.09),
+    wood:timber, glaze:speckle, cloth,
+    glass:glass(.12), crystal:glass(.28), ice:glass(.42),
+    gauge, sack:printed(coffeeBag(),.82), display,
+    markings:printed(millMarkings(),.42),
+    light:new THREE.MeshBasicMaterial({vertexColors:true}),
+    contact:contact(false), footprint:contact(true),
+  }
+}
+
+export type Finishes = ReturnType<typeof makeFinishes>
+export type Surface = keyof Finishes
+let finishes: Finishes | undefined
+export const barFinishes = () => finishes ??= makeFinishes()
