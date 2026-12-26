@@ -5,7 +5,7 @@ import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {
   campaigns, chooseEvent, createGame, editProduct, hire, launchCampaign, margin, money,
-  nextDay, openDay, tick, train, validateGame,
+  nextDay, openDay, teamTips, tick, train, validateGame,
 } from '../src/sim/index.ts'
 import {tradingTarget} from '../src/sim/business.ts'
 import {key} from '../src/state.ts'
@@ -124,6 +124,9 @@ try {
   await history.getByText('Tickets & items sold',{exact:true}).click()
   assert(await history.getByText('Average ticket',{exact:true}).isVisible())
   await history.getByText('Cash & costs',{exact:true}).click()
+  assert.ok(teamTips(last)>0)
+  assert.match(await receipt.innerText(),/Direct tips to staff/)
+  assert((await receipt.innerText()).includes('Jo '+money(teamTips(last))))
   if(last.dining?.cups) assert.match(await receipt.innerText(),/takeaway cup/)
   for(const [w,h] of [[320,568],[393,810],[768,1024],[1140,760]])await size(history,w,h,'history-'+w)
   await history.close()

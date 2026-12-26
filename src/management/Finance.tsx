@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { BadgeDollarSign, Check, Coffee, CupSoda, ReceiptText } from 'lucide-react'
 import {
   available, borrow, cashChange, fixedCosts, INTEREST, margin, MAX_LOAN, openingHelp, profit, RENT, repay,
-  restockQuote, setBudget, spending, weekday, type Game, type Ledger,
+  restockQuote, setBudget, spending, teamTips, weekday, type Game, type Ledger,
 } from '../sim'
 import { cash, Choices, LinkButton, Meter, Metric, money, percent, Stepper, useQuote, type PanelProps } from './common'
 import {tradingTarget} from '../sim/business'
@@ -147,7 +147,7 @@ function Goal({game, go}: Pick<PanelProps,'game'|'go'>) {
     <details>
       <summary>How it adds up</summary>
       <div className="mg-stack mg-tight">
-        <SummaryLine label="Sales & tips" value={today.sales + today.tips}/>
+        <SummaryLine label={today.tips?'Sales & tips kept':'Sales'} value={today.sales + today.tips}/>
         <SummaryLine label="Goods sold" value={-today.costOfGoods}/>
         <SummaryLine label="Earned" value={earned} emphasis/>
         <SummaryLine label="Rent, wages & interest" value={scheduled}/>
@@ -170,6 +170,7 @@ function DailyLedger({game, ledger, all, select, go}: {
   const losses = Object.entries(ledger.lostByReason).sort(([,a],[,b]) => b-a)
   const suggestion = losses.length ? reasons[losses[0][0]] : null
   const dining = ledger.dining
+  const direct = teamTips(ledger)
   const current = ledger.day === game.day && game.phase !== 'report'
   return <section className="mg-card mg-stack finance-receipt" aria-label="Daily ledger">
     <div className="mg-between">
@@ -182,7 +183,7 @@ function DailyLedger({game, ledger, all, select, go}: {
     </div>
     <div className="mg-stack mg-tight">
       <SummaryLine label="Sales" value={ledger.sales}/>
-      <SummaryLine label="Tips" value={ledger.tips}/>
+      <SummaryLine label={direct?'Tips kept':'Tips'} value={ledger.tips}/>
       <SummaryLine label={current ? 'Cash flow so far' : 'Net cash flow'} value={cashChange(ledger)} emphasis/>
       {!current && <SummaryLine label="Trading profit" value={margin(ledger)} emphasis/>}
     </div>
@@ -216,6 +217,11 @@ function DailyLedger({game, ledger, all, select, go}: {
             <SummaryLine label="Net cash flow" value={cashChange(ledger)} emphasis/>
             {current && <small>Rent, shift wages and interest come out at close.</small>}
           </div>
+          {!!direct && <div className="mg-stack mg-tight">
+            <SummaryLine label="Direct tips to staff" value={direct} emphasis/>
+            <small>{game.staff.filter(e=>ledger.staffTips?.[e.id]).map(e=>
+              e.name.split(' ')[0]+' '+money(ledger.staffTips![e.id])).join(' · ')}</small>
+          </div>}
           <div className="mg-stack mg-tight">
             <SummaryLine label="Goods sold at cost" value={ledger.costOfGoods}/>
             {dining && dining.cups > 0 && <small>Includes {dining.cups} takeaway {dining.cups === 1 ? 'cup' : 'cups'} · {money(ingredientCost({cups:dining.cups}))}</small>}
