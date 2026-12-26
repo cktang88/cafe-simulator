@@ -137,7 +137,8 @@
 .local-note p{margin-bottom:0}
 .turn-page{margin-top:22px;color:#88552e}
 .drawing-link{justify-content:flex-start}
-.plan-count{margin:12px 0 8px;display:flex;gap:20px;color:#765a34;letter-spacing:.08em}
+.plan-count{margin:12px 0 8px;display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;color:#765a34;letter-spacing:.05em}
+.plan-count span{display:flex;align-items:center;gap:4px}
 .floor-drawing{position:relative;background:linear-gradient(90deg,#5a504315 1px,transparent 1px) 0 0/10px 10px,linear-gradient(0deg,#5a504315 1px,transparent 1px) 0 0/10px 10px;color:#4a4235;padding:0 10px;margin:10px 0;border:1px solid var(--rule)}
 .floor-drawing>span{display:block;text-align:center;color:#786246;margin:6px 0;font-size:9px}
 .plan-blocks{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;position:relative}

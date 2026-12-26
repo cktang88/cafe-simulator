@@ -1,5 +1,6 @@
+import { floorNotes, placeFeatures } from '../sim/tables'
 import {symbolAngle} from '../world/seating'
-import { Check, Move, Plus, SwatchBook, ChevronRight, X } from 'lucide-react'
+import { Check, Move, Plus, PlugZap, SwatchBook, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
   comfort, decorCatalog, furnitureQuote, LAYOUT_COLUMNS, occupied, placeFurniture,
@@ -10,6 +11,11 @@ import './decor.css'
 
 const furnishing = (id: string | null) => decorCatalog.find(d => d.id === id)
 export const slotLabel = (slot: number) => String.fromCharCode(65 + Math.floor(slot / LAYOUT_COLUMNS)) + (slot % LAYOUT_COLUMNS + 1)
+
+export function PowerMark({decor,i}:{decor:Game['decor'];i:number}){
+  if(!placeFeatures(decor,i).power)return null
+  return <PlugZap className="powered-table" size={14} strokeWidth={2.5} aria-hidden="true"/>
+}
 
 function Chair({x, y, rotate = 0}: {x: number; y: number; rotate?: number}) {
   return <g transform={`translate(${x} ${y}) rotate(${rotate})`}>
@@ -151,14 +157,15 @@ function Layout({game, change}: PanelProps) {
         <div className="mg-counter-label">Entrance</div>
         <div className="mg-tiles" style={{gridTemplateColumns:`repeat(${LAYOUT_COLUMNS},minmax(0,1fr))`}}>
           {draft.decor.layout.map((id, i) => <button type="button" key={i} aria-pressed={slot === i}
-            title={slotLabel(i) + ' · ' + (furnishing(id)?.name ?? 'Empty')}
-            aria-label={`Space ${slotLabel(i)}, ${furnishing(id)?.name ?? 'empty'}`} onClick={() => select(i)}>
+            title={slotLabel(i) + ' · ' + (furnishing(id)?.name ?? 'Empty') + (placeFeatures(draft.decor,i).power?' · By outlet':'')}
+            aria-label={`Space ${slotLabel(i)}, ${furnishing(id)?.name ?? 'empty'}`} aria-description={placeFeatures(draft.decor,i).power?'Near a power outlet':undefined} onClick={() => select(i)}>
             {id ? <FurnitureArt id={id} slot={i} turns={i===slot&&changed?0:game.decor.pieces?.[i]?.turns}/> : <Plus size={18}/>}
-            <small>{slotLabel(i)}</small>
+            <small>{slotLabel(i)}</small><PowerMark decor={draft.decor} i={i}/>
           </button>)}
         </div>
         <div className="mg-door-label">Service counter</div>
       </div>
+      <div className="outlet-key"><PlugZap size={14}/> {floorNotes(draft.decor).powered} seats by outlets</div>
       <div ref={quote} className="mg-stack mg-tight">
         <div className="mg-between">
           <strong aria-live="polite">{slotLabel(slot)} · {furnishing(candidate)?.name ?? 'Open space'}</strong>

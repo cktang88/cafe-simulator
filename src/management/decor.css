@@ -53,3 +53,6 @@
   .mg .mg-furnishings button { font-size: 11px; }
   .mg .mg-furnishings small { font-size: 10px; }
 }
+
+.powered-table{position:absolute;right:1px;bottom:1px;color:#155347;background:#faf0daed;padding:1px;pointer-events:none}
+.mg .outlet-key{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:#285543}

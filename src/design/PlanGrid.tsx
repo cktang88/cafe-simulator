@@ -1,10 +1,11 @@
+import {floorNotes,placeFeatures} from '../sim/tables'
 import {useState} from 'react'
-import {Plus,Move,RotateCw,RotateCcw,Eraser,X} from 'lucide-react'
+import {Plus,Move,RotateCw,RotateCcw,PlugZap,Eraser,X} from 'lucide-react'
 import {decorCatalog,seats,comfort,type Game} from '../sim'
 import type {Plan} from '../sim/renovation'
 import type {Detail} from '../sim/design'
 import {cash} from '../management/common'
-import {FurnitureArt,slotLabel} from '../management/Decor'
+import {FurnitureArt,PowerMark,slotLabel} from '../management/Decor'
 import {arrange,detail,finishFor} from './history'
 import {Controls,forPiece} from './Controls'
 
@@ -18,7 +19,7 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
   const piece=p.pieces[slot]
   const occupied=p.layout[slot]
   const item=decorCatalog.find(d=>d.id===occupied)
-  const after={...g,decor:{...g.decor,layout:p.layout}}
+  const after={...g,decor:{...g.decor,...p}}
   const put=(id:string|null)=>{
     edit(arrange(p,slot,id))
     show(false)
@@ -26,7 +27,8 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
   }
   return <>
     <div className="plan-count"><span>{seats(after)} seats</span>
-      <span>{comfort(after)} / 100 comfort</span>
+      <span><PlugZap size={13}/> {floorNotes(after.decor).powered} by outlets</span>
+      <span>{comfort(after)} comfort</span>
     </div>
     <div className="floor-drawing">
       <span>Entrance</span>
@@ -34,7 +36,9 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
         {p.layout.map((id,i)=>{
           const name=decorCatalog.find(d=>d.id===id)?.name??'Open space'
           const place=slotLabel(i)+' · '+name
-          return <button key={i} aria-label={place} title={place} aria-pressed={slot===i}
+          return <button key={i} aria-label={place} aria-pressed={slot===i}
+            title={place+(placeFeatures(after.decor,i).power?' · By outlet':'')}
+            aria-description={placeFeatures(after.decor,i).power?'Near a power outlet':undefined}
             onClick={()=>{
               if(moving)edit(arrange(p,slot,i))
               move(false)
@@ -43,7 +47,7 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
               if(moving)open(true)
             }}>
             {id?<div><FurnitureArt id={id} slot={i} turns={p.pieces[i]?.turns}/></div>:<Plus size={14}/>}
-            <small>{slotLabel(i)}</small>
+            <small>{slotLabel(i)}</small><PowerMark decor={after.decor} i={i}/>
           </button>
         })}
       </div><span>Service counter</span>

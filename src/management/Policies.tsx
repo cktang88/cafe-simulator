@@ -2,6 +2,8 @@ import {ArrowRight, Check, Clock3, Coffee, Laptop, MessagesSquare, Phone, Scroll
 import type {LucideIcon} from 'lucide-react'
 import {Logo} from '../Art'
 import {activityNow,atmosphere,defaultHouse,freeQty,occupied,seats,setHouse,type Activity,type Game,type House} from '../sim'
+import {slotLabel} from './Decor'
+import {floorNotes,seatSlot} from '../sim/tables'
 import {formatTime} from '../sim/common'
 import {ingredientCost} from '../sim/inventory'
 import {money,type PanelProps} from './common'
@@ -38,6 +40,7 @@ function InTheRoom({game:g,go}:PanelProps){
   const dining=g.today.dining
   const cups=freeQty(g,'cups')
   const floor=seats(g)
+  const {powered,reflect}=floorNotes(g.decor)
   const service=g.house?.service??'both'
   const seatedNow=g.guests.slice().sort((a,b)=>a.until-b.until)
   const activity=seatedNow.slice(0,3)
@@ -48,6 +51,8 @@ function InTheRoom({game:g,go}:PanelProps){
     <div className="seat-count">
       {floor>0?<><b>{seated}</b> sitting · {reserved?reserved+' held · ':''}{floor-occupied(g)} free</>:'No seats installed'}
     </div>
+    {g.phase==='planning'&&floor>0&&service!=='takeaway'&&
+      <p>{powered} by outlets · {reflect<.9?'Soft acoustics':reflect>1.075?'Voices carry':'Moderate echo'}</p>}
     {g.phase!=='planning'&&<div className="din">
       <svg viewBox="0 0 106 25" aria-hidden="true">{Array.from({length:18},(_,i)=>
         <path key={i} d={'M'+(2+i*6)+' 23v-'+(4+i*(i+5)*.047)} stroke={i<=noise*17?i<12?'#365946':'#a74625':'#5c4a3a35'} strokeWidth="3"/>)}</svg>
@@ -57,7 +62,7 @@ function InTheRoom({game:g,go}:PanelProps){
       {activity.map(q=><div key={q.customer}>
         <img src={import.meta.env.BASE_URL+'people/portrait'+q.portrait+'.webp'} alt=""/>
         <span><b>{q.customer}{q.party>1?' + '+(q.party-1):''}</b>
-          {q.shortened?'Packing up':pastimes[activityNow(g,q)]}</span>
+          {seatSlot(q)>=0?slotLabel(seatSlot(q))+' · ':''}{q.shortened?'Packing up':pastimes[activityNow(g,q)]}</span>
       </div>)}
       <p>Next seat around {formatTime(Math.min(g.closeHour*60,activity[0].until))}</p>
     </div>}
