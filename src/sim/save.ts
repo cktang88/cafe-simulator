@@ -111,6 +111,10 @@ function validLedger(g: Game, l: Ledger, day: number): boolean {
     plain(l.productNames) && plain(l.lostByReason) &&
     Object.keys(l.productNames).length === Object.keys(l.byProduct).length &&
     Object.entries(l.byProduct).every(([id,count]) => productId(g,id) && integer(count,1) && named(l.productNames[id],32)) &&
+    (l.stockMisses===undefined||plain(l.stockMisses)&&
+      Object.entries(l.stockMisses).every(([id,n])=>stockIds.includes(id)&&integer(n,1,l.lost))&&
+      (l.stockMisses.cups??0)<=(l.lostByReason['No cups']??0)&&
+      Object.entries(l.stockMisses).reduce((n,[id,count])=>n+(id==='cups'?0:count),0)<=(l.lostByReason['Sold out']??0))&&
     Object.entries(l.lostByReason).every(([reason,count]) => lossReasons.some(r => r === reason) && integer(count,1)) &&
     Object.values(l.lostByReason).reduce((sum,n) => sum+n, 0) === l.lost
 }

@@ -224,6 +224,9 @@ export interface Ledger {
   byProduct: Record<string, number> // pieces sold
   productNames: Record<string,string> // ticket labels survive later menu edits
   lostByReason: Record<string,number>
+  // One ingredient per lost order, only when one pack would have put a
+  // suitable drink back on the board. Earlier ledgers lack this detail.
+  stockMisses?: Record<string,number>
 }
 export interface Entry { day: number; time: number; text: string; kind: 'sale'|'loss'|'info'|'review' }
 export type Station = 'espresso' | 'prep' | 'oven'

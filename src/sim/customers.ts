@@ -3,7 +3,7 @@ import { waitingSeats } from './clearing'
 import { assignSeats, hasOutlet, sharesSmallTable, wouldShare } from './tables'
 import { greeting } from './dialogue'
 import { allowsLaptops, defaultHouse, intention, preferenceRoll, respondToNoise } from './house'
-import { bases, campaigns } from './catalog'
+import { bases, campaigns, ingredients } from './catalog'
 import { comfort, occupied, onDuty, seats } from './business'
 import { cents, clamp, pick, random, recordLoss, weighted, type LossReason } from './common'
 import { drinkStation, timeFactor } from './equipment'
@@ -385,6 +385,34 @@ function addLine(order: Order, product: Product, qty: number): void {
   }
 }
 
+function missedStock(g:Game,id:string){
+  const misses=g.today.stockMisses??={}
+  misses[id]=(misses[id]??0)+1
+}
+
+// The guest never placed a ticket. Record a bottleneck only where one
+// pack would actually restore an affordable option. Prefer a usual order
+// and use the same preferences as the menu without another random draw.
+function missedDrink(g:Game,profile:Persona,previous:Visit|undefined,tolerance:number){
+  const needsCup=g.house?.service==='takeaway'||!seats(g)
+  if(needsCup&&!freeQty(g,'cups'))return
+  let best=0,item=''
+  for(const p of g.products){
+    if(!p.enabled||!p.temp||p.price>p.suggested*tolerance)continue
+    const modifier=previous?returningChoice(p,previous):''
+    if(modifier===null)continue
+    const recipe={...p.ingredients}
+    modify(recipe,modifier,1)
+    const missing=Object.entries(recipe).filter(([id,qty])=>freeQty(g,id)<qty)
+    if(missing.length!==1)continue
+    const [id,qty]=missing[0]
+    if(freeQty(g,id)+ingredients.find(i=>i.id===id)!.pack<qty)continue
+    const score=preference(g,profile,p,previous?.favorite)
+    if(score>best){best=score;item=id}
+  }
+  if(item)missedStock(g,item)
+}
+
 function walkAway(g: Game, name: string, reason: LossReason, cause: string): void {
   departing(g,known.get(name)!)
   recordLoss(g, reason, `${name} ${cause}`)
@@ -413,7 +441,10 @@ export function arrive(g: Game, tutorial = false): void {
   const options = menu.filter(affordable)
   const favorite=options.find(p=>p.id===previous?.favorite)
   const changing=previous&&!favorite?usualProblem(g,previous,tolerance):''
-  const leave=(reason:LossReason,cause:string)=>walkAway(g,name,reason,changing?'left. “'+changing+'”':cause)
+  const leave=(reason:LossReason,cause:string)=>{
+    if(reason==='Sold out')missedDrink(g,profile,previous,tolerance)
+    walkAway(g,name,reason,changing?'left. “'+changing+'”':cause)
+  }
   if(!menu.length)return leave('Sold out','found the menu sold out.')
   if(!options.length)return leave('High prices','found the menu too expensive.')
 
@@ -503,8 +534,10 @@ export function arrive(g: Game, tutorial = false): void {
     if(action==='laptop'&&!allowsLaptops(g))action='read'
     if(action==='call'&&rule.calls==='outside')action='phone'
     chairs=places()
-    if(!chairs.length||rule.service==='takeaway'||!tutorial&&random(g)<(inAHurry?.93:.54))
+    if(!chairs.length||rule.service==='takeaway'||!tutorial&&random(g)<(inAHurry?.93:.54)){
+      missedStock(g,'cups')
       return walkAway(g,name,'No cups','needed a takeaway cup.')
+    }
     seat=true
     context='A real cup is fine. I’ll stay.'
   }
