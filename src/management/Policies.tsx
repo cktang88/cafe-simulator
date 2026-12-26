@@ -49,7 +49,7 @@ function InTheRoom({game:g,go,checkIn}:PanelProps){
     <span>{g.brand.name}</span></>}
     <h3>{g.phase==='planning'?'Before we open':busy?'Check on a table':'In the café'}</h3>
     <div className="seat-count">
-      {floor>0?<><b>{seated}</b> sitting · {reserved?reserved+' held · ':''}{floor-occupied(g)} free</>:'No seats installed'}
+      {floor>0?<><b>{seated}</b> seated{activity.length>3?' in '+activity.length+' parties':''} · {reserved?reserved+' held · ':''}{floor-occupied(g)} free</>:'No seats installed'}
     </div>
     {g.phase==='planning'&&floor>0&&service!=='takeaway'&&
       <p>{powered} by outlets · {reflect<.9?'Soft acoustics':reflect>1.075?'Voices carry':'Moderate echo'}</p>}

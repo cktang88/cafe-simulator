@@ -22,8 +22,8 @@
 .mg .table-note.occupied{padding-inline:clamp(12px,1.6cqi,19px);padding-top:28px}
 .ledger .mg .occupied h3{font-size:clamp(21px,2.8cqi,29px)}
 .mg .who{margin-top:14px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
- max-height:284px;overflow:auto;scrollbar-width:thin;scrollbar-color:#9f815d5e transparent}
-.mg .who button{display:flex;width:100%;min-height:60px;padding:7px 2px;align-items:center;text-align:left;
+ max-height:242px;overflow:auto;scroll-snap-type:y proximity;scrollbar-width:thin;scrollbar-color:#87613c91 transparent}
+.mg .who button{scroll-snap-align:start;display:flex;width:100%;min-height:60px;padding:7px 2px;align-items:center;text-align:left;
  gap:7px;justify-content:flex-start;color:#193b34;font-size:12px;font-weight:500}
 .mg .who button+button{border-top:1px dashed var(--rule)}
 .mg .who button:hover,.mg .who button:focus-visible{background:#234e3d12;outline-offset:-2px}
@@ -51,7 +51,7 @@
  .mg .occupied .seat-count{font-size:13px;text-align:left;grid-column:1/-1;margin:0}
  .mg .occupied .din{grid-row:1;grid-column:2;font-size:12px;gap:5px}
  .mg .occupied .din svg{width:43px}
- .mg .occupied .who{grid-column:1/-1;margin-top:0;max-height:182px}
+ .mg .occupied .who{grid-column:1/-1;margin-top:0;max-height:158px}
  .mg .occupied .who button{min-height:52px;padding-block:6px}
  .mg .occupied>p{margin:0;font-size:12px;grid-column:1/-1}
  .mg .occupied>button{margin:0;grid-column:1/-1}
