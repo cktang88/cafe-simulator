@@ -25,6 +25,8 @@ try{
     const {relight}=await import('/src/world/daylight.ts')
     const {surfaces}=await import('/src/world/interior.ts')
     const {palm}=await import('/src/world/palm.ts')
+    const {props}=await import('/src/world/shop.ts')
+    const {planters}=await import('/src/world/planting.ts')
     const {dressSills}=await import('/src/world/windowSills.ts')
     const {box,plane,group,dispose}=await import('/src/world/build.ts')
     const {ready}=await import('/src/world/readiness.ts')
@@ -38,7 +40,7 @@ try{
     lamps.sun.shadow.mapSize.set(1024,1024)
     Object.assign(lamps.sun.shadow.camera,{left:-2,right:2,top:2,bottom:-2})
     lamps.sun.shadow.camera.updateProjectionMatrix()
-    const root=group(l.staticRoot)
+    const study=group(l.staticRoot),root=group(study)
     plane(root,m.plaster,0,1.8,-.6,7,3.8)
     plane(root,m.floor,0,0,0,8,8,-Math.PI/2)
     box(root,m.trim,0,.067,-.568,7,.133,.053)
@@ -74,8 +76,52 @@ try{
       render('vines',[.12,.867,1.69],[0,.955,-.31],53,14.13)
       render('ivy',[-.331,1.158,.62],[0,1.006,-.38],47,11.5,'Overcast')
     }
+    if(!only.length||only.includes('corners')||only.includes('cane')||only.includes('ficus')){
+      for(const node of root.children)node.visible=node.position.z<=-.56||node.position.y===0&&node.isMesh===true
+      const corners=surfaces('canopy')
+      corners.design={...corners.design,foliage:'spare'}
+      const front=await props(corners)
+      // Recenter the two front pots without upsetting batched ceramics.
+      for(const {x,z,yaw} of planters('spare')){
+        const face=group(root,Math.sign(x)*.53,0,0,-yaw)
+        const mount=group(face,-x,0,-z)
+        mount.add(x>0?front:front.clone())
+      }
+      await ready()
+      render('corners',[.12,1.253,2.438],[0,.999,-.11],51,13.94)
+      render('cane',[.26,1.558,1.403],[.55,1.416,-.06],47,12.24,'Overcast')
+      render('ficus',[-.23,1.368,1.39],[-.56,1.279,-.041],48,14.63)
+    }
+    if(only.includes('ferns')){
+      for(const node of root.children)node.visible=node.position.z<=-.56||node.position.y===0&&node.isMesh===true
+      const sides=await props(surfaces('canopy'))
+      for(const {x,z} of planters('garden').slice(2)){
+        const face=group(root,Math.sign(x)*.57,0,0,Math.sign(x)*Math.PI/2)
+        const mount=group(face,-x,0,-z)
+        mount.add(x>0?sides:sides.clone())
+      }
+      await ready()
+      render('ferns',[.099,1.143,2.045],[0,.733,.015],48,13.5)
+    }
+    if(only.includes('front')||only.includes('window')||only.includes('booth')||only.includes('sill')){
+      const {architecture}=await import('/src/world/interior.ts')
+      const {furnish}=await import('/src/world/furnish.ts')
+      const {createGame}=await import('/src/sim/index.ts')
+      root.visible=false
+      const game=createGame(),garden=surfaces('canopy')
+      lamps.bounce.color.copy(lampColor(garden.design.bulb))
+      lamps.bounce.intensity=.0069*garden.design.brightness
+      Object.assign(lamps.sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8})
+      lamps.sun.shadow.camera.updateProjectionMatrix()
+      study.add(architecture(garden,undefined,game.brand),await props(garden),(await furnish(game.decor.layout,garden)).root)
+      await ready()
+      render('front',[.015,1.5,1.18],[.005,1.38,-5],59,7)
+      render('window',[.95,1.34,-3.4],[4.2,1.36,-6.15],63,7)
+      render('sill',[2.8,1.31,-.304],[4.559,.759,-1.21],54,10)
+      render('booth',[2.09,1.44,-6.08],[4.16,1.07,-7.23],58,10.2)
+    }
     quick?.dispose()
-    dispose(root)
+    dispose(study)
     l.dispose()
     return shots
   },{useFast:!!FAST,only:process.argv.slice(2)})
