@@ -60,3 +60,7 @@ Each link leads to the source directory containing the facial FBX export and tex
 - The aprons were constructed for this game. Each bib, waist tape, folded hem, pocket, tabs and straps form an additional skinned primitive. Their weights follow nearby torso and leg vertices with a smoother transition across the front panel. This allows the uniform to move without running a cloth simulation.
 - The motion files are shared across characters. Each person has independent joint transforms, a single shared skeleton for all their skinned parts and an animation mixer. Disposing a person releases that instance's bone texture. A bounded cache keeps recently used geometry and materials available while protecting characters still in use.
 - These are real-time crowd models designed for a counter about 1.4 m away. Extreme close-ups reveal the limits of the original geometry and thin hair cards. Work gestures are general movements. Hands and fabric can intersect nearby objects at some angles.
+
+## Portraits
+
+The ticket queue uses `portrait0.webp` through `portrait15.webp`. The team roster uses `staff-portrait0.webp` through `staff-portrait4.webp`. All 21 thumbnails were rendered from the corresponding GLBs in the game's Three.js lighting, with the crop centered near the eye bones and independent face poses. A small high-resolution WebGL render is downsampled to 144 × 144. At runtime the menu can display a thumbnail without loading the model or creating a WebGL context.
