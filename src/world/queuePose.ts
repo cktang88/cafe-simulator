@@ -1,3 +1,4 @@
+import {carryPose} from './carryPose'
 import * as T from 'three'
 import {character} from '../sim/dialogue'
 import {preferenceRoll} from '../sim/house'
@@ -32,6 +33,7 @@ function wristwatch(bone:T.Object3D,rig:string){
 
 export function queuePose(actor:T.Group,rig:string,id:number){
   const tall=rig==='m'
+  let carry:ReturnType<typeof carryPose>|undefined
   const spine=actor.getObjectByName('Spine')!,shoulders=actor.getObjectByName('Spine1')!
   const screen=v(0,0,0),rotation=new T.Quaternion(),euler=new T.Euler()
   const grip=handAxes(v(.301,.96,-.204),v(.203,0,-1))
@@ -133,6 +135,18 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const waitingHere=data.task==='line'&&data.activity==='waiting'
     const step=(value:number,target:number)=>dt?damp(value,target,7.2,dt):target
     weight=step(weight,waitingHere?1:0)
+    if(data.carry){
+      // Save the mixer pose just as for the line gestures. This also lets
+      // a diner put the carrier down without retaining a locked wrist.
+      for(const {bone,angle} of captured)angle.copy(bone.quaternion)
+      applied=true
+      if(device)device.visible=false
+      if(watch)watch.visible=false
+      weight=check=call=speak=fold=0
+      carry??=carryPose(actor,rig)
+      carry(data.carry,time)
+      return
+    }
     if(!data.customer||weight<.012||data.activity==='lowering'||data.activity==='seated'){
       if(device)device.visible=false
       if(watch)watch.visible=false

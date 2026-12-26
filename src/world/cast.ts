@@ -1,3 +1,4 @@
+import {carryOrder,type Parcel} from './carryOrder'
 import {dressGuest} from './wardrobe'
 import {resolveDesign} from '../sim/design'
 import * as T from 'three'
@@ -22,6 +23,7 @@ type Stage='entering'|'moving'|'waiting'|'lowering'|'seated'|'rising'|'outside'|
 type Goal={kind:'line'|'pickup'|'seat'|'leave'|'work'|'off';at:Pose;seat?:Seat}
 type Actor=Pose & {
   key:string; name:string; portrait:number; member:number; staff:boolean; person?:Person; shadow?:ReturnType<typeof footContact>; setting?:T.Group
+  order?:Order; priorVisit?:Game['visits'][string]; parcel?:Parcel
   job?:CrewJob;held?:T.Group;holdUntil?:number
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
   appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
@@ -226,6 +228,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       wanted.add(a.key)
       if(a.incoming)a.elapsed=0
       a.incoming=false
+      if(a.order!==o){
+        a.order=o
+        a.priorVisit=g.visits[a.name]
+        a.served=false
+      }
       a.issue=concern(o)
       const reply=a.issue?undefined:o.remedy==='remake'?'confirm':o.remedy==='credit'?'quick':o.reply
       if(a.reply!==reply||a.remedy!==o.remedy){
@@ -309,7 +316,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
         a.route=[{x:5.96,z:-10.22}]
         continue
       }
-      a.served ||= g.visits[a.name]?.day===g.day
+      a.served ||= g.visits[a.name]?.day===g.day&&g.visits[a.name]!==a.priorVisit
       const collect=a.served && !a.member && !a.pickup && a.goal.kind!=='seat'
       assign(a,collect?pickup:departure)
     }
@@ -493,6 +500,21 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     root.position.set(a.x,sidewalk+(rise+(a.chair?.height??.48)-.48)*pose,a.z)
     root.rotation.y=a.yaw
     const data=root.userData
+    const carrying=a.order&&a.served&&a.pickup&&!a.member&&(
+      a.order.takeaway?a.goal.kind==='leave':a.goal.kind==='seat'&&a.stage==='moving')
+    if(carrying&&!a.parcel){
+      const parcel=carryOrder(g,a.order!)
+      if(parcel){
+        a.parcel=data.carry=parcel
+        root.add(parcel)
+        dirty=true
+      }
+    }else if(!carrying&&a.parcel){
+      clearSetting(a.parcel)
+      a.parcel=undefined
+      delete data.carry
+      dirty=true
+    }
     data.activity=a.stage
     data.task=a.goal.kind
     data.seat=a.chair?.id

@@ -425,3 +425,48 @@ test('a guest acknowledges a fix at pickup even after answering the initial orde
     cast.dispose()
   }
 })
+
+test('takeaway and dine-in orders stay in hand only on the right leg of a paid visit',async()=>{
+  for(const mode of ['takeaway','here','lost','second'] as const){
+    const {cast,g,run,find}=fixture()
+    openDay(g)
+    const first=g.orders[0]
+    const takeaway=mode!=='here'
+    const name=first.customer
+    const visit={day:g.day,favorite:'latte-hot',rating:4,takeaway}
+    if(mode==='second')g.visits[name]=visit
+    Object.assign(first,{takeaway,party:1,items:[{productId:'latte-hot',qty:1,name:'Latte',price:4.5}]})
+    await run(.1)
+    const person=find(name)
+    assert.equal(person.userData.carry,undefined)
+    g.orders=[]
+    if(mode==='here'||mode==='takeaway'){
+      g.visits[name]=visit
+      if(mode==='here')g.guests=[{customer:name,portrait:first.portrait,party:1,until:480}]
+    }
+    await run(.25)
+    const held=person.userData.carry as T.Group|undefined
+    if(mode==='lost'||mode==='second'){
+      assert.equal(held,undefined)
+    }else{
+      assert.ok(held)
+      assert.equal(held.parent,person)
+      assert.equal(!!held.getObjectByName('cup-seal'),takeaway)
+      await run(.55,undefined,false)
+      assert.equal(person.userData.carry,held)
+      if(mode==='here'){
+        await run(9)
+        assert.equal(person.userData.activity,'seated')
+        assert.equal(person.userData.carry,undefined)
+        assert.equal(held.parent,null)
+        assert.ok(person.userData.drink)
+        g.guests=[]
+        await run(1)
+        assert.equal(person.userData.carry,undefined)
+      }
+    }
+    await run(13)
+    assert.equal(find(name),undefined)
+    cast.dispose()
+  }
+})

@@ -17,7 +17,7 @@ export function fingers(actor:T.Group,side:string,sign:number){
     bones.push(actor.getObjectByName(side+'Finger'+f+(j?j:''))!)
   }
   const rotation=new T.Quaternion(),angle=new T.Euler()
-  return (weight:number,grip:'phone'|'type'|'rest'|'chat'|'page',time:number,hold=0)=>{
+  return (weight:number,grip:'phone'|'type'|'rest'|'chat'|'page'|'handle'|'shot'|'cup'|'support',time:number,hold=0)=>{
     for(let f=0;f<5;f++){
       const beat=time*(15.7+f*.728)+f*2.143+sign
       const tap=smoothstep(Math.sin(beat),-.53,.81)*smoothstep(Math.sin(time*1.7),-.9,.32)
@@ -39,6 +39,24 @@ export function fingers(actor:T.Group,side:string,sign:number){
           if(grip==='type')z=(j===0?4+tap*4:j===1?22+tap*5:9+tap*9)-(f-2)*.4
           if(grip==='page'||grip==='rest')z=j===0?7:j===1?10:9
           if(grip==='chat')z=(j===0?9:j===1?16:6)+(f-1)*2.6
+        }
+        if(grip==='support'){
+          x=f===0&&!j?114:0
+          y=f===0&&!j?12:0
+          z=f===0?[-48,21,16][j]:[1,3,4][j]
+        }
+        if(grip==='cup'||grip==='shot'){
+          x=f===0&&!j?103:0
+          y=f===0&&!j?4:0
+          const extra=grip==='shot'?7:0
+          z=f===0?[-12,31,22][j]:[7,39,25][j]+(f===2?6:f===3?4:0)+extra
+        }
+        if(grip==='handle'){
+          // The narrow twisted paper handles sit in a closed fist. Keep
+          // the thumb outside the curled index and middle fingers.
+          x=f===0&&!j?105:0
+          y=f===0&&!j?14:0
+          z=f===0?[-16,36,28][j]:[62,78,52][j]
         }
         if(hold){
           x+=(f===0?(j?0:99)-x:-x)*hold
