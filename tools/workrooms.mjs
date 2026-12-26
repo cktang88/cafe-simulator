@@ -9,12 +9,16 @@ import assert from 'node:assert/strict'
 const server=await preview({preview:{host:'127.0.0.1',port:0,open:false}})
 const live=!!process.env.WEBGL
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage',live?'--enable-unsafe-swiftshader':'--disable-webgl']})
-const page=await browser.newPage({viewport:{width:1220,height:740}})
+const page=await browser.newPage({viewport:{width:+process.env.W||1220,height:+process.env.H||740}})
 const errors=[]
 const click=name=>page.getByRole('button',{name,exact:typeof name==='string'}).first().click()
 const read=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
 const camera=async room=>{
- if(live)await page.locator('canvas.shown[data-view="'+room+'"]').waitFor()
+ if(live){
+   const start=Date.now()
+   await page.locator('canvas.shown[data-view="'+room+'"]').waitFor()
+   console.log(room,'submitted',Date.now()-start,'ms')
+ }
  await page.evaluate(()=>document.fonts.ready)
 }
 const shot=async name=>{
@@ -26,6 +30,17 @@ page.on('pageerror',e=>errors.push(e.message))
 page.on('response',r=>{if(r.status()>=400)errors.push(r.url().slice(-80))})
 mkdirSync('frames',{recursive:true})
 try{
+ if(live){
+   page.on('console',msg=>{if(/INVALID_OPERATION|INVALID_VALUE|WebGL:.*error|shader error/i.test(msg.text()))errors.push(msg.text().slice(0,300))})
+   await page.addInitScript(()=>{
+     const add=HTMLCanvasElement.prototype.addEventListener
+     window.worlds=0
+     HTMLCanvasElement.prototype.addEventListener=function(name,...args){
+       if(name==='webglcontextcreationerror'&&this.closest('.viewport'))window.worlds++
+       return add.call(this,name,...args)
+     }
+   })
+ }
  await page.addInitScript(({key,game})=>localStorage.setItem(key,JSON.stringify({game,stage:'play'})),{key,game:createGame(14)})
  await page.goto(server.resolvedUrls.local[0])
  await camera('floor')
@@ -79,6 +94,25 @@ try{
  await click('Back to counter')
  await camera('floor')
  assert.equal((await read()).batches.length,0)
+ if(live){
+   assert.deepEqual(errors,[])
+   assert.equal(await page.evaluate(()=>window.worlds),1,'All rooms should use one WebGLRenderer')
+   if(process.env.RESTORE){
+     const view=page.locator('.viewport canvas')
+     await view.evaluate(el=>{
+       const ext=el.getContext('webgl2').getExtension('WEBGL_lose_context')
+       window.ext=ext
+       ext.loseContext()
+     })
+     await page.locator('.viewport canvas:not(.shown)').waitFor()
+     await page.waitForTimeout(220)
+     await page.evaluate(()=>window.ext.restoreContext())
+     await camera('floor')
+     assert.equal(await page.evaluate(()=>window.worlds),2)
+     await shot('restored')
+     console.log('Restored world after WebGL loss')
+   }
+ }
  assert.deepEqual(errors,[])
  console.log('Stock delivered, clock held, kitchen live, baked, pulled and returned to counter')
 }finally{

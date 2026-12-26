@@ -4,13 +4,9 @@ import {art,Logo} from './Art'
 import {focusBack,type BackFocus} from './world/backView'
 import type {Game,Order,Brand} from './sim'
 import type {View} from './world/room'
-import type {Lens} from './world/lens'
+import type {venue} from './world/venue'
 import {offerRenderer} from './world/rendererLease'
-
-function release(lens:Lens){
- lens.dispose()
- void import('./world/build').then(({dispose})=>dispose(lens.scene))
-}
+type Venue=ReturnType<typeof venue>
 
 export function CupPreview({brand}:{brand:Brand}){
  const canvas=useRef<HTMLCanvasElement>(null)
@@ -45,9 +41,22 @@ export function World(props:WorldProps){
  const [restore,rebuild]=useState(0)
  const canvas=useRef<HTMLCanvasElement>(null)
  const current=useRef(props);current.current=props
- const signature=[view==='stock'||view==='kitchen'?view:'shop',JSON.stringify(g.decor),g.openHour,g.closeHour,JSON.stringify(g.brand),JSON.stringify(g.products.filter(p=>p.enabled).map(p=>[p.id,p.base,p.name,p.price,p.special,p.color,p.topping,p.flavor,p.temp,p.milk,p.decaf]))].join('|')
+ const owner=useRef<Promise<Venue|null>|null>(null)
+ const zone=view==='stock'||view==='kitchen'?view:'shop'
+ const stamp=zone==='shop'?[JSON.stringify(g.decor),g.openHour,g.closeHour,JSON.stringify(g.brand),JSON.stringify(g.products.filter(p=>p.enabled).map(p=>[p.id,p.base,p.name,p.price,p.special,p.color,p.topping,p.flavor,p.temp,p.milk,p.decaf]))].join('|'):''
  useEffect(()=>{
-   let dead=false,raf=0,lens:Lens|undefined
+   const el=canvas.current!
+   let closed=false
+   let instance:Venue|undefined
+   owner.current=import('./world/venue').then(({venue})=>{
+     if(closed)return null
+     instance=venue(el,quality,g)
+     return instance
+   })
+   return ()=>{closed=true;owner.current=null;instance?.close()}
+ },[g,quality,restore])
+ useEffect(()=>{
+   let dead=false,raf=0
    let cleanup=()=>{}
    const el=canvas.current!
    el.classList.remove('shown')
@@ -60,28 +69,31 @@ export function World(props:WorldProps){
      current.current.setUnavailable(true)
      cleanup()
      cleanup=()=>{}
+     // Release WebGL handles while their original context is still lost.
+     // Once restored, deleting one of those handles would address a new GL.
+     void owner.current?.then(home=>home?.close(),()=>{})
    }
    const retry=()=>{if(!dead)rebuild(n=>n+1)}
    el.addEventListener('webglcontextlost',loss)
    el.addEventListener('webglcontextrestored',retry)
    const world=async()=>{
-    const [{Lens},{room,aim},{walk},{ready},{fast}]=await Promise.all([import('./world/lens'),import('./world/room'),import('./world/walk'),import('./world/readiness'),import('./world/fast')])
-    if(dead)return
-    const l=lens=new Lens(el,quality)
-    const r=await room(l,g,current.current.view,l.software)
-    await ready()
-    if(dead||lost){r.dispose();void import('./world/build').then(({dispose})=>dispose(l.scene));return}
-    const simpler=l.software?fast(l.scene):null
+    const [home,{aim},{walk}]=await Promise.all([owner.current,import('./world/room'),import('./world/walk')])
+    if(!home||dead||lost)return
+    const {lens:l}=home
+    if(l.renderer.getContext().isContextLost())return
+    const {room:r,simpler,stage}=await home.visit(view,stamp)
+    if(dead||lost)return
+    l.select(stage)
     const gl=l.renderer.getContext() as WebGL2RenderingContext
     let fence:WebGLSync|null=null
     const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!current.current.paused)
     let resized=true
     const observer=new ResizeObserver(()=>{if(el.clientWidth!==w||el.clientHeight!==h)resized=true})
     let last=0,refresh=true,lastView='',lit=-1,w=0,h=0
-    let shadows=true
+    let shadows=true,walking=false,settle=0
     let offer:ReturnType<typeof offerRenderer>|undefined
     const resume=()=>{
-      if(dead)return
+      if(dead||lost)return
       // A borrowed renderer has independent targets. The shop plate and
       // shadow map are still valid and can be presented immediately.
       l.render(false,false)
@@ -100,6 +112,7 @@ export function World(props:WorldProps){
       if(document.hidden||ms-last<(l.software?160:quality?1000/45:1000/24))return
       const dt=Math.min(.19,(ms-last)/1000);last=ms
       if(resized){
+        walking=false;settle=0
         w=el.clientWidth;h=el.clientHeight
         l.resize(w,h,l.software?.87:1)
         resized=false;lastView=''
@@ -116,13 +129,23 @@ export function World(props:WorldProps){
         simpler?.update()
         lit=bucket;refresh=shadows=true
       }
-      if(controls.step(dt))refresh=true
+      const moved=controls.step(dt)
+      if(moved){refresh=true;settle=ms+260}
+      // Preserve full-resolution workstations. When moving, save the
+      // depth-of-field/occlusion pass and restore detail after settling.
+      const quick=free&&(moved||ms<settle)
+      if(quick!==walking){
+        walking=quick
+        l.resize(w,h,l.software?(quick?.53:.87):quick?.78:1)
+        if(quick)l.config.quality.value=0
+        refresh=true
+      }
       if(r.syncDisplays())refresh=shadows=true
       r.sync(o)
       const moving=r.animate(dt,!paused)
       if(refresh||moving){
         l.render(refresh,shadows)
-        if(l.software){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}
+        fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
         if(!el.classList.contains('shown'))current.current.setUnavailable(false)
         el.classList.add('shown');el.dataset.view=v
         offer??=offerRenderer(l,resume)
@@ -132,9 +155,7 @@ export function World(props:WorldProps){
     cleanup=()=>{
       offer?.withdraw()
       if(fence)gl.deleteSync(fence)
-      simpler?.dispose()
       observer.disconnect()
-      r.dispose()
       controls.dispose()
     }
     raf=requestAnimationFrame(tick)
@@ -143,15 +164,14 @@ export function World(props:WorldProps){
      if(dead)return
      console.warn('Could not initialize world',err)
      current.current.setUnavailable(true)
-     if(lens){release(lens);lens=undefined}
    })
    return ()=>{
      dead=true
      el.removeEventListener('webglcontextlost',loss)
      el.removeEventListener('webglcontextrestored',retry)
-     cancelAnimationFrame(raf);cleanup();if(lens)release(lens)
+     cancelAnimationFrame(raf);cleanup()
    }
- },[g,signature,quality,restore])
+ },[g,zone,stamp,quality,restore])
  const still=art(view==='floor'?g.decor.theme:view)
  return <div className={'viewport'+(explore?' exploring':'')} style={{backgroundImage:'url('+still+')'}}><canvas ref={canvas}/></div>
 }
