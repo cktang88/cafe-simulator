@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {preferenceRoll} from '../sim/house'
-import {neighborhoodIndex} from '../sim/customers'
+import {guestLook} from '../guestLook'
 import {eyewear} from './eyewear'
 import {features} from './features'
 
@@ -89,19 +89,21 @@ function localMaterial(mesh:Layer){
   return own
 }
 
-function tintBody(mesh:Layer,id:number,color:T.Color){
+function tintBody(mesh:Layer,id:number,color:T.Color,original=false){
   const m=localMaterial(mesh)
   const base=m.onBeforeCompile,key=m.customProgramCacheKey()
-  m.userData.clothTone=[...color.toArray(),midtones[id]]
+  const mid=original?0:midtones[id]
+  m.userData.clothTone=[...color.toArray(),mid]
   m.customProgramCacheKey=()=>key+'-dyed'
   m.onBeforeCompile=(shader,renderer)=>{
     base.call(m,shader,renderer)
-    shader.uniforms.clothTone={value:new T.Vector4(color.r,color.g,color.b,midtones[id])}
+    shader.uniforms.clothTone={value:new T.Vector4(color.r,color.g,color.b,mid)}
     shader.fragmentShader='uniform vec4 clothTone;\n'+shader.fragmentShader
       .replace('#include <roughnessmap_fragment>',`
         float ink=dot(diffuseColor.rgb, vec3(.30,.59,.11));
         float fabric=panel*(1.-smoothstep(.13,.37,ink)*(1.-step(.16,clothTone.a)));
-        vec3 dyed=clothTone.rgb*min(2.35,ink/clothTone.a);
+        vec3 pigment=clothTone.a>0.?vec3(min(2.35,ink/clothTone.a)):diffuseColor.rgb;
+        vec3 dyed=clothTone.rgb*pigment;
         diffuseColor.rgb=mix(diffuseColor.rgb,dyed,.92*fabric);
         #include <roughnessmap_fragment>
       `)
@@ -135,31 +137,41 @@ export function dressGuest(root:T.Group,portrait:number,name:string,member:numbe
   if(!body||root.userData.dressed)return
   root.userData.dressed=true
   const options=swatches.length
-  const index=member?undefined:neighborhoodIndex(name)
-  const block=index===undefined?0:Math.floor(index/options)
-  const identity=index===undefined?name:name.split(' ')[0]
+  const look=member?undefined:guestLook(portrait,name)
+  const index=look?.slot,block=look?.block??0,identity=look?.name??name
   features(root,portrait,identity,member)
   eyewear(root,portrait,identity,member)
   // Stagger the two tailored blazers and the two longest scarves that
   // otherwise repeat a swatch in the same part of the roster.
   const start=portrait===12?3:portrait*5+Math.floor(portrait/options)*7
   const selection=index===undefined?Math.floor(preferenceRoll(name,607+member*313)*options):
-    (index+start+block*4)%options
+    (index+start)%options
   // Use the existing lapels on tailored jackets and a rolled collar under
   // the V-neck and canvas coat. Only one neck layer is drawn at a time.
   const scarf=root.getObjectByName('woven scarf') as Layer|undefined
   if(scarf){
     const knit=root.getObjectByName('roll neck') as Layer|undefined
     const style=index===undefined?Math.floor(preferenceRoll(name,129+member)*options):
-      (index+block*7+(portrait===12||portrait===10?1:0))%options
+      (index+(portrait===12||portrait===10?1:0))%options
     scarf.visible=[0,2,5,8,9,11].includes(style)
     if(knit&&!scarf.visible){
       knit.visible=true
       localMaterial(knit).color.setHex(collars[selection%collars.length])
     }
   }
-  if(index!==undefined&&!block&&selection===options-1)return // The original garment.
   const offset=index===undefined?preferenceRoll(name,401+member)-.5:lots[block]??0
+  if(index!==undefined&&selection===options-1){
+    // Leave the original pattern in place and shift its value only.
+    if(block){
+      const value=1+offset*.83
+      if(body.geometry.hasAttribute('clothPanel'))tintBody(body,portrait,new T.Color(value,value,value),true)
+      for(const label of ['field jacket','newsboy cap','wool cap','woven scarf']){
+        const layer=root.getObjectByName(label) as Layer|undefined
+        if(layer?.visible)localMaterial(layer).color.multiplyScalar(value)
+      }
+    }
+    return
+  }
   function dye(n:number){
     const color=new T.Color(n)
     if(!offset)return color
