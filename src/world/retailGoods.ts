@@ -26,11 +26,15 @@ async function productInstances(product:Product,brand:Brand) {
   const root=new T.Group()
   root.name='retail-item:'+product.id
   source.updateMatrixWorld()
+  const edible=product.category==='bakery'
   const batches: {draw:T.InstancedMesh; transform:T.Matrix4}[]=[]
   source.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     const draw=new T.InstancedMesh(o.geometry,o.material,24)
     draw.castShadow=draw.receiveShadow=true
+    draw.name=o.name
+    if(edible && ['skin','crust','sponge','croissant'].includes(o.name))
+      draw.setColorAt(0,new T.Color(0xffffff))
     if(o.userData.shared)draw.userData.shared=true
     draw.count=0
     root.add(draw)
@@ -38,15 +42,26 @@ async function productInstances(product:Product,brand:Brand) {
   })
   function show(poses:Pose[]){
     root.visible=!!poses.length
-    const matrix=new T.Matrix4(),combined=new T.Matrix4()
+    const matrix=new T.Matrix4(),combined=new T.Matrix4(),tint=new T.Color()
+    const round=['cookie','muffin','bun','tart'].includes(product.base)
     for(const {draw,transform} of batches){
       draw.count=poses.length
       if(!draw.count)continue
       poses.forEach(({at,yaw,scale},i)=>{
-        matrix.makeRotationY(yaw).scale(vec(scale,scale,scale)).setPosition(...at)
+        const seed=2.44*i+product.id.length
+        const height=edible?1+.067*Math.cos(seed):1
+        const depth=edible?1+.048*Math.sin(seed*3.3):1
+        matrix.makeRotationY(round?yaw+seed:yaw).scale(vec(scale,scale*height,scale*depth)).setPosition(...at)
+        // Rotate shell, chips, scalloped papers and sauce together. Only
+        // the exposed dough gets a deeper toast on a darker piece.
+        if(draw.instanceColor){
+          const baked=.5+.5*Math.sin(seed*1.91)
+          draw.setColorAt(i,tint.setRGB(1.015-.19*baked,1.04-.29*baked,1.05-.36*baked))
+        }
         draw.setMatrixAt(i,combined.multiplyMatrices(matrix,transform))
       })
       draw.instanceMatrix.needsUpdate=true
+      if(draw.instanceColor)draw.instanceColor.needsUpdate=true
       draw.computeBoundingSphere()
       draw.computeBoundingBox()
     }
