@@ -62,30 +62,43 @@ function build(o:T.Mesh,part:Position,id:number,bank:Surfaces,into:Packet){
   const g=o.geometry as T.BufferGeometry
   const {position:p,normal,uv,color,skinIndex,skinWeight,clothPanel}=g.attributes
   const {first,length,transform,material:m}=part
-  const n=p.count
+  // A reduced station index, or one layer of a grouped mesh, may
+  // reference only a fraction of the original vertices. Compact them
+  // in order of use. Keep the source buffers intact for the full lens.
+  const short=length<p.count*1.95||first>0||length<(g.index?.count??p.count)
+  const take=short?new Uint32Array(Math.min(length,p.count)):undefined
+  const index=p.count<65535?new Uint16Array(length):new Uint32Array(length)
+  let n=take?0:p.count
+  if(take){
+    const seen=new Uint32Array(p.count)
+    for(let k=0;k<length;k++){
+      const i=g.index?g.index.getX(k+first):k+first
+      if(!seen[i]){take[n]=i;seen[i]=++n}
+      index[k]=seen[i]-1
+    }
+  }else if(g.index)index.set(g.index.array.subarray(first,first+length))
+  else for(let k=0;k<length;k++)index[k]=k+first
   const v=new Float32Array(n*11)
-  const index=n<65535?new Uint16Array(length):new Uint32Array(length)
   const normalMatrix=new T.Matrix3().getNormalMatrix(transform)
   const x=new T.Vector3(),tint=part.tint
   const use=m.vertexColors&&color
   const skin=id&&skinIndex&&skinWeight?new Float32Array(n*8):undefined
   const keys=skin&&new Uint32Array(skin.buffer)
   for(let i=0;i<n;i++){
-    x.fromBufferAttribute(p,i).applyMatrix4(transform).toArray(v,i*11)
-    if(normal)x.fromBufferAttribute(normal,i).applyNormalMatrix(normalMatrix).toArray(v,i*11+3)
+    const source=take?take[i]:i
+    x.fromBufferAttribute(p,source).applyMatrix4(transform).toArray(v,i*11)
+    if(normal)x.fromBufferAttribute(normal,source).applyNormalMatrix(normalMatrix).toArray(v,i*11+3)
     else v[i*11+4]=1
-    if(use)x.fromBufferAttribute(color,i).toArray(v,i*11+6)
+    if(use)x.fromBufferAttribute(color,source).toArray(v,i*11+6)
     else v[i*11+6]=v[i*11+7]=v[i*11+8]=1
     if(tint){v[i*11+6]*=tint.r;v[i*11+7]*=tint.g;v[i*11+8]*=tint.b}
-    if(clothPanel)v[i*11+6]=clothPanel.getX(i)
-    if(uv){v[i*11+9]=uv.getX(i);v[i*11+10]=uv.getY(i)}
+    if(clothPanel)v[i*11+6]=clothPanel.getX(source)
+    if(uv){v[i*11+9]=uv.getX(source);v[i*11+10]=uv.getY(source)}
     if(skin&&keys)for(let j=0;j<4;j++){
-      keys[i*8+j]=skinIndex.getComponent(i,j)
-      skin[i*8+j+4]=skinWeight.getComponent(i,j)
+      keys[i*8+j]=skinIndex.getComponent(source,j)
+      skin[i*8+j+4]=skinWeight.getComponent(source,j)
     }
   }
-  if(g.index)index.set(g.index.array.subarray(first,first+length))
-  else for(let i=0;i<length;i++)index[i]=i+first
   if(transform.determinant()<0)for(let i=0;i<length;i+=3){
     const a=index[i];index[i]=index[i+1];index[i+1]=a
   }

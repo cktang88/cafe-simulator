@@ -216,9 +216,7 @@ static V3 surface(const Target *t,Sample s,float *alpha){
     V3 irradiant=probe(n,5);
     V3 R=normal(lerp(sub(scale(n,2*nv),v),n,square(square(rough))));
     float lod=5*rough*(2-rough);
-    int level=(int)lod;
-    V3 rad=probe(R,level);
-    if(level<5)rad=lerp(rad,probe(R,level+1),lod-level);
+    V3 rad=probe(R,(int)(lod+.5f));
     float k=minf(square(1-rough),negativeExp(6.432f*nv))*(1-rough)+.0425f-.0275f*rough;
     float brdfX=-1.04f*k+1.04f-.572f*rough,brdfY=1.04f*k-.04f+.022f*rough;
     V3 refl=add(scale(f0,brdfX),scale(white,brdfY));
@@ -278,10 +276,27 @@ void paint(Target *target,const Draw *list,u32 n,Screen *cache,const Lighting *l
   env=lights;hdr=linearRGB;
   raster(target,list,n,cache,0);
   const int w=target->w,h=target->h;
-  for(int k=0;k<w*h;k++){
-    Sample s=target->samples[k];
+  // Evaluate a checkerboard of fully textured, lit samples. Fill an
+  // intermediate pixel only across a matching pair of triangle IDs.
+  // A silhouette, leaf or narrow piece of type always gets its own sample.
+  for(int y=0;y<h;y++)for(int x=y&1;x<w;x+=2){
+    int k=y*w+x;
+    Sample sample=target->samples[k];
     float alpha=1;
-    hdr[k]=s.tri==NONE?env->clear:surface(target,s,&alpha);
+    hdr[k]=sample.tri==NONE?env->clear:surface(target,sample,&alpha);
+  }
+  for(int y=0;y<h;y++)for(int x=(y&1)^1;x<w;x+=2){
+    int k=y*w+x;
+    Sample sample=target->samples[k];
+    u32 tri=sample.tri;
+    float alpha=1;
+    if(tri==NONE){hdr[k]=env->clear;continue;}
+    int horizontal=x&&x<w-1&&target->samples[k-1].tri==tri&&target->samples[k+1].tri==tri;
+    int vertical=y&&y<h-1&&target->samples[k-w].tri==tri&&target->samples[k+w].tri==tri;
+    if(horizontal&&vertical)hdr[k]=scale(add(add(hdr[k-1],hdr[k+1]),add(hdr[k-w],hdr[k+w])),.25f);
+    else if(horizontal)hdr[k]=scale(add(hdr[k-1],hdr[k+1]),.5f);
+    else if(vertical)hdr[k]=scale(add(hdr[k-w],hdr[k+w]),.5f);
+    else hdr[k]=surface(target,sample,&alpha);
   }
   raster(target,list,n,cache,1);
   for(int j=0;j<h;j++)for(int i=0;i<w;i++){
