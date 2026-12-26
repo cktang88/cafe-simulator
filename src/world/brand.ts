@@ -52,14 +52,16 @@ export function grain(seed=0){
  map.wrapS=map.wrapT=T.RepeatWrapping
  return map
 }
-export function travelCup(brand:Brand){
+export function travelCup(brand:Brand,blank=false){
  const g=new T.Group(),noise=grain(123)
  noise.repeat.set(3.6,1.75)
  const wrap=canvasTex(2048,1024,()=>{})
  function relabel(b:Brand){
   const c=(wrap.image as HTMLCanvasElement).getContext('2d')!
   c.fillStyle='#fff6e8';c.fillRect(0,0,2048,1024)
-  c.save();c.translate(1024,510);c.scale(1.02,1);stamp(c,b,0,0,226,'#fff6e8');c.restore()
+  if(!blank){
+    c.save();c.translate(1024,510);c.scale(1.02,1);stamp(c,b,0,0,226,'#fff6e8');c.restore()
+  }
   wrap.needsUpdate=true
  }
  relabel(brand)
