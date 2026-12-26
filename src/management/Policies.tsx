@@ -1,4 +1,4 @@
-import {ArrowRight, Check, Clock3, Coffee, Laptop, MessagesSquare, Phone, ScrollText, Timer, UsersRound} from 'lucide-react'
+import {ArrowRight, Check, Clock3, Coffee, HandHeart, Laptop, MessagesSquare, Phone, ScrollText, Timer, UsersRound} from 'lucide-react'
 import type {LucideIcon} from 'lucide-react'
 import {Logo} from '../Art'
 import {activityNow,atmosphere,defaultHouse,freeQty,occupied,seats,setHouse,type Activity,type Game,type House} from '../sim'
@@ -96,6 +96,10 @@ export function Policies(props:PanelProps){
         ['both','Both','Guests choose. Spare cups keep orders moving when tables fill.'],
         ['here','Dine in','Reserve a seat per person. People on the move may pass you by.'],
         ['takeaway','To go','No tables needed. Each drink uses a cup and lid ('+money(ingredientCost({cups:1}))+').'],
+      ]}/>
+      <Decision name="complaints" label="Cup issues" icon={HandHeart} {...link} opts={[
+        ['remake','Remake','Staff replace one drink. If time or stock runs short, they take 25% off that cup.'],
+        ['credit','25% off','Staff offer 25% off one drink so guests can leave on time.'],
       ]}/>
       {settings.service!=='takeaway'&&<>
         <Decision name="tables" label="Table time" icon={Timer} {...link} opts={[

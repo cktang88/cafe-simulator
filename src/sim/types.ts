@@ -112,6 +112,7 @@ export interface House {
   calls: 'inside' | 'outside'
   sound: 'social' | 'quiet'
   sharing?: 'private' | 'shared' | 'open'
+  complaints?: 'remake' | 'credit'
 }
 export type Activity = 'laptop' | 'phone' | 'chat' | 'call' | 'read' | 'break'
 export type Reply = 'chat' | 'confirm' | 'quick'

@@ -2,7 +2,7 @@
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {strict as assert} from 'node:assert'
-import {createGame,validateGame,openDay,finishOrder,startOrder,serveOrder,setHouse} from '../src/sim/index.ts'
+import {createGame,defaultHouse,validateGame,openDay,finishOrder,startOrder,serveOrder,setHouse} from '../src/sim/index.ts'
 import {mkdirSync} from 'node:fs'
 const server=await createServer({cacheDir:'node_modules/.vite-rules',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
 await server.listen()
@@ -51,11 +51,13 @@ try{
   assert.equal((await read()).house.sharing,'private')
   await click('Communal')
   const plan=await read()
-  assert.deepEqual(plan.house,{service:'here',tables:45,calls:'outside',laptops:'offPeak',sound:'quiet',sharing:'shared'})
+  assert.deepEqual(plan.house,{...defaultHouse,service:'here',tables:45,calls:'outside',laptops:'offPeak',sound:'quiet',sharing:'shared'})
+  await click('25% off')
+  assert.equal((await read()).house.complaints,'credit')
   assert.ok(validateGame(plan))
   for(const [w,h] of [[1366,800],[1060,640],[883,568],[744,940],[390,844],[320,568],[667,375]])await check(w,h)
   await click('To go')
-  assert.equal(await page.locator('.rule-line').count(),1)
+  assert.equal(await page.locator('.rule-line').count(),2)
   await click('Close panel')
   await click('Open café')
   // In short landscape the status strip yields space to the ticket.
@@ -66,7 +68,10 @@ try{
   assert.ok(live.orders[0].takeaway)
   assert.equal(live.orders[0].ingredients.cups,1)
   await click('Both')
-  assert.equal(await page.locator('.rule-line').count(),6)
+  assert.equal((await read()).house.complaints,'credit')
+  await click('Remake')
+  assert.equal((await read()).house.complaints,'remake')
+  assert.equal(await page.locator('.rule-line').count(),Object.keys(defaultHouse).length)
   assert.equal((await read()).orders[0].takeaway,true)
   await page.setViewportSize({width:390,height:844})
   await page.reload()
