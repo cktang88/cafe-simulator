@@ -104,3 +104,42 @@ test('the service choice follows all items when the barista reads back a mixed o
   o.takeaway=false
   assert.match(prompts(g,o).confirm,/All for here, right\?$/)
 })
+test('a guest remembers how a drink was handled without losing an unfinished story',()=>{
+  const {g,o}=fixture()
+  const original=structuredClone(o)
+  assert.equal(respond(g,o.id,'chat'),null)
+  const pending=o.topic
+  assert.notEqual(pending,undefined)
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(finishOrder(g,o.id,.67),null)
+  o.concern='cool'
+  assert.match(guestLine(g,o),/warm/)
+  assert.equal(serveOrder(g,o.id),null)
+  assert.equal(g.visits.Ivy.concern,'cool')
+  assert.equal(g.visits.Ivy.topic,pending)
+  const next={...original,id:'order-'+ ++g.sequence,regular:true,wantsSeat:!original.takeaway}
+  assert.match(greeting(g,next),/hot today/)
+  const continuation=prompts(g,next).chat
+  const record=g.visits.Ivy
+  record.remedy='credit'
+  assert.match(greeting(g,next),/discount/)
+  assert.equal(prompts(g,next).chat,continuation)
+  record.remedy='remake'
+  assert.match(greeting(g,next),/second cup/)
+  delete record.topic
+  assert.match(prompts(g,next).chat,/second cup/)
+  assert.equal(greeting(g,{...next,items:[{...next.items[0],productId:'cookie'}]}),next.quote)
+})
+test('readback preserves oat and decaf in a customized recipe with a third request',()=>{
+  const {g,o}=fixture()
+  const p=g.products.find(p=>p.id===o.items[0].productId)!
+  o.modifier='Half sweet'
+  p.milk='oat'
+  p.decaf=true
+  const words=prompts(g,o).confirm
+  assert.match(words,/half sweet/)
+  assert.match(words,/oat milk/)
+  assert.match(words,/decaf/)
+  assert.equal(respond(g,o.id,'confirm'),null)
+  assert.match(o.answer!,/Half the syrup/)
+})

@@ -1,4 +1,5 @@
 import {cents,clamp,log} from './common'
+import {cupProblem,followUp,spoken} from './cupCheck'
 import {atmosphere,preferenceRoll} from './house'
 import type {Game,Order,Reply,Result} from './types'
 
@@ -19,8 +20,9 @@ function readBack(g:Game,o:Order){
   const items=o.items.map((item,i)=>{
     const p=g.products.find(product=>product.id===item.productId)
     const request=i===0?o.modifier.toLowerCase():''
-    const preparation=request||(p?.decaf?'decaf':p?.milk==='oat'?'oat milk':
-      p?.temp==='iced'&&!/iced|cold brew/i.test(item.name)?'over ice':'')
+    const preparation=[request,p?.decaf&&request!=='decaf'&&'decaf',
+      p?.milk==='oat'&&request!=='oat milk'&&'oat milk',
+      !request&&p?.temp==='iced'&&!/iced|cold brew/i.test(item.name)&&'over ice'].filter(Boolean).join(', ')
     const count=item.qty>1?item.qty+' × ':''
     return count+item.name+(preparation?', '+preparation:'')
   })
@@ -31,16 +33,23 @@ function readBack(g:Game,o:Order){
 }
 export function greeting(g:Game,o:Order){
   const trait=character(o)
+  const last=g.visits[o.customer]
+  if(o.regular&&last?.concern&&last.favorite===o.items[0].productId&&o.wantsSeat===!o.takeaway){
+    if(last.remedy==='remake')return 'Same again, please. That second cup was just right.'
+    return (last.remedy==='credit'?'Thanks for the discount last time. ':'')+followUp(last.concern)
+  }
   if(o.regular||o.patience===60||o.patience===48||o.wantsSeat!==!o.takeaway)return o.quote
   if(trait==='particular'){
     switch(o.modifier){
       case 'Decaf':return 'Can you double-check that it’s decaf? I’m sensitive to it.'
       case 'Light ice':return 'Just a few cubes, please. I don’t like it too cold.'
-      case 'Extra hot':return 'Could you get the milk a little hotter this time?'
+      case 'Extra hot':return 'Could you make it a bit hotter? I have a long walk.'
       case 'Oat milk':return 'Could you make sure you’ve got oat milk on there?'
       case 'Extra shot':return 'You’ve got the extra shot on the ticket, right?'
       case 'Half sweet':return 'Only half the syrup, please. Just a little sweetness.'
       default:return o.items.length>1?'Could you read that back? I think I missed something.':
+        o.ingredients.oat?'That one’s made with oat milk, right?':
+        o.ingredients.decaf?'That’s the decaf one, yes?':
         o.takeaway?'Did you get that it’s to go?':'For here. Could I check my order with you?'
     }
   }
@@ -104,6 +113,13 @@ function subject(g:Game,o:Order):[string,string,number?]{
   const offset=Math.floor(preferenceRoll(o.customer,43)*series.length)
   const index=(offset+Math.floor((g.regulars[o.customer]??0)/2))%series.length
   const topic=series[index]
+  const last=g.visits[o.customer]
+  if(o.regular&&last?.concern){
+    if(last.remedy==='remake')return ['How did the second cup turn out?','Much better. I told a friend how you made it right.']
+    return ['How was your last drink?',last.remedy==='credit'?
+      'It was nice of you to take something off. I hope it’s better today.':
+      'I had a problem with it and felt a bit brushed off, honestly.']
+  }
   if(o.regular&&g.visits[o.customer]?.rating<=2)
     return ['How was your last visit?','Honestly? A bit disappointing. I’m giving it another try.']
   if(o.activity==='laptop'&&atmosphere(g).noise>.58)
@@ -125,12 +141,17 @@ export function prompts(g:Game,o:Order){
 }
 
 export function guestLine(g:Game,o:Order):string{
+  if(o.remedy==='remake')return o.status==='ready'?'That looks much better. Thanks for making a fresh one.':
+    hurry(o)?'I can wait a minute for a fresh one.':'Thanks. I’ll wait here for the new one.'
+  if(o.remedy==='credit')return hurry(o)?'Thanks. I need to get going.':'All right. Thanks for taking something off.'
+  const concern=cupProblem(g,o,character(o)==='particular')
+  if(concern)return spoken(concern)
   const elapsed=(g.time-o.arrivedAt)/o.patience
   if(elapsed>.86&&o.status==='ready')return 'Is that mine? I really need to get going.'
   if(elapsed>.77)return o.takeaway?'Any idea how much longer?':'I’ve been waiting a while. Did my order go through?'
-  if(o.reply)return o.answer??o.quote
   if(o.status==='ready')return o.party>1?'Is that everything for us?':'That’s me!'
   if(o.status==='making'&&elapsed>.38)return o.takeaway?'I’ll wait by the pickup counter.':'I’ll just check on my table.'
+  if(o.reply)return o.answer??o.quote
   return o.quote
 }
 
@@ -147,8 +168,9 @@ export function satisfaction(o:Order):number{
 
 export function respond(g:Game,id:string,reply:Reply):Result{
   const o=g.orders.find(p=>p.id===id)
-  if(!o||o.reply||g.event||!replies.includes(reply))return 'This conversation has ended.'
+  if(!o||o.reply||o.remedy||g.event||!replies.includes(reply))return 'This conversation has ended.'
   const trait=character(o)
+  if(cupProblem(g,o,trait==='particular'))return 'The guest has a question about their drink.'
   const urgent=(g.time-o.arrivedAt)/o.patience>.59
   let answer=''
   if(reply==='chat'){
@@ -162,9 +184,19 @@ export function respond(g:Game,id:string,reply:Reply):Result{
       o.engaged=true
     }
   }else if(reply==='confirm'){
-    answer=trait==='particular'?'That’s exactly right. Thank you for checking.':
-      o.modifier?'Perfect. Thanks for remembering the '+o.modifier.toLowerCase()+'.':
-      o.party>1?'Yes, that’s all of us.':'Yes, that’s it. Thanks.'
+    const detail:Record<string,string>={
+      'Decaf':'Yes, decaf. I’ll sleep better tonight!',
+      'Oat milk':'That’s it. Oat milk, please.',
+      'Extra shot':'Yes, the extra shot is for a long afternoon.',
+      'Light ice':'Just a couple of cubes. Thank you.',
+      'Extra hot':'Yes. I’d love it to stay hot a little longer.',
+      'Half sweet':'Exactly. Half the syrup is plenty for me.',
+    }
+    const previous=g.visits[o.customer]
+    answer=o.regular&&previous?.concern&&previous.favorite===o.items[0].productId?
+      'Yes, thanks for remembering. I appreciate you checking.':
+      detail[o.modifier]??(trait==='particular'?'That’s exactly right. Thank you for checking.':
+      o.party>1?'Yes, that’s all of us.':'Yes, that’s it. Thanks.')
   }else{
     answer=hurry(o)||urgent?'Thank you! Every minute helps.':trait==='reserved'?'Thanks, I appreciate it.':'There’s no rush, but thanks.'
   }

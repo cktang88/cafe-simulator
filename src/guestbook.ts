@@ -1,5 +1,6 @@
 import type {Game, Visit} from './sim/types'
 import {customerPortrait} from './sim/customers'
+import {complaint} from './sim/cupCheck'
 
 // The guest book is a view of past orders. Never rebuild an old ticket from
 // the current menu, which may have changed since a guest's last visit.
@@ -36,5 +37,6 @@ function visitNotes(v:Visit):string[]{
   }
   const preferences=[v.oat&&'oat milk',v.decaf&&'decaf'].filter(Boolean)
   if(preferences.length)notes.push('Prefers '+preferences.join(' and '))
+  if(v.concern)notes.push('“'+complaint(v.concern)+'” · '+(v.remedy==='remake'?'Remade':v.remedy==='credit'?'25% off one cup':'Unresolved'))
   return notes
 }

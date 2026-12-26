@@ -207,7 +207,12 @@ function customer(g: Game) {
     const who=known.get(name)
     return who&&!busy.has(name)&&g.visits[name].day!==g.day?[who]:[]
   })
-  const happy=familiar.filter(p=>g.visits[p.name].rating>=3)
+  // Most disappointed guests stay away. Occasionally a local is willing
+  // to give the café another try after a few days away.
+  const happy=familiar.filter(p=>{
+    const v=g.visits[p.name]
+    return v.rating>=3||v.concern&&g.day-v.day>=2&&preferenceRoll(p.name,1321+g.day)<.18
+  })
   const loyalty=g.campaigns.some(c=>c.id==='loyalty')
   const chance=(loyalty?.56:.28)+Math.min(.12,happy.length*.0004)
   const rank=facePriority(g)
@@ -230,7 +235,8 @@ function customer(g: Game) {
     const routine=v.persona==='Visitor'?.15:v.persona==='Commuter'?(g.time<600?1.95:.43):
       v.persona==='Office run'?((g.day-1)%7<5&&g.time<900?1.2:.19):1
     const visits=g.regulars[p.name]??1
-    return routine*(.4+.35*(v.rating-3))*(1+Math.min(visits-1,7)*.19)
+    const trust=v.concern?(v.remedy==='remake'?1.09:v.remedy==='credit'?.86:.58):1
+    return routine*trust*Math.max(.08,.4+.35*(v.rating-3))*(1+Math.min(visits-1,7)*.19)
   })!:pick(g,pool)
   // Recognition follows the selected identity in every path, including
   // fallback once all rosters have been seen.

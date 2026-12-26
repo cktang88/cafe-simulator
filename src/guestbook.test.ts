@@ -41,3 +41,13 @@ test('handles legacy visits without assuming a service method or party size',()=
   assert.equal(bea.order,'Retired item')
   assert.equal(bea.portrait,undefined)
 })
+
+test('the guest note remembers a replacement without changing the favorite',()=>{
+  const g=createGame()
+  g.regulars.Ivy=1
+  g.visits.Ivy={day:1,rating:4,favorite:'latte-hot',concern:'cool',remedy:'remake'}
+  const [entry]=guestRecords(g)
+  assert.equal(entry.order,'Latte')
+  assert.ok(entry.keywords.includes('lukewarm'))
+  assert.ok(entry.keywords.includes('remade'))
+})
