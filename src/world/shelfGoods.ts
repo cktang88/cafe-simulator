@@ -2,14 +2,17 @@ import {readable} from '../design/contrast'
 import * as T from 'three'
 import {box,cyl,group,lathe,line,mat,plane,canvasTex,random,shape} from './build'
 import type {Palette} from './interior'
-import {breadDisplay} from './shelfBread'
+import {breadDisplay,crustMaterial} from './shelfBread'
+import {breadBaskets} from './shelfBasket'
+import {wrappedLoaves} from './shelfSleeves'
+import {stationery} from './shelfStationery'
 import {lettering} from './retailCards'
 import {packaging} from './retailPackaging'
 import type {Brand} from '../sim'
 
 // Stage a 68 cm bay. Adjacent bays have clearance at the ends for shelf pins.
 // Paint the label sheet once per room so even the books share a single draw.
-export const goods=['espresso','filter','mugs','tea','pots','books','paper','sacks','bread','pitchers','plates','parcels','trays','bottles','empty'] as const
+export const goods=['espresso','filter','mugs','tea','pots','books','paper','sacks','bread','willow','country','sleeves','pitchers','plates','parcels','trays','bottles','empty'] as const
 export type Goods=typeof goods[number]
 const legend=['EARL GREY','OOLONG','HOUSE','DECAF','CACAO','SUGAR','CEREMONIAL','FLOUR','RYE','WHOLE WHEAT','OATS','BLEND Nº 2','GRANOLA','ROOIBOS','VANILLA','RAW HONEY']
 
@@ -69,7 +72,9 @@ export function shelfGoods(m:Palette,brand:Brand){
     cyl(g,clay,0,.351,0,.068,.004,.068,14)
     label(g,0,.153,.107,.141,index)
   }
-  const loaves=breadDisplay(m)
+  let loaves:ReturnType<typeof breadDisplay>
+  let crust:T.MeshStandardMaterial,baskets:ReturnType<typeof breadBaskets>
+  let labels:ReturnType<typeof stationery>
   return (parent:T.Group,name:Goods,x:number,y:number,z:number,seed:number)=>{
     if(name==='empty')return
     const r=random(seed*143+462)
@@ -131,8 +136,15 @@ export function shelfGoods(m:Palette,brand:Brand){
       jug(group(g,.202,0,0,.35),glaze(0))
     }else if(name==='sacks'){
       for(let i=-1;i<=1;i++)flour(group(g,i*.213,0,turn()*.2,turn()),i===0?.945:.81,8+i)
-    }else if(name==='bread')loaves(g,seed%2===0,seed)
-    else if(name==='trays'){
+    }else if(name==='bread'){
+      loaves??=breadDisplay(m,crust??=crustMaterial())
+      loaves(g,seed%2===0,seed)
+    }else if(name==='sleeves'){
+      wrappedLoaves(g,seed,crust??=crustMaterial(),kraft,labels??=stationery(m,brand))
+    }else if(name==='willow'||name==='country'){
+      baskets??=breadBaskets(crust??=crustMaterial(),labels??=stationery(m,brand))
+      baskets(g,seed,name==='country')
+    }else if(name==='trays'){
       for(let j=0;j<4;j++){
         const tray=group(g,turn()*.035,j*.045,0,turn()*.38)
         box(tray,m.wood,0,.008,0,.547,.015,.223)
