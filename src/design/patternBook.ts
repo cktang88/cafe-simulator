@@ -1,5 +1,5 @@
 import {validPlan,type Plan} from '../sim/renovation'
-import {upgradeDesign,pieceKeys,type Piece} from '../sim/design'
+import {upgradeDesign,orientation,pieceKeys,type Piece} from '../sim/design'
 
 export const shelfKey='cafedays.studio.v1'
 export const maxBytes=64*1024
@@ -20,7 +20,7 @@ function decode(value:unknown):Drawing|null{
   const design=plan.design
   const pieces=plan.pieces.map(p=>{
     if(!p)return null
-    const cleanPiece:Piece={turns:p.turns}
+    const cleanPiece:Piece=orientation(p)
     for(const k of pieceKeys)if(Object.hasOwn(p,k))Object.assign(cleanPiece,{[k]:p[k]})
     return cleanPiece
   })

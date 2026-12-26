@@ -2,7 +2,7 @@ import {dressTable,tableCards} from './tableSetting'
 import {banquette,sofa} from './banquette'
 import {palm} from './palm'
 import {chairBack,frame,tabletop,turnedLeg} from './joinery'
-import {designForPiece} from '../sim/design'
+import {designForPiece,hasFinish} from '../sim/design'
 import {furnitureMaterials} from './finishes'
 import {luminaire} from './lamps'
 import * as T from 'three'
@@ -64,7 +64,7 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
  const palettes=new Map<string,Palette>()
  function palette(i:number){
    const custom=pieces?.[i]
-   if(!custom||Object.keys(custom).length===1)return house
+   if(!hasFinish(custom))return house
    const d=designForPiece(house.design,custom)
    const key=JSON.stringify(d)
    const cached=palettes.get(key)

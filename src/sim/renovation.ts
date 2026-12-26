@@ -1,6 +1,6 @@
 import {decorCatalog} from './catalog'
 import {planningOnly,canSpend,spend,cents} from './common'
-import {resolveDesign,validDesign,validPieces,visibleDetail,type InteriorDesign,type Pieces,type Detail} from './design'
+import {finish,resolveDesign,validDesign,validPieces,visibleDetail,type InteriorDesign,type Pieces,type Detail} from './design'
 import type {Game, Decor, Result} from './types'
 
 export interface Plan {
@@ -46,7 +46,7 @@ export function renovationQuote(g:Game,p:Plan){
   // Count edited finishes by furnishing, irrespective of slot and orientation.
   const finishes=(plan:Plan)=>plan.pieces.flatMap((piece,i)=>{
     if(!piece)return []
-    const {turns,...rest}=piece
+    const rest=finish(piece)
     return Object.keys(rest).length?[plan.layout[i]+' '+JSON.stringify(rest,Object.keys(rest).sort())]:[]
   })
   const prior=finishes(before)

@@ -1,4 +1,4 @@
-import {designForPiece, startingPiece, type InteriorDesign, type Piece, type PieceKey} from '../sim/design'
+import {designForPiece, finish, orientation, startingPiece, type InteriorDesign, type Piece, type PieceKey} from '../sim/design'
 import type {Plan} from '../sim/renovation'
 
 export type RecordBook={present:Plan;before:Plan[];after:Plan[];merge?:string;time:number}
@@ -41,11 +41,12 @@ export function arrange(p:Plan,a:number,destination:string|number|null):Plan{
 export function detail(p:Plan,slot:number,values:Partial<Piece>|'reset'):Plan{
   if(!p.layout[slot])return p
   const pieces=p.pieces.slice()
-  const piece:Piece={turns:pieces[slot]?.turns??0}
+  const piece:Piece=orientation(pieces[slot])
   if(values!=='reset'){
     Object.assign(piece,pieces[slot],values)
     for(const k of Object.keys(piece)){
-      if(k==='turns')continue
+      if(k==='angle'&&piece.angle===undefined)delete piece.angle
+      if(k==='turns'||k==='angle')continue
       const key=k as PieceKey
       if(piece[key]===p.design[key]||piece[key]===undefined)delete piece[key]
     }
@@ -54,7 +55,7 @@ export function detail(p:Plan,slot:number,values:Partial<Piece>|'reset'):Plan{
   return {...p,pieces}
 }
 export function replaceScheme(p:Plan,design:InteriorDesign,clearExtras=false):Plan {
-  const pieces=clearExtras?p.pieces.map(piece=>piece?.turns?{turns:piece.turns}:null):p.pieces
+  const pieces=clearExtras?p.pieces.map(piece=>piece?.turns||piece?.angle!=null?orientation(piece):null):p.pieces
   return {...p,design:{...design},pieces}
 }
 export function finishFor(p:Plan,index:number){
@@ -62,11 +63,11 @@ export function finishFor(p:Plan,index:number){
 }
 
 // Copy only intentional overrides. A tint edit leaves the next table's
-// thickness, curve, lamps and quarter turns alone.
+// thickness, curve, lamps and angles alone.
 export function repeatFinish(p:Plan,slot:number){
   const source=p.pieces[slot]
   if(!source||!p.layout[slot])return {plan:p,count:0}
-  const {turns,...patch}=source
+  const patch=finish(source)
   if(!Object.keys(patch).length)return {plan:p,count:0}
   const pieces=p.pieces.slice()
   let count=0

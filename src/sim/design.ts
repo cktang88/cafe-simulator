@@ -64,7 +64,27 @@ export function visibleDetail(d:InteriorDesign,k:Detail){
 export const pieceKeys = ['wood','trim','metal','iron','upholstery','accent','ceramic','timber','sheen',
   'table','chair','base','textile','quilting','arrangement','corner','bend','thickness','shade','diameter','bulb'] as const
 export type PieceKey = typeof pieceKeys[number]
-export type Piece = { turns: number } & Partial<Pick<InteriorDesign,PieceKey>>
+// The fine angle is in clockwise degrees from a square placement, before
+// quarter turns. Missing values retain legacy room orientations exactly.
+export type Orientation={ turns:number; angle?:number }
+export type Piece = Orientation & Partial<Pick<InteriorDesign,PieceKey>>
+export function adjustable(id:string|null){
+  return id==='bistro'||id==='stool'||id==='communal'||id==='plant'
+}
+// A long four-top swings its corners into both walking lanes at a
+// steeper angle. The limit keeps room for a party to reach its seats
+// even if the owner fills all twelve spaces with communal tables.
+export function angleLimit(id:string|null){return id==='communal'?15:45}
+export function orientation(p?:Piece|null):Orientation{
+  return p?.angle==null?{turns:p?.turns??0}:{turns:p.turns,angle:p.angle}
+}
+export function hasFinish(p?:Piece|null){
+  return !!p&&pieceKeys.some(key=>Object.hasOwn(p,key))
+}
+export function finish(p:Piece){
+  const {turns,angle,...patch}=p
+  return patch
+}
 export type Pieces = (Piece|null)[]
 
 // Face a new solo counter toward the nearest window. Keep this in the
@@ -150,8 +170,7 @@ export function resolveDesign(theme:string,design?:InteriorDesign):InteriorDesig
 }
 export function designForPiece(design:InteriorDesign,piece?:Piece|null):InteriorDesign {
   if (!piece) return design
-  const {turns,...patch}=piece
-  return {...design,...patch}
+  return {...design,...finish(piece)}
 }
 export function validDetail(key: string, value:unknown) {
   if (Object.hasOwn(pigments,key)) return typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value)
@@ -196,5 +215,7 @@ export function validDesign(d:unknown):d is InteriorDesign {
 export function validPieces(p:unknown,layout:(string|null)[]):p is Pieces {
   return Array.isArray(p) && p.length===layout.length && p.every((part,i)=>part===null || (
     !!layout[i] && record(part) && Number.isInteger(part.turns) && Number(part.turns)>=0 && Number(part.turns)<4 &&
-    Object.entries(part).every(([k,v])=>k==='turns'||pieceKeys.includes(k as PieceKey)&&validDetail(k,v))))
+    Object.entries(part).every(([k,v])=>k==='turns'||
+      (k==='angle'?adjustable(layout[i])&&Number.isInteger(v)&&Math.abs(Number(v))<=angleLimit(layout[i]):
+        pieceKeys.includes(k as PieceKey)&&validDetail(k,v)))))
 }

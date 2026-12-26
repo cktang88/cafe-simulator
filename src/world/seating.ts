@@ -1,3 +1,5 @@
+import type {Orientation} from '../sim/design'
+
 // Shared floor coordinates for the furniture renderer and the walking cast.
 // Positions are in meters, measured at the center of a cushion or fixture.
 export interface Point {x:number;z:number}
@@ -10,7 +12,7 @@ export function local(p:Pose,side:number,forward:number):Point {
   return {x:p.x+c*side+s*forward,z:p.z+c*forward-s*side}
 }
 
-export type LayoutTurns=ReadonlyArray<{turns:number}|null>
+export type LayoutTurns=ReadonlyArray<Orientation|null>
 
 export function fittedBench(slot:number,turns=0){
   return (slot%4===0||slot%4===3)&&turns%4===0
@@ -32,15 +34,21 @@ export function benchSpan(f:Fixture,fixtures:Fixture[]){
 }
 
 // The drawings have the front windows at the top, so screen +y is world +z.
-export function fixtureYaw(item:string,slot:number,turns=0) {
+export function fixtureYaw(item:string,slot:number,turns=0,angle?:number) {
   const face=slot%4===3?-Math.PI/2:slot%4===0?Math.PI/2:0
-  const initial=item==='bistro'||item==='communal'?(slot%2?.18:-.24)
-    :item==='stool'?-Math.PI/2:face
+  const table=item==='bistro'||item==='communal'
+  const initial=angle===undefined&&table?(slot%2?.18:-.24)
+    :(item==='stool'?-Math.PI/2:table?0:face)-(angle??0)*Math.PI/180
   return initial+turns*Math.PI/2
 }
-export function symbolAngle(item:string,slot:number,turns=0){
+export function fineAngle(item:string,slot:number,angle?:number) {
+  if(angle!==undefined)return angle
+  return item==='bistro'||item==='communal'?Math.round(-fixtureYaw(item,slot)*180/Math.PI):0
+}
+
+export function symbolAngle(item:string,slot:number,turns=0,angle?:number){
   // The circular table stamp has its two chairs on the horizontal axis.
-  return (item==='bistro'?90:0)-fixtureYaw(item,slot,turns)*180/Math.PI
+  return (item==='bistro'?90:0)-fixtureYaw(item,slot,turns,angle)*180/Math.PI
 }
 
 export function seating(layout:(string|null)[],pieces?:LayoutTurns) {
@@ -49,7 +57,7 @@ export function seating(layout:(string|null)[],pieces?:LayoutTurns) {
     if(!item)return
     const x=[-3.63,-1.537,1.537,3.63][slot%4]
     const z=[-6.63,-4.486,-2.32][Math.floor(slot/4)]
-    const yaw=fixtureYaw(item,slot,pieces?.[slot]?.turns)
+    const yaw=fixtureYaw(item,slot,pieces?.[slot]?.turns,pieces?.[slot]?.angle)
     const f:Fixture={x,z,yaw,item,slot,seats:[]}
     function seat(dx:number,dz:number,turn:number,height:number) {
       f.seats.push({...local(f,dx,dz),yaw:yaw+turn,height,slot,id:slot+'-'+f.seats.length})

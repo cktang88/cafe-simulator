@@ -1,11 +1,11 @@
 import {Drawings} from './Drawings'
 import {Check} from 'lucide-react'
-import {collections,type InteriorDesign} from '../sim/design'
+import {collections,hasFinish,type InteriorDesign} from '../sim/design'
 import type {Plan} from '../sim/renovation'
 import {replaceScheme,same} from './history'
 
 export function Library({plan,edit,plans}:{plan:Plan;edit:(p:Plan)=>void;plans:()=>void}){
-  const customized=plan.pieces.filter(p=>p&&Object.keys(p).length>1).length
+  const customized=plan.pieces.filter(hasFinish).length
   return <>
     <p>Choose a palette or <button className="library-plan" onClick={plans}>try a floor plan</button>. Each finish and furnishing is yours to change.</p>
     <Drawings plan={plan} edit={edit}/>

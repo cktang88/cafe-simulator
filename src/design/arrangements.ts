@@ -1,5 +1,5 @@
 import type {Plan} from '../sim/renovation'
-import type {Pieces} from '../sim/design'
+import {finish,hasFinish,type Pieces} from '../sim/design'
 
 // Front windows at the top, service counter at the bottom. All four leave
 // C3 free to approach the water crock and dish return beside the pastry case.
@@ -55,18 +55,18 @@ export function arrangeRoom(plan:Plan,floor:Arrangement):Plan{
   const free=new Set(layout.keys())
   for(const staying of [true,false]){
     plan.pieces.forEach((piece,i)=>{
-      if(!piece||Object.keys(piece).length<2)return
+      if(!piece||!hasFinish(piece))return
       const id=plan.layout[i]
       if(staying!==(id===layout[i]))return
       const target=staying?i:layout.findIndex((f,j)=>f===id&&free.has(j))
       if(target<0)return
       free.delete(target)
-      pieces[target]={...piece,turns:floor.turns[target]??0}
+      pieces[target]={turns:floor.turns[target]??0,...finish(piece)}
     })
   }
   return {...plan,layout,pieces}
 }
 
 export function follows(plan:Plan,floor:Arrangement){
-  return floor.layout.every((id,i)=>plan.layout[i]===id&&(plan.pieces[i]?.turns??0)===(floor.turns[i]??0))
+  return floor.layout.every((id,i)=>plan.layout[i]===id&&plan.pieces[i]?.angle==null&&(plan.pieces[i]?.turns??0)===(floor.turns[i]??0))
 }
