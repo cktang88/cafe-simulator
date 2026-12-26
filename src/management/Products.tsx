@@ -15,7 +15,7 @@ import {
   productionQuote, removeProduct, setRefill, toppings,
   type Category, type Game, type Product, type ProductDesign, type ProductionQuote, type Temp,
 } from '../sim'
-import { Choices, LinkButton, Metric, money, percent, Picker, Stepper, useQuote, type PanelProps } from './common'
+import { Choices, clearSearch, LinkButton, Metric, money, percent, Picker, Stepper, useQuote, type PanelProps } from './common'
 import './products.css'
 
 interface ProductProps extends PanelProps {
@@ -159,6 +159,7 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
           <label className="mg-field">
             <Search aria-hidden size={16}/>
             <input type="search" placeholder="Find a recipe" value={search} aria-label="Search menu"
+              onKeyDown={clearSearch(()=>browse(filter))}
               onChange={e=>browse('all',e.target.value)} />
           </label>
           <select aria-label="Menu category" value={filter} onChange={e => browse(e.target.value)}>

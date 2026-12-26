@@ -1,5 +1,5 @@
 import { ChevronRight, Minus, Plus } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Game } from '../sim'
 
 export interface PanelProps {
@@ -18,6 +18,16 @@ export const money = (value: number) => dollars.format(value)
 export const cash = (value: number) => Number.isInteger(value) ? whole.format(value) : money(value)
 export const timeLabel = (hour: number) => `${hour % 12 || 12} ${hour >= 12 && hour < 24 ? 'pm' : 'am'}`
 export const percent = (fraction: number) => `${Math.round(fraction * 100)}%`
+
+// Give the first Escape to the current search before leaving its page.
+export function clearSearch(clear: () => void) {
+  return (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Escape' || !event.currentTarget.value || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    event.stopPropagation()
+    clear()
+  }
+}
 
 // Pressing a button can blur a stepper and change the order before release.
 // Only accept the quote the player saw, including batches with no cash cost.

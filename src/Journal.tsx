@@ -1,6 +1,7 @@
 import {useMemo,useState,type ReactNode} from 'react'
 import {ChevronDown,ChevronLeft,ChevronRight,MessageCircle,ReceiptText,Search,Star,UserRoundX} from 'lucide-react'
 import {Logo} from './Art'
+import {clearSearch} from './management/common'
 import {guestRecords,normalize,type GuestRecord} from './guestbook'
 import {formatTime,weekday,type Entry,type Game} from './sim'
 import './journal.css'
@@ -109,6 +110,7 @@ export function Journal({g,reviews=false}:{g:Game;reviews?:boolean}){
         <Search size={16} aria-hidden/>
         <input type="search" value={query} placeholder={guests?'Name or order':'Search notes'}
           aria-label={guests?'Find guest by name or order':'Search journal'}
+          onKeyDown={clearSearch(()=>{turn(0);(guests?findGuest:findEntry)('')})}
           onChange={e=>{turn(0);(guests?findGuest:findEntry)(e.target.value)}}/>
       </label>
       {guests?<select aria-label="Guest visits" value={group} onChange={e=>filterGuests(e.target.value)}>
