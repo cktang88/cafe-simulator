@@ -1,3 +1,4 @@
+import { character, satisfaction } from './dialogue'
 import { atmosphere, respondToNoise, seatingTime } from './house'
 import { comfort, onDuty } from './business'
 import { adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
@@ -112,18 +113,22 @@ function rate(g: Game, order: Order, employee?: Employee): number {
   const focus=order.activity==='laptop'||order.activity==='read'
   const ambience=focus?clamp((.36-conversation)*1.4,-.85,.12):
     order.party>1&&conversation>.2&&conversation<.8?.1:0
+  const exacting=character(order)==='particular'
+  const attention=satisfaction(order)+(exacting?(order.precision??.66)*.61-.58:0)
   const variation = (random(g) - .5)*1.18
-  return clamp(Math.round(4.6 + room + ambience + value + care - elapsed*elapsed*2.55 + variation), 1, 5)
+  return clamp(Math.round(4.6 + room + ambience + attention + value + care - elapsed*elapsed*2.55 + variation), 1, 5)
 }
 
 function review(g: Game, order: Order, rating: number): void {
   const good = order.takeaway ? ['Packed up and ready in no time!', 'Best stop on my route.', 'Worth the detour.'] :
     ['Loved the atmosphere.', 'I could spend all day here.', 'The perfect place to catch up.']
+  if(order.engaged)good.unshift('They made time for a proper conversation.')
+  if(order.reply==='confirm')good.unshift('They read everything back and got it just right.')
   const fair = ['A good stop. I’d come back.', 'Nice little find on this block.', 'Friendly service.']
   const bad = !order.takeaway&&(order.activity==='laptop'||order.activity==='read')&&atmosphere(g).noise>.61?
     ['A little noisy for me.', 'Beautiful spot, but I couldn’t concentrate.'] :
     order.precision!==null && order.precision<.36 ?
-    ['The order felt rushed.', 'I was hoping for more care with my order.'] :
+    [character(order)==='particular'&&order.modifier?'I’d asked for '+order.modifier.toLowerCase()+'. The result wasn’t quite right.':'The order felt rushed.', 'I was hoping for more care with my order.'] :
     g.time-order.arrivedAt > .52*order.patience ?
       ['The wait was a little long.', 'I was hoping for faster service.', 'Too slow for my lunch break.'] :
       ['A bit expensive for what I got.', 'I expected a little more for the price.']
@@ -186,6 +191,7 @@ export function serveOrder(g: Game, id: string): Result {
     base:product.base, temp:product.temp, persona:order.persona, party:order.party,
     takeaway:order.takeaway, modifier:order.modifier,
     wantsSeat:order.wantsSeat, reply:order.reply,
+    topic:order.engaged?order.topic:prior?.topic,
     // Drink preferences outlast a visit for a pastry, souvenir or lemonade.
     oat:!!order.ingredients.oat||!!(prior?.oat&&!order.ingredients.milk),
     decaf:!!order.ingredients.decaf||!!(prior?.decaf&&!order.ingredients.beans),

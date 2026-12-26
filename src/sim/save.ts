@@ -148,7 +148,10 @@ function validBusiness(g: Game): boolean {
 }
 
 function validTicket(g: Game, o: Order): boolean {
-  if (!plain(o) || !validIntent(o) || (o.activity!==undefined&&!activities.includes(o.activity)) ||
+  if (!plain(o) || !validIntent(o) || (o.reply===undefined)!==(o.answer===undefined) ||
+      (o.answer!==undefined&&!named(o.answer,200)) ||
+      (o.engaged!==undefined&&(o.engaged!==true||o.reply!=='chat')) ||
+      (o.topic!==undefined&&!o.engaged) || (o.activity!==undefined&&!activities.includes(o.activity)) ||
       (o.tableLimit!==undefined&&![0,45,90].includes(o.tableLimit)) || !sequenceId(o.id,'order-',g.sequence) || !integer(o.portrait,0,15) ||
       !knownCustomer(o.customer,o.portrait) || !knownPersona(o.persona) || !named(o.quote,256) ||
       typeof o.regular !== 'boolean' || typeof o.takeaway !== 'boolean' || !integer(o.party,1,3) ||
@@ -188,7 +191,7 @@ function validTicket(g: Game, o: Order): boolean {
 }
 
 function validIntent(v:Order|Visit){
-  return (v.wantsSeat===undefined||typeof v.wantsSeat==='boolean') &&
+  return (v.topic===undefined||integer(v.topic,0,1)) && (v.wantsSeat===undefined||typeof v.wantsSeat==='boolean') &&
     (v.reply===undefined||['chat','confirm','quick'].includes(v.reply))
 }
 

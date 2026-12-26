@@ -1,3 +1,4 @@
+import { greeting } from './dialogue'
 import { allowsLaptops, defaultHouse, intention, preferenceRoll, respondToNoise } from './house'
 import { bases, campaigns } from './catalog'
 import { comfort, occupied, onDuty, seats } from './business'
@@ -473,6 +474,7 @@ export function arrive(g: Game, tutorial = false): void {
         random(g) < profile.shop + (regular ? .03 : 0) + (cashier ? .025 : 0) + (souvenir.special ? .06 : 0))
       addLine(order, souvenir, 1)
   }
+  if(!tutorial&&!context)order.quote=greeting(g,order)
   queueTicket(g,order,main)
 }
 

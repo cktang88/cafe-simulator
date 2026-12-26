@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {createGame,openDay,validateGame,startOrder,finishOrder,serveOrder,type Game,type Order} from './index'
+import {character,greeting,prompts,respond,guestLine,replies,satisfaction} from './dialogue'
+import {pickupAt} from './service'
+
+function fixture(){
+  const g=createGame(913)
+  assert.equal(openDay(g),null)
+  const o=g.orders[0]
+  Object.assign(o,{customer:'Ivy',portrait:0,persona:'Neighbor'})
+  return {g,o}
+}
+function pay(g:Game,o:Order){
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(finishOrder(g,o.id,.82),null)
+  assert.equal(serveOrder(g,o.id),null)
+  assert.ok(validateGame(g))
+}
+test('a real conversation resumes later, survives a skipped turn, then resolves',()=>{
+  const {g,o}=fixture()
+  const original=structuredClone(o)
+  const first=prompts(g,o)
+  const seed=g.seed
+  const deadline=pickupAt(o)
+  assert.equal(respond(g,o.id,'chat'),null)
+  assert.equal(g.seed,seed)
+  assert.equal(pickupAt(o),deadline)
+  assert.equal(guestLine(g,o),o.answer)
+  assert.ok(o.engaged)
+  assert.ok(o.topic!==undefined)
+  const copy=JSON.parse(JSON.stringify(g))
+  assert.ok(validateGame(copy))
+  const {topic}=o
+  for(const r of replies)assert.ok(respond(g,o.id,r))
+  assert.deepEqual(JSON.parse(JSON.stringify(g)),copy)
+  pay(g,o)
+  assert.equal(g.visits.Ivy.topic,topic)
+  function again(){
+    g.guests=[]
+    const next={...original,id:'order-'+ ++g.sequence,regular:true}
+    g.orders.push(next)
+    return next
+  }
+  const second=again()
+  const continuation=prompts(g,second)
+  assert.match(continuation.chat,/Good to see you again/)
+  assert.ok(!continuation.chat.endsWith(first.chat))
+  assert.equal(respond(g,second.id,'confirm'),null)
+  pay(g,second)
+  assert.equal(g.visits.Ivy.topic,topic)
+  const third=again()
+  assert.equal(prompts(g,third).chat,continuation.chat)
+  assert.equal(respond(g,third.id,'chat'),null)
+  assert.notEqual(third.answer,o.answer)
+  pay(g,third)
+  assert.equal(g.visits.Ivy.topic,undefined)
+})
+test('a particular guest asks about their actual modifier and appreciates a readback',()=>{
+  const {g,o}=fixture()
+  Object.assign(o,{customer:'Luca',portrait:4,persona:'Visitor',modifier:'Decaf',patience:24,wantsSeat:!o.takeaway})
+  assert.equal(character(o),'particular')
+  assert.match(greeting(g,o),/decaf/)
+  assert.match(prompts(g,o).confirm,/decaf/)
+  assert.equal(respond(g,o.id,'confirm'),null)
+  assert.ok(o.patience>24)
+  assert.ok(satisfaction(o)>satisfaction({...o,reply:'quick'}))
+  assert.equal(guestLine(g,o),o.answer)
+})
+test('someone in a hurry or keeping to themselves can decline without an interrogation',()=>{
+  for(const [name,persona,line] of [['Nia','Visitor',/keeping to myself/],['John','Commuter',/rush/]] as const){
+    const {g,o}=fixture()
+    Object.assign(o,{customer:name,persona,patience:23})
+    assert.equal(respond(g,o.id,'chat'),null)
+    assert.equal(o.patience,23)
+    assert.match(guestLine(g,o),line)
+    assert.ok(satisfaction(o)<0)
+    g.time+=20
+    assert.match(guestLine(g,o),/waiting|longer/)
+  }
+})
+test('invalid answers and forged callbacks cannot enter the game',()=>{
+  const {g,o}=fixture()
+  assert.ok(respond(g,'unknown','chat'))
+  assert.ok(respond(g,o.id,'invalid' as 'chat'))
+  assert.ok(validateGame(g))
+  const valid=structuredClone(g)
+  for(const update of [{reply:'test'},{answer:'Oops'},{reply:'chat',answer:'Long'.repeat(100)},{topic:-1},{topic:1},{engaged:true}]){
+    const copy=structuredClone(valid)
+    Object.assign(copy.orders[0],update)
+    assert.equal(validateGame(copy),false)
+  }
+})

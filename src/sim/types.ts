@@ -113,6 +113,10 @@ export interface House {
 export type Activity = 'laptop' | 'phone' | 'chat' | 'call' | 'read' | 'break'
 export type Reply = 'chat' | 'confirm' | 'quick'
 export interface Order {
+  answer?: string
+  engaged?: boolean
+  // A returning guest can continue the last conversation they actually had.
+  topic?: number
   tableLimit?: House['tables']
   reply?: Reply
   activity?: Activity
@@ -229,6 +233,7 @@ export interface Game {
   supplierDebt?: number // balance of signed recovery agreements
 }
 export interface Visit {
+  topic?: number
   wantsSeat?: boolean
   reply?: Reply
   day: number
