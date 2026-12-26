@@ -44,14 +44,17 @@ static Screen project(V4 a,const Target *frame){
 // An edge test needs to tolerate the subpixel quantization used by
 // different WebGL backends. Any sample on the uncertain strip leaves
 // coverage to the driver. Only the strict interior is an occluder.
-static const float slack=.053f;
+static const float slack=.059f;
 static int passes(Target *target,Screen a,Screen b,Screen c,u32 side,int query){
   // For subpixel triangles the WebGL setup stage can quantize a few
   // fragments differently. Keep near-degenerate faces in the query.
   float x0=b.x-a.x,x1=c.x-a.x,y0=b.y-a.y,y1=c.y-a.y;
   float area=edge(x0,y0,x1,y1);
-  if(area==0)return 0;
-  if(side<2&&((area<0)!=(side==1)))return 0;
+  // Subpixel rounding at long edges can reverse a sliver's winding.
+  // Defer those borderline cases to the real rasterizer in either pass.
+  float boundary=.043f*(__builtin_fabsf(x0)+__builtin_fabsf(x1)+__builtin_fabsf(y0)+__builtin_fabsf(y1))+.0012f;
+  int uncertain=__builtin_fabsf(area)<boundary;
+  if(!uncertain&&side<2&&((area<0)!=(side==1)))return 0;
   int w=target->w,h=target->h;
   float pad=query?slack:-slack;
   int xlo=(int)maxf(0,minf(a.x,minf(b.x,c.x))+.499999f-pad);
@@ -59,6 +62,7 @@ static int passes(Target *target,Screen a,Screen b,Screen c,u32 side,int query){
   int ylo=(int)maxf(0,minf(a.y,minf(b.y,c.y))+.499999f-pad);
   int yhi=(int)minf(h-1,maxf(a.y,maxf(b.y,c.y))-.5f+pad);
   if(xlo>xhi||ylo>yhi)return 0;
+  if(uncertain)return query;
   float inv=1/area;
   float db=y1*inv,dc=-y0*inv;
   float dz=db*(b.w-a.w)+dc*(c.w-a.w);

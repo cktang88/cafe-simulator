@@ -123,3 +123,21 @@ test('the loaded visibility pass selects a real subset of a covered draw',async(
   filter.restore()
   filter.dispose()
 })
+
+test('a subpixel paper edge can round to a front face in the driver',async()=>{
+  const c=camera(),root=new T.Group()
+  const g=new T.BufferGeometry()
+  // Project through a sample center with a width smaller than the
+  // fixed-point edge uncertainty. Reverse the thinnest triangle.
+  g.setAttribute('position',new T.Float32BufferAttribute([
+    -.3,0,-1, 0,.00004,-1, .3,0,-1,
+    -.3,0,-1, 0,.20,-1, .3,0,-1,
+  ],3))
+  const paper=new T.Mesh(g,new T.MeshStandardMaterial())
+  root.add(paper)
+  const pass=await cpuMask(root,moduleBytes)
+  pass.render(c,455,291)
+  assert.equal(paper.geometry.drawRange.count,3)
+  assert.deepEqual([...paper.geometry.index!.array.slice(0,3)],[0,1,2])
+  pass.dispose()
+})
