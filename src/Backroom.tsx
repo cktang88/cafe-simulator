@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
-  ArrowDownToLine, ArrowRight, ArrowUpFromLine, Boxes, Check, ChevronDown, CircleAlert,
+  ArrowDown, ArrowDownToLine, ArrowRight, ArrowUp, ArrowUpFromLine, Boxes, Check, ChevronDown, CircleAlert,
   ClipboardList, Clock3, Croissant, Flame, Minus, Plus, Snowflake, Wheat, X, type LucideIcon,
 } from 'lucide-react'
 import { prepCue, type PrepCue } from './audio'
@@ -8,6 +8,7 @@ import {
   available, BATCH_SIZE, buyStock, editProduct, formatTime, freeQty, ingredients, money, ovenCapacity,
   productionQuote, restock, restockQuote, setAutoRestock, setPar, type Game, type Ingredient, type Result,
 } from './sim'
+import { benchRecipe, benchStroke, benchTask } from './world/backBench'
 import { loadOven, pullTray } from './sim/oven'
 import { unloadAt } from './sim/products'
 import { stockBays, stockFocus, type BackBay, type BackFocus, type StockBay, type ShelfZone } from './world/backView'
@@ -31,7 +32,7 @@ const names:Record<BackBay,string>={
   baking:'Baking bins',roastery:'Coffee & tea',supplies:'Cups & syrups',
   dairy:'Chilled drinks',produce:'Food & fruit',desk:'Receiving',bench:'Prep bench',oven:'Oven',rack:'Cooling rack',
 }
-const grouped:BackBay[][]=[['baking','roastery','supplies'],['dairy','produce'],['oven','rack']]
+const grouped:BackBay[][]=[['baking','roastery','supplies'],['dairy','produce'],['bench','oven','rack']]
 const byId=new Map(ingredients.map(item=>[item.id,item]))
 const qty=(count:number,item:Ingredient)=>Number(count.toFixed(2)).toLocaleString('en-US')+' '+item.unit
 const expires=(g:Game,day:number)=>!day?'Shelf stable':day===g.day+1?'Use today':'Through day '+(day-1)
@@ -39,7 +40,7 @@ function start(bay:BackBay):BackFocus {
   return bay in stockBays ? {bay,item:stockBays[bay as StockBay][0]} : {bay}
 }
 
-function Pins({game:g,room,onFocus,go}:Props) {
+function Pins({game:g,room,onFocus}:Props) {
   const hot=g.batches.some(b=>b.readyAt<=g.time)
   const pin=(x:number,y:number,label:string,Icon:LucideIcon,click:()=>void,ready=false)=>
     <button type="button" className={'pin'+(ready?' boh-hot':'')} style={{left:x+'%',top:y+'%'}} onClick={click}>
@@ -52,7 +53,7 @@ function Pins({game:g,room,onFocus,go}:Props) {
       {pin(80,43,'Cold storage',Snowflake,()=>onFocus(start('dairy')))}
     </>:<>
       {pin(22,43,'Cooling rack',Croissant,()=>onFocus(start('rack')))}
-      {pin(47,60,'Bake a batch',Wheat,()=>go('bakery'))}
+      {pin(47,67,'Prep bench',Wheat,()=>onFocus(start('bench')))}
       {pin(79,45,hot?'Ready to pull':g.batches.length?'Check oven':'Oven',Flame,()=>onFocus(start('oven')),hot)}
     </>}
   </div>
@@ -233,6 +234,97 @@ function TrayGrip({focus,onFocus,grip,accept,charge}:Pick<PadProps,'focus'|'onFo
   </button>
 }
 
+function ShapeGrip({focus,onFocus,grip,task,shape}:Pick<PadProps,'focus'|'onFocus'|'grip'>&{
+  task:ReturnType<typeof benchTask>; shape:()=>void
+}){
+  const pointer=useRef<{id:number;x:number;y:number;reach:number;moved:boolean;progress:number}|null>(null)
+  const across=task.stroke==='across'
+  const Arrow=across?ArrowRight:task.stroke==='down'?ArrowDown:ArrowUp
+  function cancel(){
+    if(!pointer.current)return
+    pointer.current=null
+    onFocus({...focus,drag:0})
+  }
+  return <button ref={grip} type="button" className="boh-shape" aria-label={'Drag to '+task.action.toLowerCase()}
+    onPointerDown={e=>{
+      if(!e.isPrimary || e.button!==0 || pointer.current)return
+      const box=e.currentTarget.getBoundingClientRect()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY,reach:Math.min(128,(across?box.width:box.height)*.56),moved:false,progress:0}
+    }}
+    onPointerMove={e=>{
+      const p=pointer.current
+      if(!p || e.pointerId!==p.id)return
+      const movement=benchStroke(task.stroke,e.clientX-p.x,e.clientY-p.y,p.reach)
+      p.moved||=movement.moved
+      if(p.progress===movement.progress)return
+      p.progress=movement.progress
+      onFocus({...focus,drag:p.progress})
+    }}
+    onPointerUp={e=>{
+      const p=pointer.current
+      if(!p || p.id!==e.pointerId)return
+      pointer.current=null
+      const movement=benchStroke(task.stroke,e.clientX-p.x,e.clientY-p.y,p.reach)
+      if(movement.complete || (!p.moved&&!movement.moved))shape()
+      else onFocus({...focus,drag:0})
+    }}
+    onPointerCancel={cancel}
+    onLostPointerCapture={cancel}
+    onClick={e=>{if(e.detail===0)shape()}}>
+    <span><Arrow size={17} strokeWidth={2.3}/>{task.action}</span>
+  </button>
+}
+
+function Bench({game:g,focus,onFocus,run,go,grip}:PadProps) {
+  const {recipe:p,recipes}=benchRecipe(g.products,focus.item)
+  const [count,set]=useState(focus.load??1)
+  if(!p)return <button type="button" className="boh-buy" onClick={()=>go('bakery')}>Create a recipe</button>
+  const task=benchTask(p)
+  const morning=g.phase==='planning'
+  const limit=productionQuote(g,p).limit
+  const trays=Math.min(count,Math.max(1,limit))
+  const quote=productionQuote(g,p,trays)
+  const cost=quote.charge?' · '+money(quote.charge):''
+  const setRecipe=(id:string)=>onFocus({bay:'bench',item:id})
+  const shape=()=>{
+    prepCue(['muffin','cake','brownie','tart'].includes(p.base)?'pour':'sift')
+    onFocus({bay:'bench',item:p.id,shaped:true})
+  }
+  const bake=()=>run(()=>loadOven(g,p.id,trays,quote.charge),
+    morning?quote.units+' ready to sell':quote.units+' in the oven',
+    {bay:morning?'rack':'oven',item:p.id},'heat')
+  return <>
+    <label className="boh-choice">
+      <select aria-label="Pastry" value={p.id} onChange={e=>setRecipe(e.target.value)}>
+        {recipes.map(product=><option key={product.id} value={product.id}>{product.name}</option>)}
+      </select><ChevronDown size={19}/>
+    </label>
+    <div className="boh-line">
+      <div><strong>{quote.units} pieces</strong><p>{trays===1?'1 tray':trays+' trays'} · {morning?'Before opening':'Ready at '+formatTime(quote.readyAt??g.time)}</p></div>
+      <Count name="trays" value={trays} set={set} max={limit}/>
+    </div>
+    {!p.enabled && <p className="boh-alert">Off menu · List at the cooling rack</p>}
+    {quote.packs.length>0 && <p>Buy {quote.packs.map(line=>line.packs+' × '+line.name).join(', ')} · {money(quote.charge)}</p>}
+    {quote.blocked?<p className="boh-alert">{quote.blocked}</p>:<>
+      {focus.shaped?<p className="boh-shaped"><Check size={16}/> {trays===1?'Tray ready':'Trays ready'} · <button type="button" className="boh-link" onClick={()=>setRecipe(p.id)}>Shape again</button></p>:
+        <>
+          <p>{task.instruction}</p>
+          <ShapeGrip focus={focus} onFocus={onFocus} grip={grip} task={task} shape={shape}/>
+        </>}
+      <div className="boh-confirm">
+        {focus.shaped?<button type="button" className="boh-buy"
+          onClick={()=>onFocus({bay:'oven',item:p.id,load:trays,shaped:true})}>Carry to oven <ArrowRight size={17}/></button>:
+          <button type="button" className="boh-buy" onClick={shape}><Wheat size={16}/>{task.action}</button>}
+        <button type="button" className="boh-link" onClick={bake}><Flame size={16}/>{morning?'Bake now':'Start oven now'}{cost}</button>
+      </div>
+    </>}
+    {quote.blocked&&<button type="button" className="boh-buy" onClick={()=>onFocus({bay:'oven',item:p.id})}>Check oven</button>}
+    <button type="button" className="boh-link" onClick={()=>go('bakery')}>Recipe book <ArrowRight size={14}/></button>
+  </>
+}
+
+
 function Oven({game:g,focus,onFocus,run,paused,go,grip}:PadProps){
   const [count,set]=useState(1)
   const pastries=g.products.filter(p=>p.category==='bakery').sort((a,b)=>Number(b.enabled)-Number(a.enabled))
@@ -306,7 +398,9 @@ function Oven({game:g,focus,onFocus,run,paused,go,grip}:PadProps){
         <div className="boh-confirm">
           {focus.load?<>
             <button type="button" className="boh-buy" disabled={!!quote.blocked} onClick={accept}><ArrowUpFromLine size={17}/> {morning?'Bake & cool':'Slide in & start'}{quote.charge?' · '+money(quote.charge):''}</button>
-            <button type="button" className="boh-link" onClick={()=>onFocus({bay:'oven',item:p.id})}>Return dough to bench</button>
+            <button type="button" className="boh-link" onClick={()=>onFocus({
+              bay:'bench',item:p.id,load:trays,shaped:focus.shaped,
+            })}>Return dough to bench</button>
           </>:<button type="button" className="boh-buy" disabled={!!quote.blocked}
             onClick={()=>onFocus({bay:'oven',item:p.id,load:trays})}>
             <Flame size={17}/> {trays>1?'Prepare '+trays+' trays':'Prepare tray'}
@@ -376,18 +470,25 @@ export function Backroom(props:Props){
     window.addEventListener('keydown',key,true)
     return ()=>window.removeEventListener('keydown',key,true)
   },[active,onFocus])
-  const position=(x:number,y:number)=>{
+  const position=(x:number,y:number,w?:number,h?:number)=>{
     const handle=grip.current
     if(!handle)return
     handle.style.left=x*100+'vw'
     handle.style.top=y*100+'dvh'
+    if(w&&h){
+      handle.style.width=w*100+'vw'
+      handle.style.height=h*100+'dvh'
+    }
     handle.hidden=false
     handle.dataset.placed='true'
   }
+  useLayoutEffect(()=>{
+    if(focus?.bay==='bench' && !focus.grip)onFocus({...focus,grip:position})
+  },[focus,onFocus])
   const navigate=(to:BackFocus|null)=>{
     tell('')
     if(!to || to.bay!==bay)setZones([])
-    onFocus(to && (to.load || to.pull) ? {...to,grip:position} :
+    onFocus(to && (to.load || to.pull || to.bay==='bench') ? {...to,grip:position} :
       to && to.bay in stockBays ? {...to,shelves:setZones} : to)
   }
   if(!focus)return <Pins {...props} onFocus={navigate}/>
@@ -427,7 +528,7 @@ export function Backroom(props:Props){
     {group && <nav aria-label="Work station">{group.map(id=><button type="button" key={id} aria-pressed={id===bay}
       onClick={()=>navigate(start(id))}>{names[id]}</button>)}</nav>}
     <div className="boh-scroll" ref={area}>
-      {bay==='desk'?<Receiving {...pad}/>:bay==='rack'?<CoolingRack {...pad}/>:
+      {bay==='bench'?<Bench {...pad}/>:bay==='desk'?<Receiving {...pad}/>:bay==='rack'?<CoolingRack {...pad}/>:
         bay==='oven'?<Oven {...pad}/>:<Supplies key={bay+'-'+ingredient} {...pad}/>}
     </div>
     {!!note && <div role="status" className={'boh-note'+(error?' boh-error':'')}>

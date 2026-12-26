@@ -126,3 +126,19 @@
  font-size:12px;color:#ffebc6;background:#170c05db;white-space:nowrap;
  pointer-events:none;opacity:0;border:1px solid #f5dfae52;border-radius:2px}
 .boh-zone:is(:hover,:focus-visible) span{opacity:1}
+
+.boh-pad .boh-shape{
+ position:fixed;display:none;align-items:center;justify-content:center;z-index:3;
+ touch-action:none;user-select:none;cursor:grab;translate:-50% -50%;border-radius:7px;
+ font-size:13px;color:#ffe9be;font-weight:680;white-space:nowrap
+}
+.boh-pad .boh-shape[data-placed=true]{display:flex}
+.boh-pad .boh-shape span{
+ display:flex;align-items:center;gap:6px;border:1px solid #ffdfa884;padding:6px 12px;
+ background:#27170dde;border-radius:3px;box-shadow:0 3px 8px #351b0f4a;
+ transition:opacity .13s
+}
+.boh-pad .boh-shape:hover span{background:#311e12}
+.boh-pad .boh-shape:active{cursor:grabbing}
+.boh-pad .boh-shape:active span{opacity:0}
+.boh-pad .boh-shaped{display:flex;align-items:center;gap:6px;color:var(--print)}

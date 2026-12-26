@@ -51,7 +51,7 @@ test('a walk can reach every shelving bay, the cooling rack and the fire door',(
  for(const [room,tests] of Object.entries({
    stock:{baking:[-1.84,.863,.226],roastery:[-1.89,1.77,-1.314],supplies:[-1.822,1.379,.043],
     dairy:[2.03,1.88,-.15],produce:[2.03,1.18,-.15],desk:[.244,1.11,-2.021]},
-   kitchen:{oven:[2.03,1.231,-.083],rack:[-1.8,1.323,-1.11],bakery:[.17,1.165,-2.192]},
+   kitchen:{bench:[0,1.021,.672],oven:[2.03,1.231,-.083],rack:[-1.8,1.323,-1.11],bakery:[.17,1.165,-2.192]},
  })){
    const pick=makePicker(room as 'kitchen'|'stock',g)
    assert.equal(pick(...ray(from,[0,1.601,2.41])),'floor')

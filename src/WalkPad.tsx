@@ -42,7 +42,7 @@ function options(p:WalkProps):Action[]{
   }
   if(spot in shelves){
     const bay=spot as BackBay
-    return [link(bay==='oven'||bay==='rack'?Croissant:Boxes,shelves[bay],()=>{close();p.setBack({bay})})]
+    return [link(bay==='bench'||bay==='oven'||bay==='rack'?Croissant:Boxes,shelves[bay],()=>{close();p.setBack({bay})})]
   }
   if(spot==='register')return ticket?serve(ticket):[menu,book(ReceiptText,'Sales','finance')]
   if(spot==='passage')return [link(Croissant,'Kitchen',()=>visit('kitchen')),link(Boxes,'Stockroom',()=>visit('stock'))]

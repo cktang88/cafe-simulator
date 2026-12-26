@@ -22,7 +22,7 @@ export interface BackFocus {
   pull?: Batch
   shaped?: boolean
   /** Ephemeral interaction only. Never stored on the game or batch. */
-  grip?: (x:number,y:number)=>void
+  grip?: (x:number,y:number,w?:number,h?:number)=>void
   drag?: number
   shelves?: (zones:ShelfZone[])=>void
 }
@@ -177,7 +177,8 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
   if(focus.bay==='bench' && focus.grip){
     camera.updateMatrixWorld()
     const point=camera.position.clone().set(-.04,1.021,.67).project(camera)
-    focus.grip((1+point.x)/2,(1-point.y)/2)
+    const corner=camera.position.clone().set(.257,1.006,.86).project(camera)
+    focus.grip((1+point.x)/2,(1-point.y)/2,corner.x-point.x,point.y-corner.y)
   }
   if(rail>=0 && focus.grip){
     camera.updateMatrixWorld()
