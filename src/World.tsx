@@ -1,4 +1,5 @@
 import {useRef,useEffect,useState} from 'react'
+import {sound} from './audio'
 import {conversationView} from './world/conversationView'
 import {makePicker,type Spot} from './world/places'
 import {art,Logo} from './Art'
@@ -162,6 +163,9 @@ export function World(props:WorldProps){
       if(r.syncDisplays())refresh=shadows=true
       r.sync(o)
       const moving=r.animate(dt,!paused,speed,speaker)
+      // Pan around the actual view, including the angle used for a table
+      // visit. No renderer or game state is retained by the audio system.
+      if(refresh)sound.listen(v,l.camera.position,l.camera.getWorldDirection(heading))
       if(!speaker&&(free||previousSpot)){
         const currentSpot=free?picker(l.camera.position,l.camera.getWorldDirection(heading),l.actors.children):null
         if(currentSpot!==previousSpot){
@@ -187,6 +191,7 @@ export function World(props:WorldProps){
     cleanup=()=>{
       conversation.restore()
       current.current.onSpot(null)
+      sound.listen()
       offer?.withdraw()
       if(fence)gl.deleteSync(fence)
       observer.disconnect()

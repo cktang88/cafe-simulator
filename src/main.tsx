@@ -126,7 +126,13 @@ function App(){
         drink.ingredients.beans||drink.ingredients.decaf?'shot':drink.ingredients.matcha||drink.base==='cocoa'?'whisk':'pour')
    }
  }
- useEffect(()=>{if(playing)sound.room(g,room)})
+ const visibleRoom=tableTalk&&tab==='policies'?'floor':room
+ useEffect(()=>{
+   if(!playing)return
+   const focus=popup==='talk'||tableTalk?'talk':manual?'prep':popup==='settings'?'floor':
+     (tab||popup||g.event)?'office':paused&&live?'paused':'floor'
+   sound.room(g,visibleRoom,focus)
+ })
  useEffect(()=>{
    sound.inside=playing;if(sound.started)sound.play()
    const hide=()=>{if(document.hidden){if(g.phase==='open'||g.phase==='closing')pause(true);persist()}}
@@ -213,7 +219,7 @@ function App(){
  </>}
  {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
  {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
- <Floor game={g} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={tableTalk&&tab==='policies'?'floor':room} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} quick={quick} manual={()=>{
+ <Floor game={g} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{
