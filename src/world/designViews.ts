@@ -6,7 +6,7 @@ import type {Plan} from '../sim/renovation'
 export const angles={
   entrance:'Guest view', register:'Till', salon:'Tables', window:'Windows',
   retail:'Market', case:'Patisserie', counter:'Service bar', bar:'Coffee', tea:'Menu',
-  pendant:'Lights', street:'Storefront', piece:'Detail',
+  pendant:'Lights', street:'Storefront', sign:'Sidewalk', piece:'Detail',
 }
 export type Angle=keyof typeof angles
 type Frame=[Point,Point,number]
@@ -21,7 +21,8 @@ const frames:Record<Exclude<Angle,'piece'>, Frame>={
   bar:[[-.82,1.58,1.27],[-1.6,1.25,-.04],47],
   tea:[[.18,1.66,1.435],[.03,1.896,4.24],58],
   pendant:[[1.21,1.86,-1],[2.94,2.68,-2.53],48],
-  street:[[2.24,1.68,-15.24],[.04,2.136,-8.33],56],
+  street:[[-.44,1.856,-15.48],[0,2.37,-8.25],47],
+  sign:[[-1.1,1.25,-10.31],[-2.057,.62,-8.87],45],
 }
 
 function pieceView(plan:Plan,slot:number):Frame{
@@ -47,8 +48,9 @@ export function designView(camera:T.PerspectiveCamera,angle:Angle,p:Plan,slot=0,
   spherical.theta+=yaw
   spherical.phi=T.MathUtils.clamp(spherical.phi-pitch,.12,1.97)
   camera.position.copy(target).add(offset.setFromSpherical(spherical))
-  if(angle!=='street')camera.position.clamp(new T.Vector3(-4.78,.23,-7.84),new T.Vector3(4.76,3.71,4.09))
-  camera.fov=T.MathUtils.clamp((fov+Math.max(0,1.34-camera.aspect)*30)/zoom,22,92)
+  if(angle!=='street'&&angle!=='sign')camera.position.clamp(new T.Vector3(-4.78,.23,-7.84),new T.Vector3(4.76,3.71,4.09))
+  const lens=angle==='street'?Math.max(fov,2*Math.atan(.762/camera.aspect)*180/Math.PI):fov+Math.max(0,1.34-camera.aspect)*30
+  camera.fov=T.MathUtils.clamp(lens/zoom,22,94)
   camera.clearViewOffset()
   camera.lookAt(target)
   camera.updateProjectionMatrix()

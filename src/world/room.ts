@@ -1,3 +1,4 @@
+import {storefront} from './storefront'
 import {enamel} from './enamel'
 import {retail} from './retail'
 import {lampColor} from './finishes'
@@ -59,7 +60,7 @@ export async function room(l:Lens,g:Game,mode:View){
    const building=group(root)
    building.add(architecture(m,l.actors),fixtures(m,g))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
-   root.add(street())
+   root.add(street(),storefront(m,g))
    place(root,enamel(makeBar(),m.design),barX,barY,0)
    place(root,makeTea(),teaX,teaY,teaZ,Math.PI)
    const [decor,small,display]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces),props(m),retail(m,g),baking])
