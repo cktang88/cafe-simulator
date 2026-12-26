@@ -93,6 +93,16 @@ function App(){
    setEditing(false)
    setDirty(false)
    if(t==='back'){save.stage='identity';persist();draw();setTab('');return}
+   if(t.startsWith('visit:kitchen/')){
+     const [,item,count]=t.split('/')
+     const trays=Number(count)
+     if(g.products.some(p=>p.category==='bakery'&&p.id===item)&&Number.isInteger(trays)&&trays>=1&&trays<=4){
+       visit('kitchen')
+       setBack({bay:'bench',item,load:trays})
+       setTab('')
+     }
+     return
+   }
    if(t.startsWith('visit:stock/')){
      const focus=stockFocus(t.slice('visit:stock/'.length))
      if(focus){

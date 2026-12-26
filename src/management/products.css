@@ -351,6 +351,7 @@
 }
 .mg .shelf-hint { font:600 20px/1.1 var(--display);color:var(--book) }
 .ledger .mg .order-slip-page { gap:10px }
+.order-slip-page .recipe-slip-actions { display:flex; align-items:center; gap:0 16px; flex-wrap:wrap }
 .order-slip-page .slip-product h3 { font-size:27px; margin-top:4px }
 .order-slip-page .slip-product .mg-link { gap:4px;min-height:30px;font-size:12px }
 .order-slip-page .slip-product .mg-eyebrow { font-size:9px }

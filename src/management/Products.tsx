@@ -246,8 +246,14 @@ function OrderSlip(props: ItemProps) {
       <div className="mg-grow">
         <span className="mg-eyebrow">{baking?'Bake sheet':'Wholesale order'}</span>
         <h3>{product.name}</h3>
-        <button type="button" className="mg-link" aria-label={`Edit ${product.name}`}
-          onClick={()=>screen('edit/'+product.id)}><Pencil size={13}/> Edit design &amp; price</button>
+        <div className="recipe-slip-actions">
+          <button type="button" className="mg-link" aria-label={`Edit ${product.name}`}
+            onClick={()=>screen('edit/'+product.id)}><Pencil size={13}/> Edit design &amp; price</button>
+          {baking&&!props.setup&&<button type="button" className="mg-link"
+            onClick={()=>props.go('visit:kitchen/'+product.id+'/'+quantity)}>
+            <Wheat size={14}/> Shape by hand
+          </button>}
+        </div>
       </div>
     </div>
     <div className="mg-between slip-count">

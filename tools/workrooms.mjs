@@ -6,8 +6,9 @@ import {createGame,validateGame} from '../src/sim/index.ts'
 import {key} from '../src/state.ts'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const server=await preview({preview:{host:'127.0.0.1',port:0,open:false}})
+const server=await preview({build:{outDir:process.env.DIST||'dist'},preview:{host:'127.0.0.1',port:0,open:false}})
 const live=!!process.env.WEBGL
+const frames=process.env.FRAMES||'frames'
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage',live?'--enable-unsafe-swiftshader':'--disable-webgl']})
 const page=await browser.newPage({viewport:{width:+process.env.W||1220,height:+process.env.H||740}})
 const errors=[]
@@ -23,12 +24,12 @@ const camera=async room=>{
 }
 const shot=async name=>{
  await page.waitForTimeout(live?2200:220)
- await page.screenshot({path:'frames/workroom-'+(live?'live-':'')+name+'.jpg',quality:92})
+ await page.screenshot({path:frames+'/workroom-'+(live?'live-':'')+name+'.jpg',quality:92})
 }
 page.setDefaultTimeout(live?160000:25000)
 page.on('pageerror',e=>errors.push(e.message))
 page.on('response',r=>{if(r.status()>=400)errors.push(r.url().slice(-80))})
-mkdirSync('frames',{recursive:true})
+mkdirSync(frames,{recursive:true})
 try{
  if(live){
    page.on('console',msg=>{if(/INVALID_OPERATION|INVALID_VALUE|WebGL:.*error|shader error/i.test(msg.text()))errors.push(msg.text().slice(0,300))})
@@ -61,13 +62,32 @@ try{
  await camera('floor')
  await click('Open café')
  await click('Bakery')
- await click('Visit kitchen →')
+ await click('Bake Chocolate chip cookie')
+ await click('Shape by hand')
  await camera('kitchen')
  await page.locator('.clock-held').waitFor()
- await click('Oven')
- await click('Pause')
+ assert.equal(await page.getByLabel('Pastry').inputValue(),'cookie')
+ await page.getByLabel('Pastry').selectOption('croissant')
+ if(live){
+   const bench=page.getByRole('button',{name:'Drag to roll croissants'})
+   await bench.waitFor()
+   const rect=await bench.boundingBox()
+   const x=rect.x+rect.width*.52,y=rect.y+rect.height*.74
+   await page.mouse.move(x,y)
+   await page.mouse.down()
+   await page.mouse.move(x,y-rect.height*.31,{steps:4})
+   await shot('rolling')
+   await page.mouse.move(x,y-rect.height*.65,{steps:3})
+   await page.mouse.up()
+   await page.getByRole('button',{name:'Carry to oven'}).waitFor()
+ }else await click('Roll croissants')
+ await click('Shape again')
  await page.getByLabel('Pastry').selectOption('cookie')
- await click('Prepare tray')
+ await click('Press cookies')
+ await shot('bench')
+ assert.equal((await read()).batches.length,0)
+ await click('Carry to oven')
+ await click('Pause')
  await shot('dough')
  await click('Slide in & start')
  const begin=await read()
