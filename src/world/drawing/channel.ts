@@ -19,7 +19,7 @@ export type Request=
 export type Reply=
   | {kind:'error';reason:string}
   | {kind:'sync'}
-  | {kind:'present';view:View;speaker:string;id:number}
+  | {kind:'present';view:View;speaker:string;bay:string;id:number}
   | {kind:'film';image?:ImageData}
   | {kind:'spot';target:Spot|null;id:number}
   | {kind:'grip';x:number;y:number;w?:number;h?:number;id:number}

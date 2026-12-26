@@ -63,7 +63,8 @@ const host:DrawingHost={
   },
   spot:target=>send({kind:'spot',target,id}),
   film:image=>send({kind:'film',image},image?[image.data.buffer as ArrayBuffer]:[]),
-  reveal:(view,speaker)=>send({kind:'present',view,speaker,id}),
+  request:()=>id,
+  reveal:(view,speaker,bay,id)=>send({kind:'present',view,speaker,bay,id}),
   failure,
 }
 async function update(message:Extract<Request,{kind:'update'}>){

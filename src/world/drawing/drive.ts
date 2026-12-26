@@ -25,7 +25,9 @@ export interface DrawingHost {
   sound:Pick<typeof audio,'watchDoor'|'listen'|'actors'|'enabled'|'ambience'|'started'>
   controls:(l:Lens,view:View,boxes:Room['room']['colliders'],active:()=>boolean)=>ReturnType<typeof walk>
   spot:(target:Spot|null)=>void
-  reveal:(view:View,speaker:string)=>void
+  // Capture identity at submission, before either fence has signaled.
+  request?:()=>number
+  reveal:(view:View,speaker:string,bay:string,request:number)=>void
   failure:(err:unknown)=>void
   film?:ShowMovement
 }
@@ -50,6 +52,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
   let shadows=true,walking=false,settle=0
   let swap=false,pendingActors=false
   let firstPaint:(()=>void)|undefined
+  let requested=-1,presented=-1,presentedView='',presentedSpeaker='',presentedBay=''
   const travel=walkingVisit(l,()=>{refresh=true},()=>!dead&&!host.borrowed()&&onFoot(),undefined,host.film)
   const tick=(ms:number)=>{
     if(dead)return
@@ -60,6 +63,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     if(!free||host.hidden())travel.leave()
     else if(!active||host.borrowed()||resized)travel.hide()
     if(host.borrowed()||host.hidden())return
+    const request=host.request?.()??0
     const fast=active&&travel.ready
     if(fence){
       if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
@@ -154,12 +158,17 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     const rain=!paused&&g.weather==='Rain'
     if(rain)l.config.weatherTime.value+=dt
     const drops=rain&&ms-rainDraw>(l.software?325:65)
-    if(refresh||moving||drops){
+    // A→B→A can coalesce to the original camera while the GPU is busy.
+    // Present its cached frame to acknowledge the latest request as well.
+    const bay=host.frame().backFocus?.bay??''
+    const speaking=conversation.speaker
+    const transition=!shown||request!==presented||v!==presentedView||speaking!==presentedSpeaker||bay!==presentedBay
+    if(refresh||moving||drops||request!==requested){
+      requested=request
       // On a CPU renderer presenting a long command queue can stall
       // the whole page. Keep the first frame in the existing targets
       // until a fence signals. This leaves the UI and audio responsive.
-      const first=!shown
-      const defer=first&&l.software
+      const defer=transition&&l.software&&(refresh||moving)
       if(refresh||moving)l.render(refresh,shadows,quick&&l.software,!defer)
       else l.present()
       rainDraw=ms
@@ -169,8 +178,9 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       swap=!!fence
       if(!swap)travel.hide()
       const reveal=()=>{
-        host.reveal(v,conversation.speaker)
+        host.reveal(v,speaking,bay,request)
         shown=true
+        presented=request;presentedView=v;presentedSpeaker=speaking;presentedBay=bay
       }
       if(defer){
         const present=()=>{
@@ -183,7 +193,8 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
         }
         if(fence)firstPaint=present
         else present()
-      }else reveal()
+      }else if(fence&&transition)firstPaint=reveal
+      else reveal()
       refresh=shadows=false
     }
   }

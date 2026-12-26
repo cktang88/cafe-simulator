@@ -24,7 +24,11 @@ const camera=async room=>{
  await page.evaluate(()=>document.fonts.ready)
 }
 const shot=async name=>{
- await page.waitForTimeout(live?2200:220)
+ if(live){
+   const bay={dairy:'dairy',morning:'bench',bench:'bench',rolling:'bench',dough:'oven',baked:'oven'}[name]
+   if(bay)await page.locator('canvas.shown[data-bay="'+bay+'"]:not([aria-busy])').waitFor()
+ }
+ await page.waitForTimeout(live?480:220)
  await page.screenshot({path:frames+'/workroom-'+(live?'live-':'')+name+'.jpg',quality:92})
 }
 page.setDefaultTimeout(live?160000:25000)

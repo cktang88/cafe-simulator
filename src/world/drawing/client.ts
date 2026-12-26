@@ -27,7 +27,7 @@ export function background(canvas:HTMLCanvasElement,current:()=>Properties,fallb
   film.className='walk-film'
   Object.assign(film.style,{opacity:'1',position:'absolute',inset:'0',pointerEvents:'none',transition:'none'})
   let active=true,pending=false,dirty=false,watch=0,id=0,raf=0
-  let last='',zone='',setting='',position='',width=canvas.clientWidth,height=canvas.clientHeight
+  let last='',zone='',setting='',position='',camera='',width=canvas.clientWidth,height=canvas.clientHeight
   let context:CanvasRenderingContext2D|null=null
   const screen=()=>{
     const screen:Screen={
@@ -48,15 +48,18 @@ export function background(canvas:HTMLCanvasElement,current:()=>Properties,fallb
       const newZone=view==='stock'||view==='kitchen'?view:'shop'
       const stamp=signature(p)
       const frame=framing(p.g,p)
-      const key=JSON.stringify([frame.view,frame.focus,frame.explore])
+      const key=JSON.stringify([frame.view,frame.focus?.bay,frame.focus?.item,(frame.focus?.tray??-1)>=0,frame.explore,frame.speaker])
       if(zone!==newZone||setting!==stamp||position!==key){
         ++id
         position=key
         film.remove()
-        if(zone!==newZone||setting!==stamp){
-          zone=newZone;setting=stamp
+        canvas.setAttribute('aria-busy','true')
+        delete canvas.dataset.speaker
+        if(zone!==newZone||setting!==stamp||camera!==view){
+          zone=newZone;setting=stamp;camera=view
           canvas.classList.remove('shown')
-          delete canvas.dataset.speaker
+          delete canvas.dataset.view
+          delete canvas.dataset.bay
           clearTimeout(watch)
           watch=window.setTimeout(()=>fail('Background scene timed out'),120000)
         }
@@ -125,6 +128,8 @@ export function background(canvas:HTMLCanvasElement,current:()=>Properties,fallb
         clearTimeout(watch)
         canvas.dataset.view=r.view
         canvas.dataset.speaker=r.speaker
+        canvas.dataset.bay=r.bay
+        if(canvas.hasAttribute('aria-busy'))canvas.removeAttribute('aria-busy')
         if(!canvas.classList.contains('shown')){
           canvas.classList.add('shown')
           p.setUnavailable(false)
