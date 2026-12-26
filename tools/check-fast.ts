@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {createGame} from '../src/sim'
+import {fresh} from '../src/state'
 import {Lens} from '../src/world/lens'
 import {ready} from '../src/world/readiness'
 import {environment} from '../src/world/build'
@@ -9,7 +9,7 @@ import {aim,room,type View} from '../src/world/room'
 async function benchmark(){
   const q=new URLSearchParams(location.search)
   performance.setResourceTimingBufferSize(2000)
-  const game=createGame(2026)
+  const game=fresh(2026).game
   const sceneName=q.get('scene')??'floor'
   const view=(['bar','tea','stock','kitchen'].includes(sceneName)?sceneName:'floor') as View
   const start=performance.now()

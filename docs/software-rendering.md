@@ -65,3 +65,20 @@ WEBGL=1 WORKER=1 PORTRAIT=1 W=855 H=550 node --import tsx tools/tour.mjs
 ```
 
 At an 835 × 498 viewport on the four-core development host, the second and third poses in the paired study had rolling worker render times of 108 and 101 ms. Synchronous SwiftShader redraws with readback took 1,425 and 1,968 ms. The worker took 3.86 seconds to warm up in the background and used 139,385,040 bytes after the first cast upload. The timings exclude browser presentation and measure different amounts of postprocessing. These numbers describe a software renderer under a specific load. Measure on the target hardware before setting a frame-rate expectation.
+
+## Room edges
+
+The static HDR frame now resolves high-contrast edges before lens blur, occlusion and glare. Four bilinear samples estimate the edge tangent. Two short samples follow it, with weaker correction where they cross a different edge. The hardware path retains its multisample target and uses 54% of the correction. The cache keeps these reads out of subsequent guest-only frames.
+
+Reproduce the matched till crops and time individual passes on the same already-loaded shop.
+
+```sh
+W=728 H=416 FAST=1 LOSSLESS=1 OUT=frames/large SHOTS='[{"name":"till","scale":3,"edge":0}]' node tools/light-study.mjs
+W=728 H=416 FAST=1 LOSSLESS=1 OUT=frames/optics SHOTS='[{"name":"till-src","edge":0},{"name":"till-aa","edge":1,"reuse":true}]' node tools/light-study.mjs
+node tools/compare-edges.mjs frames/optics frames/large
+PROFILE=1 FLOW=1 REPEAT=1 MODE=fast W=728 H=416 node tools/check-fast.mjs floor
+```
+
+The comparison prints RMS error, mean absolute error and relative gradient magnitude for the whole frame and for high-contrast edges. The reference is a 3× render integrated in approximately linear light. Both small images use the same HDR buffer. In the seven-view morning study, edge RMS error fell from 25.41 to 22.17 at the till, 28.58 to 22.96 on the floor, 21.49 to 18.72 at the sidewalk menu and 23.60 to 20.28 in rain. The three other views improved by 9–14%. Edge contrast retained 94–98% of the reference. Keep planting, weather and time identical between runs.
+
+On the shared CPU machine the two filtered optical passes took 530 and 655 ms on average, versus 628 and 789 ms unfiltered. This variance is too large to infer a speed change. These measurements include readback and the final tone curve. The cached draw used 357 ms of GPU-process CPU time compared with 8,010 ms for a full redraw. Measure on the target device before setting a frame-rate budget.

@@ -6,7 +6,7 @@ import {createServer} from 'vite'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 
-const {SCHEME='oak',OUT='frames/daylight',SHOTS,FAST,W,H,DESIGN}=process.env
+const {SCHEME='oak',OUT='frames/daylight',SHOTS,FAST,W,H,DESIGN,LOSSLESS}=process.env
 const shots=SHOTS?JSON.parse(SHOTS):process.argv.slice(2).map(s=>{
   const [hour,weather,angle]=s.split(':')
   return {name:s.replaceAll(':','-'),hour:+hour,weather,angle}
@@ -27,9 +27,9 @@ const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bi
 try{
  const page=await browser.newPage({viewport:{width:+W||864,height:+H||515}})
  page.on('pageerror',e=>errors.push(e.message))
- page.on('console',m=>{if(m.type()==='error'||/INVALID_OPERATION/.test(m.text()))errors.push(m.text().slice(0,250))})
+ page.on('console',m=>{if(m.type()==='error'||/INVALID_OPERATION/.test(m.text()))errors.push(m.text().slice(0,1000))})
  await page.goto(app.resolvedUrls.local[0]+'study')
- await page.evaluate(async({theme,fast,design})=>{
+ await page.evaluate(async({theme,fast,design,png})=>{
    const {Lens}=await import('/src/world/lens.ts')
    const {room,aim}=await import('/src/world/room.ts')
    const {ready}=await import('/src/world/readiness.ts')
@@ -47,7 +47,8 @@ try{
    const sky=l.scene.children.find(o=>o.isHemisphereLight)
    const bounce=l.scene.children.find(o=>o.isDirectionalLight&&!o.castShadow)
    const foliage=l.scene.getObjectByName('autumn')
-   let prev='',elapsed=0
+   let prev='',elapsed=0,density=1
+   const defaultEdge=l.config.edgeMix.value
    const opening=currentPlan(g.decor)
    async function refit({layout=opening.layout,pieces={},legacy=false}){
      const {surfaces}=await import('/src/world/interior.ts')
@@ -64,7 +65,8 @@ try{
      await ready()
      prev=''
    }
-   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan})=>{
+   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false})=>{
+     if(scale!==density){l.resize(innerWidth,innerHeight,scale,Infinity);density=scale}
      if(plan)await refit(plan)
      g.time=hour*60;g.weather=weather
      if(clearing){(g.house??={}).clearing=clearing;r.syncDisplays()}
@@ -110,15 +112,20 @@ try{
        g.phase='closed'
        r.animate(0,false,1,undefined,true)
      }
-     l.render(true,key!==prev)
+     l.config.edgeMix.value=edge
+     if(reuse){
+       l.pass(l.post,l.raw,l.cached)
+       l.render(false,false)
+     }else l.render(true,key!==prev)
      prev=key
-     return {jpg:l.renderer.domElement.toDataURL('image/jpeg',.95),pos:light.position.toArray().map(v=>v.toFixed(2)),intensity:light.intensity}
+     return {jpg:l.renderer.domElement.toDataURL(png?'image/png':'image/jpeg',.95),pos:light.position.toArray().map(v=>v.toFixed(2)),intensity:light.intensity}
    }
- },{theme:SCHEME,fast:!!FAST,design:DESIGN?JSON.parse(DESIGN):{}})
+ },{theme:SCHEME,fast:!!FAST,png:!!LOSSLESS,design:DESIGN?JSON.parse(DESIGN):{}})
  for(const shot of shots){
    const start=Date.now()
    const {jpg,pos,intensity}=await page.evaluate(shot=>window.run(shot),shot)
-   const path=OUT+'/'+SCHEME+'-'+shot.name+'.jpg'
+   assert.deepEqual(errors,[])
+   const path=OUT+'/'+SCHEME+'-'+shot.name+(LOSSLESS?'.png':'.jpg')
    writeFileSync(path,Buffer.from(jpg.split(',')[1],'base64'))
    console.log(path,pos,intensity,(Date.now()-start)+'ms')
  }

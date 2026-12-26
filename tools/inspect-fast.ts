@@ -72,7 +72,18 @@ export async function inspect(lens:Lens,measureCpu:()=>Promise<number>,release?:
   await time('full',photograph)
   p.post.defines.SOFTWARE_OPTICS=1
   p.post.needsUpdate=true
-  await time('lean',photograph)
+  const originalEdge=lens.config.edgeMix.value
+  const compare=async(name:string,mix:number)=>{
+    lens.config.edgeMix.value=mix
+    await time(name,photograph)
+  }
+  await compare('unfiltered',0)
+  await compare('lean',1)
+  await compare('partial',.54)
+  await compare('leanAgain',1)
+  await compare('unfilteredAgain',0)
+  lens.config.edgeMix.value=originalEdge
+  photograph()
   await time('cached',()=>lens.render(false,false))
   const {makePerson}=await import('../src/world/people')
   const guest=await makePerson(3,'guest')
