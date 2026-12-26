@@ -19,6 +19,9 @@ const reasons: Record<string, [string, string]> = {
   'Sold out':['Check supplies', 'stock'],
   'No cups':['Order takeaway cups', 'stock'],
   'No seating':['Plan more seats', 'decor'],
+  'To go only':['Offer table service', 'policies'],
+  'Dine-in only':['Offer takeaway', 'policies'],
+  'Laptop policy':['Review laptop hours', 'policies'],
 }
 
 function SummaryLine({label, value, emphasis = false}: {label: string; value: number; emphasis?: boolean}) {
@@ -110,7 +113,7 @@ function Goal({game, go}: Pick<PanelProps,'game'|'go'>) {
   const singleCategory = menu.length && menu.every(p => p.category === menu[0].category) ? menu[0].category : null
   const edit = singleCategory === 'merch' || singleCategory === 'bakery' ? singleCategory : 'menu'
   const action = help ? help.tab : !stocked && menu.length && !menu.some(p => available(game,p) > 0) ? 'stock' : edit
-  const label = {stock:'Check stock',menu:'Edit menu',bakery:'Check bakery',merch:'Check merchandise',finance:''}
+  const label = {stock:'Check stock',menu:'Edit menu',bakery:'Check bakery',merch:'Check merchandise',policies:'Review house rules',finance:''}
 
   const details = covered ? money(balance) + ' ahead after today’s bills.' :
     !stocked ? 'No items are both available and within reach for your guests.' :
