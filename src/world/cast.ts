@@ -3,7 +3,8 @@ import {resolveDesign} from '../sim/design'
 import * as T from 'three'
 import {onDuty,type Game,type Order,type Activity,type Reply} from '../sim'
 import {activityNow,preferenceRoll} from '../sim/house'
-import {counterLine} from '../sim/dialogue'
+import {character,counterLine} from '../sim/dialogue'
+import {cupProblem} from '../sim/cupCheck'
 import {atTable,partnerAngle,speaker} from './guestMotion'
 import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
@@ -25,7 +26,7 @@ type Actor=Pose & {
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
   appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
   pastime?:Activity; clockOffset:number
-  reply?:Reply; remedy?:Order['remedy']; engaged?:boolean; replyAge:number; replyLength:number
+  reply?:Reply; remedy?:Order['remedy']; issue?:boolean; engaged?:boolean; replyAge:number; replyLength:number
   patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean; incoming?:boolean
 }
 type StageView=Pick<Lens,'actors'|'camera'|'quality'|'software'>
@@ -167,9 +168,14 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const selected=ticket && g.orders.find(o=>o.id===ticket.id)
     const line=g.orders
     const coming=forecast(g)
+    const concern=(o:Order)=>o.status==='ready'&&!!cupProblem(g,o,character(o)==='particular')
     for(const o of line){
       const a=people.get(o.customer)
-      if(a)a.patience=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
+      if(a){
+        a.patience=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
+        // Ice and heat can change while the ticket itself stays ready.
+        if(a.issue!==concern(o))signature=''
+      }
     }
     const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.assigned+(o.reply??'')+(o.remedy??'')),
       ...coming.map(o=>'next:'+o.customer),
@@ -220,7 +226,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       wanted.add(a.key)
       if(a.incoming)a.elapsed=0
       a.incoming=false
-      const reply=o.remedy==='remake'?'confirm':o.remedy==='credit'?'quick':o.reply
+      a.issue=concern(o)
+      const reply=a.issue?undefined:o.remedy==='remake'?'confirm':o.remedy==='credit'?'quick':o.reply
       if(a.reply!==reply||a.remedy!==o.remedy){
         a.reply=reply
         a.remedy=o.remedy
@@ -496,6 +503,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.main=a.main
     const talkingTo=!a.staff&&!a.member&&a.name===dialogue&&(a.stage==='seated'||a.stage==='waiting')
     data.checking=talkingTo
+    // Briefly look down as the guest mentions the cup, then meet the
+    // owner's eyes. A discount settles the bill, but leaves the drink.
+    data.cupConcern=a.stage!=='waiting'?0:a.issue?1:a.remedy==='credit'?.54:a.remedy==='remake'&&!a.ready?.21:0
+    data.cupGlance=talkingTo&&a.issue?smooth(dialogueAge,.1,.31)*(1-smooth(dialogueAge,.51,.87)):0
     // The normal ticket view is also off axis. A guest at the front of
     // the queue follows the cashier until they turn to another task.
     data.atTill=a.main&&a.stage==='waiting'&&!a.staff&&a.goal.kind==='line'&&a.z> -1.3&&

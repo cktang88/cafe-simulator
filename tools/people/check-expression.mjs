@@ -84,6 +84,28 @@ try {
   assert(waiting<chatty-.21 && reserved<chatty-.21 && personal>chatty+.23,reason)
   assert(declined<reserved && speedy>reserved+.21 && particular>hurried+.11,reason)
   console.log('Verified restrained greetings in line and reactions by personality')
+  const cup=await page.evaluate(async()=>{
+    const {makePerson}=await import('/src/world/people.ts')
+    const person=await makePerson(14,'guest')
+    const root=person.root,face=root.getObjectByName('actor_head')
+    const weight=k=>face.morphTargetInfluences[face.morphTargetDictionary[k]]
+    Object.assign(root.userData,{customer:'Tara',main:true,ready:true,checking:true,
+      ownerPoint:root.position.clone().set(0,1.62,1.4)})
+    function read(cupConcern,cupGlance=0){
+      Object.assign(root.userData,{cupConcern,cupGlance})
+      for(let i=0;i<30;i++)person.update(1/30,false,false)
+      const eye=root.getObjectByName('LEye')
+      const gaze=root.position.clone().set(1,0,0).applyQuaternion(eye.getWorldQuaternion(eye.quaternion.clone()))
+      return {smile:weight('smile')+weight('bigSmile'),brow:weight('brow'),gaze:gaze.y}
+    }
+    const report={issue:read(1),glance:read(1,1),credit:read(.54),fixed:read(0)}
+    person.dispose()
+    return report
+  })
+  assert(cup.issue.smile<.17&&cup.issue.brow>.27,JSON.stringify(cup))
+  assert(cup.glance.gaze<cup.issue.gaze-.23&&Math.abs(cup.fixed.gaze-cup.issue.gaze)<.06,JSON.stringify(cup))
+  assert(cup.credit.smile>cup.issue.smile+.17&&cup.fixed.smile>cup.credit.smile+.3,JSON.stringify(cup))
+  console.log('Verified a concerned glance at the counter and relief after a replacement')
   const lashes=await page.evaluate(async()=>{
     const {makePerson}=await import('/src/world/people.ts')
     const gaps=[]

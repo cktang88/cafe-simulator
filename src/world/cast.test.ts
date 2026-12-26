@@ -405,8 +405,17 @@ test('a guest acknowledges a fix at pickup even after answering the initial orde
     await run(6,o)
     const data=find(o.customer).userData
     assert.equal(data.reply,undefined)
-    Object.assign(o,{concern:'cool',remedy})
+    o.concern='cool'
+    await run(.05,o)
+    assert.equal(data.cupConcern,1)
+    assert.equal(data.reply,undefined)
+    for(let i=0;i<10;i++)cast.animate(.05,false,1,o.customer)
+    assert.ok(data.cupGlance>.9)
+    for(let i=0;i<10;i++)cast.animate(.05,false,1,o.customer)
+    assert.equal(data.cupGlance,0)
+    o.remedy=remedy
     await run(1,o,false)
+    assert.equal(data.cupConcern,remedy==='credit'?.54:0)
     assert.equal(data.replyAge,0)
     await run(.5,o,true)
     assert.equal(data.reply,remedy==='credit'?'quick':'confirm')

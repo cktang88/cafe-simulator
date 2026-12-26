@@ -5,7 +5,8 @@ import {bowl,tray} from './workPose'
 import type {GuestLook} from './guestPose'
 import {speechAt,type TableMoment} from './guestMotion'
 
-type Mood = TableMoment & {customer?:string, checking?:boolean,atTill?:boolean,ownerPoint?:T.Vector3, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
+type Mood = TableMoment & {customer?:string, checking?:boolean,atTill?:boolean,ownerPoint?:T.Vector3, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3,
+  cupConcern?:number,cupGlance?:number}
 
 // Eyelashes are part of the hair cutout mesh. They have their own shape
 // deltas for blink, squint and cheek rise, with a different target order.
@@ -57,7 +58,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   const smooth = T.MathUtils.smoothstep
   let welcome = 1, attention = role === 'guest' ? 1 : 0
   let visitor:string|undefined, tone:ReturnType<typeof character>|undefined
-  let sociable=.19,gratitude=0,listening=0
+  let sociable=.19,gratitude=0,listening=0,concern=0
 
   return (dt:number, time:number, step:number, speech:number, standing:number, mood:Mood, desk?:GuestLook) => {
     const seated = role === 'seated' ? 1 : 1 - standing
@@ -79,6 +80,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const response=mood.replyStrength??0
     const responseTime=mood.replyAge??0
     const reluctant=mood.reply==='chat'&&!mood.engaged?response:0
+    const issue=mood.cupConcern??0
+    concern=dt?T.MathUtils.damp(concern,issue,12,dt):issue
     if(mood.customer!==visitor){
       visitor=mood.customer
       tone=visitor&&role==='guest'?character({customer:visitor}):undefined
@@ -87,7 +90,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     // lands especially well for people who prefer a quick interaction.
     const relief=mood.reply==='confirm'?(tone==='particular'?.84:.44):
       mood.reply==='quick'?(tone==='brisk'||tone==='reserved'?.76:.32):0
-    const pleased=mood.engaged?response:relief*response
+    const pleased=(mood.engaged?response:relief*response)*(1-concern)
     const ease = mood.ready ? 1 : smooth(mood.patience ?? 1, .07, .73)
     welcome = T.MathUtils.damp(welcome, ease, 5, dt)
     // A warm greeting can settle into a closed-mouth listening pose. Keep
@@ -99,18 +102,18 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const table=mood.company?.62: .12
     const engage=(1-step*.86)*T.MathUtils.lerp(counter,table,seated)
     sociable=T.MathUtils.damp(sociable,engage,5,dt)
-    gratitude=T.MathUtils.damp(gratitude,mood.ready?1:0,6.8,dt)
+    gratitude=T.MathUtils.damp(gratitude,mood.ready?1-concern:0,6.8,dt)
     const smile=T.MathUtils.lerp((.27 + .17 * seed + .104 * Math.cos(time * .82))*sociable,
       .61+.15*sociable,gratitude)
     const warmth = welcome * Math.min(.91,smile+.52*pleased) * (1 - (.57-.18*pleased)*speech) * (1-.77*reluctant)
-      * (1 - seated * (.57 + .18 * Math.cos(1.64 * time)))
+      * (1 - seated * (.57 + .18 * Math.cos(1.64 * time))) * (1-.91*concern)
     const corners=T.MathUtils.lerp(.14+.41*sociable,.46,gratitude)
-    shape[morph.smile] = .035 + corners * welcome*(1-.66*reluctant) + .19*pleased + .031 * Math.sin(time * .76)
+    shape[morph.smile] = .035 + corners * welcome*(1-.66*reluctant)*(1-.88*concern) + .19*pleased + .031 * Math.sin(time * .76)
     shape[morph.bigSmile] = warmth
     shape[morph.cheeks] = warmth * .59
     shape[morph.cheek] = .09 + .052 * Math.cos(time * .8)
-    shape[morph.squint] = (.16 + warmth * .14 + .12 * (1 - welcome)) * (1 - blink)
-    shape[morph.brow] = .032 + .18*reluctant + (1 - welcome) * .18 + speech * (.092 + .073 * Math.sin(time * 4))
+    shape[morph.squint] = (.16 + warmth * .14 + .12 * (1 - welcome) + .083*concern) * (1 - blink)
+    shape[morph.brow] = .032 + .18*reluctant + .26*concern + (1 - welcome) * .18 + speech * (.092 + .073 * Math.sin(time * 4))
 
     // Vary syllable length and leave short gaps with closed lips between
     // phrases. These gestures accompany orders without a voice recording.
@@ -159,6 +162,9 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       if(task>.001||visiting)origin.add(point.copy(head.position).applyQuaternion(joint))
       if(visiting){
         owner.copy(visiting).sub(origin)
+        // The head follows part of the glance. Both eyes finish the turn
+        // toward the same spot on the counter before eye contact resumes.
+        owner.y-=.62*(mood.cupGlance??0)
         const yaw=Math.atan2(owner.x,owner.z)
         const tilt=Math.atan2(.081-owner.y,Math.hypot(owner.x,owner.z))
         aside=T.MathUtils.lerp(aside,T.MathUtils.clamp(yaw,-1.21,1.21),contact)
