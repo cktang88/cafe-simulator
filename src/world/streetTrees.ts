@@ -7,7 +7,7 @@ const {sin,cos} = Math
 
 // Tree wells line the two curbs. Keep the door axis and customer walk clear.
 export const curbTrees:Point[] = [
-  [-3.61,4.92,-10.55],[2.48,5.36,-10.61],
+  [-3.91,4.92,-10.55],[3.12,5.36,-10.61],
   [7.42,5.08,-8.24],[7.38,5.57,-3.22],[7.42,5.06,2.31],
 ]
 export const distant:Point[] = [
