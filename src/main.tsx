@@ -313,7 +313,7 @@ function App(){
  </>}
  {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
  {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
- <Floor game={g} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} quick={quick} manual={()=>{
+ <Floor game={g} notice={toast?.service&&live&&!locked&&room==='floor'?toast.text:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{
@@ -337,8 +337,7 @@ function App(){
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
  </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={(holds,repeats,pickup,pack)=>{if(!change(()=>advanceMorning(g,holds,repeats,pickup,pack)))return;visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}
- {toast&&(!toast.service||live&&!locked&&room==='floor')&&
-   <div role="status" className={toast.service?'toast service-toast':'toast'} data-paused={paused||undefined}>{toast.text}</div>}
+ {toast&&!toast.service&&<div role="status" className="toast">{toast.text}</div>}
  </main>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

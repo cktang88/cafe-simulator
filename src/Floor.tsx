@@ -19,7 +19,7 @@ import {amountDue,discount} from './sim/cupCheck'
 import {remedies} from './sim/remake'
 
 type Props=PanelProps&{
- speaker?:string,
+ speaker?:string,notice?:string,
  handoff:(order:Order,asIs?:boolean)=>void,pass:(order:Order)=>void,
  room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
  pause:()=>void,paused:boolean,speed:number,setSpeed:(s:number)=>void,open:()=>void,show:(s:string)=>void,controls:ReactNode
@@ -215,12 +215,14 @@ export function Floor(props:Props){
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
  <World speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  <div className="vignette"/>
+ {explore&&props.notice&&<div className="toast service-toast walking" role="status">{props.notice}</div>}
  {explore?<WalkPad {...props} g={g} spot={spot} checkIn={name=>show('table:'+name)} close={()=>walk(false)}/>:<>
  <header className="hud">
-   <button className="brand-tag" title="Edit café identity" onClick={edit}>
+   <button className="brand-tag" title="Edit café identity" aria-label={'Edit café identity · '+g.brand.name} onClick={edit}>
     <span className="seal"><Logo brand={{...g.brand,color:'#ffdfad'}} size={48}/></span>
     <span className="store-details"><b>{g.brand.name}</b><small>Day {g.day} <i/> {weekday(g.day)}</small></span>
    </button>
+   {props.notice&&<div className="toast service-toast" role="status">{props.notice}</div>}
    <div className="clock">
     <button className="dial" title={'Set hours · '+g.weather} onClick={()=>go('hours')}>
       <Weather size={21} strokeWidth={1.6}/><strong>{hour}</strong><small>{period}</small>

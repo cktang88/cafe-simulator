@@ -142,18 +142,37 @@
 .modal .report .opening-total .row:last-child{font-weight:760;color:#183e32;border:0}
 .modal .report .opening-total b{font-size:17px}
 .game .toast{border-radius:2px;background:#25190fe8;color:#fff0d9;border-color:#dfaf695f}
-.game .service-toast{
-  top:clamp(100px,14dvh,160px);bottom:auto;max-width:min(40vw,415px);
-  font:610 13px/1.35 var(--sans);padding:8px 13px
+/* Use the space beside the shop seal for brief service feedback. Keep
+   the guest's face, next handoff and resume controls clear at any speed. */
+.hud .brand-tag:has(+.service-toast) .store-details{display:none}
+.game .hud .service-toast{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;
+  left:60px;top:50%;transform:translateY(-50%);width:auto;bottom:auto;
+  max-width:min(calc(36% - 60px),395px);padding:0;
+  text-align:left;font:620 15px/1.25 var(--sans);color:#ffdf9d;
+  border:0;background:none;box-shadow:none;overflow-wrap:anywhere
 }
-.game .service-toast[data-paused]{top:calc(16dvh + 33px)}
+@media(max-width:1070px){
+ .game .hud .service-toast{max-width:calc(34% - 60px);font-size:13px}
+}
+@media(min-width:761px) and (max-width:920px){
+ .game .hud .service-toast{left:50px;max-width:calc(32% - 50px)}
+}
 @media(max-width:760px){
- .game .service-toast{top:135px;left:calc(50% + 20px);max-width:calc(100vw - 94px);font-size:12px}
- .game .service-toast[data-paused]{top:135px;left:calc(50% - 31px);max-width:calc(100vw - 177px);padding-inline:6px}
+ .game .hud .service-toast{left:43px;max-width:calc(52% - 43px);font-size:12px}
+}
+@media(max-width:360px){
+ .game .hud .service-toast{left:37px;max-width:calc(52% - 37px)}
 }
 @media(max-height:560px) and (orientation:landscape){
- .game .service-toast{top:80px;left:calc(50% - 100px);max-width:calc(100vw - 355px);font-size:12px}
- .game .service-toast[data-paused]{top:115px;left:calc(50% - 100px);max-width:calc(100vw - 355px)}
+ .game .hud .service-toast{left:36px;max-width:calc(29% - 36px);font-size:12px;line-height:1.16}
+}
+.game .service-toast.walking{
+  top:max(86px,14dvh);bottom:auto;max-width:min(78vw,415px);
+  font:610 13px/1.35 var(--sans);padding:8px 13px
+}
+@media(max-height:455px){
+ .game .service-toast.walking{top:57px}
 }
 @media(max-width:690px){
  .modal .sheet.report{display:block;width:min(465px,94vw);background-image:var(--stripe),var(--paper-fiber)}

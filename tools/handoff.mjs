@@ -98,7 +98,6 @@ try{
     assert.equal(await pin.locator('small').innerText(),'1s')
     await button('Pause').dispatchEvent('click')
     assert.equal(await pin.getAttribute('data-urgent'),'false')
-    await page.clock.resume()
   }
   await place()
   assert.equal(await selected.innerText(),reading.customer)
@@ -110,6 +109,30 @@ try{
   assert.equal(first.guests[0].customer,urgent.customer)
   assert(!first.orders.some(o=>o.id===urgent.id))
   assert(validateGame(first))
+  if(!WEBGL){
+    // Keep the message visible while rotating. A sale must never cover
+    // the next urgent customer, pause button, clock, or guest portrait.
+    const toast=page.locator('.service-toast')
+    assert((await toast.innerText()).includes('Served '+urgent.customer))
+    for(const [width,height] of [[1440,900],[920,610],[768,1024],[667,375],[568,320],[390,844],[320,568]]){
+      await page.setViewportSize({width,height})
+      await page.clock.runFor(150)
+      const overlap=await toast.evaluate(el=>{
+        const b=el.getBoundingClientRect(),hits=[]
+        if(b.top<0||b.left<0||b.bottom>innerHeight||b.right>innerWidth)hits.push('off screen')
+        if(el.clientHeight+1<el.scrollHeight)hits.push('text clipped')
+        for(const other of document.querySelectorAll('.hud button,.ticket,.queue-item,.handoff,.unpause,.shift-status,.side-tools,.dialogue')){
+          const r=other.getBoundingClientRect()
+          if(r.width&&r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top)
+            hits.push(other.className)
+        }
+        return hits
+      })
+      await capture('served-'+width)
+      assert.deepEqual(overlap,[],width+'×'+height+' '+overlap)
+    }
+    await page.clock.resume()
+  }
 
   await button(serves(third)).press('Enter')
   await button(serves(late)).tap()
