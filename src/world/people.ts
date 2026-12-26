@@ -52,18 +52,31 @@ function cornea(mat: T.MeshStandardMaterial) {
   mat.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 r = reflect(-normalize(vViewPosition), normal);
-      vec2 windowUV = r.xy - vec2(.36, .31);
+      // The source left and right eyes share an iris island. Preserve its
+      // striations and pupil, letting light reach the lower half of the iris.
+      vec2 uv = (vMapUv - vec2(.26325, .9324)) * 62.;
+      float radial = length(uv);
+      float width = min(.46, fwidth(radial));
+      float iris = (1. - smoothstep(.89-width, 1.14+width, radial))
+                  * smoothstep(.18, .53, radial);
+      float sclera = smoothstep(.97-width, 1.23+width, radial);
+      float lower = smoothstep(-.18, .76, uv.y);
+      vec3 base = max(vec3(0.), outgoingLight - totalSpecular);
+      float lid = .85 - .28 * smoothstep(-.08, .34, normal.y);
+      base *= lid + iris * (.24 + .54 * lower);
+      base *= mix(vec3(1.), vec3(.85, .953, 1.18), sclera);
+      // Integrate the window reflection over the footprint of a pixel.
+      // The narrow pane is dimmer and the brow shades the top of the eye.
       float spread = length(fwidth(r.xy));
-      float radius = .13 + .3 * min(.65, spread);
-      float glint = 1. - smoothstep(.018, radius, length(windowUV));
-      vec2 fillUV = r.xy - vec2(-.47, .22);
-      glint += .24 * (1. - smoothstep(.01, .8 * radius, length(fillUV)));
-      float cover = .035 / (.035 + spread * spread);
-      float lid = .87 - .32 * smoothstep(-.16, .34, normal.y);
-      vec3 wet = totalSpecular * (.24 + .46 * cover);
-      outgoingLight = max(vec3(0.), outgoingLight - totalSpecular) * lid
-        + wet / (1. + wet * 2.4)
-        + glint * cover * smoothstep(.4, .73, r.z) * vec3(1.1, 1.04, .98);
+      float radius = .114 + .37 * min(.91, spread);
+      float cover = .063 / (.063 + .34 * spread * spread);
+      vec2 windowUV = (r.xy - vec2(.32, .24)) * vec2(1.1,.88);
+      vec2 fillUV = r.xy - vec2(-.43, .21);
+      float glint = 1. - smoothstep(.013, radius, length(windowUV));
+      glint += .18 * (1. - smoothstep(.01, .76 * radius, length(fillUV)));
+      vec3 wet = totalSpecular * (.385 + .41 * cover);
+      outgoingLight = base + wet / (1. + wet * 2.2)
+        + glint * cover * smoothstep(.37, .72, r.z) * vec3(.87, .94, 1.);
       #include <opaque_fragment>
     `)
   }
