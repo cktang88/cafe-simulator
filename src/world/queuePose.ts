@@ -39,7 +39,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   const grip=handAxes(v(.301,.96,-.204),v(.203,0,-1))
   const offset=v(-.042,-.105,tall?.055:.0505)
   let visitor='',tone:ReturnType<typeof character>='easygoing',phase=0
-  let weight=0,check=0,call=0,speak=0,fold=0,turn=0,dominant=1
+  let weight=0,check=0,call=0,speak=0,fold=0,turn=0,dominant=1,habit=0,shift=0,glance=0
+  const sleevePoint=v(0,0,0),joint=new T.Quaternion(),local=v(0,0,0)
   let device:T.Group|undefined,watch:T.Group|undefined
   // Three skips writing a captured track if consecutive samples match.
   // Put the unmodified capture back before the next mixer update, or a
@@ -67,12 +68,15 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const curl=fingers(actor,side,s),untwist=sleeve(actor,side)
     const wrist=actor.getObjectByName(side+'Hand')!
     const goal=v(0,0,0),target=v(0,0,0),pole=v(0,0,0),hand=new T.Quaternion()
-    const across=handAxes(v(-s,.14,-.23),v(-s*.21,-.32,-1))
+    const across=handAxes(v(-s,-.23,-.17),v(-s*.21,-.22,-1))
     const open=handAxes(v(-s*.32,.29,1),v(-s*.67,.69,-.27))
     const relaxed=handAxes(v(-s*.135,-.95,.18),v(-s,0,-.26))
     const read=handAxes(v(-.74,.13,.64),v(-.16,-.84,.41))
     const angle=new T.Quaternion()
     const gesturingElbow=v(.445*s,-.62,-1)
+    const forearm=actor.getObjectByName(side+'Forearm')!
+    const chain:T.Object3D[]=[]
+    for(let b:T.Object3D|null=forearm;b&&b!==actor;b=b.parent)chain.unshift(b)
     return (time:number)=>{
       const t=time+phase
       const breath=.006*cos(t*1.76)
@@ -82,28 +86,35 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       let shape:'chat'|'phone'|'rest'='rest'
       // The inactive wrist hangs below the jacket pocket with a soft
       // elbow. Only one forearm lifts for a short conversational beat.
-      // The lower hand is tucked under the opposite sleeve. Let the upper
-      // hand make the small gesture so the thumb never cuts through the cuff.
-      const emphasis=speak*T.MathUtils.lerp(forward?1:.034,i?0:.65,fold)
+      const emphasis=speak*(forward?1:.034)
       const lateral=tall?.252:.224
       const height=(forward?.909:.831)+lift+.009*sin(1.32*t+s)
       const reach=(forward?.133:.074)+.014*cos(t)-s*.154*turn
-      goal.set(s*lateral,height,reach)
+      goal.set(s*lateral+shift,height,reach)
       hand.copy(relaxed)
-      // Stagger the forearms vertically, wrists crossing just ahead of
-      // the jacket. At the end of the reach the fingertips curl in.
+      // A self-supporting gesture. Set the lower arm first and find a
+      // point just below its elbow, including the captured shoulder turn.
+      // The opposite hand cups that sleeve as the guest shifts weight.
       if(fold>.001){
-        target.set(-s*.011,1.122+lift+s*.058,.22+.014*s)
+        if(forward){
+          target.copy(sleevePoint)
+          target.x+=.131*s
+          target.y+=.027
+          target.z+=.116
+          hand.slerp(across,fold)
+          pole.lerp(local.set(1.1*s,-1,.23),fold)
+        }else{
+          target.set(s*(tall?.245:.224)+shift,.86+lift,.217)
+          pole.lerp(local.set(.29*s,-.34,-.78),fold)
+        }
         goal.lerp(target,fold)
-        hand.slerp(across,fold)
-        pole.lerp(target.set(1.21*s,-1,-.14),fold)
       }
       if(!i){
         target.set(.122,1.154+lift,.269+.008*sin(t))
         goal.lerp(target,check)
         hand.slerp(read,check)
         if(check>.02&&!watch)watch=wristwatch(wrist,rig)
-        if(watch)watch.visible=true
+        if(watch)watch.visible=check>.01||tone==='brisk'
       }
       if(i&&call>.001){
         // Attach the actual handset to the wrist. During a transition the
@@ -132,7 +143,16 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       }
       bend(weight,goal,pole,hand)
       untwist(weight,i===1&&call>.02)
-      curl(weight,shape,time,shape==='rest'?.55+.4*fold:0)
+      curl(weight,shape,time,shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold:0)
+      if(!forward&&fold>.001){
+        sleevePoint.set(0,0,0)
+        joint.identity()
+        for(const bone of chain){
+          sleevePoint.add(local.copy(bone.position).applyQuaternion(joint))
+          joint.multiply(bone.quaternion)
+        }
+        sleevePoint.addScaledVector(local.copy(wrist.position).applyQuaternion(joint),.205)
+      }
     }
   })
 
@@ -147,7 +167,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       applied=true
       if(device)device.visible=false
       if(watch)watch.visible=false
-      weight=check=call=speak=fold=0
+      weight=check=call=speak=fold=glance=0
       carry??=carryPose(actor,rig)
       const handoff=data.carry.userData.collect
       if(handoff){
@@ -168,50 +188,65 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     if(!data.customer||weight<.012||data.activity==='lowering'||data.activity==='seated'){
       if(device)device.visible=false
       if(watch)watch.visible=false
-      weight=check=call=speak=fold=0
+      weight=check=call=speak=fold=glance=0
       return
     }
     if(visitor!==data.customer){
       visitor=data.customer
       tone=character({customer:visitor})
       phase=preferenceRoll(visitor,54)*Math.PI*2
+      habit=preferenceRoll(visitor,88)
       dominant=preferenceRoll(visitor,67)<.47?1:-1
       const twist=tone==='reserved'?.195:tone==='particular'?.129:tone==='chatty'?.156:.212
       turn=dominant*twist*(.81+.39*preferenceRoll(visitor,75))
     }
     for(const {bone,angle} of captured)angle.copy(bone.quaternion)
     applied=true
-    const waiting=!data.main&&!data.ready
+    const waiting=!data.main&&!data.ready&&!data.checking&&!data.reply
     const hurry=tone==='brisk'||(data.patience??1)<.36
-    const mobile=waiting&&!hurry&&(tone==='reserved'||tone==='easygoing')
-    const folded=tone==='particular'||tone==='reserved'||tone==='chatty'&&waiting
+    const mobile=waiting&&!hurry&&habit<(tone==='reserved'?.61:tone==='easygoing'?.335:.08)
+    const folded=waiting&&!hurry&&!mobile&&(tone==='particular'||tone==='reserved'||habit>.75)
     const checkTime=hurry&&!data.ready&&!data.reply&&!data.checking
       ?smoothstep(sin(time*.93+phase),.34,.81):0
     const talk=data.replyStrength??0
     const engaged=data.reply==='chat'&&data.engaged
     const present=data.main&&!data.ready
     const beats=.627+.31*sin(time*2.53+phase)+.092*sin(time*.931+phase)
-    const emphasis=tone==='chatty'?1:tone==='easygoing'?.872:tone==='brisk'?.667:.455
+    const emphasis=tone==='chatty'?1:tone==='easygoing'?.872:tone==='brisk'?.667:.62
     const speaking=present?beats*emphasis*(data.speech??1):0
     check=step(check,checkTime)
     call=step(call,mobile?1:0)
-    fold=step(fold,folded&&!mobile?1:0)
+    fold=step(fold,folded?1:0)
     speak=step(speak,(1-check)*(data.reply?talk*(engaged?1:.54):speaking))
 
     const t=time+phase
     // Sway above planted feet and let the recorded hips keep their own
     // timing. The shoulder line turns towards the active hand.
     spine.rotateZ(weight*(.046+.066*speak+.04*call))
-    spine.rotateY(weight*(.036*sin(.82*t)+.046*dominant))
+    const sway=.04*sin(.82*t)+.037*dominant+.035*weight*sin(.53*t+phase)
+    shift=.305*sway
+    spine.rotateY(weight*sway)
     shoulders.rotateX(weight*(.053*sin(.627*t)+turn*(1-.52*fold)*(1-.82*call)+.084*speak*dominant-.107*call))
     if(call>.001){
       screen.set(-.116+.009*sin(1.82*t),tall?1.374:1.308,.31+.008*cos(1.17*t))
       rotation.setFromEuler(euler.set(.872+.055*cos(t*1.3),-.067,.056,'YXZ'))
       look.target.copy(screen)
     }else if(check>.001)look.target.set(.107,tall?1.259:1.206,.235)
-    const glance=1-.38*smoothstep(sin(t*1.051),.72,.984)
-    look.down=weight*Math.max(check,call*glance)
-    for(const arm of arms)arm(time)
+    const reading=1-.52*smoothstep(sin(t*1.051),.72,.984)
+    // Between exchanges, let the eyes find an actual object in the shop.
+    // Convert the near pastry tray or menu from floor to visitor space.
+    const watching=waiting&&!mobile&&check<.01
+    glance=step(glance,watching?smoothstep(cos(.67*t+phase),.14,.86):0)
+    if(glance>.001&&call<.001&&check<.001){
+      const root=actor.parent!,tray=habit>.5
+      const dx=(tray?1.405:.634)-root.position.x,dz=(tray?-.259:4.16)-root.position.z
+      const yaw=root.rotation.y
+      look.target.set(dx*cos(yaw)-dz*sin(yaw),tray?1.478:2.53,dx*sin(yaw)+dz*cos(yaw))
+    }
+    look.down=weight*Math.max(check,call*reading,.71*glance)
+    const active=dominant===1?0:1
+    arms[1-active](time)
+    arms[active](time)
   }
   return {pose,restore}
 }
