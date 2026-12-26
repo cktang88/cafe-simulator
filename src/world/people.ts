@@ -8,6 +8,7 @@ import {workPose} from './workPose'
 import {seatPose} from './seatPose'
 import {guestPose} from './guestPose'
 import {wardrobe} from './wardrobe'
+import {wovenPanels} from './dyes'
 import {apronFabric, knit} from './textiles'
 
 export type Role = 'guest' | 'staff' | 'seated'
@@ -118,6 +119,9 @@ function complexion(mat: T.MeshStandardMaterial) {
         float warmth = (albedo.r - albedo.g) / max(albedo.r, .02);
         faceSkin = smoothstep(.13, .34, warmth) * smoothstep(.012, .067, albedo.r)
                     * smoothstep(.09, .29, albedo.g / max(albedo.r, .02));
+        #ifdef WOVEN_PANEL
+          faceSkin*=1.-panel;
+        #endif
         // The color maps already include warm bounce. Leave room for the
         // actual timber, lamps and afternoon sun to tint the skin in-game.
         diffuseColor.rgb *= mix(vec3(1.), vec3(.81, .965, 1.32), faceSkin);
@@ -286,7 +290,10 @@ function prepare(scene: T.Group, key: string) {
     const mat = materialOf(mesh)
     if (mat.map) mat.map.anisotropy = 4
     if (mat.name === 'head' || mat.name === 'body') complexion(mat)
-    if (mat.name === 'body') knit(mat, key)
+    if (mat.name === 'body') {
+      knit(mat,key)
+      if(mesh.geometry.hasAttribute('clothPanel'))wovenPanels(mat)
+    }
     if (mat.name === 'apron') apronFabric(mesh, mat)
     if (mat.name === 'eyes') cornea(mat)
     if (mat.name === 'glasses') {

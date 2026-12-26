@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import * as T from 'three'
-import {cutPanels,dressGuest} from './dyes'
+import {cutPanels,dressGuest,wovenPanels} from './dyes'
 import {dispose} from './build'
 import {neighborhoodIndex} from '../sim/customers'
 
@@ -12,6 +12,7 @@ function jacket(){
   geo.setAttribute('uv',new T.Float32BufferAttribute([.51,.62, .82,.32, .88,.21, .12,.21, .5,.50, .16,.62],2))
   cutPanels(geo,1)
   const shared=new T.MeshStandardMaterial({name:'body',map:new T.Texture()})
+  wovenPanels(shared)
   const create=(name:string,member=0)=>{
     const actor=new T.Group(),body=new T.SkinnedMesh(geo,shared)
     body.name='actor_body'
@@ -21,6 +22,9 @@ function jacket(){
     const shader={uniforms:{} as Record<string,{value:T.Vector4}>,
       vertexShader:T.ShaderLib.standard.vertexShader,fragmentShader:T.ShaderLib.standard.fragmentShader}
     Reflect.apply(body.material.onBeforeCompile,body.material,[shader,{}])
+    assert.match(shader.vertexShader,/panel=clothPanel/)
+    assert.match(shader.fragmentShader,/#define WOVEN_PANEL/)
+    assert.match(shader.fragmentShader,/outgoingLight\+=panel/)
     const tone=shader.uniforms.clothTone?.value.toArray().join(',')??'original'
     return {actor,body,tone}
   }

@@ -34,6 +34,28 @@ export function cutPanels(geometry:T.BufferGeometry,id:number){
   geometry.setAttribute('clothPanel',new T.Uint8BufferAttribute(masks,1,true))
 }
 
+// Panel boundaries also separate warm dyed cloth from skin. Apply the
+// same diffuse nap to the original jackets and their recolored variants.
+export function wovenPanels(m:T.MeshStandardMaterial){
+  const base=m.onBeforeCompile,key=m.customProgramCacheKey()
+  m.customProgramCacheKey=()=>key+'-woven'
+  m.onBeforeCompile=(shader,renderer)=>{
+    base.call(m,shader,renderer)
+    shader.vertexShader='in float clothPanel; varying float panel;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n panel=clothPanel;')
+    shader.fragmentShader='#define WOVEN_PANEL\nvarying float panel;\n'+shader.fragmentShader
+      .replace('#include <opaque_fragment>',`
+        // Specular points on folds are broad and faint. A short pile of
+        // fibers picks up a little more light along the outer edge.
+        float edge=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);
+        vec3 threadLight=max(vec3(0.),outgoingLight-totalSpecular);
+        vec3 nap=.055*edge*edge*sqrt(threadLight);
+        outgoingLight+=panel*(nap-.68*totalSpecular);
+        #include <opaque_fragment>
+      `)
+  }
+}
+
 // In linear light. Each swatch sets a new midtone, allowing the scan's dye
 // irregularities, creases, stitching, normal and specular maps to show through.
 // Each jacket is paired with a complementary scarf.
@@ -65,9 +87,7 @@ function tintBody(mesh:Layer,id:number,color:T.Color){
   m.onBeforeCompile=(shader,renderer)=>{
     base.call(m,shader,renderer)
     shader.uniforms.clothTone={value:new T.Vector4(color.r,color.g,color.b,midtones[id])}
-    shader.vertexShader='in float clothPanel; varying float panel;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n panel=clothPanel;')
-    shader.fragmentShader='varying float panel; uniform vec4 clothTone;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform vec4 clothTone;\n'+shader.fragmentShader
       .replace('#include <roughnessmap_fragment>',`
         float ink=dot(diffuseColor.rgb, vec3(.30,.59,.11));
         float fabric=panel*(1.-smoothstep(.13,.37,ink)*(1.-step(.16,clothTone.a)));
