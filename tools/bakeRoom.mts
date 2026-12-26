@@ -7,7 +7,7 @@ import {bakeAO,type BakeLight} from './bakeAO'
 import {architecture,surfaces,pendants} from '../src/world/interior'
 import {fixtures} from '../src/world/shop'
 import {createGame} from '../src/sim'
-const lights:BakeLight[]=[
+export const lights:BakeLight[]=[
  ...[-2.9,0,2.9].map((x):BakeLight=>({
    at:[x,2.07,-8.11],u:[2.01,0,0],v:[0,2.75,0],power:3.6,color:0xfffafa
  })),
@@ -18,9 +18,8 @@ const lights:BakeLight[]=[
    at:[x,y,z],radius,power:radius*7.9,color:0xffdda8
  })),
 ]
-export default async function(){
+export function roomShell(){
  if(!globalThis.Path2D)Object.assign(globalThis,{Path2D})
- const scene=new T.Scene(),camera=new T.PerspectiveCamera()
  const g=createGame(),m=surfaces('oak')
  const group=new T.Group()
  group.add(architecture(m),fixtures(m,g))
@@ -30,12 +29,18 @@ export default async function(){
   'wall-d':.24,'oak-d':.45,'walnut-d':.23,'floor-d':.306,
   'timber-d':.212,'marble-d':.74,'board-d':.10,
  }
+ return {group,albedo:(material:T.MeshStandardMaterial)=>{
+   const strength=material.map?(reflect[material.map.name]??.55):1
+   return material.color.clone().multiplyScalar(strength*(1-.72*material.metalness))
+ }}
+}
+
+export default async function(){
+ const {group,albedo}=roomShell()
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera()
  bakeAO(group,'public/mat/house.ao',{samples:144,radius:.69,strength:.89,indirect:{
    lights,bounces:2,base:.53,direct:.60,bounce:.874,
-   albedo(material){
-     const strength=material.map?(reflect[material.map.name]??.55):1
-     return material.color.clone().multiplyScalar(strength*(1-.72*material.metalness))
-   },
+   albedo,
  }})
  return {scene,camera}
 }

@@ -77,12 +77,14 @@ static std::vector<Sample> sequences(int count,const std::vector<Lamp>& lights) 
 }
 
 int main(int argc,char** argv) {
-  if(argc<4 || argc>5) return 1;
-  const int depth=argc==5 ? std::atoi(argv[4]) : 1;
+  if(argc<4 || argc>6) return 1;
+  const uint32_t first=argc==6 ? std::strtoul(argv[5],nullptr,10) : 0;
+  const int depth=argc>=5 ? std::atoi(argv[4]) : 1;
   const int count=std::atoi(argv[1]);
   const float radius=std::atof(argv[2]),strength=std::atof(argv[3]);
   uint32_t n,nt;
   if(!std::fread(&n,4,1,stdin)||!std::fread(&nt,4,1,stdin)) return 2;
+  if (first>=n) return 9;
   std::vector<Vertex> verts(n);
   std::vector<Triangle> faces(nt);
   std::vector<V> colors(n);
@@ -110,9 +112,9 @@ int main(int argc,char** argv) {
   const auto samples=sequences(count,lights);
   int stride=19;
   while(std::gcd(stride,count)!=1) stride+=2;
-  std::vector<uint8_t> result(n*3);
+  std::vector<uint8_t> result((n-first)*3);
   #pragma omp parallel for schedule(dynamic,192)
-  for(uint32_t i=0;i<n;i++) {
+  for(uint32_t i=first;i<n;i++) {
     const V normal=verts[i].normal.unit(),p=verts[i].point+normal*.00058f;
     const V x=normal.cross(std::abs(normal.y)>.95f ? V{1,0,0}:V{0,1,0}).unit(),y=normal.cross(x);
     V sky{},bounce{};
@@ -154,9 +156,9 @@ int main(int argc,char** argv) {
     const float ao=std::max(.07f,1-strength*contact/count);
     const V energy=(white*base + sky*(direct/count)+bounce*(indirect/count))*ao;
     const auto pack=[](float f){return uint8_t(std::clamp(f*128.f+.5f,0.f,255.f));};
-    result[i*3]=pack(energy.x);
-    result[i*3+1]=pack(energy.y);
-    result[i*3+2]=pack(energy.z);
+    result[(i-first)*3]=pack(energy.x);
+    result[(i-first)*3+1]=pack(energy.y);
+    result[(i-first)*3+2]=pack(energy.z);
   }
   rtcReleaseScene(scene);
   rtcReleaseDevice(device);

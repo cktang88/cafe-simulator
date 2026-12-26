@@ -37,11 +37,22 @@ export interface BounceOptions {
 export function bakeAO(root: T.Object3D, path: string, options: {
   samples?: number; radius?: number; strength?: number
   indirect?: BounceOptions
+  // A probe grid can reuse the unmodified scene as an occluder and
+  // measure only the supplied positions and directions.
+  probes?: T.BufferGeometry
 } = {}) {
   const {samples = 64, radius = .45, strength = .83, indirect} = options
   const meshes = staticMeshes(root)
   if (!meshes.length || samples < 1 || radius <= 0) throw Error('No geometry or invalid sampling settings')
-  const n = meshes.reduce((n,m) => n + m.geometry.attributes.position.count,0)
+  const first = meshes.reduce((n,m) => n + m.geometry.attributes.position.count,0)
+  if(options.probes){
+    const probe=options.probes
+    if(!indirect||!probe.index||probe.index.count||!probe.attributes.position.count||
+        probe.attributes.normal.count!==probe.attributes.position.count)
+      throw Error('Probes need a bounce shader, positions, directions and an empty index')
+    meshes.push(new T.Mesh(probe,new T.MeshStandardMaterial()))
+  }
+  const n = first+(options.probes?.attributes.position.count??0)
   const nidx = meshes.reduce((n,m) => n + (m.geometry.index ?? m.geometry.attributes.position).count,0)
   const colorStart = 8+24*n+4*nidx
   const lightStart = colorStart+12*n
@@ -90,13 +101,23 @@ export function bakeAO(root: T.Object3D, path: string, options: {
     if (!Number.isInteger(indirect.bounces) || indirect.bounces<0) throw Error('Expected nonnegative diffuse bounce count')
     args.push(String(indirect.bounces))
   }
-  const bytes = n*(indirect?3:1)
+  if(options.probes){
+    if(args.length<4)args.push('1')
+    args.push(String(first))
+  }
+  const bytes = (options.probes?n-first:n)*(indirect?3:1)
   const result = spawnSync(baker(!!indirect), args, {
     input:Buffer.from(source), maxBuffer:Math.max(bytes*2,1024*1024),
     env:{...process.env, OMP_NUM_THREADS: process.env.OMP_NUM_THREADS || '3'},
   })
   if (result.status !== 0 || result.stdout?.length !== bytes)
     throw result.error ?? Error('Baker exited ' + result.status + ' ' + result.stderr?.toString())
+  if(options.probes){
+    mkdirSync(dirname(path),{recursive:true})
+    writeFileSync(path,result.stdout)
+    console.log(path,nidx/3,'occluder triangles,',n-first,'probe directions,',(n-first)*samples,'hemisphere samples')
+    return
+  }
   const header = new Uint32Array([indirect?RGB_MAGIC:AO_MAGIC, meshes.length, ...meshes.map(m => m.geometry.attributes.position.count)])
   mkdirSync(dirname(path),{recursive:true})
   writeFileSync(path,Buffer.concat([Buffer.from(header.buffer),result.stdout]))
