@@ -1,6 +1,7 @@
 import {luminaire} from './lamps'
 import type {Brand} from '../sim'
 import {wallArt} from './wallArt'
+import {latch,paneGlass,windows} from './windowGlass'
 import * as T from 'three'
 import {batch,box,cyl,glass,group,line,mat,pbr,place,plane,rod,shape,type Point} from './build'
 import {resolveDesign, type InteriorDesign} from '../sim/design'
@@ -66,8 +67,7 @@ function arch(g:T.Group,detail:T.Group,m:Palette,x:number,z:number,w:number,door
    box(a,m.trim,0,sill,.012,w+.16,.098,.38,.012)
    box(a,m.wood,0,sill+.059,.021,w+.2,.032,.415,.008)
    for(let j=0;j<3;j++)box(a,m.trim,(j-1)*r*.6,.35,.064,r*.55,.51,.034)
-   const glazing=plane(a,m.glass,0,(sill+top)/2,-.048,w-.15,top-sill-.02)
-   glazing.castShadow=false
+   latch(pane,m,bars,r,sill,top)
  }else{
    box(a,m.stone,0,.012,0,w,.025,.33)
  }
@@ -80,9 +80,7 @@ export function doorway(m:Palette){
  entrance.name='entrance'
  entrance.position.z=-8
  const width=.906,low=.035,high=2.798
- const clear=m.glass.clone()
- clear.side=T.DoubleSide
- clear.forceSinglePass=true
+ const clear=paneGlass(true)
  for(const side of [-1,1]){
    const hinge=group(entrance,side*.914,0,0)
    hinge.name=side<0?'arrivals':'departures'
@@ -145,6 +143,7 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  box(g,m.panels,-4.94,.52,-1.85,.12,1.04,12.3)
  for(const y of [.07,.16,.97,1.044])box(g,m.trim,-4.87,y,-1.85,.058,.06,12.3)
  for(let j=0;j<19;j++)box(g,m.trim,-4.87,.56,-8+.672*j,.032,.72,.042)
+ windows(details,m)
  wallArt(details,m,brand)
  for(const [x,y,z,r] of pendants)globe(details,m,x,y,z,r)
  box(g,m.trim,0,.098,4.235,10,.196,.12)

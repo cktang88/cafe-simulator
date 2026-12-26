@@ -8,13 +8,13 @@ import {artAtlas} from './artPrints'
 // ray hits a different wall as the player walks past the glass. This avoids
 // rendering the entire café a second time for every visible mirror.
 function silveredGlass(){
-  const material=mat(0xc4d0cb,.158,.936)
+  const material=mat(0xc4d0cb,.095,.936)
   material.envMapIntensity=1.46
   material.onBeforeCompile=shader=>{
     const fast=shader.fragmentShader.includes('vec3 reflectionMap(')
-    const sample=fast ? 'roomLight=reflectionMap(uOrientation*roomRay,.165)*uEnvPower;' : `
+    const sample=fast ? 'roomLight=reflectionMap(uOrientation*roomRay,.119)*uEnvPower;' : `
       #ifdef ENVMAP_TYPE_PMREM
-        roomLight=textureLod(envMap,envMapRotation*roomRay,roughnessToMip(.165)).rgb*envMapIntensity;
+        roomLight=textureLod(envMap,envMapRotation*roomRay,roughnessToMip(.092)).rgb*envMapIntensity;
       #endif
     `
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
