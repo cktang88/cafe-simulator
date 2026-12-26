@@ -1,3 +1,4 @@
+import {underprint} from './identity/paper'
 import { useId } from 'react'
 import {Turntable} from './Turntable'
 import { Cat, Coffee, Croissant, Flower2, Leaf, Mountain, Sunrise, Wheat } from 'lucide-react'
@@ -10,11 +11,13 @@ function Morning({size=24,strokeWidth=1.65,...props}:React.ComponentProps<typeof
 export const marks = {sun:Morning,cup:Coffee,leaf:Leaf,peak:Mountain,cat:Cat,flower:Flower2,wheat:Wheat,pastry:Croissant}
 export const art=(name:string)=>import.meta.env.BASE_URL+'art/'+name+'.webp'
 export const sceneUrl=art
-export function Logo({brand,size=44}:{brand:Brand,size?:number}) {
+export function Logo({brand,size=44,paper}:{brand:Brand,size?:number,paper?:string}) {
  const Mark=marks[brand.logo as keyof typeof marks]||Sunrise
  const key=useId()
+ const backing=underprint(paper,brand.color)
  const label=brand.name.trim().toUpperCase()||'YOUR CAFÉ'
  return <svg width={size} height={size} viewBox="0 0 200 200" aria-label={label+' emblem'} role="img" style={{display:'block',color:brand.color,flexShrink:0}}>
+ {backing&&<circle cx="100" cy="100" r="100" fill={backing}/>}
  <circle cx="100" cy="100" r="96" stroke="currentColor" strokeWidth="3.5" fill="none"/>
  <circle cx="100" cy="100" r="89" stroke="currentColor" strokeWidth="1.3" fill="none"/>
  {size>=70&&<>
@@ -53,7 +56,7 @@ export function ProductArt({product:p,brand,size=56}:{product:ProductDesign,bran
    <img draggable="false" src={src} alt=""/>
    {merch&&!cached&&<>
     <span className="tint" style={{background:p.color,maskImage:'url('+src+')'}}/>
-    <span className="printed" style={{left:x+'%',top:y+'%',width:d+'%'}}><Logo brand={brand} size={size*d/100}/></span>
+    <span className="printed" style={{left:x+'%',top:y+'%',width:d+'%'}}><Logo brand={brand} size={size*d/100} paper="#faf0d9"/></span>
    </>}
   </span>
   {live&&<Turntable design={p} brand={brand} signature={signature} onPreview={src=>remember(signature,src)}/>}

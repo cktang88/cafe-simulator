@@ -22,7 +22,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  ] as const
  return <section className="paper sheet report" role="dialog" aria-modal="true" aria-label="Closing time">
   <div className="day-tape">
-   <div className="rec-head"><Logo brand={g.brand} size={56}/><div>
+   <div className="rec-head"><Logo brand={g.brand} size={56} paper="#faf7ef"/><div>
     <span className="eyebrow">{weekday(g.day)} · Day {g.day}</span><h2>Closing time</h2>
    </div></div>
    <div className="recap"><div><b>{l.served}</b>Served</div><div><b>{l.lost}</b>Lost</div><div><b><Star size={17}/>{g.reputation.toFixed(2)}</b>Rating</div></div>

@@ -55,7 +55,7 @@ export function SaveFiles({save,recovery,state,replace,notify}:SaveProps){
     {(canExport||recovery!==null)&&<button className="choice" onClick={()=>{set('reset');report('')}}><strong><Store size={16}/>Start a new café</strong></button>}
   </>:<>
     {pending==='reset'?<p>Replace this café and all its saved progress?</p>:<>
-      <div className="file-preview"><Logo brand={pending.game.brand} size={54}/><div>
+      <div className="file-preview"><Logo brand={pending.game.brand} size={54} paper="#faf7ef"/><div>
         <h3>{pending.game.brand.name}</h3>
         <span>Day {pending.game.day} · {formatTime(pending.game.time)} · {money(pending.game.money)}</span>
       </div></div>

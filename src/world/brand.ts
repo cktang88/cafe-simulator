@@ -1,3 +1,4 @@
+import {underprint} from '../identity/paper'
 import * as T from 'three'
 import type {Brand} from '../sim'
 import {canvasTex,lathe,mat,group,cyl,random,ball} from './build'
@@ -12,8 +13,11 @@ const paths:Record<string,string>={
  wheat:'M2 22 19 5 M7 17q-5-2-4-8 6 2 4 8 6-2 8 4-6 1-8-4M12 12q-5-2-4-8 6 2 4 8 6-2 8 4-6 1-8-4 M16 8q-1-6 6-6 0 7-6 6',
  pastry:'M3 18Q0 5 12 5T21 18Q20 20 18 17Q12 11 6 17Q3 20 3 18ZM7 6l3 8M17 6l-3 8 M3 10l4 6M21 10l-4 6'
 }
-export function stamp(c:CanvasRenderingContext2D,b:Brand,x:number,y:number,r:number){
- c.save();c.translate(x,y);c.scale(r/100,r/100);c.fillStyle=c.strokeStyle=b.color;c.lineCap=c.lineJoin='round'
+export function stamp(c:CanvasRenderingContext2D,b:Brand,x:number,y:number,r:number,paper?:string){
+ c.save();c.translate(x,y);c.scale(r/100,r/100)
+ const base=underprint(paper,b.color)
+ if(base){c.fillStyle=base;c.beginPath();c.arc(0,0,100,0,Math.PI*2);c.fill()}
+ c.fillStyle=c.strokeStyle=b.color;c.lineCap=c.lineJoin='round'
  for(const [rad,line] of [[96,3.5],[89,1.25]]){
    c.beginPath();c.lineWidth=line;c.arc(0,0,rad,0,Math.PI*2);c.stroke()
  }
@@ -55,7 +59,7 @@ export function travelCup(brand:Brand){
  function relabel(b:Brand){
   const c=(wrap.image as HTMLCanvasElement).getContext('2d')!
   c.fillStyle='#fff6e8';c.fillRect(0,0,2048,1024)
-  c.save();c.translate(1024,510);c.scale(1.02,1);stamp(c,b,0,0,226);c.restore()
+  c.save();c.translate(1024,510);c.scale(1.02,1);stamp(c,b,0,0,226,'#fff6e8');c.restore()
   wrap.needsUpdate=true
  }
  relabel(brand)
