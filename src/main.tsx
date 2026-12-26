@@ -1,0 +1,144 @@
+import {createRoot} from 'react-dom/client'
+import {useEffect,useReducer,useState,useRef,type ReactNode} from 'react'
+import '@fontsource-variable/dm-sans'
+import '@fontsource-variable/fraunces'
+import '@fontsource-variable/fraunces/wght-italic.css'
+import './base.css'
+import './game.css'
+import { ArrowRight,Check,Coffee,Settings2,Volume2,VolumeX,X, CircleHelp, DoorClosed } from 'lucide-react'
+import {load,write,fresh} from './state'
+import {sound} from './audio'
+import {tick,openDay,nextDay,closeDay,serveOrder,startOrder,finishOrder,formatTime,money} from './sim'
+import {BrandEditor} from './Brand'
+import {Desk,Journal,Report,Settings,Situation,tabs,Guide} from './menus'
+import {art} from './Art'
+import {Floor} from './Floor'
+import {Manual} from './Manual'
+
+function App(){
+ const [save,setSave]=useState(load)
+ const {game:g,stage}=save
+ const [tab,setTab]=useState(stage==='menu'?'menu':'')
+ const [popup,show]=useState('')
+ const [speed,setSpeed]=useState(1)
+ const [paused,pause]=useState(g.phase==='open'||g.phase==='closing')
+ const [edit,setEdit]=useState(false)
+ const [selected,select]=useState('')
+ const [manual,make]=useState('')
+ const [room,visit]=useState('floor')
+ const [editing,setEditing]=useState(false)
+ const [discard,ask]=useState<string|null>(null)
+ const [toast,flash]=useState('')
+ const timer=useRef(0)
+ const [,draw]=useReducer(n=>n+1,0)
+ const [quality,qualityState]=useState(()=>localStorage.getItem('cd.fx')!=='off'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
+ const setQuality=(v:boolean)=>{qualityState(v);localStorage.setItem('cd.fx',v?'on':'off')}
+ const playing=stage==='play'&&!edit
+ const setup=stage==='menu'
+ const ticket=g.orders.find(o=>o.id===selected)??g.orders.find(o=>o.assigned==='player'&&o.status==='ready')??g.orders.find(o=>o.status==='waiting')??g.orders[0]
+ const live=g.phase==='open'||g.phase==='closing'
+ const locked=!!(popup||tab||g.event||discard!==null||manual||!playing||room!=='floor')
+ const msg=(s:string)=>{flash(s);clearTimeout(timer.current);timer.current=window.setTimeout(()=>flash(''),2700)}
+ const persist=()=>{if(!write(save))msg('Storage full. Export a save in Settings.')}
+ const change=(fn:()=>unknown)=>{
+   const result=fn();if(typeof result==='string'&&result){msg(result);return false}
+   persist();draw();return true
+ }
+ const move=(t:string)=>{setEditing(false);if(t==='back'){save.stage='identity';persist();draw()}setTab(t==='back'?'':t)}
+ const go=(t:string)=>{if(editing&&t===(tab||'menu'))return;if(editing)ask(t);else move(t)}
+ const quick=()=>{
+   if(!ticket)return
+   if(ticket.status==='ready'){
+     const gain=g.money
+     if(change(()=>serveOrder(g,ticket.id))){
+       sound.effect('serve');msg('Served '+ticket.customer+'  ·  +'+money(g.money-gain));select('')
+     }
+   }else if(ticket.status==='waiting'&&change(()=>startOrder(g,ticket.id))){
+      select(ticket.id);sound.effect(ticket.ingredients.beans?'shot':'pour',.38)
+   }
+ }
+ useEffect(()=>{
+   sound.inside=playing;if(sound.started)sound.play()
+   const hide=()=>{if(document.hidden){if(g.phase==='open'||g.phase==='closing')pause(true);persist()}}
+   const page=()=>persist()
+   document.addEventListener('visibilitychange',hide)
+   window.addEventListener('pagehide',page);window.addEventListener('track',draw)
+   return ()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',page);window.removeEventListener('track',draw)}
+ },[save,playing])
+ useEffect(()=>{
+   if(locked||paused||!live)return
+   let last=performance.now(),stored=last
+   const t=window.setInterval(()=>{
+     const now=performance.now()
+     if(document.hidden){last=now;return}
+     const seq=g.sequence,served=g.today.served,lost=g.today.lost
+     tick(g,Math.min(.5,(now-last)/1000)*speed);last=now
+     if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.effect('door',.23)
+     if(lost!==g.today.lost)msg(g.log.find(x=>x.kind==='loss')?.text||'A guest left')
+     if(now-stored>1200||g.event||g.phase==='report'||g.today.served!==served){persist();stored=now}
+     draw()
+   },100)
+   return ()=>clearInterval(t)
+ },[g,locked,paused,live,speed])
+ useEffect(()=>{
+   const handle=(e:KeyboardEvent)=>{
+     if(e.key==='Escape'){
+       if(discard!==null)ask(null)
+       else if(popup)show('')
+       else if(manual)make('')
+       else if(edit)setEdit(false)
+       else if(tab||setup)go(setup?'back':'')
+       else if(room!=='floor')visit('floor')
+       else if(!g.event&&g.phase!=='report')show('settings')
+       return
+     }
+     if(e.repeat||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||locked||!live)return
+     if(e.code==='Space'){e.preventDefault();pause(!paused)}
+     if(e.key==='Enter'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();quick()}
+   }
+   window.addEventListener('keydown',handle)
+   return ()=>window.removeEventListener('keydown',handle)
+ })
+ const reset=()=>{const s=fresh();write(s);setSave(s);setTab('');show('');setEdit(false);visit('floor');make('');ask(null);select('');pause(false);setSpeed(1);setEditing(false)}
+ const controls=<div className="tools">
+ <button className="glass circle" aria-label={sound.enabled?'Mute sound':'Enable sound'} title={sound.enabled?'Mute sound':'Enable sound'} onClick={()=>{sound.enabled=!sound.enabled;sound.save();draw()}}>{sound.enabled?<Volume2 size={20}/>:<VolumeX size={20}/>}</button>
+ <button className="glass circle" aria-label="Settings" title="Settings" onClick={()=>show('settings')}><Settings2 size={20}/></button>
+ </div>
+ const blocked=!!(popup||discard!==null||playing&&(g.event||g.phase==='report'))
+ const prep=g.orders.find(o=>o.id===manual)
+ let sheet:ReactNode=null
+ const cancel=()=>{if(discard!==null)ask(null);else show('')}
+ if(discard!==null)sheet=<><h2>Leave this recipe?</h2><p>Changes to this draft will be lost.</p><div className="row"><button onClick={cancel}>Keep editing</button><button className="mini danger" onClick={()=>{move(discard);ask(null)}}>Discard</button></div></>
+ else if(popup==='settings')sheet=<Settings save={save} notify={msg} render={draw} close={cancel} reset={reset} quality={quality} setQuality={setQuality}/>
+ else if(popup==='journal')sheet=<Journal g={g}/>
+ else if(popup==='guide')sheet=<Guide/>
+ else if(popup==='closing')sheet=<><DoorClosed/><h2>Close early?</h2><p>New arrivals stop. Finish serving everyone in line. Rent and scheduled wages are still due.</p><button className="solid wide" onClick={()=>{change(()=>closeDay(g));cancel();pause(false)}}>Close doors</button></>
+ return <main className="game">
+ <div className="world" inert={blocked}>
+ {!playing&&!setup&&<>
+ <div className="wordmark"><Coffee strokeWidth={1.6} size={30}/> Café Days</div>
+ {controls}
+ {edit&&<button className="glass cancel-brand" onClick={()=>setEdit(false)}>Cancel</button>}
+ <BrandEditor initial={g.brand} edit={edit} save={b=>{g.brand=b;if(!edit){save.stage='menu';setTab('menu')}setEdit(false);persist();draw()}}/>
+ </>}
+ {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
+ {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
+ <Floor game={g} go={go} change={change} tab={tab} quality={quality} visit={visit} room={room} edit={()=>setEdit(true)} select={select} ticket={ticket} quick={quick} manual={()=>{
+ if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
+ }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
+ open={()=>{if(change(()=>openDay(g))){pause(false);sound.effect('door');select('')}}} show={show} controls={controls}/>
+ </div>}
+ {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={accuracy=>{
+ change(()=>finishOrder(g,prep.id,accuracy));make('');msg('Technique '+Math.round(accuracy*100)+'% · Ready to serve')
+ }}/>}
+ {(setup||tab)&&<Desk game={g} go={go} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
+ </div>
+ {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
+ {sheet?<section className="paper sheet" role="dialog" aria-modal="true">
+ <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
+ </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={()=>{change(()=>nextDay(g));setSpeed(1);pause(false);select('')}}/>}
+ </div>}
+ {toast&&<div role="status" className="toast">{toast}</div>}
+ </main>
+}
+createRoot(document.getElementById('root')!).render(<App/>)
