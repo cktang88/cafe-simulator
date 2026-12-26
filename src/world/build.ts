@@ -1,3 +1,4 @@
+import {printingSurface,asset} from '../paint'
 import {scan} from './readiness'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -7,7 +8,7 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 
 export type Point=[number,number,number]
 export const vec=(...p:Point)=>new T.Vector3(...p)
-export const url=(file:string)=>(import.meta.env?.BASE_URL??'public/')+'mat/'+file
+export const url=(file:string)=>asset('mat/'+file)
 export function random(seed=38){
  return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 }
@@ -79,10 +80,10 @@ export function rod(g:T.Object3D,m:T.Material,a:Point,b:Point,r:number,r2=r,segm
  return o
 }
 export function canvasTex(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void){
- const canvas=document.createElement('canvas')
+ const canvas=printingSurface(w,h)
  // Draw once in CPU memory. Thousands of individual strokes queued on a
  // software GPU would block both the shadow pass and the first frame.
- canvas.width=w;canvas.height=h;draw(canvas.getContext('2d',{willReadFrequently:true})!)
+ draw(canvas.getContext('2d',{willReadFrequently:true})!)
  const tex=new T.CanvasTexture(canvas)
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  return tex

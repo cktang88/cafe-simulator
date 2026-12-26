@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import {readable} from '../design/contrast'
 import {stamp} from './brand'
@@ -11,7 +12,7 @@ import type {Brand} from '../sim'
 export function labelCup(cup:T.Group,v:Vessel,brand:Brand,reuse?:T.MeshStandardMaterial){
   const size=Math.min(47,(v.rim-v.floor)*.68)
   const label=reuse??mat(0xfffbea,.78)
-  if(!reuse&&typeof document!=='undefined'){
+  if(!reuse&&canPaint()){
     label.map=canvasTex(384,384,c=>{
       c.fillStyle=readable(brand.color,'#fff7e6')
       c.beginPath();c.arc(192,192,127.5,0,2*Math.PI);c.fill()

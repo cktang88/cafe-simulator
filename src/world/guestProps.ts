@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import {batch,box,canvasTex,cyl,group,mat,plane,shade,shape} from './build'
 
@@ -9,7 +10,7 @@ const bindings=[0x203948,0xa25039,0x2f5146,0x963139,0x705040]
 // Original surfaces printed directly onto 3D geometry. The little displays
 // use unlit materials with subdued white points for indoor brightness.
 function print(w:number,h:number,draw:(c:Ink)=>void,lit=false){
-  const map=typeof document!=='undefined'?canvasTex(w,h,draw):null
+  const map=canPaint()?canvasTex(w,h,draw):null
   return lit?new T.MeshBasicMaterial({map,color:0xbdbdc1}):new T.MeshStandardMaterial({map,roughness:.72})
 }
 
@@ -75,7 +76,7 @@ function laptop(index:number,lap:boolean){
   box(lid,black,0,.09,-.0038,.283,.178,.002,.001)
   plane(lid,print(512,320,laptopDisplay,true),0,.093,-.005,.272,.163,0,Math.PI)
   for(let i=0;i<3;i++)box(lid,track,(i-1)*.008,.089,.0038,.005,.014-.003*Math.abs(1-i),.0007,.0003)
-  if(!lap&&typeof document!=='undefined')shade(root,0,.0001,0,.463,.31,.78,.625)
+  if(!lap&&canPaint())shade(root,0,.0001,0,.463,.31,.78,.625)
   return root
 }
 
@@ -155,7 +156,7 @@ function book(index:number,lap:boolean){
     box(root,paper,sign*.058,.018,0,.079,.004,.174,.002)
   }
   box(root,canvas,0,.005,-.007,.006,.003,.206,.001)
-  if(!lap&&typeof document!=='undefined')shade(root,0,.0001,0,.41,.281,.72,.61)
+  if(!lap&&canPaint())shade(root,0,.0001,0,.41,.281,.72,.61)
   return root
 }
 

@@ -1,3 +1,4 @@
+import {printingSurface} from '../../paint'
 import * as T from 'three'
 import type {Packet} from './model'
 
@@ -7,7 +8,7 @@ export function surfaces(){
   let next=1
   const materials=new WeakMap<T.Material,number>(),maps=new WeakMap<T.Texture,number>()
   const originals=new WeakMap<object,number>(),shared=new Map<string,number>()
-  const work=document.createElement('canvas')
+  const work=printingSurface()
   const ctx=work.getContext('2d',{willReadFrequently:true})!
   function image(source:unknown,into:Packet,limit:number){
     const bitmap=source as HTMLImageElement&{data?:Uint8Array}

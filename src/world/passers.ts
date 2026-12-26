@@ -1,3 +1,4 @@
+import {asset as assetUrl} from '../paint'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -14,7 +15,7 @@ type Source=Awaited<ReturnType<typeof loader.loadAsync>>
 const files=new Map<string,Promise<Source>>()
 function asset(id:string){
   if(!files.has(id)){
-    const url=(import.meta.env?.BASE_URL??'public/')+'people/'+id+'.glb'
+    const url=assetUrl('people/'+id+'.glb')
     files.set(id,loader.loadAsync(url).catch(e=>{files.delete(id);throw e}))
   }
   return files.get(id)!

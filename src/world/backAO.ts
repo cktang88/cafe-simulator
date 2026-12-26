@@ -1,3 +1,4 @@
+import {canPaint,asset} from '../paint'
 import {loading} from './readiness'
 import * as T from 'three'
 
@@ -89,13 +90,13 @@ export function bounceData(path:string){
   let task=buffers.get(path)
   if(!task){
     const loader=new T.FileLoader().setResponseType('arraybuffer')
-    task=loader.loadAsync((import.meta.env?.BASE_URL ?? 'public/')+path) as Promise<ArrayBuffer>
+    task=loader.loadAsync(asset(path)) as Promise<ArrayBuffer>
     buffers.set(path,task)
     task.catch(()=>buffers.delete(path))
   }
   return task
 }
 export async function applyAO(root: T.Object3D, path: string) {
-  if (typeof document === 'undefined') return false
+  if (!canPaint()) return false
   return loading(bounceData(path).then(data=>applyAOBytes(root,data)))
 }

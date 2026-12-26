@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import {canvasTex,mat,random,shape} from './build'
 
@@ -41,7 +42,7 @@ export function pitcherMilk(jug:T.Group,color:number){
   const segments=wall.count/rings-1
   const pool=new T.CircleGeometry(.044,segments)
   const surface=mat(color,.298)
-  if(typeof document!=='undefined')surface.map=meniscus()
+  if(canPaint())surface.map=meniscus()
   const liquid=shape(jug,pool,surface)
   liquid.name='pitcher-milk'
   liquid.frustumCulled=false

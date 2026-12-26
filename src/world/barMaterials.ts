@@ -1,3 +1,4 @@
+import {canPaint,printingSurface} from '../paint'
 // All marks and surface finishes here are procedural. The same geometry can
 // also be built headlessly by the ambient-occlusion baker.
 import * as THREE from 'three'
@@ -8,10 +9,8 @@ export function seeded(seed: number) {
 }
 
 function canvas(w: number, h: number, paint:(c: CanvasRenderingContext2D) => void) {
-  if (typeof document === 'undefined') return new THREE.Texture()
-  const el = document.createElement('canvas')
-  el.width = w
-  el.height = h
+  if (!canPaint()) return new THREE.Texture()
+  const el = printingSurface(w,h)
   paint(el.getContext('2d', {willReadFrequently:true})!)
   const tex = new THREE.CanvasTexture(el)
   tex.colorSpace = THREE.SRGBColorSpace

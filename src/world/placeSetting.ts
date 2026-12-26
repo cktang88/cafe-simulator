@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import type {Activity,Game,Guest,Product,Visit} from '../sim/types'
 import {bases} from '../sim/catalog'
@@ -64,7 +65,7 @@ function water(item:string,seat:Seat) {
   liquid.color.setHex(0xc0d9d9)
   const fill=lathe(root,liquid,[[0,.014],[.026,.014],[.029,.078],[.027,.077],[0,.077]],20)
   fill.castShadow=false
-  if(typeof document!=='undefined')shade(root,0,.0001,0,.145,.137,.61)
+  if(canPaint())shade(root,0,.0001,0,.145,.137,.61)
   return root
 }
 
@@ -89,7 +90,7 @@ export function placeSetting(g:Game,seat:Seat,guest:Guest,member:number,activity
     plate.name='plate-'+pastry.id
     lathe(plate,mat(style.ceramic,.23),[[0,0],[.049,0],[.077,.009],[.077,.013],[.061,.009],[.048,.006],[0,.006]],28)
     let contact:T.Mesh|undefined
-    if(typeof document!=='undefined'){
+    if(canPaint()){
       shade(plate,0,.0001,0,.197,.199,.68)
       contact=shade(plate,0,.0066,0,.15,.126,.49)
     }

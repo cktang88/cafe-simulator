@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import {readable} from '../design/contrast'
 import type {Game,Order,Product} from '../sim'
@@ -57,7 +58,7 @@ function cups(parent:T.Group,g:Game,p:Product,order:Order,count:number,snack:boo
       cyl(cup,top,0,h-.011,0,r-.005,.004,r-.003,19)
     }
   }
-  if(parent.userData.kind==='tray'&&typeof document!=='undefined'){
+  if(parent.userData.kind==='tray'&&canPaint()){
     const contact=new T.MeshBasicMaterial({color:0x291708,transparent:true,opacity:.78,depthWrite:false})
     contact.map=canvasTex(256,224,c=>{
       for(const cup of parent.children){
@@ -80,7 +81,7 @@ function cups(parent:T.Group,g:Game,p:Product,order:Order,count:number,snack:boo
 function print(g:Game){
   const d=resolveDesign(g.decor.theme,g.decor.design)
   const m=mat(d.paper,.83)
-  if(typeof document!=='undefined'){
+  if(canPaint()){
     m.color.setHex(0xffffff)
     m.map=canvasTex(256,256,c=>{
       c.fillStyle=d.paper;c.fillRect(0,0,256,256)
@@ -174,7 +175,7 @@ export function carryOrder(g:Game,o:Order):Parcel|undefined{
         // A four-cup tray has no space between the drinks. Slip the pack
         // underneath in the same two-handed grip.
         if(count===4)sleeve.position.y=-.018-h
-        if(count<4&&typeof document!=='undefined')shade(sleeve,0,0,0,w*1.72,count===1?.221:.118,.64)
+        if(count<4&&canPaint())shade(sleeve,0,0,0,w*1.72,count===1?.221:.118,.64)
         const paper=mat(d.paper,.862)
         box(sleeve,paper,0,h*.5,0,w,h,count===1?.163:count===2?.044:.093,.003)
         plane(sleeve,print(g),0,h+.0005,0,h,h,-Math.PI/2)

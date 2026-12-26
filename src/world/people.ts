@@ -1,3 +1,4 @@
+import {asset} from '../paint'
 import {hairLight,scalpWeight} from './hair'
 import {featureTargets} from './features'
 import * as T from 'three'
@@ -25,7 +26,7 @@ export interface Person {
 // All 21 rigs use the Rocketbox hierarchy. Motion curves are shared within
 // each set of proportions. See docs/people.md for the conversion and license.
 const rigs = { guest: 'ffffmmmmffmmfmfm', staff: 'ffmfm' }
-const path = (key: string) => (import.meta.env?.BASE_URL ?? 'public/') + 'people/' + key + '.glb'
+const path = (key: string) => asset('people/'+key+'.glb')
 const loader = new GLTFLoader()
 const motions = new Map<string, Promise<Map<string, T.AnimationClip>>>()
 type Entry = { ready: Promise<T.Group>, users: number }

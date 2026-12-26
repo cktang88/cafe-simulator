@@ -1,3 +1,4 @@
+import {liveAssets,asset} from '../paint'
 import * as T from 'three'
 import {axes,fieldBytes,roomGrid} from './roomGrid'
 import type {Stage} from './lens'
@@ -25,9 +26,9 @@ export function windowTexture(bytes:Uint8Array){
 
 let source:Promise<Uint8Array>|undefined
 export async function readWindows(){
-  if(typeof window==='undefined'||!import.meta.env?.BASE_URL)return null
+  if(!liveAssets()||!import.meta.env?.BASE_URL)return null
   try{
-    source??=fetch(import.meta.env.BASE_URL+'mat/daylight.bin').then(async r=>{
+    source??=fetch(asset('mat/daylight.bin')).then(async r=>{
       if(!r.ok)throw Error('Missing window field')
       return new Uint8Array(await r.arrayBuffer())
     })

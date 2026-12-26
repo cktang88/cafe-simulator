@@ -1,3 +1,4 @@
+import {liveAssets,asset} from '../paint'
 export const LOD_HEADER=0x31444f4c // LOD1
 import * as T from 'three'
 import type {Lens} from './lens'
@@ -11,7 +12,7 @@ const cached=new Map<Station,Promise<ArrayBuffer>>()
 function indices(id:Station){
   let data=cached.get(id)
   if(!data){
-    data=fetch(import.meta.env.BASE_URL+'bar/'+id+'.lod').then(res=>{
+    data=fetch(asset('bar/'+id+'.lod')).then(res=>{
       if(!res.ok||!res.body)throw Error('Missing station detail')
       return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     })
@@ -71,7 +72,7 @@ export function stationLevels(group:T.Group,bytes:ArrayBuffer){
 }
 
 export function stationLOD(lens:Pick<Lens,'detail'>,group:T.Group,id:Station){
-  if(typeof window!=='undefined'&&import.meta.env?.BASE_URL){
+  if(liveAssets()&&import.meta.env?.BASE_URL){
     // A missing or outdated optimization must never hide the real machine.
     loading(indices(id).then(data=>{
       const swap=stationLevels(group,data)

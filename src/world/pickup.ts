@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import type {Game,Order} from '../sim'
 import {amountDue} from '../sim/cupCheck'
@@ -13,7 +14,7 @@ function slip(root:T.Group,order:Order,z:number){
   const paper=mat(0xfff4da,.85)
   const chit=group(root,0,0,z,order.takeaway?-.061:.044)
   box(chit,paper,0,.00056,0,.079,.001,.096)
-  if(typeof document==='undefined')return chit
+  if(!canPaint())return chit
   const ink=mat(0xfff7e7,.86)
   ink.map=canvasTex(316,384,c=>{
     c.fillStyle='#fffcef'
@@ -69,7 +70,7 @@ function setOut(parent:T.Group,g:Game,order:Order,slot:number){
   const {x,y,z}=bounds.getSize(new T.Vector3())
   root.userData.pickup={width:Math.max(.156,x+.04),height:Math.max(.139,y+.019),depth:z+.169}
   root.add(item)
-  if(typeof document!=='undefined')shade(root,0,0,0,x*1.31+.027,z*1.31+.027,.76,.68)
+  if(canPaint())shade(root,0,0,0,x*1.31+.027,z*1.31+.027,.76,.68)
   const chit=slip(root,order,bounds.max.z+.07)
   root.traverse(o=>o.userData.noBake=true)
   return {root,item,slot,chit,due:amountDue(order)}

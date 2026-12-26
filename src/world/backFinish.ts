@@ -1,3 +1,4 @@
+import {canPaint,asset} from '../paint'
 import type { Brand } from '../sim/types'
 import { weave } from './weave'
 import { oak,type InteriorDesign } from '../sim/design'
@@ -14,8 +15,8 @@ export type Finish =
   'sky'|'fall'|'glow'|'heat'|'cool'|'paper'|'powder'|'dial'|'supplier'
 
 function texture(name: string, color=false) {
-  const map=typeof document==='undefined' ? new T.Texture() :
-    scan(new T.TextureLoader(),(import.meta.env?.BASE_URL ?? 'public/')+'back/'+name+'.webp')
+  const map=!canPaint() ? new T.Texture() :
+    scan(new T.TextureLoader(),asset('back/'+name+'.webp'))
   map.name=name
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.anisotropy = 4
@@ -76,7 +77,7 @@ export function finish(kind: Finish,room:string,d:InteriorDesign=oak,brand?:Bran
     case 'glaze': return standard({map:texture('crumb-d',true), roughness:.28, metalness:.066})
     case 'leaf': return standard({map:texture('leaf-d',true),color:linear(1.18,1.16,1.35), emissive:linear(.005,.008,.001),roughness:.341, side:T.DoubleSide})
     case 'towel': case 'rug': return standard({
-      map:kind==='rug' && brand && typeof document!=='undefined' && d.rug!=='none' &&
+      map:kind==='rug' && brand && canPaint() && d.rug!=='none' &&
         (d.rug!==oak.rug || d.accent!==oak.accent || d.ink!==oak.ink)?
         weave(d,brand,true):texture(kind+'-d',true),
       normalMap:texture('linen-n'), normalScale:new T.Vector2(.72,.72),

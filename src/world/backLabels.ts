@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ingredients } from '../sim/catalog'
@@ -91,7 +92,7 @@ function print(c:CanvasRenderingContext2D,g:Game,selected?:string){
 /** A single diffuse print sheet carries the dated shelf cards and shipping
  * labels. It is only redrawn after an actual lot, identity or selection change. */
 export function stockLabels(b:Shop,g:Game,scope:'stock'|'cold'|'dry'|'desk'='stock'){
-  const atlas=typeof document==='undefined' ? new T.Texture() :
+  const atlas=!canPaint() ? new T.Texture() :
     canvasTex(cardWidth*columns,cardHeight*rows,c=>print(c,g))
   const parts:T.PlaneGeometry[]=[]
   const cards:ShelfCard[]=[]

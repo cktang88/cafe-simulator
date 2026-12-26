@@ -1,3 +1,4 @@
+import {liveAssets,asset} from '../paint'
 import * as T from 'three'
 import {decodeCube} from './probe'
 import type {Stage} from './lens'
@@ -15,7 +16,7 @@ export function stationMaps(bytes:Uint8Array){
 type Maps=ReturnType<typeof stationMaps>
 let shared:Promise<Maps>|undefined
 async function load(){
-  const res=await fetch(import.meta.env.BASE_URL+'bar/steel.bin')
+  const res=await fetch(asset('bar/steel.bin'))
   if(!res.ok||!res.body)throw Error('Missing counter reflections')
   const stream=res.body.pipeThrough(new DecompressionStream('gzip'))
   return stationMaps(new Uint8Array(await new Response(stream).arrayBuffer()))
@@ -60,7 +61,7 @@ export function steelFinish(station:T.Group,maps:Maps,config:Pick<Stage['config'
 
 export type Steel=ReturnType<typeof steelFinish>
 export async function polish(station:T.Group,config:Pick<Stage['config'],'night'>){
-  if(typeof window==='undefined'||!import.meta.env?.BASE_URL||typeof DecompressionStream==='undefined')return
+  if(!liveAssets()||!import.meta.env?.BASE_URL||typeof DecompressionStream==='undefined')return
   // Browsers without gzip support keep the material's analytic highlights.
   try{shared??=load();return steelFinish(station,await shared,config)}
   catch{shared=undefined;return}

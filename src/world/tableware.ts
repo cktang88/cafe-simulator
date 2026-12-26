@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import type {Activity,Game,Product} from '../sim'
 import {designForPiece,resolveDesign} from '../sim/design'
@@ -72,7 +73,7 @@ export function tableDrink(decor:Game['decor'],seat:Seat,product:Product,activit
     }
     if(product.base==='espresso')root.scale.setScalar(.73)
   }
-  if(typeof document!=='undefined')shade(root,0,.0003,0,.19,.185,.68).name='glass-shadow'
+  if(canPaint())shade(root,0,.0003,0,.19,.185,.68).name='glass-shadow'
   contents.set(root,{
     surface:cup.getObjectByName('drink-surface')!,
     body:cup.getObjectByName('cold-fill'),

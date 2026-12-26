@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import {merchPrint,type PrintBrand} from '../identity/merchPrint'
 // Model dimensions are millimeters. The parent group converts to room units.
 // uv follows the print. uv1 retains physical texture scale around curves.
@@ -69,7 +70,7 @@ export function panel(parent:T.Group, finish:T.Material, nx:number, ny:number,
 
 export function decorate(m:T.MeshStandardMaterial, color:string, brand:PrintBrand, detail:boolean) {
   m.color.set(color)
-  if (!brand.name.trim() || typeof document === 'undefined') return
+  if (!brand.name.trim() || !canPaint()) return
   const size = detail ? 512 : 192
   const half = size * .5
   m.map = canvasTex(size, size, c => {

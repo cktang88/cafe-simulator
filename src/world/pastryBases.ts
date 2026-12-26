@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import { bagel, loaf } from './pastryBread.ts'
 import { model } from './build.ts'
@@ -223,7 +224,7 @@ function brownie(k:Dough) {
 // The scanned croissant is licensed with the other café assets. A rolled
 // procedural version also works offline during tests or if a scan fails.
 async function croissant(k:Dough) {
-  if(typeof document!=='undefined') {
+  if(canPaint()) {
     try {
       const scan=await model('croissant')
       scan.scale.setScalar(.81)

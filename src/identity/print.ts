@@ -1,3 +1,4 @@
+import {canPaint,printingSurface} from '../paint'
 import type {Brand} from '../sim'
 import {monogram,visibleName} from '../sim/print'
 import {cuts} from './marks'
@@ -23,7 +24,7 @@ function circle(r:number,width:number) {
 
 let ruler:CanvasRenderingContext2D|null
 function width(text:string,family:string,weight:number,size:number) {
-  if(typeof document!=='undefined')ruler??=document.createElement('canvas').getContext('2d')
+  if(canPaint())ruler??=printingSurface().getContext('2d')
   if(!ruler)return text.length*size*.65
   ruler.font=weight+' '+size+'px '+family
   return ruler.measureText(text).width

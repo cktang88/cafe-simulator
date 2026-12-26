@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import type {Game,TableReset} from '../sim'
 import {designForPiece,resolveDesign} from '../sim/design'
@@ -16,7 +17,7 @@ export function usedSetting(g:Game,seat:Seat,r:TableReset,member:number){
   const seed=random(Math.floor(1073*r.from)+seat.slot*1024+member*3)
   const surface=(p:ReturnType<typeof tablePlace>,size:number)=>{
     const part=group(root,p.x,p.y+.0005,p.z,seat.yaw+(seed()-.52)*1.93)
-    if(size&&typeof document!=='undefined')shade(part,0,0,0,size,size,.61)
+    if(size&&canPaint())shade(part,0,0,0,size,size,.61)
     return part
   }
   const dish=tablePlace(item,seat)

@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -105,7 +106,7 @@ export function shapingTool(group:T.Group,dough:T.InstancedMesh,k:Dough){
     const m=new T.MeshStandardMaterial({vertexColors:true,
       roughness:layer===metal?.32:.54,metalness:layer===metal?.79:.014})
     const geo=mergeGeometries(layer.piecesForTray())
-    if(layer===wood&&typeof document!=='undefined'){
+    if(layer===wood&&canPaint()){
       // Use the same walnut scan as the furniture, with the grain following
       // the long axis of the handle. Shared maps outlive a recipe change.
       m.map=texture('walnut-d')

@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import type {ProductDesign} from '../sim'
 import {housePour,type Pour} from '../sim/pours'
 import {canvasTex, random} from './build'
@@ -94,7 +95,7 @@ function dust(c:Brush, rng:()=>number, cocoa:boolean) {
 }
 
 export function surfaceMap(p:ProductDesign, blend:Blend, detail:boolean, finish:boolean) {
-  if (typeof document==='undefined') return null
+  if (!canPaint()) return null
   const id = p.base, iced = p.temp==='iced', c0 = blend.top
   const pattern = finish ? housePour(p) : undefined
   const art = pattern && pattern !== 'plain'

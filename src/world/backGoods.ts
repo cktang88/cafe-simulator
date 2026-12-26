@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import type { Brand, Product } from '../sim'
 import { bases } from '../sim/catalog'
@@ -82,7 +83,7 @@ export function ovenGoods(root:T.Group,brand?:Brand){
   for(const b of bases)if(b.category==='bakery')recipe({base:b.id,flavor:'',topping:standard(b.id)},false)
   // Use the same local scan and PBR textures as the pastry case. The rolled
   // procedural shape works immediately, offline and in headless checks.
-  if(typeof document!=='undefined' && import.meta.env?.BASE_URL) {
+  if(canPaint() && import.meta.env?.BASE_URL) {
     let active=true
     parchment.geometry.addEventListener('dispose',()=>{active=false})
     void loading(model('croissant').then(group=>{

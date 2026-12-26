@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { Brand } from '../sim/types'
@@ -316,7 +317,7 @@ export class Shop {
     this.batches.clear()
     // Bare-three and the CPU baker run without Vite. Their drivers can apply
     // local bytes directly, avoiding relative HTTP requests on the server.
-    if (import.meta.env?.BASE_URL && typeof document !== 'undefined') {
+    if (import.meta.env?.BASE_URL && canPaint()) {
       applyAO(this.root,'back/'+this.room+'.ao').catch(() => false)
     }
     return this.root

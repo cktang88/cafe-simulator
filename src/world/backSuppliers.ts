@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import { canvasTex } from './build'
 import { surfaceGrid, type Shop, type V } from './backKit'
@@ -63,7 +64,7 @@ function supplier(c:CanvasRenderingContext2D,id:string){
 }
 
 export function supplierSheet(){
-  const map=typeof document==='undefined'?new T.Texture():
+  const map=!canPaint()?new T.Texture():
     canvasTex(columns*cell,rows*cell,c=>keys.forEach((id,i)=>{
       c.save()
       c.translate(i%columns*cell,Math.floor(i/columns)*cell)

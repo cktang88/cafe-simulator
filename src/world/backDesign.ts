@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import { oak, type InteriorDesign } from '../sim/design'
 import { counterMaterial, flooring, lampColor, plaster, polish } from './finishes'
@@ -23,7 +24,7 @@ export const benchFinish=(d:D)=>changed(d,'worktop','counter','timber')?d.workto
 export function houseMaterial(kind:Finish,d:D){
   // The workroom walls repeat every two metres. Scale maps to the same
   // physical millimetres as the dining area, preserving the tile joints.
-  if(typeof document==='undefined')return
+  if(!canPaint())return
   if(kind==='concrete'&&changed(d,'floor','tile','contrast','grout','tileWidth','joint','tileAngle')){
     return flooring(d,5/1.6,5/1.6)
   }

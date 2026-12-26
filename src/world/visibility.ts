@@ -1,3 +1,4 @@
+import {asset} from '../paint'
 import * as T from 'three'
 import {cpuMask} from './clip/frame'
 
@@ -5,7 +6,7 @@ import {cpuMask} from './clip/frame'
 // ordinary clipping available, and never delays the first scene render.
 let shared:Promise<ArrayBuffer>|undefined
 function rasterBytes(){
-  if(!shared)shared=fetch(import.meta.env.BASE_URL+'engine/raster.wasm')
+  if(!shared)shared=fetch(asset('engine/raster.wasm'))
     .then(res=>{if(!res.ok)throw Error('Missing visibility module');return res.arrayBuffer()})
     .catch(err=>{shared=undefined;throw err})
   return shared

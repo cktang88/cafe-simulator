@@ -1,3 +1,4 @@
+import {liveAssets} from '../paint'
 import type * as T from 'three'
 import {applyAOBytes,bounceData} from './backAO'
 import {choices,type InteriorDesign} from '../sim/design'
@@ -47,7 +48,7 @@ export function decodeSeats(buffer:ArrayBuffer){
 type Lookup=ReturnType<typeof decodeSeats>
 let bank:Promise<Lookup>|undefined
 export async function chairBank(){
-  if(typeof window==='undefined'||!import.meta.env?.BASE_URL)return
+  if(!liveAssets()||!import.meta.env?.BASE_URL)return
   try{
     bank??=bounceData('mat/chairs.ao').then(decodeSeats)
     return await bank

@@ -1,3 +1,4 @@
+import {canPaint} from '../paint'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Brand, Game, Product } from '../sim/types'
@@ -185,7 +186,7 @@ export function workSheet(recipe:Product,brand:Brand){
 export function shapeBatch(b:Shop,g:Game,now=()=>performance.now()) {
   // Ask for the small shared walnut scan alongside the room. Waiting until
   // the stroke starts can show an untextured handle for the first frame.
-  if(typeof document!=='undefined')texture('walnut-d')
+  if(canPaint())texture('walnut-d')
   let current:ReturnType<typeof workSheet>|undefined
   let drawn=0,start:number|undefined,from=0
   const target=()=>b.focus?.bay==='bench'?(b.focus.shaped?1:b.focus.drag??0):0

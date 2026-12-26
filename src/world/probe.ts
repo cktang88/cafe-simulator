@@ -1,3 +1,4 @@
+import {liveAssets,asset} from '../paint'
 import * as T from 'three'
 import {environment} from './build'
 
@@ -6,7 +7,7 @@ import {environment} from './build'
 // Headless tools and browsers without gzip streams keep the HDR fallback.
 let shared:Promise<T.Texture>|undefined
 export function ibl(_software=false):Promise<T.Texture>{
-  if(typeof window==='undefined'||!import.meta.env?.BASE_URL||typeof DecompressionStream==='undefined')return environment()
+  if(!liveAssets()||!import.meta.env?.BASE_URL||typeof DecompressionStream==='undefined')return environment()
   return shared??=environmentLight().catch(()=>environment()).catch(e=>{shared=undefined;throw e})
 }
 
@@ -18,7 +19,7 @@ export function environmentLight(){
   return once
 }
 async function loadProbe(){
-  const res=await fetch(import.meta.env.BASE_URL+'mat/cafe.pmrem')
+  const res=await fetch(asset('mat/cafe.pmrem'))
   if(!res.ok||!res.body)throw Error('Missing reflection probe')
   const stream=res.body.pipeThrough(new DecompressionStream('gzip'))
   return decodeProbe(new Uint8Array(await new Response(stream).arrayBuffer()))

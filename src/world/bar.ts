@@ -1,3 +1,4 @@
+import {liveAssets} from '../paint'
 import type { Group } from 'three'
 import { coffeeTools } from './barCoffee.ts'
 import { blendTools } from './barBlend.ts'
@@ -20,7 +21,7 @@ function station(name:string,file:string,...parts:Array<(kit:Fixture)=>void>) {
       const kit = new Fixture()
       for (const part of parts) part(kit)
       const group = kit.finish(name)
-      if (typeof window === 'undefined' || !import.meta.env?.BASE_URL) return group
+      if (!liveAssets() || !import.meta.env?.BASE_URL) return group
       template = group
       void applyAO(template,'bar/'+file+'.ao').catch(()=>false)
     }
