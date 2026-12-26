@@ -1,10 +1,10 @@
 import {sign,type OnPrint} from './liveSigns'
-import {readable,printColors} from '../design/contrast'
+import {printColors} from '../design/contrast'
 import * as T from 'three'
 import type {Game} from '../sim'
-import {batch,box,canvasTex,group,plane,rod,texture} from './build'
+import {batch,box,group,plane,rod,texture} from './build'
 import {tilework} from './tile'
-import {stamp} from './brand'
+import {weave} from './weave'
 import {lettering} from './retailCards'
 import type {Palette} from './interior'
 
@@ -49,29 +49,7 @@ export function menuTexture(m:Palette,g:Game,watch?:OnPrint){
 function runner(g:T.Group,m:Palette,state:Game){
   const d=m.design
   if(d.rug==='none')return
-  const rug=canvasTex(1024,640,c=>{
-    c.fillStyle=d.ink;c.fillRect(0,0,1024,640)
-    const colors=[d.accent,d.metal,d.wood,d.paper,d.panels]
-    for(let j=0;j<(d.rug==='kilim'?7:2);j++){
-      c.strokeStyle=colors[j%5];c.lineWidth=9;c.strokeRect(9+11*j,9+11*j,1006-22*j,622-22*j)
-    }
-    if(d.rug==='monogram'){
-      stamp(c,{...state.brand,color:readable(d.ink,d.paper)},512,320,253)
-    }else if(d.rug==='woven'){
-      for(let i=0;i<20;i++){
-        c.fillStyle=colors[i%2?2:1]
-        c.fillRect(63+i*47,28,9,584)
-      }
-      c.fillStyle=d.paper
-      for(const i of [47,58,580,591])c.fillRect(29,i,966,6)
-    }else for(let i=0;i<11;i++)for(let j=0;j<6;j++){
-      c.save();c.translate(123+78*i,122+79*j);c.rotate(Math.PI/4)
-      for(let l=0;l<4;l++){
-        c.fillStyle=colors[(i+j+l)%5];c.fillRect(-25+l*6,-25+l*6,50-12*l,50-12*l)
-      }
-      c.restore()
-    }
-  })
+  const rug=weave(d,state.brand)
   const mat=new T.MeshStandardMaterial({map:rug,normalMap:texture('linen-n',2.4,1.24),roughness:.97})
   plane(g,mat,0,.003,-7.23,2.43,1.374,-Math.PI/2,0).rotation.z=Math.PI
 }

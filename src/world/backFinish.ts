@@ -1,3 +1,5 @@
+import type { Brand } from '../sim/types'
+import { weave } from './weave'
 import { oak,type InteriorDesign } from '../sim/design'
 import { houseMaterial, housePigment } from './backDesign'
 import { supplierSheet } from './backSuppliers'
@@ -23,7 +25,7 @@ function texture(name: string, color=false) {
 
 const linear = (r:number,g:number,b:number) => new T.Color().setRGB(r,g,b)
 
-export function finish(kind: Finish,room:string,d:InteriorDesign=oak): T.Material {
+export function finish(kind: Finish,room:string,d:InteriorDesign=oak,brand?:Brand): T.Material {
   const custom=houseMaterial(kind,d)
   if(custom){
     custom.name=kind
@@ -74,7 +76,10 @@ export function finish(kind: Finish,room:string,d:InteriorDesign=oak): T.Materia
     case 'glaze': return standard({map:texture('crumb-d',true), roughness:.28, metalness:.066})
     case 'leaf': return standard({map:texture('leaf-d',true),color:linear(1.18,1.16,1.35), emissive:linear(.005,.008,.001),roughness:.341, side:T.DoubleSide})
     case 'towel': case 'rug': return standard({
-      map:texture(kind+'-d',true), normalMap:texture('linen-n'), normalScale:new T.Vector2(.72,.72),
+      map:kind==='rug' && brand && typeof document!=='undefined' && d.rug!=='none' &&
+        (d.rug!==oak.rug || d.accent!==oak.accent || d.ink!==oak.ink)?
+        weave(d,brand,true):texture(kind+'-d',true),
+      normalMap:texture('linen-n'), normalScale:new T.Vector2(.72,.72),
       side:T.DoubleSide, roughness:.91,
     })
     case 'paper': return standard({roughness:.81, map:texture('crumb-d',true), side:T.DoubleSide})

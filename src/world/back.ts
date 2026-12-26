@@ -14,7 +14,7 @@ export function makeKitchen(game?: Game) {
 }
 
 export function makeStock(game?: Game) {
-  const shop = new Shop('stock',game && resolveDesign(game.decor.theme,game.decor.design))
+  const shop = new Shop('stock',game && resolveDesign(game.decor.theme,game.decor.design),game?.brand)
   buildRoom(shop)
   storeroom(shop, game)
   return shop.finish()

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import type { Brand } from '../sim/types'
 import { oak, type InteriorDesign } from '../sim/design'
 import { applyAO } from './backAO'
 import type { BackFocus } from './backView'
@@ -34,7 +35,7 @@ export class Shop {
   private plants=0
   private watchers:(()=>boolean)[]=[]
 
-  constructor(readonly room: 'kitchen'|'stock',readonly design:InteriorDesign=oak) {
+  constructor(readonly room: 'kitchen'|'stock',readonly design:InteriorDesign=oak,readonly brand?:Brand) {
     this.state = 7412
     this.root.name = room
     this.root.userData.colliders = this.colliders
@@ -212,7 +213,7 @@ export class Shop {
     const tint = typeof surface === 'number' ? surface : typeof surface === 'string' ? 0xffffff : surface[1]
     let batch = this.batches.get(kind)
     if (!batch) {
-      batch = {mat:finish(kind,this.room,this.design),pieces:[],verts:0,indices:0}
+      batch = {mat:finish(kind,this.room,this.design,this.brand),pieces:[],verts:0,indices:0}
       this.batches.set(kind,batch)
     }
     batch.pieces.push({geo,matrix:this.pose.clone().multiply(matrix(p,rotation,scale)),color:new T.Color(tint),uv,bind:this.bind})

@@ -34,7 +34,7 @@ export function houseMaterial(kind:Finish,d:D){
   }
 }
 
-// Timber trim, floor cloth and fitted hardware follow the
+// Timber trim and fitted hardware follow the
 // front room. Leave food colours, glass and commercial steel untouched.
 export function housePigment(m:T.MeshStandardMaterial,kind:Finish,d:D){
   if(kind==='wood'||kind==='beech'){
@@ -57,11 +57,8 @@ export function housePigment(m:T.MeshStandardMaterial,kind:Finish,d:D){
     }
   }else if(kind==='glow'){
     if(changed(d,'bulb','brightness'))m.emissive.copy(lampColor(d.bulb)).multiplyScalar(d.brightness*.0236)
-  }else if(kind==='rug'){
-    m.color.multiply(wash(d.accent,oak.accent))
   }
 }
-
 
 // Eggs and butter share a material batch with the ceramics. Apply glazing
 // per bowl or plate, before vertex merging and indirect lighting.
