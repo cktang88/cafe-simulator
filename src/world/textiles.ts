@@ -42,7 +42,7 @@ export function knit(m:T.MeshStandardMaterial,key:string){
   const style=garments[key]
   if(!style)return
   const base=m.onBeforeCompile
-  m.customProgramCacheKey=()=>'counter-knit-1'
+  m.customProgramCacheKey=()=>'counter-knit-2'
   m.onBeforeCompile=(shader,renderer)=>{
     base.call(m,shader,renderer)
     shader.uniforms.knitStyle={value:style}
@@ -58,7 +58,14 @@ export function knit(m:T.MeshStandardMaterial,key:string){
         float height=yarnPoint.y;
         float sleeve=abs(yarnPoint.x);
         float value=dot(pattern,vec3(.3,.59,.11));
-        float pixelWidth=fwidth(height);
+        // Evaluate derivatives before branching on per-fragment values.
+        vec2 stitch=vec2(0.),footprint=vec2(0.);
+        if(knitStyle==3.){
+          float y=height-1.315-.051*min(1.,sleeve*5.);
+          y+=max(0.,sleeve-.165)*.68;
+          stitch=vec2(yarnPoint.x+.33*yarnPoint.z,y)*201.;
+          footprint=fwidth(stitch);
+        }
         if(knitStyle==1.) {
           // Wine ribbed knit and charcoal winter hosiery.
           if(height>1.035 && sleeve<.50 && pattern.r<.26)
@@ -71,9 +78,7 @@ export function knit(m:T.MeshStandardMaterial,key:string){
             pattern=mix(pattern,vec3(.023,.019,.023)*(.56+value),.958);
         }else if(knitStyle==3. && height>1.017 && sleeve<.557 && value>.156){
           // A ring of stepped lozenges and double stripes around the yoke.
-          float y=height-1.315-.051*min(1.,sleeve*5.);
-          y+=max(0.,sleeve-.165)*.68;
-          vec2 cell=floor(vec2(yarnPoint.x+.33*yarnPoint.z,y)*201.+.5);
+          vec2 cell=floor(stitch+.5);
           float v=abs(cell.y);
           float u=abs(mod(cell.x+7.,14.)-7.);
           float diamond=u+v*.79;
@@ -82,7 +87,17 @@ export function knit(m:T.MeshStandardMaterial,key:string){
           if(v==14. || v==16. || v==10. || (diamond>=4. && diamond<6.))wool=pine;
           if(diamond<2.9 || v==12. || (v>6. && v<=8. && u<2.))wool=red;
           if(v>17. && mod(cell.x+mod(cell.y,8.),10.)<1. && mod(cell.y,5.)==0.)wool=red;
-          float visibility=1.-smoothstep(.004,.016,pixelWidth);
+          // Resolve individual stitches up close. Let the narrow stripes
+          // merge to a knitted band across the room and fade into the scan
+          // before their one-stitch period can shimmer. The yoke stops
+          // above the elbow instead of stretching around the forearm.
+          float span=max(footprint.x,footprint.y);
+          float visibility=(1.-smoothstep(.186,.257,sleeve))*(1.-smoothstep(1.73,4.,span));
+          float border=1.-smoothstep(1.5,4.5,abs(abs(stitch.y)-13.));
+          float lozenge=abs(mod(stitch.x+7.,14.)-7.)+.79*abs(stitch.y);
+          float motif=1.-smoothstep(2.,6.3,lozenge);
+          vec3 average=mix(vec3(.89,.804,.678),vec3(.348,.286,.237),max(.64*border,motif));
+          wool=mix(wool,average,smoothstep(.31,1.19,span));
           pattern=mix(pattern,wool*(.37+value),visibility);
         }else if(knitStyle==4. && height>.80 && pattern.r>2.75*pattern.g){
           pattern=vec3(.224,.086,.041)*clamp(value*5.,.23,1.55);
