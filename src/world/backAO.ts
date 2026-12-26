@@ -1,3 +1,4 @@
+import {loading} from './readiness'
 import * as T from 'three'
 
 export const RGB_MAGIC = 0x32414f43 // COA2, linear RGB irradiance multipliers
@@ -83,9 +84,18 @@ export function applyAOBytes(root: T.Object3D, bytes: ArrayBuffer): boolean {
   return true
 }
 
+const buffers = new Map<string,Promise<ArrayBuffer>>()
+export function bounceData(path:string){
+  let task=buffers.get(path)
+  if(!task){
+    const loader=new T.FileLoader().setResponseType('arraybuffer')
+    task=loader.loadAsync((import.meta.env?.BASE_URL ?? 'public/')+path) as Promise<ArrayBuffer>
+    buffers.set(path,task)
+    task.catch(()=>buffers.delete(path))
+  }
+  return task
+}
 export async function applyAO(root: T.Object3D, path: string) {
   if (typeof document === 'undefined') return false
-  const loader = new T.FileLoader().setResponseType('arraybuffer')
-  const data = await loader.loadAsync((import.meta.env?.BASE_URL ?? 'public/') + path)
-  return applyAOBytes(root, data as ArrayBuffer)
+  return loading(bounceData(path).then(data=>applyAOBytes(root,data)))
 }

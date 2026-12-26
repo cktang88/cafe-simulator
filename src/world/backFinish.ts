@@ -1,3 +1,4 @@
+import {scan} from './readiness'
 import * as T from 'three'
 import { nearby } from './backLight'
 
@@ -9,7 +10,7 @@ export type Finish =
 
 function texture(name: string, color=false) {
   const map=typeof document==='undefined' ? new T.Texture() :
-    new T.TextureLoader().load((import.meta.env?.BASE_URL ?? 'public/')+'back/'+name+'.webp',()=>{})
+    scan(new T.TextureLoader(),(import.meta.env?.BASE_URL ?? 'public/')+'back/'+name+'.webp')
   map.name=name
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.anisotropy = 4

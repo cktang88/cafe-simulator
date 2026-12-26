@@ -1,3 +1,4 @@
+import {scan} from './readiness'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -21,7 +22,7 @@ export function environment(){
 export function texture(name:string,x=1,y=1){
  const id=[name,x,y].join('-')
  if(!sources.has(id)){
-  const map=loader.load(url(name+'.webp'),()=>{})
+  const map=scan(loader,url(name+'.webp'))
   map.name=name
   if(name.endsWith('-d'))map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping
