@@ -49,3 +49,35 @@ NC State Extension Gardener Plant Toolbox. The image numbers below refer to the 
 
 - ficus-elastica0.jpg Margaret Shear, “Houseplant” (#8128), [CC BY-SA 4.0](http://creativecommons.org/licenses/by-sa/4.0/legalcode)
 - ficus-elastica1.jpg Kathleen Moore, “Variegated Leaf” (#8129), [CC BY 2.0](http://creativecommons.org/licenses/by/2.0/legalcode)
+
+### Window and entrance specimens
+
+The pots at the entrance to [Tatte](https://tattebakery.com/locations/) (tatloc-26 in the room study) carry a low skirt of leaves and a much higher crown. A different combination works at eye level. At [Wedgewood-Houston](https://www.elegycoffee.com/pages/weho) the plants alternate tall narrow shoots with low rounded leaves in glazed cylinders and ribbed pots (weho-03). Strong growth on one edge of the shelf leaves clear views through the next bay.
+
+The [NC State Extension Gardener Plant Toolbox](https://plants.ces.ncsu.edu/) examples below show the branching, axial clusters and undulating leaf edges of bay, the lobed leaves and raised flower clusters of garden geraniums, and two contrasting shapes for the inside ledge. The accompanying study preserves the original files with attribution. Their use is limited to visual reference.
+
+## [Laurus nobilis](https://plants.ces.ncsu.edu/plants/laurus-nobilis/)
+
+- laurus-nobilis1.png K. Andre, “Laurus nobilis in a pot” (#40387), [CC BY 2.0](http://creativecommons.org/licenses/by/2.0/legalcode)
+- laurus-nobilis2.png Manuelo, “Laurus nobilis” (#40386), [CC BY 2.0](http://creativecommons.org/licenses/by/2.0/legalcode)
+- laurus-nobilis3.jpg Forest and Kim Starr, “Laurus nobilis” (#7382), [CC BY 2.0](http://creativecommons.org/licenses/by/2.0/legalcode)
+
+## [Pelargonium × hortorum](https://plants.ces.ncsu.edu/plants/pelargonium-hortorum/)
+
+- pelargonium-hortorum0.jpg Forest and Kim Starr, “Flowers” (#118), [CC BY 2.0](http://creativecommons.org/licenses/by/2.0/legalcode)
+- pelargonium-hortorum1.jpg Leonora Enking, “Mature plants” (#6920), [CC-BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)
+- pelargonium-hortorum2.jpg Leonora Enking, “Grouping of plants” (#6921), [CC-BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)
+- pelargonium-hortorum3.jpg Forest and Kim Starr, “Leaves” (#6922), [CC BY 2.0](http://creativecommons.org/licenses/by/2.0/legalcode)
+
+## [Peperomia obtusifolia](https://plants.ces.ncsu.edu/plants/peperomia-obtusifolia/)
+
+- peperomia-obtusifolia0.jpeg Jerzy Opiola, “Form” (#30632), [CC BY-SA 4.0](http://creativecommons.org/licenses/by-sa/4.0/legalcode)
+- peperomia-obtusifolia4.jpeg Proofsuit, “Stem and Leaves” (#30635), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.en)
+- peperomia-obtusifolia8.jpeg James Steakley, “Form” (#30631), [CC BY-SA 4.0](http://creativecommons.org/licenses/by-sa/4.0/legalcode)
+
+## [Chlorophytum comosum](https://plants.ces.ncsu.edu/plants/chlorophytum-comosum/)
+
+- chlorophytum-comosum0.jpg Maja Dumat, “Form” (#8115), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/legalcode)
+- chlorophytum-comosum1.jpeg Joanne Kollar (Pitt County), “Chlorophytum comosum, Spider Plant, houseplant view” (#40370), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/legalcode)
+- chlorophytum-comosum8.jpeg Hope Duckworth, “C. comosum 'Vittatum' (Cabarrus County,NC)” (#38417), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/legalcode)
+- chlorophytum-comosum9.jpeg Valerie Everett, “C. comosum 'Vittatum' plantlets” (#38421), [CC-BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)
