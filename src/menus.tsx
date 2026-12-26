@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Star, ArrowRight, Music, SkipForward, Lightbulb, Check, Download, Store, BookHeart } from 'lucide-react'
+import { Star, ArrowRight, Music, SkipForward, Lightbulb, Check, BookHeart } from 'lucide-react'
 import {type Game, formatTime, money, weekday, profit, spending, restockQuote, chooseEvent} from './sim'
 import {sound,playlist} from './audio'
 import type {PanelProps} from './management/common'
-import type {Save} from './state'
+import {SaveFiles,type SaveProps} from './SaveFiles'
 
 export {Desk,tabs} from './management/Ledger'
 
@@ -36,21 +36,15 @@ export function Journal({g}:{g:Game}){
  return <><h2>Shift journal</h2><div className="filters">{['all','review','loss','sale','regulars'].map(x=><button key={x} aria-pressed={x===page} onClick={()=>set(x)}>{x}</button>)}</div>
  {page==='regulars'?Object.keys(g.regulars).length?Object.entries(g.regulars).sort((a,b)=>b[1]-a[1]).map(([name,n])=><div className="entry" key={name}><b>{name} · {n} visits</b><span>Last visit on day {g.visits[name]?.day} · {g.visits[name]?.rating}★<br/>{g.products.find(p=>p.id===g.visits[name]?.favorite)?.name}</span></div>):<p>Serve your first customer to start a guest book.</p>:entries.length?entries.map((l,i)=><div key={i} className={'entry '+l.kind}><b>Day {l.day} · {formatTime(l.time)}</b>{l.text}</div>):<p>No entries yet. Open the café to welcome your first guests.</p>}</>
 }
-export function Settings({save,reset,close,notify,render,quality,setQuality}:{save:Save,reset:()=>void,close:()=>void,notify:(s:string)=>void,render:()=>void,quality:boolean,setQuality:(b:boolean)=>void}){
- const [confirm,set]=useState(false)
+export function Settings({close,render,quality,setQuality,...files}:SaveProps&{close:()=>void,render:()=>void,quality:boolean,setQuality:(b:boolean)=>void}){
  const update=()=>{sound.save();render()}
  return <><span className="eyebrow">Café Days</span><h2>Settings</h2>
+ {files.recovery!==null&&<SaveFiles {...files}/>}
  <div className="row"><b>Sound</b><button className="mini" onClick={()=>{sound.enabled=!sound.enabled;update()}}>{sound.enabled?'On':'Off'}</button></div>
  <div className="row"><Music size={18}/> {playlist[sound.current()]}<button className="round" title="Next track" onClick={sound.next}><SkipForward size={17}/></button></div>
  {(['volume','ambience'] as const).map(k=><label className="row" key={k}>{k==='volume'?'Music':'Café sounds'}<input type="range" min="0" max="1" step=".01" value={sound[k]} onChange={e=>{sound[k]=+e.target.value;update()}}/></label>)}
  <div className="row"><Lightbulb size={17}/> Animated lighting & guests<button className="mini" onClick={()=>setQuality(!quality)}>{quality?'On':'Off'}</button></div>
- <p>Progress saves automatically on this device. The clock pauses in panels and when you switch tabs.</p>
- {save.stage!=='identity'&&<><button className="choice" onClick={()=>{
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([JSON.stringify(save)],{type:'application/json'}))
- a.download='cafe-days-'+save.game.day+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);notify('Save exported')
- }}><strong><Download size={16}/> Export save</strong></button>
- {!confirm?<button className="choice" onClick={()=>set(true)}><strong><Store size={16}/> Start a new café</strong></button>:<><p>Replace this café and all its saved progress?</p><div className="row"><button onClick={()=>set(false)}>Keep café</button><button className="mini danger" onClick={reset}>Replace saved game</button></div></>}</>}
+ {files.recovery===null&&<SaveFiles {...files}/>}
  <button className="solid wide" onClick={close}><Check size={18}/> Done</button></>
 }
 

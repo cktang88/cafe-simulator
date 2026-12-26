@@ -10,7 +10,8 @@ import '@fontsource/ibm-plex-mono/latin-500.css'
 import './base.css'
 import './game.css'
 import { ArrowRight,Check,Coffee,Settings2,Volume2,VolumeX,X, CircleHelp, DoorClosed } from 'lucide-react'
-import {load,write,fresh} from './state'
+import {openStore,type Save,type WriteState} from './state'
+import {preference,setPreference} from './preferences'
 import {sound} from './audio'
 import {tick,openDay,nextDay,closeDay,serveOrder,startOrder,finishOrder,formatTime,money} from './sim'
 import {BrandEditor} from './Brand'
@@ -23,11 +24,15 @@ import './opening.css'
 const Studio=lazy(()=>import('./design/Studio'))
 
 function App(){
- const [save,setSave]=useState(load)
+ const [store]=useState(openStore)
+ const [save,setSave]=useState(store.initial)
+ const saveState=useRef<WriteState>(store.recovery!==null?'protected':store.accessible?'saved':'unavailable')
+ const previousNotice=useRef('')
+ const [session,restart]=useReducer(n=>n+1,0)
  const {game:g,stage}=save
  const [tab,setTab]=useState(stage==='menu'?'menu':'')
  const studioBack=useRef('')
- const [popup,show]=useState('')
+ const [popup,show]=useState(store.recovery!==null?'settings':'')
  const [speed,setSpeed]=useState(1)
  const [paused,pause]=useState(g.phase==='open'||g.phase==='closing')
  const [edit,setEdit]=useState(false)
@@ -40,15 +45,25 @@ function App(){
  const [toast,flash]=useState('')
  const timer=useRef(0)
  const [,draw]=useReducer(n=>n+1,0)
- const [quality,qualityState]=useState(()=>localStorage.getItem('cd.fx')!=='off'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
- const setQuality=(v:boolean)=>{qualityState(v);localStorage.setItem('cd.fx',v?'on':'off')}
+ const [quality,qualityState]=useState(()=>preference('fx')!=='off'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
+ const setQuality=(v:boolean)=>{qualityState(v);setPreference('fx',v?'on':'off')}
  const playing=stage==='play'&&!edit
  const setup=stage==='menu'
  const ticket=g.orders.find(o=>o.id===selected)??g.orders.find(o=>o.assigned==='player'&&o.status==='ready')??g.orders.find(o=>o.status==='waiting')??g.orders[0]
  const live=g.phase==='open'||g.phase==='closing'
  const locked=!!(popup||tab||g.event||discard!==null||manual||!playing||room!=='floor')
  const msg=(s:string)=>{flash(s);clearTimeout(timer.current);timer.current=window.setTimeout(()=>flash(''),2700)}
- const persist=()=>{if(!write(save))msg('Storage full. Export a save in Settings.')}
+ const record=(data:Save,replace=false)=>{
+   const result=store.write(data,replace)
+   saveState.current=result
+   if(result!=='saved'&&(previousNotice.current!==result||replace)){
+     msg(result==='protected'?'Original save protected. Check Settings.':result==='conflict'?
+       'Another tab changed this café. Export before reloading.':'Autosave unavailable. Export a save in Settings.')
+   }
+   previousNotice.current=result
+   return result
+ }
+ const persist=()=>record(save)
  const change=(fn:()=>unknown)=>{
    const result=fn();if(typeof result==='string'&&result){msg(result);return false}
    persist();draw();return true
@@ -109,7 +124,12 @@ function App(){
    window.addEventListener('keydown',handle)
    return ()=>window.removeEventListener('keydown',handle)
  })
- const reset=()=>{const s=fresh();write(s);setSave(s);setTab('');show('');setEdit(false);visit('floor');make('');ask(null);select('');pause(false);setSpeed(1);setEditing(false);setDirty(false)}
+ const replace=(s:Save)=>{
+   if(record(s,true)==='conflict')return
+   setSave(s);restart();setTab(s.stage==='menu'?'menu':'');show('');setEdit(false);visit('floor')
+   make('');ask(null);select('');pause(s.game.phase==='open'||s.game.phase==='closing')
+   setSpeed(1);setEditing(false);setDirty(false)
+ }
  const controls=<div className="tools">
  <button className="glass circle" aria-label={sound.enabled?'Mute sound':'Enable sound'} title={sound.enabled?'Mute sound':'Enable sound'} onClick={()=>{sound.enabled=!sound.enabled;sound.save();draw()}}>{sound.enabled?<Volume2 size={20}/>:<VolumeX size={20}/>}</button>
  <button className="glass circle" aria-label="Settings" title="Settings" onClick={()=>show('settings')}><Settings2 size={20}/></button>
@@ -119,12 +139,12 @@ function App(){
  let sheet:ReactNode=null
  const cancel=()=>{if(discard!==null)ask(null);else show('')}
  if(discard!==null)sheet=<><h2>Leave this recipe?</h2><p>Changes to this draft will be lost.</p><div className="row"><button onClick={cancel}>Keep editing</button><button className="mini danger" onClick={()=>{move(discard);ask(null)}}>Discard</button></div></>
- else if(popup==='settings')sheet=<Settings save={save} notify={msg} render={draw} close={cancel} reset={reset} quality={quality} setQuality={setQuality}/>
+ else if(popup==='settings')sheet=<Settings save={save} notify={msg} render={draw} close={cancel} replace={replace} state={saveState.current} recovery={store.recovery} quality={quality} setQuality={setQuality}/>
  else if(popup==='journal')sheet=<Journal g={g}/>
  else if(popup==='guide')sheet=<Guide/>
  else if(popup==='closing')sheet=<><DoorClosed/><h2>Close early?</h2><p>New arrivals stop. Finish serving everyone in line. Rent and scheduled wages are still due.</p><button className="solid wide" onClick={()=>{change(()=>closeDay(g));cancel();pause(false)}}>Close doors</button></>
  return <main className="game">
- <div className="world" inert={blocked}>
+ <div key={session} className="world" inert={blocked}>
  {!playing&&!setup&&<>
  <div className="wordmark" aria-label="Café Days">
  <svg viewBox="0 0 54 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">

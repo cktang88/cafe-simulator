@@ -6,7 +6,6 @@ export const key='cafedays.state.v1'
 export const fresh=():Save=>({game:createGame(Math.floor(Math.random()*4294967296)),stage:'identity'})
 export function decodeSave(text:string):Save|null{
  try{
-   if(text.length>4_000_000)return null
    const save=JSON.parse(text)
    const design=save?.game?.decor?.design
    // Early Studio saves predate independent task lighting and shelf displays.
@@ -14,13 +13,38 @@ export function decodeSave(text:string):Save|null{
      design.shelving=oak.shelving
      design.taskLight=oak.taskLight
    }
-   if(validateGame(save?.game)&&['identity','menu','play'].includes(save.stage))return save
+   if(!validateGame(save?.game)||!['identity','menu','play'].includes(save.stage))return null
+   if(save.stage!=='play'&&save.game.phase!=='planning')return null
+   return {game:save.game,stage:save.stage}
  }catch{}
  return null
 }
-export function load():Save{
- try{return decodeSave(localStorage.getItem(key)??'')??fresh()}catch{return fresh()}
+export type WriteState='saved'|'protected'|'conflict'|'unavailable'
+type Shelf=Pick<Storage,'getItem'|'setItem'>
+function localShelf():Shelf|null{
+  try{return localStorage}catch{return null}
 }
-export function write(save:Save){
- try{localStorage.setItem(key,JSON.stringify(save));return true}catch{return false}
+
+// A failed decode is recoverable. Automatic saves, including pagehide, never
+// replace unreadable bytes or a newer state written by a different tab.
+export function openStore(storage:Shelf|null=localShelf()){
+  let raw:string|null=null
+  try{raw=storage?.getItem(key)??null}catch{storage=null}
+  const parsed=raw===null?null:decodeSave(raw)
+  let recovery=parsed===null?raw:null
+  const initial=parsed??fresh()
+  function write(save:Save,replace=false):WriteState{
+    if(!storage)return 'unavailable'
+    if(recovery!==null&&!replace)return 'protected'
+    try{
+      const latest=storage.getItem(key)
+      if(latest!==raw)return 'conflict'
+      const json=JSON.stringify(save)
+      if(json!==raw)storage.setItem(key,json)
+      raw=json
+      recovery=null
+      return 'saved'
+    }catch{return 'unavailable'}
+  }
+  return {initial,write,get recovery(){return recovery},accessible:!!storage}
 }

@@ -1,3 +1,4 @@
+import {preference,setPreference,volume} from './preferences'
 export const playlist = ['First light', 'Ipanema windows', 'Last table']
 const url=(name:string)=>import.meta.env.BASE_URL+'audio/'+name+'.mp3'
 const tracks=['morning','noon','dusk']
@@ -6,9 +7,9 @@ const room=new Audio()
 room.loop=true
 let index=0
 export const sound={
-  enabled:localStorage.getItem('cd.sound')!=='off',
-  volume:Number(localStorage.getItem('cd.volume')??.46),
-  ambience:Number(localStorage.getItem('cd.ambient')??.32),
+  enabled:preference('sound')!=='off',
+  volume:volume('volume',.46),
+  ambience:volume('ambient',.32),
   current:()=>index,
   inside:false,
   started:false,
@@ -37,9 +38,9 @@ export const sound={
     window.dispatchEvent(new Event('track'))
   },
   save(){
-    localStorage.setItem('cd.sound',sound.enabled?'on':'off')
-    localStorage.setItem('cd.volume',String(sound.volume))
-    localStorage.setItem('cd.ambient',String(sound.ambience))
+    setPreference('sound',sound.enabled?'on':'off')
+    setPreference('volume',String(sound.volume))
+    setPreference('ambient',String(sound.ambience))
     sound.play()
   }
 }
