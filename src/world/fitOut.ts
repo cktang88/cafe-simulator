@@ -25,7 +25,7 @@ import type {Lens} from './lens'
 // fresh renderer. Static block order matches tools/bakeRoom.mts exactly.
 const common:Detail[]=['wood','trim','timber','sheen','fittings','iron','metal','ceramic','panels','paper','accent']
 const walls:Detail[]=[...common,'foliage','arrangement','ceiling','wall','walls','overhead','mullions','windowArc','aisle','aisleWidth','aisleTint','dressing','curtain','privacy','floor','tile','contrast',
-  'grout','tileWidth','joint','tileAngle','art','retail','bulb','brightness','shade','diameter','drop','motif','ink','lettering']
+  'grout','tileWidth','joint','tileAngle','art','sconce','wallLight','retail','bulb','brightness','shade','diameter','drop','motif','ink','lettering']
 const cabinetry:Detail[]=[...common,'facing','worktop','backsplash','contrast','grout','tileWidth','joint',
   'counter','edge','rug','foliage','board','ink','lettering','motif','bulb','brightness','shade','diameter','drop']
 const furnishings:Detail[]=[...common,'chair','base','bend','corner','thickness','table','textile','upholstery',

@@ -152,6 +152,19 @@ try{
     assert.equal(await camera.inputValue(),'window')
     await page.setViewportSize({width:1400,height:856})
   }
+  if(!live){
+    await click('Lights')
+    const wall=page.getByLabel('Wall lights',{exact:true})
+    await wall.selectOption('none')
+    const level=page.getByRole('slider',{name:'Wall brightness'})
+    assert.equal(await level.count(),0)
+    await wall.selectOption('guard')
+    await level.fill('105')
+    assert.equal(await camera.inputValue(),'gallery')
+    await wall.scrollIntoViewIfNeeded()
+    await shot('sconces')
+    await fit()
+  }
   await click('Layout')
   await click(/^A4 ·/)
   const shade=page.getByLabel('Lamp shade',{exact:true})
@@ -236,6 +249,10 @@ try{
   assert.equal(saved.game.decor.design.floor,'diamond')
   assert.equal(saved.game.decor.design.tile,'#f4e8d6')
   assert.equal(saved.game.decor.design.joint,8)
+  if(!live){
+    assert.equal(saved.game.decor.design.sconce,'guard')
+    assert.equal(saved.game.decor.design.wallLight,105)
+  }
   assert.equal(saved.game.decor.design.aisle,'flatweave')
   assert.equal(saved.game.decor.design.aisleWidth,1320)
   assert.equal(saved.game.decor.design.aisleTint,'#2b4839')

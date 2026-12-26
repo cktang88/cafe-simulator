@@ -5,6 +5,7 @@ import {pendants} from './pendantPlan'
 import {luminaire} from './lamps'
 import type {Brand} from '../sim'
 import {outlets} from '../sim/tables'
+import {sconces} from './sconces'
 import {wallArt} from './wallArt'
 import {latch,paneGlass,windows} from './windowGlass'
 import {dressSills} from './windowSills'
@@ -172,6 +173,7 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  serviceDoor(details,m)
  dressSills(details,m,brand)
  wallArt(details,m,brand)
+ sconces(details,m)
  for(const [x,y,z,r] of pendants)globe(details,m,x,y,z,r)
  box(g,m.trim,0,.098,4.235,10,.196,.12)
  box(g,m.trim,0,3.73,4.24,10,.198,.122)
