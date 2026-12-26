@@ -2,6 +2,8 @@ import {createCanvas,Path2D} from '@napi-rs/canvas'
 import * as T from 'three'
 import {dispose} from './build'
 import {surfaces} from './interior'
+import {designView} from './designViews'
+import {currentPlan,type Plan} from '../sim/renovation'
 import {storefront} from './storefront'
 import {oak} from '../sim/design'
 import assert from 'node:assert/strict'
@@ -36,6 +38,28 @@ test('painted signs retain contrast with custom pigments',()=>{
   assert.equal(readable('#ffeeec','#ffeeec'),'#161814')
 })
 
+function checkSidewalkMenu(group:T.Group,plan:Plan){
+  const v=new T.Vector3(),leaves=group.getObjectByName('bay and geraniums') as T.Mesh
+  for(const aspect of [9/16,16/9]){
+    const camera=new T.PerspectiveCamera(45,aspect,.01,60)
+    designView(camera,'sign',plan,0)
+    const print=new T.Box3()
+    group.traverse(o=>{
+      if(!(o instanceof T.Mesh)||o.material.name!=='Sidewalk menu')return
+      const positions=o.geometry.attributes.position
+      for(let i=0;i<positions.count;i++)
+        print.expandByPoint(v.fromBufferAttribute(positions,i).applyMatrix4(o.matrixWorld).project(camera))
+    })
+    assert.ok(!print.isEmpty()&&print.min.x> -1&&print.min.y> -1&&print.max.x<1&&print.max.y<1)
+    const p=leaves.geometry.attributes.position
+    for(let i=0;i<p.count;i++){
+      v.fromBufferAttribute(p,i).applyMatrix4(leaves.matrixWorld).project(camera)
+      if(v.z>print.max.z||v.y<print.min.y||v.y>print.max.y)continue
+      assert.ok(v.x<print.min.x-.035||v.x>print.max.x+.035,'foliage obscures menu')
+    }
+  }
+}
+
 test('moving arches keep the threshold clear across all canopy and frame styles',()=>{
   const g=createGame()
   Object.assign(globalThis,{Path2D,document:{
@@ -68,6 +92,7 @@ test('moving arches keep the threshold clear across all canopy and frame styles'
           }
           if(mesh.name==='bay and geraniums'){
             assert.ok(Math.hypot(normals.getX(i),normals.getY(i),normals.getZ(i))>.99,'unlit leaf or petal')
+            if(Math.abs(v.x)<2)assert.ok(v.z> -9.01&&v.z< -8.38,'bay leaves cross pavement or pier')
           }
           if(v.y>.04&&v.y<2.7&&Math.abs(v.x)<.957)assert.fail('Blocked entrance '+v.toArray())
           if(v.y<3.92 && v.z> -8.249 && v.x<5.235) {
@@ -76,6 +101,7 @@ test('moving arches keep the threshold clear across all canopy and frame styles'
         }
       })
       if(foliage!=='none'){
+        checkSidewalkMenu(group,currentPlan(g.decor))
         assert.ok(Math.abs(foot.min.y+.015)<.001,'bay pots need to meet the pavement')
         assert.ok(foot.min.z> -9&&foot.max.z< -8.43,'bay pots cross the footpath or pier')
       }
