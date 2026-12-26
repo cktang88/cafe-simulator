@@ -43,11 +43,11 @@ export function featureTargets(face:T.SkinnedMesh,eyes:T.Vector3,id:number){
 
 // Multiply the underlying hair texture and the fine alpha cards together.
 // Keep highlights neutral and leave the lashes on their original pigment.
-const brunette:T.ColorTuple[]=[
+const brunette:[number,number,number][]=[
   [1,1,1],[.41,.49,.62],[1.32,.92,.79],[.62,.56,.49],
   [2.25,2.13,2.02],[1.28,1.51,1.86],[1.59,1.35,1.19],
 ]
-const blonde:T.ColorTuple[]=[
+const blonde:[number,number,number][]=[
   [1,1,1],[.31,.32,.38],[.56,.44,.35],[.45,.54,.68],
   [.77,.88,1.19],[.16,.142,.175],[.44,.32,.27],
 ]
