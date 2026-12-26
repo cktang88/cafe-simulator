@@ -66,15 +66,15 @@ function peperomia(mesh:Leaflets,stems:StreetMesh,place:Place,soil:number,r:()=>
     for(let i=0;i<6;i++){
       const t=(i+2)/7,angle=a+i*2.72
       const u=sin(angle),w=cos(angle)
-      const size=.061+r()*.043,pitch=.72*t-.173+r()*.426
+      const size=.066+r()*.043,pitch=.64*t-.151+r()*.432
       const green=dark.clone().lerp(newLeaf,t*r()*.53)
       mesh.add(green,(tLeaf,s)=>{
         const f=.5-.5*cos(PI*tLeaf)
         const lip=sin(PI*f)
-        const margin=s*.374*Math.pow(lip,.52)*(.447+.88*f)
+        const margin=s*.409*Math.pow(lip,.49)*(.516+.706*f)
         return place([
           t*tip[0]+size*(f*u+margin*w),
-          soil+t*(tip[1]-soil)+size*(pitch*f+.061*lip-.25*sin(angle)*margin-.186*f*f+.196*Math.abs(margin)),
+          soil+t*(tip[1]-soil)+size*(pitch*f+.061*lip-.568*sin(angle)*margin-.098*f*f+.296*Math.abs(margin)),
           t*tip[2]+size*(f*w-margin*u)*(w<0?.268:.732),
         ])
       },6)
@@ -111,12 +111,13 @@ export function trailingPlants(parent:T.Group,m:Palette,sill:number){
       [.131,.199],[.13,.209],[.119,.209],[.116,.179]],y===sill?16:12)
     const soil=y+size*.193
     if(y===sill){
-      lathe(pot,m.accent,[[.072,0],[.113,0],[.122,.021],[.115,.021],[.096,.009]],14)
+      lathe(pot,m.accent,[[.101,.004],[.12,.017],[.115,.021],[.096,.009]],14)
     }
     const place:Place=([u,v,w])=>vec(x+u*cos(a)+w*sin(a),v,z+w*cos(a)-u*sin(a))
     if(!old){
       stems.frame(x,z,a)
       stems.revolve(0x2b1b0d,[[size*.119,soil],[.001,soil+.004]],11)
+      if(y===sill)stems.revolve(0x654226,[[size*.106,y],[size*.116,y+.009*size]],14)
     }
     return {place,soil}
   }
