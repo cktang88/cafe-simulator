@@ -24,7 +24,12 @@ export function preparation(p:Product, order: Pick<Order,'modifier'|'takeaway'>)
   const iced=p.temp==='iced'
   const s:Step[]=[]
   if(!p.temp) {
-    if(p.category==='bakery')s.push(step('finish',takeaway?'Fold the pastry bag':'Plate the pastry',
+    if(base==='bread'||base==='bagel'){
+      const item=base==='bread'?'loaf':'bagel'
+      s.push(step('finish',takeaway?'Wrap the '+item:'Plate the '+item,
+        takeaway?'Fold the paper over the '+item+' without squeezing the crust.':
+          'Center the '+item+' on the plate.',50,'%',0,100,12))
+    }else if(p.category==='bakery')s.push(step('finish',takeaway?'Fold the pastry bag':'Plate the pastry',
       takeaway?'Fold just above the pastry to keep it intact.':'Center the pastry on the plate.',50,'%',0,100,12))
     else s.push(step('pack','Wrap in tissue','Line up the edges before you seal the wrap.',50,'%',0,100,12))
     return s

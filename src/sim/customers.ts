@@ -479,6 +479,8 @@ export function arrive(g: Game, tutorial = false): void {
       familiar&&modifier===previous.modifier?'The usual, please!':
       regular?pick(g,['Good to see you again!','I’ll try something different today.','Back for another visit!']):
       main.category==='merch' ? pick(g,['This is a gift for a friend.', 'Can you wrap that up for me?', 'I spotted this in your window.']) :
+      main.base==='bagel' ? pick(g,['One bagel, please.', 'Those bagels look fresh.', 'Can I get one from that tray?']) :
+      main.base==='bread' ? pick(g,['One of those little loaves, please.', 'I could smell the bread from outside.', 'I like a good dark crust.']) :
       main.category==='bakery' ? pick(g,['Just something sweet today.', 'I could smell the baking outside.', 'That one looks delicious!']) :
       pick(g,profile.quotes)
   const patience=tutorial ? 60 : cents((profile.patience + (regular ? 3 : 0)) * (.87 + random(g)*.35))
@@ -560,7 +562,8 @@ export function bookPickup(g:Game,kind:Pickup) {
   const contact=pick(g,fresh.length?fresh:free)
   const visitor={...contact,previous:g.visits[contact.name]}
   const quote={
-    bakery:'I called ahead for the pastries for our client meeting.',
+    bakery:main.base==='bagel'?'I’m picking up three bagels for the team.':
+      main.base==='bread'?'I called ahead for three loaves.':'I called ahead for the pastries for our client meeting.',
     matcha:'The three matchas for our yoga group, please.',
     merch:'I’m picking up the hotel’s welcome gifts.',
   }[kind]

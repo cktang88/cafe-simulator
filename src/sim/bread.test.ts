@@ -4,6 +4,7 @@ import {
   addAndPrepare,addProduct,available,bake,BATCH_SIZE,createGame,editProduct,finishOrder,
   openDay,prepareStock,productionQuote,serveOrder,startOrder,validateGame,type Game,
 } from './index'
+import {preparation} from './preparation'
 import {loadOven,pullTray} from './oven'
 import {planDisplay} from '../world/retailPlan'
 
@@ -27,6 +28,11 @@ for(const id of ['bagel','bread']){
     assert.equal(openDay(g),null)
     const order=g.orders[0]
     assert.equal(order.items[0].productId,id)
+    const name=id==='bread'?'loaf':'bagel'
+    for(const takeaway of [false,true]){
+      const [step]=preparation(item,{...order,takeaway})
+      assert.equal(step.label,(takeaway?'Wrap the ':'Plate the ')+name)
+    }
     assert.equal(available(g,item),BATCH_SIZE-1)
     assert.equal(display(),BATCH_SIZE-1)
     assert.equal(startOrder(g,order.id),null)
