@@ -1,4 +1,5 @@
 // node --import tsx tools/people/check-shifts.mts [seeds] [normal|busy|fast|here|owner]
+// FROM=13 DETAIL=1 TRAFFIC=1 node --import tsx tools/people/check-shifts.mts 13 owner
 // Advance the actual shop and cast with empty skeleton roots. This measures
 // timing, bookings and routing, including substeps at the highest game speed.
 import assert from 'node:assert/strict'
@@ -22,7 +23,7 @@ const load=async(id:number,role:Role)=>{
 for(const mode of modes.length?modes:['normal','busy','fast','here']){
  const speed=mode==='fast'?4:1
  const totals={mode,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,friends:0,sat:0,wrongChair:0,peak:0}
- for(let seed=1;seed<=count;seed++){
+ for(let seed=+(process.env.FROM||1);seed<=count;seed++){
   const game=createGame(seed)
   if(mode!=='owner')for(const id of ['jo','mei'])hire(game,id)
   if(mode!=='normal')for(const ad of campaigns)launchCampaign(game,ad.id)
@@ -44,6 +45,11 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
    const find=(name:string,member=0)=>actors.children.find(a=>a.userData.customer===name&&a.userData.member===member)
    const describe=(actor?:T.Object3D)=>actor?[actor.userData.activity,actor.position.x.toFixed(2),actor.position.z.toFixed(2)].join(' '):'missing'
    const live=actors.children.filter(a=>a.userData.family==='guest')
+   if(process.env.TRAFFIC&&i%50===0&&live.length>9){
+    const line=live.map(p=>[p.userData.customer,p.userData.member,p.userData.activity,p.userData.task,
+      p.position.x.toFixed(2),p.position.z.toFixed(2),p.userData.carry?.userData.kind].join(' '))
+    console.log(seed,i,Math.round(game.time),live.length,line.join(' / '))
+   }
    totals.peak=Math.max(totals.peak,live.length)
    for(const ticket of game.orders){
     const person=find(ticket.customer)
@@ -100,8 +106,8 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
  }
  console.log(JSON.stringify(totals))
  assert.ok(!totals.wrongChair&&!totals.wrongPortrait&&!totals.absent)
- // Owner seeds 7 and 10 cover the window bench and a close pair of
- // departing companions. A blocked entrance used to collect 82 people.
+ // Owner seeds 1, 7 and 13 cover the window bench, departing companions
+ // and someone returning mid-exit. A blocked lane once collected 93 people.
  assert.ok(totals.peak<32,'doorway backed up')
  assert.ok(totals.sales&&totals.atCounter/totals.sales>.86,'counter traffic')
  assert.ok(totals.covers&&totals.sat/totals.covers>(process.env.SOFTWARE?.64:.84),'seated visitors')

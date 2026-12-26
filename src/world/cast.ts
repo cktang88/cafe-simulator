@@ -40,6 +40,7 @@ type StageView=Pick<Lens,'actors'|'camera'|'quality'|'software'>
 const departure:Goal={kind:'leave',at:{x:.357,z:-7.17,yaw:Math.PI}}
 const pickup:Goal={kind:'pickup',at:{x:.624,z:-.91,yaw:-.16}}
 const kitchen:Goal={kind:'off',at:{x:-4.11,z:2.69,yaw:-Math.PI/2}}
+const exitTurn=(p:Point)=>p.z< -6.924&&p.x>-.148&&p.x<.81
 const smooth=T.MathUtils.smoothstep
 const clockedIn=(g:Game)=>g.staff.filter(e=>e.hired && (g.phase==='planning' || onDuty(g,e) || g.orders.some(o=>o.assigned===e.id)))
 const turned=(a:number,b:number,dt:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-11*dt))
@@ -113,6 +114,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     dirty=true
   }
 
+  function rejoin(a:Actor){
+    nextStage(a,'entering')
+    a.route=[{x:.1,z:-9.7},{x:-.334,z:-9.01},entry]
+  }
+
   function ensure(key:string,name:string,member:number,id:number,goal:Goal,immediate:boolean,legacy?:Set<number>,nearTill=false) {
     const existing=people.get(key)
     if(existing) {
@@ -120,8 +126,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
         existing.appear=now
         existing.pickup=existing.served=false
         if(existing.stage==='outside'){
-          nextStage(existing,'entering')
-          existing.route=[{x:.1,z:-9.7},{x:-.334,z:-9.01},entry]
+          // An anticipated guest can decide to enter after walking past
+          // the first time. Finish clearing the exit before turning back.
+          if(existing.z> -9.29){
+            existing.route=[{x:.334,z:-9.34}]
+          }else rejoin(existing)
         }
       }
       assign(existing,goal)
@@ -344,6 +353,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
 
   function reached(a:Actor) {
     if(a.stage==='entering')startPath(a)
+    else if(a.stage==='outside'&&a.goal.kind!=='leave')rejoin(a)
     else if(a.stage==='outside' || a.goal.kind==='off')nextStage(a,'finished')
     else if(a.goal.kind==='leave'){
       nextStage(a,'outside')
@@ -386,6 +396,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const next=a.route[0]
     if(!next){reached(a);return}
     const d=distance(a,next)
+    if(a.stage==='outside' && a.goal.kind!=='leave'&&a.z< -9.29){rejoin(a);return}
     if(a.stage==='outside' && a.x>2.61){reached(a);return}
     // The doorway is a crossing, not a point everyone must stand on.
     // Once across, keep moving forward to leave room for the next person.
@@ -437,6 +448,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       // Protect the short apron at each side of the sill. People coming
       // in from the front window tables meet the exit from behind it.
       if(inside&&p.z< -7.06&&p.z<a.z&&Math.abs(p.x)<.94&&p.x<.13)continue
+      // Keep an arriving guest out of the exit turn, even if their
+      // ticket changes to pickup while they are crossing the threshold.
+      // Otherwise two people walking abreast can block the doorway.
+      if(inside&&a.goal.kind!=='leave'&&exitTurn(p)&&!exitTurn(a))continue
       if(a.stage==='entering' && p.z> -9.17 && Math.abs(p.x-entry.x)>Math.max(.13,Math.abs(a.x-entry.x)))continue
       if(a.stage==='outside' && p.z> -9.17 && Math.abs(p.x-exit.x)>Math.max(.14,Math.abs(a.x-exit.x)))continue
       if(a.staff && (p.x< -4.17||p.x>1.97||p.z<.825||p.z>3.226))continue
@@ -669,7 +684,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       if(!door.leaf)continue
       let open=false
       for(const a of people.values()){
-        const crossing=door.side<0 ? a.stage==='entering' : a.goal.kind==='leave'
+        const crossing=door.side<0 ? a.stage==='entering' : a.goal.kind==='leave'||a.stage==='outside'
         if(crossing && a.appear<=now && Math.abs(a.z+8)<1.91 && a.x*door.side>0 && Math.abs(a.x)<1.18){open=true;break}
       }
       const fraction=T.MathUtils.clamp(door.angle+dt*(open?2.18:-1.17),0,1)

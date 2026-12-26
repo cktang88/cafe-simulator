@@ -477,3 +477,36 @@ test('takeaway and dine-in orders stay in hand only on the right leg of a paid v
     cast.dispose()
   }
 })
+
+test('a guest returning at the threshold clears the exit before walking back through arrivals',async()=>{
+  const {cast,g,run,find,arrivals,departures}=fixture()
+  openDay(g)
+  const first=g.orders[0]
+  Object.assign(first,{takeaway:true,party:1})
+  g.nextArrival=g.closeHour*60
+  await run(.15)
+  const person=find(first.customer)
+  g.orders=[]
+  for(let i=0;i<160&&person.userData.activity!=='outside';i++)await run(.05)
+  assert.equal(person.userData.activity,'outside')
+  assert.ok(person.position.z> -7.6)
+  g.orders=[{...first,id:'second-visit'}]
+  const legs=new Set<string>()
+  for(let i=0;i<340;i++){
+    await run(.05)
+    assert.equal(person,find(first.customer))
+    const {x,z}=person.position
+    if(Math.abs(z+8)<.18){
+      if(person.userData.activity==='outside'){
+        assert.ok(x>.13&&departures.rotation.y< -1)
+        legs.add('cleared')
+      }else{
+        assert.ok(x<-.1&&arrivals.rotation.y>1)
+        legs.add('returned')
+      }
+    }
+  }
+  assert.deepEqual([...legs],['cleared','returned'])
+  assert.ok(distance(person.position,lane(0))<.03)
+  cast.dispose()
+})
