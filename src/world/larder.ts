@@ -5,6 +5,7 @@ import {batch,box,group,lit,rod} from './build'
 import {shelfGoods,type Goods} from './shelfGoods'
 import type {Palette} from './interior'
 import {lampColor} from './finishes'
+import {canopy,cupRail} from './shelfCanopy'
 import {applyAO} from './backAO'
 
 type Row=[Goods,Goods,Goods]
@@ -39,7 +40,7 @@ const sets:Record<InteriorDesign['shelving'],Wares>={
       ['pitchers','plates','mugs','pots'],['pots','books','empty','pitchers']],
   },
   minimal:{
-    rear:[['plates','empty','mugs'],['pitchers','empty','tea'],['pots','empty','empty'],
+    rear:[['plates','empty','mugs'],['pitchers','empty','tea'],['pots','tea','empty'],
       ['mugs','empty','pitchers'],['empty','espresso','filter'],['empty','empty','pots']],
     wall:[['trays','paper','empty','paper'],['empty','tea','filter','empty'],
       ['pots','empty','empty','books'],['empty','pitchers','pots','empty']],
@@ -55,6 +56,7 @@ export function larder(m:Palette,brand:Brand){
   led.color.multiplyScalar(.38)
   const back=group(g,0,0,4.32,Math.PI)
   for(const [bay,x] of [-2.94,2.94].entries()){
+    if(d.shelving==='minimal')cupRail(back,m,x)
     for(let j=0;j<3;j++){
       const h=1.577+j*.49
       box(back,m.wood,x,h,.216,2.31,.046,.363,.006)
@@ -70,6 +72,8 @@ export function larder(m:Palette,brand:Brand){
         placeTray(back,id,x+(k-1)*.741,h+.023,.214,31+bay*9+j*3+k)
     }
   }
+
+  if(d.shelving==='minimal')canopy(back,m)
 
   // Left wall. Adjustable shelves sit above a pair of inset cupboards.
   const side=group(g,-4.775,0,.19,Math.PI/2)
