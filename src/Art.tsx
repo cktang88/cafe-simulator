@@ -1,3 +1,4 @@
+import {housePour} from './sim/pours'
 import {Turntable} from './Turntable'
 import {underprint} from './identity/paper'
 import {emblem,imprint} from './identity/print'
@@ -28,7 +29,9 @@ const placements:Record<string,number[]>={
 export function productImage(p:ProductDesign){
  const suffix=p.base==='bagel'&&p.topping!=='sesame'?'-plain':
    p.base==='bread'&&p.topping==='sesame'?'-sesame':p.temp?'-'+p.temp:''
- return import.meta.env.BASE_URL+'catalog/'+p.base+suffix+'.webp'
+ const pattern=housePour(p)
+ const design=pattern&&pattern!==housePour({...p,pour:undefined})?'-'+pattern:''
+ return import.meta.env.BASE_URL+'catalog/'+p.base+suffix+design+'.webp'
 }
 function remember(signature:string,url:string){
  if(catalogue.size>=90)catalogue.delete(catalogue.keys().next().value!)
@@ -36,7 +39,7 @@ function remember(signature:string,url:string){
 }
 export function ProductArt({product:p,brand,size=56}:{product:ProductDesign,brand:Brand,size?:number}){
  const merch=goods.has(p.base)
- const signature=JSON.stringify([p.base,p.temp,p.milk,p.flavor,p.topping,merch&&p.color,(merch||p.base==='bread')&&brand])
+ const signature=JSON.stringify([p.base,p.temp,p.milk,p.flavor,p.topping,p.pour,merch&&p.color,(merch||p.base==='bread')&&brand])
  const cached=catalogue.get(signature)
  const src=cached??productImage(p)
  const [x,y,d]=placements[p.base]??[0,0,0]

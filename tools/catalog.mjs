@@ -17,7 +17,7 @@ try{
  const captures=[]
  mkdirSync('public/catalog',{recursive:true})
  mkdirSync('frames',{recursive:true})
- const ids=process.argv.length>2 ? process.argv.slice(2) : list
+ const ids=process.argv[2]==='--pours'?list.filter(id=>id.includes('-hot-')):process.argv.length>2 ? process.argv.slice(2) : list
  const cols=7,size=154
  let i=0
  for(const id of ids){
