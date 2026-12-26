@@ -4,6 +4,9 @@ import type {Seat} from './seating'
 
 export type TableMoment={
   drink?:Group
+  checking?:boolean
+  visitProgress?:number
+  drinking?:number
   carry?:import('./carryOrder').Parcel
   pastime?:Activity
   tableTime?:number

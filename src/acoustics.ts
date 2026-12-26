@@ -92,7 +92,7 @@ export function direction({eye,front}:Listener,point:Point):Field{
 const clear:Field={pan:0,gain:1,cutoff:19500}
 const partition:Field={pan:0,gain:1,cutoff:1380}
 type Actor={visible:boolean;userData:{
-  customer?:string;activity?:string;pastime?:string;checking?:boolean;tableVoice?:number
+  customer?:string;activity?:string;pastime?:string;checking?:boolean;tableVoice?:number;drinking?:number
 }}
 // Only retain numbers, never a reference to a Three.js actor or a scene.
 // Guests beyond the cast budget keep the simulation's ordinary sound.
@@ -107,6 +107,7 @@ export function tableGains(actors:readonly Actor[],moving:boolean){
       level=1
       if(moving&&visible&&d.tableVoice!==undefined){
         const voice=Math.min(1,1.4*d.tableVoice)
+        if(d.pastime==='laptop')level*=1-.94*(d.drinking??0)
         if(d.pastime==='call')level=.065+.935*voice
         if(d.pastime==='chat')level=.36+.64*voice
       }

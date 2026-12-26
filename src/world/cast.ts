@@ -581,6 +581,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
       aim.set(-dx*c+dz*s,camera.y-root.position.y,-dz*c-dx*s)
     }
+    if(guest&&guest.since!==undefined){
+      const span=Math.max(3,guest.until-guest.since)
+      const grace=Math.min(7,span*.24)
+      const pace=1+.132*(preferenceRoll(a.name,62+a.member)-.5)
+      data.visitProgress=T.MathUtils.clamp((g.time-guest.since-grace)/(span-grace)*pace,0,1)
+    }else data.visitProgress=undefined
     data.pastime=a.stage==='seated'?a.pastime:undefined
     data.quiet=g.house?.sound==='quiet'||!!(a.chair&&g.guests.find(q=>q.customer===a.name)?.lowVoices)
     data.furniture=a.chair?g.decor.layout[a.chair.slot]:undefined

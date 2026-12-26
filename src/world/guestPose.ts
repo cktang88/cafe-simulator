@@ -41,6 +41,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     sip.prepare(dt,data)
     look.sip=sip.state.grip
     look.lift=sip.state.lift
+    data.drinking=look.sip
     typing=pastime==='laptop'
     reading=pastime==='read'
     mobile=pastime==='phone'||pastime==='call'
@@ -61,7 +62,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     const call=pastime==='call'?1:0
     look.call=mobile?(dt?damp(look.call,call,7,dt):call):0
     const focusing=mobile?1-look.call:typing||reading?1:0
-    look.down=focusing*weight
+    look.down=focusing*weight*(1-look.sip)
     height=deskHeight(furniture,rig,seatHeight)
     reach=deskReach(furniture)
     speaking=speechAt(data,time-seed*9,seed)*(1-look.sip)
@@ -69,7 +70,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     // Tilt primarily at the waist. The preserved spine curve and shoulder
     // motion keep the hands from moving the entire torso like a rigid lever.
     const lean=tall?(id%3===2?.098:-.043):id%3===2?.163:.313
-    const posture=weight*((typing||reading)?lean+(lap?-.12:0):mobile?lean*.37:lean*look.sip)
+    const posture=weight*((typing||reading)?lean+(lap?-.12:0):mobile?lean*(.37+.63*look.sip):lean*look.sip)
       +.025*Math.sin(time*1.16)*weight*(typing||reading?0:1)
     spine.rotateZ(posture*.61)
     spine1.rotateZ(posture*.39)
@@ -77,7 +78,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     if(mobile){
       const t=time*1.63
       tilt=.689+.03*Math.cos(t)
-      phone.set(-.085+.009*Math.sin(t),tall?1.041:.986,(tall?.359:.305)+.008*Math.sin(time*1.931))
+      phone.set(-.085-.047*look.sip+.009*Math.sin(t),(tall?1.041:.986)-.094*look.sip,(tall?.359:.305)+.008*Math.sin(time*1.931))
       look.target.copy(phone)
     }else if(typing||reading){
       prop?.position.set(0,height,reach)

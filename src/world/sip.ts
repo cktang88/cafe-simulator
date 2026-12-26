@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {contentsLeft} from './tableware'
 import {atTable,type TableMoment} from './guestMotion'
 
 const {smoothstep}=T.MathUtils
@@ -24,37 +25,73 @@ export function drinking(root:T.Group,index:number,seed:number){
   }
   let dish:T.Group|undefined,cup:T.Group|undefined
   let shadow:T.Object3D|undefined
-  let clock=0
+  let clock=0,interrupted=false,lastProgress=0
+  let atDesk=false
+  function lower(){
+    if(!cup)return
+    cup.position.set(0,0,0)
+    cup.quaternion.identity()
+    if(shadow)shadow.visible=true
+  }
 
   function prepare(dt:number,moment:TableMoment){
     const current=moment.drink
     if(dish!==current){
+      lower()
       dish=current
       cup=dish?.getObjectByName('vessel') as T.Group|undefined
       state.iced=cup?.userData.iced??false
       state.size=dish?.scale.x??1
       shadow=state.iced?dish?.getObjectByName('glass-shadow'):undefined
-      clock=0
+      clock=lastProgress=0
+      interrupted=false
     }
-    if(shadow)shadow.visible=true
     state.grip=state.lift=state.drink=0
-    if(!cup||!dish||!atTable(moment.furniture)||
-      (moment.pastime!=='break'&&moment.pastime!=='chat'))return
-    clock+=dt
+    if(!cup||!dish)return
+    const action=moment.pastime
+    atDesk=action==='laptop'||action==='read'
+    const progress=moment.visitProgress??0
+    const able=atTable(moment.furniture)&&!!action&&action!=='call'
+    // Advance foam, ice and the meniscus together without inventing a
+    // second simulation clock or changing the guest's time at the table.
+    if(progress>lastProgress){
+      lastProgress=progress
+      contentsLeft(dish,1-.98*smoothstep(progress,.03,.944))
+    }
+    if(!able){
+      clock=0
+      interrupted=false
+      lower()
+      return
+    }
+
     const n=moment.member??0
-    // Alternate sips at a table, and take a longer break between sips
-    // when drinking alone. Loading a saved visit starts with the cup down.
-    const delay=1.22+(moment.company?.94:2.63)*seed+4.71*n
-    const interval=moment.company?Math.max(14,4.71*(moment.partySize??2)):12.2+5.3*seed
-    if(clock<delay)return
+    const delay=atDesk?6.3+4.2*seed:1.22+(moment.company?.94:2.63)*seed+4.71*n
+    const interval=atDesk?17.3+5.1*seed:moment.company?Math.max(14,4.71*(moment.partySize??2)):12.2+5.3*seed
+    // A guest puts the cup down to answer a question. They can finish a
+    // sip already underway but won't start one in the middle of a reply.
+    if(clock>=delay&&(interrupted||moment.checking||progress>.924)){
+      const phase=(clock-delay)%interval
+      if(phase>.05&&phase<4.36&&!interrupted){
+        clock=delay+(phase<.73?4.36-phase:phase<1.69?3.64-(phase-.73)*1.073:Math.max(phase,2.31))
+        interrupted=true
+      }else if(phase>=4.36||phase<.05){
+        clock=0
+        interrupted=false
+      }
+    }
+    if(interrupted||(!moment.checking&&progress<=.924))clock+=dt*(interrupted?1.7:1)
+    if(clock<delay){
+      lower()
+      return
+    }
     const t=(clock-delay)%interval
     state.grip=smoothstep(t,0,.68)*(1-smoothstep(t,3.69,4.36))
     state.lift=smoothstep(t,.73,1.69)*(1-smoothstep(t,2.61,3.64))
     state.drink=smoothstep(t,1.59,2.14)*(1-smoothstep(t,2.31,2.72))
     if(shadow)shadow.visible=state.lift<.032
     if(!state.grip){
-      cup.position.set(0,0,0)
-      cup.quaternion.identity()
+      lower()
       return
     }
     // The saucer is anchored in the room. Express its position in the
@@ -77,7 +114,10 @@ export function drinking(root:T.Group,index:number,seed:number){
     // Lift vertically clear of the lip of the saucer before drawing the
     // cup in toward the drinker. Return it by the same shallow arc.
     const arc=Math.sin(Math.PI*lift)
-    state.at.z+=.067*arc
+    // Lead with the outside edge of the wrist when a laptop, open book
+    // or its binding lies between the saucer and the guest.
+    if(atDesk)state.at.x+=.053*arc
+    state.at.z+=(atDesk?-.032:.067)*arc
     state.at.y+=.068*arc
     local.copy(table).invert()
     cup.position.subVectors(state.at,start).applyQuaternion(local).divideScalar(size)

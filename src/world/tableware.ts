@@ -12,8 +12,8 @@ export function tablePlace(item:string,seat:Seat,activity?:Activity) {
   if(item==='stool')reach=.38
   // Keep the saucer outside the laptop lid and the page-turning hand.
   if(activity==='laptop'||activity==='read'){
-    side=.23
-    reach=item==='stool'?.45:.493
+    side=.226
+    reach=item==='stool'?.395:.432
   }
   if(item==='bench'||item==='sofa') {
     const middle=item==='bench'&&member===1
