@@ -1,5 +1,5 @@
 import {PointLight} from 'three'
-export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows}){
+export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows,field}){
   const {Lens}=await import('../../src/world/lens.ts')
   const {makePerson}=await import('../../src/world/people.ts')
   const {light}=await import('../../src/world/light.ts')
@@ -20,11 +20,19 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
   scene.add(counter)
   scene.background.set(0x75594c)
   const software=fast?(await import('../../src/world/fast.ts')).fast(scene):null
+  let grid
+  if(field){
+    const {readWindows,roomDaylight}=await import('../../src/world/windowLight.ts')
+    const map=await readWindows()
+    if(!map)throw Error('Missing daylight field')
+    grid=roomDaylight(map,l.config)
+  }
   const {x,z}=lane(0)
   window.person=async key=>{
     const id=Number(key.slice(5)),role=key.slice(0,5)
     const actor=await makePerson(id,role)
     const root=actor.root
+    grid?.apply(root)
     l.actors.add(root)
     root.position.set(x,0,z)
     root.userData.work='idle'
@@ -52,5 +60,5 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
     actor.dispose()
     return {data,lids}
   }
-  window.done=()=>{software?.dispose();l.dispose()}
+  window.done=()=>{grid?.dispose();software?.dispose();l.dispose()}
 }

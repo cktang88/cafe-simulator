@@ -33,7 +33,7 @@ try{
   await page.evaluate(async options=>{
     const {headshot}=await import('/tools/people/headshot.mjs')
     await headshot(options)
-  },{fast,width,size,shadows,sun:+(process.env.SUN||0),angle:+(process.env.ANGLE||0),hour:+(process.env.HOUR||7),
+  },{fast,width,size,shadows,field:!!process.env.FIELD,sun:+(process.env.SUN||0),angle:+(process.env.ANGLE||0),hour:+(process.env.HOUR||7),
     weather:process.env.WEATHER||'Sunny',talk:!!process.env.TALK})
   const layers=[]
   const cols=Math.min(ids.length,+(process.env.COLS||3))

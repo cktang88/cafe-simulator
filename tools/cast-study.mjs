@@ -90,6 +90,13 @@ try {
  l.resize(innerWidth,innerHeight)
  window.world=l
  const r=await room(l,g,'floor',fast)
+ window.windowCompare=()=>{
+   if(!r.field)throw Error('No light field loaded')
+   r.field.mix.value=0
+   l.render(false,false)
+   r.field.mix.value=1
+   return l.renderer.domElement.toDataURL('image/jpeg',.97)
+ }
  await (await import('/src/world/readiness.ts')).ready()
  if(fast)(await import('/src/world/fast.ts')).fast(l.scene)
  aim(l,'floor',true)
@@ -176,7 +183,12 @@ try {
    const {image,actors}=await page.evaluate(v=>window.renderView(v),v)
    if(last!==v[0]){n=0; console.log(v[0],JSON.stringify(actors))}
    else console.log(v,n,actors.at(-1))
-   await writeFileSync(dir+'/'+v[0]+'-'+String(n++).padStart(2,'0')+'.jpg',Buffer.from(image.split(',')[1],'base64'))
+   const path=dir+'/'+v[0]+'-'+String(n++).padStart(2,'0')
+   writeFileSync(path+'.jpg',Buffer.from(image.split(',')[1],'base64'))
+   if(process.env.FIELD){
+     const base=await page.evaluate(()=>window.windowCompare())
+     writeFileSync(path+'-base.jpg',Buffer.from(base.split(',')[1],'base64'))
+   }
    last=v[0]
  }
 } finally {
