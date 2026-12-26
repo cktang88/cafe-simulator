@@ -18,7 +18,7 @@ export function createGame(seed = 2026): Game {
     autoRestock:true, equipment:makeEquipment(), autoService:true, batches:[], staff:makeStaff(),
     decor:{
       theme:'oak', unlocked:['oak'],
-      layout:['plant','stool',null,'bench','lamp',null,null,'bistro',null,null,null,'bistro'],
+      layout:['plant','stool',null,'bench','sofa',null,'bistro','bistro','lamp','bistro',null,'bistro'],
     },
     campaigns:[], orders:[], guests:[], event:null, today:ledger(1), history:[], log:[],
     regulars:{}, visits:{}, nextArrival:0, nextIncident:0, recentIncidents:[],
