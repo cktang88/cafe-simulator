@@ -44,7 +44,7 @@ export class Shop {
     }
   }
 
-  watch(read:()=>number,apply:(value:number,old:number)=>void) {
+  watch<T>(read:()=>T,apply:(value:T,old:T)=>void) {
     let old=read()
     this.watchers.push(()=>{
       const next=read()

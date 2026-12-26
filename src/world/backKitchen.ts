@@ -1,4 +1,5 @@
 import type { Game } from '../sim'
+import {trayMotion} from './backTrays'
 import {bakeryRack,chinaShelf,ovens} from './backAppliances'
 import {berryVase,pastryBench} from './backPastry'
 import { Shop, half, pi, surfaceGrid, type V, type Surface } from './backKit'
@@ -232,7 +233,8 @@ export function bakehouse(b:Shop, game?:Game) {
   utensils(b)
   sinkCounter(b)
   b.at([0,0,-.777],0,()=>island(b))
-  bakeryRack(b)
+  const trays=game && trayMotion(b,game)
+  bakeryRack(b,trays)
   chinaShelf(b)
-  ovens(b,game)
+  ovens(b,game,trays)
 }

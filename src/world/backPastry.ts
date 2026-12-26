@@ -4,9 +4,9 @@ import { bowl, plate, porcelain, towel, toolPot } from './backProps'
 
 /** A single, curled strip of laminated pastry. The seam travels with the
  * angle around the axis so each wrap narrows toward the middle of the roll. */
-export function croissant(b:Shop,p:V,rotation:number,baked=false) {
+export function laminated(random:()=>number,baked:boolean) {
   const layers=baked?3:3.275
-  const wobble=b.rand()*pi
+  const wobble=random()*pi
   const roll=surfaceGrid(baked?27:85,baked?8:18,(u,v)=>{
     const x=u*2-1
     const theta=-2*pi*v
@@ -25,10 +25,15 @@ export function croissant(b:Shop,p:V,rotation:number,baked=false) {
     const x=u*2-1,theta=-2*pi*v
     const seam=Math.abs(x)*layers+(.155+.14*Math.sin(theta)+.043*Math.cos(theta*2))*(1-x*x)
     const t=seam-Math.floor(seam)
-    const light=.768+.379*Math.sin(t*pi*.835)+b.rand()*.094
+    const light=.768+.379*Math.sin(t*pi*.835)+random()*.094
     const crisp=(.5+Math.cos(theta)*.5)*(.75+.24*Math.cos(x*4))
     return baked?[light,light*(1-.62*crisp),light*(1-.8*crisp)]:[light,light,light*(.94+.053*t)]
   })
+  return roll
+}
+
+export function croissant(b:Shop,p:V,rotation:number,baked=false) {
+  const roll=laminated(()=>b.rand(),baked)
   b.add(roll,baked?['glaze',0xef9c44]:['crumb',0xffdda7],p,rotation)
 }
 

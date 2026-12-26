@@ -1,4 +1,5 @@
 import type { Game } from '../sim'
+import type { TrayMotion } from './backTrays'
 import { Shop, half, pi, type Surface } from './backKit'
 import { bowl, canister, jar, plate, pothos } from './backProps'
 import { croissant, swirl } from './backPastry'
@@ -26,7 +27,9 @@ function convectionFan(b:Shop) {
   for(let i=0;i<5;i++) b.ring([0,0,.041],.039+i*.025,.003,'chrome',21,0,4)
 }
 
-function chamber(b:Shop,game?:Game) {
+function chamber(b:Shop,top:boolean,game?:Game,trays?:TrayMotion) {
+  const angle=trays?.door(top)
+  const door=(draw:()=>void)=>angle ? b.hinge(.57,.43,1.67,angle,draw) : draw()
   const inner:Surface=['steel',0xd6aa75]
   const metal:Surface=['chrome',0xdebea1]
   const base:Surface=['steel',0x857361]
@@ -36,15 +39,19 @@ function chamber(b:Shop,game?:Game) {
     b.box([side*.583,0,0],[.084,1.024,.82],'steel',.009)
     b.box([0,side*.47,0],[1.193,.083,.836],'steel',.007)
     b.box([.104,.411*side,.016],[.883,.032,.686],base)
-    b.box([.104,.438*side,.429],[.927,.119,.061],'steel',.01)
-    b.box([.104,.382*side,.46],[.86,.027,.019],dark,.005)
+    door(()=>{
+      b.box([.104,.438*side,.429],[.927,.119,.061],'steel',.01)
+      b.box([.104,.382*side,.46],[.86,.027,.019],dark,.005)
+    })
   }
   b.box([.092,0,-.32],[.902,.84,.02],inner)
   b.at([.074,.213,-.298],0,()=>convectionFan(b))
   for(const x of [-.325,.515]) {
     b.box([x,0,.035],[.034,.828,.741],inner)
-    b.box([x,0,.423],[.092,.833,.071],'steel',.009)
-    b.box([x+(x<0?.045:-.045),0,.455],[.027,.771,.025],dark,.006)
+    door(()=>{
+      b.box([x,0,.423],[.092,.833,.071],'steel',.009)
+      b.box([x+(x<0?.045:-.045),0,.455],[.027,.771,.025],dark,.006)
+    })
   }
   for(let row=0;row<3;row++) {
     const y=-.284+row*.213
@@ -52,18 +59,23 @@ function chamber(b:Shop,game?:Game) {
       b.box([x,y-.022,.024],[.023,.027,.697],metal)
       b.box([x,y-.043,.026],[.049,.013,.681],brushed)
     }
-    b.box([.101,y,.013],[.744,.021,.599],inner,.007)
-    b.box([.101,y+.019,.31],[.765,.032,.014],metal,.005)
-    for(let i=0;i<3;i++) {
-      b.at([-.154+i*.238,y+.01,.19],(b.rand()-.5)*.23,
-        ()=>croissant(b,[0,0,0],0,true),[1.021,1.17,1.032])
-    }
-    for(let i=0;i<2;i++) {
-      // Round rolls occupy the second row, seen at the oblique door angle.
-      b.ball([-.041+i*.235,y+.041,-.071],[.084,.041,.067],['glaze',0xd48531],9)
-    }
+    const move=(draw:()=>void)=>trays ? trays.tray(row+(top?3:0),draw) : draw()
+    move(()=>{
+      b.box([.101,y,.013],[.744,.021,.599],inner,.007)
+      b.box([.101,y+.019,.31],[.765,.032,.014],metal,.005)
+    })
+    b.reveal(()=>!trays,()=>{
+      for(let i=0;i<3;i++) {
+        b.at([-.154+i*.238,y+.01,.19],(b.rand()-.5)*.23,
+          ()=>croissant(b,[0,0,0],0,true),[1.021,1.17,1.032])
+      }
+      for(let i=0;i<2;i++) {
+        // Round rolls occupy the second row, seen at the oblique door angle.
+        b.ball([-.041+i*.235,y+.041,-.071],[.084,.041,.067],['glaze',0xd48531],9)
+      }
+    })
   }
-  b.box([.093,0,.444],[.744,.762,.012],'smoke')
+  door(()=>b.box([.093,0,.444],[.744,.762,.012],'smoke'))
   b.box([-.46,0,.044],[.232,.911,.751],brushed,.006)
   b.box([-.488,0,.43],[.255,.989,.074],'steel',.006)
   b.box([-.511,.068,.47],[.141,.786,.018],dark,.007)
@@ -83,16 +95,20 @@ function chamber(b:Shop,game?:Game) {
     b.cyl([-.503,-.208,.481],.019,.013,['heat',tint],.019,10,[half,0,0]))
   for (let i=0;i<5;i++) b.box([-.491,-.433+i*.019,.469],[.153,.007,.008],'iron')
   for (const y of [-.314,.314]) {
-    b.rod([-.354,y,.446],[-.354,y,.568],.024,'iron',.024,12)
-    b.cyl([-.354,y,.557],.027,.086,brushed,.027,16)
+    door(()=>{
+      b.rod([-.354,y,.446],[-.354,y,.568],.024,'iron',.024,12)
+      b.cyl([-.354,y,.557],.027,.086,brushed,.027,16)
+    })
     b.box([.583,y,.424],[.053,.114,.054],brushed,.006)
   }
-  b.cyl([-.354,0,.563],.021,.717,'chrome',.021,17)
-  b.cyl([-.354,0,.563],.025,.53,'rubber',.025,17)
+  door(()=>{
+    b.cyl([-.354,0,.563],.021,.717,'chrome',.021,17)
+    b.cyl([-.354,0,.563],.025,.53,'rubber',.025,17)
+  })
   b.ball([-.277,.286,.151],[.022,.036,.035],'heat',10)
 }
 
-export function ovens(b:Shop,game?:Game) {
+export function ovens(b:Shop,game?:Game,trays?:TrayMotion) {
   b.at([2.058,0,-.143],-half,()=>{
     b.solid([0,1.175,.086],[1.275,2.35,1.018])
     wheels(b,1.064,.629)
@@ -100,11 +116,11 @@ export function ovens(b:Shop,game?:Game) {
     b.box([0,.186,.412],[1.111,.083,.012],'iron')
     for(let i=0;i<5;i++) b.box([0,.143+.018*i,.424],[1.103,.009,.027],'steel',0,[.411,0,0])
     for(let row=0;row<2;row++) {
-      b.at([0,.761+row*1.051,0],0,()=>chamber(b,game))
+      b.at([0,.761+row*1.051,0],0,()=>chamber(b,row===1,game,trays))
     }
     b.box([0,2.364,.016],[1.284,.083,.864],'steel',.008)
     b.box([0,2.401,.022],[1.23,.025,.825],'chrome',.005)
-    pothos(b,[-.441,2.415,.187],.849,.593)
+    b.at([-.503,2.415,.147],-half,()=>pothos(b,[0,0,0],.849,.593))
     const heat=()=>game?.batches.length?2.15:1.45
     const lamp=b.light([-.251,1.238,.124],0xff8226,heat(),1.37)
     b.watch(heat,value=>{lamp.intensity=value})
@@ -119,7 +135,7 @@ function bun(b:Shop,x:number,y:number,z:number) {
   }
 }
 
-export function bakeryRack(b:Shop) {
+export function bakeryRack(b:Shop,trays?:TrayMotion) {
   const depth=.618, width=.71
   b.at([-1.876,0,-1.167],.208,()=>{
     b.solid([0,1.178,0],[width,2.324,depth])
@@ -142,21 +158,26 @@ export function bakeryRack(b:Shop) {
     }
     for(let i=0;i<8;i++) {
       const y=.203+i*.2648
-      b.box([0,y,.005],[.642,.023,.572],['steel',0x988473],.005)
-      b.box([0,y+.013,.289],[.655,.037,.018],'steel',.006)
-      b.box([0,y+.031,.289],[.657,.008,.021],'chrome')
+      const move=(draw:()=>void)=>trays ? trays.rack(i,draw) : draw()
+      move(()=>{
+        b.box([0,y,.005],[.642,.023,.572],['steel',0x988473],.005)
+        b.box([0,y+.013,.289],[.655,.037,.018],'steel',.006)
+        b.box([0,y+.031,.289],[.657,.008,.021],'chrome')
+      })
       if(i===0) {
         for(let k=0;k<6;k++) b.box([0,y+.04+k*.022,.016],[.627,.017,.502],['paper',0xbd8d5a])
         continue
       }
-      for(let k=0;k<3;k++) {
-        const x=(k-1)*.209
-        if(i===7||i===1) croissant(b,[x,y+.011,.173],(b.rand()-.5)*.39,true)
-        else if(i===5||i===4) swirl(b,[x,y+.011,.176],i===4)
-        else bun(b,x,y+.019,.177)
-        bun(b,x+.012,y+.019,-.014)
-        b.ball([x,y+.04,-.194],[.084,.036,.071],['glaze',0xda8334],8)
-      }
+      b.reveal(()=>!trays,()=>{
+        for(let k=0;k<3;k++) {
+          const x=(k-1)*.209
+          if(i===7||i===1) croissant(b,[x,y+.011,.173],(b.rand()-.5)*.39,true)
+          else if(i===5||i===4) swirl(b,[x,y+.011,.176],i===4)
+          else bun(b,x,y+.019,.177)
+          bun(b,x+.012,y+.019,-.014)
+          b.ball([x,y+.04,-.194],[.084,.036,.071],['glaze',0xda8334],8)
+        }
+      })
     }
   })
 }

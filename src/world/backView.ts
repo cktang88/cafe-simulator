@@ -49,8 +49,8 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
   let [eye,target,fov] = shots[focus.bay]
   if (focus.bay === 'oven' && (focus.load || focus.pull)) {
     const upper = root.userData.upperTray?.(focus) ?? true
-    eye = [.454,upper ? 2.02 : 1.03,-.4]
-    target = [1.763,upper ? 1.755 : .715,-.09]
+    eye = [.44,upper ? 2.12 : 1.08,-.54]
+    target = [1.654,upper ? 1.753 : .702,-.065]
     fov = 54
   }
   const camera = l.camera
