@@ -1,5 +1,27 @@
 # Dining room
 
+## Try a floor plan
+
+Open **Design studio → Styles → Try a floor plan**, or use the same control under **Layout**. Each sketch shows the number of seats with access to power and the total room estimate. The plan is a draft. Press **Compare** to see the installed shop, **Undo** to go back a step or **Review changes** to inspect individual purchases and trade-ins.
+
+| Layout | Seats | By outlets | Change from the opening room | What changes |
+| --- | ---: | ---: | ---: | --- |
+| Open aisle | 14 | 6 | $0 | Rearranges the existing furnishings to give pickup and the door more space. |
+| Window row | 16 | 2 | $230 | Three adjoining benches along the windows share one timber cap. |
+| Reading room | 15 | 10 | $252.50 | Adds a bookcase, reading corner and more places to plug in a laptop. |
+| Family tables | 18 | 8 | $360 | Two shared tables each have room for four. |
+
+These are starting points on the twelve-position grid. Each choice sets the placement and orientation, keeps room finishes and reuses custom pieces of the same kind first. Select a symbol or a piece in the 3D preview to change, turn or move it. Once you customize one, **Copy to** applies those edits to others of that type in one step. A copied fabric choice leaves the other tables' shapes and orientations alone. **Styles → My drawings** saves, loads or exports the whole arrangement, including upholstery, custom shapes, wall lights, windows and floor.
+
+A new front-row solo counter faces the street. Side counters at the right-hand windows face the glazing. Older shops and imported drawings retain their saved turns. The diagram shows both the stool and its worktop.
+
+## Set the lighting, window and aisle details
+
+- **Room → Windows** controls the café curtains, louvered shutters and glass band. Set their height between 300 and 820 mm above the sill. Fabric and glass take a tint. Your logo and the motif chosen in **Décor** are printed on the band. Only the four dining windows take these treatments.
+- **Room → At the entrance** sets the aisle finish, width and color. Brass inlay and tile mosaic share the flooring fee. A woven runner without a change to inlaid work uses the styling fee. Increasing its width absorbs a little more room noise. New finishes are included on the first day, while changes to the furnishing count still cost money.
+- **Lights → Wall & shelves** offers the round opal disk, a curved metal gooseneck and a bulb inside a wire guard. Dim to zero to leave the fixture mounted, or select **None** to remove it. **Wall art** in the camera menu looks across the prints. The art, storefront and window views follow changes made in the inspector.
+- **Water station** in the camera menu shows the sign for the current clearing rule. Check the palette against the sign at night as well as in daylight.
+
 ## Make a window seat
 
 In **Design studio → Layout**, select the bench at A4. Add another window bench at B4, and the timber sill, upholstered back and toe kick meet between the two bays. C4 extends the run. The left wall works the same way. Turn or remove one bench to break the run into individual seats. Each bay keeps its own fabric, table, occupancy and price.
@@ -21,6 +43,8 @@ Used places are held briefly between parties. Watch for a saucer, empty tumbler 
 - The shared breakfast bar and pendants in [Elegy Sylvan Park](https://www.elegycoffee.com/pages/sylvanpark) informed the continuous timber cap, the recessed foot and the spacing of lamps. See `sylvan-00` and `sylvan-05` in the [photo index](interior-sources.json).
 - The [Tatte gathering photos](https://tattebakery.com/) show intimate tables close together and a clear route past the chair backs. See `tatte-06` and `tatte-07`.
 - The [interior study](interior-study.md) records the millwork and paper details at La Farm Bakery and London Bagel Museum. The same wood, brass, ceramic and paper choices carry through to these benches, lights, bud vases and cards.
+- The round opal fixture between prints at [Elegy East Nashville](https://www.elegycoffee.com/pages/eastnashville) is visible in `east-03`. In the [Tatte location photographs](https://tattebakery.com/locations/), compare the black shade dividing two panels in `tatloc-36` and the small square tile border in `tatloc-18`.
+- The [London Bagel Museum gallery](https://www.londonbagelmuseum.com/brand/london-bagel-museum.html) shows the rounded wire cage against brick in `lbm-37` and a patterned textile breaking up the open space between tables in `lbm-22`. The diagrams, fixtures and patterns in the game are original.
 
 ## Checks
 
@@ -33,3 +57,13 @@ Used places are held briefly between parties. Watch for a saucer, empty tumbler 
 `node --import tsx tools/policies.mjs` checks that seat counts, policy changes and table clearing work on wide and compact screens. `WEBGL=1 WORKER=1 node --import tsx tools/tour.mjs` captures a real table visit and the vacated table before and after the reset.
 
 The small lamps use an emissive shade, a short additive pool on the supporting surface and a vertex tint for bounce on the adjacent quilt. These approximations avoid extra point lights and dynamic shadow passes. They do not relight moving guests. The six overhead pendants provide the moving cast's principal indoor lighting.
+
+`FAST=1 node tools/finishes.mjs boulevard:gallery:night archive:salon:night mill:glazing oak:water` renders four views through the same café. Omit `FAST` to review full materials. Set `RETURNS=1` for the self-return sign. To compare sketches at a fixed camera, run the following from the project root.
+
+```sh
+SHOTS='[{"theme":"boulevard","name":"benches","angle":"floor","arrangement":"windows"},{"theme":"boulevard","name":"outlets","angle":"floor","arrangement":"reading"}]' node tools/finishes.mjs
+```
+
+`node --import tsx --test src/design/{arrangements,partyAccess,stool,history}.test.ts src/world/{sconces,windowDressing,aisle,house}.test.ts` checks floor estimates, chair access, group departures, physical clearance, the light bake and the geometry budgets. Reversing party order on a second simulated close covers chairs beyond the simultaneous guest rendering limit.
+
+The window fabric uses a forward scattering approximation, and the glass band uses a tinted translucent surface. Wall fixtures share their metal finishes with the room. A compact additive pass simulates local light on the plaster in WebGL. These details draw independently of the baked floor and wall geometry. There is no new shadow pass per fitting. The software walking preview omits the additive light pools.
