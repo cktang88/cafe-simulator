@@ -3,7 +3,7 @@ import {readable} from '../design/contrast'
 import type {Game,Order,Product} from '../sim'
 import {designForPiece,resolveDesign} from '../sim/design'
 import {stamp} from './brand'
-import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,rod} from './build'
+import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,rod,shape,shade} from './build'
 import {labelCup} from './cupSeal'
 import {vessel} from './drinkware'
 import {drinkBlend,hex} from './drinkLiquid'
@@ -57,6 +57,23 @@ function cups(parent:T.Group,g:Game,p:Product,order:Order,count:number,snack:boo
       cyl(cup,top,0,h-.011,0,r-.005,.004,r-.003,19)
     }
   }
+  if(parent.userData.kind==='tray'&&typeof document!=='undefined'){
+    const contact=new T.MeshBasicMaterial({color:0x291708,transparent:true,opacity:.78,depthWrite:false})
+    contact.map=canvasTex(256,224,c=>{
+      for(const cup of parent.children){
+        const x=128+cup.position.x*921,y=112+cup.position.z*956
+        const radius=a*926
+        const gradient=c.createRadialGradient(x,y,0,x,y,radius+22)
+        gradient.addColorStop(0,'#fff')
+        gradient.addColorStop(radius/(radius+22),'#fffe')
+        gradient.addColorStop(.83,'#fff4')
+        gradient.addColorStop(1,'#fff0')
+        c.fillStyle=gradient
+        c.fillRect(0,0,256,224)
+      }
+    })
+    plane(parent,contact,0,.00045,0,.278,.233,-Math.PI/2)
+  }
   return {radius:toGo?(r+a)*.5:cold?.036:r,grip:cold?.065:h*.414}
 }
 
@@ -81,7 +98,39 @@ function parcel(root:T.Group,g:Game,gift:boolean){
   // Handles run across the hand on the outboard side of the hip.
   bag.rotation.y=-Math.PI/2
   bag.name=gift?'merchandise-bag':'bakery-bag'
-  box(bag,kraft,0,height*.488,0,width,height*.972,depth,.003)
+  // A side gusset folds inward toward the top. Leave a narrow, shaded
+  // opening between the two paper faces and crease both sides above the base.
+  const inside=mat(gift?0x78604a:0x633f22,.89)
+  const seam=kraft.clone()
+  seam.color.multiplyScalar(.74)
+  const tuck=gift?.033:.025
+  const half=width*.5,halfDepth=depth*.5
+  box(bag,kraft,0,.003,0,width,.006,depth)
+  box(bag,inside,0,height-.025,0,width-2*tuck-.001,.003,depth-.002)
+  // The wrapped purchase can just be seen through the open lip.
+  const tissue=mat(0xebd9be,.98)
+  for(const i of [-1,0,1]){
+    const fold=box(bag,tissue,0,height-.02,halfDepth*.48*i,width*.65,.012,halfDepth*.49,.0021)
+    fold.rotation.set(-.3+i*.36,-.06,.09*(i||.52))
+  }
+  for(const side of [-1,1]){
+    const gusset=new T.PlaneGeometry(1,1,2,5)
+    const p=gusset.attributes.position
+    for(let j=0;j<p.count;j++){
+      const x=p.getX(j),t=p.getY(j)+.5
+      const crease=x===0?tuck*(.075+.925*t):0
+      p.setXYZ(j,side*(half-crease),height*t,-side*x*depth)
+    }
+    gusset.computeVertexNormals()
+    seam.side=T.DoubleSide
+    shape(bag,gusset,seam)
+    for(const k of [-1,1]){
+      const crease=box(bag,kraft,side*(half-.0012),.021,k*halfDepth*.49,.0026,.004,halfDepth*1.15)
+      crease.rotation.x=k*.55
+    }
+    box(bag,kraft,0,height*.494,side*(halfDepth-.00086),width,height*.986,.0016)
+    box(bag,inside,0,height-.009,side*(halfDepth-.00185),width-.001,.023,.0004)
+  }
   for(const side of [-1,1]){
     box(bag,kraft,0,height*.973,side*depth*.5,width,.024,.0027)
     box(bag,fold,0,.012,side*(depth*.5+.0004),width-.001,.003,.001)
@@ -125,6 +174,7 @@ export function carryOrder(g:Game,o:Order):Parcel|undefined{
         // A four-cup tray has no space between the drinks. Slip the pack
         // underneath in the same two-handed grip.
         if(count===4)sleeve.position.y=-.018-h
+        if(count<4&&typeof document!=='undefined')shade(sleeve,0,0,0,w*1.72,count===1?.221:.118,.64)
         const paper=mat(d.paper,.862)
         box(sleeve,paper,0,h*.5,0,w,h,count===1?.163:count===2?.044:.093,.003)
         plane(sleeve,print(g),0,h+.0005,0,h,h,-Math.PI/2)
