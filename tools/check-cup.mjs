@@ -107,7 +107,7 @@ async function check(){
     localStorage.setItem('cd.sound','off')
     if(!localStorage.getItem('cafedays.state.v1'))localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'}))
   },g)
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0]+'?renderer=local')
   await scene()
   const sizes=live?[[1440,900],[393,844]]:[[1440,900],[940,650],[820,1160],[393,844],[320,568],[667,375],[568,320]]
   for(const [width,height] of sizes){

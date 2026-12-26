@@ -8,6 +8,7 @@ import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const server=await preview({build:{outDir:process.env.DIST||'dist'},preview:{host:'127.0.0.1',port:0,open:false}})
 const live=!!process.env.WEBGL
+const remote=live&&!process.env.RESTORE&&!process.env.LOCAL
 const frames=process.env.FRAMES||'frames'
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage',live?'--enable-unsafe-swiftshader':'--disable-webgl']})
 const page=await browser.newPage({viewport:{width:+process.env.W||1220,height:+process.env.H||740}})
@@ -34,6 +35,11 @@ try{
  if(live){
    page.on('console',msg=>{if(/INVALID_OPERATION|INVALID_VALUE|WebGL:.*error|shader error/i.test(msg.text()))errors.push(msg.text().slice(0,300))})
    await page.addInitScript(()=>{
+     const transfer=HTMLCanvasElement.prototype.transferControlToOffscreen
+     HTMLCanvasElement.prototype.transferControlToOffscreen=function(...args){
+       if(this.closest('.viewport'))window.worlds++
+       return transfer.apply(this,args)
+     }
      const add=HTMLCanvasElement.prototype.addEventListener
      window.worlds=0
      HTMLCanvasElement.prototype.addEventListener=function(name,...args){
@@ -51,7 +57,7 @@ try{
  game.inventory.butter.lots[0].expires=game.day+1
  assert.ok(validateGame(game))
  await page.addInitScript(({key,game})=>localStorage.setItem(key,JSON.stringify({game,stage:'play'})),{key,game})
- await page.goto(server.resolvedUrls.local[0])
+ await page.goto(server.resolvedUrls.local[0]+(remote?'':'?renderer=local'))
  await camera('floor')
  await click('Stockroom')
  await camera('stock')
@@ -140,6 +146,7 @@ try{
  assert.equal((await read()).batches.length,0)
  if(live){
    assert.deepEqual(errors,[])
+   assert.equal(await page.locator('.viewport canvas.shown').getAttribute('data-renderer'),remote?'worker':'local')
    assert.equal(await page.evaluate(()=>window.worlds),1,'All rooms should use one WebGLRenderer')
    if(process.env.RESTORE){
      const view=page.locator('.viewport canvas')

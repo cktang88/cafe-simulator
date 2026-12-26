@@ -1,11 +1,9 @@
 import {useRef,useEffect,useState} from 'react'
 import {MoveHorizontal} from 'lucide-react'
 import {sound} from './audio'
-import type {Spot} from './world/places'
+import {background,type Properties as WorldProps} from './world/drawing/client'
 import {art,Logo} from './Art'
-import type {BackFocus} from './world/backView'
-import type {Game,Order,Brand} from './sim'
-import type {View} from './world/room'
+import type {Brand} from './sim'
 import type {venue} from './world/venue'
 import {offerRenderer} from './world/rendererLease'
 type Venue=ReturnType<typeof venue>
@@ -48,8 +46,37 @@ export function CupPreview({brand}:{brand:Brand}){
      </span>}
  </div>
 }
-interface WorldProps {speaker?:string,onSpot:(spot:Spot|null)=>void,speed:number,backFocus:BackFocus|null,setUnavailable:(v:boolean)=>void,g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
+// A canvas transferred to a worker cannot acquire another GL context.
+// Remount a fresh canvas for quality changes or a fallback on context loss.
 export function World(props:WorldProps){
+ const [inline,local]=useState(()=>typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'||
+   !HTMLCanvasElement.prototype.transferControlToOffscreen||
+   new URLSearchParams(location.search).get('renderer')==='local')
+ return inline?<LocalWorld {...props}/>:<RemoteWorld key={String(props.quality)} {...props} fallback={()=>local(true)}/>
+}
+
+function RemoteWorld(props:WorldProps & {fallback:()=>void}){
+ const canvas=useRef<HTMLCanvasElement>(null)
+ const render=useRef<ReturnType<typeof background>|undefined>(undefined)
+ const current=useRef(props);current.current=props
+ useEffect(()=>{
+   const fail=(error:unknown)=>{
+     if(import.meta.env.DEV)console.warn('Using page renderer',error)
+     current.current.fallback()
+   }
+   try{
+     render.current=background(canvas.current!,()=>current.current,fail)
+   }catch(error){fail(error)}
+   return ()=>{render.current?.close();render.current=undefined}
+ },[props.g])
+ useEffect(()=>render.current?.update())
+ const still=art(props.view==='floor'?props.g.decor.theme:props.view)
+ return <div className={'viewport'+(props.explore?' exploring':'')} style={{backgroundImage:'url('+still+')'}}>
+   <canvas ref={canvas} data-renderer="worker"/>
+ </div>
+}
+
+function LocalWorld(props:WorldProps){
  const {g,view,explore,quality}=props
  const [restore,rebuild]=useState(0)
  const canvas=useRef<HTMLCanvasElement>(null)
@@ -129,5 +156,5 @@ export function World(props:WorldProps){
    }
  },[g,zone,stamp,quality,restore])
  const still=art(view==='floor'?g.decor.theme:view)
- return <div className={'viewport'+(explore?' exploring':'')} style={{backgroundImage:'url('+still+')'}}><canvas ref={canvas}/></div>
+ return <div className={'viewport'+(explore?' exploring':'')} style={{backgroundImage:'url('+still+')'}}><canvas ref={canvas} data-renderer="local"/></div>
 }

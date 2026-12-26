@@ -67,8 +67,9 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       }else{
         gl.deleteSync(fence);fence=null
         if(firstPaint){
-          firstPaint()
+          const present=firstPaint
           firstPaint=undefined
+          present()
           return
         }
         if(swap){travel.hide();swap=false}
@@ -168,12 +169,21 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       swap=!!fence
       if(!swap)travel.hide()
       const reveal=()=>{
-        if(defer)l.present()
         host.reveal(v,conversation.speaker)
         shown=true
       }
-      if(defer&&fence)firstPaint=reveal
-      else reveal()
+      if(defer){
+        const present=()=>{
+          l.present()
+          // OffscreenCanvas commits at the end of the drawing turn. Do
+          // not remove the still while the final shader is compiling.
+          fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
+          if(fence)firstPaint=reveal
+          else reveal()
+        }
+        if(fence)firstPaint=present
+        else present()
+      }else reveal()
       refresh=shadows=false
     }
   }

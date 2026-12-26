@@ -49,7 +49,7 @@ if(!process.env.SKIP_BUILD)await build({
     if(!table)return
     for(const [pattern,label,before] of table){
       if(!src.includes(pattern))throw Error(name+' missing '+label)
-      const mark='\nwindow.__times.'+label+'??=performance.now()\n'
+      const mark='\nif(globalThis.__times)globalThis.__times.'+label+'??=performance.now()\n'
       src=src.replace(pattern,before?mark+pattern:pattern+mark)
     }
     return src
@@ -64,8 +64,11 @@ try{
   if(process.env.OPEN)openDay(game)
   const page=await browser.newPage({viewport:{width:+process.env.W||960,height:+process.env.H||570}})
   const errors=[]
+  page.on('requestfailed',r=>console.log('Failed',new URL(r.url()).pathname,r.failure()?.errorText))
+  page.on('response',r=>{if(r.status()>=400)console.log('Failed',r.status(),new URL(r.url()).pathname)})
   page.setDefaultTimeout(180000)
-  page.on('pageerror',e=>errors.push(e.message))
+  page.on('pageerror',e=>{console.warn(e.message);errors.push(e.message)})
+  page.on('console',m=>{if(m.type()==='warning'||m.type()==='error')console.log(m.text().slice(0,168))})
   page.on('console',m=>{if(/Could not initialize world|shader error/i.test(m.text()))errors.push(m.text().slice(0,200))})
   await page.addInitScript(({key,game})=>{
     localStorage.setItem(key,JSON.stringify({game,stage:'play'}))
@@ -82,7 +85,13 @@ try{
     const observer=new MutationObserver(()=>{
       if(!document.querySelector('.viewport canvas.shown'))return
       observer.disconnect()
-      const gl=document.querySelector('.viewport canvas.shown').getContext('webgl2')
+      const canvas=document.querySelector('.viewport canvas.shown')
+      window.__renderer=canvas.dataset.renderer
+      if(window.__renderer==='worker'){
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{times.complete=performance.now()}))
+        return
+      }
+      const gl=canvas.getContext('webgl2')
       const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
       gl.flush()
       function check(){
@@ -95,18 +104,22 @@ try{
     observer.observe(document,{subtree:true,attributes:true,attributeFilter:['class']})
   },{key,game})
   for(let i=0;i<(+process.env.REPEAT||2);i++){
-    await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
+    await page.goto(server.resolvedUrls.local[0]+(process.env.LOCAL?'?renderer=local':''),{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.__times.complete||false)
     const row=await page.evaluate(()=>{
       const times=Object.fromEntries(Object.entries(window.__times).map(([name,n])=>[name,Math.round(n)]))
       const resources=performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname,Math.round(r.startTime),Math.round(r.responseEnd),r.transferSize,r.decodedBodySize])
-      return {times,pauses:window.__pauses,resources}
+      return {times,pauses:window.__pauses,resources,renderer:window.__renderer}
     })
     if(errors.length)throw Error(errors.join('\n'))
     report.push(row)
     writeFileSync(join(out,'timing.json'),JSON.stringify(report,null,1))
-    console.log(JSON.stringify(row.times),Math.max(0,...row.pauses.map(p=>p[1])),'ms maximum input interval',row.resources.length,'transfers')
-    if(process.env.STILLS)await page.screenshot({path:join(out,'frame-'+i+'.jpg'),quality:95})
+    console.log(row.renderer,JSON.stringify(row.times),Math.max(0,...row.pauses.map(p=>p[1])),'ms maximum input interval',row.resources.length,'transfers')
+    if(process.env.STILLS){
+      await page.screenshot({path:join(out,'frame-'+i+'.jpg'),quality:95})
+      await page.waitForTimeout(800)
+      await page.screenshot({path:join(out,'settled-'+i+'.jpg'),quality:95})
+    }
   }
 }finally{
   await browser.close()

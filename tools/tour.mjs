@@ -149,7 +149,7 @@ try{
     localStorage.setItem(key,JSON.stringify({game:g,stage:'play'}))
     localStorage.setItem('cd.sound','off')
  },{key,g})
- await page.goto(server.resolvedUrls.local[0])
+ await page.goto(server.resolvedUrls.local[0]+'?renderer=local')
  await waitScene('floor')
  assert.equal(await button('Resume').count(),1)
  await click('Walk around')

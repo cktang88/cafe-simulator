@@ -64,7 +64,7 @@ try{
     localStorage.setItem(key,JSON.stringify({game:g,stage:'play'}))
     localStorage.setItem('cd.sound','off')
   },{key,g})
-  await page.goto(app.resolvedUrls.local[0])
+  await page.goto(app.resolvedUrls.local[0]+'?renderer=local')
   await page.locator('canvas.shown[data-view=floor]').waitFor()
   await page.waitForFunction(names=>names.every(name=>window.__lens.actors.children
     .some(a=>a.userData.customer===name&&a.userData.activity==='waiting')),names)
