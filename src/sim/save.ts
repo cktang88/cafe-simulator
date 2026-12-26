@@ -1,3 +1,4 @@
+import { validPrint } from './print'
 import { validDesign, validPieces } from './design'
 import {
   bases, BATCH_SIZE, campaigns, decorCatalog, flavors, ingredients, LAYOUT_COLUMNS, LAYOUT_ROWS,
@@ -16,7 +17,6 @@ import type { Game, Ledger, Order, Product } from './types'
 // repair a partly valid save in place. Older versions need an explicit migration.
 const MAX_DAY = 100_000
 const MAX_AMOUNT = 1_000_000_000
-const logos = ['sun','cup','leaf','peak','cat','flower','wheat','pastry']
 const stockIds = ingredients.map(i => i.id)
 const starterIds = new Set(bases.flatMap(b => b.temps.map(t => b.id + (t ? '-' + t : ''))))
 const employees = makeStaff()
@@ -178,7 +178,7 @@ export function validateGame(data: unknown): data is Game {
   if (!plain(data)) return false
   const g = data as unknown as Game
   if (g.version !== 1 || !integer(g.seed,0,0xffffffff) || !integer(g.sequence) ||
-      !plain(g.brand) || !named(g.brand.name,22) || !color(g.brand.color) || !logos.includes(g.brand.logo) ||
+      !plain(g.brand) || !named(g.brand.name,22) || !color(g.brand.color) || !validPrint(g.brand) ||
       !['planning','open','closing','report'].includes(g.phase) || !integer(g.day,1,MAX_DAY) ||
       !integer(g.openHour,MIN_HOUR,MAX_HOUR-1) || !integer(g.closeHour,g.openHour+1,MAX_HOUR) ||
       !numeric(g.time,g.openHour*60,g.closeHour*60+100) ||

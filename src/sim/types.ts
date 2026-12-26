@@ -5,7 +5,15 @@ export type Phase = 'planning' | 'open' | 'closing' | 'report'
 export type Category = 'coffee' | 'tea' | 'matcha' | 'other' | 'bakery' | 'merch'
 export type Temp = 'hot' | 'iced' | null
 export type Weather = 'Sunny' | 'Overcast' | 'Rain' | 'Heat' | 'Cold'
-export interface Brand { name: string; logo: string; color: string }
+export interface Brand {
+  name: string
+  logo: string
+  color: string
+  layout?: 'seal' | 'wordmark' | 'arch'
+  initials?: string
+  /** Each pen stroke is a flat list of x, y pairs on a 100 × 100 grid. */
+  strokes?: number[][]
+}
 export interface Ingredient {
   id: string
   name: string
