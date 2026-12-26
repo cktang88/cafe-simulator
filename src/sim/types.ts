@@ -56,6 +56,8 @@ export interface Product extends ProductDesign {
   sold: number // lifetime served
 }
 export interface Batch {
+  /** Set only for a tray loaded by hand during service. */
+  loadedAt?: number
   productId: string
   qty: number
   readyAt: number

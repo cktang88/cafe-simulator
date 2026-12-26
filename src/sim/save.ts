@@ -9,7 +9,7 @@ import { knownCustomer, knownPersona } from './customers'
 import { equipmentCatalog, ovenCapacity } from './equipment'
 import { matchesIncident, validIncidentId } from './events'
 import { freeQty, merge } from './inventory'
-import { available, designProduct } from './products'
+import { available, designProduct, unloadAt } from './products'
 import type { Game, Ledger, Order, Product } from './types'
 
 // Check saves at the boundary. Never merge arbitrary input into the catalog or
@@ -79,7 +79,9 @@ function validPantry(g: Game): boolean {
   return Array.isArray(g.batches) && g.batches.length <= ovenCapacity(g) && g.batches.every(batch =>
     plain(batch) && g.products.some(p => p.id === batch.productId && p.category === 'bakery') &&
     integer(batch.qty, BATCH_SIZE, BATCH_SIZE*4) && batch.qty % BATCH_SIZE === 0 &&
-    numeric(batch.readyAt,g.time,g.closeHour*60)) && g.batches.reduce((sum,b) => sum+b.qty,0) <= ovenCapacity(g)*BATCH_SIZE
+    numeric(batch.readyAt,g.openHour*60,g.closeHour*60) &&
+    (batch.loadedAt === undefined || (numeric(batch.loadedAt,g.openHour*60,g.time) && batch.loadedAt < batch.readyAt)) &&
+    unloadAt(g,batch) >= g.time) && g.batches.reduce((sum,b) => sum+b.qty,0) <= ovenCapacity(g)*BATCH_SIZE
 }
 
 function validLedger(g: Game, l: Ledger, day: number): boolean {

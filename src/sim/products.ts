@@ -2,7 +2,7 @@ import { bases, BATCH_SIZE, flavors, MAX_PRODUCTS, MAX_SPECIALS, toppings } from
 import { canSpend, cents, log, money, spend } from './common'
 import { ovenCapacity, timeFactor, useEquipment } from './equipment'
 import { consume, freeQty, ingredientCost, merge, shortage } from './inventory'
-import type { Game, Product, ProductDesign, Result } from './types'
+import type { Batch, Game, Product, ProductDesign, Result } from './types'
 
 export function designProduct(design: ProductDesign): Product {
   const base = bases.find(b => b.id === design.base)!
@@ -157,9 +157,15 @@ export function bake(g: Game, productId: string, batches = 1): Result {
   return null
 }
 
-export function finishBatches(g: Game): void {
+/** A hand-loaded oven shuts off at the bell. Give the player ten real
+ * seconds at normal speed to pull the tray before it moves to the rack. */
+export function unloadAt(g: Game, batch: Batch): number {
+  return batch.loadedAt === undefined ? batch.readyAt : Math.min(batch.readyAt + 15, g.closeHour * 60)
+}
+
+export function finishBatches(g: Game, pulled?: Batch): void {
   g.batches = g.batches.filter(batch => {
-    if (batch.readyAt > g.time) return true
+    if (batch.readyAt > g.time || (batch !== pulled && unloadAt(g,batch) > g.time)) return true
     const product = g.products.find(p => p.id === batch.productId)!
     product.stock += batch.qty
     product.bakedDay = g.day
