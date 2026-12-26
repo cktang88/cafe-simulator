@@ -3,6 +3,8 @@
 // SEEDS=4 DAYS=70 node --import tsx tools/economy/seasons.mts jo office busy
 // WEEKLY=1 JSON=1 ... emits a mean per strategy per week, including partial weeks.
 import assert from 'node:assert/strict'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
 import {decodeSave, fresh} from '../../src/state.ts'
 import {
   acceptSupplierCredit, addProduct, borrow, campaigns, cashChange, chooseEvent, editProduct, fixedCosts,
@@ -124,6 +126,10 @@ function run(name:string,seed:number,days:number) {
       assert.equal(g.money,plan.balance)
     }else if(day!==1)assert.equal(nextDay(g,undefined,undefined,p.pickups),null)
     decisions(g,p)
+    if(process.env.CHECKPOINTS && (day===1||day===63||day===365||day===days)){
+      mkdirSync(process.env.CHECKPOINTS,{recursive:true})
+      writeFileSync(join(process.env.CHECKPOINTS,`${name}-${seed}-${day}.json`),JSON.stringify({game:g,stage:'play'}))
+    }
     const previous={...g.visits}
     const before=Object.keys(previous).length
     const incidents=trade(g,p)
