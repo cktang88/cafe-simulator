@@ -2,6 +2,7 @@ import type {Step} from '../sim/preparation'
 import {extract,sift,steamMilk,weigh,whisk} from './prepEspresso'
 import {blend,dripper,ice,pour,press,steep} from './prepDrinks'
 import {wrap} from './prepWrap'
+import {loadGrips} from './prepGrip'
 import type {PrepRecipe,PrepShot} from './prepStage'
 
 /** One live setup for each preparation technique in the simulation. */
@@ -9,6 +10,8 @@ export async function prepStep(r:PrepRecipe,step:Step):Promise<PrepShot> {
   const p=r.product
   if(!p.temp)return wrap(r)
   const beans=p.ingredients.beans||p.ingredients.decaf
+  const fixed=beans&&p.base!=='filter'&&(step.action==='dose'||step.action==='brew')
+  if(!fixed)await loadGrips()
   switch(step.action){
     case 'dose':
       if(beans)return weigh(r,step)

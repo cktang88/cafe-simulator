@@ -2,6 +2,7 @@ import * as T from 'three'
 import {ball,cyl,group,mat,place,shape,vec} from './build'
 import {spin} from './barGeometry'
 import {instrument} from './prepTools'
+import {hold} from './prepGrip'
 import {steam,stream,vortex} from './prepFlow'
 import {serving,shot,type PrepRecipe,type PrepShot,type PrepStep} from './prepStage'
 import {drinkSurface,updateDrink} from './drink'
@@ -16,8 +17,13 @@ const smooth=T.MathUtils.smoothstep
 // horizontal in world space and meets the sloping wall of the jug.
 function pourTool(s:PrepShot,water:boolean,color:number) {
   const pivot=group(s.live)
-  if(water)place(pivot,instrument('kettle'),.136,-.156,0)
-  else place(pivot,instrument('pitcher'),.052,-.1117,0)
+  if(water){
+    const kettle=place(pivot,instrument('kettle'),.136,-.156,0)
+    hold(kettle,'whisk',.104,.09,0,.76,.32)
+  }else{
+    const jug=place(pivot,instrument('pitcher'),.052,-.1117,0)
+    hold(jug,'handle',.061,.066,0,.37)
+  }
   const pool=new T.CircleGeometry(1,47)
   const liquid=shape(pivot,pool,mat(color,.265))
   if(water)liquid.visible=false
@@ -86,6 +92,7 @@ export const pour:PrepStep=(r,step)=>{
 export const steep:PrepStep=r=>{
   const {s,cup,x,y,z}=cupStation(r,[.258,.184])
   const infuser=place(s.live,instrument('infusion'),x,y+.031,z,-.32)
+  hold(infuser,'handle',0,.098,0,.26,.5*PI)
   const mist=steam(s.live,.04),steamAt=vec(x,.07,z)
   s.pose=({time,fill,finish})=>{
     updateDrink(cup,.86+.14*fill,finish>.48,time)
@@ -124,7 +131,8 @@ export const dripper:PrepStep=(r,step)=>{
 export const ice:PrepStep=r=>{
   const {s,cup,x,z}=cupStation(r,[.331,.308])
   const pivot=group(s.live)
-  place(pivot,instrument('scoop'),.044,.018,0)
+  const scoop=place(pivot,instrument('scoop'),.044,.018,0)
+  hold(scoop,'handle',.078,-.01,0,.18,PI*.5)
   const light=r.order.modifier==='Light ice'
   const frost=iceMaterial()
   frost.vertexColors=true

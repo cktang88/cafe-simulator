@@ -3,6 +3,7 @@ import {espressoSpout,espressoTrayY} from './barMachine'
 import {place,vec,plane,canvasTex} from './build'
 import {updateDrink,drinkSurface} from './drink'
 import {instrument} from './prepTools'
+import {hold} from './prepGrip'
 import {grains,mound,steam,stream,vortex} from './prepFlow'
 import {serving,shot,type PrepShot,type PrepStep} from './prepStage'
 
@@ -83,6 +84,7 @@ export const steamMilk:PrepStep=r=>{
   const x=.329,z=.206
   const s=shot('bar',[x,.171,z],[.083,.221,.262],[.229,.17])
   const jug=place(s.still,instrument('pitcher'),x,.082,z,-.78)
+  hold(jug,'handle',.061,.066,0,1.47)
   const swirl=vortex(s.live,.0359,r.order.modifier==='Oat milk'?0xf2dcb9:0xffefdc,0xfffaf3)
   const haze=steam(s.live,.045),surface=jug.position.clone()
   s.pose=({time,fill,finish})=>{
@@ -100,6 +102,7 @@ export const sift:PrepStep=()=>{
   place(s.still,instrument('bowl'),0,0,z)
   const sieve=place(s.live,instrument('sieve'),0,.159,z)
   sieve.rotation.set(Math.PI/2,-1.47,0,'YXZ')
+  hold(sieve,'handle',0,-.109,-.001,0)?.rotation.set(-Math.PI/2,1.72,Math.PI/2,'XYZ')
   const powder=0x547022
   const inSieve=mound(s.live,powder,.024,.016)
   const bed=mound(s.live,powder,.04,.014)
@@ -126,6 +129,7 @@ export const whisk:PrepStep=r=>{
   teaTray(s,z,r.product.base!=='cocoa')
   place(s.still,instrument('bowl'),0,0,z)
   const brush=place(s.live,instrument('whisk'))
+  hold(brush,'whisk',0,.143,0,1.23)
   const cocoa=r.product.base==='cocoa'
   const swirl=vortex(s.live,.0617,cocoa?0x6e3014:0x48691b,cocoa?0xe8ad72:0x9cb350,187)
   const mist=steam(s.live,.044),surface=vec(0,.034,z)
