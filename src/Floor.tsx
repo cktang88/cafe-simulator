@@ -1,6 +1,7 @@
 import {onRota} from './sim/week'
 import type {Receipt} from './farewell'
 import {StationPractice} from './StationPractice'
+import {lineRequest,upcharge} from './sim/round'
 import {ownerMinutes} from './sim/tasting'
 import {guestPhoto} from './guestPhoto'
 import {useState,useEffect,useLayoutEffect,useRef,type ReactNode} from 'react'
@@ -149,7 +150,8 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
    el.addEventListener('scroll',update)
    return ()=>{size.disconnect();el.removeEventListener('scroll',update)}
  },[])
- const extra=o.total-o.items.reduce((v,p)=>v+p.price*p.qty,0)
+ const mixed=o.items[0].qty<o.party
+ const extra=upcharge(o.modifier)*o.items[0].qty
  const {remain,seconds}=patience(g,o,speed)
  const blocker=orderBlocker(g,o)
  const working=o.status==='waiting'&&g.orders.find(q=>q.assigned==='player'&&q.status==='making')
@@ -165,7 +167,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
  const number=o.id.slice(o.id.lastIndexOf('-')+1).padStart(3,'0')
  return <div className="order-slip">
  <div className="check-clip" aria-hidden="true"/>
- <section className="ticket" data-owner={until?true:undefined} data-issue={issue?true:undefined} data-length={o.items.length} aria-label="Selected ticket">
+ <section className="ticket" data-owner={until?true:undefined} data-issue={issue?true:undefined} data-length={Math.min(3,o.items.length)} aria-label="Selected ticket">
  <div className="order-id"><span>ORDER Nº {number}</span><span>{formatTime(o.arrivedAt)}</span></div>
  <div className="ticket-heading"><div><span className="eyebrow">{o.regular?'Visit '+((g.regulars[o.customer]??0)+1)+' · ':''}{o.persona}</span><h2><Speaker game={g} order={o} open={()=>show('talk')}/></h2></div>
  <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.preorder?'Pickup':o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
@@ -175,14 +177,18 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
    queued?'Passed to team':remain<.25?'About to leave':remain<.5?'Getting impatient':'Happy to wait'}</span>
    <b>{until||queued?'Guest · ':''}{seconds}s</b></div>
  <div className="ticket-lines" ref={lines} aria-label="Order items" role="list">
- <div className="items">{o.items.map(item=>{
+ <div className="items">{o.items.map((item,index)=>{
  const p=g.products.find(p=>p.id===item.productId)!
- return <div key={p.id} className="ordered" role="listitem"><ProductArt product={p} brand={g.brand} size={48}/><div><strong>{item.qty>1?item.qty+' × ':''}{item.name}</strong>
- <small>{[p.temp&&p.temp==='iced'?'Iced':p.temp?'Hot':p.category==='bakery'?'Bakery':'Retail',p.milk==='oat'&&'Oat milk',p.decaf&&'Decaf',p.flavor,p.topping].filter(Boolean).join(' · ')}</small></div>
- <span className="price">{money(item.price*item.qty)}</span></div>})}</div>
+ const request=mixed?lineRequest(o,index):''
+ const shared=p.category==='bakery'&&o.party>1&&item.qty===1&&!o.takeaway
+ const kind=p.temp==='iced'?'Iced':p.temp?'Hot':shared?'To share':p.category==='bakery'?'Bakery':'Retail'
+ const details=[kind,p.milk==='oat'&&'Oat milk',p.decaf&&'Decaf',p.flavor,p.topping].filter(Boolean).join(' · ')
+ return <div key={p.id+'/'+request} className="ordered" role="listitem"><ProductArt product={p} brand={g.brand} size={48}/><div><strong>{item.qty>1?item.qty+' × ':''}{item.name}</strong>
+ <small>{request&&<><b>{request}</b> · </>}{details}</small></div>
+ <span className="price">{money((item.price+upcharge(request))*item.qty)}</span></div>})}</div>
  </div>
  {overflow&&<button className="ticket-more" onClick={()=>lines.current?.scrollBy({top:lines.current.clientHeight*.75,behavior:'smooth'})}>More items below ↓</button>}
- {o.modifier&&<div className="modifier"><span>{o.modifier}</span>{extra>.001&&<span className="price">+{money(extra)}</span>}</div>}
+ {!mixed&&o.modifier&&<div className="modifier"><span>{o.modifier}</span>{extra>.001&&<span className="price">+{money(extra)}</span>}</div>}
  <div className="total">{confirm?<span className="turn-away" id="turn-away">Turn away {o.customer}?</span>:issue?
    <button className="as-is" onClick={()=>handoff(o,true)}>Serve anyway</button>:
    o.remedy==='credit'?<span className="adjusted">25% off one · −{money(discount(o))}</span>:

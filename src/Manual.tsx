@@ -15,6 +15,7 @@ const initial=():PrepClock=>({time:0,progress:0,finish:0,measure:0})
 export function Manual({g,order,sample=false,quality,skip,finish}:Props){
   const products=order.items.map(item=>g.products.find(p=>p.id===item.productId)!)
   const p=products.find(p=>p.temp)??products[0]
+  const cups=products.reduce((n,p,i)=>n+(p.temp?order.items[i].qty:0),0)
   const steps=useMemo(()=>preparation(p,order),[p,order])
   const [results,setResults]=useState<number[]>([])
   const [feedback,feedbackNow]=useState<number|null>(null)
@@ -113,7 +114,7 @@ export function Manual({g,order,sample=false,quality,skip,finish}:Props){
       clock={clock} opening={opening} onReady={setVisible} onError={()=>noPreview(true)}/>}
     <header className="hands-header">
       <div className="prep-ticket">
-        <span className="eyebrow">{order.customer} <i/> {money(order.total)}</span>
+        <span className="eyebrow">{order.customer} <i/> {cups>1&&order.modifier?order.modifier:money(order.total)}</span>
         <h2>{p.name}</h2>
       </div>
       <ol className="prep-stages" aria-label={'Step '+(index+1)+' of '+steps.length}>
@@ -148,7 +149,7 @@ export function Manual({g,order,sample=false,quality,skip,finish}:Props){
           {feedback===null?<><span>{action}<span className="timing-hint">Tap in the green</span></span><kbd>Space</kbd></>:feedback===1?<><Check size={18}/>Perfect timing</>:Math.round(feedback*100)+'% accuracy'}
         </button>
       </div>
-      <small><Pause size={12} fill="currentColor"/>Time paused <i/>{sample?'Test cup':[order.takeaway?'To go':'Dine in',order.modifier].filter(Boolean).join(' · ')}</small>
+      <small><Pause size={12} fill="currentColor"/>Time paused <i/>{sample?'Test cup':cups>1?'1 by hand, '+(cups-1)+' automatic':[order.takeaway?'To go':'Dine in',order.modifier].filter(Boolean).join(' · ')}</small>
     </section>
   </div>
 }
