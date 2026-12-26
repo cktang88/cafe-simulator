@@ -66,10 +66,21 @@ Each link leads to the source directory containing the facial FBX export and tex
 - A [dining party](../src/sim/party.ts) keeps its companions’ portraits in chair order from the ticket through the table visit, including band and book club reservations. Older saves receive these IDs once on load. A walk-in or call-ahead prefers faces that are free, including a short grace period for people walking out. Busy arrivals and departures can still put more than 16 guests in view, so some models may be visible twice. Staff have five separate models.
 - At the till, [queue poses](../src/world/queuePose.ts) turn the shoulders and favor one hand while talking. A quiet guest keeps a greeting close to the body. When asking about a cup, a visitor looks down and opens a palm toward the order. The camera searches both sides of a busy queue for a clear view of the person being addressed.
 - People farther back glance at the pastry case or menu, read a phone or check a watch. A folded hand follows the opposite sleeve as the guest shifts weight. During a longer wait the arm relaxes and the guest adjusts their grip. The [field guide](visual-references.md#guests-and-seating) includes standing posture studies 55-006 and 55-008 from Brattleboro. See also [00-055](visual-references.md#ordering-and-pickup) for the offset queue beside a pastry case in Stockholm.
-- During a table visit the [conversation camera](../src/world/conversationView.ts) looks past other guests from either side of the table and stays inside the room, including at rotated window seats. The guest turns and focuses both eyes on the owner while keeping their hands on the keyboard, book or phone. An active call or sip takes priority over eye contact. Leaving the conversation restores the previous view.
+- During a table visit the [conversation camera](../src/world/conversationView.ts) looks past other guests from either side of the table and stays inside the room, including at rotated window seats. The guest pauses typing, lowers a phone or sets down a cup to answer. A friend at that table can finish a bite, look up or turn to the person answering. Other tables keep their own conversations. Leaving the conversation restores the previous view.
 - Seating adjusts both knees and ankles to fit the chair and keep the soles on the floor. A separate lightweight shadow under each heel and toe fades as a foot rises. The four employee duties use different captures with two-bone constraints on the wrists during mixing and brewing. The station receives a blend fraction to time the appearance of the vessel.
 - The motion files are shared across characters. Each person has independent joint transforms, a single shared skeleton for all their skinned parts and an animation mixer. Disposing a person releases that instance's bone texture. A bounded cache keeps recently used geometry and materials available while protecting characters still in use.
 - These are real-time crowd models designed for a counter about 1.4 m away. Extreme close-ups reveal the limits of the original geometry and thin hair cards. The sleeves and scarves use skeletal deformation. Hands, garments and nearby objects can intersect during transitions.
+
+## Conversations at a table
+
+The [shared table clock](../src/world/guestMotion.ts) coordinates short replies, longer turns and pauses. In parties of three and four, someone can answer a friend who just spoke. A listener may glance toward the next speaker as a phrase ends, raise their brows or give a small nod. Guests favor the same hand as they do in line and rest the other along the near edge of the table. The speaking turn drives the mouth, the hand gesture and the local conversation volume. [House rules](guests.md) affect that volume.
+
+The following studies informed these animation choices. Durations, distances and gesture frequencies are game tuning.
+
+- [Stivers and colleagues on turn-taking](https://doi.org/10.1073/pnas.0903616106) examined the pauses between a question and a response in ten languages. [Holler and Kendrick](https://doi.org/10.3389/fpsyg.2015.00098) studied when a third listener looks toward the next speaker.
+- [Bavelas, Coates and Johnson](https://doi.org/10.1037/0022-3514.79.6.941) describe the part listeners play in telling a story. [Stivers](https://doi.org/10.1080/08351810701691123) examines how nodding can signal affiliation.
+- [Roeser and colleagues](https://doi.org/10.1037/xge0001759) measured pauses between keystrokes. The game slows a guest’s wrists, fingers and nearby keyboard sound together as they read or stop to listen.
+- [Dwyer, Kushlev and Dunn](https://doi.org/10.1016/j.jesp.2017.10.007) and [Przybylski and Weinstein](https://doi.org/10.1177/0265407512453827) address phones during face-to-face interaction. In the game, a caller moves the handset away to answer a check-in. The display stays dark during the call and lights up when the guest switches to messages.
 
 ## Portraits
 
@@ -119,9 +130,10 @@ node tools/people/check-queue.mjs
 READY=1 node --import tsx tools/people/check-till.mjs
 node tools/people/check-gaze.mjs
 node tools/people/check-posture.mjs
+DESKS=1 node tools/people/check-dining.mjs
 ```
 
-The fitting test runs the 208 named visitors through a short movement and speech sequence. It checks that expressions leave identity weights intact, frames clear each pupil and the headscarf excludes eyelids and eyebrows. The other checks cover headwear and garment weights, bobbing foot shadows, eye convergence, eyelash motion, blinks, greetings, reactions to small talk, gestures, alternating speech, duty changes and palm placement. The gaze test checks both eyes against the owner’s position across six poses, both approaches and all 16 rigs. It repeats the check with the clock paused when the owner steps from the till to pickup. The posture test checks the deformed shoe vertices of all 16 guest models at both chair and sofa heights.
+The fitting test runs the 208 named visitors through a short movement and speech sequence. It checks that expressions leave identity weights intact, frames clear each pupil and the headscarf excludes eyelids and eyebrows. The other checks cover headwear and garment weights, bobbing foot shadows, eye convergence, eyelash motion, blinks, greetings, reactions to small talk, gestures, alternating speech, duty changes and palm placement. The gaze test checks both eyes against the owner’s position across seven poses, both approaches and all 16 rigs. It repeats the check with the clock paused when the owner steps from the till to pickup. The posture test checks the deformed shoe vertices of all 16 guest models at both chair and sofa heights.
 
 
 The queue check measures both eyes against the tray and menu, fingers against the opposite sleeve, phone and watch gestures, and skinned hand vertices against the counter edge on all 16 guest rigs. The till check projects the actual eye positions into the running interface to catch overlapping tickets, buttons and speech. With `READY=1` it also scrolls the queue by touch and taps the fourth guest on a 320 × 568 screen. Set `WEBGL=1` to load the shop and save review frames in `frames/till-ui`. To test just the counter poses and materials, run `FAST=1 SHADOWS=1 node tools/people/till-study.mjs 5:Ethan 2:Nia 4:Eli`.
@@ -131,4 +143,11 @@ To isolate the faces, render a small cast strip under the café's register light
 ```sh
 node tools/people/face-study.mjs guest2 guest5 staff1
 FAST=1 node tools/people/face-study.mjs guest2 guest5 staff1
+```
+
+The extended dining check exercises 192 drink cycles across all 16 rigs. It also measures wrist movement relative to the phone through a call, a check-in and the switch to texting. It checks where the hands and sleeves settle on round, oval and square tables and at the bar. For visual review the first command below renders an isolated table. The second loads the café to show a pair of friends, a visit to their table, a caller and a pastry bite.
+
+```sh
+FAST=1 node tools/people/desk-study.mjs
+DESK=1 FAST=1 node tools/cast-study.mjs friends:46 visit-friends:28 call:4 visit-call:18 bite:0
 ```
