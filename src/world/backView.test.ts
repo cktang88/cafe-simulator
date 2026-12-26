@@ -80,3 +80,25 @@ test('the handle projects onto the visible tray lip on every rail and device',()
     }
   }
 })
+
+test('the prep surface fits beside and above the pad and the gesture stays on the sheet',()=>{
+  for(const [w,h] of [[320,568],[390,844],[844,390],[1366,768],[812,780],[768,1024],[2560,1080]]){
+    const camera=new T.PerspectiveCamera(62,w/h,.014,70)
+    const kitchen=new T.Group()
+    kitchen.name='kitchen'
+    const lens={camera,staticRoot:kitchen,software:true,config:{focus:{value:0},aperture:{value:0}}} as Parameters<typeof focusBack>[0]
+    let center=[0,0]
+    focusBack(lens,'kitchen',{bay:'bench',grip:(x,y)=>{center=[x,y]}},w)
+    const narrow=w/h<=10/11
+    const paper=Math.min(.48,Math.min(444,Math.max(324,w*.35))/w)
+    const right=narrow?1:1-paper-.03
+    assert.ok(center[0]>.1&&center[0]<right&&center[1]>.15&&center[1]<(narrow?.42:.8))
+    for(const x of [-.317,.237])for(const z of [.488,.852]){
+      const point=new T.Vector3(x,1.021,z).project(camera)
+      const u=(1+point.x)/2,v=(1-point.y)/2
+      const info=[w,h,u,v].join()
+      assert.ok(u>.002 && u<right,info)
+      assert.ok(v>.113 && v<(narrow?.445:.9),info)
+    }
+  }
+})

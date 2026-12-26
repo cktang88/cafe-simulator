@@ -12,7 +12,7 @@ interface WalkProps {
 }
 const shelves:Record<BackBay,string>={
   baking:'Baking bins',roastery:'Coffee & tea',supplies:'Cups & syrups',dairy:'Chilled drinks',
-  produce:'Food & fruit',desk:'Receiving desk',oven:'Check oven',rack:'Cooling rack',
+  produce:'Food & fruit',desk:'Receiving desk',bench:'Prep bench',oven:'Check oven',rack:'Cooling rack',
 }
 type Action={icon:LucideIcon;label:string;run:()=>void}
 function options(p:WalkProps):Action[]{

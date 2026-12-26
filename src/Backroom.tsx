@@ -29,7 +29,7 @@ interface PadProps extends Omit<Props,'focus'> {
 }
 const names:Record<BackBay,string>={
   baking:'Baking bins',roastery:'Coffee & tea',supplies:'Cups & syrups',
-  dairy:'Chilled drinks',produce:'Food & fruit',desk:'Receiving',oven:'Oven',rack:'Cooling rack',
+  dairy:'Chilled drinks',produce:'Food & fruit',desk:'Receiving',bench:'Prep bench',oven:'Oven',rack:'Cooling rack',
 }
 const grouped:BackBay[][]=[['baking','roastery','supplies'],['dairy','produce'],['oven','rack']]
 const byId=new Map(ingredients.map(item=>[item.id,item]))

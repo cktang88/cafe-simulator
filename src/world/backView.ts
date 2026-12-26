@@ -13,7 +13,7 @@ export type StockBay = keyof typeof stockBays
 export interface ShelfCard {id:string;position:[number,number,number];width:number}
 interface ShelfRect {x:number;y:number;width:number;height:number}
 export interface ShelfZone extends ShelfRect {id:string;tag?:ShelfRect}
-export type BackBay = StockBay | 'desk' | 'oven' | 'rack'
+export type BackBay = StockBay | 'desk' | 'oven' | 'rack' | 'bench'
 export interface BackFocus {
   bay: BackBay
   item?: string
@@ -47,6 +47,7 @@ const shots: Record<BackBay,View> = {
   dairy: [[.16,1.62,-.19],[1.86,1.77,-.17],46],
   produce: [[.12,1.36,-.26],[1.93,1.17,-.17],59],
   desk: [[.27,1.62,-.78],[.27,1.042,-2.102],54],
+  bench: [[-.04,1.657,1.168],[-.04,1.021,.67],39],
   oven: [[.184,1.53,-.38],[1.962,1.35,-.09],69],
   rack: [[-1.1,1.73,.59],[-1.844,1.465,-1.067],61],
 }
@@ -83,7 +84,7 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
   if (view !== 'kitchen' && view !== 'stock') return
   const root = l.staticRoot.getObjectByName(view)
   if (!root) return
-  const kitchen = active?.bay === 'oven' || active?.bay === 'rack'
+  const kitchen = active?.bay === 'oven' || active?.bay === 'rack' || active?.bay === 'bench'
   const focus = kitchen === (view === 'kitchen') ? active : null
   root.userData.backFocus = focus
   root.userData.animateBack = !l.software && typeof matchMedia !== 'undefined' &&
@@ -114,6 +115,13 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
   const paper = Math.min(.48,Math.min(444,Math.max(324,width*.35))/width)
   const usable = narrow ? Math.min(.435,camera.aspect*.89) : Math.min(.84,(1-paper)*camera.aspect)
   camera.fov = Math.atan(Math.tan(fov*Math.PI/360)*.81/usable)*360/Math.PI
+  if(focus.bay==='bench'){
+    // The near edge of the marble bench is the widest point in camera
+    // space. Leave the entire sheet clear of the clipboard and clock.
+    const portion=narrow?1:1-paper-.06
+    const fit=Math.max(.535/(camera.aspect*portion),narrow?.919:.391)
+    camera.fov=Math.atan(fit)*360/Math.PI
+  }
   if(focus.bay==='baking' || focus.bay==='supplies' || focus.bay==='dairy' || focus.bay==='produce'){
     const distance=Math.abs(target[0]-eye[0])
     const portion=narrow ? .916 : 1-paper-.105
@@ -164,6 +172,11 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
       else if(tag)zones.push({id,...tag})
     }
     focus.shelves(zones)
+  }
+  if(focus.bay==='bench' && focus.grip){
+    camera.updateMatrixWorld()
+    const point=camera.position.clone().set(-.04,1.021,.67).project(camera)
+    focus.grip((1+point.x)/2,(1-point.y)/2)
   }
   if(rail>=0 && focus.grip){
     camera.updateMatrixWorld()
