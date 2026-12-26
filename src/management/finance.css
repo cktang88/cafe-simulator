@@ -1,7 +1,50 @@
-.mg .mg-finance { grid-template-columns: minmax(0,1.2fr) minmax(280px,1fr); }
-.mg .mg-finance .mg-total { font-size: 15px; padding-top: 6px; }
-.mg .mg-finance .mg-callout .mg-total { padding-top: 0; }
-.mg .mg-finance .mg-stepper input { width: 8ch; }
+.mg .mg-finance {
+  display:grid; grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr);
+  grid-template-areas:'goal budget' 'records credit'; align-items:start; gap:18px;
+}
+.mg .mg-finance .mg-total { font-size:15px; border-top:1px dotted var(--mg-line); padding-top:5px; }
+.mg .mg-finance .mg-total strong { font:500 14px var(--mono); }
+.mg .mg-finance .mg-stepper input { width:8ch; }
+.mg .mg-finance details { border-top:1px solid var(--mg-line); }
+.mg .mg-finance summary {
+  list-style:none; display:flex; align-items:center; justify-content:space-between;
+  font-size:13px; min-height:34px; gap:10px; font-weight:700;
+  color:var(--mg-green); cursor:pointer;
+}
+.mg .mg-finance summary::after {
+  content:''; width:6px; height:6px; border:solid currentColor; flex-shrink:0;
+  border-width:0 1.5px 1.5px 0; transform:translate(-5px,-2px) rotate(45deg);
+}
+.mg .mg-finance details[open]>summary::after { transform:translate(-5px,2px) rotate(-135deg); }
+.mg .mg-finance summary::-webkit-details-marker { display:none; }
+.mg .mg-finance summary:hover { text-decoration:underline; text-underline-offset:4px; }
+.mg .mg-finance summary:focus-visible { outline:2px solid #b15f34; }
+.mg .mg-finance details>div { padding-block:8px; }
+.mg .finance-goal {
+  grid-area:goal; align-self:stretch; justify-content:space-between;
+  position:relative; color:var(--mg-ink); padding:20px 26px 14px;
+  background:linear-gradient(139deg,#fffdf48f 0%,transparent 60%),var(--grain) #f3e2bd;
+  background-size:auto,220px; background-blend-mode:normal,multiply;
+  box-shadow:0 1px #ba956086,0 5px 8px #56311a21;
+}
+.mg .finance-goal::before {
+  content:''; position:absolute; width:51px; height:20px; right:12px; top:-5px;
+  background:repeating-linear-gradient(89deg,#b9925029 0,#b9925029 2px,#a0863d14 3px),#e4ce9987;
+  transform:rotate(9deg);
+}
+.ledger .mg .finance-goal h3 { font:650 clamp(28px,4.45cqi,39px)/1.05 var(--written); letter-spacing:0; }
+.mg .finance-goal p { font-size:14px; color:var(--mg-muted); }
+.ledger .mg .finance-goal .mg-meter {
+  height:8px; border-radius:25% 17% 20% 22%; transform:rotate(-.5deg); margin:3px 0;
+}
+.ledger .mg .finance-goal .mg-meter span { border-radius:16% 12% 25% 10%; }
+.mg .finance-budget { grid-area:budget; }
+.mg .finance-records { grid-area:records; }
+.mg .mg-credit { grid-area:credit; }
+.mg .finance-service { display:flex; align-items:center; justify-content:center; gap:6px; color:var(--mg-muted); font-size:13px; }
+.mg .finance-service svg { color:var(--mg-green); stroke-width:1.6; }
+.mg .finance-service svg + strong { color:var(--mg-ink); }
+.mg .finance-service svg:nth-of-type(2) { margin-left:12px; }
 .mg .mg-trend { display: flex; align-items: stretch; height: 132px; }
 .mg .mg-trend button { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mg .mg-trend button > span { display: block; flex: 1; position: relative; width: 100%; }
@@ -13,7 +56,8 @@
 .mg .mg-trend button:hover b.mg-negative, .mg .mg-trend button[aria-pressed=true] b.mg-negative { background: var(--mg-clay); }
 .mg .mg-trend button[aria-pressed=true] small { text-decoration: underline; text-underline-offset: 3px; color: var(--mg-ink); }
 @container desk (max-width: 640px) {
-  .mg .mg-finance { grid-template-columns: minmax(0,1fr); }
+  .mg .mg-finance { grid-template-columns:minmax(0,1fr); grid-template-areas:'goal' 'budget' 'credit' 'records'; gap:14px; }
+  .mg .finance-goal { padding:16px 16px 12px; }
 }
 
 /* A folded offer from the roaster tucked into the accounts book. */

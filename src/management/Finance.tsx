@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { BadgeDollarSign, ReceiptText } from 'lucide-react'
+import { BadgeDollarSign, Coffee, CupSoda, ReceiptText } from 'lucide-react'
 import {
-  borrow, breakEven, cashChange, fixedCosts, INTEREST, margin, MAX_LOAN, profit, RENT, repay,
+  available, borrow, cashChange, fixedCosts, INTEREST, margin, MAX_LOAN, openingHelp, profit, RENT, repay,
   restockQuote, setBudget, spending, weekday, type Game, type Ledger,
 } from '../sim'
-import { cash, Choices, LinkButton, Meter, Metric, money, Stepper, type PanelProps } from './common'
+import { cash, Choices, LinkButton, Meter, Metric, money, percent, Stepper, type PanelProps } from './common'
+import {tradingTarget} from '../sim/business'
+import {ingredientCost} from '../sim/inventory'
 import {SupplierAccount} from './SupplierAccount'
 import './finance.css'
 
@@ -22,7 +24,7 @@ const reasons: Record<string, [string, string]> = {
 function SummaryLine({label, value, emphasis = false}: {label: string; value: number; emphasis?: boolean}) {
   return <div className={emphasis ? 'mg-between mg-total' : 'mg-between mg-copy'}>
     <span>{label}</span>
-    <strong className={emphasis && value < 0 ? 'mg-warn' : ''}>{money(value)}</strong>
+    <strong className={emphasis && value < 0 ? 'mg-warn' : ''}>{money(value || 0)}</strong>
   </div>
 }
 
@@ -54,9 +56,11 @@ function Credit({game, change}: Pick<PanelProps,'game'|'change'>) {
   </div>
 }
 
-function Days({all, selected, select}: {all: Ledger[]; selected: Ledger; select: (day: number) => void}) {
+function Days({all, selected, select, game}: {game: Game; all: Ledger[]; selected: Ledger; select: (day: number) => void}) {
   const [mode, setMode] = useState('sales')
-  const metric = (l: Ledger) => mode === 'sales' ? l.sales : mode === 'flow' ? cashChange(l) : margin(l)
+  const currentProfit = tradingTarget(game).balance
+  const metric = (l: Ledger) => mode === 'sales' ? l.sales : mode === 'flow' ? cashChange(l) :
+    l.day === game.day ? currentProfit : margin(l)
   const entries = all.slice(-10)
   const max = Math.max(1, ...entries.map(metric))
   const min = Math.min(0, ...entries.map(metric))
@@ -91,130 +95,198 @@ function Days({all, selected, select}: {all: Ledger[]; selected: Ledger; select:
   </div>
 }
 
+function Goal({game, go}: Pick<PanelProps,'game'|'go'>) {
+  const {today} = game
+  const scheduled = fixedCosts(game).total
+  const other = game.phase === 'report' ? today.other + today.wages + today.rent - scheduled :
+    today.other + today.wages
+  const {overhead, earned, balance, remaining, average, available: stocked, drinks, cupShare, cupCost} = tradingTarget(game)
+  const covered = balance >= 0
+  const viable = Number.isFinite(remaining)
+  const headline = covered ? 'Costs covered' : !stocked ? 'Check the menu' : !viable ? 'Review your prices' :
+    'About ' + remaining.toLocaleString('en-US') + (remaining === 1 ? ' item' : ' items') + (today.served ? ' to go' : ' to break even')
+  const help = !stocked && openingHelp(game)
+  const menu = !viable ? game.products.filter(p => p.enabled) : []
+  const singleCategory = menu.length && menu.every(p => p.category === menu[0].category) ? menu[0].category : null
+  const edit = singleCategory === 'merch' || singleCategory === 'bakery' ? singleCategory : 'menu'
+  const action = help ? help.tab : !stocked && menu.length && !menu.some(p => available(game,p) > 0) ? 'stock' : edit
+  const label = {stock:'Check stock',menu:'Edit menu',bakery:'Check bakery',merch:'Check merchandise',finance:''}
+
+  const details = covered ? money(balance) + ' ahead after today’s bills.' :
+    !stocked ? 'No items are both available and within reach for your guests.' :
+    !viable ? (average < -.005 ? 'Each sale loses about ' + money(-average) : 'Sales barely cover ingredients') +
+      (drinks && cupCost ? ' including cups.' : ' at these prices.') :
+    money(-balance) + ' left to cover. Each item contributes about ' + money(average) + '.'
+  return <section className="finance-goal mg-stack" aria-label="Break-even">
+    <div className="mg-stack mg-tight">
+      <span className="mg-eyebrow">Day {game.day} · {weekday(game.day)}</span>
+      <h3 className={viable ? 'mg-green' : 'mg-warn'}>{headline}</h3>
+      <p>{details}</p>
+    </div>
+    {viable ? <div className="mg-stack mg-tight">
+      <Meter value={earned / overhead} name="Costs covered"/>
+      <div className="mg-between"><small>{money(earned)} earned</small><small>{money(overhead)} costs</small></div>
+    </div> : action !== 'finance' && <LinkButton onClick={() => go(action)}>{label[action]}</LinkButton>}
+    <details>
+      <summary>How it adds up</summary>
+      <div className="mg-stack mg-tight">
+        <SummaryLine label="Sales & tips" value={today.sales + today.tips}/>
+        <SummaryLine label="Goods sold" value={-today.costOfGoods}/>
+        <SummaryLine label="Earned" value={earned} emphasis/>
+        <SummaryLine label="Rent, wages & interest" value={scheduled}/>
+        {!!today.advertising && <SummaryLine label="Advertising" value={today.advertising}/>}
+        {!!today.waste && <SummaryLine label="Waste" value={today.waste}/>}
+        {other > 0 && <SummaryLine label="Other bills & overtime" value={other}/>}
+        <SummaryLine label="Costs to cover" value={overhead} emphasis/>
+        <small>The estimate uses today’s stocked menu before future tips or extras.
+          {drinks && cupShare > 0 && ' At ' + percent(cupShare) + ' to go, cups add about ' + money(cupCost) + ' per drink.'}
+          {' '}Stock purchases and upgrades affect cash separately.</small>
+      </div>
+    </details>
+  </section>
+}
+
 function DailyLedger({game, ledger, all, select, go}: {
   game: Game; ledger: Ledger; all: Ledger[]; select: (day: number) => void; go: PanelProps['go']
 }) {
   const sales = Object.entries(ledger.byProduct).sort(([,a],[,b]) => b-a)
   const losses = Object.entries(ledger.lostByReason).sort(([,a],[,b]) => b-a)
   const suggestion = losses.length ? reasons[losses[0][0]] : null
-  return <div className="mg-card mg-stack">
+  const dining = ledger.dining
+  const current = ledger.day === game.day && game.phase !== 'report'
+  return <section className="mg-card mg-stack finance-receipt" aria-label="Daily ledger">
     <div className="mg-between">
       <h3>Daily ledger</h3>
       <label className="mg-field">
         <select aria-label="Ledger day" value={ledger.day} onChange={event => select(Number(event.target.value))}>
-          {[...all].reverse().map(l => <option value={l.day} key={l.day}>{l.day === game.day ? 'Today' : `Day ${l.day}`} · {weekday(l.day)}</option>)}
+          {[...all].reverse().map(l => <option value={l.day} key={l.day}>{l.day === game.day ? 'Today' : 'Day ' + l.day} · {weekday(l.day)}</option>)}
         </select>
       </label>
     </div>
     <div className="mg-stack mg-tight">
       <SummaryLine label="Sales" value={ledger.sales}/>
       <SummaryLine label="Tips" value={ledger.tips}/>
-      <SummaryLine label="Cash in" value={ledger.sales + ledger.tips} emphasis/>
+      <SummaryLine label={current ? 'Cash flow so far' : 'Net cash flow'} value={cashChange(ledger)} emphasis/>
+      {!current && <SummaryLine label="Trading profit" value={margin(ledger)} emphasis/>}
     </div>
-    <div className="mg-stack mg-tight">
-      <SummaryLine label="Stock purchases" value={ledger.supplies}/>
-      <SummaryLine label="Wages" value={ledger.wages}/>
-      <SummaryLine label="Rent" value={ledger.rent}/>
-      <SummaryLine label="Advertising" value={ledger.advertising}/>
-      <SummaryLine label="Décor & gear less trade-ins" value={ledger.improvements}/>
-      <SummaryLine label="Interest, service, training & other" value={ledger.other}/>
-      <SummaryLine label="Cash out" value={spending(ledger)} emphasis/>
-    </div>
-    <div className="mg-callout">
-      <SummaryLine label="Before financing" value={profit(ledger)}/>
-      {!!ledger.creditChange&&<SummaryLine label="Bank credit change" value={ledger.creditChange}/>}
-      {!!ledger.supplierDrawn&&<SummaryLine label="Supplier advance" value={ledger.supplierDrawn}/>}
-      {!!ledger.supplierPaid&&<SummaryLine label="Supplier payment" value={-ledger.supplierPaid}/>}
-      <SummaryLine label="Net cash flow" value={cashChange(ledger)} emphasis/>
-    </div>
-    <div className="mg-stack mg-tight">
-      <SummaryLine label="Goods sold at cost" value={ledger.costOfGoods}/>
-      <SummaryLine label="Waste at cost" value={ledger.waste}/>
-      {!!ledger.wasteAtClose?.pantry&&<small>Expired ingredients · {money(ledger.wasteAtClose.pantry)}</small>}
-      {!!ledger.wasteAtClose?.bakery&&<small>Unsold pastries · {money(ledger.wasteAtClose.bakery)}</small>}
-      <SummaryLine label="Trading profit" value={margin(ledger)} emphasis/>
-      <small>Counts goods sold and waste in place of stock purchases. Excludes décor and equipment upgrades.</small>
-    </div>
-    {(ledger.served > 0 || ledger.lost > 0) && <>
-      <hr className="mg-rule"/>
-      <div className="mg-metrics">
-        <Metric name="Served">{ledger.served}</Metric>
-        <Metric name="Lost">{ledger.lost}</Metric>
-        <Metric name="Average ticket">{ledger.served ? money(ledger.sales / ledger.served) : '—'}</Metric>
-      </div>
-    </>}
-    {losses.length > 0 && <div className="mg-stack mg-tight">
-      <span className="mg-eyebrow">Reasons for lost sales</span>
-      {losses.map(([reason, count]) => <div key={reason} className="mg-between mg-copy">
-        <span>{reason}</span><strong>{count}</strong>
-      </div>)}
+    {dining && dining.here + dining.away > 0 && <div className="finance-service">
+      <Coffee size={20}/> <strong>{dining.here}</strong> here
+      <CupSoda size={20}/> <strong>{dining.away}</strong> to go
+    </div>}
+    {losses.length > 0 && <div className="mg-callout">
+      <p>{ledger.lost} {ledger.lost === 1 ? 'guest' : 'guests'} lost · {losses[0][0]} ({losses[0][1]})</p>
       {suggestion && <LinkButton onClick={() => go(suggestion[1])}>{suggestion[0]}</LinkButton>}
     </div>}
-    {sales.length > 0 && <>
-      <hr className="mg-rule"/>
+    <div>
+      <details>
+        <summary>Cash &amp; costs</summary>
+        <div className="mg-stack">
+          <div className="mg-stack mg-tight">
+            <SummaryLine label="Cash in" value={ledger.sales + ledger.tips} emphasis/>
+            <SummaryLine label="Stock purchases" value={ledger.supplies}/>
+            <SummaryLine label="Wages" value={ledger.wages}/>
+            <SummaryLine label="Rent" value={ledger.rent}/>
+            <SummaryLine label="Advertising" value={ledger.advertising}/>
+            <SummaryLine label="Décor & gear less trade-ins" value={ledger.improvements}/>
+            <SummaryLine label="Interest, service, training & other" value={ledger.other}/>
+            <SummaryLine label="Cash out" value={spending(ledger)} emphasis/>
+          </div>
+          <div className="mg-stack mg-tight">
+            <SummaryLine label="Before financing" value={profit(ledger)}/>
+            {!!ledger.creditChange && <SummaryLine label="Bank credit change" value={ledger.creditChange}/>}
+            {!!ledger.supplierDrawn && <SummaryLine label="Supplier advance" value={ledger.supplierDrawn}/>}
+            {!!ledger.supplierPaid && <SummaryLine label="Supplier payment" value={-ledger.supplierPaid}/>}
+            <SummaryLine label="Net cash flow" value={cashChange(ledger)} emphasis/>
+            {current && <small>Rent, shift wages and interest come out at close.</small>}
+          </div>
+          <div className="mg-stack mg-tight">
+            <SummaryLine label="Goods sold at cost" value={ledger.costOfGoods}/>
+            {dining && dining.cups > 0 && <small>Includes {dining.cups} takeaway {dining.cups === 1 ? 'cup' : 'cups'} · {money(ingredientCost({cups:dining.cups}))}</small>}
+            <SummaryLine label="Waste at cost" value={ledger.waste}/>
+            {!!ledger.wasteAtClose?.pantry && <small>Expired ingredients · {money(ledger.wasteAtClose.pantry)}</small>}
+            {!!ledger.wasteAtClose?.bakery && <small>Unsold pastries · {money(ledger.wasteAtClose.bakery)}</small>}
+            <SummaryLine label={current ? 'Trading profit after bills' : 'Trading profit'} value={current ? tradingTarget(game).balance : margin(ledger)} emphasis/>
+            <small>Counts goods sold and waste in place of stock purchases. Excludes upgrades.</small>
+          </div>
+        </div>
+      </details>
+      {ledger.served + ledger.lost > 0 && <details>
+        <summary>Tickets &amp; items sold</summary>
+        <div className="mg-stack">
+          <div className="mg-metrics">
+            <Metric name="Served">{ledger.served}</Metric>
+            <Metric name="Lost">{ledger.lost}</Metric>
+            <Metric name="Average ticket">{ledger.served ? money(ledger.sales / ledger.served) : '—'}</Metric>
+          </div>
+          {losses.length > 0 && <div className="mg-stack mg-tight">
+            <span className="mg-eyebrow">Reasons for lost sales</span>
+            {losses.map(([reason, count]) => <div key={reason} className="mg-between mg-copy">
+              <span>{reason}</span><strong>{count}</strong>
+            </div>)}
+          </div>}
+          {sales.length > 0 && <div className="mg-stack mg-tight">
+            <div className="mg-between mg-eyebrow"><span>Items sold</span><span>Units</span></div>
+            {sales.map(([id, qty]) => <div className="mg-between mg-copy" key={id}>
+              <span className="mg-grow">{ledger.productNames[id]}</span><strong>{qty}</strong>
+            </div>)}
+          </div>}
+        </div>
+      </details>}
+    </div>
+  </section>
+}
+
+function Budget({game, change, go}: Pick<PanelProps,'game'|'change'|'go'>) {
+  const {wages, total:fixed} = fixedCosts(game)
+  const expense = spending(game.today) + (game.phase === 'report' ? 0 : fixed)
+  const remaining = game.budget - expense
+  return <section className="mg-card mg-stack finance-budget">
+    <div className="mg-between">
+      <h3>Daily budget</h3>
+      <ReceiptText size={20} className="mg-green"/>
+    </div>
+    <div className="mg-between">
+      <Stepper name="Daily budget" currency value={game.budget} onChange={amount => change(() => setBudget(game, amount))}
+        min={0} max={99999} step={25}/>
+      <button type="button" className="mg-link" onClick={() => change(() => setBudget(game, 0))} disabled={!game.budget}>Turn off</button>
+    </div>
+    <div className="mg-stack mg-tight">
+      {game.budget > 0 ? <>
+        <Meter value={expense / game.budget} name="Daily budget used" warn={remaining < 0}/>
+        <strong className={remaining < 0 ? 'mg-warn' : 'mg-green'}>
+          {money(Math.abs(remaining))} {remaining < 0 ? 'over budget' : 'remaining'}
+        </strong>
+      </> : <strong>No spending target</strong>}
+      <small>{money(expense)} committed, including closing bills. You can spend more.</small>
+    </div>
+    <details>
+      <summary>Closing bills &amp; refills</summary>
       <div className="mg-stack mg-tight">
-        <div className="mg-between mg-eyebrow"><span>Items sold</span><span>Units</span></div>
-        {sales.map(([id, qty]) => <div className="mg-between mg-copy" key={id}>
-          <span className="mg-grow">{ledger.productNames[id]}</span><strong>{qty}</strong>
-        </div>)}
+        <SummaryLine label="Rent" value={RENT}/>
+        <SummaryLine label="Planned wages" value={wages}/>
+        <SummaryLine label="Daily interest" value={interest(game.loan)}/>
+        <LinkButton onClick={() => go('staff')}>Manage shifts</LinkButton>
+        <SummaryLine label={game.autoRestock ? 'Next refill estimate' : 'Manual refill'} value={restockQuote(game)}/>
+        <LinkButton onClick={() => go('stock')}>Check stock</LinkButton>
       </div>
-    </>}
-  </div>
+    </details>
+  </section>
 }
 
 export default function Finance({game, change, go}: PanelProps) {
   const [day, setDay] = useState(game.day)
   const all = game.history.at(-1)?.day === game.day ? game.history : [...game.history, game.today]
   const selected = all.find(l => l.day === day) ?? game.today
-  const {wages, total:fixed} = fixedCosts(game)
-  const expense = spending(game.today) + (game.phase === 'report' ? 0 : fixed)
-  const remaining = game.budget - expense
-  const target = breakEven(game)
   return <div className="mg-stack mg-space">
-    <div className="mg-metrics">
-      <Metric name="Cash on hand">{money(game.money)}</Metric>
-      <Metric name="Sales today">{money(game.today.sales)}</Metric>
-      <Metric name="Fixed costs" note="Rent, shifts and interest">{money(fixed)}</Metric>
-      <Metric name="Break-even" note={Number.isFinite(target) ? 'Typical mix of stocked items' : 'Check stock and prices'}>{Number.isFinite(target) ? target + ' items' : '—'}</Metric>
-    </div>
     <SupplierAccount game={game} change={change} go={go}/>
-    <div className="mg-split mg-finance">
-      <div className="mg-stack">
-        {all.length > 1 && <Days all={all} selected={selected} select={setDay}/>}
+    <div className="mg-finance">
+      <Goal game={game} go={go}/>
+      <Budget game={game} go={go} change={change}/>
+      <div className="mg-stack finance-records">
         <DailyLedger game={game} ledger={selected} all={all} select={setDay} go={go}/>
+        {all.length > 1 && <Days all={all} game={game} selected={selected} select={setDay}/>}
       </div>
-      <div className="mg-stack">
-        <div className="mg-card mg-stack">
-          <div className="mg-between">
-            <h3>Daily budget</h3>
-            <ReceiptText size={20} className="mg-green"/>
-          </div>
-          <div className="mg-between">
-            <Stepper name="Daily budget" currency value={game.budget} onChange={amount => change(() => setBudget(game, amount))}
-              min={0} max={99999} step={25}/>
-            <button type="button" className="mg-link" onClick={() => change(() => setBudget(game, 0))} disabled={!game.budget}>Turn off</button>
-          </div>
-          {game.budget > 0 && <>
-            <Meter value={expense / game.budget} name="Daily budget used" warn={remaining < 0}/>
-            <strong className={remaining < 0 ? 'mg-warn' : 'mg-green'}>
-              {money(Math.abs(remaining))} {remaining < 0 ? 'over budget' : 'remaining'}
-            </strong>
-          </>}
-          <p className="mg-copy">A spending target, including rent and scheduled wages at close. You can spend more if needed.</p>
-          <hr className="mg-rule"/>
-          <div className="mg-stack mg-tight">
-            <SummaryLine label="Rent" value={RENT}/>
-            <SummaryLine label="Planned wages" value={wages}/>
-            <SummaryLine label="Daily interest" value={interest(game.loan)}/>
-            <LinkButton onClick={() => go('staff')}>Manage shifts</LinkButton>
-          </div>
-          <div className="mg-stack mg-tight">
-            <SummaryLine label={game.autoRestock ? 'Next refill estimate' : 'Manual refill'} value={restockQuote(game)}/>
-            <LinkButton onClick={() => go('stock')}>Check stock</LinkButton>
-          </div>
-        </div>
-        <Credit game={game} change={change}/>
-      </div>
+      <Credit game={game} change={change}/>
     </div>
   </div>
 }
