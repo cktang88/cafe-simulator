@@ -147,9 +147,20 @@ export class Dough {
       const [r,y]=profile[i], [r0,y0]=profile[i-1]
       lengths.push(lengths[i-1]+Math.hypot(r-r0,y-y0))
     }
-    const repeats=Math.max(1,Math.round(Math.max(...profile.map(p=>p[0]))*tau/54))
+    const radius=Math.max(...profile.map(p=>p[0])), crown=Math.max(...profile.map(p=>p[1]))
+    const repeats=Math.max(1,Math.round(radius*tau/54))
     const uv=geo.attributes.uv
-    for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*repeats,lengths[i%profile.length]/52)
+    for(let i=0;i<uv.count;i++) {
+      if(surface==='sponge' || surface==='paper') {
+        uv.setXY(i,uv.getX(i)*repeats,lengths[i%profile.length]/52)
+      } else {
+        // Project over the crown and let the grain fan out down the rim.
+        // Uniform lathe UVs would pinch the crumbs into a pinwheel.
+        const p=geo.attributes.position
+        const spread=(1+Math.max(0,crown-p.getY(i))/radius)/52
+        uv.setXY(i,p.getX(i)*spread,p.getZ(i)*spread)
+      }
+    }
     this.add(surface,geo,shade,pos)
   }
 
