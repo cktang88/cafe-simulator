@@ -5,6 +5,7 @@ import {dispose as disposeAttachments} from './build'
 import {expression} from './expression'
 
 export type Role = 'guest' | 'staff' | 'seated'
+export type Work = 'idle' | 'cash' | 'brew' | 'mix'
 export interface Person {
   root: T.Group
   update(dt: number, walking: boolean, talking: boolean): void
@@ -203,27 +204,38 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   const mixer = new T.AnimationMixer(actor)
   const seed = (Math.sin(1.73 + index * 5.187) + 1) / 2
   const seatClip = ['sit', 'seated', 'listen'][index % 3]
-  const base = role === 'seated' ? seatClip
-    : role === 'staff' ? ['work', 'prepare'][index % 2]
-    : index % 3 === 0 ? 'breath' : 'idle'
+  const base = role === 'seated' ? seatClip : index % 3 === 0 ? 'breath' : 'idle'
   const motion = (name: string) => {
     const clip = clips.get(name)!
     const action = mixer.clipAction(clip)
-    action.time = name === 'walk' ? 0 : clip.duration * seed
+    // Start table work after the performer has stepped up to the surface.
+    const phase = name === 'walk' ? 0 : name === 'work' ? .185 + seed * .418 : seed
+    action.time = clip.duration * phase
     return action
   }
-  const rest = motion(base).play()
+  const rest = motion(base)
   // Blend directly into the seated capture on the same skeleton. The
   // fixed 'seated' portrait role still starts in its final seated pose.
   const sit = role === 'guest' ? motion(seatClip) : undefined
   const walk = motion('walk')
   const chat = motion('talk')
+  // A new duty can interrupt a previous transition. Retain each current
+  // weight rather than fading from a single, possibly outdated, capture.
+  const duties = role === 'staff' ? {
+    actions: [rest, chat, motion('prepare'), motion('work')],
+    weights: new Float32Array(4),
+    fallback: index % 2 ? 'brew' : 'mix',
+  } : undefined
   const animateFace = expression(actor, role, rig, seed)
   let age = 0, speech = 0, step = 0, done = false
 
   function blend(action: T.AnimationAction, weight: number) {
     if (weight < .001) {
-      if (action.isRunning()) action.stop()
+      if (action.isRunning()) {
+        const phase = action.time
+        action.stop()
+        if (action !== walk) action.time = phase
+      }
       return
     }
     if (!action.isRunning()) action.play()
@@ -238,13 +250,26 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     const time = age + 9 * seed
     // The recorded talk clip includes an expansive two-handed gesture.
     // Mix the resting posture back in for a small exchange at a counter.
-    const gesture = role === 'guest' ? speech * (1 - step) * (.48 + .093 * Math.sin(time * 3.51)) : 0
+    const gesture = role === 'seated' ? 0 : speech * (.48 + .093 * Math.sin(time * 3.51))
     const standing = sit ? 1-T.MathUtils.clamp(root.userData.seated,0,1) : 1
     if (sit) blend(sit,1-standing)
     walk.setEffectiveTimeScale(T.MathUtils.clamp(root.userData.stride,.55,1.52))
-    blend(rest, Math.max(0, 1 - step - gesture)*standing)
     blend(walk, step*standing)
-    blend(chat, gesture*standing)
+    const planted = (1 - step) * standing
+    if (duties) {
+      const mode: Work = root.userData.work ?? duties.fallback
+      const job = mode === 'brew' ? 2 : mode === 'mix' ? 3 : 0
+      const speak = mode === 'cash' ? .16 + .67 * gesture : mode === 'idle' ? .48 * gesture : 0
+      const t = age === 0 ? 1 : 1 - Math.exp(-8 * dt)
+      for (let i = 0; i < duties.actions.length; i++) {
+        const target = i === job ? 1 - speak : i === 1 ? speak : 0
+        duties.weights[i] += (target - duties.weights[i]) * t
+        blend(duties.actions[i], duties.weights[i] * planted)
+      }
+    } else {
+      blend(rest, (1 - gesture) * planted)
+      blend(chat, gesture * planted)
+    }
     mixer.update(dt)
     animateFace(dt, time, step, speech, standing, root.userData)
   }

@@ -1,7 +1,7 @@
 import * as T from 'three'
-import type { Role } from './people'
+import type { Role, Work } from './people'
 
-type Mood = {patience?:number, ready?:boolean}
+type Mood = {patience?:number, ready?:boolean, work?:Work}
 
 // Each motion capture drives a shared body rig. The face can keep listening,
 // blink and change focus independently of the capture's broad head turns.
@@ -23,7 +23,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
   // converge separately by about one degree at that distance.
   const pitch = rig === 'm' ? .078 : .047
   const smooth = T.MathUtils.smoothstep
-  let welcome = 1
+  let welcome = 1, attention = role === 'guest' ? 1 : 0
 
   return (dt:number, time:number, step:number, speech:number, standing:number, mood:Mood) => {
     const phase = (time + .18 * Math.sin(time * .91) + .09 * Math.cos(time * 1.39)) % lidInterval - 1.5
@@ -48,7 +48,11 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
     shape[morph.ee] = voice * .286 * Math.max(0, -Math.sin(syllable)) + warmth * .115
     shape[morph.oh] = voice * .195 * Math.max(0, Math.cos(time * 8))
 
-    const focus = role === 'guest' ? (1 - step) * standing : 0
+    if (role === 'staff') {
+      const greet = mood.work === 'cash' || mood.work === 'idle'
+      attention = T.MathUtils.damp(attention, greet ? .83 : 0, 9, dt)
+    }
+    const focus = attention * (1 - step) * standing
     const glance = Math.tanh(5 * Math.sin(time * 1.34))
     const aside = (1 - welcome) * .26 * Math.cos(time * 1.65)
     if (focus > .001) {

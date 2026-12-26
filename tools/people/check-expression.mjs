@@ -60,6 +60,42 @@ try {
     assert(unhappy<.18 && received>.9,reason)
     console.log('Verified guest',id,'gaze, speech, gesture, blink and service reaction')
   }
+  const staff=await page.evaluate(async()=>{
+    const {makePerson}=await import('/src/world/people.ts')
+    const results=[]
+    for(const id of [0,2]){
+      const person=await makePerson(id,'staff')
+      const root=person.root
+      const hand=side=>root.getObjectByName(side+'Hand').getWorldPosition(root.position.clone())
+      let maxJump=0,previous=hand('L')
+      const poses=[]
+      for(const work of ['idle','cash','brew','mix','idle']){
+        root.userData.work=work
+        let height=0,reach=0
+        for(let f=0;f<75;f++){
+          person.update(1/60,false,work==='cash')
+          const next=hand('L')
+          maxJump=Math.max(maxJump,next.distanceTo(previous))
+          previous=next
+          if(f<45)continue
+          height+=(next.y+hand('R').y)/60
+          reach+=(next.z+hand('R').z)/60
+        }
+        poses.push({height,reach})
+      }
+      results.push({id,poses,maxJump})
+      person.dispose()
+    }
+    return results
+  })
+  for(const row of staff){
+    const [idle,,brew,mix,again]=row.poses
+    const reason=JSON.stringify(row)
+    assert(row.maxJump<.18,reason)
+    assert(Math.abs(idle.height-again.height)<.1,reason)
+    assert(brew.height>idle.height+.22 && mix.reach>idle.reach+.17,reason)
+    console.log('Verified staff',row.id,'working and returning to idle')
+  }
 } finally {
   await browser?.close()
   await server.close()
