@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { ProductArt } from '../Art'
-import { BATCH_SIZE, formatTime, money, openingHelp } from '../sim'
+import { BATCH_SIZE, formatTime, MAX_LOAN, money, openingHelp } from '../sim'
 import { cancelPreorder, preorderPlan, supplyPreorder } from '../sim/preorder'
 import { prepareToOpen } from '../sim/recovery'
 import { useQuote, type PanelProps } from './common'
@@ -13,6 +13,8 @@ function TeamPickup({game,go,change}:PanelProps){
   const {ticket,plan,cost,issue,policy,charge,confirmation}=info
   const recipe=game.products.find(p=>p.id===plan.productId)!
   const buy=useQuote(confirmation,()=>change(()=>supplyPreorder(game,confirmation)))
+  const short=charge>0&&charge>game.money&&!policy
+  const canBorrow=charge<=game.money+MAX_LOAN-game.loan
   return <section className="opening-slip" aria-label="Team pickup">
     <div className="slip-recipe">
       <ProductArt product={recipe} brand={game.brand} size={54}/>
@@ -20,7 +22,7 @@ function TeamPickup({game,go,change}:PanelProps){
         <span className="mg-eyebrow">{plan.customer} · {formatTime(game.openHour*60)} pickup</span>
         <h3>3 × {plan.name}{plan.modifier?' · '+plan.modifier:''}</h3>
         <p>{money(ticket.total)} due · {money(cost)} in supplies · ~{Math.ceil(ticket.duration)}&nbsp;min</p>
-        {issue?<p className="mg-warn">{issue}</p>:<small>Ready for prep at opening · {plan.until===game.day?'Last pickup':plan.until-game.day+1+' pickups left'}</small>}
+        {issue?<p className="mg-warn">{issue} {short&&!canBorrow&&'Over your credit limit. Cancel to open.'}</p>:<small>Ready to prep · {plan.until===game.day?'Last pickup':plan.until-game.day+1+' pickups left'}</small>}
       </div>
     </div>
     {asked?<div className="slip-accept">
@@ -29,7 +31,8 @@ function TeamPickup({game,go,change}:PanelProps){
     </div>:<div className="slip-accept">
       <button className="mg-link" onClick={()=>ask(true)}>Cancel series</button>
       {policy?<button className="mg-primary" onClick={()=>go(game.house?.service==='here'?'policies':'hours')}>Review {game.house?.service==='here'?'rules':'hours'}</button>:
-        charge?<button className="mg-primary" data-purchase disabled={charge>game.money} {...buy}>Buy packs · {money(charge)}</button>:
+        short?canBorrow&&<button className="mg-primary" onClick={()=>go('finance')}>Review credit</button>:
+        charge?<button className="mg-primary" data-purchase {...buy}>Buy packs · {money(charge)}</button>:
         <button className="mg-button" onClick={()=>go('')}>Back to café</button>}
     </div>}
   </section>

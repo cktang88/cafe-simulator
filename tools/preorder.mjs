@@ -78,7 +78,32 @@ try{
     assert.equal(active.orders[0].customer,offer.customer)
     assert.equal(active.orders[0].preorder,true)
     assert.equal(active.today.sales,0)
+    assert.match(await page.locator('.ticket').innerText(),/pickup\s*× 3/i)
     await shot('pickup')
+    if(width===320){
+      const load=async loan=>{
+        const tomorrow=structuredClone(g)
+        assert.equal(nextDay(tomorrow,undefined,undefined,true),null)
+        Object.assign(tomorrow,{money:0,loan})
+        assert.ok(validateGame(tomorrow))
+        await page.evaluate(({key,game})=>localStorage.setItem(key,JSON.stringify({stage:'play',game})),{key,game:tomorrow})
+        await page.reload()
+        await tap('Open café')
+        await page.locator('.opening-slip').waitFor()
+      }
+      await load(0)
+      await tap('Review credit')
+      await page.locator('.mg-credit').waitFor()
+      assert.equal((await state()).loan,0)
+      await load(2000)
+      await shot('credit-limit')
+      await tap('Cancel series')
+      await tap('Cancel remaining')
+      await page.locator('.opening-slip').waitFor({state:'detached'})
+      assert.equal((await state()).preorder,undefined)
+      assert.equal((await state()).today.sales,0)
+      assert.equal((await state()).loan,2000)
+    }
     await page.close()
     console.log(width,'invited',offer.customer,'paid for supplies, reloaded and received the three-drink ticket')
   }
