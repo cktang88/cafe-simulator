@@ -1,18 +1,19 @@
 import * as T from 'three'
 import type {Game,Order} from '../sim'
+import {amountDue} from '../sim/cupCheck'
 import {box,canvasTex,dispose,group,mat,plane,shade} from './build'
 import {carryOrder,type Parcel} from './carryOrder'
 import {registerPosition} from './places'
 
 const surface=registerPosition[1]
-type Ticket={root:T.Group;item:Parcel;slot:number}
+type Ticket={root:T.Group;item:Parcel;slot:number;chit:T.Group;due:number}
 
-// The carbon slip stays on the bar when the guest picks up the order.
+// Print the checkout price. A one-cup credit can change it after plating.
 function slip(root:T.Group,order:Order,z:number){
   const paper=mat(0xfff4da,.85)
   const chit=group(root,0,0,z,order.takeaway?-.061:.044)
   box(chit,paper,0,.00056,0,.079,.001,.096)
-  if(typeof document==='undefined')return
+  if(typeof document==='undefined')return chit
   const ink=mat(0xfff7e7,.86)
   ink.map=canvasTex(316,384,c=>{
     c.fillStyle='#fffcef'
@@ -34,20 +35,27 @@ function slip(root:T.Group,order:Order,z:number){
     for(const [i,row] of order.items.slice(0,3).entries())c.fillText(row.qty+' '+row.name,22,217+35*i,272)
     c.fillRect(22,315,272,2)
     c.textAlign='right'
-    c.fillText('$'+order.total.toFixed(2),294,352)
+    c.fillText('$'+amountDue(order).toFixed(2),294,352)
   })
   plane(chit,ink,0,.0012,0,.079,.096,-Math.PI/2)
+  return chit
 }
 
-function layOut(t:Ticket,slot:number){
-  const {root,item}=t
+function landing(item:Parcel,slot:number,target:T.Vector3){
   const kind=item.userData.kind
   // Leave the bullnose clear. A narrow cup sits closer to the guest than
   // the broad edge of a carrier or folded bag.
   const z=kind==='cup'?-.38:-.31
   const x=kind==='cup'?.13:kind==='bag'?.151:.014
-  root.position.set(slot?Math.min(.572,x+.435):x,surface,z)
-  t.slot=slot
+  target.set(slot?Math.min(.572,x+.435):x,surface,z)
+}
+
+function measure(item:Parcel){
+  const kind=item.userData.kind
+  item.rotation.y=kind==='cup'?-.12:kind==='bag'?.158:0
+  const bounds=new T.Box3().setFromObject(item,true)
+  item.position.y=-bounds.min.y
+  return bounds
 }
 
 function setOut(parent:T.Group,g:Game,order:Order,slot:number){
@@ -56,19 +64,15 @@ function setOut(parent:T.Group,g:Game,order:Order,slot:number){
   const root=group(parent)
   root.name='pickup-'+order.id
   root.userData.ticket=order.id
-  const kind=item.userData.kind
-  item.rotation.y=kind==='cup'?-.12:kind==='bag'?.158:0
-  const bounds=new T.Box3().setFromObject(item,true)
-  item.position.y=-bounds.min.y
+  landing(item,slot,root.position)
+  const bounds=measure(item)
   const {x,y,z}=bounds.getSize(new T.Vector3())
   root.userData.pickup={width:Math.max(.156,x+.04),height:Math.max(.139,y+.019),depth:z+.169}
   root.add(item)
   if(typeof document!=='undefined')shade(root,0,0,0,x*1.31+.027,z*1.31+.027,.76,.68)
-  slip(root,order,bounds.max.z+.07)
+  const chit=slip(root,order,bounds.max.z+.07)
   root.traverse(o=>o.userData.noBake=true)
-  const t={root,item,slot}
-  layOut(t,slot)
-  return t
+  return {root,item,slot,chit,due:amountDue(order)}
 }
 
 // Two places on the counter, one by the line and one beside the card
@@ -76,32 +80,55 @@ function setOut(parent:T.Group,g:Game,order:Order,slot:number){
 // shape, branded wrapper and drink layers. Remakes simply clear the spot.
 export function pickupStand(parent:T.Group,g:Game){
   const placed=new Map<Order,Ticket>()
-  function sync(selected?:Order,aside?:Order){
+  function sync(selected?:Order,aside?:Order,paid:Order[]=[]){
     const ready=g.orders.filter(o=>o.status==='ready')
     if(selected?.status==='ready'&&ready.includes(selected)&&ready[0]!==selected){
       ready.splice(ready.indexOf(selected),1)
       ready.unshift(selected)
     }
+    // A sale can complete before a visitor reaches the till. Hold their
+    // package on the side while retaining a space for the owner's ticket.
     const show=ready.slice(0,2)
+    for(const order of paid)if(show.length<2&&!show.includes(order))show.push(order)
     for(const [order,t] of placed){
       if(show.includes(order))continue
       dispose(t.root)
       placed.delete(order)
     }
-    const side=aside&&show.includes(aside)?aside:show[1]
+    const side=aside&&show.includes(aside)?aside:show[1]??(paid.includes(show[0])?show[0]:undefined)
     for(const order of show){
       const slot=order===side?1:0
       const old=placed.get(order)
       if(old){
-        if(slot!==old.slot)layOut(old,slot)
+        if(slot!==old.slot){
+          landing(old.item,slot,old.root.position)
+          old.slot=slot
+        }
+        if(old.due!==amountDue(order)){
+          const z=old.chit.position.z
+          dispose(old.chit)
+          old.chit=slip(old.root,order,z)
+          old.due=amountDue(order)
+        }
       }else{
         const t=setOut(parent,g,order,slot)
         if(t)placed.set(order,t)
       }
     }
   }
-  function take(order:Order){
+  function take(order:Order,immediateSlot?:0|1){
     const t=placed.get(order)
+    // Staff can finish and collect payment during a single simulation
+    // tick. Place the order directly in the reach pose in that case.
+    if(!t&&immediateSlot!==undefined&&![...placed.values()].some(old=>old.slot===immediateSlot)){
+      const item=carryOrder(g,order)
+      if(!item)return
+      measure(item)
+      const target=new T.Vector3()
+      landing(item,immediateSlot,target)
+      item.position.add(target)
+      return item
+    }
     if(!t)return
     placed.delete(order)
     const {item,root}=t

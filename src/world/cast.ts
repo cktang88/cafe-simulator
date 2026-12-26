@@ -337,16 +337,20 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       const collect=a.served && !a.member && !a.pickup && a.goal.kind!=='seat'
       assign(a,collect?pickup:departure)
     }
+    const paid:Order[]=[]
     for(const a of people.values()){
-      if(!a.person||a.parcel||!carrying(a))continue
-      const item=stand.take(a.order!)
+      if(!a.order||a.parcel||!a.served||a.member)continue
+      if(a.goal.kind==='pickup'){paid.push(a.order);continue}
+      if(!a.person||!carrying(a))continue
+      const near=a.stage==='moving'&&a.z>=-1&&a.z<=-.679&&Math.abs(a.x-.31)<.56
+      const item=stand.take(a.order,near?(a.x>.333?1:0):undefined)
       if(item){
         collectAt(a,item)
         a.parcel=a.person.root.userData.carry=item
         a.person.root.add(item)
       }
     }
-    stand.sync(selected,aside?preparing[0]:undefined)
+    stand.sync(selected,aside?preparing[0]:undefined,paid)
     initial=false
     dirty=true
   }

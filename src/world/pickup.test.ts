@@ -108,3 +108,36 @@ test('a pickup stays on the counter through the reach, then lifts clear in both 
   }
   stand.dispose()
 })
+
+test('a running tab can be credited while a paid pickup waits beside the till',()=>{
+  const {g,add,stand,parent,root,parcel}=fixture()
+  const unpaid=add('Lee','latte-hot'),paid=add('Hugo','matcha-iced')
+  g.orders=[unpaid]
+  stand.sync(unpaid,undefined,[paid])
+  const cup=parcel(unpaid),held=parcel(paid)
+  const receipt=root(unpaid).children.at(-1)
+  assert.ok(root(unpaid).position.x<root(paid).position.x)
+  unpaid.remedy='credit'
+  stand.sync(unpaid,undefined,[paid])
+  assert.equal(parcel(unpaid),cup)
+  assert.notEqual(root(unpaid).children.at(-1),receipt)
+  assert.equal(receipt?.parent,null)
+  assert.equal(stand.take(paid),held)
+  assert.equal(parent.children.length,1)
+  dispose(held)
+  stand.dispose()
+})
+
+test('a staff sale can reach a free counter position in the same tick',()=>{
+  const {g,add,stand}=fixture()
+  const o=add('Lee','espresso-hot')
+  g.orders=[]
+  for(const slot of [0,1] as const){
+    const cup=stand.take(o,slot)!
+    const box=new T.Box3().setFromObject(cup,true)
+    assert.ok(Math.abs(box.min.y-registerPosition[1])<.00001)
+    assert.equal(box.min.x>.34,!!slot)
+    dispose(cup)
+  }
+  stand.dispose()
+})

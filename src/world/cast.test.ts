@@ -510,3 +510,36 @@ test('a guest returning at the threshold clears the exit before walking back thr
   assert.ok(distance(person.position,lane(0))<.03)
   cast.dispose()
 })
+
+test('a paid order waits for the right visitor to reach the side counter',async()=>{
+  const {cast,g,run,find,actors}=fixture()
+  openDay(g)
+  const a=g.orders[0]
+  Object.assign(a,{takeaway:true,party:1})
+  const b={...a,customer:'Samara',id:'satellite',portrait:(a.portrait+3)%16,status:'waiting' as const}
+  g.nextArrival=g.closeHour*60
+  await run(.1)
+  g.orders.push(b)
+  await run(.55)
+  assert.ok(find(b.customer).position.z< -7)
+  g.orders.pop()
+  g.visits[b.customer]={day:g.day,rating:4,favorite:b.items[0].productId,takeaway:true}
+  await run(.1)
+  const name='pickup-'+b.id
+  const waiting=actors.getObjectByName(name)!
+  assert.ok(waiting)
+  assert.ok(waiting.position.x>.33)
+  const order=waiting.getObjectByName('carrying-'+b.id)
+  assert.equal(find(b.customer).userData.carry,undefined)
+  assert.equal(find(a.customer).userData.carry,undefined)
+  await run(1)
+  assert.equal(actors.getObjectByName(name),waiting)
+  for(let n=0;n<260&&!find(b.customer)?.userData.carry;n++)await run(.05)
+  assert.equal(find(b.customer).userData.carry,order)
+  assert.ok(find(b.customer).position.z> -1.4)
+  assert.equal(actors.getObjectByName(name),undefined)
+  await run(15)
+  assert.equal(find(b.customer),undefined)
+  assert.ok(find(a.customer))
+  cast.dispose()
+})
