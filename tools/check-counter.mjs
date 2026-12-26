@@ -76,6 +76,7 @@ try{
     photograph('wash',[-.083,1.46,.385],[-.165,1.036,.13],33)
     photograph('bar',[barX,1.471,1.03],[barX,1.28,0],51)
     photograph('print',[.576,1.296,.37],[.774,1.129,.044],37)
+    photograph('bell',[1.073,1.355,.578],[.839,1.088,.136],47)
     photograph('guest',[.626,1.543,-.924],[.755,1.114,-.049],46)
     photograph('desk',[.43,1.559,.889],[.815,1.132,.057],42)
     const screen=(name,refresh)=>photograph(name,[.673,1.476,.59],[.98,1.24,.025],29,refresh)

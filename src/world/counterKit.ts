@@ -14,17 +14,20 @@ function printer(root:T.Group,m:Palette,polymer:T.Material,brand:Brand){
   box(shell,seams,0,.005,0,.111,.01,.122,.004)
   box(shell,polymer,0,.039,0,.122,.068,.136,.008)
   box(shell,seams,0,.073,0,.118,.007,.132,.003)
-  box(shell,polymer,0,.085,-.017,.122,.022,.102,.007)
+  const lid=mat(0x303130,.31)
+  box(shell,lid,0,.085,-.017,.122,.022,.102,.007)
   box(shell,polymer,0,.081,.053,.122,.018,.03,.006)
   box(shell,seams,0,.09,.034,.084,.008,.01,.001)
   box(shell,m.silver,0,.092,.04,.083,.002,.004)
-  box(shell,seams,-.044,.09,.053,.021,.003,.009,.001)
+  box(shell,seams,-.044,.09,.053,.021,.003,.011,.001)
+  box(shell,lid,-.044,.092,.053,.019,.004,.009,.0017)
+  box(shell,m.silver,-.044,.094,.053,.009,.00025,.0009)
   box(shell,m.brass,.048,.09,.054,.012,.002,.003)
   for(const x of [-.044,.044]){
     cyl(shell,m.silver,x,.044,.068,.0021,.00075,.0021,10).rotation.x=Math.PI/2
     box(shell,seams,x,.044,.06851,.0026,.00051,.0004)
   }
-  box(shell,seams,0,.047,.068,.037,.012,.0006)
+  box(shell,seams,0,.047,.068,.037,.012,.0008,.0003)
   box(shell,m.silver,0,.049,.06845,.019,.00085,.00035)
   box(shell,m.brass,-.012,.044,.06866,.004,.002,.0004)
   for(let i=0;i<7;i++)box(shell,seams,-.018+.006*i,.025,.068,.002,.016,.001)
@@ -106,22 +109,24 @@ function packetPaper(m:Palette,brand:Brand){
 function pastryBags(root:T.Group,m:Palette,brand:Brand){
   const bags=group(root,.649,0,.205,-.245)
   const crease=mat(m.design.paper,.83)
-  crease.color.multiplyScalar(.67)
+  crease.color.multiplyScalar(.77)
   const paper=packetPaper(m,brand)
   const r=random(265)
-  for(let i=0;i<7;i++){
-    const x=(r()-.5)*.008,z=(r()-.5)*.011
-    const layer=group(bags,x,i*.0029,z,(r()-.5)*.13)
-    box(layer,crease,0,.001,0,.138,.002,.185)
-    // Uneven hems and the compressed fold where each bag is glued shut.
-    const cover=new T.PlaneGeometry(.14,.186,18,12)
+  // Build the folded stack in three groups. Full-size sheets below the top
+  // would resolve to subpixel slivers and leave broken white lines at the edge.
+  for(let i=0;i<3;i++){
+    const x=(r()-.5)*.006,z=(r()-.5)*.007
+    const layer=group(bags,x,i*.0052,z,(r()-.5)*.076)
+    box(layer,crease,0,.0026,0,.139,.0052,.185,.0011)
+    if(i<2)continue
+    const cover=new T.PlaneGeometry(.14,.186,20,14)
     const {position:p,uv}=cover.attributes
     for(let j=0;j<p.count;j++){
       const u=uv.getX(j),v=uv.getY(j)
-      const fold=.00078*Math.sin(u*16+i*.22)*Math.cos(v*8)+.00124*Math.abs(.5-v)
-      const curl=.00185*v**11*(1+Math.sin(u*8+i*.91))
+      const fold=.00065*Math.sin(u*16)*Math.cos(v*8)+.00114*Math.abs(.5-v)
+      const curl=.0024*v**11*(1+Math.sin(u*8+.91))
       const hem=v===1?(j%2)*.0009:0
-      p.setXYZ(j,p.getX(j),.00274+fold+curl,-p.getY(j)+hem)
+      p.setXYZ(j,p.getX(j),.0062+fold+curl,-p.getY(j)+hem)
     }
     cover.computeVertexNormals()
     shape(layer,cover,paper)
