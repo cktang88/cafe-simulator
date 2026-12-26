@@ -429,6 +429,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
       root.userData.workBlend = root.userData.work === 'mix' ? mix : root.userData.work === 'brew' ? brew : 0
     }
     fitLegs?.(role === 'seated' ? 1 : 1 - standing, root.userData.seatHeight)
+    if(pastime)root.userData.speech=speech
     const look=pastime?.prepare(dt,time,1-standing,root.userData)
     animateFace(dt, time, step, speech, standing, root.userData,look)
     pastime?.finish(time)

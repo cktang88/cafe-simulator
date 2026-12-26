@@ -61,20 +61,67 @@ try{
         for(let i=0;i<16;i++)person.update(.05,true,false)
         row.released=!root.getObjectByName('line-phone')?.visible&&!root.getObjectByName('wristwatch')?.visible
       }
+      // At the counter a speech beat lifts one arm while the other
+      // stays loose. At rest, both hands should settle below the edge.
+      const counter=['Eli','Ethan']
+      const turns=[]
+      for(const name of counter){
+        Object.assign(root.userData,{activity:'waiting',task:'line',customer:name,main:true,checking:true})
+        const row={id,name,still:0,gesture:0,elbows:0,contact:0,turn:0,retract:0,lateral:0}
+        for(let i=0;i<122;i++){
+          person.update(.05,false,i<86)
+          root.updateMatrixWorld(true)
+          if(i<14)continue
+          const [left,right]=arm.map(([shoulder,elbow,wrist])=>[point(shoulder),point(elbow),point(wrist)])
+          const difference=left[0].clone().sub(right[0])
+          const angle=Math.atan2(-difference.z,difference.x)*180/Math.PI
+          if(i===35)turns.push(angle)
+          row.turn=Math.max(row.turn,Math.abs(angle))
+          row.lateral=Math.max(row.lateral,left[1].x-right[1].x)
+          row.elbows=Math.max(row.elbows,Math.abs(left[1].y-right[1].y))
+          const low=Math.min(left[2].y,right[2].y)
+          const high=Math.max(left[2].y,right[2].y)
+          row.still=Math.max(row.still,low)
+          if(i>111)row.retract=Math.max(row.retract,high)
+          row.gesture=Math.max(row.gesture,high)
+          for(const side of ['L','R'])for(const bone of ['Hand','Finger12','Finger22','Finger32','Finger42']){
+            const at=point(root.getObjectByName(side+bone))
+            if(at.y<1.058)row.contact=Math.max(row.contact,at.z)
+          }
+        }
+        rows.push(row)
+      }
+      rows.push({id,turns})
       person.dispose()
     }
     return rows
   })
   for(const name of ['Nia','Vera','Ian','Eli','Priya']){
-    const same=rows.filter(r=>r.name===name)
+    const same=rows.filter(r=>r.name===name&&'forearm' in r)
     console.log(name,['forearm','bend','slip','roll','reach'].map(k=>{
       const max=same.reduce((a,r)=>a[k]>r[k]?a:r)
       return k+' '+max[k]+' (#'+max.id+')'
     }).join('  '))
   }
-  if(process.env.DETAIL)console.table(rows)
+  const poses=rows.filter(r=>'contact' in r)
+  if(process.env.DETAIL)console.table(poses)
+  console.log('Motion ranges at the counter',Object.fromEntries(
+    ['turn','lateral','contact','gesture','still','retract','elbows'].map(key=>{
+      const values=poses.map(p=>p[key])
+      return [key,[Math.min(...values),Math.max(...values)].map(v=>+v.toFixed(3))]
+    })))
   for(const row of rows){
     const reason=JSON.stringify(row)
+    if(row.turns){
+      assert(row.turns[1]-row.turns[0]>12,reason)
+      continue
+    }
+    if('contact' in row){
+      assert(row.contact<.388&&row.lateral<.568,reason)
+      assert(row.still<.925&&row.gesture>1.09&&row.retract<.99,reason)
+      assert(row.turn<29&&row.elbows>.018,reason)
+      continue
+    }
     assert.ok(row.released,reason)
     assert.ok(row.forearm>45&&row.forearm<144,reason)
     assert.ok(row.bend<70&&row.roll<125&&row.slip<175,reason)
