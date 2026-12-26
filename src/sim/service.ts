@@ -18,12 +18,17 @@ export function orderBlocker(g: Game, order: Order): Result {
   return stockIssue(g, order)
 }
 
-function durationFactor(g: Game, order: Order, employee: Employee): number {
+function staffMinutes(g: Game, order: Order, employee: Employee): number {
   const drink = Object.keys(order.ingredients).length > 0
   const role = employee.role === 'barista' && drink ? .7 :
     employee.role === 'cashier' && !drink ? .6 : employee.role === 'all-rounder' ? .88 : 1
   const fatigue = 1 + Math.max(0, g.time/60 - employee.startHour - 5) * .05
-  return role * (1.94 - employee.speed * .011) * fatigue
+  // Ring up the order, package the goods, call the name and reset the
+  // station. A cashier speeds up the till, a barista speeds up the drinks.
+  const handling=.84+(order.takeaway ? .36 : .14)+.2*(order.party-1)+.16*(order.items.length-1)
+  const checkout=employee.role==='cashier' ? .52 : employee.role==='all-rounder' ? .83 : 1
+  const prep=order.duration*role*(1.94-employee.speed*.011)
+  return cents((prep+handling*checkout)*fatigue)
 }
 
 function start(g: Game, order: Order, employee?: Employee): void {
@@ -35,7 +40,7 @@ function start(g: Game, order: Order, employee?: Employee): void {
   }
   order.status = 'making'
   order.assigned = employee?.id ?? 'player'
-  if (employee) order.duration = cents(order.duration * durationFactor(g, order, employee))
+  if (employee) order.duration = staffMinutes(g,order,employee)
   order.startedAt = g.time
   order.readyAt = g.time + order.duration
 }
@@ -199,7 +204,7 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   })
   const n=Math.min(waiting.length,idle.length)
   const costs=waiting.slice(0,n).map(order=>idle.map(employee=>{
-    const prep=cents(order.duration*durationFactor(g,order,employee))
+    const prep=staffMinutes(g,order,employee)
     const finish=Math.max(g.time,pickupAt(order))+prep
     const late=finish-order.arrivedAt-order.patience
     const extra=Math.max(0,finish-employee.endHour*60)
