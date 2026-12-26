@@ -5,7 +5,7 @@ import {createServer} from 'vite'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const {W=960,H=570,OUT='frames/motion',REPEAT=2,MODES,VIEW='floor',DENSITY=.53,CHROME}=process.env
+const {W=960,H=570,OUT='frames/motion',REPEAT=2,MODES,VIEW='floor',DENSITY=.53,CHROME,ANGLES}=process.env
 const viewport={width:+W,height:+H}
 const app=await createServer({cacheDir:'node_modules/.vite-motion',logLevel:'error',server:{host:'127.0.0.1',watch:null,hmr:false,port:0}})
 await app.listen()
@@ -25,7 +25,7 @@ try{
    const {processInfo}=await session.send('SystemInfo.getProcessInfo')
    return Math.round(processInfo.reduce((sum,p)=>sum+(p.type==='GPU'?p.cpuTime:0),0)*1000)
  }
- const sample=await page.evaluate(async({view,density})=>{
+ const sample=await page.evaluate(async({view,density,angles})=>{
    const start=performance.now()
    const T=await import('/node_modules/three/build/three.module.js')
    const {venue}=await import('/src/world/venue.ts')
@@ -38,6 +38,8 @@ try{
    l.select(stage)
    const {renderer:r,camera:c,staticRoot:shop}=l
    const trim=stage.visibility
+   const {cpuMask}=await import('/src/world/clip/frame.ts')
+   const mask=await cpuMask(shop,await fetch('/engine/raster.wasm').then(r=>r.arrayBuffer()))
    const gl=r.getContext()
    const pix=new Uint8Array(4)
    l.resize(innerWidth,innerHeight,density)
@@ -82,15 +84,31 @@ try{
      c.quaternion.copy(dir)
      c.rotation.y+=.057*number
      c.position.x+=.082*number
+     if(angles?.[number]){
+       const [x,y,z,a,b,d]=angles[number]
+       c.position.set(x,y,z)
+       c.lookAt(a,b,d)
+     }
      l.scene.overrideMaterial=mode==='flat'?plain:null
      l.config.quality.value=mode==='full'?1:0
      r.setOpaqueSort(mode==='near'?near:null)
-     stage.visibility=mode==='travel'?undefined:trim
-     const frame=draw(mode!=='cached',false,mode==='travel'||mode==='trim')
-     return {frame,image:number===0?r.domElement.toDataURL('image/png'):null}
+     stage.visibility=mode==='travel'||mode==='mask'?undefined:trim
+     let data
+     const before=performance.now()
+     if(mode==='mask'){
+       for(const update of l.detail)update(c,true)
+       data=mask.render(c,gl.drawingBufferWidth,gl.drawingBufferHeight)
+     }
+     const submit=Math.round(performance.now()-before)
+     const frame=draw(mode!=='cached',false,mode==='travel'||mode==='trim'||mode==='mask')
+     if(data){
+       frame.push(submit,data.keep,data.memory)
+       mask.restore()
+     }
+     return {frame,image:number===0||angles?r.domElement.toDataURL('image/png'):null}
    }
    return {build,cold,total,structure,geometry:geometry.sort((a,b)=>b[0]-a[0]).slice(0,30)}
- },{view:VIEW,density:+DENSITY})
+ },{view:VIEW,density:+DENSITY,angles:ANGLES&&JSON.parse(ANGLES)})
  console.log('Build',sample.build,'cold',sample.cold,'geometry',sample.total)
  await writeFile(OUT+'/scene.json',JSON.stringify(sample,null,2))
  const stages={}
@@ -101,7 +119,7 @@ try{
      if(i===1)cpu=await gpu()
      const {frame,image}=await page.evaluate(args=>window.record(...args),[mode,i])
      frames.push(frame)
-     if(image)await writeFile(OUT+'/'+mode+'.png',Buffer.from(image.split(',')[1],'base64'))
+     if(image)await writeFile(OUT+'/'+mode+(i?'-'+i:'')+'.png',Buffer.from(image.split(',')[1],'base64'))
    }
    cpu=Math.round(((await gpu())-cpu)/REPEAT)
    console.log(mode,JSON.stringify(frames),cpu)

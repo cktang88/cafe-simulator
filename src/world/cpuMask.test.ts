@@ -1,0 +1,82 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import * as T from 'three'
+import {cpuMask} from './clip/frame'
+
+const moduleBytes=Uint8Array.from(readFileSync('public/engine/raster.wasm')).buffer
+const camera=()=>new T.PerspectiveCamera(48,1,.014,70)
+const plane=(size:number,z:number,x=0)=>{
+  const o=new T.Mesh(new T.PlaneGeometry(size,size,13,13),new T.MeshStandardMaterial())
+  o.position.set(x,0,z)
+  return o
+}
+test('only solids block surfaces, with visible objects restored before shadow or room edits',async()=>{
+  const c=camera(),root=new T.Group()
+  const wall=plane(3,-2),page=plane(.4,-3,-.5),glass=plane(.5,-1,.2)
+  glass.material.transparent=true
+  root.add(wall,page,glass)
+  const mask=await cpuMask(root,moduleBytes)
+  const originals=[wall,page,glass].map(o=>o.geometry)
+  mask.render(c,320,320)
+  assert.ok(wall.geometry.drawRange.count>100)
+  assert.ok(page.geometry.drawRange.count<page.geometry.index!.count*.17)
+  assert.ok(glass.geometry.drawRange.count>100)
+  mask.restore()
+  for(const [i,o] of [wall,page,glass].entries())assert.equal(o.geometry,originals[i])
+  wall.material.alphaTest=.5
+  mask.render(c,320,320)
+  assert.equal(page.geometry.drawRange.count,page.geometry.index!.count)
+  mask.restore()
+  wall.material.alphaTest=0
+  wall.position.x=4
+  mask.render(c,320,320)
+  assert.equal(page.geometry.drawRange.count,page.geometry.index!.count)
+  mask.dispose()
+  assert.equal(page.geometry,originals[1])
+})
+
+test('preserve reflected geometry, near-plane crossings and resized perspective frames',async()=>{
+  const c=camera(),root=new T.Group()
+  const a=plane(.48,-2)
+  const b=a.clone()
+  b.scale.x=-1
+  b.position.x=.59
+  const geom=new T.BufferGeometry()
+  geom.setAttribute('position',new T.Float32BufferAttribute([-.3,-.21,-1,.3,-.21,-1,0,.3,.42],3))
+  const crossing=new T.Mesh(geom,new T.MeshBasicMaterial({side:T.DoubleSide}))
+  root.add(a,b,crossing)
+  const src=a.geometry
+  const pass=await cpuMask(root,moduleBytes)
+  for(const [w,h] of [[160,160],[289,220],[728,414]]){
+    c.aspect=w/h
+    c.updateProjectionMatrix()
+    pass.render(c,w,h)
+    assert.notEqual(a.geometry,b.geometry)
+    assert.equal(crossing.geometry.drawRange.count,3)
+    assert.ok(a.geometry.drawRange.count>0&&b.geometry.drawRange.count>0)
+    pass.restore()
+    assert.equal(src,a.geometry)
+  }
+  pass.dispose()
+})
+
+test('do not retain stale passages after invisible, rebuilt or moved meshes',async()=>{
+  const c=camera(),root=new T.Group(),near=plane(2,-2),far=plane(.3,-3)
+  root.add(near,far)
+  const pass=await cpuMask(root,moduleBytes)
+  pass.render(c,284,284)
+  pass.restore()
+  near.visible=false
+  pass.render(c,284,284)
+  assert.equal(far.geometry.drawRange.count,far.geometry.index!.count)
+  pass.restore()
+  near.visible=true
+  near.geometry=new T.PlaneGeometry(.1,.1,2,2)
+  const replacement=near.geometry
+  pass.render(c,284,284)
+  assert.equal(far.geometry.drawRange.count,far.geometry.index!.count)
+  pass.dispose()
+  assert.equal(near.geometry,replacement)
+})
+
