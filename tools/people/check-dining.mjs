@@ -93,6 +93,34 @@ try{
         row.hand=Math.min(row.hand,gap)
         if(gap<.009)row.contacts++
       }
+      // During a check-in the handset travels with the right hand.
+      // It stays dark on the call and lights up only after switching to text.
+      root.userData.pastime='call'
+      root.userData.ownerPoint=root.position.clone().set(.42,1.49,1.16)
+      const right=root.getObjectByName('RHand')
+      const prop=root.getObjectByName('guest-phone')
+      const display=prop.getObjectByName('messages')
+      const grip=at.clone()
+      let high=0,low=Infinity,drift=0,jump=0
+      for(let frame=0;frame<120;frame++){
+        root.userData.checking=frame>=32&&frame<67
+        if(frame===96)root.userData.pastime='phone'
+        p.update(1/30,false,false)
+        if(frame<30)continue
+        root.updateMatrixWorld(true)
+        prop.worldToLocal(right.getWorldPosition(v))
+        if(frame===30)grip.copy(v)
+        drift=Math.max(drift,grip.distanceTo(v))
+        if(frame>30)jump=Math.max(jump,prev.distanceTo(prop.position))
+        prev.copy(prop.position)
+        if(frame<96&&display.visible)throw Error('Lit display during call')
+        if(frame===31)high=prop.position.y
+        if(frame===62)low=prop.position.y
+        if(root.userData.checking&&root.userData.tableVoice!==0)throw Error('Call continuing during check-in')
+        if(frame===95&&Math.abs(prop.position.y-high)>.035)throw Error('Call did not resume')
+      }
+      if(!display.visible||root.getObjectByName('guest-phone')!==prop)throw Error('Handset changed')
+      Object.assign(row,{drift,jump,lowered:high-low})
       const tasks=options.extra?['break','laptop','read','phone']:['break']
       for(const action of tasks)for(const product of ['latte-hot','matcha-iced','espresso-hot']){
         const dish=tableDrink(game.decor,seat,game.products.find(p=>p.id===product),action)
@@ -183,6 +211,7 @@ try{
     const reason=JSON.stringify(r)
     assert(r.slip<.001&&r.wall>-.001&&r.bend<73,reason)
     assert(r.roll<130,reason)
+    assert(r.drift<.001&&r.jump<.053&&r.lowered>.24&&r.lowered<.34,reason)
     assert(r.lipGap<.006&&r.face>-.002,reason)
     assert(r.hand>-.004&&r.drink>.006&&r.low>-.003,reason)
     if(options.extra)assert(r.clearance>=.002,reason)
