@@ -1,10 +1,11 @@
 import * as T from 'three'
+import {character} from '../sim/dialogue'
 import type { Role, Work } from './people'
 import {bowl,tray} from './workPose'
 import type {GuestLook} from './guestPose'
 import {speechAt,type TableMoment} from './guestMotion'
 
-type Mood = TableMoment & {patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
+type Mood = TableMoment & {customer?:string, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
 
 // Eyelashes are part of the hair cutout mesh. They have their own shape
 // deltas for blink, squint and cheek rise, with a different target order.
@@ -51,6 +52,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   const pitch = rig === 'm' ? .078 : .047
   const smooth = T.MathUtils.smoothstep
   let welcome = 1, attention = role === 'guest' ? 1 : 0
+  let visitor:string|undefined, tone:ReturnType<typeof character>|undefined
+  let sociable=.19,gratitude=0
 
   return (dt:number, time:number, step:number, speech:number, standing:number, mood:Mood, desk?:GuestLook) => {
     const seated = role === 'seated' ? 1 : 1 - standing
@@ -65,13 +68,33 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const response=mood.replyStrength??0
     const responseTime=mood.replyAge??0
     const reluctant=mood.reply==='chat'&&!mood.engaged?response:0
-    const pleased=mood.engaged?response:0
+    if(mood.customer!==visitor){
+      visitor=mood.customer
+      tone=visitor&&role==='guest'?character({customer:visitor}):undefined
+    }
+    // A confirmed order reassures a particular guest. A brisk exchange
+    // lands especially well for people who prefer a quick interaction.
+    const relief=mood.reply==='confirm'?(tone==='particular'?.84:.44):
+      mood.reply==='quick'?(tone==='brisk'||tone==='reserved'?.76:.32):0
+    const pleased=mood.engaged?response:relief*response
     const ease = mood.ready ? 1 : smooth(mood.patience ?? 1, .07, .73)
     welcome = T.MathUtils.damp(welcome, ease, 5, dt)
-    const smile = mood.ready ? .77 : (.29 + .17 * seed + .105 * Math.cos(time * .82))
-    const warmth = welcome * (smile+.43*pleased) * (1 - (.57-.18*pleased)*speech) * (1-.77*reluctant)
+    // A warm greeting can settle into a closed-mouth listening pose. Keep
+    // a quieter expression while waiting in line or concentrating on work.
+    const open=tone==='chatty'?.84:tone==='easygoing'?.64:
+      tone==='reserved'?.14:tone==='brisk'?.24:tone==='particular'?.31:.48
+    const counter=role==='staff'?(mood.work==='cash'?.81:mood.work==='idle'?.31:.039):
+      mood.main===false?.046+.12*open:open
+    const table=mood.company?.62: .12
+    const engage=(1-step*.86)*T.MathUtils.lerp(counter,table,seated)
+    sociable=T.MathUtils.damp(sociable,engage,5,dt)
+    gratitude=T.MathUtils.damp(gratitude,mood.ready?1:0,6.8,dt)
+    const smile=T.MathUtils.lerp((.27 + .17 * seed + .104 * Math.cos(time * .82))*sociable,
+      .61+.15*sociable,gratitude)
+    const warmth = welcome * Math.min(.91,smile+.52*pleased) * (1 - (.57-.18*pleased)*speech) * (1-.77*reluctant)
       * (1 - seated * (.57 + .18 * Math.cos(1.64 * time)))
-    shape[morph.smile] = .045 + .46 * welcome*(1-.66*reluctant) + .16*pleased + .044 * Math.sin(time * .76)
+    const corners=T.MathUtils.lerp(.14+.41*sociable,.46,gratitude)
+    shape[morph.smile] = .035 + corners * welcome*(1-.66*reluctant) + .19*pleased + .031 * Math.sin(time * .76)
     shape[morph.bigSmile] = warmth
     shape[morph.cheeks] = warmth * .59
     shape[morph.cheek] = .09 + .052 * Math.cos(time * .8)

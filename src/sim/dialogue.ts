@@ -4,7 +4,7 @@ import type {Game,Order,Reply,Result} from './types'
 
 export const replies:Reply[]=['chat','confirm','quick']
 type Tone='particular'|'chatty'|'reserved'|'brisk'|'easygoing'
-export function character(o:Order):Tone{
+export function character(o:Pick<Order,'customer'>):Tone{
   const roll=preferenceRoll(o.customer,22)
   if(roll<.2)return 'particular'
   if(roll<.415)return 'chatty'

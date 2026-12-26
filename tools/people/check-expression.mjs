@@ -60,6 +60,30 @@ try {
     assert(unhappy<.18 && received>.9,reason)
     console.log('Verified guest',id,'gaze, speech, gesture, blink and service reaction')
   }
+  const greetings=await page.evaluate(async()=>{
+    const {makePerson}=await import('/src/world/people.ts')
+    const read=async(customer,main=true,reply,engaged=false)=>{
+      const person=await makePerson(2,'guest')
+      Object.assign(person.root.userData,{customer,main,reply,replyStrength:reply?1:0,engaged})
+      for(let i=0;i<30;i++)person.update(1/30,false,false)
+      const face=person.root.getObjectByName('actor_head')
+      const amount=k=>face.morphTargetInfluences[face.morphTargetDictionary[k]]
+      const result=amount('smile')+amount('bigSmile')
+      person.dispose()
+      return result
+    }
+    return {
+      chatty:await read('Eli'),reserved:await read('Nia'),waiting:await read('Eli',false),
+      personal:await read('Eli',true,'chat',true),declined:await read('Nia',true,'chat'),
+      speedy:await read('Nia',true,'quick'),particular:await read('Luca',true,'confirm'),
+      hurried:await read('Luca',true,'quick'),
+    }
+  })
+  const {chatty,reserved,waiting,personal,declined,speedy,particular,hurried}=greetings
+  const reason=JSON.stringify(greetings)
+  assert(waiting<chatty-.21 && reserved<chatty-.21 && personal>chatty+.23,reason)
+  assert(declined<reserved && speedy>reserved+.21 && particular>hurried+.11,reason)
+  console.log('Verified restrained greetings in line and reactions by personality')
   const lashes=await page.evaluate(async()=>{
     const {makePerson}=await import('/src/world/people.ts')
     const gaps=[]
