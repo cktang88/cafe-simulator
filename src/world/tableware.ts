@@ -3,6 +3,7 @@ import type {Activity,Game,Product} from '../sim'
 import {designForPiece,resolveDesign} from '../sim/design'
 import {batch,box,cyl,glass,lathe,line,mat,shade} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
+import {surfaceMap} from './drinkFoam'
 import {local,type Seat} from './seating'
 
 export function tablePlace(item:string,seat:Seat,activity?:Activity) {
@@ -52,14 +53,14 @@ export function tableDrink(decor:Game['decor'],seat:Seat,product:Product,activit
     lathe(root,porcelain,[[0,0],[.038,0],[.077,.013],[.075,.016],[.038,.006],[0,.006]],21)
     lathe(cup,porcelain,[[.025,.005],[.03,.009],[.039,.017],[.045,.04],[.047,.075],[.043,.075],[.042,.056]],22)
     line(cup,porcelain,[[-.045,.063,0],[-.064,.066,0],[-.072,.047,0],[-.062,.032,0],[-.04,.031,0]],.005,6,9)
-    cyl(cup,liquid,0,.063,0,.042,.005,.043,22)
+    const pool=cyl(cup,liquid,0,.063,0,.042,.005,.043,22)
     if(blend.milk){
-      const foam=mat(0xffefc7,.55)
-      for(let j=0;j<4;j++){
-        const r=.009+j*.0025
-        const leaf=cyl(cup,foam,0,.066+.00005*j,.008*j-.013,r,.0007,r,12)
-        leaf.scale.z=.39
-      }
+      // Keep the same pour as the counter. Cap UVs in CylinderGeometry
+      // rotate the image a quarter turn, so face the guest explicitly.
+      liquid.roughness=.54
+      liquid.map=surfaceMap(product,blend,false,true)
+      if(liquid.map)liquid.color.setHex(0xffffff)
+      pool.rotation.y=-Math.PI/2
     }
     if(product.base==='espresso')root.scale.setScalar(.73)
   }

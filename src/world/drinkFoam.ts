@@ -1,4 +1,5 @@
 import type {ProductDesign} from '../sim'
+import {housePour,type Pour} from '../sim/pours'
 import {canvasTex, random} from './build'
 import {tau} from './merchSurface'
 import {type Blend, type Swatch} from './drinkLiquid'
@@ -20,9 +21,9 @@ function disc(c:Brush,x:number,y:number,r:number,color:string) {
 // Each pour spreads out from the middle of the cup. Thin outer crescents
 // from earlier passes fold around the fuller inner lobes. A final narrow
 // stream pulls through the middle of the pattern.
-function pour(c:Brush,id:string,rng:()=>number) {
-  const heart = id==='flat-white' || id==='cortado'
-  const fern = id==='matcha' || id==='mocha'
+function pour(c:Brush,pattern:Pour,rng:()=>number) {
+  const heart = pattern==='heart'
+  const fern = pattern==='rosetta'
   c.save()
   c.rotate((rng()-.5)*.26)
   const sweep = (x:number,y:number,breadth:number,height:number,opacity:number) => {
@@ -95,7 +96,8 @@ function dust(c:Brush, rng:()=>number, cocoa:boolean) {
 export function surfaceMap(p:ProductDesign, blend:Blend, detail:boolean, finish:boolean) {
   if (typeof document==='undefined') return null
   const id = p.base, iced = p.temp==='iced', c0 = blend.top
-  const art = finish && !iced && ['latte','flat-white','mocha','matcha','cortado'].includes(id)
+  const pattern = finish ? housePour(p) : undefined
+  const art = pattern && pattern !== 'plain'
   const powder = finish && !iced && ['chai','cocoa','cappuccino'].includes(id)
   const foam = finish && (p.topping === 'foam' || id==='cappuccino')
   const dark = !iced && (id==='americano' || id==='filter')
@@ -125,7 +127,7 @@ export function surfaceMap(p:ProductDesign, blend:Blend, detail:boolean, finish:
       }
       c.globalAlpha = 1
     }
-    if (art && !foam) pour(c,id,rng)
+    if (art) pour(c,pattern,rng)
     if (powder) dust(c,rng,id!=='chai')
     if (dark || crema || !blend.tea && !blend.ice) {
       const start = .89+(dark ? -.041 : .031)
