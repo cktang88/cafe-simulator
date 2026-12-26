@@ -1,28 +1,16 @@
+import {smallVase} from './posy'
 import {palm} from './palm'
 import {chairBack,frame,tabletop,turnedLeg} from './joinery'
 import {designForPiece} from '../sim/design'
 import {furnitureMaterials} from './finishes'
 import {luminaire} from './lamps'
 import * as T from 'three'
-import {ball,batch,box,cyl,group,lathe,mat,random,rod,shade,shape,vec} from './build'
+import {ball,batch,box,cyl,group,lathe,mat,random,shade,shape,vec} from './build'
 import type {Palette} from './interior'
 import type {Game} from '../sim'
 import {seating,type Seat} from './seating'
 export type {Seat} from './seating'
 
-export function smallVase(parent:T.Group,m:Palette,x:number,y:number,z:number,seed:number){
- const vase=group(parent,x,y,z),r=random(seed)
- const glaze=mat(seed%2?m.design.ceramic:m.design.accent,.28)
- lathe(vase,glaze,[[0,0],[.031,0],[.038,.006],[.044,.06],[.043,.081],[.031,.099],[.022,.106],[.021,.13],[.023,.132],[.017,.133],[.016,.11]],18)
- const petals=mat(seed%3?m.design.accent:m.design.paper,.83)
- for(let j=0;j<9;j++){
-   const dx=.18*(r()-.5),dz=.15*(r()-.5),y=.19+.115*r()
-   rod(vase,m.leaf,[0,.09,0],[dx,y,dz],.0017,.0012,5)
-   ball(vase,petals,dx,y,dz,.009+r()*.009,6)
-   ball(vase,m.leaf,dx*.6,y*.78,dz*.6,.012,6).scale.set(.42,2.6,1)
- }
- shade(parent,x,y,z,.15,.15,.62)
-}
 export function chairs(g:T.Group,m:Palette,x:number,z:number,yaw:number,stool=false){
  const f=group(g,x,0,z,yaw)
  const timber=m.trim

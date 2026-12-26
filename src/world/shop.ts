@@ -11,7 +11,8 @@ import {unwrapWorktop,worktop} from './worktop'
 import * as T from 'three'
 import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,shade,shape,vec,type Point} from './build'
 import {grid,type Palette} from './interior'
-import {smallVase,bookshelf} from './furnish'
+import {bookshelf} from './furnish'
+import {smallVase} from './posy'
 import {type Game} from '../sim'
 
 const tau=2*Math.PI
@@ -93,7 +94,6 @@ export function fixtures(m:Palette,state:Game,watch?:OnPrint,live?:T.Group,selec
  mug(g,m.ceramic,-.406,barY+.088,.197,.53)
  mug(g,m.ceramic,-.509,barY+.002,.067,-1.5)
  shade(g,-.4,barY,.195,.277,.254,.73)
- smallVase(g,m,1.044,barY,-.135,1)
  const pos=group(g,...registerPosition,-.42)
  box(pos,m.iron,0,.016,0,.156,.028,.139,.008)
  box(pos,m.iron,0,.093,-.015,.06,.156,.038)
@@ -101,6 +101,10 @@ export function fixtures(m:Palette,state:Game,watch?:OnPrint,live?:T.Group,selec
  register(pos,state,m.design,live,selected)
  batch(g)
  g.add(casework(m,state),counterKit(m,state.brand))
+ if(m.design.foliage!=='none'){
+   const flowers=smallVase(g,m,1.044,barY,-.137,1,true)
+   flowers.traverse(o=>{o.userData.noBake=true})
+ }
  return g
 }
 export async function props(m:Palette){

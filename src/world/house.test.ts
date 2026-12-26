@@ -12,7 +12,7 @@ import {createGame} from '../sim'
 test('Entrance leaf transforms and shop bounce light match every décor palette',()=>{
  const buffer=readFileSync('public/mat/house.ao')
  const bytes=buffer.buffer.slice(buffer.byteOffset,buffer.byteOffset+buffer.length)
- assert.equal(new Uint32Array(bytes)[0],RGB_MAGIC)
+ assert.equal(new Uint32Array(bytes,0,1)[0],RGB_MAGIC)
  const oldLoad=T.TextureLoader.prototype.load
  // Read the generated buffers directly, without needing GL or an HTTP host.
  T.TextureLoader.prototype.load=()=>new T.Texture() as any
