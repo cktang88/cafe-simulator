@@ -113,7 +113,7 @@ vec3 probe(vec3 n){
 }
 vec3 reflectionMap(vec3 d,float rough){
   vec2 coord=vec2(atan(d.z,d.x)*.15915494,asin(clamp(d.y,-1.,1.))*.31830989)+.5;
-  return textureLod(uEnv,coord,log2(1.+square(rough)*138.)).rgb;
+  return textureLod(uEnv,coord,log2(1.+square(rough)*317.)).rgb;
 }
 float visibility(){
   if(uReceive==0. || any(lessThan(vShadow,vec3(0.))) || any(greaterThan(vShadow,vec3(1.))))return 1.;
@@ -124,9 +124,17 @@ float visibility(){
   return mix(1.,.25*light,uReceive);
 }
 vec3 perturbed(vec3 n){
-  vec3 tangent=texture(uNormal,vNormalUv).xyz*2.-1.;
-  tangent.xy*=uExtra.yz;
+  vec3 sampleNormal=texture(uNormal,vNormalUv).xyz;
   vec3 dp0=dFdx(vWorld),dp1=dFdy(vWorld);
+  if(uFlags.z<0.){
+    float h=sampleNormal.x*uExtra.y;
+    vec3 dx=normalize(dp0),dy=normalize(dp1);
+    vec3 x=cross(dy,n),y=cross(n,dx);
+    float det=dot(dx,x)*(gl_FrontFacing?1.:-1.);
+    return normalize(max(.000001,abs(det))*n-sign(det)*(dFdx(h)*x+dFdy(h)*y));
+  }
+  vec3 tangent=sampleNormal*2.-1.;
+  tangent.xy*=uExtra.yz*(gl_FrontFacing?1.:-1.);
   vec2 t0=dFdx(vNormalUv),t1=dFdy(vNormalUv);
   vec3 a=cross(dp1,n),b=cross(n,dp0);
   vec3 T=a*t0.x+b*t1.x,B=a*t0.y+b*t1.y;
@@ -134,15 +142,17 @@ vec3 perturbed(vec3 n){
   return normalize(n*tangent.z+gain*(T*tangent.x+B*tangent.y));
 }
 // Isotropic GGX with correlated Smith visibility.
-vec3 direct(vec3 n,vec3 V,vec3 L,vec3 f0,float NV,float NL,float rough){
+vec3 direct(vec3 n,vec3 V,vec3 L,vec3 f0,float NV,float NL,float rough,
+            vec3 energy,inout vec3 diffuseLight){
   vec3 h=normalize(V+L);
   float NH=saturate(dot(n,h));
   float f=1.-saturate(dot(h,V));
   vec3 F=mix(f0,vec3(1.),square(square(f))*f);
+  diffuseLight+=energy*(1.-F);
   float a2=square(square(rough));
   float d=(1.-NH*NH)+a2*NH*NH;
   float vis=NL*sqrt(a2+(1.-a2)*NV*NV)+NV*sqrt(a2+(1.-a2)*NL*NL);
-  return F*(.15915494*a2/(max(1.e-13,d*d*vis)));
+  return energy*F*(.15915494*a2/(max(1.e-13,d*d*vis)));
 }
 vec3 encode(vec3 rgb){
   if(uOutput.y>0.){
@@ -162,7 +172,9 @@ void main() {
   #endif
   if(uFlags.w>.5)diffuseColor.rgb*=vTint;
   vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);
-  if(uFlags.z>.5)n=perturbed(n);
+  // Wider highlights on tightly curved rims prevent single-pixel sparkle.
+  float curvature=max3(max(abs(dFdx(n)),abs(dFdy(n))));
+  if(uFlags.z!=0.)n=perturbed(n);
   vec3 normal=mat3(viewMatrix)*n;
   vec3 v=normalize(cameraPosition-vWorld);
   float NV=max(.001,dot(n,v));
@@ -173,6 +185,7 @@ void main() {
     float faceSkin=0.;
   #endif
   #include <roughnessmap_fragment>
+  float microRough=min(1.,roughnessFactor+curvature);
   float metalnessFactor=uParams.y*(uExtra.x>.5?texture(uMetal,vSurfaceUv).b:1.);
   vec3 f0=mix(vec3(.04),diffuseColor.rgb,metalnessFactor);
   vec3 diffuse=diffuseColor.rgb*(1.-metalnessFactor);
@@ -184,19 +197,22 @@ void main() {
   vec3 outgoingLight=diffuseColor.rgb;
   if(uParams.w<.5){
     float NL=saturate(dot(n,uSun));
-    float sunMask=visibility();
+    #ifdef USE_SKINNING
+      float sunMask=visibility();
+    #else
+      float sunMask=NL>0.?visibility():0.;
+    #endif
     vec3 key=uSunLight*NL*sunMask;
-    vec3 irradiance=key;
-    if(max3(key)>.001)reflectedLight.directSpecular+=key*direct(n,v,uSun,f0,NV,NL,roughnessFactor);
+    vec3 irradiance=vec3(0.);
+    if(max3(key)>.001)reflectedLight.directSpecular+=direct(n,v,uSun,f0,NV,NL,microRough,key,irradiance);
     float NF=saturate(dot(n,uFill));
-    irradiance+=uFillLight*NF;
     #ifdef USE_SKINNING
       vec3 tint=vec3(.40,.19,.105);
       vec3 warmSun=max(vec3(0.),(dot(n,uSun)+tint)/(1.+tint)-NL);
       vec3 warmFill=max(vec3(0.),(dot(n,uFill)+tint)/(1.+tint)-NF);
       irradiance+=.74*faceSkin*(warmSun*uSunLight*sunMask+warmFill*uFillLight);
     #endif
-    if(NF>.001)reflectedLight.directSpecular+=uFillLight*NF*direct(n,v,uFill,f0,NV,NF,roughnessFactor);
+    if(NF>.001)reflectedLight.directSpecular+=direct(n,v,uFill,f0,NV,NF,microRough,uFillLight*NF,irradiance);
     for(int i=0;i<uPointCount;i++){
       vec3 toLight=uLightPoints[i].xyz-vWorld;
       float distance2=max(dot(toLight,toLight),.000001);
@@ -207,17 +223,17 @@ void main() {
         float decay=uLightColors[i].w;
         float inv=1./max(.01,decay==2.?distance2:pow(distance2,.5*decay));
         vec3 power=uLightColors[i].rgb*(cosine*range*inv);
-        irradiance+=power;
-        reflectedLight.directSpecular+=power*direct(n,v,L,f0,NV,cosine,roughnessFactor);
+        reflectedLight.directSpecular+=direct(n,v,L,f0,NV,cosine,microRough,power,irradiance);
       }
     }
     vec3 hemi=mix(uBounce,uSky,n.y*.5+.5);
     vec3 ambient=vec3(0.);
     if(uEnvPower>0.){
       vec3 irradiant=probe(uOrientation*n)*uEnvPower;
-      vec3 R=normalize(mix(reflect(-v,n),n,square(square(roughnessFactor))));
-      vec3 rad=reflectionMap(uOrientation*R,roughnessFactor)*uEnvPower;
-      vec4 fit=vec4(-1.,-.0275,-.572,.022)*roughnessFactor+vec4(1.,.0425,1.04,-.04);
+      vec3 R=normalize(mix(reflect(-v,n),n,square(square(microRough))));
+      vec3 rad=reflectionMap(uOrientation*R,microRough)*uEnvPower;
+      rad=mix(rad,irradiant,smoothstep(.31,1.,microRough));
+      vec4 fit=vec4(-1.,-.0275,-.572,.022)*microRough+vec4(1.,.0425,1.04,-.04);
       float t=min(square(fit.x),exp2(-9.28*NV))*fit.x+fit.y;
       vec2 brdf=vec2(-1.04,1.04)*t+fit.zw;
       vec3 single=f0*brdf.x+brdf.y;
@@ -225,7 +241,7 @@ void main() {
       float miss=1.-brdf.x-brdf.y;
       vec3 multi=single*average/(1.-miss*average)*miss;
       reflectedLight.indirectSpecular=single*rad+multi*irradiant;
-      ambient=irradiant*(1.-max3(single+multi));
+      ambient=irradiant-(irradiant+hemi)*(single+multi);
     }
     outgoingLight=diffuse*(hemi+irradiance*.318309886+ambient)+totalEmissiveRadiance
                   +reflectedLight.directSpecular+reflectedLight.indirectSpecular;

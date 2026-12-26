@@ -83,18 +83,18 @@ function surface(source:Surface,key:string,light:FastLight,{sampler}:FastTexture
     const {map,color,normalMap,roughnessMap,metalnessMap,normalScale,bumpMap}=m
     const surface=roughnessMap??metalnessMap
     uniforms.uMap.value=sampler(map)
-    uniforms.uNormal.value=sampler(normalMap)
+    uniforms.uNormal.value=sampler(normalMap??bumpMap)
     uniforms.uSurface.value=sampler(roughnessMap)
     uniforms.uMetal.value=sampler(metalnessMap)
     uniforms.bumpMap.value=bumpMap??null
     uniforms.uMapTransform.value=matrix(map)
-    uniforms.uNormalTransform.value=matrix(normalMap)
+    uniforms.uNormalTransform.value=matrix(normalMap??bumpMap)
     uniforms.uSurfaceTransform.value=matrix(surface)
-    uniforms.uUV.value.set(map?.channel??0,normalMap?.channel??0,surface?.channel??0,m.side===T.BackSide?-1:1)
+    uniforms.uUV.value.set(map?.channel??0,normalMap?.channel??bumpMap?.channel??0,surface?.channel??0,m.side===T.BackSide?-1:1)
     uniforms.uBase.value.set(color.r,color.g,color.b,m.transparent?m.opacity:1)
-    uniforms.uFlags.value.set(+!!map,+!!roughnessMap,+!!normalMap,+(m.vertexColors||mode==='tinted'))
+    uniforms.uFlags.value.set(+!!map,+!!roughnessMap,normalMap?1:bumpMap?-1:0,+(m.vertexColors||mode==='tinted'))
     uniforms.uParams.value.set(m.roughness??1,m.metalness??0,m.alphaTest,+(source instanceof T.MeshBasicMaterial))
-    uniforms.uExtra.value.set(+!!metalnessMap,normalScale?.x??1,normalScale?.y??1,+!!m.emissiveMap)
+    uniforms.uExtra.value.set(+!!metalnessMap,normalMap?normalScale.x:m.bumpScale??0,normalScale?.y??1,+!!m.emissiveMap)
     if(m.emissive)uniforms.uGlow.value.copy(m.emissive).multiplyScalar(m.emissiveIntensity)
     else uniforms.uGlow.value.set(0)
     proxy.visible=m.visible
@@ -142,7 +142,7 @@ export function fast(scene:T.Scene,root:T.Object3D=scene){
   scene.onBeforeRender=function(...args){
     before.apply(this,args)
     frame++
-    root.traverseVisible(swap)
+    if(light.enabled())root.traverseVisible(swap)
   }
   scene.onAfterRender=function(...args){
     restore()

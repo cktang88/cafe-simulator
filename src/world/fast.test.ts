@@ -173,3 +173,38 @@ test('body and facial variants preserve bone, blink and smile inputs on a shared
   assert.equal(face.material,skin)
   f.dispose()
 })
+
+test('a prefiltered cube stays on the native pipeline, including a mid-session probe replacement',()=>{
+  const scene=new T.Scene(),material=new T.MeshStandardMaterial()
+  const mesh=new T.Mesh(new T.BoxGeometry(),material)
+  const cube=new T.CubeTexture()
+  cube.isPMREMTexture=true
+  cube.clone=()=>{throw Error('A prefiltered cube cannot be cloned')}
+  scene.environment=cube
+  scene.add(mesh)
+  const f=fast(scene)
+  begin(scene)
+  assert.equal(mesh.material,material)
+  end(scene)
+  scene.environment=hdr()
+  f.update()
+  begin(scene)
+  assert.equal(converted(mesh).uniforms.uEnv.value.mapping,T.UVMapping)
+  end(scene)
+  scene.environment=cube
+  f.update()
+  begin(scene)
+  assert.equal(mesh.material,material)
+  end(scene)
+  f.dispose()
+})
+
+test('a bright one-texel window contributes equally on odd and even panorama columns',()=>{
+  const light=(col:number)=>{
+    const data=new Float32Array(1024*8*4)
+    data[4*(1024*3+col)]=100
+    return environmentProbe(new T.DataTexture(data,1024,8,T.RGBAFormat,T.FloatType))[0].x
+  }
+  assert.ok(light(25)>0)
+  assert.equal(light(25),light(26))
+})

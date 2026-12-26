@@ -8,18 +8,25 @@ export function environmentProbe(texture:T.Texture){
   const existing=probes.get(texture)
   if(existing)return existing
   const sh=Array.from({length:10},()=>new T.Vector3())
-  const {data,width,height}=texture.image as {data?:Uint16Array|Float32Array; width:number;height:number}
+  const {data,width,height}=(texture.image??{}) as {data?:Uint16Array|Float32Array; width:number;height:number}
   if(!data || !width || !height)return sh
   const half=texture.type===T.HalfFloatType
-  const stride=Math.max(1,Math.floor(width/512)),channels=data.length/(width*height)
+  // Single-pixel HDR light sources can have hundreds of times the radiance
+  // of the room. Include every texel of the 1K panorama in the integral.
+  const stride=Math.max(1,Math.floor(width/1024)),channels=data.length/(width*height)
+  const axis=new Float64Array(width*2)
+  for(let col=0;col<width;col+=stride){
+    const heading=((col+.5*stride)/width-.5)*Math.PI*2
+    axis[col*2]=Math.cos(heading)
+    axis[col*2+1]=Math.sin(heading)
+  }
   const terms=new Float64Array(10)
   let weight=0
   for(let row=0;row<height;row+=stride){
     const angle=((row+.5*stride)/height-.5)*Math.PI*(texture.flipY?-1:1)
     const y=Math.sin(angle),ring=Math.cos(angle)
     for(let col=0;col<width;col+=stride){
-      const heading=((col+.5*stride)/width-.5)*Math.PI*2
-      const x=Math.cos(heading)*ring,z=Math.sin(heading)*ring
+      const x=axis[col*2]*ring,z=axis[col*2+1]*ring
       const base=(row*width+col)*channels
       const r=half?T.DataUtils.fromHalfFloat(data[base]):data[base]
       const g=half?T.DataUtils.fromHalfFloat(data[base+1]):data[base+1]
@@ -76,9 +83,13 @@ export function fastLight(scene:T.Scene){
     uFog:{value:new T.Vector4()},
     uOutput:{value:new T.Vector2()},
   }
+  // The prefiltered hardware probe is already GPU-ready. Its six compressed
+  // faces cannot be cloned or sampled as a 2D radiance map.
+  const enabled=()=>!scene.environment?.isPMREMTexture&&!Array.isArray(scene.environment?.image)
   function update(){
-    if(source!==scene.environment){
-      source=scene.environment
+    const next=enabled()?scene.environment:null
+    if(source!==next){
+      source=next
       uniforms.uEnv.value?.dispose()
       uniforms.uEnv.value=null
       if(source){
@@ -136,7 +147,7 @@ export function fastLight(scene:T.Scene){
     )
   }
   update()
-  return {uniforms,prepare,update,dispose:()=>uniforms.uEnv.value?.dispose()}
+  return {uniforms,prepare,enabled,update,dispose:()=>uniforms.uEnv.value?.dispose()}
 }
 
 export type FastLight=ReturnType<typeof fastLight>
