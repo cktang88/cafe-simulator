@@ -23,7 +23,6 @@ export interface Piece {
   vertex:Float32Array
   index:Uint16Array|Uint32Array
   skin?:Float32Array
-  matrix?:number[]
   side:number
   material:number
   features:number
