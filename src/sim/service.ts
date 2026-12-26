@@ -1,3 +1,4 @@
+import { meet, remembers } from './familiar'
 import { departing } from './party'
 import { focusSpot } from './tables'
 import { character, satisfaction } from './dialogue'
@@ -35,7 +36,11 @@ function staffMinutes(g: Game, order: Order, employee: Employee, at = g.time): n
   const handling=.84+(order.takeaway ? .36 : .14)+.2*(order.party-1)+.16*(order.items.length-1)
   const checkout=employee.role==='cashier' ? .52 : employee.role==='all-rounder' ? .83 : 1
   const prep=order.duration*role*(1.94-employee.speed*.011)
-  return cents((prep+handling*checkout)*fatigue)
+  // Familiar handoffs take a little less till time. Read a changed
+  // order back aloud, particularly after a previous concern.
+  const recognition=remembers(g,order,employee)
+  const readback=recognition==='usual'?-.18:recognition?.14:0
+  return cents((prep+handling*checkout+readback)*fatigue)
 }
 
 function start(g: Game, order: Order, employee?: Employee): void {
@@ -129,7 +134,9 @@ function rate(g: Game, order: Order, employee?: Employee): number {
   const exacting=character(order)==='particular'
   const attention=satisfaction(order)+(exacting?(order.precision??.66)*.61-.58:0)
   const variation = (random(g) - .5)*1.18
-  const score=4.6 + room + ambience + attention + value + care - elapsed*elapsed*2.55 + variation
+  const familiar=employee&&!order.concern&&remembers(g,order,employee)
+  const recognition=familiar==='check'?.18:familiar?.1:0
+  const score=4.6 + recognition + room + ambience + attention + value + care - elapsed*elapsed*2.55 + variation
   if(!order.concern)return clamp(Math.round(score),1,5)
   // A fresh cup repairs the drink. A credit acknowledges the inconvenience
   // without fixing the taste, which matters more to a particular guest.
@@ -231,8 +238,10 @@ export function serveOrder(g: Game, id: string): Result {
     order.takeaway && order.quote==='I called ahead for the group order.'
   // A team order is still a personal visit. Carry a chat or drink concern
   // forward, but keep the guest’s own seating and group preferences.
+  const hosts=oldPickup?undefined:meet(g,order,employee)
   g.visits[order.customer] = oldPickup ? {...prior,day:g.day,rating} : {
     day:g.day, favorite:main.productId, rating, itemName:main.name,
+    ...(hosts?{hosts}:{}),
     base:product.base, temp:product.temp, persona:order.persona, modifier:order.modifier,
     party:order.preorder?prior.party:order.party, takeaway:order.preorder?prior.takeaway:order.takeaway,
     wantsSeat:order.preorder?prior.wantsSeat:order.wantsSeat, reply:order.reply,

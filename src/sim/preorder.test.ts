@@ -17,8 +17,8 @@ function finish(g:Game) {
   }
   assert.ok(validateGame(g))
 }
-function tuesday(){
-  const g=createGame(23)
+function tuesday(seed=23){
+  const g=createGame(seed)
   ok(hire(g,'jo'))
   ok(openDay(g))
   finish(g)
@@ -101,7 +101,8 @@ test('the crew takes normal paid prep time for three consecutive openings and pr
   }
 })
 test('a pickup conversation carries over to the next morning without replacing table preferences',()=>{
-  const g=tuesday()
+  // This regular is moving offices. Other seeds follow different threads.
+  const g=tuesday(4)
   const guest=neighborhoodOffer(g)!.customer
   const usual=g.visits[guest]
   Object.assign(usual,{takeaway:false,wantsSeat:true})
@@ -246,7 +247,8 @@ test('an oat milk regular gets three oat drinks and pays for all three substitut
   const g=tuesday()
   const guest=neighborhoodOffer(g)!.customer
   const favorite=g.products.find(p=>p.id==='latte-hot')!
-  for(const [name,v] of Object.entries(g.visits))if(name!==guest)v.day=1
+  // Isolate a single eligible offer without backdating anyone’s visits.
+  for(const [name,v] of Object.entries(g.visits))if(name!==guest)v.rating=3
   Object.assign(g.visits[guest],{
     favorite:favorite.id,base:favorite.base,temp:'hot',itemName:favorite.name,
     modifier:'Oat milk',oat:true,decaf:false,

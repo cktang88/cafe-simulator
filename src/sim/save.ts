@@ -101,11 +101,18 @@ function validPantry(g: Game): boolean {
     unloadAt(g,batch) >= g.time) && g.batches.reduce((sum,b) => sum+b.qty,0) <= ovenCapacity(g)*BATCH_SIZE
 }
 
+const knownStaff=(id:string)=>employees.some(e=>e.id===id)
+const request=(s:string)=>['','Oat milk','Decaf','Half sweet','Light ice','Extra hot','Extra shot'].includes(s)
 function validLedger(g: Game, l: Ledger, day: number): boolean {
   return plain(l) && l.day === day && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     (l.byEmployee===undefined||plain(l.byEmployee)&&
       Object.entries(l.byEmployee).every(([id,n])=>employees.some(e=>e.id===id)&&integer(n,1,l.served))&&
       Object.values(l.byEmployee).reduce((a,b)=>a+b,0)<=l.served)&&
+    (l.welcomes===undefined||plain(l.welcomes)&&
+      Object.entries(l.welcomes).every(([id,n])=>knownStaff(id)&&plain(n)&&knownCustomer(n.customer)&&
+        ['usual','switch','check'].includes(n.kind)&&named(n.drink,32)&&request(n.modifier)&&
+        integer(n.count,1,l.byEmployee?l.byEmployee[id]??0:l.served))&&
+      Object.values(l.welcomes).reduce((a,n)=>a+n.count,0)<=l.served)&&
     (l.dining===undefined || plain(l.dining) && integer(l.dining.here,0,l.served) &&
       integer(l.dining.away,0,l.served-l.dining.here) && integer(l.dining.cups,0,l.dining.away*3) &&
       integer(l.dining.ceramics,0,l.dining.here*3)) &&
@@ -244,8 +251,12 @@ function validIntent(v:Order|Visit){
     (v.reply===undefined||['chat','confirm','quick'].includes(v.reply))
 }
 
-function validVisit(g:Game,v:Visit):boolean{
+function validVisit(g:Game,v:Visit,count:number):boolean{
   if(!plain(v)||!validIntent(v)||!integer(v.day,1,g.day)||!productId(g,v.favorite)||!integer(v.rating,1,5))return false
+  if(v.hosts!==undefined&&(!plain(v.hosts)||
+    !Object.entries(v.hosts).every(([id,h])=>knownStaff(id)&&plain(h)&&integer(h.day,1,v.day)&&
+      productId(g,h.item)&&integer(h.meetings,1,count)&&request(h.modifier)&&(h.check===undefined||h.check===true))||
+    Object.values(v.hosts).reduce((a,h)=>a+h.meetings,0)>count))return false
   if(v.concern&&!fitsDrink(v.concern,v.base,v.temp))return false
   if(v.base===undefined)return [v.itemName,v.temp,v.persona,v.party,v.takeaway,v.modifier,v.oat,v.decaf]
     .every(field=>field===undefined)
@@ -297,7 +308,7 @@ function validService(g: Game): boolean {
     !distinct([...g.orders,...g.guests].map(q=>q.customer))) return false
   if (!plain(g.regulars) || !plain(g.visits) || Object.keys(g.regulars).length !== Object.keys(g.visits).length ||
       !Object.entries(g.visits).every(([name, v]) => knownCustomer(name) && integer(g.regulars[name],1) &&
-        validVisit(g,v))||!validPreorder(g)) return false
+        validVisit(g,v,g.regulars[name]))||!validPreorder(g)) return false
   const rated=new Set<number>()
   for(const q of g.guests){
     const i=q.ratingIndex

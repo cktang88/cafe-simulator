@@ -204,6 +204,7 @@ export interface Incident {
   options: {label: string; detail: string; cost: number}[]
 }
 export interface Ledger {
+  welcomes?: Record<string,import('./familiar').ReturnNote>
   byEmployee?: Record<string,number> // completed handoffs by staff, absent on older shifts
   staffTips?: Record<string,number> // direct gratuities by employee, outside shop cash flow
   dining?: {here:number;away:number;cups:number;ceramics:number}
@@ -289,6 +290,7 @@ export interface Game {
   supplierDebt?: number // balance of signed recovery agreements
 }
 export interface Visit {
+  hosts?: Record<string,import('./familiar').Encounter>
   concern?: import('./cupCheck').Concern
   remedy?: import('./cupCheck').Remedy
   topic?: number

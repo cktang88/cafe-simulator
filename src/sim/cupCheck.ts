@@ -1,3 +1,4 @@
+import {remembers} from './familiar'
 import {cents,preferenceRoll} from './common'
 import {drinkStation} from './equipment'
 import {preparation,techniqueScore,type Step} from './preparation'
@@ -116,7 +117,9 @@ export function staffConcern(g:Game,o:Order,p:Product,e:Employee,exacting:boolea
   const fatigue=Math.min(3,Math.max(0,g.time/60-e.startHour-5))
   const skill=(e.speed*.65+e.hospitality*.35)/100
   const base=.007+.008*rush+.017*wear+.005*fatigue
-  const chance=base*(1.55-skill)*(e.role==='barista'?.75:1)*(exacting?2:1)*(o.reply==='confirm'?.45:1)
+  const familiar=remembers(g,o,e)
+  const check=o.reply==='confirm'?.45:familiar==='usual'?.8:familiar?.55:1
+  const chance=base*(1.55-skill)*(e.role==='barista'?.75:1)*(exacting?2:1)*check
   if(preferenceRoll(o.customer+' '+o.id,809+g.day)>=chance)return
   if(o.modifier==='Light ice')return 'icy'
   if(o.modifier==='Extra hot')return 'cool'
