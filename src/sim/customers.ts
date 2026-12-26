@@ -225,6 +225,19 @@ function customer(g: Game) {
   return {...chosen,previous:g.visits[chosen.name] as Visit|undefined}
 }
 
+
+// Draw the visitor when they set off. Serving someone, changing a policy or
+// taking a phone order can alter the menu they find, not who is at the door.
+// Keep older saves playable by allowing the first arrival to have no name.
+export function setWalkIn(g:Game, at:number) {
+  g.nextArrival=at
+  if(at<g.closeHour*60)g.approaching=customer(g).name
+  else delete g.approaching
+}
+export function walkInName(name:unknown): name is string {
+  return typeof name==='string' && known.has(name)
+}
+
 function occasion(profile: Persona, p: Product): number {
   // A commuter values speed while someone out on a weekend outing may be
   // looking for a house creation. Preferences are soft, so a small menu works.
@@ -333,7 +346,9 @@ function walkAway(g: Game, name: string, reason: LossReason, cause: string): voi
 }
 
 export function arrive(g: Game, tutorial = false): void {
-  const visitor=customer(g)
+  const onWay=g.approaching&&known.get(g.approaching)
+  delete g.approaching
+  const visitor=onWay ? {...onWay,previous:g.visits[onWay.name]} : customer(g)
   const {name,previous}=visitor
   const profile=profiles.find(p=>p.name===previous?.persona)??persona(g)
   if (g.orders.length >= 8 || (!tutorial && g.orders.length >= 4 && profile.patience < 20)) {
@@ -532,7 +547,8 @@ export function pickupProduct(g:Game,kind:Pickup) {
 export function bookPickup(g:Game,kind:Pickup) {
   const main=pickupProduct(g,kind)
   if(!main)return false
-  const free=distinctFaces(g,groupContacts.filter(p=>!g.orders.some(o=>o.customer===p.name)))
+  const onWay=g.approaching?known.get(g.approaching)?.portrait:undefined
+  const free=distinctFaces(g,groupContacts.filter(p=>p.portrait!==onWay&&!g.orders.some(o=>o.customer===p.name)))
   const fresh=free.filter(p=>g.visits[p.name]?.day!==g.day)
   const contact=pick(g,fresh.length?fresh:free)
   const visitor={...contact,previous:g.visits[contact.name]}

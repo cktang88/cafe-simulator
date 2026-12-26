@@ -1,7 +1,7 @@
 import { MINUTES_PER_SECOND, RENT } from './catalog'
 import { fixedCosts, makeStaff } from './business'
 import { cashChange, cents, ledger, log, money, pick, spend, spending } from './common'
-import { arrive, nextArrival } from './customers'
+import { arrive, nextArrival, setWalkIn } from './customers'
 import { maintainEquipment, makeEquipment } from './equipment'
 import { leaveTables } from './house'
 import { scheduleIncident, triggerIncident } from './events'
@@ -37,7 +37,7 @@ export function openDay(g: Game): Result {
   g.nextIncident = scheduleIncident(g,true)
   log(g, `${g.brand.name} is open for day ${g.day}.`)
   arrive(g,g.day === 1)
-  g.nextArrival = Math.max(nextArrival(g), g.time + (g.day === 1 && g.orders.length ? 30 : 0))
+  setWalkIn(g, Math.max(nextArrival(g), g.time + (g.day === 1 && g.orders.length ? 30 : 0)))
   return null
 }
 
@@ -68,6 +68,7 @@ export function closeDay(g: Game): Result {
   if (g.phase !== 'open') return 'The doors are already closed.'
   if (g.event) return 'Resolve the current event first.'
   g.phase = 'closing'
+  delete g.approaching
   if (!g.orders.length) settle(g)
   else log(g, 'Doors closed. Finish the remaining tickets.')
   return null
@@ -115,7 +116,10 @@ export function tick(g: Game, seconds: number): void {
     finishBatches(g)
     leaveTables(g)
     processOrders(g)
-    if (g.phase === 'open' && g.time >= g.closeHour*60) g.phase = 'closing'
+    if (g.phase === 'open' && g.time >= g.closeHour*60) {
+      g.phase = 'closing'
+      delete g.approaching
+    }
     if (g.phase === 'closing') {
       if (!g.orders.length) {
         settle(g)
@@ -124,7 +128,7 @@ export function tick(g: Game, seconds: number): void {
     } else {
       if (g.time >= g.nextArrival) {
         arrive(g)
-        g.nextArrival = nextArrival(g)
+        setWalkIn(g,nextArrival(g))
       }
       if (g.time >= g.nextIncident) {
         triggerIncident(g)

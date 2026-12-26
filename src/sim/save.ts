@@ -8,7 +8,7 @@ import {
 } from './catalog'
 import { makeStaff, occupied, seats } from './business'
 import { cents, lossReasons } from './common'
-import { knownCustomer, knownPersona } from './customers'
+import { knownCustomer, knownPersona, walkInName } from './customers'
 import { equipmentCatalog, ovenCapacity } from './equipment'
 import { matchesIncident, validIncidentId } from './events'
 import { freeQty, merge } from './inventory'
@@ -263,6 +263,8 @@ export function validateGame(data: unknown): data is Game {
   if (!Array.isArray(g.products) || g.products.length > MAX_PRODUCTS || !g.products.every(p => validProduct(g,p)) ||
       !distinct(g.products.map(p => p.id)) || !distinct(g.products.map(p => p.name.toLowerCase())) ||
       g.products.filter(p => p.special).length > MAX_SPECIALS || !validPantry(g) || !validBusiness(g) || !validService(g)) return false
+  if (g.approaching!==undefined && (!walkInName(g.approaching) || g.phase!=='open' ||
+      g.orders.some(o=>o.customer===g.approaching) || g.guests.some(o=>o.customer===g.approaching))) return false
   const active = g.phase === 'open' || g.phase === 'closing'
   if (!active && (g.orders.length || g.guests.length || g.batches.length)) return false
   if (g.phase === 'planning' && g.time !== g.openHour*60) return false

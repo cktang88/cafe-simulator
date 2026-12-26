@@ -233,6 +233,7 @@ export interface Game {
   regulars: Record<string, number> // customer -> completed visits
   visits: Record<string, Visit>
   nextArrival: number
+  approaching?: string // next walk-in, before the ticket exists
   nextIncident: number
   recentIncidents: string[]
   demand: number
