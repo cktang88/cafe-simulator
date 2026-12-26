@@ -5,7 +5,7 @@ import {chromium} from 'playwright'
 import {strict as assert} from 'node:assert'
 import {readFileSync,mkdirSync} from 'node:fs'
 import {createGame,openDay} from '../src/sim/index.ts'
-import {key} from '../src/state.ts'
+import {decodeSave,key} from '../src/state.ts'
 
 const server=await createServer({cacheDir:'node_modules/.vite-save',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
 await server.listen()
@@ -71,6 +71,30 @@ try{
  await page.reload()
  await page.locator('.hud').waitFor()
  assert.deepEqual(JSON.parse(await read()),JSON.parse(backup))
+ // Optional full-season fixture. The local shelf can compact old records.
+ // Export and import must still deliver a complete standalone v1 save.
+ if(process.env.SEASON){
+   const season=readFileSync(process.env.SEASON,'utf8')
+   const expected=decodeSave(season)
+   assert.ok(expected&&expected.game.day>14)
+   await click('Settings')
+   await upload(season)
+   await click('Load this café')
+   await page.locator('.hud').waitFor()
+   const stored=await read()
+   assert.ok(stored.length<season.length)
+   assert.deepEqual(decodeSave(stored),expected)
+   await page.reload()
+   await click('Settings')
+   const exported=await download('Export save')
+   assert.deepEqual(JSON.parse(exported),JSON.parse(season))
+   assert.equal(await read(),stored,'reopening preserved the same local bytes')
+   await upload(exported)
+   await click('Load this café')
+   await page.locator('.hud').waitFor()
+   assert.deepEqual(decodeSave(await read()),expected)
+   console.log('Day',expected.game.day,'round trip',stored.length,'chars on shelf,',exported.length,'exported')
+ }
  const blocked=await browser.newPage()
  blocked.on('pageerror',e=>errors.push(e.message))
  await blocked.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new Error('private')}}))
