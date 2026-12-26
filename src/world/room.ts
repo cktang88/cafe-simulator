@@ -4,10 +4,10 @@ import {architecture,surfaces,street} from './interior'
 import {makeBar,makeTea} from './bar'
 import {applyAO} from './backAO'
 import {furnish,type Seat} from './furnish'
-import {place,shade,vec,group} from './build'
+import {place,vec,group} from './build'
 import {fixtures,props,barX,barY,teaX,teaY,teaZ} from './shop'
-import {makePerson,type Person,type Role} from './people'
-import {onDuty,type Game,type Order} from '../sim'
+import {createCast} from './cast'
+import type {Game,Order} from '../sim'
 import type {Lens} from './lens'
 
 export type View='floor'|'bar'|'tea'|'stock'|'kitchen'
@@ -38,7 +38,6 @@ export function aim(l:Lens,mode:View,guest=false){
  }
  c.updateProjectionMatrix()
 }
-type Actor={character?:Person,id:number,role:Role,x:number,z:number,yaw:number,y:number,age:number,ready?:boolean,patience?:number,primary?:boolean}
 export async function room(l:Lens,g:Game,mode:View){
  const root=l.staticRoot,back=backroom(mode)
  const lighting=await light(l.scene,back)
@@ -70,70 +69,9 @@ export async function room(l:Lens,g:Game,mode:View){
    fill.position.set(.68,1.87,.257)
    l.scene.add(fill)
  }
- const crowd=new Map<string,Actor>()
- let dirty=true,alive=true
- function sync(o?:Order){
-   const keep=new Set<string>()
-   const want=(key:string,data:Omit<Actor,'character'|'age'>)=>{
-     keep.add(key)
-     const h=crowd.get(key)
-     if(h){Object.assign(h,data);return}
-     const a:Actor={...data,age:0}
-     crowd.set(key,a)
-     void makePerson(a.id,a.role).then(p=>{
-       if(!alive||crowd.get(key)!==a){p.dispose();return}
-       a.character=p
-       shade(p.root,0,.002,0,.95,.66,.47)
-       l.actors.add(p.root);dirty=true
-     }).catch(err=>console.warn('Guest model unavailable',err))
-   }
-   if(!back){
-    if(o){
-     const line=[o,...g.orders.filter(q=>q.id!==o.id)].slice(0,l.quality?4:2)
-     line.forEach((q,i)=>want(q.id,{id:q.portrait,role:'guest',x:i%2?.552:i?-.52:0,y:0,z:-.829-i*.877,yaw:i?-.17:0,ready:q.status==='ready',patience:1-(g.time-q.arrivedAt)/q.patience,primary:!i}))
-    }
-    let slot=0
-    for(const person of g.guests){
-     if(!seats[slot]||slot>=(l.quality?5:2))break
-     const s=seats[slot++]
-     want('seat'+person.customer,{id:person.portrait,role:'seated',x:s.x,z:s.z,y:0,yaw:s.yaw})
-    }
-    let i=0
-    g.staff.forEach((person,id)=>{
-     if(!person.hired||g.phase!=='planning'&&!onDuty(g,person))return
-     const x=[-2.28,1.7,-.98][i++]
-     want('staff'+id,{id,role:'staff',x,y:0,z:1.033,yaw:Math.PI})
-    })
-   }
-   for(const [key,o] of crowd)if(!keep.has(key)){
-    o.character?.dispose();crowd.delete(key);dirty=true
-   }
- }
- function animate(dt:number,animate=true){
-   let changed=dirty
-   for(const a of crowd.values()){
-    const p=a.character
-    if(!p||!dirty&&!animate)continue
-    const v=p.root
-    if(a.age===0){
-      v.position.set(a.x,a.y,a.z-(a.role==='guest'&&animate?1.29:0))
-      v.rotation.y=a.yaw
-    }
-    a.age+=dt
-    const dx=a.x-v.position.x,dz=a.z-v.position.z
-    const distance=Math.sqrt(dx**2+dz**2)
-    const walking=distance>.05
-    const step=Math.min(1,dt*1.36/Math.max(.001,distance))
-    v.position.x+=step*dx;v.position.z+=step*dz
-    v.rotation.y=T.MathUtils.damp(v.rotation.y,walking?Math.atan2(dx,dz):a.yaw,10,dt)
-    v.userData.patience=a.patience??1
-    v.userData.ready=a.ready??false
-    p.update(dt,walking,!!a.primary&&a.age>1&&a.age<3.8&&!a.ready)
-    changed=true
-   }
-   dirty=false
-   return changed
- }
+ const cast=back
+   ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{}}
+   :createCast(l,g,seats)
  function setSun(){
    const hour=g.time/60
    const late=1-T.MathUtils.smoothstep(Math.min(hour-4.4,20.5-hour),0,2.9)
@@ -150,9 +88,5 @@ export async function room(l:Lens,g:Game,mode:View){
    l.scene.fog=new T.FogExp2(late>.5?0x2d3647:g.weather==='Rain'?0xb3c1cb:0xffdfb5,g.weather==='Rain'?.056:.024)
  }
  setSun()
- return {sync,animate,colliders,setSun,dispose:()=>{
-   alive=false
-   for(const a of crowd.values())a.character?.dispose()
-   crowd.clear()
- }}
+ return {...cast,colliders,setSun}
 }

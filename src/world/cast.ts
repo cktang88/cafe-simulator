@@ -1,0 +1,409 @@
+import * as T from 'three'
+import {onDuty,type Game,type Order} from '../sim'
+import {shade} from './build'
+import {makePerson,type Person} from './people'
+import {FloorRoutes,distance,entry,exit,lane} from './castPath'
+import {local,type Point,type Pose,type Seat} from './seating'
+import type {Lens} from './lens'
+
+type Stage='entering'|'moving'|'waiting'|'lowering'|'seated'|'rising'|'outside'|'finished'
+type Goal={kind:'line'|'pickup'|'seat'|'leave'|'work'|'off';at:Pose;seat?:Seat}
+type Actor=Pose & {
+  key:string; name:string; portrait:number; member:number; staff:boolean; person?:Person; shadow?:T.Mesh
+  stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
+  appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
+  patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean
+}
+type StageView=Pick<Lens,'actors'|'camera'|'quality'|'software'>
+const departure:Goal={kind:'leave',at:{...exit,yaw:Math.PI}}
+const pickup:Goal={kind:'pickup',at:{x:.624,z:-.91,yaw:-.16}}
+const kitchen:Goal={kind:'off',at:{x:-4.11,z:2.69,yaw:-Math.PI/2}}
+const smooth=T.MathUtils.smoothstep
+const clockedIn=(g:Game)=>g.staff.filter(e=>e.hired && (g.phase==='planning' || onDuty(g,e) || g.orders.some(o=>o.assigned===e.id)))
+const turned=(a:number,b:number,dt:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-11*dt))
+
+function chooseSeats(pool:Seat[],count:number):Seat[] {
+  let lowest=Infinity,best:Seat[]=[]
+  for(const lead of pool) {
+    // Keep a party together if possible. A full shared table is a better
+    // choice than taking the last chair at each of several small tables.
+    const cost=(s:Seat)=>distance(s,lead)+(s.slot===lead.slot?0:8)
+    const group=pool.slice().sort((a,b)=>cost(a)-cost(b)).slice(0,count)
+    const total=group.reduce((sum,s)=>sum+cost(s),0)+Math.abs(lead.z)*.15+Math.abs(lead.x)*.21
+    if(total<lowest){lowest=total;best=group}
+  }
+  return best
+}
+
+function nextStage(a:Actor,stage:Stage) {
+  a.stage=stage
+  a.elapsed=0
+  a.blocked=0
+}
+
+// Actor lifetimes span the ticket, visit and walk back out. Simulation
+// identity and sales stay in the game. This module owns only visual state.
+export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
+  const floor=new FloorRoutes(g.decor.layout)
+  const people=new Map<string,Actor>(), tables=new Map<string,Seat[]>()
+  const leaves=['arrivals','departures'].map((name,i)=>({
+    leaf:l.actors.getObjectByName(name),side:i?1:-1,angle:0,
+  }))
+  const direction=new T.Vector3()
+  let now=0,nextEntrance=0,alive=true,dirty=true,initial=true,signature=''
+  let reducedClock=0
+
+  function startPath(a:Actor) {
+    nextStage(a,'moving')
+    const {goal}=a
+    const at=goal.seat?floor.beside(goal.seat):goal.at
+    if(a.staff) {
+      a.route=Math.abs(a.x-at.x)>.32?[{x:a.x,z:2.04},{x:at.x,z:2.04},at]:[at]
+    } else if(goal.kind==='leave' && a.x<.09 && a.z> -1.25) {
+      const yieldToLine={x:.38,z:-1.08}
+      a.route=[yieldToLine,...floor.route(yieldToLine,at)]
+    } else {
+      a.route=floor.route(a,at)
+    }
+  }
+
+  function assign(a:Actor,goal:Goal) {
+    if(a.goal.kind===goal.kind && distance(a.goal.at,goal.at)<.01 && a.goal.seat===goal.seat)return
+    a.goal=goal
+    if(a.stage==='seated' || a.stage==='lowering'){
+      nextStage(a,'rising')
+    } else if(a.stage!=='entering' && a.stage!=='rising' && a.stage!=='outside'){
+      startPath(a)
+    }
+    dirty=true
+  }
+
+  function ensure(key:string,name:string,member:number,id:number,goal:Goal,immediate:boolean,reserved:Set<number>) {
+    const existing=people.get(key)
+    if(existing) {
+      assign(existing,goal)
+      return existing
+    }
+    const staff=goal.kind==='work'
+    let portrait=id
+    if(!staff) {
+      const used=new Set([...people.values()].filter(a=>!a.staff).map(a=>a.portrait))
+      const free=Array.from({length:16},(_,j)=>(id+j)%16).filter(j=>!used.has(j))
+      if(!free.length)return
+      portrait=free.find(j=>(member===0 && j===id)||!reserved.has(j))??free[0]
+    }
+    const at=immediate?goal.at:staff?kitchen.at:{x:-1.76,z:-10.28,yaw:Math.PI*.5}
+    const appear=immediate || staff?now:Math.max(now,nextEntrance)
+    if(!immediate && !staff)nextEntrance=appear+.61
+    const a:Actor={
+      ...at,key,name,member,portrait,staff,goal,stage:immediate?'waiting':'entering',
+      elapsed:0,appear,blocked:0,steps:0,stride:1,moving:false,seated:0,
+      route:[{x:-.36,z:-10.04},{x:-.334,z:-9.01},entry],
+      ready:false,patience:1,served:false,pickup:false,main:false,
+    }
+    if(immediate && goal.seat){
+      a.chair=goal.seat
+      a.seated=1
+      nextStage(a,'seated')
+    }
+    if(!immediate && staff)startPath(a)
+    people.set(key,a)
+    void load(a.portrait,staff?'staff':'guest').then(person=>{
+      if(!alive||people.get(key)!==a){person.dispose();return}
+      a.person=person
+      if(typeof document!=='undefined')a.shadow=shade(person.root,0,.002,0,.84,.62,.54)
+      person.root.userData.customer=name
+      person.root.userData.member=member
+      person.root.userData.portrait=portrait
+      person.root.visible=false
+      l.actors.add(person.root)
+      dirty=true
+    }).catch(err=>console.warn('Cast member unavailable',name,err))
+    return a
+  }
+
+  function sync(ticket?:Order) {
+    const staff=clockedIn(g)
+    const selected=ticket && g.orders.find(o=>o.id===ticket.id)
+    const line=selected?[selected,...g.orders.filter(o=>o.id!==selected.id)]:g.orders
+    for(const o of line){
+      const a=people.get(o.customer)
+      if(a)a.patience=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
+    }
+    const current=[g.day,g.phase,...line.map(o=>o.id+o.status+o.assigned),
+      ...g.guests.map(q=>q.customer),...staff.map(e=>e.id+e.role)].join('|')
+    if(!initial && current===signature)return
+    signature=current
+    const wanted=new Set<string>()
+    const reserved=new Set([...line,...g.guests].map(q=>q.portrait))
+    const party=[...g.guests,...line.filter(o=>!o.takeaway)]
+    const occupied=new Set([...people.values()].map(a=>a.chair?.id))
+    for(const name of tables.keys())if(!party.some(s=>s.customer===name))tables.delete(name)
+    for(const seats of tables.values())for(const s of seats)occupied.add(s.id)
+    const seatLimit=l.quality?(l.software?5:7):3
+    let bookings=[...tables.values()].reduce((sum,s)=>sum+s.length,0)
+    for(const q of party) {
+      if(tables.has(q.customer) || bookings+q.party>seatLimit)continue
+      const available=seats.filter(s=>!occupied.has(s.id))
+      if(available.length<q.party)continue
+      const group=chooseSeats(available,q.party)
+      for(const s of group)occupied.add(s.id)
+      tables.set(q.customer,group)
+      bookings+=group.length
+    }
+
+    // Initial restored orders and the first order of a shift must be
+    // actionable immediately. Later arrivals enter from the pavement.
+    for(const [i,o] of line.entries()){
+      if(i>=(l.quality?8:4) && !people.has(o.customer))continue
+      const goal:Goal={kind:'line',at:lane(i)}
+      const first=!i && !g.today.served && !g.today.lost
+      const a=ensure(o.customer,o.customer,0,o.portrait,goal,initial||first,reserved)
+      if(!a)continue
+      wanted.add(a.key)
+      a.ready=o.status==='ready'
+      a.main=!i
+      if(a.main && distance(a,lane(0))<.92)a.pickup=true
+    }
+    for(const q of party) {
+      const pending='items' in q
+      const group=tables.get(q.customer)??[]
+      for(let j=pending?1:0;j<group.length;j++){
+        const key=j?q.customer+'#'+j:q.customer
+        const prior=people.get(key)
+        const chair=group[j]
+        const stopAtCounter=prior&&!j&&!prior.pickup&&prior.goal.kind!=='seat'
+        const goal:Goal=stopAtCounter?pickup:{kind:'seat',at:chair,seat:chair}
+        const a=ensure(key,q.customer,j,(q.portrait+j*5)%16,goal,initial,reserved)
+        if(!a)continue
+        wanted.add(key)
+        a.main=false
+        a.served=!pending
+        a.pickup=goal.kind==='seat'
+        a.ready=true
+      }
+    }
+
+    const slots=[-2.36,.97,-.807]
+    for(const e of staff){
+      const id=g.staff.indexOf(e), key='staff:'+e.id
+      const desired=e.role==='cashier'?.97:e.role==='barista'?-2.36:-.807
+      const x=slots.splice(Math.max(0,slots.indexOf(desired)),1)[0]
+      const order=g.orders.find(o=>o.assigned===e.id)
+      const product=g.products.find(p=>p.id===order?.items[0]?.productId)
+      const tea=product && ['matcha','matcha-tonic','chai','black-tea','green-tea','herbal-tea','lemonade','smoothie','cold-brew','frappe'].includes(product.base)
+      const at=tea?{x:x===-2.36?-.02:x,z:2.91,yaw:0}:{x,z:1.083,yaw:Math.PI}
+      ensure(key,e.name,0,id,{kind:'work',at},initial||g.phase==='planning',reserved)
+      wanted.add(key)
+    }
+    for(const a of people.values()) {
+      if(wanted.has(a.key) || a.stage==='outside')continue
+      a.main=false
+      if(a.staff){assign(a,kitchen);continue}
+      a.served ||= g.visits[a.name]?.day===g.day
+      const collect=a.served && !a.member && !a.pickup && a.goal.kind!=='seat'
+      assign(a,collect?pickup:departure)
+    }
+    initial=false
+    dirty=true
+  }
+
+  function reached(a:Actor) {
+    if(a.stage==='entering')startPath(a)
+    else if(a.stage==='outside' || a.goal.kind==='off')nextStage(a,'finished')
+    else if(a.goal.kind==='leave'){
+      nextStage(a,'outside')
+      a.route=[{x:.386,z:-8.21},{x:.334,z:-9.33},{x:.548,z:-9.87},{x:5.96,z:-9.62}]
+    } else if(a.goal.seat){
+      a.chair=a.goal.seat
+      nextStage(a,'lowering')
+    } else {
+      nextStage(a,'waiting')
+      if(a.goal.kind==='line' && a.main)a.pickup=true
+    }
+  }
+
+  function sit(a:Actor,dt:number) {
+    const chair=a.chair!
+    const side=floor.beside(chair)
+    const down=a.stage==='lowering'
+    const fraction=T.MathUtils.clamp(a.seated+(down?dt:-dt)/.81,0,1)
+    const t=smooth(fraction,.02,.94)
+    const near=local(chair,0,.07*Math.sin(t*Math.PI))
+    const p={x:side.x+(near.x-side.x)*t,z:side.z+(near.z-side.z)*t}
+    // Give passing traffic priority before swinging into the aisle.
+    if(a.elapsed<2.3)for(const b of people.values()){
+      if(b!==a && b.stage==='moving' && distance(p,b)<Math.min(.45,distance(a,b)))return
+    }
+    a.x=p.x
+    a.z=p.z
+    a.yaw=turned(a.yaw,chair.yaw,dt)
+    a.seated=fraction
+    if(down && fraction>=1)nextStage(a,'seated')
+    if(!down && !fraction){
+      a.chair=undefined
+      startPath(a)
+      signature=''
+    }
+  }
+
+  function walk(a:Actor,dt:number) {
+    const next=a.route[0]
+    if(!next){reached(a);return}
+    const d=distance(a,next)
+    if(a.stage==='outside' && a.x>5.48){reached(a);return}
+    // The exit is an aperture, not a point. Parties can approach the
+    // threshold abreast, then file through without each blocking the center.
+    if(a.stage==='moving' && a.goal.kind==='leave' && next===a.goal.at && d<.45 && a.x>0){
+      reached(a)
+      return
+    }
+    if((a.stage==='entering' || a.stage==='outside') && a.route.length>1 && d<.24) {
+      a.route.shift()
+      return
+    }
+    // The pickup shelf spans the counter. Several finished tickets can
+    // collect at once even when a player completes a rush at high speed.
+    if(a.stage==='moving' && a.goal.kind==='pickup' && a.z> -1.31 && Math.abs(a.x-.4)<.68){
+      reached(a)
+      return
+    }
+    if(d<.02){
+      a.x=next.x
+      a.z=next.z
+      a.route.shift()
+      if(!a.route.length)reached(a)
+      return
+    }
+    const desired=Math.atan2(next.x-a.x,next.z-a.z)
+    const speed=(a.person?.root.userData.rig==='f'?1.29:1.4)
+    a.stride=a.main?1.26:a.staff?.91:.963+(a.portrait%5)*.03
+    const step=Math.min(d,dt*speed*a.stride)
+    const inside=!a.staff && a.stage==='moving'
+    const neighbors=[...people.values()].filter(b=>b!==a && b.appear<=now && distance(a,b)<.91)
+    // Keep left on entry and right on exit. If a neighbor slows down, try
+    // progressively wider sidesteps, bearing away from them before reversing.
+    for(const angle of [0,-.41,.41,-.84,.84,-1.27,1.27,-1.65,1.65]){
+      const heading=desired+angle
+      const p={x:a.x+step*Math.sin(heading),z:a.z+step*Math.cos(heading)}
+      if(inside && !floor.clear(p,.18))continue
+      if(neighbors.some(b=>distance(p,b)<Math.min(.5,distance(a,b)-.0001)))continue
+      a.yaw=turned(a.yaw,desired+.51*angle,dt)
+      a.x=p.x
+      a.z=p.z
+      a.moving=true
+      a.blocked=angle===0?0:a.blocked+dt
+      break
+    }
+    if(!a.moving)a.blocked+=dt
+    if(inside && a.blocked>.49) {
+      const end=a.route.at(-1)!
+      const blocks=neighbors.filter(b=>distance(b,end)>.55)
+      const route=floor.route(a,end,blocks)
+      if(route.length)a.route=route
+      a.blocked=0
+    }
+  }
+
+  function tick(a:Actor,dt:number) {
+    a.elapsed+=dt
+    a.moving=false
+    if(a.stage==='seated')return
+    if(a.stage==='lowering' || a.stage==='rising'){sit(a,dt);return}
+    if(a.stage==='waiting'){
+      a.yaw=turned(a.yaw,a.goal.at.yaw,dt)
+      if(a.goal.kind==='pickup' && a.elapsed>.31 && !a.pickup){
+        a.pickup=true
+        signature=''
+      }
+      return
+    }
+    walk(a,dt)
+  }
+
+  function display(a:Actor,dt:number,playing:boolean) {
+    const person=a.person
+    if(!person || a.appear>now)return false
+    const root=person.root
+    const camera=l.camera.position
+    const dx=a.x-camera.x,dz=a.z-camera.z
+    const d=Math.hypot(dx,dz)
+    const visible=d>.39 && dx*direction.x+dz*direction.z>-.52
+    const changed=root.visible!==visible
+    root.visible=visible
+    const pose=smooth(a.seated,.08,1)
+    const sidewalk=-.022*(1-smooth(a.z,-8.28,-8.04))
+    const rise=person.root.userData.rig==='f'?.018:.007
+    root.position.set(a.x,sidewalk+(rise+(a.chair?.height??.48)-.48)*pose,a.z)
+    if(a.shadow)a.shadow.position.y=.00245+sidewalk-root.position.y
+    root.rotation.y=a.yaw
+    const data=root.userData
+    data.activity=a.stage
+    data.task=a.goal.kind
+    data.seat=a.chair?.id
+    data.patience=a.patience
+    data.ready=a.ready
+    data.stride=a.stride
+    data.seated=pose
+    if(!visible)return changed
+    const settling=a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
+    const interval=!l.quality?.12:a.main?0:d>6?.14:d>3?.075:.035
+    a.steps+=dt
+    if(!dirty && !changed && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling)))return false
+    const talk=l.quality && a.main && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
+    person.update(playing?Math.min(.28,a.steps):0,a.moving,talk)
+    a.steps=0
+    return true
+  }
+
+  function animate(dt:number,playing=true) {
+    if(!alive)return false
+    if(!playing){dt=0;reducedClock=0}
+    if(!l.quality){
+      reducedClock+=dt
+      if(reducedClock<.116 && !dirty)return false
+      dt=reducedClock
+      reducedClock=0
+    }
+    let changed=dirty
+    l.camera.getWorldDirection(direction)
+    const steps=Math.max(1,Math.ceil(dt/.05))
+    for(let i=0;i<steps;i++){
+      now+=dt/steps
+      for(const a of people.values()){
+        if(a.appear>now || !dt)continue
+        tick(a,dt/steps)
+        if(a.stage==='finished'){
+          a.person?.dispose()
+          people.delete(a.key)
+          signature=''
+          changed=true
+        }
+      }
+    }
+    for(const a of people.values())if(display(a,dt,playing))changed=true
+    for(const door of leaves){
+      if(!door.leaf)continue
+      let open=false
+      for(const a of people.values()){
+        const crossing=door.side<0 ? a.stage==='entering' : a.goal.kind==='leave'
+        if(crossing && a.appear<=now && Math.abs(a.z+8)<1.91 && a.x*door.side>0 && Math.abs(a.x)<1.18){open=true;break}
+      }
+      const fraction=T.MathUtils.clamp(door.angle+dt*(open?2.18:-1.17),0,1)
+      if(fraction!==door.angle){
+        door.angle=fraction
+        door.leaf.rotation.y=-door.side*1.48*smooth(fraction,0,1)
+        changed=true
+      }
+    }
+    dirty=false
+    return changed
+  }
+
+  function dispose() {
+    alive=false
+    for(const a of people.values())a.person?.dispose()
+    people.clear()
+  }
+  return {sync,animate,dispose}
+}

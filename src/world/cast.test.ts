@@ -1,0 +1,201 @@
+import {strict as assert} from 'node:assert'
+import {test} from 'node:test'
+import * as T from 'three'
+import {createGame,hire,openDay,type Game,type Order} from '../sim'
+import {createCast} from './cast'
+import {distance,lane} from './castPath'
+import type {Role} from './people'
+import {seating} from './seating'
+
+function fixture(g:Game=createGame(),quality=true) {
+  const camera=new T.PerspectiveCamera()
+  camera.position.set(0,1.5,.89)
+  camera.lookAt(0,1.3,-5)
+  const actors=new T.Group(),arrivals=new T.Group(),departures=new T.Group()
+  arrivals.name='arrivals'
+  departures.name='departures'
+  actors.add(arrivals,departures)
+  const seen=()=>actors.children.filter(a=>a.userData.customer)
+  const find=(customer:string,member=0)=>seen().find(a=>a.userData.customer===customer&&a.userData.member===member)!
+  const seats=seating(g.decor.layout).flatMap(f=>f.seats)
+  const load=async(id:number,role:Role)=>{
+    const root=new T.Group()
+    root.userData.rig=id%2?'m':'f'
+    root.userData.family=role
+    return {
+      root,
+      update:(dt:number,walking:boolean,talking:boolean)=>Object.assign(root.userData,{dt,walking,talking}),
+      dispose:()=>root.removeFromParent(),
+    }
+  }
+  const cast=createCast({actors,camera,software:false,quality},g,seats,load)
+  const run=async(seconds:number,ticket?:Order,playing=true)=>{
+    for(let i=0;i<Math.round(seconds*20);i++){
+      cast.sync(ticket)
+      await Promise.resolve()
+      cast.animate(.05,playing)
+    }
+  }
+  return {cast,g,arrivals,departures,seen,find,run,seats}
+}
+
+test('one persistent actor joins the line, picks up, sits, rises and leaves through the doors',async()=>{
+  const {cast,g,arrivals,departures,seen,find,run,seats}=fixture()
+  await run(.05)
+  openDay(g)
+  const first=g.orders[0]
+  Object.assign(first,{takeaway:true,party:1})
+  await run(.05)
+  const lead=find(first.customer)
+  assert.equal(lead.visible,true)
+  assert(distance(lead.position,lane(0))<.01)
+  const second={...first,id:'another',portrait:(first.portrait+3)%16,customer:'Second',takeaway:false,party:2}
+  g.orders.push(second)
+  await run(.15)
+  const actor=find(second.customer)
+  const before=actor.position.clone()
+  assert(before.z< -8)
+  await run(2,undefined,false)
+  assert.equal(actor.position.distanceTo(before),0)
+  const doors=[false,false]
+  async function advance(n:number) {
+    for(let i=0;i<n*20;i++){
+      const last=actor.position.clone()
+      await run(.05)
+      const p=actor.position
+      assert(p.distanceTo(last)<.145,'continuous walk')
+      if(Math.abs(p.z+8)<.19){
+        const incoming=p.x<0
+        assert((incoming?arrivals:departures).rotation.y*(incoming?1:-1)>1.13)
+        doors[incoming?0:1]=true
+      }
+    }
+  }
+  await advance(12)
+  assert(distance(actor.position,lane(1))<.02)
+  assert.equal(arrivals.rotation.y,0)
+  g.orders.shift()
+  await advance(5)
+  assert(distance(actor.position,lane(0))<.02)
+  g.orders=[]
+  g.guests=[{customer:second.customer,party:2,portrait:second.portrait,until:480}]
+  g.today.served++
+  g.visits[second.customer]={day:g.day,rating:5,favorite:second.items[0].productId}
+  await advance(10)
+  const partner=find(second.customer,1)
+  assert.equal(actor,find(second.customer))
+  assert.equal(actor.userData.activity,'seated')
+  assert.equal(partner.userData.activity,'seated')
+  assert.notEqual(partner.userData.seat,actor.userData.seat)
+  assert.equal(partner.userData.seat.split('-')[0],actor.userData.seat.split('-')[0])
+  assert(distance(actor.position,seats.find(s=>s.id===actor.userData.seat)!)<.001)
+  g.guests=[]
+  await advance(14)
+  assert.deepEqual(doors,[true,true])
+  assert.equal(seen().length,0)
+  assert.equal(Math.abs(departures.rotation.y),0)
+  cast.dispose()
+})
+
+test('changing the selected ticket lets two customers exchange places while maintaining separation',async()=>{
+  const {cast,g,find,run}=fixture()
+  openDay(g)
+  const first=g.orders[0]
+  Object.assign(first,{takeaway:true,party:1})
+  const next={...first,customer:'Second',id:'another',portrait:(first.portrait+3)%16}
+  g.orders.push(next)
+  await run(.2)
+  const lead=find(first.customer),other=find(next.customer)
+  for(let i=0;i<100;i++){
+    await run(.05,next)
+    assert(distance(lead.position,other.position)>.48)
+  }
+  assert(distance(other.position,lane(0))<.02,'selected order reaches the counter')
+  assert(distance(lead.position,lane(1))<.02,'previous lead yields')
+  cast.dispose()
+})
+
+test('restored groups remain seated, never clone portraits and release reserved seats on departure',async()=>{
+  const {cast,g,seen,find,run}=fixture()
+  openDay(g)
+  const first=g.orders[0]
+  Object.assign(first,{takeaway:true,party:1})
+  const guest=(customer:string,party:number)=>({customer,portrait:first.portrait,party,until:540})
+  g.guests=[guest('A',3),guest('B',2),guest('C',2)]
+  await run(.05)
+  assert.equal(seen().length,8)
+  assert.equal(new Set(seen().map(a=>a.userData.portrait)).size,8)
+  const b=find('B'),place=b.position.clone()
+  assert.equal(b.userData.seated,1)
+  g.guests.shift()
+  await run(15)
+  assert.equal(find('B'),b)
+  assert.equal(b.position.distanceTo(place),0)
+  assert.equal(seen().length,5)
+  cast.dispose()
+  assert.equal(seen().length,0)
+})
+
+test('employees walk to the assigned station and clock out when their shift ends',async()=>{
+  const {cast,g,find,run}=fixture()
+  const staff=g.staff[0]
+  hire(g,staff.id)
+  staff.startHour=g.openHour
+  await run(.2)
+  openDay(g)
+  const first=g.orders[0]
+  first.assigned=staff.id
+  first.status='making'
+  first.items[0].productId=g.products.find(p=>p.base==='matcha')!.id
+  await run(6)
+  const actor=find(staff.name)
+  assert.equal(actor.userData.task,'work')
+  assert(actor.position.z>2.8)
+  assert(Math.abs(actor.position.x)<1.16)
+  g.orders=[]
+  g.time=staff.endHour*60
+  await run(8)
+  assert(!find(staff.name))
+  cast.dispose()
+})
+
+test('reduced motion freezes while paused and pending character loads clean up after teardown',async()=>{
+  const {cast,g,find,run,seen}=fixture(undefined,false)
+  openDay(g)
+  await run(.15)
+  const first=g.orders[0],guest=find(first.customer)
+  g.orders=[]
+  await run(.1)
+  const p=guest.position.clone()
+  await run(1,undefined,false)
+  assert.equal(p.distanceTo(guest.position),0)
+  g.orders=[{...first,id:'new',customer:'New'}]
+  cast.sync()
+  cast.dispose()
+  await Promise.resolve()
+  assert.deepEqual(seen(),[])
+})
+
+test('eight consecutive pickups can clear the counter and exit in a full cafe',async()=>{
+  const game=createGame()
+  game.decor.layout=Array(12).fill('communal')
+  const {cast,g,run,seen}=fixture(game)
+  openDay(g)
+  const first=g.orders[0]
+  g.orders=[]
+  for(let i=0;i<8;i++){
+    g.orders.push({...first,customer:'Visitor '+i,id:'rush'+i,portrait:i,party:1,takeaway:true})
+    await run(.25)
+  }
+  await run(13)
+  assert.equal(seen().filter(a=>a.userData.activity==='waiting').length,8)
+  while(g.orders.length){
+    const o=g.orders.shift()!
+    g.visits[o.customer]={day:g.day,rating:5,favorite:o.items[0].productId}
+    g.today.served++
+    await run(.15)
+  }
+  await run(30)
+  assert.equal(seen().length,0)
+  cast.dispose()
+})
