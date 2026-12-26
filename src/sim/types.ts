@@ -78,12 +78,12 @@ export interface Employee {
 export interface Decor {
   design?: import('./design').InteriorDesign
   pieces?: import('./design').Pieces
-  theme: string
+  theme: string // installed comfort tier, also the original room in early saves
   layout: (string | null)[] // decor IDs, row-major
-  unlocked: string[] // owned theme IDs
+  unlocked: string[] // owned interior upgrades
 }
 export interface Furniture { id: string; name: string; cost: number; seats: number; comfort: number }
-export interface Theme { id: string; name: string; cost: number }
+export interface Theme { id: string; name: string; cost: number; installation:string; comfort:number; description:string }
 export interface Campaign {
   id: string
   name: string

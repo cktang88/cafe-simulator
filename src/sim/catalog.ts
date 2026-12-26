@@ -124,9 +124,12 @@ export const toppings: Extra[] = [
 ]
 
 export const themes: Theme[] = [
-  {id:'oak', name:'Oak & linen', cost:0},
-  {id:'fern', name:'Fern house', cost:320},
-  {id:'walnut', name:'Midnight walnut', cost:485},
+  {id:'oak', name:'Oak & linen', cost:0, installation:'Standard fit', comfort:0,
+    description:'Open ventilation and the original walls. Included in the lease.'},
+  {id:'fern', name:'Fern house', cost:320, installation:'Acoustic lining', comfort:6,
+    description:'A concealed layer of felt absorbs the clatter of crockery and softens conversations.'},
+  {id:'walnut', name:'Midnight walnut', cost:485, installation:'Lining & cooling', comfort:9,
+    description:'The full acoustic lining plus a quiet heat pump for warm afternoons at the windows.'},
 ]
 export const decorCatalog: Furniture[] = [
   {id:'bistro', name:'Bistro table', cost:90, seats:2, comfort:4},

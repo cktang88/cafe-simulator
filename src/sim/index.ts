@@ -4,7 +4,7 @@ export { formatTime, margin, money, profit, spending, weekday } from './common'
 export {
   borrow, breakEven, comfort, fire, furnitureQuote, hire, launchCampaign, occupied,
   onDuty, placeFurniture, projectedWages, repay, schedule, seats, setBudget, setHours,
-  setTheme, swapFurniture, train,
+  setComfort, comfortQuote, setTheme, swapFurniture, train,
 } from './business'
 export { buyStock, freeQty, restock, restockQuote, setAutoRestock, setPar } from './inventory'
 export { addProduct, available, bake, designProduct, editProduct, orderMerch, portions, removeProduct, setRefill } from './products'

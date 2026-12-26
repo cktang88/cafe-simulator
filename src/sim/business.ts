@@ -2,6 +2,7 @@ import {
   campaigns, decorCatalog, INTEREST, MAX_HOUR, MAX_LOAN, MAX_STAFF, MIN_HOUR, RENT,
   themes, TRAIN_COST,
 } from './catalog'
+import { resolveDesign } from './design'
 import { canSpend, cents, clamp, log, money, planningOnly, spend } from './common'
 import type { Employee, Game, Result, Role } from './types'
 
@@ -148,18 +149,36 @@ export function launchCampaign(g: Game, id: string): Result {
   return null
 }
 
-export function setTheme(g: Game, id: string): Result {
-  const phaseError = planningOnly(g)
-  if (phaseError) return phaseError
-  const theme = themes.find(t => t.id === id)
-  if (!theme) return 'Choose a theme.'
-  if (!g.decor.unlocked.includes(id)) {
-    const error = canSpend(g, theme.cost)
-    if (error) return error
-    spend(g, 'improvements', theme.cost)
-    g.decor.unlocked.push(id)
+// Upgrades live behind the finishes. Keep the original tier IDs for existing saves.
+// A quieter heat pump builds on the felt lining so owners only pay the difference.
+export function comfortQuote(g:Game,id:string):number {
+  const tier=themes.find(t=>t.id===id)
+  if(!tier)return 0
+  const credit=Math.max(0,...themes.filter(t=>g.decor.unlocked.includes(t.id)).map(t=>t.cost))
+  return Math.max(0,tier.cost-credit)
+}
+export function setComfort(g:Game,id:string):Result {
+  const phaseError=planningOnly(g)
+  if(phaseError)return phaseError
+  const tier=themes.find(t=>t.id===id)
+  if(!tier)return 'Choose an installation.'
+  const cost=comfortQuote(g,id)
+  if(cost){
+    const error=canSpend(g,cost)
+    if(error)return error
+    spend(g,'improvements',cost)
   }
-  g.decor.theme = id
+  for(const t of themes)if(t.cost<=tier.cost&&!g.decor.unlocked.includes(t.id))g.decor.unlocked.push(t.id)
+  // Materialize an implicit preset before changing a legacy tier.
+  g.decor.design??={...resolveDesign(g.decor.theme)}
+  g.decor.theme=id
+  return null
+}
+
+// Explicit legacy whole-room operation. The player-facing editor uses renovate.
+export function setTheme(g: Game, id: string): Result {
+  const error=setComfort(g,id)
+  if(error)return error
   delete g.decor.design
   return null
 }
@@ -196,7 +215,7 @@ export function occupied(g: Game): number {
 
 export function comfort(g: Game): number {
   const decor = g.decor.layout.reduce((total,id) => total + (furniture(id)?.comfort ?? 0), 0)
-  const style = g.decor.theme === 'oak' ? 0 : g.decor.theme === 'fern' ? 6 : 9
+  const style = themes.find(t=>t.id===g.decor.theme)?.comfort ?? 0
   return clamp(20 + decor + style - Math.max(0, seats(g) - 18) * 2, 0, 100)
 }
 

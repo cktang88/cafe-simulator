@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,placeFurniture,setTheme,swapFurniture,validateGame} from './index'
+import {comfort,comfortQuote,setComfort,createGame,placeFurniture,setTheme,swapFurniture,validateGame} from './index'
 import {collections,designForPiece,validDesign,dimensions,choices,pigments,oak} from './design'
 import {currentPlan,renovationQuote,renovate} from './renovation'
 
@@ -73,4 +73,32 @@ test('reject invalid colors, sizes, geometry types, rotations and orphan overrid
   const g=createGame(), plan=currentPlan(g.decor)
   plan.pieces[2]={turns:1}
   assert.ok(renovate(g,plan))
+})
+
+test('comfort installations keep every finish and credit the lining once',()=>{
+  const g=createGame()
+  const before=comfort(g)
+  const opening=currentPlan(g.decor)
+  const cash=g.money
+  assert.equal(setComfort(g,'fern'),null)
+  assert.deepEqual(currentPlan(g.decor),opening)
+  assert.equal(comfort(g),before+6)
+  assert.equal(comfortQuote(g,'walnut'),165)
+  assert.equal(g.money,cash-320)
+  const draft=currentPlan(g.decor)
+  draft.design={...collections.mill.design}
+  draft.pieces[7]={turns:2,upholstery:'#c0ffee',bend:18}
+  assert.equal(renovate(g,draft),null)
+  assert.equal(setComfort(g,'walnut'),null)
+  assert.equal(comfort(g),before+9)
+  assert.equal(g.money,cash-485)
+  for(const tier of ['fern','oak','walnut'])assert.equal(setComfort(g,tier),null)
+  assert.deepEqual(currentPlan(g.decor),draft)
+  assert.equal(g.money,cash-485)
+  assert.ok(validateGame(g))
+  const limited=createGame()
+  limited.money=9
+  const old=structuredClone(limited)
+  assert.ok(setComfort(limited,'fern'))
+  assert.deepEqual(limited,old)
 })
