@@ -86,6 +86,28 @@ export class StreetMesh {
     this.uv.splice(-8,8,u,1-v-h,u+w,1-v-h,u+w,1-v,u,1-v)
   }
 
+  // Sweep a curved profile along a set of measured stations. Neighbors
+  // share both position and normal, except where a seam starts a new loft.
+  loft(color:Finish,rows:Point[][],light:number[]=[]) {
+    const tint=hue(color),normal=this.a,across=this.b
+    for(let i=0;i<rows.length;i++){
+      const row=rows[i],before=rows[Math.max(i-1,0)],after=rows[Math.min(i+1,rows.length-1)]
+      for(let j=0;j<row.length;j++){
+        const a=before[j],b=after[j]
+        const c=row[Math.max(0,j-1)],d=row[Math.min(j+1,row.length-1)]
+        normal.set(b[0]-a[0],b[1]-a[1],b[2]-a[2])
+        across.set(d[0]-c[0],d[1]-c[1],d[2]-c[2])
+        normal.cross(across).normalize()
+        const k=this.positions.length/3
+        this.vertex(row[j],normal,tint,light[j]??1,i,j)
+        if(i&&j){
+          const l=k-row.length
+          this.faces.push(l-1,k-1,k,k,l,l-1)
+        }
+      }
+    }
+  }
+
   floor(color:Finish,x:number,y:number,z:number,w:number,d:number,near=1,far=1) {
     const a=x-w*.5,b=x+w*.5,front=z+d*.5,back=z-d*.5
     this.quad(color,[a,y,front],[b,y,front],[b,y,back],[a,y,back],near,far)

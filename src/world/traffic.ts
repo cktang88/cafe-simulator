@@ -13,7 +13,7 @@ type Lane=typeof lanes[number]
 
 const stopping=2.83,starting=1.879
 const startLine=-27,finishLine=27
-export const carHalfLength=2.11
+export const carHalfLength=2.16
 export const carHalfWidth=1.004
 const crossing=carHalfLength+1.12
 
