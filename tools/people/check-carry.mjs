@@ -19,11 +19,13 @@ try{
   const page=await browser.newPage({viewport:{width:size,height:size}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  page.on('console',m=>{if(process.env.DEBUG_GRIP)console.log(m.text());if(m.type()==='error')errors.push(m.text())})
   await page.route('**/__carry',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Carry</title><link rel="icon" href="data:,"><canvas></canvas>'}))
   await page.goto(new URL('/__carry',server.resolvedUrls.local[0]).href)
-  await page.evaluate(async({render,fast,angle,size,zoom})=>{
+  await page.evaluate(async({render,fast,angle,size,zoom,pickup,beside,frame,debug})=>{
     const {makePerson}=await import('/src/world/people.ts')
+    const {collectAt,stepToPickup}=await import('/src/world/collection.ts')
+    const {pickupStand}=await import('/src/world/pickup.ts')
     const {carryOrder}=await import('/src/world/carryOrder.ts')
     const {createGame,openDay}=await import('/src/sim/index.ts')
     const {dispose}=await import('/src/world/build.ts')
@@ -55,14 +57,28 @@ try{
         Object.assign(root.userData,{customer:'Eli',activity:'waiting',task:'line',main:true})
         for(let n=0;n<12;n++)person.update(.05,false,true)
         const order={...g.orders[0],takeaway,items:[{productId,qty}]}
-        const item=carryOrder(g,order)
+        const stance=beside?{x:.624,z:-.91,yaw:-.16}:{x:0,z:-.88,yaw:0}
+        let item
+        if(pickup){
+          const stand=pickupStand(root,g)
+          order.status='ready'
+          const saved=g.orders
+          g.orders=[order]
+          stand.sync(order,beside?order:undefined)
+          item=stand.take(order)
+          stand.dispose()
+          g.orders=saved
+          collectAt(stance,item)
+          if(!item.userData.collect)throw Error('Unreachable order')
+        }else item=carryOrder(g,order)
         const kind=item.userData.kind
         Object.assign(root.userData,{carry:item,activity:'moving',task:takeaway?'leave':'seat',main:false})
         root.add(item)
         const row={id,productId,elbow:0,bend:0,miss:0,slip:0,low:Infinity,high:-Infinity,roll:0,shoulder:0,arm:0,hip:0,z:0}
         const previous=[]
         for(let f=0;f<48;f++){
-          person.update(.05,true,false)
+          const collecting=pickup&&stepToPickup(stance,item,.05)
+          person.update(.05,!collecting,false)
           root.updateMatrixWorld(true)
           for(const [side,[shoulder,elbow,wrist,finger,middle,tip]] of arm.entries()){
             if(side&&kind!=='tray')continue
@@ -70,6 +86,11 @@ try{
             row.arm=Math.round((pos(elbow).distanceTo(pos(wrist))+pos(shoulder).distanceTo(pos(elbow)))*1000)
             row.hip=Math.round(pos(shoulder).x*1000)
             row.z=Math.round(pos(shoulder).z*1000)
+            if(pickup&&f<6)continue
+            if(pickup&&kind==='bag'&&f<23&&debug){
+              const read=b=>pos(b).toArray().map(x=>Math.round(x*1000)).join(',')
+              console.log('wrist',f,Math.round(angleAt(elbow,wrist,finger)),Math.round(angleAt(shoulder,elbow,wrist)),...([shoulder,elbow,wrist,finger,item].map(read)))
+            }
             row.elbow=Math.max(row.elbow,Math.round(angleAt(shoulder,elbow,wrist)))
             row.bend=Math.max(row.bend,Math.round(angleAt(elbow,wrist,finger)))
             const actual=pos(wrist)
@@ -78,6 +99,7 @@ try{
             if(kind==='tray')offset.set(side?-.164:.164,tall?-.0375:-.032,-.078)
             else if(kind==='bag')offset.set(tall?.029:.026,tall?.094:.098,-.024)
             else offset.set(item.userData.radius+(tall?.042:.036),item.userData.grip+(item.userData.grip<.03?-.003:.009),-.088)
+            if(kind==='bag'&&collecting)offset.applyQuaternion(item.userData.collect.wrist)
             offset.applyQuaternion(item.quaternion).add(item.position)
             row.miss=Math.max(row.miss,Math.round(actual.distanceTo(offset)*1000))
             if(previous[side])row.slip=Math.max(row.slip,Math.round(previous[side].distanceTo(actual)*1000))
@@ -100,7 +122,7 @@ try{
             }))
             row.digits=digits
           }
-          if(lens&&f===17){
+          if(lens&&f===frame){
             const c=lens.camera
             const at=item.position.clone()
             at.y+=kind==='bag'?-.077:.07
@@ -120,7 +142,7 @@ try{
       person.dispose()
       return {rows,pictures}
     }
-  },{render:!!dir,fast:!!process.env.FAST,angle:+(process.env.ANGLE||.27),size,zoom:+(process.env.ZOOM||1)})
+  },{debug:!!process.env.DEBUG_GRIP,pickup:!!process.env.PICKUP,beside:!!process.env.BESIDE,frame:+(process.env.FRAME||17),render:!!dir,fast:!!process.env.FAST,angle:+(process.env.ANGLE||.27),size,zoom:+(process.env.ZOOM||1)})
   const sheets=[],all=[]
   for(const [index,id] of ids.entries()){
     const {rows,pictures}=await page.evaluate(id=>window.person(id),id)
@@ -140,5 +162,6 @@ try{
     const worst=all.sort((a,b)=>b[key]-a[key])[0]
     console.log(key,worst[key],worst.id,worst.productId)
   }
-  assert.ok(all.every(row=>row.miss<3&&row.slip<46&&row.elbow<148&&row.bend<65))
+  if(process.env.PICKUP)assert.ok(all.every(row=>row.miss<3&&row.slip<99&&row.elbow<167&&row.bend<73))
+  else assert.ok(all.every(row=>row.miss<3&&row.slip<46&&row.elbow<148&&row.bend<65))
 }finally{await browser?.close();await server.close()}

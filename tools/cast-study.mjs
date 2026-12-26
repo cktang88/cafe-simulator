@@ -22,7 +22,7 @@ try {
  page.on('pageerror',e=>{console.error(e.message);process.exitCode=1})
  page.on('console',m=>{if(['log','error','warning'].includes(m.type()))console.log(m.text().slice(0,1200));if(m.type()==='error')process.exitCode=1})
  await page.goto(app.resolvedUrls.local[0]+'TEST')
- await page.evaluate(async({id,weather,fast,study,customer,line})=>{
+ await page.evaluate(async({id,weather,fast,study,customer,line,take,qty})=>{
  const {Lens}=await import('/src/world/lens.ts')
  const {conversationView}=await import('/src/world/conversationView.ts')
  const {room,aim}=await import('/src/world/room.ts')
@@ -74,6 +74,16 @@ try {
  for(let i=0;i<lineCount;i++)g.orders.push({...order,id:'line-'+i,...guest(['June','Ian','Nori','Miles','Adam'][i],[0,11,9,7,13][i])})
  g.guests[0].companions=[face(9)]
  const arrival=guest('Noor',3)
+ if(take){
+   const product=g.products.find(p=>p.id===take)
+   if(!product)throw Error('Unknown product '+take)
+   order.items=[{productId:take,name:product.name,price:product.price,qty}]
+   order.total=product.price*qty
+   order.status='ready'
+   order.assigned='player'
+   order.readyAt=g.time
+   g.nextArrival=g.time+50
+ }
  const l=new Lens(document.querySelector('#c'),true)
  const talk=conversationView(l)
  l.resize(innerWidth,innerHeight)
@@ -98,6 +108,13 @@ try {
    talk.restore()
    let at=[.004,1.545,.887],target=[.005,1.39,-5],fov=52
    c.clearViewOffset()
+   if(view==='ready'||view==='receive'){
+     at=[1.31,1.49,-1.572];target=[.11,1.23,-.624];fov=40
+     if(view==='receive'&&g.orders.includes(order)){
+       g.orders=g.orders.filter(o=>o!==order)
+       g.visits[order.customer]={day:g.day,rating:5,favorite:take,takeaway:true}
+     }
+   }
    if(view==='staff'){at=[-.67,1.61,.63];target=[-1.61,1.31,.87];fov=59}
    if(view==='tea'){at=[1.23,1.62,3.89];target=[.16,1.25,3.26];fov=61}
    if(view==='companions'){
@@ -144,7 +161,7 @@ try {
    last=view
    return {image:l.renderer.domElement.toDataURL('image/jpeg',.97),actors:l.actors.children.filter(q=>q.userData.customer).map(q=>[q.userData.customer,q.userData.activity,q.position.x.toFixed(2),q.position.z.toFixed(2),q.userData.task,q.userData.work,q.userData.pastime,q.visible])}
  }
- },{line:+process.env.LINE||1,customer:process.env.CUSTOMER||'Nia',study:process.env.DESK,id:+(process.env.FACE||2),weather:process.env.SKY||'Sunny',fast:!!process.env.FAST})
+ },{take:process.env.TAKE,qty:+process.env.QTY||1,line:+process.env.LINE||1,customer:process.env.CUSTOMER||'Nia',study:process.env.DESK,id:+(process.env.FACE||2),weather:process.env.SKY||'Sunny',fast:!!process.env.FAST})
  await page.waitForLoadState("networkidle")
  let last=''
  const views=process.argv.length>2?process.argv.slice(2).map(v=>{
