@@ -2,6 +2,7 @@ import {luminaire} from './lamps'
 import type {Brand} from '../sim'
 import {wallArt} from './wallArt'
 import {latch,paneGlass,windows} from './windowGlass'
+import {dressSills} from './windowSills'
 import * as T from 'three'
 import {batch,box,cyl,glass,group,line,mat,pbr,place,plane,rod,shape,type Point} from './build'
 import {resolveDesign, type InteriorDesign} from '../sim/design'
@@ -144,6 +145,7 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  for(const y of [.07,.16,.97,1.044])box(g,m.trim,-4.87,y,-1.85,.058,.06,12.3)
  for(let j=0;j<19;j++)box(g,m.trim,-4.87,.56,-8+.672*j,.032,.72,.042)
  windows(details,m)
+ dressSills(details,m,brand)
  wallArt(details,m,brand)
  for(const [x,y,z,r] of pendants)globe(details,m,x,y,z,r)
  box(g,m.trim,0,.098,4.235,10,.196,.12)
