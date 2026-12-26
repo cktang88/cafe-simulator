@@ -7,6 +7,7 @@ export type TableMoment={
   snack?:import('./snack').Snack
   checking?:boolean
   visitProgress?:number
+  visitRate?:number
   drinking?:number
   carry?:import('./carryOrder').Parcel
   pastime?:Activity

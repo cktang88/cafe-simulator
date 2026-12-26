@@ -114,6 +114,10 @@ export function contentsLeft(dish:T.Group,portion:number){
   return true
 }
 
+export function amountLeft(dish:T.Group){
+  return contents.get(dish)?.remaining??1
+}
+
 // Discrete visit milestones apply when the guest is outside the animation
 // budget. Never refill a drink if a table limit changes partway through.
 export function finishDrink(dish:T.Group,progress:number){

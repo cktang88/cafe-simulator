@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {contentsLeft} from './tableware'
+import {amountLeft,contentsLeft,finishDrink} from './tableware'
 import {atTable,type TableMoment} from './guestMotion'
 
 const {smoothstep}=T.MathUtils
@@ -29,7 +29,7 @@ export function drinking(root:T.Group,index:number,seed:number){
   }
   let dish:T.Group|undefined,cup:T.Group|undefined
   let shadow:T.Object3D|undefined
-  let clock=0,interrupted=false,lastProgress=0
+  let clock=0,interrupted=false,from=1,to=1,swallow=false
   let atDesk=false
   function lower(){
     if(!cup)return
@@ -47,8 +47,9 @@ export function drinking(root:T.Group,index:number,seed:number){
       state.iced=cup?.userData.iced??false
       state.size=dish?.scale.x??1
       shadow=state.iced?dish?.getObjectByName('glass-shadow'):undefined
-      clock=lastProgress=0
-      interrupted=false
+      clock=0
+      swallow=interrupted=false
+      if(dish)finishDrink(dish,moment.visitProgress??0)
     }
     state.grip=state.lift=state.drink=0
     if(!cup||!dish)return
@@ -56,13 +57,9 @@ export function drinking(root:T.Group,index:number,seed:number){
     atDesk=action==='laptop'||action==='read'
     const progress=moment.visitProgress??0
     const able=atTable(moment.furniture)&&!!action&&action!=='call'
-    // Advance foam, ice and the meniscus together without inventing a
-    // second simulation clock or changing the guest's time at the table.
-    if(progress>lastProgress){
-      lastProgress=progress
-      contentsLeft(dish,1-.98*smoothstep(progress,.03,.944))
-    }
     if(!able){
+      finishDrink(dish,progress)
+      swallow=false
       clock=0
       interrupted=false
       lower()
@@ -95,8 +92,30 @@ export function drinking(root:T.Group,index:number,seed:number){
     state.drink=smoothstep(t,1.59,2.14)*(1-smoothstep(t,2.31,2.72))
     if(shadow)shadow.visible=state.lift<.032
     if(!state.grip){
+      swallow=false
       lower()
       return
+    }
+    // The glass only empties at the lips. Estimate how many more
+    // opportunities the guest will have using the simulated visit
+    // duration, including the shorter last interval before departure.
+    if(t<1.59&&amountLeft(dish)<.03){
+      state.grip=state.lift=state.drink=0
+      clock=0
+      lower()
+      return
+    }
+    if(t>=1.59&&t<2.69&&!swallow&&!interrupted){
+      from=amountLeft(dish)
+      const duration=interval*(moment.visitRate??.04)
+      const last=moment.visitProgress!==undefined&&progress+duration>.908
+      const next=Math.min(.828,progress+duration*.59)
+      to=last?.02:Math.max(.078,Math.min(from-.11,1-.98*smoothstep(next,.03,.944)))
+      swallow=true
+    }
+    if(swallow&&dt){
+      const portion=T.MathUtils.lerp(from,to,smoothstep(t,1.66,2.32))
+      contentsLeft(dish,Math.min(amountLeft(dish),portion))
     }
     // The saucer is anchored in the room. Express its position in the
     // moving actor's local frame so either side of a rotated table works.

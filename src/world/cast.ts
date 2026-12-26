@@ -5,6 +5,7 @@ import {dressGuest} from './wardrobe'
 import {resolveDesign} from '../sim/design'
 import * as T from 'three'
 import {onDuty,type Game,type Order,type Activity,type Reply} from '../sim'
+import {MINUTES_PER_SECOND} from '../sim/catalog'
 import {activityNow,preferenceRoll} from '../sim/house'
 import {character,counterLine} from '../sim/dialogue'
 import {cupProblem} from '../sim/cupCheck'
@@ -591,7 +592,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       const grace=Math.min(7,span*.24)
       const pace=1+.132*(preferenceRoll(a.name,62+a.member)-.5)
       data.visitProgress=T.MathUtils.clamp((g.time-guest.since-grace)/(span-grace)*pace,0,1)
-    }else data.visitProgress=undefined
+      data.visitRate=MINUTES_PER_SECOND*pace/(span-grace)
+    }else data.visitRate=data.visitProgress=undefined
     data.pastime=a.stage==='seated'?a.pastime:undefined
     data.quiet=g.house?.sound==='quiet'||!!(a.chair&&g.guests.find(q=>q.customer===a.name)?.lowVoices)
     data.furniture=a.chair?g.decor.layout[a.chair.slot]:undefined
