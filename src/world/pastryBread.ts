@@ -40,7 +40,7 @@ export function bagel(k:Dough) {
 
 // A stencil leaves pale flour on the actual crust. Read the player's mark
 // once when the loaf is built. Neither DOM nor a texture is needed in Node.
-function stencil(brand?:Brand) {
+export function stencil(brand?:Brand) {
   if(!brand?.name || typeof document==='undefined' || typeof Path2D==='undefined')return
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=96

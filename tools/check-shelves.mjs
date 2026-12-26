@@ -6,7 +6,7 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 
-const {OUT='frames/shelves',FAST,W=920,H=570,THEME='mill',BARE,SERVICE}=process.env
+const {OUT='frames/shelves',FAST,W=920,H=570,THEME='mill',BARE,SERVICE,LOGO,SHOP}=process.env
 const server=await createServer({cacheDir:'node_modules/.vite-shelves',logLevel:'warn',
   server:{host:'127.0.0.1',port:0,watch:null,hmr:false}})
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
@@ -21,7 +21,7 @@ try{
   const url=server.resolvedUrls.local[0]
   await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="/bean.svg"/><canvas></canvas>'}))
   await page.goto(url)
-  const {shots,batches,vertices,triangles}=await page.evaluate(async({fast,only,theme,bare,service})=>{
+  const {shots,batches,vertices,triangles}=await page.evaluate(async({fast,only,theme,bare,service,logo,name})=>{
     const {Lens}=await import('/src/world/lens.ts')
     const {light}=await import('/src/world/light.ts')
     const {relight}=await import('/src/world/daylight.ts')
@@ -31,7 +31,7 @@ try{
     const {counterMaterial,lampColor}=await import('/src/world/finishes.ts')
     const {createGame,bake,editProduct}=await import('/src/sim/index.ts')
     const {ready}=await import('/src/world/readiness.ts')
-    await Promise.all(['DM Sans','Cormorant Garamond','Caveat'].map(async name=>{
+    await Promise.all(['DM Sans','Cormorant Garamond','Caveat','Fraunces'].map(async name=>{
       const id=name.toLowerCase().replace(' ','-')
       const file='/node_modules/@fontsource-variable/'+id+'/files/'+id+'-latin-wght-normal.woff2'
       const font=new FontFace(name+' Variable','url('+file+')',{weight:'100 900'})
@@ -42,6 +42,8 @@ try{
     const quick=fast?(await import('/src/world/fast.ts')).fast(l.scene):null
     const m=surfaces(theme)
     const shop=createGame()
+    if(logo)shop.brand.logo=logo
+    if(name)shop.brand.name=name
     lamps.bounce.color.copy(lampColor(m.design.bulb))
     lamps.bounce.intensity=.0069*m.design.brightness
     lamps.sun.shadow.mapSize.set(1024,1024)
@@ -101,6 +103,7 @@ try{
     render('counter',[-3.196,1.544,-1.19],[-3.76,1.225,.01],44)
     render('card',[-3.566,1.415,-.693],[-3.77,1.19,0],36)
     render('tasting',[-3.748,1.272,-1.005],[-3.747,1.183,-.163],41)
+    render('flour',[-4.022,1.356,-.777],[-4.115,1.257,-.196],34)
     render('tongs',[-3.706,1.714,-.526],[-3.747,1.045,-.185],39)
     render('staff',[-3.233,1.611,.774],[-3.77,1.17,.01],46)
     render('pantry',[-3.902,1.615,.884],[-4.61,1.51,.62],42)
@@ -118,7 +121,7 @@ try{
     dispose(root)
     l.dispose()
     return {shots,batches,vertices,triangles}
-  },{fast:!!FAST,only:process.argv.slice(2),theme:THEME,bare:!!BARE,service:!!SERVICE})
+  },{fast:!!FAST,only:process.argv.slice(2),theme:THEME,bare:!!BARE,service:!!SERVICE,logo:LOGO,name:SHOP})
   assert.deepEqual(errors,[])
   console.log(THEME,{batches,vertices,triangles})
   for(const [name,shot] of Object.entries(shots)){

@@ -75,6 +75,7 @@ export function shelfGoods(m:Palette,brand:Brand){
   }
   let loaves:ReturnType<typeof breadDisplay>
   let crust:T.MeshStandardMaterial,baskets:ReturnType<typeof breadBaskets>
+  const loafMaterial=()=>crust??=crustMaterial(d.shelving==='bakery'?brand:undefined)
   let labels:ReturnType<typeof stationery>
   let bagels:ReturnType<typeof bagelStand>
   function place(parent:T.Group,name:Goods,x:number,y:number,z:number,seed:number){
@@ -139,12 +140,12 @@ export function shelfGoods(m:Palette,brand:Brand){
     }else if(name==='sacks'){
       for(let i=-1;i<=1;i++)flour(group(g,i*.213,0,turn()*.2,turn()),i===0?.945:.81,8+i)
     }else if(name==='bread'){
-      loaves??=breadDisplay(m,crust??=crustMaterial())
+      loaves??=breadDisplay(m,loafMaterial())
       loaves(g,seed%2===0,seed)
     }else if(name==='sleeves'){
-      wrappedLoaves(g,seed,crust??=crustMaterial(),kraft,labels??=stationery(m,brand))
+      wrappedLoaves(g,seed,loafMaterial(),kraft,labels??=stationery(m,brand))
     }else if(name==='willow'||name==='country'){
-      baskets??=breadBaskets(crust??=crustMaterial(),labels??=stationery(m,brand))
+      baskets??=breadBaskets(loafMaterial(),labels??=stationery(m,brand))
       baskets(g,seed,name==='country')
     }else if(name==='bagels'||name==='tier'){
       bagels??=bagelStand(m,labels??=stationery(m,brand))

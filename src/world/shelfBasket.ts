@@ -50,7 +50,7 @@ export function breadBaskets(crust:T.MeshStandardMaterial,labels:Stationery){
     if(handle){
       for(const j of [-1,1,0]){
         // The upper loaf bridges both shoulders, supported at its ends.
-        const geo=scoredLoaf((seed+4+j)%3,false,j?.226:.249,.083,seed+j,12)
+        const geo=scoredLoaf((seed+4+j)%3,false,j?.226:.249,.083,seed+j,12,j===0)
         geo.rotateX(Math.PI*.5-.16*(j+1))
         geo.rotateZ(j?.056*j:-.03)
         geo.rotateY(j?(rand()-.5)*.115:-.214)

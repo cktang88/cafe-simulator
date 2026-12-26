@@ -8,6 +8,7 @@ import {currentPlan} from '../sim/renovation'
 import {readDrawing,writeDrawing} from '../design/patternBook'
 import {surfaces} from './interior'
 import {goods,shelfGoods} from './shelfGoods'
+import {crustMaterial} from './shelfBread'
 
 test('both bread displays can be saved with any finish and earlier Archive drawings keep their books',()=>{
   assert.equal(resolveDesign('archive').shelving,'bagels')
@@ -19,6 +20,23 @@ test('both bread displays can be saved with any finish and earlier Archive drawi
     assert.ok(saved)
     assert.deepEqual(resolveDesign('archive',saved.plan.design),plan.design)
   }
+})
+
+test('flour follows the owner’s mark and cannot repaint the other loaves',t=>{
+  Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Path2D})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'Path2D');Reflect.deleteProperty(globalThis,'document')})
+  const brand=createGame().brand
+  const map=(logo:string)=>(crustMaterial({...brand,logo}).map as T.DataTexture).image
+  const first=map('leaf'),second=map('wheat')
+  assert.ok(first.data&&second.data)
+  let changed=0
+  for(let i=0;i<first.data.length;i+=4){
+    if(first.data[i]===second.data[i])continue
+    assert.ok((i/4)%first.width>=first.width*.75)
+    changed++
+  }
+  assert.ok(changed>250)
+  assert.deepEqual(map('leaf').data,first.data)
 })
 
 test('every tray of goods fits the supports and the next shelf above it',()=>{

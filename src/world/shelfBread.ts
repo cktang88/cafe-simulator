@@ -2,6 +2,8 @@ import * as T from 'three'
 import {box,random,shape} from './build'
 import type {Palette} from './interior'
 import {grain} from './pastryKit'
+import {stencil} from './pastryBread'
+import type {Brand} from '../sim'
 
 const {sin,cos,PI,abs,pow}=Math
 const {clamp,lerp,smoothstep}=T.MathUtils
@@ -13,14 +15,14 @@ const crusts=[
   {color:[164,78,27],cuts:3,flour:.66},
   {color:[186,93,36],cuts:5,flour:.41},
 ]
-const width=128,height=192
+const width=192,height=192,tiles=crusts.length+1
 let pixels:Uint8Array|undefined
 function bakeCrusts(){
-  const data=new Uint8ClampedArray(width*height*4*crusts.length)
+  const data=new Uint8ClampedArray(width*height*4*tiles)
   const rand=random(795)
   for(const [n,{color,cuts,flour}] of crusts.entries()){
     for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-      const k=4*((n+crusts.length*y)*width+x)
+      const k=4*((n+tiles*y)*width+x)
       const a=((x+.5)/width-.5)*2*PI,t=(y+.5)/height
       const pores=rand()-.5
       const patch=grain(x*.086,y*.077,n)+.58*grain(x*.21,y*.22,n+24)
@@ -39,11 +41,46 @@ function bakeCrusts(){
       data[k+3]=255
     }
   }
+  // Keep the crest of one country loaf open for a flour stencil.
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const s=4*((2+tiles*y)*width+x),k=s+4*width
+    for(let c=0;c<4;c++)data[k+c]=data[s+c]
+  }
   return new Uint8Array(data.buffer)
 }
 
-export function crustMaterial(){
-  const map=new T.DataTexture(pixels??=bakeCrusts(),width*crusts.length,height)
+// Project the same mark used in the kitchen onto the upper loaf's curved
+// crust. Undo the bias of the slash pattern so initials read left to right.
+function dust(brand?:Brand){
+  const base=pixels??=bakeCrusts()
+  const imprint=stencil(brand)
+  if(!imprint)return base
+  const data=base.slice()
+  const r=random(954)
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const a=((x+.5)/width-.5)*2*PI/.976
+    if(abs(a+.84)>1.31)continue
+    const along=((y+.5)/height+.091*sin(a)-.5)*249
+    const across=83*sin(a+.84)
+    const edge=Math.hypot(along,across)
+    if(edge>76)continue
+    const k=4*((crusts.length+tiles*y)*width+x)
+    const speckle=r()
+    const u=along*.389,v=across*.389
+    const flour=(imprint(u,v)*.79+imprint(u+.65,v-.67)*.09+imprint(u-.65,v+.67)*.12)*(.73+.27*speckle)
+    const toast=(.67+.32*speckle)*(.89+.11*cos(across*.07))
+    const blend=1-smoothstep(edge+speckle*5,42,76)
+    for(let c=0;c<3;c++){
+      const crust=[174,81,24][c]*toast
+      const tint=lerp(crust,[255,249,214][c],flour)
+      data[k+c]=lerp(base[k+c],tint,blend)
+    }
+  }
+  return data
+}
+
+export function crustMaterial(brand?:Brand){
+  const map=new T.DataTexture(dust(brand),width*tiles,height)
   map.colorSpace=T.SRGBColorSpace
   map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter
@@ -53,7 +90,7 @@ export function crustMaterial(){
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.00065,roughness:.83})
 }
 
-export function scoredLoaf(n:number,standing:boolean,length:number,radius:number,seed:number,sides=14){
+export function scoredLoaf(n:number,standing:boolean,length:number,radius:number,seed:number,sides=14,house=false){
   const cuts=crusts[n].cuts
   const geo=new T.PlaneGeometry(1,1,sides,cuts*4)
   const {position,uv}=geo.attributes
@@ -71,7 +108,7 @@ export function scoredLoaf(n:number,standing:boolean,length:number,radius:number
       const roll=a+.64
       position.setXYZ(i,along,clamp(r*.85*cos(roll),-.046,.058),r*sin(roll))
     }
-    uv.setXY(i,(n+.012+.976*u)/crusts.length,t)
+    uv.setXY(i,((house?crusts.length:n)+.012+.976*u)/tiles,t)
   }
   geo.computeVertexNormals()
   return geo
