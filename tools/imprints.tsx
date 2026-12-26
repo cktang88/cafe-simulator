@@ -18,6 +18,7 @@ const examples:Brand[]=[
   {name:'WWWWWWWWWWWWWWWWWWWWWW',logo:'leaf',color:'#285441'},
   {name:'A',logo:'peak',color:'#6c567e'},
   {name:'A Quiet Corner',logo:'flower',color:'#8b362a'},
+  {name:'Été',logo:'monogram',initials:'É',color:'#285441'},
 ]
 
 async function proof() {
@@ -29,7 +30,7 @@ async function proof() {
     {layouts.flatMap(id=>['SVG','Canvas'].map(mode=><h2 key={mode+id}>{id} · {mode}</h2>))}
     {brands.flatMap((b,i)=>[
       <Logo key={'s'+i} brand={b} size={size} paper={paper}/>,
-      <canvas key={'c'+i} ref={el=>{
+      <canvas aria-label={b.name+' '+b.layout} key={'c'+i} ref={el=>{
         if(el) stamp(el.getContext('2d')!,b,size/2,size/2,size/2,paper)
       }} width={size} height={size}/>
     ])}

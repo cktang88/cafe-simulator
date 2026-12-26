@@ -28,7 +28,14 @@ try{
     return {left:Math.round(x),top:Math.round(y),width,height}
   }))
   const shot=await page.screenshot({path:path+'/proof.png',fullPage:true})
-  assert.equal(rows.length,60)
+  assert.equal(rows.length,66)
+  // The inner arch and the acute accent need a band of bare paper between them.
+  const clear=await page.locator('canvas[aria-label="Été arch"]').evaluate(canvas=>{
+    const c=canvas.getContext('2d')
+    const ink=(y,h)=>c.getImageData(78,y,22,h).data.some((v,i)=>i%4===3&&v>0)
+    return ink(11,10)&&!ink(24,4)&&ink(30,18)
+  })
+  assert.ok(clear,'The accent touches the arch')
   let worst=0
   for(let i=0;i<rows.length;i+=2) {
     const pixels=await Promise.all(rows.slice(i,i+2).map(r=>sharp(shot).extract(r).raw().toBuffer()))
