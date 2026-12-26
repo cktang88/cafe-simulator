@@ -1,3 +1,4 @@
+import {resting} from './week'
 import {accepts,lineRequest,portionsFor,upcharge} from './round'
 import {reliefPay,scheduled,travel} from './callOut'
 import {skills,practiceLimit,signOff,demoLimit,type Skill} from './coaching'
@@ -142,7 +143,7 @@ function validLeave(g:Game,l:Ledger){
   }
   if(l.day!==g.day||g.phase==='report')return true
   const employee=g.staff.find(e=>e.id===sick.id)
-  return g.phase!=='planning'&&sick.at<=g.time&&!!employee?.hired&&
+  return g.phase!=='planning'&&sick.at<=g.time&&!!employee?.hired&&!resting(g,employee)&&
     employee.startHour*60<=sick.at&&employee.endHour*60===sick.until&&
     (!sub||g.staff.some(e=>e.id===sub.id&&!e.hired))
 }
@@ -159,13 +160,13 @@ function validCover(g:Game,l:Ledger){
   // Final payroll has already put both workers back on their usual shifts.
   if(l.day!==g.day||g.phase==='report')return true
   const e=g.staff.find(p=>p.id===r.id)
-  if(!e?.hired||e.extended||r.start<g.openHour||r.end>g.closeHour||
+  if(!e?.hired||resting(g,e)||e.extended||r.start<g.openHour||r.end>g.closeHour||
       (r.late?e.startHour!==r.end:e.endHour!==r.start))return false
   const hours=e.endHour-e.startHour+r.end-r.start
   if(hours<8||hours>10||r.end-r.start!==(hours===10?3:2))return false
   if(!c)return true
   const sub=g.staff.find(p=>p.id===c.id)
-  if(!sub?.hired||sub.extended||c.start<g.openHour||c.end>g.closeHour)return false
+  if(!sub?.hired||resting(g,sub)||sub.extended||c.start<g.openHour||c.end>g.closeHour)return false
   if(c.trial)return !sub.learning&&!l.lessons?.[c.id]&&sub.startHour===r.start&&sub.endHour===r.end
   return sub.startHour===Math.min(c.start,r.start)&&sub.endHour===Math.max(c.end,r.end)&&
     integer(sub.endHour-sub.startHour-(c.end-c.start),1,r.end-r.start)
@@ -253,6 +254,9 @@ function validBusiness(g: Game): boolean {
   if (!Array.isArray(g.staff) || g.staff.length !== employees.length || !g.staff.every(e => {
     if (!plain(e)) return false
     const applicant = employees.find(a => a.id === e.id)
+    if(e.daysOff!==undefined&&(!e.hired||!Array.isArray(e.daysOff)||e.daysOff.length>7||
+      !e.daysOff.every((day,i,days)=>integer(day,0,6)&&(!i||days[i-1]<day))))return false
+    if(resting(g,e)&&(e.extended||g.today?.lessons?.[e.id]||g.today?.byEmployee?.[e.id]||g.today?.hours?.[e.id]))return false
     if(e.practice!==undefined&&(!plain(e.practice)||
       !Object.entries(e.practice).every(([key,n])=>skills.includes(key as Skill)&&integer(n,1,signOff))))return false
     if(e.learning!==undefined&&(!skills.includes(e.learning)||!e.hired||e.practice?.[e.learning]===signOff))return false

@@ -80,6 +80,7 @@ export interface Batch {
 }
 export type Role = 'barista' | 'cashier' | 'all-rounder'
 export interface Employee {
+  daysOff?: number[] // recurring unpaid days off, Monday = 0
   learning?: Skill
   practice?: Partial<Record<Skill,number>>
   extended?: true // one extra hour this shift, restored after closing payroll

@@ -1,3 +1,4 @@
+import {onRota,resting} from './week'
 import {calledIn,shiftStart,shiftEnd} from './callOut'
 import {MAX_STAFF} from './catalog'
 import {planningOnly,log} from './common'
@@ -8,7 +9,7 @@ import type {Employee,Game,Result} from './types'
 // extensions. A ticket carried past clock-out is paid separately.
 export function recordAttendance(g:Game){
   for(const e of g.staff){
-    if(!e.hired&&!calledIn(g,e))continue
+    if(!onRota(g,e)&&!calledIn(g,e))continue
     const worked=Math.floor((Math.min(g.time,shiftEnd(g,e))-shiftStart(g,e))/15)/4
     if(worked>0)(g.today.hours??={})[e.id]=worked
   }
@@ -87,7 +88,7 @@ export function reliefRequest(g:Game){
     const i=recent.findIndex(day=>day.relief?.id===e.id)
     return i<0?25:i
   }
-  const person=g.staff.filter(e=>e.hired&&e.endHour-e.startHour>=8&&longShifts(g,e)>=4)
+  const person=g.staff.filter(e=>onRota(g,e)&&e.endHour-e.startHour>=8&&longShifts(g,e)>=4)
     .sort((a,b)=>since(b)-since(a)||longShifts(g,b)-longShifts(g,a))[0]
   if(!person)return
   const {id,startHour:a,endHour:b}=person
@@ -99,7 +100,7 @@ export function reliefRequest(g:Game){
   const request:Request={id,start:late?a:b-hours,end:late?a+hours:b,late,story}
   const room=g.staff.filter(e=>e.hired).length<MAX_STAFF
   const choices=g.staff.flatMap(other=>{
-    if(other===person)return []
+    if(other===person||resting(g,other))return []
     const {start,end}=request
     const trial=!other.hired
     if(trial&&!room)return []

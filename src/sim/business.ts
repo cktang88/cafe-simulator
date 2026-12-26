@@ -1,3 +1,4 @@
+import {onRota,resting,weekdays} from './week'
 import {calledIn,scheduled} from './callOut'
 import {coverLocked,trialShift} from './relief'
 import {
@@ -99,6 +100,7 @@ export function fire(g: Game, id: string): Result {
   if (!employee) return 'Employee unavailable.'
   if(coverLocked(g,id))return 'Undo today’s cover before dismissing this teammate.'
   employee.hired = false
+  delete employee.daysOff
   delete employee.learning
   return null
 }
@@ -117,12 +119,26 @@ export function schedule(g: Game, id: string, startHour: number, endHour: number
   return null
 }
 
+export function setDaysOff(g:Game,id:string,days:readonly number[]):Result{
+  const error=planningOnly(g)
+  if(error)return error
+  const person=g.staff.find(e=>e.hired&&e.id===id)
+  if(!person)return 'Hire this employee first.'
+  if(coverLocked(g,id))return 'Undo today’s cover before changing the week.'
+  if(!Array.isArray(days)||days.length>7||new Set(days).size!==days.length||
+     days.some(n=>!Number.isInteger(n)||n<0||n>6))return 'Choose days of the week.'
+  if(days.length)person.daysOff=weekdays.filter(n=>days.includes(n))
+  else delete person.daysOff
+  return null
+}
+
 export function train(g: Game, id: string): Result {
   const error = planningOnly(g) || canSpend(g, TRAIN_COST)
   if (error) return error
   const e = g.staff.find(e => e.id === id && e.hired)
   if (!e) return 'Hire this employee first.'
   if(trialShift(g,id))return 'Hire this teammate after the trial to start training.'
+  if(resting(g,e))return 'Training is available on working days.'
   if (e.trainedDay === g.day) return 'One training session per employee per day.'
   if (e.speed === 100 && e.hospitality === 100) return 'Already fully trained.'
   spend(g, 'other', TRAIN_COST)
@@ -149,7 +165,7 @@ export function onDuty(g: Game, employee: Employee): boolean {
 }
 
 export function projectedWages(g: Game): number {
-  return cents(g.staff.reduce((sum,e) => sum + (e.hired ? e.wage * (e.endHour - e.startHour) : 0), 0))
+  return cents(g.staff.reduce((sum,e) => sum + (onRota(g,e) ? e.wage * (e.endHour - e.startHour) : 0), 0))
 }
 
 // Keep one regular hour of relief available in the final hour of a shift.

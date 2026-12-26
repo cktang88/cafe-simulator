@@ -1,3 +1,4 @@
+import {onRota} from './week'
 import {queueReferral} from './referrals'
 import {recordAttendance,restoreRota,openRota} from './relief'
 import { MINUTES_PER_SECOND, RENT } from './catalog'
@@ -124,7 +125,7 @@ function nextChange(g: Game, target: number): number {
   const arrival=g.today.sick?.relief?.start
   if(arrival&&arrival>g.time)at=Math.min(at,arrival)
   for (const employee of g.staff) {
-    if (employee.hired && employee.startHour * 60 > g.time) at = Math.min(at, employee.startHour*60)
+    if (onRota(g,employee) && employee.startHour * 60 > g.time) at = Math.min(at, employee.startHour*60)
   }
   for (const order of g.orders) {
     at = Math.min(at, order.arrivedAt + order.patience)

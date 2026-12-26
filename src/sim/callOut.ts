@@ -1,3 +1,4 @@
+import {onRota} from './week'
 import {cents,formatTime,preferenceRoll} from './common'
 import type {Employee,Game,Incident} from './types'
 
@@ -29,7 +30,7 @@ export function shiftEnd(g:Game,e:Employee){
   return sick?.id===e.id?sick.at:sick?.relief?.id===e.id?sick.until:e.endHour*60
 }
 export function scheduled(g:Game,e:Employee,at=g.time){
-  return (e.hired||!!calledIn(g,e))&&shiftStart(g,e)<=at&&shiftEnd(g,e)>at
+  return (onRota(g,e)||!!calledIn(g,e))&&shiftStart(g,e)<=at&&shiftEnd(g,e)>at
 }
 
 // Offer only at a handoff, with time for help to arrive. Never interrupt

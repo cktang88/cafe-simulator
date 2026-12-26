@@ -1,3 +1,4 @@
+import {onRota} from './week'
 import {cents,log,money,planningOnly,preferenceRoll} from './common'
 import {bookGroup} from './customers'
 import {amountDue} from './cupCheck'
@@ -54,12 +55,12 @@ function sponsor(g:Game){
   for(const day of week){
     const r=day.relief
     if(!r||r.keep||!day.hours?.[r.id])continue
-    const person=g.staff.find(e=>e.id===r.id&&e.hired)
+    const person=g.staff.find(e=>e.id===r.id&&onRota(g,e))
     if(person)return {person,afterCover:true}
   }
   // Personal introductions can also grow out of a long working relationship.
   if(g.day<24||g.day%21!==3)return
-  const person=g.staff.find(e=>e.hired&&e.served>=120&&
+  const person=g.staff.find(e=>onRota(g,e)&&e.served>=120&&
     g.history.slice(-21).filter(l=>(l.hours?.[e.id]??0)>0).length>=15&&
     preferenceRoll(e.id,971+g.day)<.7)
   if(person)return {person,afterCover:false}
