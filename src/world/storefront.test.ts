@@ -57,6 +57,7 @@ test('moving arches keep the threshold clear across all canopy and frame styles'
         if(!(mesh instanceof T.Mesh))return
         assert.ok(mesh.userData.noBake)
         const p=mesh.geometry.getAttribute('position')
+        const normals:T.BufferAttribute=mesh.geometry.getAttribute('normal')
         triangles+=(mesh.geometry.index?.count??p.count)/3
         assert.ok(p.array.every(Number.isFinite))
         for(let i=0;i<p.count;i++){
@@ -66,7 +67,6 @@ test('moving arches keep the threshold clear across all canopy and frame styles'
             else planters[Number(v.x>0)].expandByPoint(v)
           }
           if(mesh.name==='bay and geraniums'){
-            const normals=mesh.geometry.getAttribute('normal')
             assert.ok(Math.hypot(normals.getX(i),normals.getY(i),normals.getZ(i))>.99,'unlit leaf or petal')
           }
           if(v.y>.04&&v.y<2.7&&Math.abs(v.x)<.957)assert.fail('Blocked entrance '+v.toArray())
