@@ -89,3 +89,32 @@ test('remaining items use actual sales, tips and ticket costs, even if the menu 
   g.today.sales = 80
   assert.equal(tradingTarget(g).remaining, 0)
 })
+
+test('house service and measured drink counts drive the price of packaging', () => {
+  const g = createGame()
+  const latte = listOnly(g, 'latte-hot')
+  const cup = ingredientCost({cups:1})
+  const cost = latte.price - latte.cost
+  g.house = {service:'here',laptops:'always',tables:0,calls:'inside',sound:'social'}
+  assert.equal(breakEven(g), Math.ceil(RENT / cost))
+  assert.equal(tradingTarget(g).cupCost, 0)
+  g.house.service = 'takeaway'
+  assert.equal(tradingTarget(g).cupCost, cup)
+  assert.equal(breakEven(g), Math.ceil(RENT / (cost - cup)))
+  g.house.service = 'both'
+  const first = tradingTarget(g)
+  assert.equal(cents(first.cupShare), .59)
+  g.today.dining = {here:1,away:3,cups:9,ceramics:1}
+  const now = tradingTarget(g)
+  assert.equal(cents(now.cupShare * 100), 74.5)
+  assert(now.average < first.average)
+  assert(now.average > cost - cup)
+  const old = structuredClone(g)
+  delete old.house
+  delete old.today.dining
+  assert.deepEqual(tradingTarget(old), first)
+  g.inventory.cups = {qty:0,par:0,lots:[]}
+  assert.equal(tradingTarget(g).average, cost)
+  g.house.service = 'takeaway'
+  assert.equal(breakEven(g), Infinity)
+})

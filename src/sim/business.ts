@@ -140,6 +140,22 @@ export function fixedCosts(g: Game) {
   return {wages, interest, total:cents(RENT + wages + interest)}
 }
 
+// About 59% of drinks leave in disposable cups across a sample of 140
+// opening shifts. Blend the first ten drinks' worth of that starting mix
+// with observed drinks (not tickets, which may be group orders or gifts).
+function takeawayShare(g: Game, cupStock: number, mustPack: boolean): number {
+  if (mustPack) return 1
+  if (g.house?.service === 'here' || !cupStock) return 0
+  let cups = 5.9, drinks = 10
+  for (const day of [...g.history.slice(-2).filter(day => day.day < g.day), g.today]) {
+    const d = day.dining
+    if (!d || day !== g.today && (!d.cups || !d.ceramics)) continue
+    cups += d.cups
+    drinks += d.cups + d.ceramics
+  }
+  return cups / drinks
+}
+
 // Match the trading profit shown at close. Stock purchases and capital
 // spending affect cash, but we only charge ingredients as they sell or spoil.
 // Scheduled wages, interest and rent post on settlement. Any earlier wages
@@ -154,9 +170,11 @@ export function tradingTarget(g: Game) {
   // Use the same mix as the footfall model. One expensive souvenir shouldn't
   // outweigh a whole coffee board, even when there are few listed drinks.
   const sums = [0,0,0], weights = [0,0,0]
-  const mustPack = !seats(g)
-  const canServeDrinks = !mustPack || freeQty(g,'cups') > 0
-  const cupCost = mustPack ? ingredientCost({cups:1}) : 0
+  const cupStock = freeQty(g,'cups')
+  const mustPack = g.house?.service === 'takeaway' || !seats(g)
+  const canServeDrinks = !mustPack || cupStock > 0
+  const cupShare = takeawayShare(g, cupStock, mustPack)
+  const cupCost = cupShare * ingredientCost({cups:1})
   for (const p of g.products) {
     if (!p.enabled || !withinReach(p) || (p.temp && !canServeDrinks) || available(g,p) < 1) continue
     const group = p.temp ? 0 : p.category === 'bakery' ? 1 : 2
@@ -174,7 +192,7 @@ export function tradingTarget(g: Game) {
   const count = (amount: number) => amount <= 0 ? 0 : average <= 1e-9 ? Infinity :
     Math.ceil(amount / average - 1e-9)
   return {
-    overhead, earned, balance, average, available: share > 0, cupCost,
+    overhead, earned, balance, average, available: share > 0, drinks: weights[0] > 0, cupCost, cupShare,
     items: count(overhead), remaining: count(-balance),
   }
 }

@@ -19,7 +19,7 @@ test('break-even ignores empty shelves and items priced beyond every guest’s b
   assert.equal(breakEven(g),Infinity)
   const latte=g.products.find(p=>p.id==='latte-hot')!
   assert.equal(editProduct(g,latte.id,{price:latte.suggested}),null)
-  assert.equal(breakEven(g),Math.ceil((RENT+8*16)/(latte.price-latte.cost)))
+  assert.equal(breakEven(g),Math.ceil((RENT+8*16)/(latte.price-latte.cost-.17*.59)))
   g.inventory.milk={qty:0,par:0,lots:[]}
   assert.equal(breakEven(g),Infinity)
 })
