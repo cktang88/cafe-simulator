@@ -52,7 +52,7 @@ export function serving(r:PrepRecipe,base?:string) {
   const p=r.product
   const product=base?{...p,temp:'hot' as const,base,flavor:'',topping:''}
     :r.order.modifier==='Oat milk'?{...p,milk:'oat' as const}:p
-  const cup=makeDrink(product,r.detail)
+  const cup=makeDrink(product,r.detail,{counter:true})
   if(typeof document!=='undefined'){
     const size=p.temp==='iced'&&!base?.12:product.base==='espresso'?.145:.215
     shade(cup,.034,.00006,-.014,size*1.43,size*1.16,.38,.38)

@@ -41,6 +41,14 @@ const colors:Record<string,[number,number,number,number]> = {
   lemonade:    [0xefe3a4,0xf7eca8,0xf6df78,0xe6d47b],
   smoothie:    [0x961349,0xbc3067,0xcf4a72,0xba3064],
 }
+// Transmitted light is stronger in the close-up workstation than in the
+// catalog lightbox. Use the amber body of brewed sencha and the muted
+// chlorophyll of a whisked matcha under this warm counter lighting.
+const counterColors:typeof colors={
+  'green-tea':[0x755926,0x907837,0xb4a655,0x817a3c],
+  matcha:[0xf6ecd8,0xb7bb80,0x476729,0x607a39],
+  'matcha-tonic':[0xe4dfb3,0xacb571,0x375b22,0x546e32],
+}
 const syrups:Record<string,number> = {
   vanilla:0xe6c693, caramel:0xbf641b, hazelnut:0x854628,
   rose:0xf07581, cinnamon:0x913e16, chocolate:0x4e210f,
@@ -51,8 +59,8 @@ const blend = (a:Swatch,b:Swatch,k:number):Swatch =>
   [lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k)]
 export const hex = (c:Swatch) => (Math.round(c[0])<<16) + (Math.round(c[1])<<8) + Math.round(c[2])
 
-export function drinkBlend(p:ProductDesign):Blend {
-  const [a,b,c,d] = colors[p.base]
+export function drinkBlend(p:ProductDesign,counter=false):Blend {
+  const [a,b,c,d] = (counter&&counterColors[p.base])||colors[p.base]
   const tea = p.base.endsWith('-tea')
   const blended = p.base === 'frappe' || p.base === 'smoothie'
   const ice = p.temp === 'iced' && !blended
@@ -68,7 +76,7 @@ export function drinkBlend(p:ProductDesign):Blend {
   return {
     low:adjust(a,1.17), middle:adjust(b,.81), high:adjust(c,.46), top:adjust(d,.76),
     tea, blended, ice, chocolate, milk,
-    opacity: ice ? milk ? .87 : p.base === 'lemonade' ? .64 : .78 : tea ? .82 : 1,
+    opacity: counter&&tea ? .54 : ice ? milk ? .87 : p.base === 'lemonade' ? .64 : .78 : tea ? .82 : 1,
   }
 }
 

@@ -54,17 +54,34 @@ function pourTool(s:PrepShot,water:boolean,color:number) {
 function cupStation(r:PrepRecipe,span:[number,number],high=false,base?:string) {
   const iced=r.product.temp==='iced'&&!base
   const x=-.029,z=.091,y=iced?.0278:0
-  const s=shot('tea',[.015,iced?.148:high?.124:.098,z],[-.071,iced?.227:.305,.394],span)
+  // Reserve the bench-scale digits below the glass, especially on a
+  // wide screen where the text pane limits the vertical field of view.
+  const height=iced?Math.max(.365,span[1]):span[1]
+  const s=shot('tea',[.015,iced?.148:high?.124:.098,z],[-.071,iced?.227:.305,.394],[span[0],height])
   if(iced)place(s.still,instrument('scale'),x,0,z+.013)
   const cup=place(s.live,serving(r,base),x,y,z,-.17)
   if(iced)s.dial=dial(s.still,'scale',x,.02014,z+.072)
   return {s,cup,x,y,z}
 }
 
+// Color diffuses from the leaves over the course of the steep. Keep ice
+// out of the mesh basket until it has been lifted clear of the glass.
+function infusion(cup:T.Group){
+  const side=cup.getObjectByName('liquid-column') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>|undefined
+  const surface=cup.getObjectByName('liquid-surface') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+  const ice=cup.getObjectByName('floating-ice')
+  return (strength:number)=>{
+    if(ice)ice.visible=false
+    if(side)side.material.opacity=.26+.28*strength
+    surface.material.opacity=.22+.46*strength
+  }
+}
+
 export const pour:PrepStep=(r,step)=>{
   const p=r.product,hot=p.temp==='hot',tea=p.base.endsWith('-tea')
   const {s,cup,x,y,z}=cupStation(r,hot?[.345,.242]:[.358,.287])
   s.center[1]+=hot?.016:.009
+  const infuse=tea?infusion(cup):undefined
   const water=tea||p.base==='americano'||p.base==='lemonade'||(p.base==='cold-brew'&&step.action==='pour')
   if(tea)place(s.live,instrument('infusion'),x,y+Math.max(.032,vessel(p).rim*.001-.056),z,1.12)
   const flavor=step.action==='dose'&&!tea||p.base==='chai'&&step.action==='pour'||p.base==='matcha-tonic'
@@ -79,9 +96,10 @@ export const pour:PrepStep=(r,step)=>{
   const garnish=cup.getObjectByName('recipe-finish')
   const ice=cup.getObjectByName('floating-ice')
   s.pose=({time,fill,flow,finish})=>{
-    const depth=tea?.08+.78*fill:milk?.25+.75*fill:flavor&&p.base!=='matcha-tonic'?.39*fill:.22+.78*fill
+    const depth=tea?.055+(hot?.925:.705)*fill:milk?.25+.75*fill:flavor&&p.base!=='matcha-tonic'?.39*fill:.22+.78*fill
     const complete=fill>.78&&step.action==='finish'||finish>.52&&step.action==='pour'
     updateDrink(cup,depth,complete,time)
+    infuse?.(.35*fill)
     if(garnish)garnish.scale.y=.05+.95*smooth(fill,.78,.94)
     if(ice&&step.action!=='finish')ice.visible=false
     impact.set(x+(tea?-.012:.009*sin(8*time)*(1-finish)),y+drinkSurface(cup),z+.007*cos(time*4))
@@ -99,11 +117,13 @@ export const steep:PrepStep=r=>{
   const {s,cup,x,y,z}=cupStation(r,[.295,.209])
   s.eye=[-.156,.312,.382]
   const level=y+Math.max(.032,vessel(r.product).rim*.001-.056)
+  const infuse=infusion(cup),hot=r.product.temp==='hot'
   const infuser=place(s.live,instrument('infusion'),x,level,z,1.12)
   hold(infuser,'handle',0,.098,0,.26,.5*PI)
   const mist=steam(s.live,.04),steamAt=vec(x,level+.04,z)
   s.pose=({time,fill,finish})=>{
-    updateDrink(cup,.86+.14*fill,finish>.48,time)
+    updateDrink(cup,(hot?.98:.76)+.02*fill,hot&&finish>.48,time)
+    infuse(.35+.65*fill)
     infuser.position.y=level+.006*sin(time*3.6)+finish*.093
     infuser.rotation.z=.071*sin(time*4.5)
     mist(steamAt,time,.74)

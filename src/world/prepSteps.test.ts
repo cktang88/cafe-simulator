@@ -47,3 +47,27 @@ test('cups continue to fill as the timing indicator returns and all streams sett
   assert.equal(done.flow,0)
   assert.equal(done.fill,1)
 })
+
+test('loose leaf infusions darken gradually and receive ice only after removing the basket',async()=>{
+  const {products,brand}=createGame()
+  const order={takeaway:false,modifier:''}
+  for(const product of products.filter(p=>p.base.endsWith('-tea')&&p.temp==='iced')){
+    const steps=preparation(product,order)
+    let last=0
+    for(const [i,step] of steps.entries()){
+      const s=await prepStep({product,brand,order,detail:false},step)
+      const body=s.live.getObjectByName('liquid-column') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+      const floating=s.live.getObjectByName('floating-ice')!
+      for(const m of [motion(.1,.1,0),motion(1,.5,0),motion(2,1,1)]){
+        s.pose(m)
+        if(i<2){
+          assert(!floating.visible)
+          assert(body.material.opacity>=last)
+          last=body.material.opacity
+        }else if(m.finish)assert(floating.visible)
+      }
+      clearShot(s)
+    }
+    assert(Math.abs(last-.54)<.0001)
+  }
+})

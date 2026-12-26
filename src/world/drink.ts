@@ -19,6 +19,7 @@ function fillColumn(parent:T.Group, cup:Vessel, p:ProductDesign, blend:Blend, de
   m.map = liquidMap(p,blend,detail)
   m.opacity = blend.opacity
   m.transparent = m.opacity < 1
+  if(blend.tea&&blend.opacity<.6)m.depthWrite=false
   m.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       float depth = abs(dot(normalize(vViewPosition),normal));
@@ -26,7 +27,8 @@ function fillColumn(parent:T.Group, cup:Vessel, p:ProductDesign, blend:Blend, de
       vec3 absorb = pow(max(vec3(.001),diffuseColor.rgb),vec3(.76 + .38*depth));
       vec3 glow = absorb * (1.05 + .42*grazing) * (1.-.16*depth);
       outgoingLight = mix(outgoingLight,glow,.42);
-      diffuseColor.a = mix(.975,diffuseColor.a,smoothstep(.40,.88,vMapUv.y));
+      float deep = diffuseColor.a < .60 ? diffuseColor.a + .21 : .975;
+      diffuseColor.a = mix(deep,diffuseColor.a,smoothstep(.40,.88,vMapUv.y));
       #include <opaque_fragment>
     `)
   }
@@ -35,6 +37,17 @@ function fillColumn(parent:T.Group, cup:Vessel, p:ProductDesign, blend:Blend, de
   const geometry = new T.CylinderGeometry(cup.radius(1),cup.radius(0),cup.level-cup.floor,n,count,true)
   const column = shape(parent,geometry,m)
   column.renderOrder = 2
+  column.name = 'liquid-column'
+  if(blend.tea&&blend.opacity<.6){
+    // Color the light passing through the bottom of the infusion. A
+    // transparent tube alone exposes a bare, gray disk at the foot.
+    const base=mat(hex(blend.low),.48)
+    base.transparent=true
+    base.opacity=.73
+    const disk=shape(parent,new T.CircleGeometry(cup.radius(0)-.16,n),base,0,cup.floor+.1,0)
+    disk.rotation.x=-Math.PI/2
+    disk.renderOrder=1
+  }
   const positions = geometry.getAttribute('position')
   const angles = Float32Array.from({length:n+1},(_,i)=>i*2*Math.PI/n)
   const xs = angles.map(Math.sin), zs = angles.map(Math.cos)
@@ -74,20 +87,21 @@ function pool(parent:T.Group, p:ProductDesign, blend:Blend, detail:boolean,
   top.map = surfaceMap(p,blend,detail,finish)
   if (!top.map) top.color.set(hex(blend.top))
   top.envMapIntensity = .59
-  top.opacity = blend.ice ? .78 : 1
+  top.opacity = blend.tea&&blend.opacity<.6 ? .68 : blend.ice ? .78 : 1
   top.transparent = top.opacity < 1
   const mesh = shape(parent,geom,top)
   mesh.renderOrder = 3
+  mesh.name = 'liquid-surface'
   return mesh
 }
 
 /** A finished recipe at table height. Keep this root when animating a pour. */
-export function makeDrink(p:ProductDesign, detail = true) {
+export function makeDrink(p:ProductDesign, detail = true, serving?:{counter?:boolean}) {
   const root = new T.Group()
   root.name = 'drink-'+p.base+'-'+p.temp
   const inside = group(root)
   inside.scale.setScalar(.001)
-  const cup = vessel(p), blend = drinkBlend(p)
+  const cup = vessel(p), blend = drinkBlend(p,serving?.counter)
   makeVessel(inside,cup,detail)
   const body = group(inside)
   const column = cup.clear ? fillColumn(body,cup,p,blend,detail) : undefined

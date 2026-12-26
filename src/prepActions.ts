@@ -7,7 +7,7 @@ import type {Step} from './sim/preparation'
 const commands:Record<PrepCue,[string,string]>={
   grind:['Grind','Stop grinding'],
   sift:['Sift','Stop sifting'],
-  heat:['Heat','Stop heating'],
+  heat:['Heat','Set temperature'],
   press:['Press','Release press'],
   shot:['Brew','Stop shot'],
   steep:['Steep','Lift infuser'],
