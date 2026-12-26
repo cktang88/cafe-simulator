@@ -29,3 +29,16 @@ These examples supplement the [café field guide](visual-references.md), especia
 | [111-004 · Aston Martin DB11 Brown and Roberts Ace Hardware 182 Main Street downtown Brattleboro VT October 2026 01.jpg](https://commons.wikimedia.org/wiki/File:Aston_Martin_DB11_Brown_and_Roberts_Ace_Hardware_182_Main_Street_downtown_Brattleboro_VT_October_2026_01.jpg) | The warm crown of an autumn tree is much brighter on its sunny edge. A road marking recedes behind the parked car. | Artaxerxes · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
 | [111-012 · Brattleboro Masonic Lodge 196 Main Street downtown Brattleboro VT November 2023.jpg](https://commons.wikimedia.org/wiki/File:Brattleboro_Masonic_Lodge_196_Main_Street_downtown_Brattleboro_VT_November_2023.jpg) | The overhang shades the porch. Dark low glazing, pale columns and an open stair rail give it depth. | Artaxerxes · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | [111-015 · Carter's Little Liver Pills Brattleboro Books 36 Elliot Street downtown Brattleboro VT August 2023.jpg](https://commons.wikimedia.org/wiki/File:Carter%27s_Little_Liver_Pills_Brattleboro_Books_36_Elliot_Street_downtown_Brattleboro_VT_August_2023.jpg) | The low curved shop window meets a strongly recessed entrance. A lantern and hanging planter mark the street corner. | Artaxerxes · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+
+## People outside
+
+Pedestrians use six reduced, dressed 3D models from the [same MIT-licensed cast and recorded walk cycles](people.md). See [the license](../public/people/LICENSE.txt) and [the conversion script](../tools/people/pavement.mjs). The pavement under their feet changes height at the ramps. Two offset routes keep walkers to the right past one another and follow arcs of different lengths around the corner. Distance along the path sets walk phase. When someone passes out of view, the next visible frame can jump straight to the right point in the stride.
+
+On rainy shifts each umbrella is attached at the grip. The fabric canopy, eight ribs and bent handle share a moving frame and the hand reaches for it. The glass shader applies the same atmospheric perspective to the pedestrians as to the buildings. Rain streaks sit in front of both. Software renderers schedule two walkers and hardware renderers up to four.
+
+Run the route and grip checks with the following commands.
+
+```sh
+node --import tsx --test src/world/sidewalk.test.ts src/world/passers.test.ts src/world/street.test.ts
+node tools/people/check-pavement.mjs
+```
