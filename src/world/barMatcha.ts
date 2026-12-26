@@ -16,6 +16,10 @@ function whisk(k:Fixture) {
     [40,35],[33,42],[27,45],[21,51],[17,66],[15,77],[10,77],[9,49],[0,46],
   ],36)
   k.ring('satin',0xb38f6b,[0,2,0],31,1.5,32)
+  whiskBrush(k)
+}
+
+export function whiskBrush(k:Fixture) {
   k.lathe('wood',bamboo,origin,[
     [15,108],[16,111],[16.2,121],[17.7,123],[17.8,126],[17,127],[17.3,153],[17.6,160],
     [17,162],[14.2,162],[13.6,161],[13.4,126],[0,125],
@@ -40,7 +44,7 @@ function whisk(k:Fixture) {
   for(let i=0;i<4;i++) k.ring('dry',0x2b1c12,[0,108+i*.85,0],16.4-i*.19,.79,32)
 }
 
-function bowl(k:Fixture) {
+export function bowl(k:Fixture,filled=true) {
   k.shadow([0,.25,0],161,161)
   k.ring('satin',0xc29875,[0,2,0],39,2)
   const deform = (p:THREE.Vector3,a:number)=>{
@@ -61,6 +65,7 @@ function bowl(k:Fixture) {
   // Iron slip gathers on the exposed ridge of the pouring lip.
   k.put('glaze',0xb78858,spin([[72.8,79],[72.2,81.2],[69,82.3],[66.8,81.2]],64,deform))
 
+  if(!filled)return
   // A shallow pool below the rim, a thin meniscus and a fringe of bubbles.
   k.lathe('glossy',0x809445,[0,32,0],[[62,1.6],[57,.75],[48,0],[0,0]],40)
   const random = seeded(7199)
@@ -122,7 +127,7 @@ function teaTin(k:Fixture) {
   k.shadow([-107,.28,23],39,83)
 }
 
-function sieve(k:Fixture) {
+export function sieve(k:Fixture) {
   k.ring('steel',silver,origin,32,2.25,40,origin)
   k.ring('chrome',steel,[0,0,2.1],32,.85,36,origin)
   k.tube('chrome',silver,[[-5,-31,0],[-4,-66,0],[-3.5,-149,0],[0,-154,0],[4,-149,0],[5,-31,0]],1.87,23)

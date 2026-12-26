@@ -19,6 +19,10 @@ function kettle(k:Fixture) {
     k.put('enamel',0x39312d,new THREE.CapsuleGeometry(3.8,15,3,10),[0,0,2],[0,0,right])
     k.cylinder('light',warm(3.1),[5,0,5.7],1.54,.73,12,[right,0,0])
   })
+  pourKettle(k)
+}
+
+export function pourKettle(k:Fixture) {
   // Stamped stainless body, rolled bottom, neck and vented lid.
   k.lathe('steel',0xdfdcd6,origin,[
     [61,24],[67,24],[70,25],[71,27],[71,31],[69.8,32],[68,32.5],
@@ -84,7 +88,7 @@ function towelDish(k:Fixture) {
   }
 }
 
-function iceScoop(k:Fixture) {
+export function iceScoop(k:Fixture) {
   const shell = (u:number,v:number,r:number):XYZ=>{
     const a = Math.PI*(v-.5)
     return [(u-.5)*95+(1-u)*6*Math.cos(a),-r*Math.cos(a),r*Math.sin(a)]

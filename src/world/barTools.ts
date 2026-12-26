@@ -6,7 +6,7 @@ import {
 } from './barGeometry.ts'
 import { seeded } from './barMaterials.ts'
 
-export function pitcher(k:Fixture,pos:XYZ,angle=0,large=false) {
+export function pitcher(k:Fixture,pos:XYZ,angle=0,large=false,grounded=true) {
   k.at(pos,[0,angle,0],()=>{
     const h = large?133:109, width=large?49:42
     // The pouring lip is drawn out of the upper wall, then the profile folds
@@ -28,7 +28,7 @@ export function pitcher(k:Fixture,pos:XYZ,angle=0,large=false) {
     ],1.65,23,8)
     handle.scale(1,1,4.6)
     k.put('steel',silver,handle)
-    k.shadow([0,.4,0],width*2.8,width*2.8)
+    if(grounded)k.shadow([0,.4,0],width*2.8,width*2.8)
     if (large) {
       k.cylinder('ceramic',0xfcf2e3,[0,28,0],width-2,29,32)
       k.ring('ceramic',vanilla,[0,42,0],width-3.5,.85,32)
