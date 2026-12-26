@@ -42,7 +42,19 @@ function windowWall(b:Shop,wall:Surface) {
     b.add(geo,wall)
   }
   wallPanel(left,-w,0,3.5)
-  wallPanel(w,right,0,3.5)
+  // The prep window above the side aisle catches afternoon sun across the
+  // worktop. The oven and refrigerator block the lower part of the main arch.
+  const sx=1.917,ex=3.429,cap=3.146,mid=(sx+ex)*.5
+  wallPanel(w,sx,0,3.5)
+  wallPanel(ex,right,0,3.5)
+  wallPanel(sx,ex,0,sill)
+  wallPanel(sx,ex,cap,3.5)
+  for(const x of [sx,ex]) b.box([x,(cap+sill)*.5,-.087],[.042,cap-sill,.196],frame)
+  b.box([mid,cap,-.087],[ex-sx,.044,.196],frame)
+  b.box([mid,sill-.027,-.085],[ex-sx+.09,.061,.336],'beech',.007)
+  for(let i=0;i<=4;i++) b.box([sx+(ex-sx)*i/4,(cap+sill)*.5,-.14],[.024,cap-sill,.049],frame)
+  for(let i=0;i<5;i++) b.box([mid,sill+(cap-sill)*i/5,-.14],[ex-sx,.024,.049],frame)
+  b.plane([mid,(cap+sill)*.5,-.179],[ex-sx,cap-sill],'glass')
   wallPanel(-w,w,0,sill)
   const arch=surfaceGrid(40,6,(s,t)=>{
     const x=-w*Math.cos(s*pi), y=top(x)

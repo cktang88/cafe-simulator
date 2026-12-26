@@ -28,8 +28,8 @@ export function finish(kind: Finish): T.Material {
     })
   }
   switch (kind) {
-    case 'wood': return mapped('wood',.7, .94, linear(1.7,1.75,1.7))
-    case 'beech': return mapped('wood',.45,.64,linear(4.9,6,5.8))
+    case 'wood': return mapped('wood',.7, .94, linear(1.58,2.17,2.32))
+    case 'beech': return mapped('wood',.45,.64,linear(3.66,8.9,9.25))
     case 'plaster': return mapped('plaster',.76, .9, linear(2.27,2.05,1.88))
     case 'tile': return mapped('tile',.86,.94,linear(.78,.64,.53))
     case 'concrete': return mapped('concrete',.76,.79,linear(1.8,1.56,1.37))
@@ -44,20 +44,20 @@ export function finish(kind: Finish): T.Material {
     case 'pottery': return standard({color:0xfffbf1, roughness:.21, metalness:.025})
     case 'glass':
     case 'smoke': return standard({
-      color:kind==='glass'?0xdcf2e8:0x453429, transparent:true, roughness:.068,
-      metalness:.15, envMapIntensity:2.1, opacity:kind==='glass'?.14:.29, depthWrite:false,
+      color:kind==='glass'?0x968d78:0x423529, transparent:true, roughness:.068,
+      metalness:.15, envMapIntensity:1.75, opacity:kind==='glass'?.064:.148, depthWrite:false,
     })
     case 'milk': return standard({roughness:.31,color:0xfff1cc})
     case 'crumb': return standard({map:texture('crumb-d',true), roughness:.82, side:T.DoubleSide})
     case 'glaze': return standard({map:texture('crumb-d',true), roughness:.28, metalness:.066})
-    case 'leaf': return standard({map:texture('leaf-d',true), roughness:.365, side:T.DoubleSide})
+    case 'leaf': return standard({map:texture('leaf-d',true),color:linear(1.18,1.16,1.35), emissive:linear(.005,.008,.001),roughness:.341, side:T.DoubleSide})
     case 'towel': case 'rug': return standard({
       map:texture(kind+'-d',true), normalMap:texture('linen-n'), normalScale:new T.Vector2(.72,.72),
       side:T.DoubleSide, roughness:.91,
     })
     case 'paper': return standard({roughness:.81, map:texture('crumb-d',true), side:T.DoubleSide})
     case 'flour': return standard({
-      map:texture('flour',true), roughness:.87, transparent:true, depthWrite:false,
+      map:texture('flour',true), roughness:.87, opacity:.43, transparent:true, depthWrite:false,
     })
     case 'glow': return standard({color:0xd39146, roughness:.15, emissive:linear(2.14,1.04,.32),metalness:.13})
     case 'sky': case 'fall': case 'heat': case 'cool': {

@@ -11,10 +11,10 @@ function wallClock(b:Shop,minutes:number) {
   b.ring([0,0,.037],.244,.009,'rubber',42,0)
   for (let i=0;i<60;i++) {
     b.at([0,0,.039],[0,0,i*pi/30],()=>{
-      b.box([0,i%5?.217:.206,0],i%5?[.003,.01,.002]:[.007,.031,.003],0x281f17)
+      b.box([0,i%5?.217:.206,0],i%5?[.004,.016,.002]:[.01,.039,.003],0x281f17)
     })
   }
-  for(const [angle,r,width] of [[minutes/60,.163,.008],[minutes/720,.111,.016]]) {
+  for(const [angle,r,width] of [[minutes/60,.173,.013],[minutes/720,.12,.021]]) {
     b.at([0,0,.044],[0,0,-2*pi*angle],()=>b.box([0,r*.44,width*.2],[width,r*1.12,.003],'rubber'))
   }
   b.cyl([0,0,.049],.021,.009,'rubber',.021,16,[half,0,0])
