@@ -69,6 +69,24 @@ export function serving(r:PrepRecipe,base?:string,separateIce=false) {
   return cup
 }
 
+// Opaque tableware sits still while coffee and milk rise. Moving only
+// the shell to the counter pass keeps an accurate sun shadow, contact
+// and reflections on the porcelain at no per-frame draw cost. Glass
+// stays with the liquid so transparent layers still sort correctly.
+export function lightVessels(s:PrepShot){
+  for(const cup of s.live.children){
+    if(!cup.name.startsWith('drink-'))continue
+    const shell=cup.getObjectByName('serving-vessel')
+    if(!shell||shell.children.some(o=>o instanceof T.Mesh&&o.material.transparent))continue
+    s.still.attach(shell)
+    for(const decal of cup.children.slice()){
+      if(decal instanceof T.Mesh&&decal.material.transparent&&decal.material.isMeshBasicMaterial){
+        s.still.attach(decal)
+      }
+    }
+  }
+}
+
 export function clearShot(s:PrepShot) {
   for(const root of [s.still,s.live]){
     root.traverse(m=>{if(m instanceof T.InstancedMesh)m.dispose()})

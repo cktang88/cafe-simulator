@@ -102,7 +102,9 @@ export function makeDrink(p:ProductDesign, detail = true, serving?:{counter?:boo
   const inside = group(root)
   inside.scale.setScalar(.001)
   const cup = vessel(p,serving?.takeaway), blend = drinkBlend(p,serving?.counter)
-  makeVessel(inside,cup,detail)
+  const shell=group(inside)
+  shell.name='serving-vessel'
+  makeVessel(shell,cup,detail)
   const body = group(inside)
   const column = cup.clear ? fillColumn(body,cup,p,blend,detail) : undefined
   const ice = p.temp==='iced' ? chilled(body,blend,cup,detail,p.base==='matcha-tonic',hasLemon(p),serving?.separateIce) : undefined

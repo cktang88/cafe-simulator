@@ -7,7 +7,7 @@ import {createGame} from '../sim'
 import {preparation} from '../sim/preparation'
 import {vessel} from './drinkware'
 import {prepStep} from './prepSteps'
-import {motion,clearShot} from './prepStage'
+import {motion,clearShot,lightVessels} from './prepStage'
 import {espressoSpout,espressoTrayY} from './barMachine'
 
 test('every takeaway drink ends in a labeled cup with a level base and room for foam',async()=>{
@@ -84,6 +84,32 @@ test('the final gesture carries the lid to the rim after every cube has landed',
     assert(leftCounter)
     assert(!held.visible)
     assert(lid.position.distanceTo(new T.Vector3(cup.position.x,level,cup.position.z))<.0001)
+    clearShot(s)
+  }
+})
+
+test('fixed opaque vessels retain their pose in the lit counter pass while milk still rises',async()=>{
+  const {brand,products}=createGame()
+  for(const [id,takeaway,opaque] of [['latte-hot',false,true],['latte-hot',true,true],['latte-iced',false,false],['mocha-hot',false,false]] as const){
+    const product=products.find(p=>p.id===id)!
+    const order={takeaway,modifier:''}
+    const step=preparation(product,order).at(product.temp==='iced'?-2:-1)!
+    const s=await prepStep({product,brand,order,detail:false},step)
+    s.pose(motion(.1,.03,0))
+    const shell=s.live.getObjectByName('serving-vessel')!
+    const pose=shell.getWorldPosition(new T.Vector3())
+    const rotation=shell.getWorldQuaternion(new T.Quaternion())
+    const size=shell.getWorldScale(new T.Vector3())
+    const surface=s.live.getObjectByName('liquid-surface')!
+    const initial=surface.getWorldPosition(new T.Vector3()).y
+    lightVessels(s)
+    assert.equal(!!s.still.getObjectByName('serving-vessel'),opaque,id)
+    assert.equal(!!s.live.getObjectByName('serving-vessel'),!opaque,id)
+    s.pose(motion(2,.48,1))
+    assert(shell.getWorldPosition(new T.Vector3()).distanceTo(pose)<1e-8)
+    assert(shell.getWorldQuaternion(new T.Quaternion()).angleTo(rotation)<1e-6)
+    assert(shell.getWorldScale(new T.Vector3()).distanceTo(size)<1e-8)
+    assert(surface.getWorldPosition(new T.Vector3()).y>initial)
     clearShot(s)
   }
 })

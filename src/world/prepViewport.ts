@@ -9,7 +9,7 @@ import {ibl} from './probe'
 import {fast} from './fast'
 import {dialProjection} from './prepDial'
 import {trimStation} from './prepFrustum'
-import {clearShot,type Motion,type PrepShot} from './prepStage'
+import {clearShot,lightVessels,type Motion,type PrepShot} from './prepStage'
 
 export interface Framing {
   width:number
@@ -151,6 +151,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
       l.staticRoot.add(bar)
     }
     for(const [key,o] of stations)o.visible=key===name
+    lightVessels(next)
     l.staticRoot.add(next.still)
     l.actors.add(next.live)
     await env
