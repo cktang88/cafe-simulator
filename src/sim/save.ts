@@ -1,3 +1,4 @@
+import { validDesign, validPieces } from './design'
 import {
   bases, BATCH_SIZE, campaigns, decorCatalog, flavors, ingredients, LAYOUT_COLUMNS, LAYOUT_ROWS,
   MAX_HOUR, MAX_LOAN, MAX_PRODUCTS, MAX_SPECIALS, MAX_STAFF, MIN_HOUR, themes, toppings,
@@ -97,6 +98,8 @@ function validBusiness(g: Game): boolean {
   const d = g.decor
   if (!plain(d) || !Array.isArray(d.layout) || d.layout.length !== LAYOUT_ROWS*LAYOUT_COLUMNS ||
       !d.layout.every(id => id === null || decorCatalog.some(f => f.id === id)) ||
+      (d.design !== undefined && !validDesign(d.design)) ||
+      (d.pieces !== undefined && !validPieces(d.pieces,d.layout)) ||
       !Array.isArray(d.unlocked) || !distinct(d.unlocked) || !d.unlocked.includes(d.theme) ||
       !d.unlocked.includes('oak') || !d.unlocked.every(id => themes.some(t => t.id === id))) return false
   if (!Array.isArray(g.staff) || g.staff.length !== employees.length || !g.staff.every(e => {

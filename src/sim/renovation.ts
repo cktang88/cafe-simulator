@@ -1,0 +1,71 @@
+import {decorCatalog} from './catalog'
+import {planningOnly,canSpend,spend,cents} from './common'
+import {resolveDesign,validDesign,validPieces,type InteriorDesign,type Pieces,type Detail} from './design'
+import type {Game, Decor, Result} from './types'
+
+export interface Plan {
+  design:InteriorDesign
+  layout:Decor['layout']
+  pieces:Pieces
+}
+export function currentPlan(d:Decor):Plan {
+  return {
+    design:{...resolveDesign(d.theme,d.design)},
+    layout:[...d.layout],
+    pieces:d.layout.map((_,i)=>d.pieces?.[i]?{...d.pieces[i]!}:null),
+  }
+}
+
+// Price the finished room. Moving or swapping items is always free, including
+// when a series of moves passes through an empty square in the editor.
+const trades:[string,number,Detail[]][]=[
+  ['Walls & ceiling',72,['walls','wall','ceiling','overhead','windowArc','mullions','awning','iron']],
+  ['Flooring',112,['floor','tile','contrast','grout','tileWidth','tileAngle','joint']],
+  ['Service bar',85,['worktop','counter','facing','backsplash','edge','panels','enamel']],
+  ['Joinery',56,['timber','wood','trim','sheen','fittings','metal','table','corner','bend','thickness','chair','base']],
+  ['Upholstery',34,['upholstery','textile','quilting']],
+  ['Lighting',42,['bulb','brightness','drop','diameter','shade']],
+  ['Styling',24,['arrangement','art','retail','rug','foliage','board','paper','ink','accent','ceramic','lettering','motif']],
+]
+export function renovationQuote(g:Game,p:Plan){
+  const before=currentPlan(g.decor)
+  const count=(items:Plan['layout'],id:string)=>items.filter(x=>x===id).length
+  const lines:{name:string;cost:number}[]=[]
+  for(const item of decorCatalog){
+    const delta=count(p.layout,item.id)-count(before.layout,item.id)
+    if(delta)lines.push({name:(delta>0?'Buy ':'Trade ')+Math.abs(delta)+' × '+item.name,cost:delta*item.cost*(delta<0?.5:1)})
+  }
+  const materials=g.day===1?0:1
+  for(const [name,cost,keys] of trades){
+    if(keys.some(k=>p.design[k]!==before.design[k]))lines.push({name,cost:materials*cost})
+  }
+  // Count edited finishes by furnishing, irrespective of slot and orientation.
+  const finishes=(plan:Plan)=>plan.pieces.flatMap((piece,i)=>{
+    if(!piece)return []
+    const {turns,...rest}=piece
+    return Object.keys(rest).length?[plan.layout[i]+' '+JSON.stringify(rest,Object.keys(rest).sort())]:[]
+  })
+  const prior=finishes(before)
+  let reworked=0
+  for(const finish of finishes(p)){
+    const ix=prior.indexOf(finish)
+    if(ix<0)reworked++
+    else prior.splice(ix,1)
+  }
+  if(reworked)lines.push({name:'Custom finishes × '+reworked,cost:materials*8*reworked})
+  return {lines,total:cents(lines.reduce((sum,item)=>sum+item.cost,0))}
+}
+
+export function renovate(g:Game,p:Plan):Result {
+  const closed=planningOnly(g)
+  if(closed)return closed
+  if(!p||!validDesign(p.design)||!Array.isArray(p.layout)||p.layout.length!==g.decor.layout.length||
+     !p.layout.every(item=>item===null||decorCatalog.some(f=>f.id===item))||!validPieces(p.pieces,p.layout))
+    return 'Check your floor plan and finishes.'
+  const {total}=renovationQuote(g,p)
+  const error=canSpend(g,total)
+  if(error)return error
+  spend(g,'improvements',total)
+  Object.assign(g.decor,structuredClone({design:p.design,pieces:p.pieces,layout:p.layout}))
+  return null
+}

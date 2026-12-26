@@ -160,6 +160,7 @@ export function setTheme(g: Game, id: string): Result {
     g.decor.unlocked.push(id)
   }
   g.decor.theme = id
+  delete g.decor.design
   return null
 }
 
@@ -179,6 +180,7 @@ export function placeFurniture(g: Game, slot: number, id: string | null): Result
   const error = canSpend(g, cost)
   if (error) return error
   spend(g, 'improvements', cost)
+  if (g.decor.pieces && g.decor.layout[slot] !== id) g.decor.pieces[slot] = null
   g.decor.layout[slot] = id
   return null
 }
@@ -207,5 +209,7 @@ export function swapFurniture(g: Game, a: number, b: number): Result {
   const old = layout[a]
   layout[a] = layout[b]
   layout[b] = old
+  const p = g.decor.pieces
+  if (p) [p[a],p[b]] = [p[b],p[a]]
   return null
 }
