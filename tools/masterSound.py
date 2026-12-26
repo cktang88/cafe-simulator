@@ -16,7 +16,7 @@ takes = {
     "pack": (.311, 1.45), "plate": (.029, .94), "serve": (.122, .57), "door": (0, .68),
 }
 music = ("morning", "dusk", "noon", "quiet", "apricot", "rain")
-beds = {"conversation": 27.6, "typing": 28.2, "closed": 21.3}
+beds = {"conversation": 27.6, "typing": 28.2, "closed": 21.3, "shower": 19.1, "call": 36.6}
 def master(name):
     with wave.open(str(source/(name + ".wav"))) as raw:
         assert raw.getsampwidth() == 2
@@ -30,17 +30,30 @@ def master(name):
         # Correct the inter-channel imbalance before panning in the game.
         # The raw café capture has an unusually strong out-of-phase side.
         # Preserve some width and move the voices back into the center.
-        if name in ("closed","conversation"):
+        if name in ("closed","conversation","shower"):
             y *= np.mean(np.std(y,axis=0))/np.std(y,axis=0)
-            if name=="conversation":
+            if name in ("conversation","shower"):
                 mid=y.mean(axis=1,keepdims=True)
                 y=(mid+.31*(y-mid))*1.54
+        # Take the edge off close glass ticks and roll the HVAC out
+        # of the distant phone ambience. No spoken lines are attached.
+        filters={"call":"highpass=f=144,lowpass=f=3550","shower":"highpass=f=83,lowpass=f=8700"}
         y*=10**(beds[name]/20)
-        y=y/(1+(np.abs(y)/.87)**4)**.25
+        if name=="call":
+            # One close syllable 2.5s in breaks the background perspective.
+            time=np.arange(len(y))/rate
+            y*=np.interp(time,[1.84,2.26,2.91,3.32],[1,.48,.58,1])[:,None]
+        limit={"shower":.123,"typing":.369}.get(name,.87)
+        y=y/(1+(np.abs(y)/limit)**4)**.25
+        # The final filter's impulse response should run across the loop.
+        # Warm it up on the end, then remove this lead-in before encoding.
+        lead=int(.18*rate)
+        y=np.concatenate([y[-lead:],y])
+        chain=filters.get(name,"highpass=f=80:width_type=q:width=0.74")+",atrim=start_sample="+str(lead)+",asetpts=N/SR/TB"
         subprocess.run(["ffmpeg","-y","-loglevel","error","-f","s16le","-ar",str(rate),"-ac",str(y.shape[1]),
-            "-i","pipe:0","-af","highpass=f=80:width_type=q:width=0.74","-codec:a","libmp3lame","-b:a","96k",
+            "-i","pipe:0","-af",chain,"-codec:a","libmp3lame","-b:a","96k",
             str(target/(name+".mp3"))],input=np.round(y*32765).astype("<i2").tobytes(),check=True)
-        print(name,round(len(y)/rate,3),flush=True)
+        print(name,round((len(y)-lead)/rate,3),flush=True)
         return
     if name in takes:
         start, end=takes[name]
