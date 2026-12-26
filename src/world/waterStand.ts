@@ -75,13 +75,13 @@ export function waterStand(m:Palette,g:Game,watch?:OnPrint){
     const {ground,ink,accent}=printColors(d)
     c.fillStyle=ground;c.fillRect(0,0,768,342)
     c.strokeStyle=accent;c.lineWidth=3;c.strokeRect(12,12,744,318)
-    stamp(c,g.brand,384,82,54,ground)
+    stamp(c,g.brand,384,68,44,ground)
     c.textAlign='center'
     c.fillStyle=ink
-    c.font='bold 76px '+lettering(d)
-    c.fillText(self?'Return dishes':'Fresh water',384,216,688)
-    c.font='500 36px "DM Sans Variable", sans-serif'
-    c.fillText(self?'Please use the tray. Thank you!':'We’ll clear your table.',384,286,679)
+    c.font='bold 82px '+lettering(d)
+    c.fillText(self?'Return dishes':'Fresh water',384,203,688)
+    c.font='600 52px "DM Sans Variable", sans-serif'
+    c.fillText(self?'Use the tray, please':'We clear tables',384,286,679)
   },watch)
   const notice=group(root,-.207,0,-.229)
   box(notice,m.trim,0,.012,0,.345,.024,.076,.005)
