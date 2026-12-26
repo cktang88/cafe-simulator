@@ -40,11 +40,29 @@ export function applyAOBytes(root: T.Object3D, bytes: ArrayBuffer): boolean {
     if (unique.has(mesh.geometry)) repeated.add(mesh.geometry)
     unique.add(mesh.geometry)
   })
+  // A palette may be shared with moving doors, stock or furniture outside
+  // this bake. Enabling vertex colors on those other geometries would sample
+  // a missing attribute. Only clone materials which need that flag changed.
+  // Station templates already consume vertex colors and retain their shared
+  // geometry/material references when lighting arrives after cloning.
+  const local = new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>()
   for (const mesh of meshes) {
     if (repeated.has(mesh.geometry)) mesh.geometry = mesh.geometry.clone()
+    const source = mesh.material
+    if (!source.vertexColors) {
+      let baked = local.get(source)
+      if (!baked) {
+        baked = source.clone()
+        baked.vertexColors = true
+        baked.onBeforeCompile = source.onBeforeCompile
+        baked.customProgramCacheKey = source.customProgramCacheKey
+        local.set(source,baked)
+      }
+      mesh.material = baked
+    }
   }
   let cursor = 0
-  for (const {geometry,material} of meshes) {
+  for (const {geometry} of meshes) {
     const count = geometry.attributes.position.count
     if (!tinted.has(geometry)) {
       const old = geometry.attributes.color
@@ -58,10 +76,6 @@ export function applyAOBytes(root: T.Object3D, bytes: ArrayBuffer): boolean {
         else color.setXYZ(i,r,g,b)
       }
       geometry.setAttribute('color', color)
-      if (!material.vertexColors) {
-        material.vertexColors = true
-        material.needsUpdate = true
-      }
       tinted.add(geometry)
     }
     cursor += count

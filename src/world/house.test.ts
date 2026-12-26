@@ -26,6 +26,12 @@ test('Entrance leaf transforms and shop bounce light match every décor palette'
    assert.equal(dynamic.getObjectByName('entrance')?.children.length,2)
    assert.equal(staticMeshes(dynamic).length,0,'hinged objects are not baked')
    assert(applyAOBytes(root,bytes),theme+' bake is stale')
+   for(const material of [m.wood,m.trim,m.brass,m.iron,m.ceramic]){
+     assert.equal(material.vertexColors,false,theme+' should not darken unbaked fixtures')
+   }
+   dynamic.traverse(o=>{
+     if(o instanceof T.Mesh && !o.geometry.hasAttribute('color'))assert.equal(o.material.vertexColors,false)
+   })
    const meshes=staticMeshes(root)
    const vertices=meshes.reduce((n,m)=>n+m.geometry.attributes.position.count,0)
    assert.ok(vertices<350000,'architectural vertex budget')

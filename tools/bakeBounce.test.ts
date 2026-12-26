@@ -15,6 +15,7 @@ test('parallel panels exchange colored light and respect occlusion',t=>{
   const sample=(bounces:number,blocked=false)=>{
     const plane=new T.Mesh(new T.PlaneGeometry(1,1,4,4),new T.MeshStandardMaterial())
     const wall=plane.clone()
+    const unbaked=plane.material
     wall.position.z=.36
     wall.rotation.y=Math.PI
     const group=new T.Group()
@@ -27,6 +28,9 @@ test('parallel panels exchange colored light and respect occlusion',t=>{
     })
     const bytes=readFileSync(file)
     assert.ok(applyAOBytes(group,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)))
+    assert.equal(unbaked.vertexColors,false)
+    assert.equal(plane.material,wall.material)
+    assert.equal(plane.material.vertexColors,true)
     return plane.geometry.getAttribute('color')
   }
   const direct=sample(0), once=sample(1), twice=sample(2), shadow=sample(0,true)
