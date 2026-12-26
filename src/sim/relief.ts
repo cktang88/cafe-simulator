@@ -78,7 +78,7 @@ const notes:Record<string,readonly [boolean,string][]>={
 }
 
 export function reliefRequest(g:Game){
-  if(g.phase!=='planning'||g.today.relief||g.day<5)return
+  if(g.phase!=='planning'||g.today.relief||g.today.referral||g.day<5)return
   // One note per shop every four days at most. Rotate between people who
   // qualify. Declining or just opening is always fine.
   const recent=g.history.slice(-24).reverse()

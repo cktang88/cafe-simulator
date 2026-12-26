@@ -115,6 +115,19 @@ function testedRecipe(g:Game,id:string,station:'espresso'|'prep'){
   const base=bases.find(b=>b.temps.some(t=>t&&b.id+'-'+t===id))
   return !!base&&drinkStation({category:base.category,base:base.id})===station
 }
+function validReferral(g:Game,l:Ledger){
+  const q=l.referral
+  if(q===undefined)return true
+  if(!plain(q)||!knownStaff(q.id)||!productId(g,q.product)||l.day<6||l.relief)return false
+  const current=l.day===g.day
+  if(current&&g.preorder)return false
+  if(current&&g.phase==='planning')return q.ticket===undefined&&q.paid===undefined&&q.rating===undefined
+  if(!q.ticket||!sequenceId(q.ticket,'order-',g.sequence))return false
+  if(q.paid===undefined)return q.rating===undefined&&current&&(g.phase==='open'||g.phase==='closing')
+  if(!dollars(q.paid,0,l.sales))return false
+  return q.paid===0?q.rating===undefined:integer(q.rating!,1,5)&&(l.byProduct?.[q.product]??0)>=3
+}
+
 function validLeave(g:Game,l:Ledger){
   const sick=l.sick
   if(sick===undefined)return true
@@ -158,7 +171,7 @@ function validCover(g:Game,l:Ledger){
 }
 
 function validLedger(g: Game, l: Ledger, day: number): boolean {
-  return plain(l) && l.day === day && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+  return plain(l) && l.day === day && validReferral(g,l) && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     (l.hours===undefined||plain(l.hours)&&(day<g.day||g.phase==='report')&&
       Object.keys(l.hours).filter(id=>id!==l.sick?.relief?.id).length<=MAX_STAFF&&
       Object.entries(l.hours).every(([id,h])=>knownStaff(id)&&numeric(h,.25,10)&&integer(h*4)))&&
@@ -421,6 +434,12 @@ export function validateGame(data: unknown): data is Game {
       !distinct(g.products.map(p => p.id)) || !distinct(g.products.map(p => p.name.toLowerCase())) ||
       g.products.filter(p=>p.rotation).length>1 || g.products.filter(p=>p.spotlight).length>1 ||
       g.products.filter(p => p.special).length > MAX_SPECIALS || !validPantry(g) || !validBusiness(g) || !validService(g)) return false
+  const recommendation=g.today.referral
+  if(recommendation?.ticket){
+    const o=g.orders.find(order=>order.id===recommendation.ticket)
+    if(recommendation.paid===undefined?(!o||o.party!==3||!o.takeaway||o.preorder||
+      o.arrivedAt!==g.openHour*60||o.items.length!==1||o.items[0].productId!==recommendation.product):!!o)return false
+  }
   if (g.departures!==undefined && ((g.phase!=='open'&&g.phase!=='closing') ||
       !Array.isArray(g.departures) || g.departures.length>16 ||
       !g.departures.every(d=>plain(d)&&integer(d.portrait,0,15)&&numeric(d.at,g.openHour*60,g.time)) ||

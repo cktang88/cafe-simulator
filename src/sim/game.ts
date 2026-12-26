@@ -1,3 +1,4 @@
+import {queueReferral} from './referrals'
 import {recordAttendance,restoreRota,openRota} from './relief'
 import { MINUTES_PER_SECOND, RENT } from './catalog'
 import { fixedCosts, makeStaff } from './business'
@@ -40,10 +41,10 @@ export function openDay(g: Game): Result {
   g.nextIncident = scheduleIncident(g,true)
   log(g, `${g.brand.name} is open for day ${g.day}.`)
   const pickup=preorderPlan(g)
-  if(pickup){
-    // The regular is waiting outside. Give their batch a short head start
+  if(pickup||queueReferral(g)){
+    // The pickup is waiting outside. Give the batch a short head start
     // without replacing the first walk-in or holding back the morning rush.
-    queuePreorder(g,pickup.ticket)
+    if(pickup)queuePreorder(g,pickup.ticket)
     setWalkIn(g,g.time+3)
     return null
   }

@@ -208,6 +208,7 @@ export interface Incident {
   options: {label: string; detail: string; cost: number}[]
 }
 export interface Ledger {
+  referral?: import('./referrals').Referral
   sick?: import('./callOut').SickLeave
   relief?: import('./relief').Request // one day's change to the regular rota
   hours?: Record<string,number> // actual time on shift by employee

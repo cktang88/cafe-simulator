@@ -1,3 +1,4 @@
+import {settleReferral} from './referrals'
 import { ingredients } from './catalog'
 import { cents, log, money, planningOnly } from './common'
 import { preorderTicket, returningChoice } from './customers'
@@ -85,7 +86,7 @@ export function queuePreorder(g:Game,ticket:Order){
 }
 
 export function settlePickup(g:Game,ticket:Order,rating=0) {
-  if(!ticket.preorder||!g.preorder)return
+  if(!ticket.preorder||!g.preorder)return settleReferral(g,ticket,rating)
   const last=g.preorder.until===g.day
   if(!last&&rating>=3)return
   delete g.preorder
