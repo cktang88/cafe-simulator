@@ -12,42 +12,29 @@ function release(lens:Lens){
 
 export function CupPreview({brand}:{brand:Brand}){
  const canvas=useRef<HTMLCanvasElement>(null)
- const ref=useRef(brand);ref.current=brand
+ const latest=useRef(brand);latest.current=brand
  const redraw=useRef<()=>void>(()=>{})
  const [failed,fail]=useState(false)
  useEffect(()=>{
-  let dead=false,lens:Lens|undefined
-  let observer:ResizeObserver|undefined,timeout=0
-  async function show(){
-    const [{Lens},{frameIntro,intro}]=await Promise.all([import('./world/lens'),import('./world/intro')])
+  let dead=false,timeout=0
+  let dispose=()=>{}
+  const el=canvas.current!
+  void import('./world/displayCup').then(({displayCup})=>{
     if(dead)return
-    const el=canvas.current!
-    const l=lens=new Lens(el,true)
-    const label=await intro(l,ref.current)
-    if(dead)return
-    let resized=true
-    const apply=()=>{
-     if(dead)return
-     if(resized){
-       l.resize(el.clientWidth,el.clientHeight)
-       frameIntro(l)
-     }
-     label(ref.current)
-     l.render(true,resized);resized=false
-     el.classList.add('shown')
-    }
-    redraw.current=()=>{clearTimeout(timeout);timeout=window.setTimeout(apply,l.software?115:24)}
-    observer=new ResizeObserver(()=>{resized=true;redraw.current()})
-    observer.observe(el)
+    const preview=displayCup(el,latest.current)
+    dispose=preview.dispose
+    redraw.current=()=>{clearTimeout(timeout);timeout=window.setTimeout(()=>preview.print(latest.current),42)}
     void document.fonts.ready.then(()=>{if(!dead)redraw.current()})
-  }
-  void show().catch(e=>{console.error('Cup preview',e);fail(true)})
-  return ()=>{dead=true;observer?.disconnect();clearTimeout(timeout);if(lens)release(lens)}
+  }).catch(()=>{if(!dead)fail(true)})
+  return ()=>{dead=true;dispose();clearTimeout(timeout)}
  },[])
  useEffect(()=>redraw.current(),[brand])
- return <div className="hero-world" style={{backgroundImage:'url('+art('intro')+')'}}><canvas ref={canvas}/>{failed&&<small>Enable WebGL 2 for live 3D</small>}</div>
+ return <div className={'hero-world'+(failed?' no-gl':'')}>
+   <div className="countertop" style={{backgroundImage:'url('+art(failed?'intro':'countertop')+')'}}/>
+   <canvas ref={canvas} title="Drag to turn the cup" aria-label="Your café on a 3D cup"/>
+   {failed&&<small>Enable WebGL 2 for a live cup preview</small>}
+ </div>
 }
-
 interface WorldProps {g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
 export function World(props:WorldProps){
  const {g,view,explore,quality}=props
