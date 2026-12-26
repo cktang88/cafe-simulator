@@ -28,7 +28,7 @@
 .view-canvas[data-ready=true] canvas{opacity:1}
 .view-canvas canvas:active{cursor:grabbing}
 .finder-frame{pointer-events:none;background:linear-gradient(#10090478,transparent 21%,transparent 77%,#140d0787)}
-.shot-select{bottom:max(4.3vh,23px);left:3vw}
+.shot-select{color:#fff6e3;bottom:max(4.3vh,23px);left:3vw}
 .shot-select label{min-width:143px;justify-content:flex-start;padding:0 14px 0 9px;position:relative;border-right:1px solid #ffedd13b}
 .shot-select label svg:first-child{color:var(--foil)}
 .shot-select label svg:last-child{margin-left:auto}

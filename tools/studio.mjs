@@ -34,6 +34,8 @@ const shot=async(name)=>{
 async function fit(){
   const bad=await page.evaluate(()=>{
     const issues=[]
+    const camera=document.querySelector('.shot-select label')
+    if(!camera||getComputedStyle(camera).color!=='rgb(255, 246, 227)')issues.push('Camera label lacks light-on-dark contrast')
     for(const q of ['.drawing-pages','.drawing-book>footer','.drawing-tools','.shot-select','.floor-drawing']){
       const e=document.querySelector(q)
       if(e&&e.scrollWidth>e.clientWidth+2)issues.push(q+' overflow by '+(e.scrollWidth-e.clientWidth))
