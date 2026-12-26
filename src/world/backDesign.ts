@@ -33,8 +33,10 @@ export function houseMaterial(kind:Finish,d:D){
     const petal=d.backsplash==='petal'
     return tilework(d,d.backsplash,2,2,petal?d.panels:d.ceramic,petal?d.ceramic:d.panels,0,.42)
   }
-  if(kind==='marble'&&benchFinish(d)!=='marble'){
-    return counterMaterial(d,2.621/1.34,.641/.43)
+  if(kind==='marble'){
+    const pastry=benchFinish(d)==='marble'&&d.worktop!=='marble'
+    const finish=pastry?{...d,worktop:'marble' as const,counter:'#fff0db'}:d
+    return counterMaterial(finish,2.621/1.34,.641/.43)
   }
 }
 

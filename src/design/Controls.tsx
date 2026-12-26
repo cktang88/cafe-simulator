@@ -10,7 +10,7 @@ export const labels:Record<Detail,string>={
   wall:'Wall color',wood:'Timber stain',ceiling:'Ceiling color',metal:'Hardware',tile:'Field color',
   walls:'Wall finish',overhead:'Ceiling finish',floor:'Floor',facing:'Counter face',backsplash:'Backsplash',
   worktop:'Countertop',timber:'Wood species',sheen:'Surface finish',fittings:'Hardware finish',
-  table:'Top shape',base:'Legs',chair:'Chair back',textile:'Seat material',quilting:'Cushions',
+  tabletop:'Top material',edging:'Edge band',table:'Top shape',base:'Legs',chair:'Chair back',textile:'Seat material',quilting:'Cushions',
   sconce:'Wall lights',wallLight:'Wall brightness',
   dressing:'Window dressing',privacy:'Screen height',aisle:'Center aisle',aisleWidth:'Aisle width',
   arrangement:'Table setting',shade:'Pendant',mullions:'Window bars',awning:'Awning',art:'Wall art',
@@ -20,6 +20,7 @@ export const labels:Record<Detail,string>={
   shelving:'Bar shelves',taskLight:'Shelf lighting',bulb:'Warmth',brightness:'Intensity',drop:'Pendant drop',diameter:'Shade width',
 }
 const pretty:Record<string,string>={
+  counter:'Match bar',nero:'Black marble',wood:'House wood',trim:'Timber',metal:'Metal',
   opal:'Opal disk',guard:'Wire guard',gooseneck:'Gooseneck',
   brass:'Brass inlay',mosaic:'Tile mosaic',flatweave:'Woven runner',open:'Clear glass',shutters:'Wood shutters',etched:'Etched band',
   pottery:'Potter’s studio',minimal:'Minimal',coffee:'Roastery',library:'Library',bakery:'Bakehouse',bagels:'Bagel shop',frame:'Framed',petal:'Petal tile',checker:'Check',diamond:'Diagonal',fishscale:'Scallop',subway:'Subway tile',
@@ -104,7 +105,7 @@ export const fields={
     ['Counter display',['shelving','taskLight','board','lettering','paper','ink','motif']],
   ],
   seating:[
-    ['Tables',['table','corner','thickness','base','arrangement']],
+    ['Tables',['table','tabletop','topTint','edging','corner','thickness','base','arrangement']],
     ['Seating',['chair','bend','textile','quilting','upholstery']],
     ['Woodwork',['timber','wood','trim','sheen','iron','metal']],
   ],
@@ -120,7 +121,7 @@ export const fields={
   ],
   colors:[
     ['Architecture',['wall','ceiling','trim','panels','tile','contrast','grout']],
-    ['Furniture & bar',['wood','upholstery','iron','metal','counter','enamel','ceramic']],
+    ['Furniture & bar',['wood','topTint','upholstery','iron','metal','counter','enamel','ceramic']],
     ['Graphics',['paper','ink','accent']],
   ],
 } as const satisfies Record<string,readonly (readonly [string,readonly Detail[]])[]>
@@ -131,9 +132,9 @@ export function forPiece(id:string|null,hasLamp=false):Detail[]{
     case 'plant':return ['ceramic','metal']
     case 'lamp':return ['shade','diameter','bulb','iron','metal']
     case 'shelf':return ['timber','wood','trim','metal','sheen']
-    case 'stool':return ['corner','thickness','textile','upholstery','timber','wood','trim','metal','iron','sheen',...setting]
+    case 'stool':return ['tabletop','topTint','edging','corner','thickness','textile','upholstery','timber','wood','trim','metal','iron','sheen',...setting]
     case 'bench':case 'sofa':
-      return ['table','base','corner','thickness','quilting','textile','upholstery','timber','wood','trim','metal','iron','sheen',...setting]
-    default:return ['table','base','corner','thickness','chair','bend','textile','upholstery','timber','wood','trim','metal','iron','sheen',...setting]
+      return ['table','tabletop','topTint','edging','base','corner','thickness','quilting','textile','upholstery','timber','wood','trim','metal','iron','sheen',...setting]
+    default:return ['table','tabletop','topTint','edging','base','corner','thickness','chair','bend','textile','upholstery','timber','wood','trim','metal','iron','sheen',...setting]
   }
 }

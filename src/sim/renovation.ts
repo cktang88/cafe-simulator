@@ -22,7 +22,7 @@ const trades:[string,number,Detail[]][]=[
   ['Walls & ceiling',72,['walls','wall','ceiling','overhead','windowArc','mullions','awning','iron','dressing','privacy','curtain']],
   ['Flooring',112,['floor','tile','contrast','grout','tileWidth','tileAngle','joint']],
   ['Service bar',85,['worktop','counter','facing','backsplash','edge','panels','enamel']],
-  ['Joinery',56,['timber','wood','trim','sheen','fittings','metal','table','corner','bend','thickness','chair','base']],
+  ['Joinery',56,['timber','wood','trim','sheen','fittings','metal','table','tabletop','topTint','edging','corner','bend','thickness','chair','base']],
   ['Upholstery',34,['upholstery','textile','quilting']],
   ['Lighting',42,['sconce','wallLight','taskLight','bulb','brightness','drop','diameter','shade']],
   ['Styling',24,['shelving','arrangement','art','retail','rug','foliage','board','paper','ink','accent','ceramic','lettering','motif']],
@@ -47,6 +47,7 @@ export function renovationQuote(g:Game,p:Plan){
   const finishes=(plan:Plan)=>plan.pieces.flatMap((piece,i)=>{
     if(!piece)return []
     const rest=finish(piece)
+    if(!visibleDetail({...plan.design,...rest},'topTint'))delete rest.topTint
     return Object.keys(rest).length?[plan.layout[i]+' '+JSON.stringify(rest,Object.keys(rest).sort())]:[]
   })
   const prior=finishes(before)

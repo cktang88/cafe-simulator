@@ -1,6 +1,7 @@
 // One set of design decisions feeds the renderer, inspector and save codec.
 // Colors are sRGB. Physical distances here are millimetres unless stated.
 export const pigments = {
+  topTint: 'Table color',
   wall: 'Walls', ceiling: 'Ceiling', wood: 'Timber', trim: 'Frames', panels: 'Joinery',
   upholstery: 'Upholstery', metal: 'Hardware', iron: 'Window metal', counter: 'Worktop',
   tile: 'Field tile', contrast: 'Inlay', grout: 'Grout', accent: 'Accent',
@@ -12,10 +13,12 @@ export const choices = {
   floor: ['parquet','planks','checker','diamond','hexagon','petal','terrazzo','concrete'],
   facing: ['fluted','frame','paneled','subway','fishscale','petal','checker'],
   backsplash: ['subway','checker','fishscale','petal','plain'],
-  worktop: ['timber','oak','marble','terrazzo','steel','concrete'],
+  worktop: ['timber','oak','marble','nero','terrazzo','steel','concrete'],
   timber: ['oak','walnut','pine','paint'],
   sheen: ['matte','satin','polished'],
   fittings: ['brushed','polished','patinated','painted'],
+  tabletop:['wood','counter','marble','nero','terrazzo','concrete','checker','petal','hexagon'],
+  edging:['classic','plain','metal','trim'],
   table: ['round','square','oval','racetrack'],
   base: ['pedestal','tapered','trestle','hairpin'],
   chair: ['hoop','spindle','panel','cane'],
@@ -54,6 +57,7 @@ export type Detail = keyof InteriorDesign
 // Stow each treatment's settings when the player switches away. Leave
 // hidden adjustments out of both the inspector and the final invoice.
 export function visibleDetail(d:InteriorDesign,k:Detail){
+  if(k==='topTint')return d.tabletop!=='wood'&&d.tabletop!=='counter'
   if(k==='wallLight')return d.sconce!=='none'
   if(k==='aisleTint'||k==='aisleWidth')return d.aisle!=='none'
   if(k==='curtain')return d.dressing==='linen'||d.dressing==='etched'
@@ -62,7 +66,7 @@ export function visibleDetail(d:InteriorDesign,k:Detail){
 }
 
 export const pieceKeys = ['wood','trim','metal','iron','upholstery','accent','ceramic','timber','sheen',
-  'table','chair','base','textile','quilting','arrangement','corner','bend','thickness','shade','diameter','bulb'] as const
+  'tabletop','topTint','edging','table','chair','base','textile','quilting','arrangement','corner','bend','thickness','shade','diameter','bulb'] as const
 export type PieceKey = typeof pieceKeys[number]
 // The fine angle is in clockwise degrees from a square placement, before
 // quarter turns. Missing values retain legacy room orientations exactly.
@@ -120,6 +124,7 @@ export function readingDiameter(width:number,table:boolean){
 }
 
 export const oak: InteriorDesign = {
+  tabletop:'wood',topTint:'#f0e6d3',edging:'classic',
   wall:'#ffefdd',ceiling:'#a2866c',wood:'#a25f32',trim:'#a56648',panels:'#3c3025',
   upholstery:'#b5af6e',metal:'#c69652',iron:'#231e19',counter:'#ffdec4',
   tile:'#e6b684',contrast:'#3b4c41',grout:'#a39b8c',accent:'#af5634',enamel:'#244337',
@@ -139,7 +144,7 @@ export const collections = {
       iron:'#242220',metal:'#2a302c',counter:'#fffbf3',upholstery:'#c1a67d',tile:'#ede9df',contrast:'#222622',
       grout:'#a59f90',accent:'#31594e',enamel:'#e6eadf',paper:'#fdfaf1',ink:'#232527',
       ceramic:'#fffcf1',overhead:'plaster',floor:'hexagon',facing:'frame',worktop:'marble',timber:'walnut',
-      shade:'bell',table:'round',chair:'hoop',textile:'timber',arrangement:'card',art:'type',rug:'monogram',
+      shade:'bell',tabletop:'marble',topTint:'#fcf7f2',edging:'metal',table:'round',chair:'hoop',textile:'timber',arrangement:'card',art:'type',rug:'monogram',
       tileWidth:110,joint:2,windowArc:50,corner:88,bend:96,edge:8,diameter:360,drop:1260,
       sconce:'gooseneck',wallLight:90,
       aisle:'mosaic',aisleTint:'#2f3934',dressing:'linen',privacy:490,curtain:'#fffbed',bulb:3200,shelving:'pottery',taskLight:44,foliage:'spare',board:'paper',awning:'canvas',fittings:'painted',retail:'shelves'}},
@@ -148,7 +153,7 @@ export const collections = {
       iron:'#1f2726',metal:'#232627',counter:'#f2f0e5',upholstery:'#617472',tile:'#b9b3a6',
       contrast:'#54695a',grout:'#c8bfae',accent:'#50715c',enamel:'#232422',paper:'#f5f3e6',ink:'#2e403a',
       ceramic:'#edf2e4',floor:'concrete',facing:'fluted',worktop:'terrazzo',fittings:'painted',table:'racetrack',
-      base:'hairpin',chair:'panel',textile:'linen',arrangement:'bare',art:'botanical',rug:'none',lettering:'sans',
+      base:'hairpin',tabletop:'counter',edging:'trim',chair:'panel',textile:'linen',arrangement:'bare',art:'botanical',rug:'none',lettering:'sans',
       aisle:'none',aisleTint:'#314238',curtain:'#c3d3c9',motif:'botanical',board:'slats',awning:'none',mullions:'single',windowArc:6,edge:42,corner:100,bend:59,
       tileWidth:150,diameter:340,shelving:'minimal',taskLight:80,bulb:3500,drop:1240,quilting:'plain'}},
   archive:{name:'Archive',note:'Red brick, aged brass and warm pools of light.',
@@ -204,6 +209,11 @@ const record=(d:unknown):d is Record<string,unknown>=>!!d && typeof d==='object'
 export function upgradeDesign(raw:unknown){
   if(!record(raw))return raw
   const d={...raw}
+  if(!('topTint' in d)&&!('tabletop' in d)&&!('edging' in d)){
+    d.tabletop=oak.tabletop
+    d.topTint=oak.topTint
+    d.edging=oak.edging
+  }
   if(!('shelving' in d)&&!('taskLight' in d)){
     d.shelving=oak.shelving
     d.taskLight=oak.taskLight

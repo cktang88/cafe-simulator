@@ -29,7 +29,8 @@ const walls:Detail[]=[...common,'foliage','arrangement','ceiling','wall','walls'
   'grout','tileWidth','joint','tileAngle','art','sconce','wallLight','retail','bulb','brightness','shade','diameter','drop','motif','ink','lettering']
 const cabinetry:Detail[]=[...common,'facing','worktop','backsplash','contrast','grout','tileWidth','joint',
   'counter','edge','rug','foliage','board','ink','lettering','motif','bulb','brightness','shade','diameter','drop']
-const furnishings:Detail[]=[...common,'chair','base','bend','corner','thickness','table','textile','upholstery',
+const furnishings:Detail[]=[...common,'tabletop','topTint','edging','worktop','counter',
+  'tileWidth','grout','joint','contrast','chair','base','bend','corner','thickness','table','textile','upholstery',
   'arrangement','quilting','bulb','brightness','shade','diameter','drop','ink','lettering','motif',
   'mullions','windowArc','dressing','privacy']
 const printing:Detail[]=[...common,'retail','ink','lettering','motif']

@@ -32,22 +32,40 @@ export function tabletop(g:T.Group,m:Palette,topY:number,w:number,depth:number,c
     }
   }
   profile.closePath()
-  function slab(t:number,b:number,height:number,material:T.Material){
-    const geo=new T.ExtrudeGeometry(profile,{depth:t-2*b,bevelSize:b,bevelThickness:b,bevelSegments:b>.002?2:1})
+  function slab(t:number,b:number,height:number,material:T.Material,size=b){
+    const geo=new T.ExtrudeGeometry(profile,{depth:t-2*b,bevelSize:size,bevelThickness:b,bevelSegments:b>.002?2:1})
     const p=geo.attributes.position,uv=geo.attributes.uv,n=geo.attributes.normal
+    const tiled=['petal','checker','hexagon'].includes(design.tabletop)
+    const stone=['marble','nero','concrete','terrazzo','counter'].includes(design.tabletop)
+    const u=tiled?-.5:(slot*.391)%1,v=tiled?-.5:(slot*.217)%1
     for(let i=0;i<p.count;i++){
       const wall=Math.abs(n.getZ(i))<.55
       // Lay each top on a different part of the board. Preserve the
       // grain scale across a two-top, long communal table and solo desk.
-      const u=(slot*.391)%1,v=(slot*.217)%1
-      uv.setXY(i,.5+u+p.getX(i)+(wall?p.getY(i)*.6:0),.5+v+(wall?p.getZ(i):p.getY(i)))
+      if(tiled||stone){
+        // Extend the top grain over the bevel without shifting a joint
+        // as the normal turns from the face onto the side of the slab.
+        const fall=t-b-p.getZ(i)
+        uv.setXY(i,.5+u+p.getX(i)+n.getX(i)*fall,.5+v+p.getY(i)+n.getY(i)*fall)
+      }else uv.setXY(i,.5+u+p.getX(i)+(wall?p.getY(i)*.6:0),.5+v+(wall?p.getZ(i):p.getY(i)))
     }
     const slab=shape(g,geo,material,0,height-t+b,0)
     slab.rotation.x=-Math.PI/2
     return slab
   }
-  slab(thickness,bevel,topY,finish)
-  if(design.base==='pedestal')slab(.005,.0018,topY-thickness+.002,m.brass)
+  const {edging}=design
+  if(edging==='trim'||edging==='metal'){
+    // Fit the cap into a timber or metal skirt. The skirt and top meet
+    // within the requested thickness, including a 24 mm window desk.
+    const trim=edging==='metal'?m.brass:m.trim
+    const band=Math.min(.44*thickness,edging==='metal'?.014:.022)
+    const lip=Math.min(bevel,.23*(thickness-band))
+    slab(thickness-band+.001,lip,topY,finish,bevel)
+    slab(band,Math.min(band*.19,.0026),topY-thickness+band,trim,bevel).name='Table band'
+  }else{
+    slab(thickness,bevel,topY,finish)
+    if(edging==='classic'&&design.base==='pedestal')slab(.005,.0018,topY-thickness+.002,m.brass)
+  }
   return topY-thickness
 }
 

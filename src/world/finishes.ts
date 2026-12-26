@@ -9,7 +9,7 @@ type D=InteriorDesign
 const mean={
   lining:0xb4a69d,planks:0xb17e4e,concrete:0xa68666,
   board:0x472011, brick:0x706965, floor:0x93704d, linen:0x91accd,
-  hide:0x522e13, marble:0xb49f7a, oak:0xa88b70, timber:0x693d1e, wall:0x735b3c, walnut:0x736f69,
+  hide:0x522e13, vein:0xadaeb6, inkstone:0x575e64, oak:0xa88b70, timber:0x693d1e, wall:0x735b3c, walnut:0x736f69,
 }
 function washed(name:keyof typeof mean,tint:string,x:number,y:number,normal:number,rough:number,reflectance:number){
   const c=new T.Color(mean[name])
@@ -110,6 +110,19 @@ export function flooring(d:D,width=10,depth=12.3){
   }
   return tilework(d,d.floor,width,depth,d.tile,d.contrast,d.tileAngle,rough)
 }
+// Coordinates on every table are in metres, including the narrow window
+// desks. The tile module and grout continue the house pattern across bays.
+export function topMaterial(d:D,wood:T.MeshStandardMaterial){
+  switch(d.tabletop){
+    case 'wood':return wood.clone()
+    case 'counter':return counterMaterial(d,1,1)
+    case 'terrazzo':case 'marble':case 'nero':case 'concrete':
+      return counterMaterial({...d,worktop:d.tabletop,counter:d.topTint},1,1)
+    case 'checker':case 'petal':case 'hexagon':
+      return tilework(d,d.tabletop,1,1,d.topTint,d.contrast,0,polish(d)*.72)
+  }
+}
+
 export function counterMaterial(d:D,w=7.3,h=.94){
   const rough=polish(d)*.87
   switch(d.worktop){
@@ -121,7 +134,11 @@ export function counterMaterial(d:D,w=7.3,h=.94){
     }
     case 'oak':return washed('oak',d.counter,w*.34,h*.34,.325,rough*1.28,.49)
     case 'concrete':return washed('concrete',d.counter,w/.96,h/.96,.21,rough*1.26,.51)
-    case 'marble':return washed('marble',d.counter,w*.35,h*.35,.116,rough,.61)
+    // The release maps describe buffed stone. Move the mean squared
+    // microfacet width into the range chosen in the studio and keep the
+    // fine variation across the veins. Scale in metres along both axes.
+    case 'marble':return washed('vein',d.counter,w*.62,h*.62,.93,rough*9.4,.58)
+    case 'nero':return washed('inkstone',d.counter,w*.56,h*.56,.96,rough*12.7,.075)
     case 'terrazzo':{
       const m=terrazzo(d,d.counter,w,h)
       m.roughness=rough

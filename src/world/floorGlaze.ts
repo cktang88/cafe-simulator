@@ -76,7 +76,9 @@ export function floorGlaze(m:T.MeshStandardMaterial,d:InteriorDesign,table?:Inte
   const windows=new T.Vector4(Math.max(.06,d.windowArc/100),
     d.mullions==='single'?2:d.mullions==='classic'?5:7,
     {open:0,linen:.57,shutters:.89,etched:.29}[d.dressing],.001*d.privacy)
-  const finish={polished:1.19,satin:1,matte:.44}[(table??d).sheen]*(table?.354:d.floor==='concrete'?.62:1)
+  const top=table?.tabletop
+  const luster=top==='wood'?.354:top==='concrete'?.3:(top==='marble'||top==='nero')?.725:.48
+  const finish={polished:1.19,satin:1,matte:.44}[(table??d).sheen]*(table?luster:d.floor==='concrete'?.62:1)
   m.name=table?'Table wax':'Dining floor'
   m.userData.wax=[...windows.toArray(),finish]
   m.customProgramCacheKey=()=> 'cafe-wax'

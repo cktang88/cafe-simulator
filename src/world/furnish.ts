@@ -5,7 +5,7 @@ import {banquette,sofa} from './banquette'
 import {palm} from './palm'
 import {chairBack,frame,tabletop,turnedLeg} from './joinery'
 import {designForPiece,hasFinish} from '../sim/design'
-import {furnitureMaterials} from './finishes'
+import {furnitureMaterials,topMaterial} from './finishes'
 import {luminaire} from './lamps'
 import * as T from 'three'
 import {batch,batchContacts,box,cyl,group,lathe,mat,random,shade,shape,vec} from './build'
@@ -81,7 +81,7 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
  function wax(m:Palette){
    const top=tops.get(m)
    if(top)return top
-   const finish=floorGlaze(m.wood.clone(),house.design,m.design)
+   const finish=floorGlaze(topMaterial(m.design,m.wood),house.design,m.design)
    tops.set(m,finish)
    return finish
  }
