@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Music, SkipForward, Lightbulb, Check, BookHeart } from 'lucide-react'
 import {type Game, formatTime, money, chooseEvent} from './sim'
 import {sound,playlist} from './audio'
@@ -15,12 +14,9 @@ export function Situation({game:g,change}:Pick<PanelProps,'game'|'change'>){
  <h2>{e.title}</h2><p>{e.description}</p>{e.options.map((o,i)=><button className="choice" key={i} disabled={o.cost>0&&o.cost>g.money} onClick={()=>change(()=>chooseEvent(g,i))}>
  <strong>{o.label} {o.cost>0&&' · '+money(o.cost)}</strong><small>{o.detail}</small></button>)}</section>
 }
-export function Journal({g}:{g:Game}){
- const [page,set]=useState('all')
- const entries=g.log.filter(e=>page==='all'||e.kind===page)
- return <><h2>Shift journal</h2><div className="filters">{['all','review','loss','sale','regulars'].map(x=><button key={x} aria-pressed={x===page} onClick={()=>set(x)}>{x}</button>)}</div>
- {page==='regulars'?Object.keys(g.regulars).length?Object.entries(g.regulars).sort((a,b)=>b[1]-a[1]).map(([name,n])=><div className="entry" key={name}><b>{name} · {n} visits</b><span>Last visit on day {g.visits[name]?.day} · {g.visits[name]?.rating}★<br/>{g.products.find(p=>p.id===g.visits[name]?.favorite)?.name}</span></div>):<p>Serve your first customer to start a guest book.</p>:entries.length?entries.map((l,i)=><div key={i} className={'entry '+l.kind}><b>Day {l.day} · {formatTime(l.time)}</b>{l.text}</div>):<p>No entries yet. Open the café to welcome your first guests.</p>}</>
-}
+
+export {Journal} from './Journal'
+
 export function Settings({close,render,quality,setQuality,...files}:SaveProps&{close:()=>void,render:()=>void,quality:boolean,setQuality:(b:boolean)=>void}){
  const update=()=>{sound.save();render()}
  return <><span className="eyebrow">Café Days</span><h2>Settings</h2>
