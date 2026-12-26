@@ -78,3 +78,21 @@ test('a new sheet picks up the current gesture even if the previous recipe had t
   assert.equal(room.children.length,0)
   assert.deepEqual(game,state)
 })
+
+test('contact darkening follows dough, replays exactly and leaves empty parchment clean',()=>{
+  for(const base of ['croissant','scone','cookie','muffin']){
+    const recipe=game.products.find(p=>p.base===base)!
+    const {group,shape,clear}=workSheet(recipe,game.brand)
+    const paper=group.getObjectByName('Bench parchment') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    const data=(paper.material.map as T.DataTexture).image.data!
+    const first=data.slice()
+    assert.equal(data[0],255)
+    assert.ok(first.some(n=>n<160))
+    shape(1)
+    if(base==='muffin')assert.deepEqual(data,first,'stationary paper cup')
+    else assert.notDeepEqual(data,first)
+    shape(0)
+    assert.deepEqual(data,first)
+    clear()
+  }
+})

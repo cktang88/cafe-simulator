@@ -7,6 +7,7 @@ import { dispose } from './build'
 import { liner } from './pastryLiners'
 import { Dough, pastryMaterial, smooth } from './pastryKit'
 import { finish } from './pastryFinish'
+import { benchContact } from './backPaper'
 import { lamination } from './backLamination'
 import { portion, cutRound } from './backPortion'
 import { rawBagel, rawCookie, rawLoaf } from './backRaw'
@@ -21,6 +22,8 @@ export function workSheet(recipe:Product,brand:Brand){
   group.position.set(-.04,1.006,.67)
   group.scale.setScalar(.001)
   const paper=new T.Mesh(liner().scale(589,1000,431),pastryMaterial('paper',false))
+  const contact=benchContact()
+  paper.material.map=contact.map
   paper.material.side=T.DoubleSide
   paper.name='Bench parchment'
   paper.userData.noBake=true
@@ -32,6 +35,7 @@ export function workSheet(recipe:Product,brand:Brand){
   const spiral=base==='bun', rolled=spiral||base==='croissant'
   const scone=base==='scone', bread=base==='bread', bagel=base==='bagel', cookie=base==='cookie'
   const filled=!rolled&&!scone&&!bread&&!bagel&&!cookie
+  const round=bagel||cookie||base==='tart'||base==='muffin'||base==='cake'
   const k=new Dough(recipe,false,false,brand)
   const mould=new Dough(recipe,false,true)
   const extras=new Dough(recipe,false,true)
@@ -70,7 +74,7 @@ export function workSheet(recipe:Product,brand:Brand){
     const amount=smooth(progress-col*.28,0,.44)
     let x=(col-1)*183+4*Math.sin(i*2.3),z=(row-.5)*191+4*Math.sin(i)
     let y=1
-    let theta=.045*Math.sin(13*i+2)
+    let theta=round?i*2.39996:(rolled?.049:.135)*Math.sin(5*i+2)
     let sx=1,sy=1,sz=1
     if(scone){
       theta=(i-.5)*Math.PI/3
@@ -87,9 +91,9 @@ export function workSheet(recipe:Product,brand:Brand){
     }
     return matrix.makeRotationY(theta).scale(scale.set(sx,sy,sz)).setPosition(x,y,z)
   }
-  if(filled)layer(mould,'Moulds',(i,t)=>pose(i,t,true),pastryMaterial(
+  const cups=filled?layer(mould,'Moulds',(i,t)=>pose(i,t,true),pastryMaterial(
     base==='tart'?'crust':base==='muffin'?'paper':'skin',false
-  ))
+  )):undefined
   const flour=pastryMaterial(filled?'cream':'skin',false)
   if(!filled)flour.roughness=.76
   const dough=layer(k,'Dough',pose,flour)!
@@ -139,6 +143,7 @@ export function workSheet(recipe:Product,brand:Brand){
       geometry.computeBoundingSphere()
     })
   }
+  if(!cups)updates.push(()=>contact.shade(dough))
   function shape(fraction:number) {
     const progress=Math.max(0,Math.min(1,fraction))
     for(const update of updates)update(progress)
@@ -148,6 +153,7 @@ export function workSheet(recipe:Product,brand:Brand){
     dispose(group)
   }
   shape(0)
+  if(cups)contact.shade(cups)
   return {group,shape,clear}
 }
 
