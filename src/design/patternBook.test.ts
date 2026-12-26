@@ -61,3 +61,25 @@ test('a tab with stale drawings, a blocked browser or a malformed library cannot
   assert.equal(readShelf(()=>{throw Error('blocked')}).canWrite,false)
   assert.equal(saveShelf(tab,[d],()=>{throw Error('quota')}),null)
 })
+
+test('earlier drawings keep their existing glass, newer ones preserve a complete window treatment',()=>{
+  const g=createGame()
+  g.day=2
+  const plan=currentPlan(g.decor)
+  const old=JSON.parse(writeDrawing({title:'First room',plan}))
+  for(const key of ['shelving','taskLight','dressing','privacy','curtain'])delete old.plan.design[key]
+  const migrated=readDrawing(JSON.stringify(old))!
+  assert.deepEqual(migrated.plan,plan)
+  assert.equal(renovationQuote(g,migrated.plan).total,0)
+  for(const dressing of ['open','linen','shutters','etched'] as const){
+    const design={...plan.design,dressing,privacy:620,curtain:'#f7efd0'}
+    const restored=readDrawing(writeDrawing({title:'Street side',plan:{...plan,design}}))!
+    assert.deepEqual(restored.plan.design,design)
+    assert.equal(renovationQuote(g,restored.plan).total,72)
+  }
+  for(const changes of [{privacy:390},{dressing:'linen'},{dressing:'linen',privacy:400},{...plan.design,privacy:1800}]){
+    old.plan.design={...migrated.plan.design,...changes}
+    if(!('curtain' in changes))delete old.plan.design.curtain
+    assert.equal(readDrawing(JSON.stringify(old)),null)
+  }
+})

@@ -1,5 +1,5 @@
 import {validPlan,type Plan} from '../sim/renovation'
-import {oak,pieceKeys,type InteriorDesign,type Piece} from '../sim/design'
+import {upgradeDesign,pieceKeys,type Piece} from '../sim/design'
 
 export const shelfKey='cafedays.studio.v1'
 export const maxBytes=64*1024
@@ -14,9 +14,10 @@ export function validTitle(title:string){
 // unrelated save data cannot affect the imported room or its estimate.
 function decode(value:unknown):Drawing|null{
   if(!value||typeof value!=='object'||Array.isArray(value))return null
-  const {title,plan}=value as Partial<Drawing>
+  const {title,plan:source}=value as Partial<Drawing>
+  const plan=source&&{...source,design:upgradeDesign(source.design)}
   if(typeof title!=='string'||!validTitle(title)||!validPlan(plan))return null
-  const design=Object.fromEntries(Object.keys(oak).map(k=>[k,plan.design[k as keyof InteriorDesign]])) as InteriorDesign
+  const design=plan.design
   const pieces=plan.pieces.map(p=>{
     if(!p)return null
     const cleanPiece:Piece={turns:p.turns}

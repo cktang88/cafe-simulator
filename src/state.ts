@@ -1,6 +1,6 @@
 import {assignCompanions} from './sim/party'
 import {customerPortrait} from './sim/customers'
-import {oak} from './sim/design'
+import {upgradeDesign} from './sim/design'
 import {makeProducts} from './sim/products'
 import {makeInventory} from './sim/inventory'
 import {createGame,MAX_PRODUCTS,validateGame,type Game} from './sim'
@@ -12,11 +12,7 @@ export function decodeSave(text:string):Save|null{
  try{
    const save=JSON.parse(text)
    const design=save?.game?.decor?.design
-   // Early Studio saves predate independent task lighting and shelf displays.
-   if(design&&typeof design==='object'&&!('shelving' in design)&&!('taskLight' in design)){
-     design.shelving=oak.shelving
-     design.taskLight=oak.taskLight
-   }
+   if(design!==undefined)save.game.decor.design=upgradeDesign(design)
    // Version-one shelves before bread contained neither of these bins.
    // Migrate only that complete layout. A single missing bin is damaged
    // data. Respect a player's custom names and a full recipe book.

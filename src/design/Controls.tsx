@@ -11,6 +11,7 @@ export const labels:Record<Detail,string>={
   walls:'Wall finish',overhead:'Ceiling finish',floor:'Floor',facing:'Counter face',backsplash:'Backsplash',
   worktop:'Countertop',timber:'Wood species',sheen:'Surface finish',fittings:'Hardware finish',
   table:'Top shape',base:'Legs',chair:'Chair back',textile:'Seat material',quilting:'Cushions',
+  dressing:'Window dressing',privacy:'Screen height',
   arrangement:'Table setting',shade:'Pendant',mullions:'Window bars',awning:'Awning',art:'Wall art',
   foliage:'Planting',rug:'Doormat',retail:'Retail wall',lettering:'Type',motif:'Motif',board:'Menu board',
   tileWidth:'Tile width',joint:'Grout width',tileAngle:'Floor angle',windowArc:'Window arch',

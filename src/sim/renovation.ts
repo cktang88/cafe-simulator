@@ -19,7 +19,7 @@ export function currentPlan(d:Decor):Plan {
 // Price the finished room. Moving or swapping items is always free, including
 // when a series of moves passes through an empty square in the editor.
 const trades:[string,number,Detail[]][]=[
-  ['Walls & ceiling',72,['walls','wall','ceiling','overhead','windowArc','mullions','awning','iron']],
+  ['Walls & ceiling',72,['walls','wall','ceiling','overhead','windowArc','mullions','awning','iron','dressing','privacy','curtain']],
   ['Flooring',112,['floor','tile','contrast','grout','tileWidth','tileAngle','joint']],
   ['Service bar',85,['worktop','counter','facing','backsplash','edge','panels','enamel']],
   ['Joinery',56,['timber','wood','trim','sheen','fittings','metal','table','corner','bend','thickness','chair','base']],

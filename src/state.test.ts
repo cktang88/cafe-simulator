@@ -11,6 +11,11 @@ test('load old interiors, reject broken or partial furnishings',()=>{
   assert.equal(decodeSave(JSON.stringify(copy)),null)
   delete copy.game.decor.design.taskLight
   assert.deepEqual(decodeSave(JSON.stringify(copy)),data)
+  const d=copy.game.decor.design
+  delete d.privacy
+  assert.equal(decodeSave(JSON.stringify(copy)),null)
+  delete d.dressing;delete d.curtain
+  assert.deepEqual(decodeSave(JSON.stringify(copy)),data)
   assert.equal(decodeSave('{}'),null)
   assert.equal(decodeSave('oops'),null)
 })
