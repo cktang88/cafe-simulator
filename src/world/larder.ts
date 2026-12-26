@@ -27,6 +27,12 @@ const sets:Record<InteriorDesign['shelving'],Wares>={
     wall:[['paper','paper','trays','parcels'],['sleeves','willow','country','bread'],
       ['filter','espresso','tea','bottles'],['books','sacks','bread','pots']],
   },
+  bagels:{
+    rear:[['pitchers','plates','mugs'],['tea','bottles','books'],['books','pots','pots'],
+      ['mugs','trays','plates'],['espresso','bagels','books'],['books','sacks','paper']],
+    wall:[['trays','paper','parcels','paper'],['bagels','sleeves','bagels','books'],
+      ['books','filter','tea','bottles'],['bottles','pots','books','books']],
+  },
   library:{
     rear:[['pitchers','plates','mugs'],['bottles','bottles','books'],['books','empty','pots'],
       ['mugs','tea','pitchers'],['espresso','filter','books'],['books','pots','books']],
@@ -94,12 +100,17 @@ export function larder(m:Palette,brand:Brand){
     if(j===4)continue
     for(const [k,id] of plan.wall[j].entries())placeTray(side,id,(k-1.5)*.79,y+.024,.055,101+j*4+k)
   }
-  if(d.shelving==='bakery'){
+  if(d.shelving==='bakery'||d.shelving==='bagels'){
     // Last 1.35 m of the serving bar, facing customers. The employee
     // still has the back half of the worktop for filling and wrapping.
     const corner=group(g,-3.747,1.036,-.186,Math.PI)
-    placeTray(corner,'willow',-.366,0,0,113)
-    placeTray(corner,'country',.366,0,0,142)
+    if(d.shelving==='bagels'){
+      placeTray(corner,'tier',-.366,0,0,80)
+      placeTray(corner,'tier',.366,0,0,82)
+    }else{
+      placeTray(corner,'willow',-.366,0,0,113)
+      placeTray(corner,'country',.366,0,0,142)
+    }
     for(const x of [-.366,.366])shade(corner,x,0,0,.794,.368,.86,.632)
   }
   // A shallow cornice caps the display and supports the plant on top.

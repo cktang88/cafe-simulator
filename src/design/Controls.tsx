@@ -18,7 +18,7 @@ export const labels:Record<Detail,string>={
   shelving:'Bar shelves',taskLight:'Shelf lighting',bulb:'Warmth',brightness:'Intensity',drop:'Pendant drop',diameter:'Shade width',
 }
 const pretty:Record<string,string>={
-  pottery:'Potter’s studio',minimal:'Minimal',coffee:'Roastery',library:'Library',bakery:'Bakehouse',frame:'Framed',petal:'Petal tile',checker:'Check',diamond:'Diagonal',fishscale:'Scallop',subway:'Subway tile',
+  pottery:'Potter’s studio',minimal:'Minimal',coffee:'Roastery',library:'Library',bakery:'Bakehouse',bagels:'Bagel shop',frame:'Framed',petal:'Petal tile',checker:'Check',diamond:'Diagonal',fishscale:'Scallop',subway:'Subway tile',
   schoolhouse:'Schoolhouse',bell:'Bell shade',globe:'Opal globe',hairpin:'Hairpin',
   grid:'Fine grid',channel:'Channeled',type:'Lettering',script:'Handwritten',sans:'Sans serif',
   board:'Wood panel',line:'Keyline',grain:'Wheat',slats:'Letter rails',timber:'Timber',paint:'Painted',

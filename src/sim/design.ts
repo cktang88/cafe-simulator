@@ -31,7 +31,7 @@ export const choices = {
   retail: ['pegboard','shelves','none'],
   lettering: ['serif','sans','script'],
   motif: ['line','botanical','check','grain'],
-  shelving: ['coffee','bakery','pottery','library','minimal'],
+  shelving: ['coffee','bakery','bagels','pottery','library','minimal'],
   board: ['chalk','paper','slats'],
 } as const
 export const dimensions = {
@@ -90,7 +90,7 @@ export const collections = {
       ceramic:'#f6eacd',walls:'brick',floor:'planks',facing:'paneled',backsplash:'plain',timber:'walnut',
       fittings:'patinated',base:'trestle',table:'square',chair:'spindle',quilting:'buttons',shade:'lantern',
       art:'type',arrangement:'candle',foliage:'spare',motif:'check',lettering:'script',retail:'shelves',
-      mullions:'grid',tileWidth:210,windowArc:36,edge:6,corner:12,bend:28,shelving:'library',taskLight:42,bulb:2300,drop:1420,diameter:210}},
+      mullions:'grid',tileWidth:210,windowArc:36,edge:6,corner:12,bend:28,shelving:'bagels',taskLight:42,bulb:2300,drop:1420,diameter:210}},
   mill:{name:'The Mill',note:'Flour sacks, blue patterned tile and a crust of oak.',
     design:{...oak,wall:'#f2e4c9',ceiling:'#c09b75',wood:'#cf8443',trim:'#916240',panels:'#295473',
       iron:'#253d48',metal:'#c39d64',counter:'#efd3ae',upholstery:'#486783',tile:'#edcd97',
