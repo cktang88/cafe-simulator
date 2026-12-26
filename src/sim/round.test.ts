@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {createGame,dismissOrder,openDay,startOrder,finishOrder,serveOrder,validateGame} from './index'
+import {arrive} from './customers'
+import {prompts,respond} from './dialogue'
+import {ingredientCost} from './inventory'
+import {cents} from './common'
+import type {Game} from './types'
+
+function office(){
+  const g=createGame(1)
+  openDay(g)
+  for(const p of g.products){
+    p.enabled=['latte-hot','matcha-iced'].includes(p.id)
+    p.special=false
+  }
+  g.orders=[]
+  g.approaching='Ivy'
+  g.regulars.Ivy=2
+  g.visits.Ivy={party:3,day:1,rating:5,favorite:'latte-hot',persona:'Office run',temp:'hot',base:'latte',
+    itemName:'Latte',modifier:'Extra shot',decaf:false,oat:false,takeaway:true,round:[
+      {favorite:'matcha-iced',itemName:'Iced matcha latte',base:'matcha',temp:'iced',modifier:'Oat milk'},
+      {favorite:'latte-hot',itemName:'Latte',base:'latte',temp:'hot',modifier:'Decaf'},
+    ]}
+  return g
+}
+function reload(g:Game){
+  const data=JSON.parse(JSON.stringify(g))
+  assert.ok(validateGame(data))
+  return data
+}
+
+test('an office round can take the last matcha, a decaf and an extra shot on one check',()=>{
+  const g=office()
+  g.inventory.matcha.qty=g.inventory.matcha.lots[0].qty=3
+  arrive(g)
+  const o=g.orders[0]
+  assert.equal(o.quote,'The usual, please!')
+  assert.deepEqual(o.ingredients,{milk:420,cups:3,matcha:3,oat:152,decaf:18,beans:27})
+  assert.equal(o.total,17)
+  assert.equal(o.duration,11.4)
+  assert.match(prompts(g,o).confirm,/Latte with an extra shot.*matcha latte with oat milk.*decaf Latte/)
+  assert.equal(respond(g,o.id,'confirm'),null)
+  const before=reload(g)
+  assert.equal(startOrder(g,o.id),null)
+  for(const [id,qty] of Object.entries(o.ingredients))assert.equal(g.inventory[id].qty,before.inventory[id].qty-qty)
+  for(const id of ['espresso','prep'] as const)assert.ok(g.equipment[id].condition<before.equipment[id].condition)
+  const playing=reload(g)
+  assert.equal(finishOrder(playing,o.id,.97),null)
+  assert.equal(serveOrder(playing,o.id),null)
+  assert.equal(playing.today.sales,17)
+  assert.equal(playing.today.served,1)
+  assert.equal(playing.today.dining?.cups,3)
+  assert.equal(playing.today.byProduct['latte-hot'],2)
+  assert.equal(playing.today.byProduct['matcha-iced'],1)
+  assert.deepEqual(playing.visits.Ivy.round,before.visits.Ivy.round)
+  assert.ok(!playing.visits.Ivy.decaf&&!playing.visits.Ivy.oat)
+  reload(playing)
+  const lost=reload(g)
+  assert.equal(dismissOrder(lost,o.id),null)
+  assert.equal(lost.today.waste,cents(ingredientCost(o.ingredients)))
+  assert.equal(lost.today.sales,0)
+  reload(lost)
+})
+
+test('a damaged mixed round cannot lose a modifier, a cup or its guest when reloaded',()=>{
+  const g=office()
+  arrive(g)
+  const a=reload(g),b=reload(g),c=reload(g),d=reload(g)
+  delete a.orders[0].items[1].modifier
+  b.orders[0].ingredients.cups--
+  c.visits.Ivy.round!.pop()
+  d.orders[0].items[2].modifier='Extra shot'
+  for(const invalid of [a,b,c,d])assert.ok(!validateGame(invalid))
+})
+
+test('a family orders a non-coffee drink and can split a single pastry',()=>{
+  const g=createGame(410)
+  openDay(g)
+  for(let i=0;i<1300;i++){
+    g.orders=[]
+    arrive(g)
+    const o=g.orders[0]
+    if(o?.persona!=='Family'||o.party<2||o.takeaway||!o.items.some(i=>i.productId.includes('-')))continue
+    assert.ok(o.items.some(i=>i.productId==='lemonade-iced'))
+    if(!o.items.some(i=>i.qty===1&&['croissant','cookie'].includes(i.productId)))continue
+    assert.match(prompts(g,o).confirm,/to share/)
+    assert.equal(startOrder(g,o.id),null)
+    assert.equal(finishOrder(g,o.id,.94),null)
+    assert.equal(serveOrder(g,o.id),null)
+    assert.equal(g.guests[0].portions,1)
+    assert.equal(g.today.dining?.ceramics,o.party)
+    reload(g)
+    return
+  }
+  assert.fail('no shared family pastry')
+})
