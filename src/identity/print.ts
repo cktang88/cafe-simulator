@@ -23,10 +23,15 @@ function circle(r:number,width:number) {
 
 let ruler:CanvasRenderingContext2D|null
 function width(text:string,family:string,weight:number,size:number) {
-  ruler??=document.createElement('canvas').getContext('2d')
+  if(typeof document!=='undefined')ruler??=document.createElement('canvas').getContext('2d')
   if(!ruler)return text.length*size*.65
   ruler.font=weight+' '+size+'px '+family
   return ruler.measureText(text).width
+}
+
+// The field can narrow as far as a phone viewport or a side-by-side tablet.
+export function nameWidth(name:string) {
+  return Math.max(1,width(name,capitals,550,32)/32)
 }
 
 // Use whole runs for shaped writing. Names need to keep ligatures, diacritics

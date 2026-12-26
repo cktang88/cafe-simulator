@@ -134,3 +134,14 @@
  .brand-form .namefield{height:47px}
  .brand-form .formlabel{font-size:11px}
 }
+
+/* Extend the short edge of the still with the same counter and lighting. */
+.identity .hero-world.no-gl::before{
+ content:'';position:absolute;inset:-9px;background:url('/art/countertop.webp') right center/cover;
+ filter:blur(8px) brightness(.73)
+}
+@media(orientation:landscape) and (max-height:560px){
+ .identity .hero-world.no-gl small{
+   inset:auto 1.5% 3% 52%;text-align:center;font-size:11px;line-height:1.2
+ }
+}

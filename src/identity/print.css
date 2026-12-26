@@ -36,8 +36,12 @@
 .identity .brand-form .swatches :is(button:focus-visible,label:has(:focus-visible)){
   outline:2px solid #fff0ce;outline-offset:0
 }
+.identity .namefield{container-type:inline-size}
+.identity .brand-form #shop{
+  font-size:clamp(16px,calc((100cqi - 49px) / var(--units)),var(--name-size,32px));letter-spacing:normal
+}
 .identity .opening-kicker,.identity .emblem-label{position:relative}
-.identity .opening-kicker i:last-of-type{width:min(17%,74px);background:linear-gradient(90deg,#d3a770aa,transparent)}
+.identity .opening-kicker i:last-of-type{width:min(17%,74px)}
 .identity .print-link,.pen button{
   display:inline-flex;align-items:center;min-height:44px;gap:6px;font:610 14px/1 var(--sans);
   color:#f8d39b;letter-spacing:0;text-transform:none;text-shadow:0 1px 3px #190d07
@@ -52,19 +56,30 @@
 .identity .print-form h1{margin:3px 0 0;font-size:clamp(50px,min(4.5vw,7.5vh),75px)}
 .identity .print-form .formlabel{margin:23px 0 14px}
 .proofs,.print-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
-.proofs{gap:10px}
+.proofs{isolation:isolate}
 .proofs button{
   position:relative;display:flex;flex-direction:column;gap:9px;font-size:14px;
   color:var(--paper);font-weight:520
 }
 .proof-paper,.pen-paper{
-  background-color:#fff4de;background-image:url('/ui/paper.webp');background-blend-mode:multiply;box-shadow:0 3px 8px #12080670
+  background-color:#fff4de;background-image:url('/ui/paper.webp');background-blend-mode:multiply
 }
 .proof-paper{
-  width:100%;display:grid;place-items:center;position:relative;padding:10px 0
+  width:100%;display:grid;place-items:center;position:relative;padding:10px 0;
+  box-shadow:0 3px 8px #12080640
 }
 .proof-paper svg{width:min(74%,95px);height:auto}
-.proofs button[aria-pressed=true] .proof-paper{outline:1px solid #edbb77;outline-offset:3px}
+.proofs button+button .proof-paper::before{
+  content:'';position:absolute;left:0;inset-block:0;border-left:1px dashed #7053337a
+}
+.proofs button[aria-pressed=true] .proof-paper::after{
+  --cut:linear-gradient(#83521a,#83521a);
+  content:'';position:absolute;inset:6px;
+  background:var(--cut) left top,var(--cut) left bottom,var(--cut) right top,var(--cut) right bottom,
+    var(--cut) left top,var(--cut) left bottom,var(--cut) right top,var(--cut) right bottom;
+  background-size:10px 1px,10px 1px,10px 1px,10px 1px,1px 10px,1px 10px,1px 10px,1px 10px;
+  background-repeat:no-repeat
+}
 .proofs button[aria-pressed=true]{color:#ffdb9a;font-weight:790}
 .proofs button[aria-pressed=true]>span+span::before{
   content:'';display:inline-block;width:6px;height:6px;transform:rotate(45deg) translate(-3px,1.5px);
@@ -80,12 +95,18 @@
 .print-modes button[aria-pressed=true]::after{content:'';position:absolute;inset:auto 11% -1px;height:2px;background:currentColor}
 .identity .print-form .engraved{margin-top:23px}
 .print-options{min-height:var(--pad);display:flex;flex-direction:column;justify-content:center}
+.identity .print-form .stamps{
+  grid-template-columns:repeat(4,minmax(0,1fr));row-gap:6px;margin:0 auto;width:91%
+}
+.identity .print-form .stamps button{width:100%;height:min(74px,calc(var(--pad)/2 - 4px));max-height:none;aspect-ratio:auto}
+.identity .print-form .stamps button svg{width:min(52%,35px)}
 .print-options .formlabel:first-child{margin:0 0 9px}
 .print-options p{font-size:14px;color:#ebd5b5;line-height:1.35}
 .print-options .namefield+p{margin-top:10px}
 .pen{display:flex;gap:clamp(17px,3vw,36px);align-items:center;justify-content:center}
-.pen-paper{width:min(54%,var(--pad));min-width:0;flex-shrink:0;padding:8px}
+.pen-paper{box-shadow:0 3px 8px #12080670;width:min(54%,var(--pad));min-width:0;flex-shrink:0;padding:8px}
 .pen-paper svg{width:100%;display:block;cursor:crosshair;touch-action:none;overflow:visible;user-select:none}
+.pen-paper svg:focus:not(:focus-visible){outline:none}
 .pen-paper svg:focus-visible{outline:2px solid #d9944a;outline-offset:4px}
 .pen-paper svg:not(:focus-visible) circle,.pen:not(:has(svg:focus-visible)) .by-key,.pen:has(svg:focus-visible) .by-hand{display:none}
 .pen-tools{width:162px;display:flex;flex-direction:column;align-items:flex-start}
@@ -108,11 +129,11 @@
   }
   .identity .brand-form.print-form{padding-block:7px 22px}
   .identity .brand-form .emblem-label{margin-top:22px;margin-bottom:11px}
-  .identity .namefield input{font-size:clamp(21px,6.8vw,27px)}
+  .identity .namefield{--name-size:clamp(21px,6.8vw,27px)}
   .identity .print-form h1{display:none}
   .identity .print-form .formlabel{margin:0 0 12px}
   .identity .print-form>.formlabel{position:absolute;right:0;top:24px}
-  .proofs{gap:11px;margin-top:7px}
+  .proofs{margin-top:7px}
   .proof-paper svg{width:min(70%,77px)}
   .proofs button{font-size:13px;gap:7px}
   .print-modes button{font-size:14px}
@@ -151,7 +172,7 @@
   .identity .brand-form .emblem-label{margin:17px 0 11px}
   .identity .brand-form .options>*{height:44px;aspect-ratio:auto}
   .identity .namefield{height:40px}
-  .identity .brand-form .namefield input{font-size:24px}
+  .identity .brand-form .namefield{--name-size:24px}
   .identity .brand-form .engraved{margin-top:8px;min-height:44px;padding:9px 0}
   .world .identity .brand-form.print-form{padding-top:44px;--pad:111px}
   .identity .print-form h1{display:none}

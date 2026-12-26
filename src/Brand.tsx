@@ -1,7 +1,8 @@
-import {useRef,useState} from 'react'
+import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import {ArrowRight,Check,Dices,Palette,Pencil,PenTool,Undo2} from 'lucide-react'
 import type {Brand} from './sim'
 import {readable} from './design/contrast'
+import {nameWidth} from './identity/print'
 import {Mark} from './Art'
 import {CupPreview} from './World'
 import {Motifs,PrintOptions} from './identity/PrintOptions'
@@ -35,6 +36,16 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
   const custom=!colors.includes(b.color)
   const own=b.logo==='drawing'||b.logo==='monogram'
 
+  // Replace fallback text metrics if a display face arrives mid-preview.
+  useEffect(()=>{
+    const refresh=()=>{
+      set(old=>({...old}))
+      preview(old=>old?{...old}:null)
+    }
+    document.fonts.addEventListener('loadingdone',refresh)
+    return ()=>document.fonts.removeEventListener('loadingdone',refresh)
+  },[])
+
   function change(next:Brand,action=''){
     if(JSON.stringify(b)===JSON.stringify(next))return
     if(!action||group.current!==action)remember([...history.slice(-29),b])
@@ -48,7 +59,6 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
     remember(history.slice(0,-1))
   }
   function suggest(){
-    if(!deck.current.length)deck.current=suggestions(b.name)
     if(deck.current.at(-1)===b.name)deck.current.pop()
     if(!deck.current.length)deck.current=suggestions(b.name)
     change({...b,name:deck.current.pop()!})
@@ -80,6 +90,7 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
       <label className="formlabel" htmlFor="shop">Café name</label>
       <div className="namefield">
         <input autoComplete="off" id="shop" maxLength={22} value={b.name} dir="auto"
+          style={{'--units':nameWidth(b.name)} as CSSProperties}
           onFocus={e=>{e.currentTarget.select();group.current=''}} placeholder="Your café name"
           onChange={e=>change({...b,name:e.target.value},'name')}/>
         <button type="button" title="Generate another name" aria-label="Generate another name"
@@ -89,7 +100,7 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
         <button ref={customize} className="print-link" type="button" aria-label="Customize logo"
           onClick={()=>{preview(b);screen.current?.scrollTo(0,0)}}>
           {own?<Mark brand={b} size={23}/>:<PenTool size={16}/>}
-          {own?'Edit '+(b.logo==='monogram'?'initials':'drawing'):'Customize logo'}
+          Customize logo
         </button>
       </div>
       <Motifs brand={b} pick={logo=>change({...b,logo})}/>
