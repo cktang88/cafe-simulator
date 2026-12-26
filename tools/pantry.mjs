@@ -4,7 +4,7 @@ import {mkdirSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
-import {createGame,openDay,validateGame} from '../src/sim/index.ts'
+import {createGame,ingredients,openDay,validateGame} from '../src/sim/index.ts'
 const server=await createServer({cacheDir:'node_modules/.vite-pantry',logLevel:'error',
   // Keep the real routing, inventory and back-room controls. Avoid importing
   // the renderer and its assets in this fast, screen-size-specific check.
@@ -101,7 +101,7 @@ try{
     const m=await metrics()
     console.log([w,h],m)
     assert.ok(m.controls<=42)
-    assert.equal(await page.locator('.supply-label').count(),21)
+    assert.equal(await page.locator('.supply-label').count(),ingredients.length)
     assert.equal(await page.locator('.mg-stepper').count(),0)
     await click(/^Espresso beans/)
     await shot('order-'+w)
@@ -116,6 +116,44 @@ try{
     await click('Close order')
   }
   const special=createGame(123)
+  const dated=createGame(114)
+  dated.inventory.berries.lots[0].expires=dated.day+2
+  dated.inventory.cream.lots[0].expires=dated.day+1
+  for(const [w,h] of [[1280,800],[390,844],[320,568]]){
+    await size(w,h)
+    await load(dated)
+    await click(/^Expiring/)
+    await click(/^Berries/)
+    const feature=role('button',/^Feature today · Berry smoothie/)
+    await checkVisible(feature)
+    await shot('feature-'+w)
+    await metrics()
+    await feature.click()
+    const after=await state()
+    assert.ok(validateGame(after))
+    assert.equal(after.products.find(p=>p.base==='smoothie').daySpecial,'off')
+    assert.deepEqual(after.inventory,dated.inventory)
+    assert.equal(after.money,dated.money)
+    await click('Inspect Berries on the shelf')
+    await checkVisible(role('button',/^End special · Berry smoothie/))
+    await shot('shelf-feature-'+w)
+    await click(/^End special · Berry smoothie/)
+    assert.deepEqual((await state()).products,dated.products)
+    await click('Full inventory')
+    await click(/^Heavy cream/)
+    await click(/^Bake 6 & feature today · Custard tart/)
+    await shot('featured-bake-'+w)
+    await metrics()
+    const baked=await state()
+    assert.ok(validateGame(baked))
+    assert.equal(baked.inventory.cream.qty,332)
+    assert.equal(baked.products.find(p=>p.base==='tart').stock,6)
+    assert.equal(baked.money,dated.money)
+    await click(/^End special · Custard tart/)
+    assert.equal((await state()).products.find(p=>p.base==='tart').enabled,false)
+    assert.equal((await state()).products.find(p=>p.base==='tart').stock,6)
+    console.log(w,'stockroom ↔ inventory special and real pantry use passed')
+  }
   special.inventory.egg={qty:0,par:12,lots:[]}
   special.inventory.berries.lots[0].expires=2
   special.inventory.milk={qty:500,par:6000,lots:[{qty:300,expires:2},{qty:200,expires:4}]}
@@ -156,7 +194,7 @@ try{
   await search.fill('matcha')
   await search.press('Escape')
   assert.equal(await search.inputValue(),'')
-  assert.equal(await page.locator('.supply-label').count(),21)
+  assert.equal(await page.locator('.supply-label').count(),ingredients.length)
   await search.fill('beans')
   assert.equal(await page.locator('.supply-label').count(),2)
   await click(/^Espresso beans/)
@@ -208,7 +246,7 @@ try{
   await click('Increase Espresso beans packs')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.supply-slip').count(),0)
-  assert.equal(await page.locator('.supply-label').count(),21)
+  assert.equal(await page.locator('.supply-label').count(),ingredients.length)
   assert.ok(await role('button',/^Espresso beans/).evaluate(el=>el===document.activeElement))
   const tight=createGame(719)
   tight.money=3

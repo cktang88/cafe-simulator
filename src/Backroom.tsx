@@ -9,6 +9,7 @@ import {
   productionQuote, restock, restockQuote, setAutoRestock, setPar, type Game, type Ingredient, type Result,
 } from './sim'
 import { pantryTray } from './backroomAdvice'
+import { ShelfSpecial } from './ShelfSpecial'
 import { useQuote } from './management/common'
 import { qty } from './management/shelves'
 import { overBudget } from './management/shiftPlan'
@@ -76,7 +77,7 @@ function Budget({game,charge}:{game:Game;charge:number}){
   return excess>0?<p className="boh-alert">Would put spending {money(excess)} over budget</p>:null
 }
 
-function Supplies({game:g,focus,onFocus,run,go}:PadProps) {
+function Supplies({game:g,focus,onFocus,run,go,change}:PadProps) {
   const ids:readonly string[]=stockBays[focus.bay as StockBay]
   const id=focus.item && ids.includes(focus.item)?focus.item:ids[0]
   const item=byId.get(id)!
@@ -102,6 +103,7 @@ function Supplies({game:g,focus,onFocus,run,go}:PadProps) {
           <span className={lot.expires===g.day+1?'boh-alert':''}>{expires(g,lot.expires)}</span>
         </div>)}
       </div>}
+    <ShelfSpecial game={g} item={item} change={change}/>
     {tray&&<button type="button" className="boh-link boh-use" onClick={()=>go('visit:kitchen/'+tray.recipe.id+'/1')}>
       <Wheat size={16}/><span>Use {qty(tray.amount,item)} for {tray.recipe.name}</span><ArrowRight size={14}/>
     </button>}

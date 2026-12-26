@@ -81,6 +81,7 @@ function MenuRow(props: ItemProps & {onSwitch:()=>void}) {
         <strong>{product.name}</strong>
         <small className={!product.enabled || !count ? 'mg-warn' : ''}>
           {!product.enabled && 'Off menu · '}
+          {product.daySpecial && 'Until close · '}
           {product.temp === 'iced' && <Snowflake size={12} />}
           {product.temp === 'hot' && <Flame size={12} />}
           {product.temp ? (product.temp === 'iced' ? 'Iced' : 'Hot') : product.category === 'merch' ? 'Merch' : 'Bakery'}

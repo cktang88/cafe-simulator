@@ -1,0 +1,11 @@
+.mg .supply-slip .shelf-feature,.boh-pad .shelf-feature{
+  display:flex;align-items:center;justify-content:start;gap:9px;width:100%;
+  text-align:left;white-space:normal;overflow-wrap:anywhere;
+  background:#bf914616;border-block:1px solid #a6855444;color:#183f31;padding:10px 4px
+}
+.mg .supply-slip .shelf-feature:hover,.boh-pad .shelf-feature:hover{background:#bf91462b}
+.shelf-feature .product-art{flex:none}
+.shelf-feature strong,.shelf-feature small{display:block;font:675 14px/1.3 var(--sans)}
+.shelf-feature small{font-size:12px;font-weight:510;color:#574335;margin-block:2px 4px}
+.shelf-feature em{display:flex;align-items:center;gap:5px;font:720 13px/1.3 var(--sans);text-decoration:underline;text-underline-offset:3px}
+.shelf-feature em svg{flex:none}

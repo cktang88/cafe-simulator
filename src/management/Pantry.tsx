@@ -7,6 +7,7 @@ import { prepCue } from '../audio'
 import { clearSearch, money, Stepper, useQuote, type PanelProps } from './common'
 import { inventoryLines, qty, shelfGroups, supplyAlert, type Count, type Filter } from './shelves'
 import { SupplyArt } from './SupplyArt'
+import { ShelfSpecial } from '../ShelfSpecial'
 import './pantry.css'
 
 interface SlipProps extends PanelProps {
@@ -47,6 +48,7 @@ function OrderSlip({game:g,change,go,line,close,receive,setup}:SlipProps){
       </div>
       <button type="button" className="slip-close" onClick={close} aria-label="Close order"><X size={19}/></button>
     </div>
+    {!setup&&<ShelfSpecial game={g} item={item} change={change}/>}
     <div className="slip-actions">
       <div className="order-supply">
         <div className="slip-caption"><strong>Packs</strong><small>{qty(item.pack,item)} · {money(item.cost)} each</small></div>
