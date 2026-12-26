@@ -1,4 +1,5 @@
 import { assignCompanions, departing, facePriority } from './party'
+import { waitingSeats } from './clearing'
 import { assignSeats, hasOutlet, sharesSmallTable, wouldShare } from './tables'
 import { greeting } from './dialogue'
 import { allowsLaptops, defaultHouse, intention, preferenceRoll, respondToNoise } from './house'
@@ -426,12 +427,11 @@ export function arrive(g: Game, tutorial = false): void {
   const wantsSeat=main.category!=='merch'&&(familiar&&previous.takeaway!==undefined?
     previous.wantsSeat??!previous.takeaway:random(g)<profile.dineIn)
   const rule=g.house??defaultHouse
-  const freeSeats=seats(g) - occupied(g)
   const inAHurry=profile.name==='Commuter'||profile.name==='Office run'||profile.name==='Shift worker'
   let seat=wantsSeat
   let context=''
   let action=intention(g,name,profile.name,party)
-  const places=()=>assignSeats(g,party,action,'ordinary',sharesSmallTable(name,action))
+  const places=(room=g)=>assignSeats(room,party,action,'ordinary',sharesSmallTable(name,action))
   let chairs:string[]=[]
   if(main.category!=='merch'){
     if(rule.service==='takeaway'&&seat){
@@ -461,11 +461,17 @@ export function arrive(g: Game, tutorial = false): void {
       chairs=places()
     }
     if(seat&&!chairs.length){
+      const dirty=waitingSeats(g)
+      const freeSeats=seats(g)-occupied(g)-dirty
+      // Keep sharing rules and group size in this check. Clearing an
+      // unrelated stool will never open up a table for three.
+      const waiting=dirty>0&&places({...g,clearing:undefined}).length>0
       if(rule.service==='here'||!tutorial&&random(g)<.58)
-        return walkAway(g,name,'No seating',freeSeats<party?'couldn’t find a seat.':
+        return walkAway(g,name,'No seating',waiting?'decided not to wait for a table to be cleared.':
+          freeSeats<party?'couldn’t find a seat.':
           party>1?'couldn’t sit together.':'wanted an empty table.')
       seat=false
-      context='No tables? I’ll take it to go.'
+      context=waiting?'Oh, they just left? To go is fine.':'No tables? I’ll take it to go.'
     }
   }
   if(main.temp&&!seat&&freeQty(g,'cups')<party){

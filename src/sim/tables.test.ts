@@ -171,3 +171,32 @@ test('a third party at a bench still needs consent from its other two occupants'
   g.guests[1].customer='Carmen'
   assert.deepEqual(assignSeats(g,1,'phone'),['3-2'])
 })
+
+test('only guests who could use the vacated table mention waiting for it to be cleared',()=>{
+  function arriving(seed:number){
+    const g=createGame(seed)
+    g.decor.layout.fill(null)
+    g.decor.layout[3]='bistro'
+    assert.equal(openDay(g),null)
+    g.orders=[]
+    g.clearing=[{chairs:['3-0','3-1'],from:g.time,due:g.time+3,cups:'hot',returned:false,plates:0,water:false}]
+    return g
+  }
+  const stay=arriving(2),clean=structuredClone(stay)
+  delete clean.clearing
+  arrive(stay)
+  arrive(clean)
+  assert.equal(clean.orders[0].takeaway,false)
+  assert.equal(stay.today.lostByReason['No seating'],1)
+  assert.match(stay.log[0].text,/a table to be cleared/)
+  const go=arriving(6)
+  arrive(go)
+  assert.ok(go.orders[0].wantsSeat&&go.orders[0].takeaway)
+  assert.match(go.orders[0].quote,/just left/)
+  assert.ok(validateGame(go))
+  const group=arriving(68)
+  group.decor.layout[0]='stool'
+  // The two dirty places plus the single stool still cannot seat three.
+  arrive(group)
+  assert.match(group.log[0].text,/couldn’t find a seat/)
+})
