@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {environment} from './build'
 
-// The lightweight shader samples latitude/longitude; bare-three reads the
-// same radiance image directly. Stock WebGL can skip its first-frame bake.
-export function ibl(software=false):Promise<T.Texture>{
-  if(software || typeof window==='undefined' || !import.meta.env?.BASE_URL) return environment()
-  return environmentLight().catch(()=>environment())
+// Browser views share one upload from the title screen through service and
+// prep. Native and software material programs can both sample these mips.
+// Headless tools and browsers without gzip streams keep the HDR fallback.
+let shared:Promise<T.Texture>|undefined
+export function ibl(_software=false):Promise<T.Texture>{
+  if(typeof window==='undefined'||!import.meta.env?.BASE_URL||typeof DecompressionStream==='undefined')return environment()
+  return shared??=environmentLight().catch(()=>environment()).catch(e=>{shared=undefined;throw e})
 }
 
 // The offline baker runs Three's GGX convolution exactly once. Store every
