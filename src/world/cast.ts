@@ -77,7 +77,8 @@ function nextStage(a:Actor,stage:Stage) {
 // Actor lifetimes span the ticket, visit and walk back out. Simulation
 // identity and sales stay in the game. This module owns only visual state.
 export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field?:RoomDaylight) {
-  const floor=new FloorRoutes(g.decor.layout,g.decor.pieces,resolveDesign(g.decor.theme,g.decor.design).foliage)
+  const design=resolveDesign(g.decor.theme,g.decor.design)
+  const floor=new FloorRoutes(g.decor.layout,g.decor.pieces,design.foliage)
   const people=new Map<string,Actor>(), tables=new Map<string,Seat[]>()
   const leaves=['arrivals','departures'].map((name,i)=>({
     leaf:l.actors.getObjectByName(name),side:i?1:-1,angle:0,
@@ -614,6 +615,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.pastime=a.stage==='seated'?a.pastime:undefined
     data.quiet=g.house?.sound==='quiet'||!!(a.chair&&g.guests.find(q=>q.customer===a.name)?.lowVoices)
     data.furniture=a.chair?g.decor.layout[a.chair.slot]:undefined
+    data.oval=!!a.chair&&data.furniture==='bistro'&&(g.decor.pieces?.[a.chair.slot]?.table??design.table)==='oval'
     data.company=false
     data.turn=undefined
     const group=tables.get(a.name)

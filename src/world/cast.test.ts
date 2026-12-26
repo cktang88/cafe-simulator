@@ -2,6 +2,7 @@ import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import * as T from 'three'
 import {createGame,hire,openDay,type Game,type Order} from '../sim'
+import {resolveDesign} from '../sim/design'
 import {createCast} from './cast'
 import {pickupMark} from './orderView'
 import {distance,lane} from './castPath'
@@ -613,4 +614,21 @@ test('a companion can acknowledge a table visit while other tables and service c
     assert.equal(friend.userData.attentionToOwner,0)
     cast.dispose()
   }
+})
+
+test('a room oval and a local square override give the two seated guests different reach',async()=>{
+  const game=createGame(62)
+  game.decor.layout[1]=game.decor.layout[2]='bistro'
+  game.decor.design={...resolveDesign(game.decor.theme,game.decor.design),table:'oval'}
+  game.decor.pieces=[null,null,{turns:0,table:'square'}]
+  const {cast,g,find,run}=fixture(game)
+  openDay(g)
+  g.guests=[
+    {customer:'Eli',portrait:4,party:1,activity:'break',chairs:['1-0'],until:540},
+    {customer:'Ivy',portrait:0,party:1,activity:'phone',chairs:['2-0'],until:520},
+  ]
+  await run(.3)
+  assert.equal(find('Eli').userData.oval,true)
+  assert.equal(find('Ivy').userData.oval,false)
+  cast.dispose()
 })
