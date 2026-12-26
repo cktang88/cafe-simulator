@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import * as T from 'three'
 import {createGame,hire,openDay,type Game,type Order} from '../sim'
 import {createCast} from './cast'
+import {pickupMark} from './orderView'
 import {distance,lane} from './castPath'
 import type {Role} from './people'
 import {seating} from './seating'
@@ -24,7 +25,9 @@ function fixture(g:Game=createGame(),quality=true,rigs='fmfmfmfmfmfmfmfm') {
     root.userData.family=role
     return {
       root,
-      update:(dt:number,walking:boolean,talking:boolean)=>Object.assign(root.userData,{dt,walking,talking,workBlend:walking?0:1}),
+      update:(dt:number,walking:boolean,talking:boolean)=>Object.assign(root.userData,{
+        dt,walking,talking,workBlend:walking?0:1,lastGaze:root.userData.ownerPoint?.clone(),
+      }),
       dispose:()=>root.removeFromParent(),
     }
   }
@@ -121,6 +124,33 @@ test('selection changes attention, then a guest moves to pickup without cutting 
   assert(distance(other.position,lane(0))<.02,'next person reaches the counter')
   assert(lead.position.x>.53&&lead.position.z> -1.15,'first person waits by pickup')
   cast.dispose()
+})
+
+test('a paused ticket keeps eye contact after the camera moves from the till to pickup',async()=>{
+  for(const quality of [false,true]){
+    const {cast,g,find,run,camera}=fixture(createGame(262),quality)
+    openDay(g)
+    const first=g.orders[0]
+    Object.assign(first,{status:'ready',takeaway:true,party:1})
+    g.orders.push({...first,customer:'Second',status:'waiting',id:'next',portrait:(first.portrait+4)%16})
+    camera.position.set(-.329,1.566,.893)
+    await run(.15,first,false)
+    const person=find(first.customer),other=find('Second')
+    const pose=person.position.clone(),data=person.userData
+    assert(Math.abs(pose.x-pickupMark.x)<.01)
+    const old=data.lastGaze.clone()
+    other.userData.dt=-1
+    camera.position.x+=pickupMark.x
+    assert.equal(cast.animate(.05,false),true)
+    const expected=person.worldToLocal(camera.position.clone())
+    assert(data.lastGaze.distanceTo(expected)<1e-6)
+    assert(data.lastGaze.distanceTo(old)>.6)
+    assert.equal(data.dt,0)
+    assert.equal(other.userData.dt,-1)
+    assert.deepEqual(person.position,pose)
+    assert.equal(cast.animate(.05,false),false)
+    cast.dispose()
+  }
 })
 
 test('restored groups remain seated, never clone portraits and release reserved seats on departure',async()=>{

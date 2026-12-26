@@ -48,6 +48,7 @@ const pickup:Goal={kind:'pickup',at:pickupMark}
 const kitchen:Goal={kind:'off',at:{x:-4.11,z:2.69,yaw:-Math.PI/2}}
 const exitTurn=(p:Point)=>p.z< -6.924&&p.x>-.148&&p.x<.81
 const smooth=T.MathUtils.smoothstep
+const nearTill=(camera:T.Vector3)=>camera.z>.61&&camera.z<1.64&&Math.abs(camera.x)<.49
 const clockedIn=(g:Game)=>g.staff.filter(e=>e.hired && (g.phase==='planning' || onDuty(g,e) || g.orders.some(o=>o.assigned===e.id)))
 const turned=(a:number,b:number,dt:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-11*dt))
 
@@ -81,7 +82,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
   const leaves=['arrivals','departures'].map((name,i)=>({
     leaf:l.actors.getObjectByName(name),side:i?1:-1,angle:0,
   }))
-  const direction=new T.Vector3()
+  const direction=new T.Vector3(),lastLens=new T.Vector3()
   const stand=pickupStand(l.actors,g)
   const resets=dirtyTables(l.actors,g,seats)
   const elapsed=castClock()
@@ -509,7 +510,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
   // Conversation pauses the simulated clock and the queue, but the person
   // speaking can still look up, blink and answer at normal speed.
   let dialogue='',spoken='',dialogueAge=0,utterance=0
-  function display(a:Actor,dt:number,playing:boolean) {
+  function display(a:Actor,dt:number,playing:boolean,refocus:boolean) {
     const person=a.person
     if(!person || a.appear>now)return false
     // A companion can sit down before the lead has picked up the tray.
@@ -581,8 +582,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.cupGlance=talkingTo&&a.issue?smooth(dialogueAge,.1,.31)*(1-smooth(dialogueAge,.51,.87)):0
     // The normal ticket view is also off axis. A guest at the front of
     // the queue follows the cashier until they turn to another task.
-    data.atTill=a.main&&a.stage==='waiting'&&!a.staff&&a.goal.kind==='line'&&a.z> -1.3&&
-      camera.z>.61&&camera.z<1.64&&Math.abs(camera.x)<.49
+    data.atTill=a.main&&a.stage==='waiting'&&!a.staff&&a.goal.kind==='line'&&a.z> -1.3&&nearTill(camera)
     if(talkingTo||data.atTill){
       // Lens position relative to the pelvis in the actor's space. A guest
       // leaning over a book and a standing customer have different eye lines.
@@ -638,7 +638,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const settling=!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
     const interval=!l.quality?.12:a.main?0:d>6?.14:d>3?.075:.035
     a.steps+=dt
-    if(!dirty && !changed && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false
+    const looking=refocus&&(data.atTill||talkingTo)
+    if(!dirty && !changed && !looking && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false
     const greeting=l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
     const talk=talkingTo?dialogueAge<utterance&&dialogueAge>.1:
       answering?playing&&data.replyStrength>.15:greeting&&!a.reply
@@ -685,14 +686,18 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       dirty=true
     }
     dt=elapsed(g.time,dt,playing,speed)
+    // A saved order can load before its customer. When the view then
+    // moves to pickup, aim the held pose once without advancing the clock.
+    const refocus=!lastLens.equals(l.camera.position)&&(!!visitor||nearTill(l.camera.position))
     if(!playing)reducedClock=0
     if(!l.quality){
       reducedClock+=dt
-      if(reducedClock<.116 && !dirty)return false
+      if(reducedClock<.116 && !dirty && (playing||!refocus))return false
       dt=reducedClock
       reducedClock=0
     }
     let changed=dirty
+    lastLens.copy(l.camera.position)
     l.camera.getWorldDirection(direction)
     const steps=Math.max(1,Math.ceil(dt/.05))
     for(let i=0;i<steps;i++){
@@ -711,7 +716,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     for(const a of people.values()){
       const speaking=faceTime>0&&a.name===dialogue&&!a.member&&!a.staff&&
         (a.stage==='seated'||a.stage==='waiting')
-      if(display(a,speaking?faceTime:dt,playing||speaking))changed=true
+      if(display(a,speaking?faceTime:dt,playing||speaking,refocus))changed=true
     }
     for(const door of leaves){
       if(!door.leaf)continue
