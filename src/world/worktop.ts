@@ -1,7 +1,8 @@
 import * as T from 'three'
 import type {InteriorDesign} from '../sim/design'
 import {pbr,texture} from './build'
-import {counterMaterial,polish} from './finishes'
+import {counterMaterial,lampColor,polish} from './finishes'
+import {luminousCenters,pendants} from './pendantPlan'
 
 // Keep cuts in the slab continuous across the bullnose. Box UVs otherwise
 // compress a metre of grain or stone into each 89 mm vertical edge.
@@ -17,6 +18,22 @@ export function unwrapWorktop(geo:T.BufferGeometry,w:number,h:number){
 // opening with the roughness lobe. Unlike a screen reflection this survives
 // when the player looks down at a drink and all the windows are out of view.
 const glazing=/* glsl */`
+  uniform sampler2D uWear;
+  uniform vec4 uOpal[${pendants.length}];
+  uniform vec3 uBulb;
+  float counterLight(vec3 p,vec3 r,float blur){
+    float result=0.;
+    for(int i=0;i<${pendants.length};i++){
+      vec4 globe=uOpal[i];
+      vec3 delta=globe.xyz-p;
+      float reach=dot(delta,r);
+      vec3 miss=delta-max(0.,reach)*r;
+      float width=globe.w+.017+abs(reach)*blur;
+      float d2=dot(miss,miss)/(width*width);
+      result+=globe.w*globe.w/(width*width*(1.+d2*d2));
+    }
+    return result;
+  }
   float apertureBand(float offset,float radius,float spread) {
     float t=offset/(radius+spread);
     return radius/((radius+spread)*(1.+t*t*t*t));
@@ -58,7 +75,9 @@ const glint=/* glsl */`
   #if NUM_DIR_LIGHTS > 0 || defined(CAFE_SUN)
     tint+=directionalLights[0].color*.142;
   #endif
-  outgoingLight+=tint*sky*(.091+1.25*grazing)*(.96+.62*marks.b*apron);
+  float glow=counterLight(bench,reflected,blur*.95);
+  outgoingLight+=uBulb*glow*(.31+1.49*grazing);
+  outgoingLight+=tint*sky*(.076+1.08*grazing)*(.96+.62*marks.b*apron);
 `
 
 export function worktop(d:InteriorDesign){
@@ -74,10 +93,14 @@ export function worktop(d:InteriorDesign){
     }
   }
   const marks=texture('counter-wear')
+  const lamps=luminousCenters(d).map(p=>new T.Vector4(p.x,p.y,p.z,p.radius))
+  const bulb=lampColor(d.bulb).multiplyScalar(d.brightness*.01)
   m.name='Service worktop'
   m.onBeforeCompile=shader=>{
     shader.uniforms.uWear={value:marks}
-    shader.fragmentShader='uniform sampler2D uWear;\n'+glazing+shader.fragmentShader
+    shader.uniforms.uOpal={value:lamps}
+    shader.uniforms.uBulb={value:bulb}
+    shader.fragmentShader=glazing+shader.fragmentShader
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+wear)
       .replace('#include <opaque_fragment>',glint+'\n#include <opaque_fragment>')
   }
