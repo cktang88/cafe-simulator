@@ -88,6 +88,9 @@
 .report .delivery input{width:18px;height:18px;flex:none;margin:0;accent-color:#294f41;cursor:pointer}
 .report .delivery strong{font:500 12px var(--mono)}
 .report .delivery.held{color:#795e43}
+.report .repeats{border:0;padding:0;min-width:0;margin:20px 0 0}
+.report .repeats legend{padding:0;color:#1b382e;font:660 24px/1 var(--display);letter-spacing:-.02em}
+.modal .report .repeats p{font-size:13px;margin:7px 0 3px}
 .report .opening-total{margin-top:auto;padding-top:22px}
 .modal .report .opening-total .row:last-child{font-weight:760;color:#183e32;border:0}
 .modal .report .opening-total b{font-size:17px}

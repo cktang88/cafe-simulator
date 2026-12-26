@@ -2,20 +2,25 @@ import {useMemo,useState} from 'react'
 import {ArrowRight,Star} from 'lucide-react'
 import {cashChange,margin,money,profit,weekday,type Game} from './sim'
 import {openingPlan,wasteNote} from './sim/opening'
+import {repeatCandidates} from './sim/products'
 import {Logo} from './Art'
 
-export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<string>)=>void}){
+function toggle(set:ReadonlySet<string>,id:string){
+ const next=new Set(set)
+ if(next.has(id))next.delete(id)
+ else next.add(id)
+ return next
+}
+
+export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<string>,repeats:ReadonlySet<string>)=>void}){
  const l=g.today
  const [held,hold]=useState<Set<string>>(()=>new Set())
- const morning=useMemo(()=>openingPlan(g,held),[g,held])
+ const [daily,repeat]=useState<Set<string>>(()=>new Set())
+ const offers=repeatCandidates(g)
+ const morning=useMemo(()=>openingPlan(g,held,daily),[g,held,daily])
+ const scheduled=morning.lines.filter(line=>!daily.has(line.id))
  const best=Object.entries(l.byProduct).sort((a,b)=>b[1]-a[1])[0]
  const review=g.log.find(x=>x.day===g.day&&x.kind==='review')
- const toggle=(id:string)=>{
-   const next=new Set(held)
-   if(next.has(id))next.delete(id)
-   else next.add(id)
-   hold(next)
- }
  const earnings=margin(l)
  const team=g.staff.filter(e=>e.hired)
  const shorter=team.length>1&&team.find(e=>e.endHour-e.startHour>1&&
@@ -57,12 +62,21 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
   <div className="morning">
     <span className="eyebrow">Day {g.day+1} · {weekday(g.day+1)}</span>
     <h2>Tomorrow morning</h2>
-    {morning.lines.length?<p>Uncheck a task to skip it once. Your usual targets will stay in place.</p>:<p>No deliveries or service scheduled.</p>}
-    {morning.lines.map(line=><label key={line.id} className={'delivery'+(line.held?' held':'')}>
-       <input type="checkbox" checked={!line.held} onChange={()=>toggle(line.id)} aria-label={line.label+' tomorrow'}/>
+    {scheduled.length?<p>Uncheck a task to skip it just this once.</p>:!offers.length&&<p>No deliveries or service scheduled.</p>}
+    {scheduled.map(line=><label key={line.id} className={'delivery'+(line.held?' held':'')}>
+       <input type="checkbox" checked={!line.held} onChange={()=>hold(toggle(held,line.id))} aria-label={line.label+' tomorrow'}/>
        <span>{line.quantity?line.quantity+' × ':''}{line.label}</span>
        <strong>{line.held?'On hold':line.skipped&&!line.cost?'Skipped':line.quote?money(line.cost):'Bake'}</strong>
     </label>)}
+    {!!offers.length&&<fieldset className="repeats">
+     <legend>Repeat each morning</legend>
+     <p>Based on today’s sales. Adjust in Bakery or Merch.</p>
+     {offers.map(line=><label key={line.id} className="delivery">
+       <input type="checkbox" checked={daily.has(line.id)} onChange={()=>repeat(toggle(daily,line.id))} aria-label={line.label+' each morning'}/>
+       <span>{line.quote?'Stock to ':'Bake '}{line.quantity} × {line.label}</span>
+       <strong>{line.quote?money(line.quote):'Pantry'}</strong>
+     </label>)}
+    </fieldset>}
     {morning.issues.map((note,i)=><p key={i} className="issue">{note}</p>)}
     <div className="opening-total" aria-live="polite">
      <div className="row">Morning spend<b>{money(morning.total)}</b></div>
@@ -73,7 +87,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
      {morning.help&&<p className="issue">Nothing ready to sell. {morning.help.message}</p>}
      {!morning.help?.offer&&morning.balance<morning.fixed.total&&<p className="issue">You’ll need {money(morning.fixed.total-morning.balance)} in sales or credit to cover closing costs.</p>}
     </div>
-    <button className="solid wide" onClick={()=>advance(held)}>Start day {g.day+1} <ArrowRight size={18}/></button>
+    <button className="solid wide" onClick={()=>advance(held,daily)}>Start day {g.day+1} <ArrowRight size={18}/></button>
   </div>
  </section>
 }

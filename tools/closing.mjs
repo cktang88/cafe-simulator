@@ -3,7 +3,7 @@ import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
-import {createGame,openDay,closeDay,dismissOrder,setRefill,validateGame,hire,tick,chooseEvent,money,margin,cashChange} from '../src/sim/index.ts'
+import {createGame,openDay,closeDay,dismissOrder,setRefill,validateGame,hire,tick,chooseEvent,money,margin,cashChange,nextDay} from '../src/sim/index.ts'
 import {key} from '../src/state.ts'
 
 const server=await createServer({cacheDir:'node_modules/.vite-closing',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
@@ -46,14 +46,18 @@ try{
    await page.close()
    console.log(width,height,'receipt and day two reconciled')
  }
- // Paying for supplies on another day can mask an operating loss.
- const staffed=createGame(23)
- for(const id of ['jo','sam','mei'])assert.equal(hire(staffed,id),null)
- assert.equal(openDay(staffed),null)
- while(staffed.phase!=='report'){
-   if(staffed.event)assert.equal(chooseEvent(staffed,staffed.event.options.findIndex(q=>!q.cost)),null)
-   tick(staffed,1200)
+ function runShift(...ids){
+   const staffed=createGame(23)
+   for(const id of ids)assert.equal(hire(staffed,id),null)
+   assert.equal(openDay(staffed),null)
+   while(staffed.phase!=='report'){
+     if(staffed.event)assert.equal(chooseEvent(staffed,staffed.event.options.findIndex(q=>!q.cost)),null)
+     tick(staffed,1200)
+   }
+   return staffed
  }
+ // Paying for supplies on another day can mask an operating loss.
+ const staffed=runShift('jo','sam','mei')
  const day=staffed.today
  assert.ok(margin(day)<0&&cashChange(day)>0)
  const page=await browser.newPage({viewport:{width:390,height:844}})
@@ -68,6 +72,33 @@ try{
  await page.screenshot({path:'frames/close-payroll.jpg',quality:94})
  await page.close()
  console.log('Wages, trading loss and positive cash flow reconciled')
+ const sold=runShift('jo')
+ const expected=structuredClone(sold)
+ assert.equal(nextDay(expected,undefined,new Set(['mug','croissant'])),null)
+ for(const width of [1440,320]){
+   const page=await browser.newPage({viewport:{width,height:width===320?568:850}})
+   page.on('pageerror',e=>errors.push(e.message))
+   await page.addInitScript(({key,game})=>localStorage.setItem(key,JSON.stringify({stage:'play',game})),{key,game:sold})
+   await page.goto(server.resolvedUrls.local[0])
+   const choices=page.locator('.repeats')
+   await choices.waitFor()
+   const cookie=choices.getByRole('checkbox',{name:'Chocolate chip cookie each morning'})
+   assert.equal(await cookie.isChecked(),false)
+   await cookie.check()
+   await cookie.uncheck()
+   for(const name of ['Croissant each morning','Ceramic mug each morning'])await choices.getByRole('checkbox',{name}).check()
+   assert.ok((await page.locator('.opening-total').innerText()).includes(money(expected.money)))
+   assert.equal(await page.locator('.report').evaluate(el=>el.scrollWidth-el.clientWidth),0)
+   await page.screenshot({path:'frames/close-repeat-'+width+'.jpg',quality:94})
+   await page.getByRole('button',{name:'Start day 2'}).click()
+   await choices.waitFor({state:'detached'})
+   const state=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
+   assert.ok(validateGame(state))
+   assert.equal(state.money,expected.money)
+   assert.deepEqual(state.products,expected.products)
+   await page.close()
+   console.log(width,'standing orders saved and fulfilled')
+ }
  assert.deepEqual(errors,[])
 }finally{
  await browser.close()
