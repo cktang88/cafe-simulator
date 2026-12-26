@@ -38,6 +38,8 @@ Trading profit counts the cost of everything sold or wasted during the shift, al
 
 Staff keep the tips on their own tickets. The owner’s tips stay in the till. **Team** shows each worker’s tips during service. See **Finance → Daily ledger → Cash & costs** for the breakdown on a past shift. Older saves keep their original balances, including any tips already booked. This simplified direct tipping model draws on the [US Department of Labor guidance for tipped employees](https://www.dol.gov/agencies/whd/fact-sheets/15-tipped-employees-flsa). The game omits tip pools, payroll taxes and an owner’s salary.
 
+Choose **Finance → Daily ledger** for any past receipt. From day 29, pick a four-week range and then a day. **Recent** always includes today. For a portable copy of the entire café, use **Settings → Export save**. Keep this JSON file if your browser runs out of storage or another tab has changed the café.
+
 On Sundays, open **Week profit** to compare all seven days. Select a day for that shift’s trading profit and order count. The receipt highlights one recurring problem when it finds a pattern and compares complete weeks from the second Sunday onward.
 
 **Repeat each morning** offers up to three orders based on that day's sales. Check a box to start recurring prep, with the first run on the next morning. Uncheck it before advancing to cancel. Pastries use pantry stock and retail refills are quoted at wholesale. Future receipts let you skip one morning. Change the ongoing target or turn it off under **Bakery** or **Merch**. If the order would run out of stock or cash, the forecast shows the shortfall before you start the next day.
@@ -105,6 +107,30 @@ These are daily means over three weeks. Each row starts with Jo serving all day 
 **A loan can mask the result.** Keeping a $2,000 draw unused left the busy shop with $7,644.62 in cash after 21 days. Subtracting the outstanding balance left $5,644.62, exactly $63 less than the shop without a loan. That is three weeks of interest at $3 per day. The comparison excludes the resale value of equipment and inventory.
 
 **By week nine**, most visitors in the ordinary café had been there before. Office tastings still reached office parties after the neighborhood roster filled. The busy café with one-off deliveries served 82.43 orders per day and lost 8.21 to stockouts in that week. The same plan with ordinary refills served 75.71 per day and lost 18.29 to stockouts. Each week covers two shops, so these are examples of how demand can evolve in play.
+
+### One year of receipts
+
+```sh
+LOCAL=1 CHECKPOINTS=frames/years DAYS=365 SEEDS=1 node --import tsx tools/economy/seasons.mts jo buffer
+node tools/economy/longevity.mjs frames/years/*.json
+SEASON=frames/years/buffer-23-365.json node --import tsx tools/finance.mjs
+SEASON=frames/years/buffer-23-365.json node --import tsx tools/saves.mjs
+```
+
+With seed 23, the ordinary shop and the busy shop with extra deliveries each completed 365 days. The weekly and final reloads reproduced the full export byte for byte on all 106 checks. Repeating the run with plain JSON gave the same six checkpoints and year-end totals. The Finance check reached all 365 receipts with at most 28 days and 14 ranges in the two selectors.
+
+After two weeks the browser packs completed ledgers and earlier visits once each morning. It still writes the current shift and the packed records together under one storage key. The following example used Chromium 156 at 393 × 820 with the 3D scene disabled. Each pair compares a full JSON save with the local format on the same morning. Times are medians in milliseconds on a shared four-CPU host. Writes include a changed balance and the check for another tab. Loads include validation.
+
+| Shop | Morning | Export bytes | Stored characters, full → local | Repeat write | Load |
+|---|---:|---:|---:|---:|---:|
+| Jo | 1 | 18,292 | 18,291 → 18,291 | 0.10 → 0.08 | 0.40 → 0.25 |
+| Jo | 63 | 445,353 | 445,243 → 104,631 | 11.68 → 3.80 | 8.70 → 12.60 |
+| Jo | 365 | 732,282 | 732,169 → 172,941 | 64.78 → 12.60 | 30.40 → 54.25 |
+| Busy | 1 | 18,718 | 18,717 → 18,717 | 0.13 → 0.08 | 0.60 → 0.35 |
+| Busy | 63 | 460,645 | 460,515 → 110,676 | 13.13 → 4.03 | 9.45 → 14.10 |
+| Busy | 365 | 819,056 | 818,879 → 206,769 | 77.25 → 15.73 | 63.75 → 82.65 |
+
+Packing takes extra time on the first write each morning. On day 365 those two writes took 309 and 308 ms. Reopening an existing local save reuses the packed records. In this run a single day 365 arrival preview took 5–6 ms, Finance opened in 95–98 ms and Hours in 28–40 ms. These timings varied with other jobs on the machine. A phone-sized window measures the compact layout, and actual handset speeds will differ.
 
 ### Additional checks
 
