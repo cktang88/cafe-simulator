@@ -1,5 +1,6 @@
 import * as T from 'three'
 
+export const RGB_MAGIC = 0x32414f43 // COA2, linear RGB irradiance multipliers
 export const AO_MAGIC = 0x31414f43 // COA1
 export type BakeMesh = T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
 
@@ -26,9 +27,10 @@ export function applyAOBytes(root: T.Object3D, bytes: ArrayBuffer): boolean {
   if (bytes.byteLength < offset) return false
   const header = new Uint32Array(bytes, 0, 2 + meshes.length)
   const factors = new Uint8Array(bytes, offset)
-  if (header[0] !== AO_MAGIC || header[1] !== meshes.length ||
+  const rgb = header[0] === RGB_MAGIC
+  if ((!rgb && header[0] !== AO_MAGIC) || header[1] !== meshes.length ||
       meshes.some((m,i) => header[i+2] !== m.geometry.attributes.position.count) ||
-      meshes.reduce((n,m) => n + m.geometry.attributes.position.count,0) !== factors.length) return false
+      meshes.reduce((n,m) => n + m.geometry.attributes.position.count,0) * (rgb ? 3 : 1) !== factors.length) return false
   // If several placements share a primitive, each needs its own lighting.
   const unique = new Set<T.BufferGeometry>()
   const repeated = new Set<T.BufferGeometry>()
@@ -48,9 +50,12 @@ export function applyAOBytes(root: T.Object3D, bytes: ArrayBuffer): boolean {
       const old = geometry.attributes.color
       const color = new T.Float32BufferAttribute(new Float32Array(3 * count),3)
       for (let i=0;i<count;i++) {
-        const a = factors[cursor+i] / 255
-        if (old) color.setXYZ(i,old.getX(i)*a,old.getY(i)*a,old.getZ(i)*a)
-        else color.setXYZ(i,a,a,a)
+        const j = cursor+i
+        const r = rgb ? factors[j*3]/128 : factors[j]/255
+        const g = rgb ? factors[j*3+1]/128 : r
+        const b = rgb ? factors[j*3+2]/128 : r
+        if (old) color.setXYZ(i,old.getX(i)*r,old.getY(i)*g,old.getZ(i)*b)
+        else color.setXYZ(i,r,g,b)
       }
       geometry.setAttribute('color', color)
       if (!material.vertexColors) {

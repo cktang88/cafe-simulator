@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as T from 'three'
-import {AO_MAGIC,applyAOBytes,staticMeshes} from './backAO'
+import {AO_MAGIC,RGB_MAGIC,applyAOBytes,staticMeshes} from './backAO'
 
 test('baked AO preserves vertex colors and separates repeated geometry', () => {
   const group=new T.Group()
@@ -31,4 +31,17 @@ test('baked AO preserves vertex colors and separates repeated geometry', () => {
   assert.equal(b.geometry.attributes.color.getX(0),.25)
   assert.equal(applyAOBytes(group,sample),true)
   assert.equal(b.geometry.attributes.color.getX(0),.25)
+})
+
+test('RGB bakes can warm and brighten, truncated payloads leave geometry untouched',()=>{
+  const panel=new T.Mesh(new T.PlaneGeometry(),new T.MeshStandardMaterial())
+  const sample=new ArrayBuffer(12+12)
+  new Uint32Array(sample,0,3).set([RGB_MAGIC,1,4])
+  new Uint8Array(sample,12).set([192,128,64,128,128,128,128,128,128,128,128,128])
+  assert.equal(applyAOBytes(panel,sample.slice(0,-1)),false)
+  assert.equal(panel.geometry.hasAttribute('color'),false)
+  assert.equal(applyAOBytes(panel,sample),true)
+  const tint=panel.geometry.attributes.color
+  assert.deepEqual([tint.getX(0),tint.getY(0),tint.getZ(0)],[1.5,1,.5])
+  assert.equal(tint.getY(1),1)
 })
