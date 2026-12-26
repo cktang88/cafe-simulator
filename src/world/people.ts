@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {dispose as disposeAttachments} from './build'
+import {expression} from './expression'
 
 export type Role = 'guest' | 'staff' | 'seated'
 export interface Person {
@@ -199,11 +200,6 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   actor.traverse(o => {
     if (skinned(o)) o.skeleton = skin.skeleton
   })
-  const face = actor.getObjectByName('actor_head') as T.SkinnedMesh
-  const shape = face.morphTargetInfluences!
-  const morph = face.morphTargetDictionary!
-  const eyes = [actor.getObjectByName('LEye')!, actor.getObjectByName('REye')!]
-  const eyeRest = eyes.map(o => o.quaternion.clone())
   const mixer = new T.AnimationMixer(actor)
   const seed = (Math.sin(1.73 + index * 5.187) + 1) / 2
   const seatClip = ['sit', 'seated', 'listen'][index % 3]
@@ -222,16 +218,8 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   const sit = role === 'guest' ? motion(seatClip) : undefined
   const walk = motion('walk')
   const chat = motion('talk')
-  const head = actor.getObjectByName('Head')!
-  const chain: T.Object3D[] = []
-  for (let bone = head.parent; bone && bone !== actor; bone = bone.parent) chain.unshift(bone)
-  const restHead = head.getWorldQuaternion(new T.Quaternion())
-  const look = new T.Quaternion(), neckInverse = new T.Quaternion()
-  const target = new T.Euler()
-  const eyeTurn = new T.Quaternion()
-  const yaw = new T.Vector3(0, 1, 0)
-  const lidInterval = 3.2 + 1.4 * seed
-  let age = 0, speech = 0, step = 0, welcome = 1, done = false
+  const animateFace = expression(actor, role, rig, seed)
+  let age = 0, speech = 0, step = 0, done = false
 
   function blend(action: T.AnimationAction, weight: number) {
     if (weight < .001) {
@@ -247,7 +235,10 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     age += dt
     step = T.MathUtils.damp(step, walking && role !== 'seated' ? 1 : 0, 14, dt)
     speech = T.MathUtils.damp(speech, talking ? 1 : 0, 10, dt)
-    const gesture = role === 'guest' ? speech * (1 - step) : 0
+    const time = age + 9 * seed
+    // The recorded talk clip includes an expansive two-handed gesture.
+    // Mix the resting posture back in for a small exchange at a counter.
+    const gesture = role === 'guest' ? speech * (1 - step) * (.48 + .093 * Math.sin(time * 3.51)) : 0
     const standing = sit ? 1-T.MathUtils.clamp(root.userData.seated,0,1) : 1
     if (sit) blend(sit,1-standing)
     walk.setEffectiveTimeScale(T.MathUtils.clamp(root.userData.stride,.55,1.52))
@@ -255,35 +246,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     blend(walk, step*standing)
     blend(chat, gesture*standing)
     mixer.update(dt)
-    const time = age + seed * 9
-    const blink = Math.max(0, 1 - Math.abs(((time + .19 * Math.sin(time * 1.1)) % lidInterval) - 1.5) / .105)
-    shape[morph.blink] = Math.sin(blink * Math.PI / 2)
-    const mood = root.userData.ready ? 1 : T.MathUtils.smoothstep(root.userData.patience, .07, .73)
-    welcome = T.MathUtils.damp(welcome, mood, 5, dt)
-    const smile = root.userData.ready ? .98 : (.47 + .16 * seed + .09 * Math.cos(time * .82))
-    const warmth = welcome * smile * (1 - .65 * speech)
-    shape[morph.smile] = .11 + .57 * welcome + .06 * Math.sin(time * .76)
-    shape[morph.bigSmile] = warmth
-    shape[morph.cheeks] = warmth * .48
-    shape[morph.cheek] = .09 + .065 * Math.cos(time * .8)
-    shape[morph.squint] = (.19 + .07 * (1 - welcome)) * (1 - shape[morph.blink])
-    shape[morph.brow] = .06 + (1 - welcome) * .2 + speech * (.12 + .06 * Math.sin(time * 4))
-    shape[morph.aa] = speech * .47 * Math.max(0, Math.sin(time * 15.1))
-    shape[morph.ee] = speech * .37 * Math.max(0, -Math.sin(time * 15.1)) + warmth * .23
-    shape[morph.oh] = speech * .22 * Math.max(0, Math.cos(time * 8))
-    // Blend out broad head turns at the point of sale. Work and table
-    // motions keep their full recorded range.
-    if (role === 'guest') {
-      neckInverse.identity()
-      for (const bone of chain) neckInverse.multiply(bone.quaternion)
-      neckInverse.invert()
-      target.set((rig === 'm' ? .051 : -.006) + .013 * Math.sin(time * 1.6),
-        .041 * Math.sin(.74 * time), .014 * Math.cos(.86 * time), 'YXZ')
-      look.setFromEuler(target).multiply(restHead).premultiply(neckInverse)
-      head.quaternion.slerp(look, (.79 + .08 * speech) * (1 - step)*standing)
-    }
-    eyeTurn.setFromAxisAngle(yaw, .026 * Math.tanh(5 * Math.sin(time * 1.34)))
-    for (let i = 0; i < 2; i++) eyes[i].quaternion.copy(eyeRest[i]).multiply(eyeTurn)
+    animateFace(dt, time, step, speech, standing, root.userData)
   }
 
   update(0, false, false)
