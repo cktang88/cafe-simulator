@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {dispose as disposeAttachments} from './build'
 import {expression} from './expression'
+import {workPose} from './workPose'
 
 export type Role = 'guest' | 'staff' | 'seated'
 export type Work = 'idle' | 'cash' | 'brew' | 'mix'
@@ -224,6 +225,8 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   const duties = role === 'staff' ? {
     actions: [rest, chat, motion('prepare'), motion('work')],
     weights: new Float32Array(4),
+    aim: workPose(actor),
+    mix: 0, brew: 0,
     fallback: index % 2 ? 'brew' : 'mix',
   } : undefined
   const animateFace = expression(actor, role, rig, seed)
@@ -260,7 +263,11 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
       const mode: Work = root.userData.work ?? duties.fallback
       const job = mode === 'brew' ? 2 : mode === 'mix' ? 3 : 0
       const speak = mode === 'cash' ? .16 + .67 * gesture : mode === 'idle' ? .48 * gesture : 0
-      const t = age === 0 ? 1 : 1 - Math.exp(-8 * dt)
+      const t = age === 0 ? 1 : 1 - Math.exp(-5.9 * dt)
+      // A default portrait capture has no equipment in hand. Only reach
+      // for a cup once the station has actually requested that task.
+      duties.mix += (Number(root.userData.work === 'mix') - duties.mix) * t
+      duties.brew += (Number(root.userData.work === 'brew') - duties.brew) * t
       for (let i = 0; i < duties.actions.length; i++) {
         const target = i === job ? 1 - speak : i === 1 ? speak : 0
         duties.weights[i] += (target - duties.weights[i]) * t
@@ -271,6 +278,11 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
       blend(chat, gesture * planted)
     }
     mixer.update(dt)
+    if (duties) {
+      const mix = duties.mix * planted, brew = duties.brew * planted
+      duties.aim(mix, brew, time)
+      root.userData.workBlend = root.userData.work === 'mix' ? mix : root.userData.work === 'brew' ? brew : 0
+    }
     animateFace(dt, time, step, speech, standing, root.userData)
   }
 
