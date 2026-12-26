@@ -48,8 +48,9 @@ try{
    const bounce=l.scene.children.find(o=>o.isDirectionalLight&&!o.castShadow)
    const foliage=l.scene.getObjectByName('autumn')
    let prev='',elapsed=0
-   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk})=>{
+   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing})=>{
      g.time=hour*60;g.weather=weather
+     if(clearing){(g.house??={}).clearing=clearing;r.syncDisplays()}
      r.setSun()
      if(lamps){
        const {hangLamps}=await import('/src/world/pendantLight.ts')

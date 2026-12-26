@@ -59,6 +59,10 @@ function options(p:WalkProps):Action[]{
   if(spot==='passage')return [link(Croissant,'Kitchen',()=>visit('kitchen')),link(Boxes,'Stockroom',()=>visit('stock'))]
   if(spot==='floor')return [link(DoorOpen,'Café floor',()=>visit('floor')),p.room==='kitchen'?
       link(Boxes,'Stockroom',()=>visit('stock')):link(Croissant,'Kitchen',()=>visit('kitchen'))]
+  if(spot==='water'){
+    const next=g.guests.find(guest=>!guest.attention)
+    return next?[link(MessageCircle,'Check on '+next.customer,()=>p.checkIn(next.customer)),rules]:[rules]
+  }
   if(spot==='hours')return [book(AlarmClock,'Opening hours','hours'),rules]
   if(spot==='menu')return [menu]
   if(spot==='staff')return [book(Users,'Your team','staff')]

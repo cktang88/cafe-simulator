@@ -1,3 +1,4 @@
+import {waterStand} from './waterStand'
 import {planters} from './planting'
 import {relight} from './daylight'
 import {liveSigns} from './liveSigns'
@@ -80,7 +81,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    const building=group(root),signs=liveSigns(g)
    building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch,l.actors,()=>selected))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
-   root.add(street(),storefront(m,g,signs.watch),dressedShelves(m,g.brand))
+   root.add(waterStand(m,g,signs.watch),street(),storefront(m,g,signs.watch),dressedShelves(m,g.brand))
    place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
    place(root,stationLOD(l,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
    const [decor,small,display]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),baking])
@@ -92,6 +93,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    seats=decor.seats
    colliders=[...decor.boxes,
      ...planters(m.design.foliage).map(({x,z,radius:r})=>new T.Box3(vec(x-r,0,z-r),vec(x+r,1.56,z+r))),
+     new T.Box3(vec(2.46,0,-.33),vec(3.426,1.39,.34)),
      new T.Box3(vec(-5,0,-.53),vec(2.46,1.47,.54)),
      new T.Box3(vec(-5,0,3.426),vec(5,1.4,4.35)),
      ...(m.design.retail==='none'?[]:[new T.Box3(vec(-5,0,-4.53),vec(-4.49,2.41,-1.9))]),

@@ -6,15 +6,17 @@ import {seating} from './seating'
 import type {View} from './room'
 
 export type Spot = 'espresso'|'tea'|'staff'|'bakery'|'menu'|'merch'|'register'|'stock'|'studio'|
-  'hours'|'passage'|'floor'|'decor'|BackBay|`clear:${number}`|`guest:${string}`|`ticket:${string}`
+  'hours'|'water'|'passage'|'floor'|'decor'|BackBay|`clear:${number}`|`guest:${string}`|`ticket:${string}`
 type Box=[name:Spot,x:number,y:number,z:number,w:number,h:number,d:number]
 type Point={x:number,y:number,z:number}
 type Actor={visible:boolean,position:Point,userData:{customer?:string,member?:number,activity?:string,work?:string}}
+export const waterPoint=[2.943,.92,.005] as const
 export const registerPosition=[.98,1.036,.025] as const
 export const serviceDoorPosition=[-4.814,1.35,2.661] as const
 const shop:Box[]=[
   ['passage',...serviceDoorPosition,.21,2.17,1.21],
   ['hours',0,1.42,-7.97,2,2.85,.19],
+  ['water',...waterPoint,.956,.991,.684],
   ['bakery',1.755,1.29,-.022,1.15,1.07,.65],
   ['register',registerPosition[0],registerPosition[1]+.16,registerPosition[2],.318,.32,.221],
   ['register',.22,1.242,-.006,1.376,.696,.783],
