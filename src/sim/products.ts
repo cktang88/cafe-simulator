@@ -1,3 +1,4 @@
+import { validEdition } from './merchPrint'
 import { validPour } from './pours'
 import { bakeryToppings, bases, BATCH_SIZE, flavors, MAX_PRODUCTS, MAX_SPECIALS, toppings } from './catalog'
 import { canSpend, cents, log, money, spend } from './common'
@@ -29,6 +30,7 @@ export function designProduct(design: ProductDesign): Product {
   // Explicitly select recipe fields: creating a variation must not copy stock or sales.
   return {
     name:design.name, price:cents(design.price), base:base.id, flavor:flavor.id, topping:topping.id,
+    ...(design.edition && validEdition(base.category,design.edition) ? {edition:{...design.edition}} : {}),
     ...(design.pour && validPour(design) ? {pour:design.pour} : {}),
     milk:oat ? 'oat' : 'whole', decaf, temp:design.temp, color:design.color, id:'', category:base.category, enabled:true, special:false,
     ingredients, cost:base.cost || ingredientCost(ingredients), suggested, stock:0, bakedDay:0, sold:0, refill:0,
@@ -77,6 +79,7 @@ export function addProduct(g: Game, design: ProductDesign): Result {
   if (!base || !base.temps.includes(design.temp)) return 'Choose a valid base and temperature.'
   if (!flavors.some(f => f.id === design.flavor) || !(base.category === 'bakery' ? bakeryToppings : toppings).some(t => t.id === design.topping)
     || (base.category === 'merch' && (design.flavor || design.topping))) return 'Choose valid extras.'
+  if (!validEdition(base.category,design.edition)) return 'Choose a print for a merchandise item.'
   if (!validPour(design)) return 'Choose a milk pattern for a hot milk drink.'
   const product = designProduct({...design, name})
   product.id = 'custom-' + ++g.sequence
@@ -84,7 +87,7 @@ export function addProduct(g: Game, design: ProductDesign): Result {
   return null
 }
 
-type Patch = Partial<Pick<Product,'name'|'price'|'enabled'|'special'|'color'|'pour'>>
+type Patch = Partial<Pick<Product,'name'|'price'|'enabled'|'special'|'color'|'pour'|'edition'>>
 export function editProduct(g: Game, id: string, patch: Patch): Result {
   const product = g.products.find(p => p.id === id)
   if (!product) return 'Choose an item.'
@@ -97,9 +100,14 @@ export function editProduct(g: Game, id: string, patch: Patch): Result {
   const special = enabled && (patch.special ?? product.special)
   if (special && !product.special && g.products.filter(p => p.special).length >= MAX_SPECIALS)
     return `You can feature up to ${MAX_SPECIALS} specials.`
+  if (!validEdition(product.category,patch.edition)) return 'Choose a print for a merchandise item.'
   if (patch.pour !== undefined) {
     if (!validPour({...product, pour:patch.pour})) return 'Choose a milk pattern for a hot milk drink.'
     product.pour = patch.pour
+  }
+  if (Object.hasOwn(patch,'edition')) {
+    if(patch.edition)product.edition={...patch.edition}
+    else delete product.edition
   }
   Object.assign(product, {name, price:cents(price), color, enabled, special})
   // Manually taking the item off the menu or removing its star supersedes

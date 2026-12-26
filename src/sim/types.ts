@@ -1,3 +1,4 @@
+import type {Edition} from './merchPrint'
 import type {Pour} from './pours'
 // All simulation state is plain JSON. Units are minutes since midnight, dollars,
 // and per-ingredient retail units unless a field explicitly names hours.
@@ -37,6 +38,7 @@ export interface ProductDesign {
   temp: Temp
   price: number
   color: string // hex tint on merchandise
+  edition?: Edition // ink and artwork selected for this line of merchandise
   milk?: 'whole' | 'oat'
   decaf?: boolean
   pour?: Pour // optional milk art, older recipes use the base drink's pattern

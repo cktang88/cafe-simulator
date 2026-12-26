@@ -35,6 +35,12 @@ test('opening recipe drafts carry only valid controls, tied to the shop and orig
       keepRecipe(g,{...initial,recipe:{...source,...changes}})
       assert.equal(recoverRecipe(g),null)
     }
+    const mug=g.products.find(p=>p.id==='mug')!
+    const cap={...initial,tab:'merch',recipe:{...mug,edition:{style:'label' as const,ink:'#332200',motif:'grain' as const,lettering:'serif' as const}}}
+    keepRecipe(g,cap)
+    assert.deepEqual(recoverRecipe(g)?.recipe.edition,cap.recipe.edition)
+    keepRecipe(g,{...cap,recipe:{...mug,edition:{...cap.recipe.edition,ink:'invalid'}}})
+    assert.equal(recoverRecipe(g),null)
     const edit={...initial,view:'edit/'+source.id,name:'Sundown',price:6.35}
     keepRecipe(g,edit)
     assert.equal(recoverRecipe(g)?.name,edit.name)

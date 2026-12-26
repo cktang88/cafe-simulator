@@ -1,4 +1,5 @@
 import {bakeryToppings,bases,flavors,MAX_SPECIALS,toppings,type Game,type ProductDesign} from '../sim'
+import {validEdition} from '../sim/merchPrint'
 import {pours} from '../sim/pours'
 
 // A draft contains only editor controls. Neither stock nor a purchase quote
@@ -22,8 +23,8 @@ export function clearRecipe(){
 }
 export function keepRecipe(g:Game,draft:RecipeDraft){
   try{
-    const {base,color,temp,flavor,topping,pour,milk,decaf}=draft.recipe
-    const recipe={base,color,temp,flavor,topping,pour,milk,decaf}
+    const {base,color,temp,flavor,topping,pour,milk,decaf,edition}=draft.recipe
+    const recipe={base,color,temp,flavor,topping,pour,milk,decaf,edition}
     sessionStorage.setItem(key,JSON.stringify({...draft,origin:origin(g,draft.view),recipe}))
   }catch{/* Do not prevent editing in private mode. */}
 }
@@ -43,7 +44,7 @@ export function recoverRecipe(g:Game):RecipeDraft|null{
     const editing=mode==='edit'
     const reserved=g.products.filter(p=>p.special&&(!editing||p.id!==id)).length
     if(typeof special!=='boolean'||special&&reserved>=MAX_SPECIALS)return null
-    const {base,temp,color,flavor,topping,pour,milk,decaf}=recipe
+    const {base,temp,color,flavor,topping,pour,milk,decaf,edition}=recipe
     const item=bases.find(b=>b.id===base)
     if(!item||!item.temps.includes(temp)||typeof color!=='string'||!/^#[\da-f]{6}$/i.test(color))return null
     const category=source?.category??tab
@@ -55,10 +56,11 @@ export function recoverRecipe(g:Game):RecipeDraft|null{
     ))return null
     if(!flavors.some(f=>f.id===flavor)||!(item.category==='bakery'?bakeryToppings:toppings).some(t=>t.id===topping))return null
     if(item.category==='merch'&&(flavor||topping))return null
+    if(!validEdition(item.category,edition))return null
     if(pour!==undefined&&!pours.some(p=>p===pour))return null
     if(milk!==undefined&&milk!=='whole'&&milk!=='oat'||decaf!==undefined&&typeof decaf!=='boolean')return null
     // Keep automatic prices and names automatic, and recalculate all costs.
-    const fields={base,temp,color,flavor,topping,pour,milk,decaf,name:'',price:item.price}
+    const fields={base,temp,color,flavor,topping,pour,milk,decaf,edition,name:'',price:item.price}
     return {tab,view,recipe:fields,name,price,special}
   }catch{return null}
 }
