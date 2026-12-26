@@ -10,7 +10,7 @@ function cookie(k:Dough) {
     const t=1-i/steps
     profile.push([46*t,14+4*(1-t*t)])
   }
-  const base=k.bake(0xe8a056)
+  const base=k.bake(0xdf974a)
   const crack=(x:number,z:number)=>{
     const bend = .66*grain(x/4,z/6,3)
     const height = grain(x/12+bend*.22,z/14,8)
@@ -18,7 +18,7 @@ function cookie(k:Dough) {
   }
   k.lathe('crust',profile,k.count(100,40),(x,y,z)=>{
     const rim = smooth(Math.hypot(x,z),39,49)
-    const tone = 1.11 + grain(x/6,z/6,y/7)*.21 - crack(x,z)*.54
+    const tone = 1.07 + grain(x/6,z/6,y/7)*.28 - crack(x,z)*.64
     return tint(mix(base,0x9d4315,.39*rim),tone*(.58+smooth(y,0,11)*.47))
   },p=>{
     const edge=grain(p.x/9,p.z/9,3)*.037 + grain(p.x/3,p.z/3,5)*.013
@@ -47,7 +47,7 @@ function muffin(k:Dough) {
     const q=i/rows
     profile.push([44*(1-q),51+(1-(1-q)**1.54)*24])
   }
-  const base=k.bake(0xedad57)
+  const base=k.bake(0xe6a450)
   k.lathe('crust',profile,k.count(98,37),(x,y,z)=>{
     const toasted = smooth(Math.hypot(x,z),27,46)
     const score = grain(x/4,z/4,14)
@@ -74,8 +74,10 @@ function tart(k:Dough) {
     if(p.y>3) p.y+=grain(p.x/7,p.z/6,24)*.83
   })
   const filling = k.design.flavor?k.flavor:0xffdd8e
-  k.lathe('cream',[[42,12],[46,18],[47,23],[44,23.5],[40,23],[32,23.3],[0,24]],
-    k.count(58,28),filling,(p,a)=>{
+  const custard:Profile=[[42,12],[46,18],[47,23],[44,23.5]]
+  const steps=k.count(18,6)
+  for(let i=0;i<=steps;i++) custard.push([42*(1-i/steps),23+i/steps])
+  k.lathe('cream',custard,k.count(58,28),filling,(p,a)=>{
       p.y+=.37*Math.sin(7*a)*smooth(Math.hypot(p.x,p.z),2,37)
     })
 }

@@ -108,8 +108,8 @@ export class Dough {
 
   bake(plain:number,accent=.32) {
     if(!this.design.flavor) return new T.Color(plain)
-    const strong = this.design.flavor==='matcha' || this.design.flavor==='chocolate'
-    return mix(plain,this.flavor,strong?.84:accent)
+    const strength = this.design.flavor==='matcha' ? .923 : this.design.flavor==='chocolate' ? .964 : accent
+    return mix(plain,this.flavor,strength)
   }
 
   add(surface:Surface,geo:T.BufferGeometry,shade:Shade,pos:V=origin,rot:V=origin) {
@@ -199,7 +199,7 @@ export class SurfaceMap {
   readonly center = new T.Vector3()
   readonly size = new T.Vector3()
   readonly heights:Float32Array
-  constructor(pieces:T.BufferGeometry[],readonly resolution:number) {
+  constructor(private pieces:T.BufferGeometry[],readonly resolution:number) {
     for(const g of pieces) {
       g.computeBoundingBox()
       this.bounds.union(g.boundingBox!)
@@ -236,6 +236,27 @@ export class SurfaceMap {
         }
       }
     }
+  }
+
+  // A little berry juice or melted chocolate stains the surrounding
+  // crumb. Apply the tint to the baked surface, including pleated liners.
+  stain(x:number,y:number,z:number,r:number,tint:number,opacity:number) {
+    const c=new T.Color(tint)
+    for(const g of this.pieces) {
+      const {position:p,color}=g.attributes
+      if(!color) continue
+      for(let i=0;i<p.count;i++) {
+        const d=(p.getX(i)-x)**2+(p.getY(i)-y)**2+(p.getZ(i)-z)**2
+        if(d>r*r) continue
+        const f=opacity*(1-smooth(d,.15*r*r,r*r))
+        color.setXYZ(i,color.getX(i)*(1-f)+c.r*f,color.getY(i)*(1-f)+c.g*f,color.getZ(i)*(1-f)+c.b*f)
+      }
+    }
+  }
+
+  slope(x:number,z:number,r:number) {
+    const sample=(a:number,b:number)=>a>0 && b>0 ? T.MathUtils.clamp((a-b)/(2*r),-.75,.75) : 0
+    return [sample(this.height(x+r,z),this.height(x-r,z)), sample(this.height(x,z+r),this.height(x,z-r))]
   }
 
   height(x:number,z:number) {
