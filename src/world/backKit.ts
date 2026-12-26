@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { oak, type InteriorDesign } from '../sim/design'
 import { applyAO } from './backAO'
 import type { BackFocus } from './backView'
 import { finish, type Finish } from './backFinish'
@@ -30,9 +31,10 @@ export class Shop {
   private cache = new Map<string,T.BufferGeometry>()
   private state: number
   private bind?:Bind
+  private plants=0
   private watchers:(()=>boolean)[]=[]
 
-  constructor(readonly room: 'kitchen'|'stock') {
+  constructor(readonly room: 'kitchen'|'stock',readonly design:InteriorDesign=oak) {
     this.state = 7412
     this.root.name = room
     this.root.userData.colliders = this.colliders
@@ -107,6 +109,21 @@ export class Shop {
     draw()
     this.bind=previous
     this.watch(()=>Number(visible()),value=>ranges.forEach(apply=>apply(!!value)))
+  }
+
+  // Even an omitted plant consumes its normal seeded variation. Its
+  // vertices retain their place in the lighting file, with no visible faces.
+  fixture(visible:boolean,draw:()=>void){
+    if(visible){draw();return}
+    const previous=this.bind
+    this.bind=(geo,start,_count,offset,length)=>{geo.index!.array.fill(start,offset,offset+length)}
+    draw()
+    this.bind=previous
+  }
+
+  plant(draw:()=>void){
+    const keep=this.design.foliage==='garden'||this.design.foliage==='spare'&&this.plants++%3===0
+    this.fixture(keep,draw)
   }
 
   // Remember only the moving ranges inside a material batch. A clock tick
@@ -195,7 +212,7 @@ export class Shop {
     const tint = typeof surface === 'number' ? surface : typeof surface === 'string' ? 0xffffff : surface[1]
     let batch = this.batches.get(kind)
     if (!batch) {
-      batch = {mat:finish(kind,this.room),pieces:[],verts:0,indices:0}
+      batch = {mat:finish(kind,this.room,this.design),pieces:[],verts:0,indices:0}
       this.batches.set(kind,batch)
     }
     batch.pieces.push({geo,matrix:this.pose.clone().multiply(matrix(p,rotation,scale)),color:new T.Color(tint),uv,bind:this.bind})

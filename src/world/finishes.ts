@@ -92,9 +92,9 @@ export function overhead(d:D){
   if(d.overhead==='painted')return mat(d.ceiling,.91)
   return washed('board',d.ceiling,4,6,.39,.89,.28)
 }
-export function flooring(d:D){
+export function flooring(d:D,width=10,depth=12.3){
   const rough=polish(d)*.68+.13
-  if(d.floor==='terrazzo')return terrazzo(d,d.tile,10,12.3,d.tileAngle)
+  if(d.floor==='terrazzo')return terrazzo(d,d.tile,width,depth,d.tileAngle)
   if(d.floor==='parquet'||d.floor==='planks'||d.floor==='concrete'){
     // The waxed parquet scan averages 10% roughness, planks 23%, slab 84%.
     // Normalize both to the chosen polish. Each board scan is 14 courses.
@@ -104,11 +104,11 @@ export function flooring(d:D){
     const span=d.floor==='concrete'?2.08:d.tileWidth*(d.floor==='planks'?.014:.0138)
     for(const k of ['map','normalMap','roughnessMap'] as const){
       const t=m[k]!.clone()
-      m[k]=patternMatrix(t,10,12.3,span,span,d.tileAngle)
+      m[k]=patternMatrix(t,width,depth,span,span,d.tileAngle)
     }
     return m
   }
-  return tilework(d,d.floor,10,12.3,d.tile,d.contrast,d.tileAngle,rough)
+  return tilework(d,d.floor,width,depth,d.tile,d.contrast,d.tileAngle,rough)
 }
 export function counterMaterial(d:D,w=7.3,h=.94){
   const rough=polish(d)*.87

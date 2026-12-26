@@ -5,7 +5,7 @@ import {createServer} from 'vite'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 
-const {OUT='frames/bench',FAST,W=960,H=580,STOCK}=process.env
+const {OUT='frames/bench',FAST,W=960,H=580,STOCK,DESIGN}=process.env
 const shots=process.argv.slice(2)
 const errors=[]
 mkdirSync(OUT,{recursive:true})
@@ -21,13 +21,17 @@ try{
  const url=app.resolvedUrls.local[0]
  await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body style="margin:0"><canvas style="width:100vw;height:100vh"></canvas></body>'}))
  await page.goto(url)
- await page.evaluate(async ({fast,stock})=>{
+ await page.evaluate(async ({fast,stock,design})=>{
    const {Lens}=await import('/src/world/lens.ts')
    const {room,aim}=await import('/src/world/room.ts')
    const {focusBack,stockFocus}=await import('/src/world/backView.ts')
    const {ready}=await import('/src/world/readiness.ts')
    const {createGame}=await import('/src/sim/index.ts')
    const g=createGame()
+   if(design){
+     const {collections}=await import('/src/sim/design.ts')
+     g.decor.design={...collections[design].design}
+   }
    const l=new Lens(document.querySelector('canvas'))
    const view=stock?'stock':'kitchen'
    const r=await room(l,g,view,fast)
@@ -45,12 +49,12 @@ try{
      r.setSun()
      quick?.update()
      aim(l,view,false,innerWidth,innerHeight)
-     focusBack(l,view,stock ? stockFocus(id)??{bay:'desk'} : {bay:'bench',item:id,drag:+drag})
+     focusBack(l,view,id==='room'?null:stock ? stockFocus(id)??{bay:'desk'} : {bay:'bench',item:id,drag:+drag})
      r.syncDisplays()
      l.render(true,true)
      return l.renderer.domElement.toDataURL('image/jpeg',.96)
    }
- },{fast:!!FAST,stock:!!STOCK})
+ },{fast:!!FAST,stock:!!STOCK,design:DESIGN})
  for(const shot of shots.length?shots:['croissant','croissant:.5','croissant:1','cookie:.8','tart:.5','bread:1']){
    const jpg=await page.evaluate(spec=>window.run(spec),shot)
    const path=OUT+'/'+shot.replaceAll(':','-')+'.jpg'

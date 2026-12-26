@@ -1,3 +1,4 @@
+import { glazeColor } from './backDesign'
 import { Shop, half, pi, surfaceGrid, type V, type Surface } from './backKit'
 
 export const porcelain:Surface=['pottery',0xf6ded0]
@@ -16,14 +17,18 @@ export function shelf(b:Shop, width:number, depth:number, bracket:Surface) {
   }
 }
 
+function glaze(b:Shop,mat:Surface):Surface{
+  return Array.isArray(mat)&&mat[0]==='pottery'?['pottery',glazeColor(b.design,mat[1])]:mat
+}
+
 export function bowl(b:Shop, p:V, radius:number, mat:Surface, depth=.85, n=18) {
   // A rolled lip with enough wall thickness to catch light on the inside.
   b.turned(p,[[.435,.004],[.464,.053],[.6,.117],[.79,.318],[.94,.61],
     [1,.956],[1.027,.975],[1.023,1],[.951,.997],[.867,.61],[.721,.352],[.526,.188],[0,.148]],
-    mat,n,0,[radius,radius*depth,radius])
+    glaze(b,mat),n,0,[radius,radius*depth,radius])
 }
 export function plate(b:Shop,p:V,radius:number,mat:Surface,n=16) {
-  b.turned(p,[[.55,.012],[.69,.035],[.964,.153],[1,.209],[.923,.212],[.63,.083],[0,.083]],mat,n,0,[radius,radius,radius])
+  b.turned(p,[[.55,.012],[.69,.035],[.964,.153],[1,.209],[.923,.212],[.63,.083],[0,.083]],glaze(b,mat),n,0,[radius,radius,radius])
 }
 
 export function jar(b:Shop,p:V,r:number,h:number,inside:number,full=.76, n=13, lid:Surface='chrome') {
@@ -70,7 +75,7 @@ function leaf(b:Shop,p:V,length:number,heading:number,pitch:number) {
 }
 
 export function pothos(b:Shop,p:V,scale=1,drop=0,pot:Surface=clay) {
-  b.at(p,0,()=>{
+  b.plant(()=>b.at(p,0,()=>{
     b.turned([0,0,0],[[.094,0],[.097,.016],[.129,.169],[.138,.171],[.14,.204],[.13,.214],[.118,.209],[.113,.159]],
       pot,18)
     b.cyl([0,.19,0],.117,.01,['crumb',0x352315],.116,16)
@@ -95,7 +100,7 @@ export function pothos(b:Shop,p:V,scale=1,drop=0,pot:Surface=clay) {
         last=end
       }
     }
-  },[scale,scale,scale])
+  },[scale,scale,scale]))
 }
 
 export function spoon(b:Shop,p:V,rotation:V,material:Surface='beech',type='spoon') {

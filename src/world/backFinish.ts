@@ -1,3 +1,5 @@
+import { oak,type InteriorDesign } from '../sim/design'
+import { houseMaterial, housePigment } from './backDesign'
 import { supplierSheet } from './backSuppliers'
 import {scan} from './readiness'
 import * as T from 'three'
@@ -21,9 +23,17 @@ function texture(name: string, color=false) {
 
 const linear = (r:number,g:number,b:number) => new T.Color().setRGB(r,g,b)
 
-export function finish(kind: Finish,room:string): T.Material {
+export function finish(kind: Finish,room:string,d:InteriorDesign=oak): T.Material {
+  const custom=houseMaterial(kind,d)
+  if(custom){
+    custom.name=kind
+    custom.vertexColors=true
+    if(kind==='marble')return nearby(custom,room,d.worktop==='steel'?'metal':'ceramic')
+    return custom
+  }
   function standard(props: T.MeshStandardMaterialParameters) {
     const mat=new T.MeshStandardMaterial({name:kind,vertexColors:true,...props})
+    housePigment(mat,kind,d)
     switch (kind) {
       case 'steel': case 'brass': case 'chrome': case 'copper': return nearby(mat,room,'metal')
       case 'smoke': case 'glass': return nearby(mat,room,'glass')

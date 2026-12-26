@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { oak } from '../sim/design'
 import { Shop, half, pi, surfaceGrid, type V, type Surface } from './backKit'
 import { bowl, plate, porcelain, towel, toolPot } from './backProps'
 
@@ -129,7 +130,7 @@ function pin(b:Shop) {
 function mixer(b:Shop) {
   // A cast-metal pedestal, rounded motor hood and bayonet bowl.
   b.at([-1.091,.002,.61],-.284,()=>{
-    const enamel:Surface=['steel',0xd6d7d2]
+    const enamel:Surface=['steel',b.design.enamel===oak.enamel?0xd6d7d2:new T.Color(b.design.enamel).getHex()]
     b.box([-.014,.013,0],[.431,.022,.25],'rubber',.009)
     b.turned([-.013,0,0],[[.746,.009],[.915,.013],[.986,.025],[1,.039],[.983,.056],[.943,.067],[.868,.072],[0,.072]],
       enamel,32,0,[.254,1,.154])
@@ -214,6 +215,6 @@ export function pastryBench(b:Shop) {
     pin(b)
     towel(b,[-.67,.001,.992],.298,.388)
     mixer(b)
-    berryVase(b,[1.209,.001,.592],.91)
+    b.fixture(b.design.arrangement!=='bare'&&b.design.foliage!=='none',()=>berryVase(b,[1.209,.001,.592],.91))
   })
 }

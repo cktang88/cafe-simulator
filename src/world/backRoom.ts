@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { oak } from '../sim/design'
 import { Shop, half, pi, surfaceGrid, type V, type Surface } from './backKit'
 
 const frame: Surface=['iron',0x918679]
@@ -88,7 +89,9 @@ function windowWall(b:Shop,wall:Surface) {
 }
 
 function fireDoor(b:Shop) {
-  const green=0x32433b, raised=0x41554c
+  const house=b.design.panels!==oak.panels
+  const green=house?new T.Color(b.design.panels).getHex():0x32433b
+  const raised=house?new T.Color(green).lerp(new T.Color(b.design.trim),.19).getHex():0x41554c
   b.solid([0,1.1,.044],[1.1,2.2,.1])
   b.box([0,1.112,.025],[1.03,2.215,.056],green,.008)
   for(const x of [-.56,.56]) {
@@ -193,7 +196,9 @@ export function buildRoom(b:Shop) {
     for(const x of [1.03,1.45,1.86]) {
       b.curve([[x,1.98,.043],[x,1.926,.081],[x,1.924,.117],[x,1.954,.131]],.007,'brass',6,9)
     }
-    for (const [x,color] of [[1.029,0x4a5743],[1.459,0x967250]]) {
+    const a=b.design.ink===oak.ink?0x4a5743:new T.Color(b.design.ink).getHex()
+    const c=b.design.accent===oak.accent?0x967250:new T.Color(b.design.accent).getHex()
+    for (const [x,color] of [[1.029,a],[1.459,c]]) {
       const bend=(u:number,v:number)=>.007*Math.sin(18*u+5*v)+.009*Math.sin(8*u+2*v)
       const bib=surfaceGrid(16,18,(u,v)=>{
         const width=.383-.175*Math.max(0,v-.677)*3.1
