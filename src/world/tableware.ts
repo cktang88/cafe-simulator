@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Activity,Game,Product} from '../sim'
 import {designForPiece,resolveDesign} from '../sim/design'
-import {batch,box,cyl,glass,lathe,line,mat,shade} from './build'
+import {batch,box,cyl,glass,group,lathe,line,mat,shade} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
 import {surfaceMap} from './drinkFoam'
 import {local,type Seat} from './seating'
@@ -41,19 +41,27 @@ export function tableDrink(decor:Game['decor'],seat:Seat,product:Product,activit
   if(product.temp==='iced'){
     const wall=glass(.26)
     lathe(cup,wall,[[0,0],[.031,0],[.034,.006],[.042,.149],[.039,.149],[.03,.01],[0,.01]],19)
-    cyl(cup,mat(hex(blend.middle),.36),0,.067,0,.031,.12,.038,19)
-    cyl(cup,liquid,0,.129,0,.038,.006,.038,19)
+    cyl(cup,mat(hex(blend.middle),.36),0,.068,0,.03,.118,.038,19).name='cold-fill'
+    const surface=group(cup,0,.129,0)
+    surface.name='drink-surface'
+    cyl(surface,liquid,0,0,0,.038,.006,.038,19)
     if(blend.ice){
       const frost=mat(0xdad6bf,.18)
-      for(const i of [-1,0,1])box(cup,frost,i*.019,.13,i?.009:-.015,.018,.016,.018).rotation.set(i*.33,.6*i,.24)
+      for(const i of [-1,0,1])box(surface,frost,i*.019,.001,i?.009:-.015,.018,.016,.018).rotation.set(i*.33,.6*i,.24)
+      batch(surface)
     }
   }else{
     const style=designForPiece(resolveDesign(decor.theme,decor.design),decor.pieces?.[seat.slot])
     const porcelain=mat(style.ceramic,.21)
     lathe(root,porcelain,[[0,0],[.038,0],[.077,.013],[.075,.016],[.038,.006],[0,.006]],21)
-    lathe(cup,porcelain,[[.025,.005],[.03,.009],[.039,.017],[.045,.04],[.047,.075],[.043,.075],[.042,.056]],22)
+    // Give the glazed bowl a recessed floor and an inner wall that is
+    // still visible when the foam recedes below the original drink line.
+    lathe(cup,porcelain,[[0,.005],[.025,.005],[.03,.009],[.039,.017],[.045,.04],[.047,.075],
+      [.046,.076],[.044,.076],[.043,.075],[.042,.044],[.035,.022],[.028,.016],[0,.016]],22)
     line(cup,porcelain,[[-.045,.063,0],[-.064,.066,0],[-.072,.047,0],[-.062,.032,0],[-.04,.031,0]],.005,6,9)
+    batch(cup)
     const pool=cyl(cup,liquid,0,.063,0,.042,.005,.043,22)
+    pool.name='drink-surface'
     if(blend.milk){
       // Keep the same pour as the counter. Cap UVs in CylinderGeometry
       // rotate the image a quarter turn, so face the guest explicitly.
@@ -65,6 +73,43 @@ export function tableDrink(decor:Game['decor'],seat:Seat,product:Product,activit
     if(product.base==='espresso')root.scale.setScalar(.73)
   }
   if(typeof document!=='undefined')shade(root,0,.0003,0,.19,.185,.68).name='glass-shadow'
-  batch(cup)
+  contents.set(root,{
+    surface:cup.getObjectByName('drink-surface')!,
+    body:cup.getObjectByName('cold-fill'),
+    remaining:1,
+  })
   return root
+}
+
+type Liquid={surface:T.Object3D;body?:T.Object3D;remaining:number}
+const contents=new WeakMap<T.Group,Liquid>()
+
+// The coffee surface follows the inside profile of the bowl. The glass
+// keeps its heavy foot, and the ice floats with the meniscus at the top.
+// Just adjust the existing object matrices, including on the walk worker.
+export function contentsLeft(dish:T.Group,portion:number){
+  const fill=contents.get(dish)
+  if(!fill)return false
+  const amount=T.MathUtils.clamp(portion,0,1)
+  if(Math.abs(amount-fill.remaining)<.002)return false
+  const {body,surface}=fill
+  fill.remaining=amount
+  if(body){
+    const height=.013+.105*amount
+    body.position.y=.009+height*.5
+    body.scale.set(1-.14*(1-amount),height/.118,1-.14*(1-amount))
+    surface.position.y=.011+height
+    const r=.819+.181*amount
+    surface.scale.set(r,1,r)
+  }else{
+    // Depth falls faster near the end of the tapered bowl.
+    const depth=.0185+.0445*amount**.81
+    const top=depth+.0025
+    const radius=top<.022?.028+.007*(top-.016)/.006:
+      top<.044?.035+.007*(top-.022)/.022:.042+.001*(top-.044)/.031
+    surface.position.y=depth
+    surface.scale.setScalar((radius+.00031)/.043)
+    surface.scale.y=1
+  }
+  return true
 }
