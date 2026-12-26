@@ -240,3 +240,33 @@ test('direct skylight reaches the far side of the street without lifting the caf
   assert.ok(sunlit[1]>trim[1]+21&&sunlit[2]>grey[2]+8)
   assert.ok(grey[1]>evening[1]+15)
 })
+
+test('wax catches the glass doors in the walking pass and ignores the wall between openings',async()=>{
+  const sky=sun()
+  sky.values.splice(16,6,0,-1,0,8,8,8)
+  sky.values.splice(46,9,1,0,0,0,1,0,0,0,1)
+  const engine=processor(await kernel(),sky)
+  const sample=tri(-1,1,[.1,.1,.1])
+  const plane=sample.meshes[0]
+  plane.vertex=new Float32Array([[-.75,.81],[.75,.81],[0,-.93]].flatMap(
+    ([u,v])=>[u,0,v,0,1,0,1,1,1,0,0]))
+  const wax=sample.materials[0]
+  wax.flags=1<<21
+  wax.values[7]=.13
+  wax.pigment=[.74,5,0,.55,1]
+  engine.add(sample)
+  engine.light(sky.values)
+  const c=new T.PerspectiveCamera(37,1,.014,70),pose=camera()
+  const read=(x:number)=>{
+    c.position.set(x,1.57,-1)
+    c.lookAt(x,0,-4.5)
+    c.updateMatrixWorld()
+    pose.eye=c.position.toArray()
+    pose.vp=new T.Matrix4().multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse).toArray()
+    pose.palettes=[Float32Array.from(new T.Matrix4().makeTranslation(x,0,-4.5).elements)]
+    pose.moving=[1,0]
+    return engine.frame(pose).rgba[(44*88+44)*4+1]
+  }
+  const door=read(.54),wall=read(1.31),window=read(2.84)
+  assert.ok(door>wall+24&&window>wall+24,JSON.stringify({door,wall,window}))
+})

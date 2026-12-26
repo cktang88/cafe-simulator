@@ -24,7 +24,7 @@ typedef struct {
    u32 flags;
    float nx,ny,bias;
    Texture *map,*normal,*surface,*metalmap;
-   // A woven pigment and diffuse midtone, or the fixture light and profile.
+   // Woven pigment, fixture light or opening dimensions and wax strength.
    V3 pigment;float level,radius;
 } Material;
 

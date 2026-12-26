@@ -36,6 +36,44 @@ static float reflections(V3 p,V3 r,float blur){
   }
   return glow*env->fixture.z;
 }
+// Mirror the WebGL wax shader on tables and floors. The lower-resolution
+// walking pass integrates the sash bars into a uniform transmission term.
+static float band(float x,float w,float spread){
+  return smooth(-spread,spread,x+w)-smooth(-spread,spread,x-w);
+}
+static V3 varnish(V3 result,V3 p,V3 v,V3 n,float rough,const Material *m){
+  if(n.y<=.52f)return result;
+  V3 surface=normal(lerp((V3){0,1,0},n,.425f));
+  float facing=sat(dot(v,surface)),edge=1-facing,fresnel=square(square(edge))*edge;
+  V3 r=sub(scale(surface,2*facing),v);
+  float cone=.018f+.87f*square(rough);
+  float front=(8+p.z)/maxf(.001f,-r.z),side=(5-p.x)/maxf(.001f,r.x);
+  float d=minf(front,side);
+  float glaze=m->radius*smooth(.52f,.935f,n.y)*(1-.84f*smooth(.27f,.994f,rough));
+  if(d<15.5f&&r.y>-.035f){
+    V3 hit=add(p,scale(r,d));
+    float spread=minf(3.75f,.023f+d*cone),door=0,along,span;
+    if(front<side){
+      float x=__builtin_fabsf(hit.x);
+      door=.81f*band(x-.482f,.368f,spread)*band(hit.y-1.48f,1.168f,spread);
+      door*=1-.86f*band(hit.y-1.87f,.034f,spread);
+      span=1.16f;along=x-2.9f;
+    }else{
+      float bay=minf(3,maxf(0,__builtin_floorf((hit.z+6.49f)/3.08f+.5f)));
+      span=1.23f;along=hit.z-3.08f*bay+6.49f;
+    }
+    float rise=span*m->pigment.x;
+    float top=3.591f-rise*(1-__builtin_sqrtf(maxf(0,1-square(along/span))));
+    float aperture=band(along,span-.095f,spread)*band(hit.y-.5f*(.78f+top),.5f*(top-.78f),spread);
+    aperture*=1-m->pigment.z*band(hit.y-.78f-.5f*m->level,.5f*m->level,spread);
+    aperture*=(1-.01615f*m->pigment.y/span)*(1-.86f*band(hit.y-3.599f+rise,.068f,spread));
+    float mask=(door+aperture)*(1-smooth(10.2f,15.5f,d))*smooth(-.035f,.12f,r.y);
+    V3 tint=add((V3){.045f,.067f,.104f},scale(env->key,.061f));
+    tint=add(tint,scale((V3){.27f,.35f,.48f},smooth(.02f,.66f,env->key.y)));
+    result=add(result,scale(tint,glaze*mask*(.094f+.75f*fresnel)));
+  }
+  return add(result,scale(env->lampTint,glaze*reflections(p,r,cone)*(.60f+.82f*fresnel)));
+}
 static V3 special(V3 result,V3 color,V3 p,V3 v,V3 n,float rough,u32 flags,float *alpha){
   float facing=sat(dot(v,n));
   if(flags&64){
