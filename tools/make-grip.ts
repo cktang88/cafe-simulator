@@ -3,7 +3,7 @@ import {writeFileSync} from 'node:fs'
 import {MeshoptSimplifier} from 'meshoptimizer'
 
 type Joint=[x:number,y:number,z:number,radius:number]
-type Grip='whisk'|'handle'
+type Grip='whisk'|'handle'|'press'
 const {sin,cos,sqrt,min,max,ceil,floor}=Math
 
 // A fitted nitrile glove. Each finger is posed from its own knuckle, with
@@ -11,9 +11,9 @@ const {sin,cos,sqrt,min,max,ceil,floor}=Math
 // Build once per grip, then instance the resulting continuous surface.
 function glove(grip:Grip) {
   const spacing=1.45
-  const nx=101,ny=109,nz=161,plane=nx*ny
+  const nx=101,ny=109,nz=176,plane=nx*ny
   const field=new Float32Array(plane*nz).fill(16)
-  const start=[-44,-72,-48]
+  const start=[-44,-72,-62.5]
   function digit(soft:number,...path:Joint[]) {
     for(let i=1;i<path.length;i++){
       const [x,y,z,r]=path[i-1],[u,v,w,s]=path[i]
@@ -46,7 +46,14 @@ function glove(grip:Grip) {
   digit(8,[42,-21,87,20],[43,-14,116,21],[45,-5,136,23])
   digit(8,[42,-2,89,16],[43,7,115,17],[45,15,138,18])
   digit(8,[43,-29,93,14],[43,-22,118,15],[45,-17,138,15])
-  if(grip==='whisk') {
+  if(grip==='press'){
+    // Spread the fingertips over the far side of the cut lemon.
+    digit(2,[41,8,15,10],[41,9,-8,9.8],[31,9,-29,9.3],[16,9,-41,8.6],[1,9,-47,8.2])
+    digit(2,[43,-11,11,10],[40,-11,-11,9.5],[30,-11,-30,9.1],[14,-12,-42,8.4],[-3,-12,-47,8])
+    digit(2,[40,-30,18,9.4],[36,-30,-5,9.2],[22,-30,-26,9],[8,-30,-35,8],[-7,-29,-36,7])
+    digit(1.9,[36,-43,23,9],[33,-45,6,8],[21,-46,-10,7.7],[8,-45,-20,7.3],[-3,-44,-21,6.4])
+    digit(5,[30,-16,53,14],[14,8,44,12],[4,28,35,11],[-9,36,24,10.1],[-20,39,11,9.6])
+  }else if(grip==='whisk') {
     digit(2,[41,8,15,10],[35,9,-5,9.4],[21,8,-23,9.8],[0,7,-27,8.7],[-14,7,-21,8.2])
     digit(2,[43,-11,11,10],[34,-12,-10,9.2],[18,-12,-25,9.1],[-4,-12,-26,8.2],[-19,-12,-16,8])
     digit(2,[40,-30,18,9.4],[33,-30,-2,8.8],[17,-30,-21,9],[0,-30,-23,8],[-12,-29,-18,7])
@@ -145,4 +152,4 @@ function encode(geo:T.BufferGeometry) {
 }
 
 await MeshoptSimplifier.ready
-writeFileSync('public/bar/grip.mesh',Buffer.concat([encode(glove('whisk')),encode(glove('handle'))]))
+writeFileSync('public/bar/grip.mesh',Buffer.concat([encode(glove('whisk')),encode(glove('handle')),encode(glove('press'))]))

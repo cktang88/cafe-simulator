@@ -2,13 +2,13 @@ import * as T from 'three'
 import {shape} from './build'
 import {spin} from './barGeometry'
 
-type Grip='whisk'|'handle'
+type Grip='whisk'|'handle'|'press'
 const templates=new Map<Grip,T.Group>()
 let once:Promise<void>|undefined
 
 // A missing model should leave the tools operable at every workstation.
 export async function loadGrips() {
-  if(templates.size===2||typeof window==='undefined')return
+  if(templates.size===3||typeof window==='undefined')return
   once??=fetch(import.meta.env.BASE_URL+'bar/grip.mesh').then(async res=>{
     if(!res.ok)throw Error('Could not fetch grips')
     decodeGrips(await res.arrayBuffer())
@@ -16,7 +16,7 @@ export async function loadGrips() {
   return once
 }
 
-// Two poses from tools/make-grip.ts, stored as compact indexed shells.
+// Three poses from tools/make-grip.ts, stored as compact indexed shells.
 // Vertex records are xyz in 1/64 mm, signed normals and ambient occlusion.
 export function decodeGrips(data:ArrayBuffer) {
   const view=new DataView(data)
@@ -39,10 +39,11 @@ export function decodeGrips(data:ArrayBuffer) {
     offset+=length*2
     return geo
   }
-  const whisk=read(),handle=read()
+  const whisk=read(),handle=read(),press=read()
   if(offset!==data.byteLength)throw Error('Incompatible grip')
   templates.set('whisk',template(whisk))
   templates.set('handle',template(handle))
+  templates.set('press',template(press))
 }
 
 function weave() {
