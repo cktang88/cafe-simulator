@@ -49,3 +49,18 @@ test('a cached studio and service room retain separate fixture and task-light se
   assert.ok(golden.intensity<white.intensity)
   assert.ok(golden.color.equals(service.config.lampTint.value))
 })
+
+test('longer summer service, early winter dusk and an identical first morning the next year',async()=>{
+  const {sunlight}=await import('./daylight')
+  for(const hour of [5,7,12,18,20]){
+    assert.deepEqual(sunlight(1,hour),sunlight(57,hour))
+  }
+  assert.ok(sunlight(15,12).high>sunlight(43,12).high*1.6)
+  assert.ok(sunlight(15,6).level>sunlight(43,6).level)
+  assert.ok(sunlight(15,19).level>.8)
+  assert.equal(sunlight(43,19).level,0)
+  for(let day=1;day<=56;day++)for(let h=5;h<=23;h+=.5){
+    const {high,level}=sunlight(day,h)
+    assert.ok(high>=0&&high<=1.12&&level>=0&&level<=1)
+  }
+})

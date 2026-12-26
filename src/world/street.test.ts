@@ -174,8 +174,8 @@ test('one indexed draw per street finish stays inside the static scene budget',(
 
 test('studio and service share immutable street buffers but keep independent scene nodes',()=>{
   const a=geometryOnly(street),b=geometryOnly(street)
-  const active=b.getObjectByName('autumn') as T.Mesh<T.BufferGeometry,T.Material>
-  const other=a.getObjectByName('autumn') as T.Mesh
+  const active=b.getObjectByName('street canopy') as T.Mesh<T.BufferGeometry,T.Material>
+  const other=a.getObjectByName('street canopy') as T.Mesh
   assert.notEqual(other,active)
   assert.equal(other.geometry,active.geometry)
   assert.equal(other.material,active.material)
@@ -187,4 +187,37 @@ test('studio and service share immutable street buffers but keep independent sce
   assert.equal(active.position.x,0)
   assert.equal(active.parent,b)
   assert.equal(releases,0)
+})
+
+test('one neighborhood keeps its branch positions as seasons change across rooms and saves',async()=>{
+  const {streetSeason}=await import('./streetSeason')
+  const a=geometryOnly(street),b=geometryOnly(()=>street(29))
+  const crown=(g:T.Group)=>g.getObjectByName('street canopy') as T.Mesh
+  const spring=crown(a).geometry,autumn=crown(b).geometry
+  const wood=a.getObjectByName('street branches') as T.Mesh
+  assert.equal(wood.geometry,(b.getObjectByName('street branches') as T.Mesh).geometry)
+  assert.notEqual(spring,autumn)
+  assert.equal(a.userData.season,'Spring')
+  assert.equal(streetSeason(a,14),false)
+  assert.equal(streetSeason(a,15),true)
+  const summer=crown(a).geometry
+  assert.notEqual(summer.attributes.color,autumn.attributes.color)
+  assert.equal(summer.attributes.position,autumn.attributes.position)
+  assert.equal(streetSeason(a,29),true)
+  assert.equal(crown(a).geometry,autumn)
+  const pavement=(g:T.Group)=>(g.getObjectByName('pavement foliage') as T.Mesh).geometry
+  assert.equal(streetSeason(a,43),true)
+  assert.equal(crown(a).visible,false)
+  assert.equal(crown(b).visible,true)
+  assert.ok(pavement(a).index!.count<pavement(b).index!.count)
+  assert.equal(streetSeason(a,57),true)
+  assert.equal(crown(a).visible,true)
+  assert.equal(crown(a).geometry,spring)
+  for(const mesh of [spring,summer,autumn,pavement(a),pavement(b)]){
+    assert.ok(mesh.attributes.color.array.every(Number.isFinite))
+    assert.ok(mesh.attributes.position.array.every(Number.isFinite))
+    assert.ok(mesh.index!.array.every(i=>i<mesh.attributes.position.count))
+  }
+  dispose(a)
+  dispose(b)
 })

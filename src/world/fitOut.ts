@@ -48,7 +48,7 @@ export function fitOut(lens:Lens,g:Game){
   const root=lens.staticRoot
   const lighting=light(lens.scene,false,lens.software)
   const sun=lighting.then(l=>{
-    relight(lens,l,7,'Sunny')
+    relight(lens,l,7,'Sunny',false,g.day)
     return l
   })
   const baking=bounceData('mat/house.ao').catch(()=>null)
@@ -58,7 +58,7 @@ export function fitOut(lens:Lens,g:Game){
   const machine=place(root,stationLOD(lens,makeBar(),'espresso'),barX,barY,0)
   place(root,stationLOD(lens,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
   let mirror:ReturnType<typeof polish>|undefined
-  root.add(street())
+  root.add(street(g.day))
   const fill=new T.PointLight(0xfff2e8,.86,3,1.65)
   fill.position.set(.68,1.87,.257)
   lens.scene.add(fill)
@@ -73,7 +73,7 @@ export function fitOut(lens:Lens,g:Game){
       const [hour,weather]=lightingStudies[light]
       const lamps=await sun
       if(closed)return false
-      relight(lens,lamps,hour,weather)
+      relight(lens,lamps,hour,weather,false,g.day)
       study=light
     }
     if(previous===plan)return newLight

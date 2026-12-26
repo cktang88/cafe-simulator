@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {Weather} from '../sim'
+import {season} from '../sim/seasons'
 import type {light} from './light'
 import type {Stage} from './lens'
 
@@ -9,18 +10,31 @@ const honey=new T.Color(0xffcf91),noon=new T.Color(0xfff1d9),dusk=new T.Color(0x
 const shower=new T.Color(0xc0d6ff)
 const daylight=new T.Color(0xffe5c3),overcast=new T.Color(0xc6d3ed),blueHour=new T.Color(0x364666)
 
+// Civil twilight, sunset and the elevation of the midday sun in a
+// temperate neighborhood. The four two-week seasons share the trading
+// calendar. Explicit values keep the same saved-day light on every device.
+const skyClock={
+  Spring:[4.65,20.1,1],Summer:[3.66,21.31,1.12],
+  Autumn:[5.45,19.35,.85],Winter:[6.23,17.93,.64],
+}
+export function sunlight(date:number,hour:number){
+  const [dawn,dark,elevation]=skyClock[season(date).name]
+  const level=smoothstep(Math.min(hour-dawn,dark-hour),0,2.62)
+  const high=Math.max(0,Math.sin((hour-dawn-1.35)*Math.PI/(dark-dawn-3.45)))*elevation
+  return {level,high}
+}
+
 // The double frontage is on a corner. Light reaches further across the
 // service counter in the morning, then sweeps onto the window tables. Keep
 // the sun direction constant in shadow space between clock updates.
-export function relight(l:Pick<Stage,'scene'|'config'>,lamps:Lamps,hour:number,weather:Weather,back=false){
+export function relight(l:Pick<Stage,'scene'|'config'>,lamps:Lamps,hour:number,weather:Weather,back=false,date=1){
   const {sun,sky}=lamps
-  const day=smoothstep(Math.min(hour-4.65,20.1-hour),0,2.62)
-  const high=Math.max(0,Math.sin((hour-6)*Math.PI/12))
+  const {level:day,high}=sunlight(date,hour)
   const rain=weather==='Rain',clouded=rain||weather==='Overcast'
   const clouds=rain?.075:clouded?.28:1
   const warm=hour>12?dusk:honey
   sun.intensity=(back?9.21:12.7)*day*clouds
-  sun.color.copy(warm).lerp(noon,high).lerp(shower,clouded?.86:0)
+  sun.color.copy(warm).lerp(noon,Math.min(1,high)).lerp(shower,clouded?.86:0)
   if(!back){
     sun.position.set(5,1.38+high*1.32,-3.48+(hour-7)*.638).multiplyScalar(3.8)
   }

@@ -43,14 +43,17 @@ try{
     const l=new Lens(document.querySelector('canvas'))
     const lamps=await light(l.scene,false,fast)
     l.config.exterior.value=1
-    l.staticRoot.add(street())
+    const {streetSeason}=await import('/src/world/streetSeason.ts')
+    const block=street()
+    l.staticRoot.add(block)
     const g=createGame()
     const outside=passers(l,g)
     await ready()
     const quick=fast?(await import('/src/world/fast.ts')).fast(l.scene):null
     let elapsed=0,previous=''
     window.shoot=async({from,to,fov=43,hour=7,weather='Sunny',seconds,day=1,car})=>{
-      relight(l,lamps,hour,weather)
+      streetSeason(block,day)
+      relight(l,lamps,hour,weather,false,day)
       quick?.update()
       l.camera.position.set(...from)
       l.camera.lookAt(...to)
@@ -77,7 +80,7 @@ try{
         vehicle.pose(car.distance||0,!!car.brake)
         l.actors.add(vehicle.root)
       }
-      const key=[from,to,fov,hour,weather].join('/')
+      const key=[from,to,fov,hour,weather,day].join('/')
       l.render(key!==previous,true)
       previous=key
       const img=l.renderer.domElement.toDataURL('image/jpeg',.96)

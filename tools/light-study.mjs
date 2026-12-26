@@ -46,7 +46,7 @@ try{
    const light=l.scene.children.find(o=>o.isDirectionalLight&&o.castShadow)
    const sky=l.scene.children.find(o=>o.isHemisphereLight)
    const bounce=l.scene.children.find(o=>o.isDirectionalLight&&!o.castShadow)
-   const foliage=l.scene.getObjectByName('autumn')
+   const foliage=l.scene.getObjectByName('street canopy')
    let prev='',elapsed=0,density=1
    const defaultEdge=l.config.edgeMix.value
    const opening=currentPlan(g.decor)
@@ -65,10 +65,10 @@ try{
      await ready()
      prev=''
    }
-   window.run=async({hour=7,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false,steel})=>{
+   window.run=async({hour=7,day=1,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false,steel})=>{
      if(scale!==density){l.resize(innerWidth,innerHeight,scale,Infinity);density=scale}
      if(plan)await refit(plan)
-     g.time=hour*60;g.weather=weather
+     g.time=hour*60;g.weather=weather;g.day=day
      if(clearing){(g.house??={}).clearing=clearing;r.syncDisplays()}
      r.setSun()
      if(lamps){
@@ -83,9 +83,9 @@ try{
      if(fog!=null)l.scene.fog.density=fog
      if(foliage){
        foliage.castShadow=tree
-       foliage.visible=!hideLeaves
+       foliage.visible=!hideLeaves&&foliage.parent.userData.season!=='Winter'
      }
-     const key=[...light.position.toArray(),tree,hideLeaves,shadow].join(':')
+     const key=[day,...light.position.toArray(),tree,hideLeaves,shadow].join(':')
      quick?.update()
      aim(l,'floor')
      if(angle)l.config.focus.value=designView(l.camera,angle,currentPlan(g.decor),0,yaw,pitch,zoom)

@@ -1,6 +1,7 @@
 import {waterStand} from './waterStand'
 import {planters} from './planting'
 import {relight} from './daylight'
+import {streetSeason} from './streetSeason'
 import {liveSigns} from './liveSigns'
 import {dressedShelves} from './larder'
 import {stationLOD} from './stationLOD'
@@ -69,6 +70,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  l.config.exterior.value=back?2:1
  const lighting=await light(l.scene,back,softwareShaders)
  let field:RoomDaylight|undefined,steel:Steel|undefined
+ let block:T.Group|undefined
  let selected:string|undefined
  let syncDisplays:()=>boolean=()=>false
  let seats:Seat[]=[],colliders:T.Box3[]=[]
@@ -84,7 +86,8 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    const building=group(root),signs=liveSigns(g)
    building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch,l.actors,()=>selected))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
-   root.add(waterStand(m,g,signs.watch),street(),storefront(m,g,signs.watch),dressedShelves(m,g.brand))
+   block=street(g.day)
+   root.add(waterStand(m,g,signs.watch),block,storefront(m,g,signs.watch),dressedShelves(m,g.brand))
    const machine=place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
    place(root,stationLOD(l,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
    const [decor,small,display,windows,finish]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),readWindows(),polish(machine,l.config),baking])
@@ -114,7 +117,8 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{}}
    :createCast(l,g,seats,undefined,field)
  function setSun(hour=g.time/60){
-   relight(l,lighting,hour,g.weather,back)
+   if(block)streetSeason(block,g.day)
+   relight(l,lighting,hour,g.weather,back,g.day)
  }
  setSun()
  const outside=back?null:passers(l,g)

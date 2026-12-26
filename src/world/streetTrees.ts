@@ -201,7 +201,7 @@ export function trees(g:T.Group) {
   curbTrees.forEach((p,i)=>tree(bark,leaves,p,i,true))
   distant.forEach((p,i)=>tree(bark,leaves,p,i+5,false))
   const wood=bark.draw(g,'street branches',pbr('street-bark',0xffffff,1,1,.45),true)
-  const crowns=leaves.draw(g,'autumn',foliage(),true)
+  const crowns=leaves.draw(g,'street canopy',foliage(),true)
   // Prune gently above the shop awning, tapering growth in the last
   // 65 cm rather than flattening the crowns against a wall.
   for(const mesh of [wood,crowns]) {

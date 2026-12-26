@@ -57,3 +57,26 @@ node tools/weather.mjs
 FAST=1 node tools/street-study.mjs flowers gallery evening side yield clear crossing
 node tools/street-study.mjs flowers yield clear
 ```
+
+## From the same counter over a year
+
+![Spring at 7, summer at 10, autumn at 4 in the afternoon and winter at 7](studies/seasons.webp)
+
+The two-week seasons that affect drink demand also move sunrise, sunset and the noon sun. Each row reads left to right. The top row shows spring at opening and midmorning in summer. The lower row compares a late autumn shift with a cold winter opening. The customer camera, workrooms and the lighting studies in the design studio use the same calendar.
+
+![The same street at 8 am across spring, summer, autumn and winter](studies/canopy.webp)
+
+The branching follows a tapering main stem with side shoots at staggered heights. Tree locations stay fixed across the year. In spring scattered pink sprays appear on a few trees. Summer brings denser shade. In autumn, amber leaves collect around the guards. In winter the bare branches remain and cease casting leaf shadows. The renderer reuses the same trunks and twig geometry, and shares the seasonal vertex buffers between service and the design studio.
+
+The [NC State Extension Gardener Plant Toolbox](https://plants.ces.ncsu.edu/) provided the following studies. The reference archive retains each photographer’s name and license with the 20 study images.
+
+- [London plane](https://plants.ces.ncsu.edu/plants/platanus-x-acerifolia/) for horizontal branches, peeling bark and emerging buds.
+- [American sycamore](https://plants.ces.ncsu.edu/plants/platanus-occidentalis/) for winter silhouette and the contrasting colors of dry leaves.
+- [Red maple](https://plants.ces.ncsu.edu/plants/acer-rubrum/) for the wide root flare, vertical habit and deep autumn red.
+- [Japanese flowering cherry](https://plants.ces.ncsu.edu/plants/prunus-serrulata/) for the scale of the flowers, clusters and spring foliage.
+
+To repeat the interior views, run the following command after installing the project dependencies and Chromium.
+
+```sh
+W=1160 H=667 FAST=1 SHOTS='[{"name":"spring","day":1,"hour":7},{"name":"summer","day":15,"hour":10},{"name":"autumn","day":29,"hour":16},{"name":"winter","day":43,"hour":7,"weather":"Cold"}]' node tools/light-study.mjs
+```
