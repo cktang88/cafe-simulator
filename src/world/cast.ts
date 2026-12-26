@@ -1,6 +1,6 @@
 import {resolveDesign} from '../sim/design'
 import * as T from 'three'
-import {onDuty,type Game,type Order,type Activity} from '../sim'
+import {onDuty,type Game,type Order,type Activity,type Reply} from '../sim'
 import {activityNow,preferenceRoll} from '../sim/house'
 import {atTable,partnerAngle,speaker} from './guestMotion'
 import {dispose as clearSetting} from './build'
@@ -20,6 +20,7 @@ type Actor=Pose & {
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
   appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
   pastime?:Activity; clockOffset:number
+  reply?:Reply; engaged?:boolean; replyAge:number; replyLength:number
   patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean
 }
 type StageView=Pick<Lens,'actors'|'camera'|'quality'|'software'>
@@ -109,7 +110,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     if(!immediate && staff)nextShift=appear+.6
     if(!immediate && !staff)nextEntrance=appear+.61
     const a:Actor={
-      ...at,key,name,member,portrait,staff,goal,clockOffset:18*preferenceRoll(name,55),stage:immediate?'waiting':'entering',
+      ...at,key,name,member,portrait,staff,goal,clockOffset:18*preferenceRoll(name,55),replyAge:0,replyLength:0,stage:immediate?'waiting':'entering',
       elapsed:0,appear,blocked:0,steps:0,stride:1,moving:false,seated:0,
       route:[{x:-.36,z:-10.04},{x:-.334,z:-9.01},entry],
       ready:false,patience:1,served:false,pickup:false,main:false,
@@ -143,7 +144,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       const a=people.get(o.customer)
       if(a)a.patience=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
     }
-    const current=[g.day,g.phase,...line.map(o=>o.id+o.status+o.assigned),
+    const current=[g.day,g.phase,...line.map(o=>o.id+o.status+o.assigned+(o.reply??'')),
       ...g.guests.map(q=>q.customer+activityNow(g,q)+(q.shortened?'!':'')),...staff.map(e=>e.id+e.role)].join('|')
     if(!initial && current===signature)return
     signature=current
@@ -174,6 +175,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       const a=ensure(o.customer,o.customer,0,o.portrait,goal,initial||first,reserved)
       if(!a)continue
       wanted.add(a.key)
+      if(a.reply!==o.reply){
+        a.reply=o.reply
+        a.engaged=o.engaged
+        a.replyAge=0
+        a.replyLength=o.reply?T.MathUtils.clamp((o.answer?.length??30)*.046+.45,1.2,3.9):0
+      }
       a.ready=o.status==='ready'
       a.main=!i
       a.pastime=undefined
@@ -403,11 +410,21 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     data.seatHeight=a.chair?.height??.48
     if(a.staff)data.work=a.stage==='waiting'&&a.job?a.job.work:'idle'
     if(!visible)return changed
+    // Wait for the dialogue menu to close and the selected guest to
+    // reach the till. No gesture time is spent on a paused frame.
+    const answering=!!a.reply&&a.main&&a.stage==='waiting'&&a.replyAge<a.replyLength
+    const recovering=!!a.reply&&a.replyAge>=a.replyLength&&a.replyAge<a.replyLength+.65
+    if((answering||recovering)&&playing)a.replyAge+=dt
+    data.reply=answering?a.reply:undefined
+    data.replyAge=a.replyAge
+    data.engaged=a.engaged
+    data.replyStrength=answering?smooth(a.replyAge,0,.23)*(1-smooth(a.replyAge,a.replyLength-.28,a.replyLength)):0
     const settling=a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
     const interval=!l.quality?.12:a.main?0:d>6?.14:d>3?.075:.035
     a.steps+=dt
-    if(!dirty && !changed && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling)))return false
-    const talk=l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
+    if(!dirty && !changed && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false
+    const greeting=l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
+    const talk=answering?playing&&data.replyStrength>.15:greeting&&!a.reply
     person.update(playing?Math.min(.28,a.steps):0,a.moving,talk)
     if(a.staff){
       const p=a.job?.product

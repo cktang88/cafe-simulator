@@ -39,17 +39,21 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
     const phase = (time + .18 * Math.sin(time * .91) + .09 * Math.cos(time * 1.39)) % lidInterval - 1.5
     const blink = smooth(phase, -.093, -.012) * (1 - smooth(phase, .01, .136))
     shape[morph.blink] = restingLids + (1 - restingLids) * blink
+    const response=mood.replyStrength??0
+    const responseTime=mood.replyAge??0
+    const reluctant=mood.reply==='chat'&&!mood.engaged?response:0
+    const pleased=mood.engaged?response:0
     const ease = mood.ready ? 1 : smooth(mood.patience ?? 1, .07, .73)
     welcome = T.MathUtils.damp(welcome, ease, 5, dt)
     const smile = mood.ready ? .77 : (.29 + .17 * seed + .105 * Math.cos(time * .82))
-    const warmth = welcome * smile * (1 - .57 * speech)
+    const warmth = welcome * (smile+.43*pleased) * (1 - (.57-.18*pleased)*speech) * (1-.77*reluctant)
       * (1 - seated * (.57 + .18 * Math.cos(1.64 * time)))
-    shape[morph.smile] = .045 + .46 * welcome + .044 * Math.sin(time * .76)
+    shape[morph.smile] = .045 + .46 * welcome*(1-.66*reluctant) + .16*pleased + .044 * Math.sin(time * .76)
     shape[morph.bigSmile] = warmth
     shape[morph.cheeks] = warmth * .59
     shape[morph.cheek] = .09 + .052 * Math.cos(time * .8)
     shape[morph.squint] = (.16 + warmth * .14 + .12 * (1 - welcome)) * (1 - blink)
-    shape[morph.brow] = .032 + (1 - welcome) * .18 + speech * (.092 + .073 * Math.sin(time * 4))
+    shape[morph.brow] = .032 + .18*reluctant + (1 - welcome) * .18 + speech * (.092 + .073 * Math.sin(time * 4))
 
     // Vary syllable length and leave short gaps with closed lips between
     // phrases. These gestures accompany orders without a voice recording.
@@ -76,6 +80,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
     const waiting=role==='guest'&&mood.main===false&&!mood.ready&&seated<.01
     const scan=waiting?smooth(Math.sin(time*.89),.08,.87):0
     const aside = (1 - welcome) * .26 * Math.cos(time * 1.65)
+      + reluctant*(.084+.139*Math.sin(responseTime*6.86))
       + scan*(seed>.5?.24:-.31)+T.MathUtils.clamp(partner,-1.36,1.36)
     const nodAtTable=company*(.061+.046*Math.sin(time*1.43)
       +.05*smooth(Math.sin(time*2.17),.28,.87)*Math.sin(time*5.97))
@@ -92,10 +97,12 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
     if (focus > .001) {
       // All rotations here are in the visitor's space, independent of the
       // camera. A player walking around the shop won't drag everyone's gaze.
-      const nod = speech * .032 * Math.sin(time * 4.66)
+      const assent=(mood.reply==='confirm'?.106:mood.reply==='quick'?.078:.04)
+        *Math.max(0,Math.sin(responseTime*7.92))*response
+      const nod = speech * .032 * Math.sin(time * 4.66)+assent
       target.set(.8 * elevation + .014 * Math.sin(time * 1.6) + nod,
         .065 * Math.sin(.79 * time) + .72 * aside,
-        .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time), 'YXZ')
+        .067 * pleased + .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time), 'YXZ')
       look.setFromEuler(target).multiply(restHead).premultiply(neckInverse)
       head.quaternion.slerp(look, (.793 + .067 * speech + .127*(company+call)) * focus)
       headInverse.copy(head.quaternion).invert().multiply(neckInverse)

@@ -1,4 +1,4 @@
-import type {Activity} from '../sim/types'
+import type {Activity,Reply} from '../sim/types'
 import {MathUtils} from 'three'
 import type {Seat} from './seating'
 
@@ -10,6 +10,10 @@ export type TableMoment={
   member?:number
   partner?:number
   main?:boolean
+  reply?:Reply
+  replyAge?:number
+  replyStrength?:number
+  engaged?:boolean
   quiet?:boolean
   furniture?:string
   seatHeight?:number

@@ -268,3 +268,33 @@ test('three employees rotate stations, hold the right drink and clear their tool
   }
   cast.dispose()
 })
+
+test('an answer waits for the menu to close, plays once, then gives way to the next customer',async()=>{
+  for(const quality of [false,true])for(const [reply,engaged] of [
+    ['chat',true],['chat',false],['confirm',false],['quick',false],
+  ] as const){
+    const {cast,g,run,find}=fixture(createGame(173),quality)
+    openDay(g)
+    const order=g.orders[0]
+    await run(4)
+    const data=find(order.customer).userData
+    assert.equal(data.talking,false)
+    Object.assign(order,{reply,engaged,answer:'That sounds just right, thank you.'})
+    await run(5,order,false)
+    assert.equal(data.replyAge,0)
+    assert.equal(data.replyStrength,0)
+    await run(.5,order,true)
+    assert.equal(data.reply,reply)
+    assert.equal(data.engaged,engaged)
+    assert.equal(data.talking,true)
+    assert.equal(data.replyStrength,1)
+    const start=data.replyAge
+    await run(4,order,false)
+    assert.equal(data.replyAge,start)
+    await run(4,order,true)
+    assert.equal(data.reply,undefined)
+    assert.equal(data.talking,false)
+    assert.equal(data.replyStrength,0)
+    cast.dispose()
+  }
+})

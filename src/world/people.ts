@@ -289,7 +289,9 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     const time = age + 9 * seed
     // The recorded talk clip includes an expansive two-handed gesture.
     // Mix the resting posture back in for a small exchange at a counter.
-    const gesture = role === 'seated' ? 0 : speech * (.48 + .093 * Math.sin(time * 3.51))
+    const expressive=root.userData.reply==='chat'&&root.userData.engaged
+    const emphasis=root.userData.reply?(expressive?1.12:.47):1
+    const gesture = role === 'seated' ? 0 : emphasis * speech * (.48 + .093 * Math.sin(time * 3.51))
     const standing = sit ? 1-T.MathUtils.clamp(root.userData.seated,0,1) : 1
     if (sit) blend(sit,1-standing)
     walk.setEffectiveTimeScale(T.MathUtils.clamp(root.userData.stride,.55,1.52))
