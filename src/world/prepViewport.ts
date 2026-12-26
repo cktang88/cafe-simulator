@@ -85,7 +85,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
   const gl=l.renderer.getContext() as WebGL2RenderingContext
   const positionSun=lighting(l)
   const counter=workbench(l,decor)
-  const optimized=l.software&&new URL(location.href).searchParams.has('prepFast')?fast(l.scene):null
+  const optimized=l.software?fast(l.scene):null
   const env=environment().then(map=>{
     if(disposed)return
     l.scene.environment=map
@@ -118,8 +118,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
   function frame(f:Framing,m:Motion) {
     if(!shot||disposed)return
     const budget=l.software?398000:quality?1830000:700000
-    const scale=Math.min(1,Math.sqrt(budget/(f.width*f.height)))
-    l.resize(f.width,f.height,scale)
+    l.resize(f.width,f.height,1,budget)
     setCamera(l,shot,f)
     l.config.quality.value=1
     l.config.exposure.value=.685

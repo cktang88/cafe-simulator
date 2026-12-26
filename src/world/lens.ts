@@ -145,8 +145,8 @@ export class Lens {
   this.post=make(optics);this.blit=make(composite,true);this.output=make(show)
   if(!existing)this.resize()
  }
- resize(w=innerWidth,h=innerHeight,density=1){
-  const scale=Math.min(devicePixelRatio,this.quality?1.55:1,Math.sqrt((this.software?900000:this.quality?2800000:1200000)/(w*h)))*density
+ resize(w=innerWidth,h=innerHeight,density=1,pixelBudget=this.software?900000:this.quality?2800000:1200000){
+  const scale=Math.min(devicePixelRatio,this.quality?1.55:1,Math.sqrt(pixelBudget/(w*h)))*density
   const x=Math.max(1,Math.round(w*scale)),y=Math.max(1,Math.round(h*scale))
   this.camera.aspect=w/h;this.camera.updateProjectionMatrix()
   this.renderer.setSize(x,y,false)

@@ -30,7 +30,6 @@ try{
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
   const query=new URLSearchParams()
   if(process.env.SHOP)query.set('shop','1')
-  if(process.env.FAST)query.set('prepFast','1')
   const url=server.resolvedUrls.local[0]+'tools/check-prep.html?'+query
   await page.goto(url)
   await page.waitForFunction(()=>typeof window.screenRecipe==='function')
