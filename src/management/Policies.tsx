@@ -1,7 +1,7 @@
-import {ArrowRight, Check, Clock3, Coffee, HandHeart, Laptop, MessagesSquare, Phone, ScrollText, Timer, UsersRound} from 'lucide-react'
+import {ArrowRight, Check, Clock3, Coffee, HandHeart, Laptop, MessagesSquare, Phone, ScrollText, Timer, UsersRound,Utensils} from 'lucide-react'
 import type {LucideIcon} from 'lucide-react'
 import {Logo} from '../Art'
-import {activityNow,atmosphere,defaultHouse,freeQty,occupied,seats,setHouse,type Activity,type Game,type House} from '../sim'
+import {activityNow,atmosphere,clearTable,resetSlot,waitingSeats,defaultHouse,freeQty,occupied,seats,setHouse,type Activity,type Game,type House} from '../sim'
 import {slotLabel} from './Decor'
 import {floorNotes,hasOutlet,seatSlot} from '../sim/tables'
 import {formatTime} from '../sim/common'
@@ -34,7 +34,7 @@ function Decision<K extends keyof House>({opts,name,label,icon:Icon,g,apply}:{
 const pastimes:Record<Activity,string>={
   laptop:'Working',chat:'Catching up',call:'On a call',phone:'Checking messages',read:'Reading',break:'Taking a break',
 }
-function InTheRoom({game:g,go,checkIn}:PanelProps){
+function InTheRoom({game:g,go,checkIn,change}:PanelProps){
   const {label,noise,seated}=atmosphere(g)
   const reserved=occupied(g)-seated
   const dining=g.today.dining
@@ -43,13 +43,15 @@ function InTheRoom({game:g,go,checkIn}:PanelProps){
   const {powered,reflect}=floorNotes(g.decor)
   const service=g.house?.service??'both'
   const activity=g.guests.slice().sort((a,b)=>a.until-b.until)
-  const busy=activity.length>0
+  const pending=waitingSeats(g)
+  const resets=Array.from(new Set((g.clearing??[]).map(resetSlot)))
+  const busy=activity.length>0||pending>0
   return <aside className={'table-note'+(busy?' occupied':'')}>
     {!busy&&<><div className="room-stamp"><Logo brand={g.brand} paper="#f4e6c8" size={58}/></div>
     <span>{g.brand.name}</span></>}
-    <h3>{g.phase==='planning'?'Before we open':busy?'Check on a table':'In the café'}</h3>
+    <h3>{g.phase==='planning'?'Before we open':activity.length?'Check on a table':pending?'Clearing up':'In the café'}</h3>
     <div className="seat-count">
-      {floor>0?<><b>{seated}</b> seated{activity.length>3?' in '+activity.length+' parties':''} · {reserved?reserved+' held · ':''}{floor-occupied(g)} free</>:'No seats installed'}
+      {floor>0?<><b>{seated}</b> seated{activity.length>3?' in '+activity.length+' parties':''} · {reserved?reserved+' held · ':''}{pending?pending+' clearing · ':''}{floor-occupied(g)-pending} free</>:'No seats installed'}
     </div>
     {g.phase==='planning'&&floor>0&&service!=='takeaway'&&
       <p>{powered} by outlets · {reflect<.9?'Soft acoustics':reflect>1.075?'Voices carry':'Moderate echo'}</p>}
@@ -58,7 +60,7 @@ function InTheRoom({game:g,go,checkIn}:PanelProps){
         <path key={i} d={'M'+(2+i*6)+' 23v-'+(4+i*(i+5)*.047)} stroke={i<=noise*17?i<12?'#365946':'#a74625':'#5c4a3a35'} strokeWidth="3"/>)}</svg>
       {label}
     </div>}
-    {busy&&<>
+    {activity.length>0&&<>
       <div className="who" role="group" aria-label="Seated guests">
         {activity.map(q=>{
           const slot=seatSlot(q),action=activityNow(g,q)
@@ -75,7 +77,20 @@ function InTheRoom({game:g,go,checkIn}:PanelProps){
           </button>
         })}
       </div>
-      {g.phase==='open'&&activity[0].until<g.closeHour*60&&<p>Next seat around {formatTime(activity[0].until)}</p>}
+      {g.phase==='open'&&activity[0].until<g.closeHour*60&&<p>Next departure around {formatTime(activity[0].until)}</p>}
+    </>}
+    {pending>0&&<>
+      <div className="clear-places" role="group" aria-label="Tables being cleared">
+        {resets.map(slot=>{
+          const parties=g.clearing!.filter(p=>resetSlot(p)===slot)
+          const wipe=parties.every(p=>p.returned)
+          const ready=Math.max(...parties.map(p=>p.due))
+          return <button key={slot} onClick={()=>change(()=>clearTable(g,slot,parties[0].from))}>
+            <Utensils size={15}/>{wipe?'Wipe':'Clear'} {slotLabel(slot)}
+            <small>Auto {formatTime(ready)}</small>
+          </button>
+        })}
+      </div>
     </>}
     {dining&&<p>{dining.here} for here · {dining.away} to go</p>}
     {service!=='takeaway'&&!floor&&<button className="alert" onClick={()=>go('decor')}>Set out tables<ArrowRight size={15}/></button>}
@@ -111,6 +126,10 @@ export function Policies(props:PanelProps){
           ['private','Private','One party per table, even when a chair is free.'],
           ['shared','Communal','Only shared tables seat strangers together.'],
           ['open','Ask first','Offer spare chairs to guests happy to share. Groups stay together.'],
+        ]}/>
+        <Decision name="clearing" label="Dishes" icon={Utensils} {...link} opts={[
+          ['team','Table service','We collect the dishes. Free hands help turn tables between orders.'],
+          ['return','Self-return','Most guests bring dishes back. Tables turn faster, with smaller tips.'],
         ]}/>
         <Decision name="laptops" label="Laptops" icon={Laptop} {...link} opts={[
           ['always','Welcome','Work sessions can fill seats for over an hour.'],

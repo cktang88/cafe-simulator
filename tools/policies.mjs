@@ -3,6 +3,7 @@ import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {strict as assert} from 'node:assert'
 import {createGame,defaultHouse,validateGame,openDay,finishOrder,startOrder,serveOrder,setHouse} from '../src/sim/index.ts'
+import {leaveTables} from '../src/sim/house.ts'
 import {mkdirSync} from 'node:fs'
 const server=await createServer({cacheDir:'node_modules/.vite-rules',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
 await server.listen()
@@ -52,6 +53,10 @@ try{
   await click('Communal')
   const plan=await read()
   assert.deepEqual(plan.house,{...defaultHouse,service:'here',tables:45,calls:'outside',laptops:'offPeak',sound:'quiet',sharing:'shared'})
+  await click('Self-return')
+  assert.equal((await read()).house.clearing,'return')
+  await click('Table service')
+  assert.equal((await read()).house.clearing,'team')
   await click('25% off')
   assert.equal((await read()).house.complaints,'credit')
   assert.ok(validateGame(plan))
@@ -90,6 +95,20 @@ try{
   await page.getByTitle('Seating and house rules').click()
   await page.getByText(/Working/).first().waitFor()
   await check(1270,754,'active')
+  game.guests[0].until=game.time
+  leaveTables(game)
+  assert.ok(game.clearing?.length&&validateGame(game))
+  await page.evaluate(game=>localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'})),game)
+  await page.reload()
+  await page.getByTitle('Seating and house rules').click()
+  const pickup=page.getByRole('group',{name:'Tables being cleared'}).getByRole('button').first()
+  await pickup.waitFor()
+  for(const [w,h] of [[1200,754],[390,844],[320,568]])await check(w,h,'clear')
+  await pickup.click()
+  const clean=await read()
+  assert.equal(clean.clearing,undefined)
+  assert.ok(validateGame(clean))
+  assert.deepEqual(clean.today,game.today)
   assert.deepEqual(errors,[])
-  console.log('House rules survive reload, preserve existing tickets and change new service. Layout checks passed in eight sizes.')
+  console.log('House rules survive reload, preserve existing tickets and change new service. Layout checks passed at eight sizes including turnover.')
 }finally{await browser.close();await server.close()}
