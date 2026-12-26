@@ -36,8 +36,12 @@ export function renovationQuote(g:Game,p:Plan){
     if(delta)lines.push({name:(delta>0?'Buy ':'Trade ')+Math.abs(delta)+' × '+item.name,cost:delta*item.cost*(delta<0?.5:1)})
   }
   const materials=g.day===1?0:1
+  const aisle:Detail[]=['aisle','aisleWidth','aisleTint']
+  const changed=(k:Detail)=>visibleDetail(p.design,k)&&p.design[k]!==before.design[k]
+  const builtIn=[p.design.aisle,before.design.aisle].some(id=>id==='mosaic'||id==='brass')
+  const aisleTrade=builtIn?'Flooring':'Styling'
   for(const [name,cost,keys] of trades){
-    if(keys.some(k=>visibleDetail(p.design,k)&&p.design[k]!==before.design[k]))lines.push({name,cost:materials*cost})
+    if(keys.some(changed)||name===aisleTrade&&aisle.some(changed))lines.push({name,cost:materials*cost})
   }
   // Count edited finishes by furnishing, irrespective of slot and orientation.
   const finishes=(plan:Plan)=>plan.pieces.flatMap((piece,i)=>{

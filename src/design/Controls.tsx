@@ -11,7 +11,7 @@ export const labels:Record<Detail,string>={
   walls:'Wall finish',overhead:'Ceiling finish',floor:'Floor',facing:'Counter face',backsplash:'Backsplash',
   worktop:'Countertop',timber:'Wood species',sheen:'Surface finish',fittings:'Hardware finish',
   table:'Top shape',base:'Legs',chair:'Chair back',textile:'Seat material',quilting:'Cushions',
-  dressing:'Window dressing',privacy:'Screen height',
+  dressing:'Window dressing',privacy:'Screen height',aisle:'Center aisle',aisleWidth:'Aisle width',
   arrangement:'Table setting',shade:'Pendant',mullions:'Window bars',awning:'Awning',art:'Wall art',
   foliage:'Planting',rug:'Doormat',retail:'Retail wall',lettering:'Type',motif:'Motif',board:'Menu board',
   tileWidth:'Tile width',joint:'Grout width',tileAngle:'Floor angle',windowArc:'Window arch',
@@ -19,7 +19,7 @@ export const labels:Record<Detail,string>={
   shelving:'Bar shelves',taskLight:'Shelf lighting',bulb:'Warmth',brightness:'Intensity',drop:'Pendant drop',diameter:'Shade width',
 }
 const pretty:Record<string,string>={
-  open:'Clear glass',shutters:'Wood shutters',etched:'Etched band',
+  brass:'Brass inlay',mosaic:'Tile mosaic',flatweave:'Woven runner',open:'Clear glass',shutters:'Wood shutters',etched:'Etched band',
   pottery:'Potter’s studio',minimal:'Minimal',coffee:'Roastery',library:'Library',bakery:'Bakehouse',bagels:'Bagel shop',frame:'Framed',petal:'Petal tile',checker:'Check',diamond:'Diagonal',fishscale:'Scallop',subway:'Subway tile',
   schoolhouse:'Schoolhouse',bell:'Bell shade',globe:'Opal globe',hairpin:'Hairpin',
   lamp:'Table lamp',card:'Table card',grid:'Fine grid',channel:'Channeled',type:'Lettering',script:'Handwritten',sans:'Sans serif',
@@ -64,7 +64,7 @@ export function Controls({design:d,fields,patch,edit,brand}:Props){
   return <div className="design-fields">{fields.map(k=>{
     if(!visibleDetail(d,k))return null
     const name=k==='shade'&&smallLamp?'Lamp shade':
-      k==='curtain'&&d.dressing==='etched'?'Etch tint':k==='privacy'&&d.dressing==='etched'?'Band height':labels[k],v=d[k]
+      k==='aisleTint'&&d.aisle==='flatweave'?'Runner color':k==='curtain'&&d.dressing==='etched'?'Etch tint':k==='privacy'&&d.dressing==='etched'?'Band height':labels[k],v=d[k]
     const reset=patch&&Object.hasOwn(patch,k)?()=>edit(k,undefined):undefined
     if(k in pigments)return <ColorChip key={k} name={name} value={d[k as ColorRole]} brand={brand} reset={reset}
       set={value=>edit(k,value,true)}/>
@@ -92,6 +92,7 @@ export function Controls({design:d,fields,patch,edit,brand}:Props){
 export const fields={
   building:[
     ['Underfoot',['floor','tile','contrast','grout','tileWidth','joint','tileAngle']],
+    ['At the entrance',['aisle','aisleWidth','aisleTint','rug']],
     ['Walls & millwork',['walls','wall','panels','overhead','ceiling','trim']],
     ['Windows',['dressing','privacy','curtain','windowArc','mullions','iron','awning']],
   ],

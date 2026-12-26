@@ -75,11 +75,24 @@ test('earlier drawings keep their existing glass, newer ones preserve a complete
     const design={...plan.design,dressing,privacy:620,curtain:'#f7efd0'}
     const restored=readDrawing(writeDrawing({title:'Street side',plan:{...plan,design}}))!
     assert.deepEqual(restored.plan.design,design)
-    assert.equal(renovationQuote(g,restored.plan).total,72)
+    assert.equal(renovationQuote(g,restored.plan).total,dressing==='open'?0:72)
   }
   for(const changes of [{privacy:390},{dressing:'linen'},{dressing:'linen',privacy:400},{...plan.design,privacy:1800}]){
     old.plan.design={...migrated.plan.design,...changes}
     if(!('curtain' in changes))delete old.plan.design.curtain
     assert.equal(readDrawing(JSON.stringify(old)),null)
   }
+})
+
+test('old drawings keep a bare aisle until a complete inlay is specified',()=>{
+  const p=currentPlan(createGame().decor)
+  const old=JSON.parse(writeDrawing({title:'Before trim',plan:p}))
+  for(const key of ['aisle','aisleTint','aisleWidth'])delete old.plan.design[key]
+  const migrated=readDrawing(JSON.stringify(old))!
+  assert.equal(migrated.plan.design.aisle,'none')
+  old.plan.design.aisle='mosaic'
+  assert.equal(readDrawing(JSON.stringify(old)),null)
+  old.plan.design.aisleTint='#123456'
+  old.plan.design.aisleWidth=1040
+  assert.equal(readDrawing(JSON.stringify(old))!.plan.design.aisle,'mosaic')
 })

@@ -123,3 +123,25 @@ test('price only the treatments in use on the finished windows',()=>{
   plan.design.curtain='#bbccdd'
   assert.equal(renovationQuote(g,plan).total,72)
 })
+
+test('inlaid work shares the flooring charge and a loose runner counts as styling',()=>{
+  const g=createGame()
+  const plan=currentPlan(g.decor)
+  plan.design.aisle='none'
+  assert.equal(renovate(g,plan),null)
+  g.day=2
+  plan.design.aisleWidth=1180
+  plan.design.aisleTint='#1d3c34'
+  assert.equal(renovationQuote(g,plan).total,0)
+  plan.design.aisleWidth=1200
+  plan.design.aisle='flatweave'
+  assert.equal(renovationQuote(g,plan).total,24)
+  plan.design.aisle='brass'
+  assert.equal(renovationQuote(g,plan).total,112)
+  plan.design.floor='hexagon'
+  plan.design.aisle='mosaic'
+  assert.equal(renovationQuote(g,plan).total,112)
+  assert.equal(renovate(g,plan),null)
+  plan.design.aisle='none'
+  assert.equal(renovationQuote(g,plan).total,112)
+})

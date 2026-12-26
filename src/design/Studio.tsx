@@ -66,6 +66,7 @@ export default function Studio({game,quality,exit,save}:Props){
   }
   function set(key:Detail,value:string|number|undefined,continuous?:boolean){
     if(['ink','paper','board','lettering'].includes(key)&&!['tea','sign'].includes(angle))choose('tea')
+    if(['aisle','aisleTint','aisleWidth','rug'].includes(key)&&angle!=='floor')choose('floor')
     if(['dressing','privacy','curtain'].includes(key)&&!['window','glazing'].includes(angle))choose('glazing')
     if(['windowArc','mullions'].includes(key)&&angle!=='window')choose('window')
     if(key==='awning'&&angle!=='street')choose('street')
