@@ -1,0 +1,58 @@
+"""Master original recordings from a private source directory. Requires numpy and ffmpeg."""
+from pathlib import Path
+import subprocess
+import wave
+import math
+import numpy as np
+import sys
+
+source = Path(sys.argv[1])
+target = Path(__file__).resolve().parents[1] / "public" / "audio"
+# Raw source times. Skip recorder noise and bring the first transient under the player's tap.
+takes = {
+    "grind": (.103, 1.57), "sift": (.158, 2.5), "press": (.276, 1.96),
+    "shot": (.375, 1.01), "pour": (.425, 1.49), "whisk": (.383, 2.27),
+    "steam": (.478, 2.9), "blend": (.214, 2.40), "ice": (.044, .922),
+    "pack": (.311, 1.45), "plate": (.029, .94), "serve": (.122, .57), "door": (0, .68),
+}
+music = ("morning", "dusk", "noon", "quiet", "apricot", "rain")
+def master(name):
+    with wave.open(str(source/(name + ".wav"))) as raw:
+        assert raw.getsampwidth() == 2
+        rate=raw.getframerate()
+        x=np.frombuffer(raw.readframes(-1),"<i2").reshape(-1,raw.getnchannels()).astype(np.float32)/32768.
+    if name in takes:
+        start, end=takes[name]
+        x=x[round(start*rate):round(end*rate)].mean(axis=1,keepdims=True)
+        # Level by active blocks, preserving the differences in attack and decay.
+        size=rate//20
+        rms=np.sqrt(np.mean(np.square(x[:len(x)//size*size].reshape(-1,size)),axis=1))
+        x*=10**(-19/20)/np.mean(rms[rms>rms.max()*.21])
+        ceiling=10**(-4/20)
+        x=ceiling*np.tanh(x/ceiling)
+        attack,release=.003,.050
+    elif name=="room":
+        # Cross the end into the beginning away from the silence at the tail.
+        x=x[:int(rate*45)]
+        seam=int(rate*2.75)
+        angle=np.linspace(0,np.pi*.5,seam)[:,None]
+        joint=x[-seam:]*np.cos(angle)+x[:seam]*np.sin(angle)
+        x=np.vstack([x[seam:-seam],joint])
+        x*=10**(10.5/20)
+        attack,release=0,0
+    else:
+        attack,release=.9,4.0
+    if attack:
+        n=int(attack*rate)
+        x[:n]*=np.linspace(0,1,n)[:,None]
+    if release:
+        n=int(release*rate)
+        x[-n:]*=np.cos(np.linspace(0,math.pi*.5,n))[:,None]
+    af=["-af","loudnorm=I=-19.5:TP=-3:LRA=11"] if name in music else []
+    subprocess.run(["ffmpeg","-y","-loglevel","error","-f","f32le","-ar",str(rate),"-ac",str(x.shape[1]),
+        "-i","pipe:0",*af,"-ar","48000","-codec:a","libmp3lame","-b:a","160k" if name in music else "112k" if name=="room" else "96k",
+        "-map_metadata","-1",str(target/(name+".mp3"))],input=x.astype("<f4").tobytes(),check=True)
+    print(name, round(len(x)/rate,3),flush=True)
+
+for name in sys.argv[2:] or [*takes,"room",*music]:
+    master(name)

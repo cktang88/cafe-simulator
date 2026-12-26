@@ -26,10 +26,11 @@ export const sound={
     } else room.pause()
   },
   effect(name:string,volume=.5){
-    if(!sound.enabled||document.hidden||!sound.started)return
+    if(!sound.enabled||document.hidden||!sound.started)return ()=>{}
     const clip=new Audio(url(name))
     clip.volume=volume*Math.min(1,sound.ambience*2)
     void clip.play().catch(()=>{})
+    return ()=>clip.pause()
   },
   next(){
     index=(index+1)%tracks.length
@@ -48,3 +49,9 @@ music.onended=sound.next
 document.addEventListener('visibilitychange',()=>{if(sound.started)sound.play()})
 document.addEventListener('pointerdown',()=>sound.play(),{once:true})
 document.addEventListener('keydown',()=>sound.play(),{once:true})
+
+export type PrepCue='grind'|'sift'|'heat'|'press'|'shot'|'steep'|'pour'|'whisk'|'steam'|'blend'|'ice'|'pack'|'plate'
+const recordings={grind:'grind',sift:'sift',heat:'steam',press:'press',shot:'shot',steep:'plate',pour:'pour',whisk:'whisk',steam:'steam',blend:'blend',ice:'ice',pack:'pack',plate:'plate'}
+export function prepCue(kind:PrepCue){
+ return sound.effect(recordings[kind])
+}
