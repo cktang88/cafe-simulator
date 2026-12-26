@@ -1,6 +1,6 @@
 import {useMemo,useState} from 'react'
 import {ArrowRight,Star} from 'lucide-react'
-import {cashChange,money,profit,spending,weekday,type Game} from './sim'
+import {cashChange,margin,money,profit,weekday,type Game} from './sim'
 import {openingPlan,wasteNote} from './sim/opening'
 import {Logo} from './Art'
 
@@ -16,15 +16,19 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
    else next.add(id)
    hold(next)
  }
+ const earnings=margin(l)
+ const team=g.staff.filter(e=>e.hired)
+ const shorter=team.length>1&&team.find(e=>e.endHour-e.startHour>1&&
+   team.some(other=>other!==e&&other.startHour<=e.startHour&&other.endHour>=e.endHour))
  const adjustments:[string,number][]=[
-   ['Sales',l.sales],['Tips',l.tips],['Rent & payroll',-l.rent-l.wages],
-   ['Stock & other spend',-(spending(l)-l.rent-l.wages)],
+   ['Sales',l.sales],['Tips',l.tips],['Wages',-l.wages],['Rent',-l.rent],
+   ['Stock purchases',-l.supplies],['Advertising',-l.advertising],
+   ['Décor & gear',-l.improvements],['Other bills',-l.other],
  ]
  if(l.creditChange||l.supplierDrawn||l.supplierPaid)adjustments.push(['Before financing',profit(l)])
  if(l.creditChange)adjustments.push(['Bank credit change',l.creditChange])
  if(l.supplierDrawn)adjustments.push(['Supplier advance',l.supplierDrawn])
  if(l.supplierPaid)adjustments.push(['Supplier payment',-l.supplierPaid])
- adjustments.push(['Cash flow',cashChange(l)],['Cash balance',g.money])
  return <section className="paper sheet report" role="dialog" aria-modal="true" aria-label="Closing time">
   <div className="day-tape">
    <div className="rec-head"><Logo brand={g.brand} size={56} paper="#faf7ef"/><div>
@@ -32,7 +36,18 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
    </div></div>
    <div className="recap"><div><b>{l.served}</b>Served</div><div><b>{l.lost}</b>Lost</div><div><b><Star size={17}/>{g.reputation.toFixed(2)}</b>Rating</div></div>
    {l.dining&&<p>{l.dining.here} for here · {l.dining.away} to go · {l.dining.cups} paper {l.dining.cups===1?'cup':'cups'}</p>}
-   {adjustments.map(([label,val])=><div className="row" key={label}>{label}<b>{money(val||0)}</b></div>)}
+   <div className="row">Sales &amp; tips<b>{money(l.sales+l.tips)}</b></div>
+   <div className="row">Wages<b>{money(l.wages)}</b></div>
+   <div className={'row earnings'+(earnings<0?' issue':'')}>Trading profit<b>{money(earnings)}</b></div>
+   <div className="row">Cash flow<b>{money(cashChange(l))}</b></div>
+   <div className="row">Cash balance<b>{money(g.money)}</b></div>
+   <details className="reconcile">
+    <summary>How the numbers add up</summary>
+    <p>Profit counts {money(l.costOfGoods)} in goods sold and {money(l.waste)} in waste. Cash flow tracks actual payments, including any loans and upgrades.</p>
+    {adjustments.filter(([,val])=>val).map(([label,val])=><div className="row" key={label}>{label}<b>{money(val)}</b></div>)}
+    <div className="row">Net cash flow<b>{money(cashChange(l))}</b></div>
+   </details>
+   {earnings<0&&shorter&&<p className="issue">Shifts overlap. Shortening {shorter.name.split(' ')[0]}’s shift in Team saves {money(shorter.wage)} per hour.</p>}
    {!!g.supplierDebt&&<p>Supplier balance · {money(g.supplierDebt)}</p>}
    {l.lost>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>reason+' '+n).join(' · ')}</p>}
    {best&&<p>Best seller · {l.productNames[best[0]]??g.products.find(p=>p.id===best[0])?.name} × {best[1]}</p>}

@@ -67,6 +67,11 @@
 .report .recap b{font:670 28px/1.15 var(--display);letter-spacing:-.035em}
 .modal .report .row{border-bottom:1px dashed var(--impression);padding:8px 0}
 .report .row b{font:500 14px var(--mono)}
+.modal .report .earnings{font-weight:750;color:#1b4432}
+.modal .report .earnings.issue{color:#8b381d}
+.modal .report .earnings b{font-size:18px}
+.report .reconcile summary{padding:11px 0;cursor:pointer;font-size:13px;font-weight:700;color:#345545}
+.report .reconcile[open]{padding-bottom:8px}
 .modal .report .day-tape blockquote{
   font:550 22px/1.15 var(--written);color:#244537;
   border-left:0;margin:15px 0 0;padding:0

@@ -3,7 +3,7 @@ import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
-import {createGame,openDay,closeDay,dismissOrder,setRefill,validateGame} from '../src/sim/index.ts'
+import {createGame,openDay,closeDay,dismissOrder,setRefill,validateGame,hire,tick,chooseEvent,money,margin,cashChange} from '../src/sim/index.ts'
 import {key} from '../src/state.ts'
 
 const server=await createServer({cacheDir:'node_modules/.vite-closing',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
@@ -46,6 +46,28 @@ try{
    await page.close()
    console.log(width,height,'receipt and day two reconciled')
  }
+ // Paying for supplies on another day can mask an operating loss.
+ const staffed=createGame(23)
+ for(const id of ['jo','sam','mei'])assert.equal(hire(staffed,id),null)
+ assert.equal(openDay(staffed),null)
+ while(staffed.phase!=='report'){
+   if(staffed.event)assert.equal(chooseEvent(staffed,staffed.event.options.findIndex(q=>!q.cost)),null)
+   tick(staffed,1200)
+ }
+ const day=staffed.today
+ assert.ok(margin(day)<0&&cashChange(day)>0)
+ const page=await browser.newPage({viewport:{width:390,height:844}})
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.addInitScript(({key,game})=>localStorage.setItem(key,JSON.stringify({stage:'play',game})),{key,game:staffed})
+ await page.goto(server.resolvedUrls.local[0])
+ const receipt=page.locator('.day-tape')
+ for(const line of [money(day.wages),money(margin(day)),money(cashChange(day)),'Shifts overlap'])assert.ok((await receipt.innerText()).includes(line))
+ await receipt.locator('summary').click()
+ assert.ok((await receipt.innerText()).includes(money(day.costOfGoods)))
+ await receipt.locator('summary').click()
+ await page.screenshot({path:'frames/close-payroll.jpg',quality:94})
+ await page.close()
+ console.log('Wages, trading loss and positive cash flow reconciled')
  assert.deepEqual(errors,[])
 }finally{
  await browser.close()
