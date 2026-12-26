@@ -48,6 +48,15 @@ export type Measure = keyof typeof dimensions
 export type InteriorDesign = Record<ColorRole,string> & Record<Measure,number> &
   {[K in Choice]: typeof choices[K][number]}
 export type Detail = keyof InteriorDesign
+
+// Stow each treatment's settings when the player switches away. Leave
+// hidden adjustments out of both the inspector and the final invoice.
+export function visibleDetail(d:InteriorDesign,k:Detail){
+  if(k==='curtain')return d.dressing==='linen'||d.dressing==='etched'
+  if(k==='privacy')return d.dressing!=='open'
+  return true
+}
+
 export const pieceKeys = ['wood','trim','metal','iron','upholstery','accent','ceramic','timber','sheen',
   'table','chair','base','textile','quilting','arrangement','corner','bend','thickness','shade','diameter','bulb'] as const
 export type PieceKey = typeof pieceKeys[number]

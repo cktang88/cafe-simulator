@@ -102,3 +102,24 @@ test('comfort installations keep every finish and credit the lining once',()=>{
   assert.ok(setComfort(limited,'fern'))
   assert.deepEqual(limited,old)
 })
+
+test('price only the treatments in use on the finished windows',()=>{
+  const g=createGame()
+  g.day=2
+  const plan=currentPlan(g.decor)
+  plan.design.curtain='#88aabb'
+  plan.design.privacy=660
+  assert.equal(renovationQuote(g,plan).total,0)
+  plan.design.dressing='shutters'
+  assert.equal(renovationQuote(g,plan).total,72)
+  assert.equal(renovate(g,plan),null)
+  plan.design.curtain='#dae7af'
+  assert.equal(renovationQuote(g,plan).total,0)
+  plan.design.privacy=640
+  assert.equal(renovationQuote(g,plan).total,72)
+  plan.design.dressing='linen'
+  assert.equal(renovationQuote(g,plan).total,72)
+  assert.equal(renovate(g,plan),null)
+  plan.design.curtain='#bbccdd'
+  assert.equal(renovationQuote(g,plan).total,72)
+})

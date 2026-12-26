@@ -1,6 +1,6 @@
 import {decorCatalog} from './catalog'
 import {planningOnly,canSpend,spend,cents} from './common'
-import {resolveDesign,validDesign,validPieces,type InteriorDesign,type Pieces,type Detail} from './design'
+import {resolveDesign,validDesign,validPieces,visibleDetail,type InteriorDesign,type Pieces,type Detail} from './design'
 import type {Game, Decor, Result} from './types'
 
 export interface Plan {
@@ -37,7 +37,7 @@ export function renovationQuote(g:Game,p:Plan){
   }
   const materials=g.day===1?0:1
   for(const [name,cost,keys] of trades){
-    if(keys.some(k=>p.design[k]!==before.design[k]))lines.push({name,cost:materials*cost})
+    if(keys.some(k=>visibleDetail(p.design,k)&&p.design[k]!==before.design[k]))lines.push({name,cost:materials*cost})
   }
   // Count edited finishes by furnishing, irrespective of slot and orientation.
   const finishes=(plan:Plan)=>plan.pieces.flatMap((piece,i)=>{
