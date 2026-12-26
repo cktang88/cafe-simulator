@@ -137,7 +137,7 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
   const filter=selection||(query?'all':'listed')
   const products = newestFirst(game.products).filter(p => (
     filter === 'all' || filter === 'listed' && p.enabled || filter==='special' && p.special ||
-    filter==='sold' && soldOut.includes(p) || p.category===filter || touched.has(p.id)
+    filter==='sold' && soldOut.includes(p) || filter==='ready' && listedPortions(game,p)>0 || p.category===filter || touched.has(p.id)
   ) && p.name.toLowerCase().includes(query))
   const browse=(next:string,term='')=>{
     keep(new Set())
@@ -145,6 +145,17 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
     setFilter(next)
     setShowBoard(false)
   }
+  const list=useRef<HTMLDivElement>(null)
+  useLayoutEffect(()=>{
+    if(!props.stockRequest)return
+    browse('ready')
+    props.stockRequest()
+    requestAnimationFrame(()=>{
+      const first=list.current?.querySelector<HTMLButtonElement>('[role="switch"]')
+      first?.focus({preventScroll:true})
+      first?.scrollIntoView({block:'center'})
+    })
+  },[props.stockRequest])
   const starCount=specials.length+' of '+MAX_SPECIALS
   return <div className="mg-stack menu-leaf">
     <div className="mg-between mg-menu-heading">
@@ -173,6 +184,7 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
             <option value="listed">On menu</option>
             <option value="all">All items</option>
             <option value="special">Specials</option>
+            <option value="ready">In stock</option>
             <option value="sold">Sold out</option>
             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
@@ -181,11 +193,15 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
             {showBoard ? <><Pencil size={15}/> Edit selection</> : <><BookOpen size={15}/> Board</>}
           </button>
         </div>
-        <div className={'mg-card mg-menu-list' + (showBoard ? ' mg-previewing' : '')}>
+        <div ref={list} className={'mg-card mg-menu-list' + (showBoard ? ' mg-previewing' : '')}>
+          {setup&&filter==='ready'&&products.length>0&&listed.length===soldOut.length&&
+            <p role="status" className="stock-hint">Check a box to add an item to your menu.</p>}
           {products.map(product => <MenuRow key={product.id} {...props} product={product}
             onSwitch={()=>keep(prev=>new Set(prev).add(product.id))}/>)}
           {!products.length && <div className="mg-stack">
             <p>{query?'No matches for “'+search+'”.':filter==='special'?'Star any recipe to feature it.':
+              filter==='listed'&&setup?'List an item or pick a starter menu.':
+              filter==='ready'?'Nothing in stock. Bake a batch or order merchandise.':
               filter==='sold'?'Everything on the board is in stock.':'No recipes here yet.'}</p>
             {query&&filter!=='all'?<button type="button" className="mg-button" onClick={()=>browse('all',search)}>Search all items</button>:
               <button type="button" className="mg-button" onClick={()=>browse('all')}>Show all items</button>}

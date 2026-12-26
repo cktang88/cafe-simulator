@@ -95,6 +95,34 @@ try{
   assert.equal(cafe.products.at(-2).name,'Morning Mist')
   assert.equal(cafe.products.at(-2).special,true)
   assert.ok(validateGame(cafe))
+  for(const [width,height] of [[320,568],[390,844],[667,375],[1312,810]]){
+    await page.setViewportSize({width,height})
+    for(const out of [false,true]){
+      const only=out?'tote':''
+      const labels=out?'sold':'empty'
+      const products=game.products.map(p=>({...p,special:false,enabled:p.id===only}))
+      const shop={...game,products}
+      assert.ok(validateGame(shop))
+      await page.evaluate(({key,shop})=>localStorage.setItem(key,JSON.stringify({stage:'menu',game:shop})),{key,shop})
+      await page.reload()
+      await page.getByText(out?'Every listing is sold out':'No items listed',{exact:true}).waitFor()
+      await shot(labels+'-'+width)
+      if(out)await tap('Merch')
+      await tap('Ready items')
+      await page.waitForFunction(()=>document.activeElement?.getAttribute('role')==='switch')
+      assert.equal(await choice('Menu category').inputValue(),'ready')
+      assert.equal(await page.getByRole('switch',{name:'Canvas tote on menu'}).count(),0)
+      const listing=page.getByRole('switch',{name:'Espresso on menu'})
+      await shot(labels+'-ready-'+width)
+      const bounds=await listing.boundingBox()
+      assert.ok(bounds.x>0&&bounds.x+bounds.width<=width&&bounds.y>0&&bounds.y+bounds.height<=height)
+      await listing.tap()
+      await button('Enter café').waitFor()
+      assert.ok((await read()).products.find(p=>p.id==='espresso-hot').enabled)
+      assert.equal((await read()).money,game.money)
+    }
+  }
+  console.log('Recovered empty and sold-out boards at four sizes without purchases')
   assert.deepEqual(errors,[])
   console.log('Reloaded new, edited and copied drinks, bakes and merch without purchases or duplicate listings')
 }finally{

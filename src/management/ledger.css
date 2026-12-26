@@ -100,6 +100,8 @@
   border-radius:0 0 3px 3px;box-shadow:0 1px #ac956d,0 2px #fff2ce,0 3px #c1ad8d,0 4px #f4e5c6;
 }
 .setup .ledger>footer>span{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#554531}
+.setup .ledger .mg-menu-list .stock-hint{padding:8px 0;color:var(--book);font-size:13px;font-weight:660;border-bottom:1px solid var(--rule)}
+.setup .ledger>footer>.setup-blocked{color:#92441e;font-weight:700}
 .setup .ledger>footer>span b{font:640 21px var(--display)}
 .setup .ledger>footer>span i,.bookplate i{width:4px;height:4px;flex:none;background:#91683e;transform:rotate(45deg)}
 .setup .ledger .setup-design{color:var(--book);font-weight:720;font-size:14px;border-bottom:0}
@@ -185,6 +187,10 @@
   .ledger .tabs button svg{width:15px}
   .ledger .tabs button[aria-pressed=true]{box-shadow:0 0 0 1px #eeddbca6}
   .setup .ledger>footer>span{display:none}
+  .setup .ledger>footer:has(.setup-blocked){display:grid;grid-template-columns:1fr auto;gap:6px 0}
+  .setup .ledger>footer>.setup-blocked{display:block;grid-column:1/-1;text-align:center}
+  .setup .ledger>footer>.setup-blocked+.setup-design{justify-self:start}
+  .setup .ledger>footer>.setup-blocked~.solid{padding-inline:13px;gap:7px}
   .setup .ledger .tabs button{font-size:14px;gap:7px;flex:1;padding:0 12px}
   .setup .ledger .tabs button svg{width:18px}
   .setup .ledger .setup-design{font-size:13px}

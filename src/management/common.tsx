@@ -9,6 +9,7 @@ export interface PanelProps {
   go: (tab: string) => void
   checkIn?: (name: string, trigger: HTMLButtonElement) => void
   setup?: boolean
+  stockRequest?: () => void
   onEditing?: (editing: boolean) => void
   onDirty?: (dirty: boolean) => void
 }

@@ -1,4 +1,4 @@
-import {useRef,type MouseEvent} from 'react'
+import {useRef,useState,type MouseEvent} from 'react'
 import {listedPortions} from './sellable'
 import {Armchair,ArrowRight,BookOpen,BookMarked,Boxes,ChartNoAxesCombined,ChevronLeft,Clock3,Croissant,Megaphone,ScrollText,Shirt,SwatchBook,Users,Wrench,X} from 'lucide-react'
 import {Logo} from '../Art'
@@ -62,6 +62,11 @@ function Directory({game:g,go}:PanelProps){
 type DeskProps=PanelProps & {finish:()=>void;back:()=>void;editing:boolean}
 export function Desk(props:DeskProps){
  const {tab,game:g,setup,go,back,finish,editing}=props
+ const [finding,setFinding]=useState(false)
+ const findStock=()=>{
+   setFinding(true)
+   if(tab!=='menu')go('menu')
+ }
  // A changing slip can put a second purchase or Enter café under the
  // previous tap. Guard that exact spot, leaving keyboard and steppers free.
  const last=useRef<{x:number;y:number;at:number;button:HTMLButtonElement}|null>(null)
@@ -112,11 +117,13 @@ export function Desk(props:DeskProps){
         <Icon size={19} strokeWidth={1.55}/><span>{label}</span><small aria-hidden>{number(i)}</small>
       </button>)}
     </nav>}
-    {office?<Directory {...props}/>:<Management {...props}/>}
+    {office?<Directory {...props}/>:<Management {...props} stockRequest={finding?()=>setFinding(false):undefined}/>}
     {setup&&!editing&&<footer>
-      <span><b>{ready.length}</b> ready to sell <i/> {count} special{count===1?'':'s'}</span>
+      {ready.length?<span><b>{ready.length}</b> ready to sell <i/> {count} special{count===1?'':'s'}</span>:
+        <span className="setup-blocked" role="status">{enabled.length?'Every listing is sold out':'No items listed'}</span>}
       <button className="setup-design" onClick={()=>go('studio')}><SwatchBook size={18}/>Design studio</button>
-      <button className="solid" onClick={finish} disabled={!ready.length}>{!ready.length?'Add an item':'Enter café'}<ArrowRight size={17}/></button>
+      {ready.length?<button className="solid" onClick={finish}>Enter café<ArrowRight size={17}/></button>:
+        <button className="solid" onClick={findStock}>Ready items<ArrowRight size={17}/></button>}
     </footer>}
   </section>
  </div>
