@@ -42,10 +42,12 @@ const marks={
     ['const live=this.actors.children.length','optics',true],
   ],
 }
-if(!process.env.SKIP_BUILD)await build({
-  logLevel:'error',build:{outDir:dist,emptyOutDir:true},
-  plugins:[{name:'first-frame',enforce:'pre',transform(src,id){
+// Module workers use a separate Rollup graph and their own navigation
+// clock. Record worker timings relative to the same page navigation.
+function measure(){
+  return {name:'first-frame',enforce:'pre',transform(src,id){
     const name=id.split('/src/')[1],table=marks[name]
+    if(name==='world/drawing/worker.ts')return 'globalThis.__times={started:performance.now()}\n'+src
     if(!table)return
     for(const [pattern,label,before] of table){
       if(!src.includes(pattern))throw Error(name+' missing '+label)
@@ -53,7 +55,11 @@ if(!process.env.SKIP_BUILD)await build({
       src=src.replace(pattern,before?mark+pattern:pattern+mark)
     }
     return src
-  }}],
+  }}
+}
+if(!process.env.SKIP_BUILD)await build({
+  logLevel:'error',build:{outDir:dist,emptyOutDir:true},
+  plugins:[measure()],worker:{format:'es',plugins:()=>[measure()]},
 })
 const server=await preview({build:{outDir:dist},preview:{host:'127.0.0.1',port:0},logLevel:'error'})
 const launch={executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']}
@@ -111,6 +117,19 @@ try{
       const resources=performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname,Math.round(r.startTime),Math.round(r.responseEnd),r.transferSize,r.decodedBodySize])
       return {times,pauses:window.__pauses,resources,renderer:window.__renderer}
     })
+    if(row.renderer==='worker'){
+      const worker=page.workers().find(w=>/\/worker-/.test(w.url()))
+      if(!worker)throw Error('Background renderer is missing')
+      const timeOrigin=await page.evaluate(()=>performance.timeOrigin)
+      const detail=await worker.evaluate(origin=>{
+        const start=performance.timeOrigin-origin
+        const times=Object.fromEntries(Object.entries(globalThis.__times||{}).map(([name,n])=>[name,Math.round(start+n)]))
+        const resources=performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname,Math.round(r.startTime+start),Math.round(r.responseEnd+start),r.transferSize,r.decodedBodySize])
+        return {times,resources}
+      },timeOrigin)
+      row.times={...detail.times,...row.times}
+      row.resources.push(...detail.resources)
+    }
     if(errors.length)throw Error(errors.join('\n'))
     report.push(row)
     writeFileSync(join(out,'timing.json'),JSON.stringify(report,null,1))
