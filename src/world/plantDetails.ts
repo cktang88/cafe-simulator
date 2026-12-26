@@ -4,6 +4,23 @@ import type {StreetMesh} from './streetMesh'
 
 const {PI,sin,cos}=Math
 
+// A thin blade passes light from the opposite face. The ambient term
+// keeps its outline visible under cloudy skies. The walking renderer
+// recognizes the same shader in walkRender/surfaces and quick/surfaces.h.
+export function translucentLeaves<M extends T.Material>(m:M){
+  m.side=m.shadowSide=T.DoubleSide
+  m.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      #if defined(CAFE_SUN) || NUM_DIR_LIGHTS > 0
+        float through = max(0., -dot(normal,directionalLights[0].direction));
+        outgoingLight += diffuseColor.rgb * (.15 + .15*through*directionalLights[0].color);
+      #endif
+      #include <opaque_fragment>
+    `)
+  }
+  return m
+}
+
 let veins:T.DataTexture|undefined
 export function parallelVeins(){
   if(veins)return veins

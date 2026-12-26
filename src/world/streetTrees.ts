@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {translucentLeaves} from './plantDetails'
 import {pbr, random, vec, type Point} from './build'
 import {StreetMesh} from './streetMesh'
 
@@ -144,18 +145,7 @@ function leafMap() {
 
 function foliage() {
   const m = new T.MeshLambertMaterial({side:T.DoubleSide,map:leafMap(),alphaTest:.39})
-  m.shadowSide = T.DoubleSide
-  // Thin leaves transmit the warm sunlight that strikes their reverse side.
-  m.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
-      #if defined(CAFE_SUN) || NUM_DIR_LIGHTS > 0
-        float through = max(0., -dot(normal,directionalLights[0].direction));
-        outgoingLight += diffuseColor.rgb * (.15 + .15*through*directionalLights[0].color);
-      #endif
-      #include <opaque_fragment>
-    `)
-  }
-  return m
+  return translucentLeaves(m)
 }
 
 export function trees(g:T.Group) {
