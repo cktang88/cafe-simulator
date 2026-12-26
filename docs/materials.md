@@ -1,5 +1,7 @@
 # Café surfaces and models
 
+See the [indoor planting study](indoor-planting.md) for the procedural palms and pothos.
+
 The scene uses original Three.js geometry, procedural labels and these [CC0 Poly Haven assets](https://polyhaven.com/license). Local texture maps were resized and re-encoded. The fern combines the original diffuse and alpha channels in an EXT_texture_webp texture. The alpha mask is lossless so fine leaf cutouts match the original. The café HDR supplies environment lighting.
 
 | Local file stem | Source | Artists |
