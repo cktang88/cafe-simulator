@@ -6,7 +6,9 @@ import {tabs} from './menus'
 import type {PanelProps} from './management/common'
 import {Backroom} from './Backroom'
 import type {BackFocus} from './world/backView'
-import {World,WalkPad} from './World'
+import {World} from './World'
+import {WalkPad} from './WalkPad'
+import type {Spot} from './world/places'
 import type {View} from './world/room'
 import './floor.css'
 import {Speaker} from './Conversation'
@@ -97,9 +99,12 @@ export function Floor(props:Props){
  const work=room==='kitchen'?'bakery':room==='stock'?'stock':'menu'
  const sceneName=rooms.find(([key])=>key===room)![1]
  const [explore,walk]=useState(false)
+ const [spot,aimAt]=useState<Spot|null>(null)
  const [unavailable,offline]=useState(false)
  const [seen,acknowledge]=useState(false)
  useEffect(()=>{if(unavailable)walk(false);else acknowledge(false)},[unavailable])
+ useEffect(()=>{if(g.phase==='report'||back)walk(false)},[g.phase,back])
+ useEffect(()=>{if(!explore)aimAt(null)},[explore])
  const [hour,period]=formatTime(g.time).split(' ')
  useEffect(()=>{
    const key=(e:KeyboardEvent)=>{
@@ -109,7 +114,7 @@ export function Floor(props:Props){
      const n=Number(e.key)
      if(n>=1&&n<=6){
        go(n===6?'office':tabs[n-1][0])
-     }else if(e.code==='KeyW'&&planning&&!unavailable)walk(true)
+     }else if(e.code==='KeyW'&&!unavailable)walk(true)
      else if(e.code==='KeyD'&&planning)go('studio')
      else if(e.code==='KeyT'&&floor&&o)show('talk')
      else if(e.code==='KeyJ')show('journal')
@@ -119,9 +124,9 @@ export function Floor(props:Props){
    return ()=>window.removeEventListener('keydown',key,true)
  },[explore,planning,props.tab,go,back,unavailable,floor,o])
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
- <World speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ <World onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  <div className="vignette"/>
- {explore?<WalkPad close={()=>walk(false)}/>:<>
+ {explore?<WalkPad {...props} g={g} spot={spot} checkIn={name=>show('table:'+name)} close={()=>walk(false)}/>:<>
  <header className="hud">
    <button className="brand-tag" title="Edit café identity" onClick={edit}>
     <span className="seal"><Logo brand={{...g.brand,color:'#ffdfad'}} size={48}/></span>
@@ -144,7 +149,7 @@ export function Floor(props:Props){
  </header>
  {!back&&<div className="side-tools">
  {planning&&<button className="open-studio" aria-label="Design studio" title="Design studio (D)" onClick={()=>go('studio')}><SwatchBook size={20}/><span>Design</span></button>}
- {planning&&<button aria-label="Walk around" title={unavailable?"Walking requires WebGL 2":"Walk around (W)"} disabled={unavailable} onClick={()=>walk(true)}><Footprints size={19}/><span>Walk</span></button>}
+ <button aria-label="Walk around" title={unavailable?"Walking requires WebGL 2":"Walk around (W)"} disabled={unavailable} onClick={()=>walk(true)}><Footprints size={19}/>{planning&&<span>Walk</span>}</button>
  <button title="How to play (H)" aria-label="How to play" onClick={()=>show('guide')}><CircleHelp size={19}/></button>
  <button title="Shift journal (J)" aria-label="Shift journal" onClick={()=>show('journal')}><NotebookTabs size={19}/></button>
  {!planning&&g.phase==='open'&&<button title="Close early" aria-label="Close early" onClick={()=>show('closing')}><DoorOpen size={19}/></button>}

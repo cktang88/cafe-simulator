@@ -1,0 +1,43 @@
+import {ArrowRight,Clock3,Croissant,GlassWater,MessagesSquare,Volume1} from 'lucide-react'
+import {money,type Game} from './sim'
+import {attend,tableContext,tableOffer,type TableReply} from './sim/tableTalk'
+import type {PanelProps} from './management/common'
+
+const actions={
+ water:[GlassWater,'Bring water','Here’s some water and a few fresh napkins.'],
+ chat:[MessagesSquare,'Small talk','How’s your day going?'],
+ volume:[Volume1,'Keep it quiet','Could we keep the volume down a little?'],
+ pastry:[Croissant,'Offer pastry',''],
+} as const
+const captions={laptop:'Working',read:'Reading',chat:'Catching up',call:'On a call',phone:'Checking messages',break:'On a break'}
+
+export function TableTalk({g,name,change,close}:{g:Game;name:string;close:()=>void;change:PanelProps['change']}){
+ const guest=g.guests.find(q=>q.customer===name)
+ if(!guest)return <button className="solid wide" onClick={close}>Back to the floor</button>
+ const {activity,line}=tableContext(g,guest)
+ const pastry=tableOffer(g,guest)
+ const options:TableReply[]=['water']
+ if(activity==='call'||activity==='chat')options.push('volume')
+ else options.push('chat')
+ if(pastry)options.push('pastry')
+ return <div className="counter-talk">
+   <div className="caller">
+     <img src={import.meta.env.BASE_URL+'people/portrait'+guest.portrait+'.webp'} alt=""/>
+     <div><span className="eyebrow">{guest.shortened?'Packing up':captions[activity]}</span>
+       <h2 id="counter-speaker">{name}{guest.party>1?' + '+(guest.party-1):''}</h2></div>
+   </div>
+   <blockquote aria-live="polite">“{line}”</blockquote>
+   {guest.attention?<button className="solid wide" autoFocus onClick={close}>Back to the floor <ArrowRight size={18}/></button>:<>
+    <div className="replies">{options.map(id=>{
+      const [Icon,caption,copy]=actions[id]
+      return <button key={id} aria-label={caption} onClick={()=>change(()=>attend(g,name,id,pastry))}>
+        <Icon size={19} strokeWidth={1.6}/><span><b>{caption}</b>{id==='pastry'&&pastry?
+          pastry.name+' · '+money(pastry.price):copy}</span><ArrowRight size={15}/>
+      </button>
+    })}</div>
+    <div className="talk-pause"><Clock3 size={14}/> Time held <i/>
+      <button onClick={close}>Give them space</button>
+    </div>
+   </>}
+ </div>
+}

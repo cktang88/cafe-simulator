@@ -1,5 +1,5 @@
 import {useRef,useEffect,useState} from 'react'
-import {ChevronDown,ChevronLeft,ChevronRight,ChevronUp, X} from 'lucide-react'
+import {makePicker,type Spot} from './world/places'
 import {art,Logo} from './Art'
 import {focusBack,type BackFocus} from './world/backView'
 import type {Game,Order,Brand} from './sim'
@@ -35,7 +35,7 @@ export function CupPreview({brand}:{brand:Brand}){
    {failed&&<small>3D rotation unavailable</small>}
  </div>
 }
-interface WorldProps {speed:number,backFocus:BackFocus|null,setUnavailable:(v:boolean)=>void,g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
+interface WorldProps {onSpot:(spot:Spot|null)=>void,speed:number,backFocus:BackFocus|null,setUnavailable:(v:boolean)=>void,g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
 export function World(props:WorldProps){
  const {g,view,explore,quality}=props
  const [restore,rebuild]=useState(0)
@@ -86,7 +86,10 @@ export function World(props:WorldProps){
     l.select(stage)
     const gl=l.renderer.getContext() as WebGL2RenderingContext
     let fence:WebGLSync|null=null
-    const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!current.current.paused)
+    const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!el.closest('[inert]'))
+    const picker=makePicker(view,g)
+    const heading=l.camera.position.clone()
+    let previousSpot:Spot|null=null
     let resized=true
     const observer=new ResizeObserver(()=>{if(el.clientWidth!==w||el.clientHeight!==h)resized=true})
     let last=0,refresh=true,lastView='',lit='',w=0,h=0
@@ -115,11 +118,20 @@ export function World(props:WorldProps){
         walking=false;settle=0
         w=el.clientWidth;h=el.clientHeight
         l.resize(w,h,l.software?.87:1)
-        resized=false;lastView=''
+        resized=false;refresh=true
+        if(!free)lastView=''
+        else {l.camera.fov=l.camera.aspect<1?79:65;l.camera.updateProjectionMatrix()}
       }
-      const newView=[v,!!o,free,JSON.stringify(current.current.backFocus)].join()
+      const newView=[v,!free&&!!o,free,JSON.stringify(current.current.backFocus)].join()
       if(lastView!==newView){
-        aim(l,v,!!o)
+        aim(l,v,!free&&!!o)
+        if(free){
+          l.camera.position.y=1.615
+          l.camera.fov=l.camera.aspect<1?79:65
+          l.camera.updateProjectionMatrix()
+          l.config.focus.value=2.45
+          l.config.aperture.value=.54
+        }
         focusBack(l,v,current.current.backFocus)
         lastView=newView;refresh=true
       }
@@ -143,6 +155,13 @@ export function World(props:WorldProps){
       if(r.syncDisplays())refresh=shadows=true
       r.sync(o)
       const moving=r.animate(dt,!paused,speed)
+      if(free||previousSpot){
+        const currentSpot=free?picker(l.camera.position,l.camera.getWorldDirection(heading),l.actors.children):null
+        if(currentSpot!==previousSpot){
+          previousSpot=currentSpot
+          current.current.onSpot(currentSpot)
+        }
+      }
       if(refresh||moving){
         l.render(refresh,shadows)
         fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
@@ -153,6 +172,7 @@ export function World(props:WorldProps){
       }
     }
     cleanup=()=>{
+      current.current.onSpot(null)
       offer?.withdraw()
       if(fence)gl.deleteSync(fence)
       observer.disconnect()
@@ -174,11 +194,4 @@ export function World(props:WorldProps){
  },[g,zone,stamp,quality,restore])
  const still=art(view==='floor'?g.decor.theme:view)
  return <div className={'viewport'+(explore?' exploring':'')} style={{backgroundImage:'url('+still+')'}}><canvas ref={canvas}/></div>
-}
-export function WalkPad({close}:{close:()=>void}){
- const key=(key:string,held:boolean)=>window.dispatchEvent(new CustomEvent('walk-key',{detail:{key,held}}))
- return <div className="walk-controls">
- <div className="walk-hint glass">Drag to look · WASD to walk<button className="round" onClick={close} aria-label="Exit walk mode"><X size={18}/></button></div>
- <div className="walk-pad">{([['W',ChevronUp],['A',ChevronLeft],['S',ChevronDown],['D',ChevronRight]] as const).map(([code,Icon])=><button className="glass" key={code} aria-label={'Walk '+code} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);key('Key'+code,true)}} onLostPointerCapture={()=>key('Key'+code,false)}><Icon/></button>)}</div>
- </div>
 }

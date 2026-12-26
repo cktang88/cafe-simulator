@@ -1,3 +1,4 @@
+import {TableTalk} from './TableTalk'
 import {createRoot} from 'react-dom/client'
 import {useEffect,useReducer,useState,useRef,type ReactNode,lazy,Suspense} from 'react'
 import '@fontsource-variable/dm-sans'
@@ -145,6 +146,7 @@ function App(){
  },[g,locked,paused,live,speed,manual])
  useEffect(()=>{
    const handle=(e:KeyboardEvent)=>{
+     if(e.defaultPrevented||e.isComposing)return
      if(tab==='studio'){if(e.key==='Escape')move(studioBack.current);return}
      if(e.key==='Escape'){
        if(discard!==null)ask(null)
@@ -158,7 +160,7 @@ function App(){
      }
      if(e.repeat||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||locked||!live)return
      if(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();pause(!paused)}
-     if(e.key==='Enter'&&room==='floor'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();quick()}
+     if(e.key==='Enter'&&room==='floor'&&!document.querySelector('.walk-controls')&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();quick()}
    }
    window.addEventListener('keydown',handle)
    return ()=>window.removeEventListener('keydown',handle)
@@ -179,6 +181,7 @@ function App(){
  const cancel=()=>{if(discard!==null)ask(null);else show('')}
  if(discard!==null)sheet=<><h2>Leave this recipe?</h2><p>Changes to this draft will be lost.</p><div className="row"><button onClick={cancel}>Keep editing</button><button className="mini danger" onClick={()=>{move(discard);ask(null)}}>Discard</button></div></>
  else if(popup==='talk'&&ticket)sheet=<Conversation game={g} order={ticket} change={change} close={cancel}/>
+ else if(popup.startsWith('table:'))sheet=<TableTalk g={g} name={popup.slice(6)} change={change} close={cancel}/>
  else if(popup==='settings')sheet=<Settings save={save} notify={msg} render={draw} close={cancel} replace={replace} state={saveState.current} recovery={store.recovery} quality={quality} setQuality={setQuality}/>
  else if(popup==='journal'||popup==='reviews')sheet=<Journal g={g} reviews={popup==='reviews'}/>
  else if(popup==='guide')sheet=<Guide/>
@@ -215,7 +218,7 @@ function App(){
  </Suspense>:(setup||tab)&&<Desk game={g} go={go} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} onDirty={setDirty} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
  </div>
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
- {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='talk'?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':undefined}>
+ {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='talk'||popup.startsWith('table:')?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':undefined}>
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
  </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={holds=>{change(()=>nextDay(g,holds));visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}
