@@ -40,6 +40,13 @@ test('fabric and rugs soften voices and the grinder carries to the nearby tables
   const d=resolveDesign(g.decor.theme)
   g.decor.design={...d,floor:'checker',walls:'subway',textile:'timber',rug:'none'}
   const reflective=floorNotes(g.decor).reflect
+  g.decor.design.aisle='flatweave'
+  const softened=floorNotes(g.decor).reflect
+  assert.ok(softened<reflective)
+  g.decor.design.aisleWidth=1440
+  assert.ok(floorNotes(g.decor).reflect<softened)
+  g.decor.design.aisle='mosaic'
+  assert.equal(floorNotes(g.decor).reflect,reflective)
   g.decor.design={...d,floor:'parquet',walls:'fluted',textile:'velvet',rug:'woven'}
   assert.ok(floorNotes(g.decor).reflect<reflective*.85)
   assert.equal(openDay(g),null)

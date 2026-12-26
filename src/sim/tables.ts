@@ -35,6 +35,8 @@ export function floorNotes(d:Decor){
     const soft={linen:.026,velvet:.033,leather:.016,timber:0}[textile]
     furnishings+=soft*(desk?1:1.45)
   }
+  // A heavy woven rug adds a little absorption across the queue.
+  if(design.aisle==='flatweave')furnishings+=.022*design.aisleWidth/1200
   // A relative response, not a prediction of sound pressure in dB.
   const hardFloor=!['planks','parquet'].includes(design.floor)
   const walls={subway:.073,brick:.032,fluted:-.023,plaster:.02,board:.015}[design.walls]
