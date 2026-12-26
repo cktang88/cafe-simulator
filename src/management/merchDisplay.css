@@ -1,0 +1,21 @@
+.merch-wall {
+  display:flex; align-items:center; gap:clamp(5px,1.2cqi,13px);
+  padding-top:11px; border-top:1px dashed #7f5e3b67
+}
+.merch-wall>svg { width:clamp(55px,8cqi,89px); flex:none; color:var(--book) }
+.merch-wall .wall-stock { flex:1 1 0; display:grid; gap:3px; font-size:13px; overflow-wrap:anywhere }
+.merch-wall small { line-height:1.2 }
+.ledger .mg .merch-wall .mg-button { padding:6px; font-size:12px; gap:5px; min-width:97px }
+.ledger .mg .merch-wall .mg-button[aria-pressed=true] {
+  color:var(--mg-clay); border-color:var(--mg-clay);
+  outline:1px solid #9a533575;outline-offset:-4px
+}
+.ledger .mg .merch-wall .mg-button:focus-visible { outline:2px solid var(--book);outline-offset:2px }
+@container desk (max-width:450px){
+  .merch-wall .wall-stock { font-size:12px }
+  .merch-wall small { font-size:11px }
+}
+@container desk (max-width:340px){
+  .merch-wall>svg { width:47px }
+  .ledger .mg .merch-wall .mg-button { font-size:11px; min-width:88px; padding-inline:3px }
+}

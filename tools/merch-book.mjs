@@ -43,9 +43,10 @@ try{
     for(const [width,height] of [[1312,780],[960,640],[700,680],[667,375],[568,320],[390,844],[320,568]]){
       await page.setViewportSize({width,height})
       await page.evaluate(()=>document.fonts.ready)
+      if(name==='stock')await page.locator('.mg').evaluate(el=>el.scrollTop=0)
       const issues=await page.evaluate(()=>{
         const list=[]
-        for(const el of document.querySelectorAll('.desk,.mg,.recipe-page,.recipe-save,.mg-design,.mg-menu-row,.mg-production,.recipe-costs,.mg-choices,.merch-print,.print-line')){
+        for(const el of document.querySelectorAll('.desk,.mg,.recipe-page,.recipe-save,.mg-design,.mg-menu-row,.mg-production,.recipe-costs,.mg-choices,.merch-print,.print-line,.merch-wall')){
           if(el.clientWidth&&el.scrollWidth>el.clientWidth+1)list.push([el.className,el.scrollWidth-el.clientWidth])
         }
         return list
@@ -80,9 +81,25 @@ try{
   await click('Small')
   await click('Save changes')
   assert.deepEqual((await state()).products.at(-1).edition,{style:'letters',ink:'#af5634',size:'small',lettering:'serif'})
+  await click('Spotlight Night market tee')
+  assert.equal((await state()).products.at(-1).spotlight,true)
+  assert.equal(await page.locator('.wall-stock strong').textContent(),'1 on display')
   await check('stock')
+  await click('Order Ceramic mug')
+  await click('Spotlight Ceramic mug')
+  await click('Order · $7.00')
+  const updated=await state()
+  assert.equal(updated.products.at(-1).spotlight,undefined)
+  assert.equal(updated.products.find(p=>p.id==='mug').spotlight,true)
+  assert.equal(await page.locator('.wall-stock strong').textContent(),'4 on display · 1 in back')
+  assert.equal(updated.money,after.money-7)
+  assert.equal(updated.products.filter(p=>p.special).length,1)
+  await role('switch','Ceramic mug on menu').click()
+  assert.equal((await state()).products.find(p=>p.id==='mug').spotlight,undefined)
+  assert.equal(await page.locator('.merch-wall').count(),0)
+  assert.ok(validateGame(await state()))
   assert.deepEqual(errors,[])
-  console.log('Print, recovery, corrections and first purchase passed at seven screen sizes')
+  console.log('Print, recovery, corrections, shelf position, back stock and purchases passed at seven screen sizes')
 }finally{
   await browser?.close()
   await server.close()

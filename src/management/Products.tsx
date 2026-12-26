@@ -3,6 +3,7 @@ import {listedPortions} from './sellable'
 import {ingredientCost} from '../sim/inventory'
 import {cents} from '../sim/common'
 import {overBudget} from './shiftPlan'
+import {MerchDisplay} from './MerchDisplay'
 import {MerchPrint} from './MerchPrint'
 import {Seasonal} from './Seasonal'
 import {postSeasonalDesign,seasonalMenu} from './seasonalMenu'
@@ -329,6 +330,7 @@ function OrderSlip(props: ItemProps) {
       <Stepper name={product.name + ' morning refill'} max={baking ? 4 : 100} value={product.refill}
         onChange={value => change(() => setRefill(game, product.id, value))}/>
     </div>
+    {!baking&&product.enabled&&<MerchDisplay game={game} product={product} stock={stock} change={change}/>}
   </div>
 }
 
@@ -348,6 +350,14 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
     const desk=view.closest('.mg')
     if(!desk)return
     const rect=view.getBoundingClientRect(),bounds=desk.getBoundingClientRect()
+    // Keep the item photograph and name above a compact order slip when
+    // both fit. This is the only heading for a slip on a small screen.
+    const row=view.previousElementSibling?.getBoundingClientRect()
+    if(row&&row.bottom<=rect.top+1&&rect.bottom-row.top<=bounds.height){
+      if(row.top<bounds.top)desk.scrollTop+=row.top-bounds.top
+      else if(rect.bottom>bounds.bottom)desk.scrollTop+=rect.bottom-bounds.bottom
+      return
+    }
     if(rect.bottom<=bounds.bottom&&rect.top>=bounds.top)return
     view.scrollIntoView({block:rect.height>bounds.height?'start':'nearest'})
   },[selected])
@@ -356,7 +366,7 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
       <div className="mg-stack mg-tight">
         <h3>{baking?'From the oven':'Branded goods'}</h3>
         <p className="mg-copy">{baking?`${BATCH_SIZE} per tray · Unsold bakes expire at closing`:
-          'Your logo on every piece · Restock at wholesale'}</p>
+          'Custom prints · Restock at wholesale'}</p>
       </div>
       <button type="button" className="mg-primary" data-item="new" disabled={game.products.length>=MAX_PRODUCTS}
         onClick={()=>screen('new')}><Plus size={17}/> {baking?'New bake':'Design item'}</button>
@@ -382,6 +392,7 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
                 <small className={product.enabled&&!count&&!tray?'mg-warn':''}>
                   {!product.enabled?'Off menu':tray?tray.readyAt<=game.time?'Pull tray':'Ready at '+formatTime(tray.readyAt):
                     count?count+' ready':'Sold out'}
+                  {product.spotlight&&' · House pick'}
                   {product.enabled&&!tray&&morning>0&&(baking?' · '+morning+' every morning':' · Refill to '+morning)}
                 </small>
               </span>
