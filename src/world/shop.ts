@@ -3,6 +3,7 @@ import {cornerTree} from './cornerTree'
 import {planters} from './planting'
 import type {OnPrint} from './liveSigns'
 import {register} from './register'
+import {counterKit} from './counterKit'
 import {registerPosition} from './places'
 import {washup} from './washup'
 import {casework,menuTexture} from './casework'
@@ -99,7 +100,7 @@ export function fixtures(m:Palette,state:Game,watch?:OnPrint,live?:T.Group,selec
  box(pos,m.black,0,.207,0,.296,.195,.02,.009).rotation.x=-.32
  register(pos,state,m.design,live,selected)
  batch(g)
- g.add(casework(m,state))
+ g.add(casework(m,state),counterKit(m,state.brand))
  return g
 }
 export async function props(m:Palette){
