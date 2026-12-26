@@ -129,7 +129,9 @@ export function BrandEditor({initial,seed,save,edit=false}:{initial:Brand,seed:n
         </button>
       </div>
       <Motifs brand={b} pick={logo=>change({...b,logo})}/>
-      <div className="formlabel">Ink color</div>
+      <div className="formlabel ink-label">Ink color
+        <span aria-live="polite">{custom?b.color.toUpperCase():pigments[colors.indexOf(b.color)]}</span>
+      </div>
       <div className="options swatches" role="group" aria-label="Ink color">
         {colors.map((color,i)=><button key={color} type="button" title={pigments[i]}
           aria-label={'Brand color '+color} aria-description={pigments[i]}

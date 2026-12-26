@@ -59,13 +59,28 @@ export function displayCup(el:HTMLCanvasElement, initial:Brand) {
  }
  const drag=(e:PointerEvent)=>{
    if(!captured)return
+   if(Math.abs(e.clientX-start)>6)el.classList.add('turned')
    target=Math.max(-Math.PI,Math.min(Math.PI,(e.clientX-start)*5/width))
    if(!raf)raf=requestAnimationFrame(spin)
  }
  const release=()=>{captured=false;target=0;if(!raf)raf=requestAnimationFrame(spin)}
+ // Hold a keyboard inspection angle until focus leaves the cup. This gives
+ // the player time to inspect a curved name without holding down a key.
+ const turn=(e:KeyboardEvent)=>{
+   if(captured||e.altKey||e.ctrlKey||e.metaKey)return
+   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'&&e.key!=='Home')return
+   e.preventDefault()
+   const step=e.key==='ArrowLeft'?-Math.PI/8:Math.PI/8
+   target=e.key==='Home'?0:Math.max(-Math.PI,Math.min(Math.PI,target+step))
+   el.classList.add('turned')
+   if(!raf)raf=requestAnimationFrame(spin)
+ }
+ const reset=()=>{if(!captured&&target)release()}
  el.addEventListener('pointerdown',down)
  el.addEventListener('pointermove',drag)
  el.addEventListener('lostpointercapture',release)
+ el.addEventListener('keydown',turn)
+ el.addEventListener('blur',reset)
  return {
    print(b:Brand){cup.relabel(b);render()},
    dispose(){
@@ -73,6 +88,8 @@ export function displayCup(el:HTMLCanvasElement, initial:Brand) {
     el.removeEventListener('pointerdown',down)
     el.removeEventListener('pointermove',drag)
     el.removeEventListener('lostpointercapture',release)
+    el.removeEventListener('keydown',turn)
+    el.removeEventListener('blur',reset)
     dispose(scene);r.dispose()
    }
  }

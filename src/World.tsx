@@ -1,4 +1,5 @@
 import {useRef,useEffect,useState} from 'react'
+import {MoveHorizontal} from 'lucide-react'
 import {sound} from './audio'
 import {conversationView} from './world/conversationView'
 import {makePicker,type Spot} from './world/places'
@@ -34,8 +35,12 @@ export function CupPreview({brand}:{brand:Brand}){
    <div className="countertop" style={{backgroundImage:'url('+art(failed?'intro':'countertop')+')'}}>
      {failed&&<div className="fallback-stamp"><Logo brand={brand} size={200} paper="#fff6e8"/></div>}
    </div>
-   <canvas ref={canvas} title={failed?undefined:"Drag to turn the cup"} aria-label="Your café on a 3D cup"/>
-   {failed&&<small>3D rotation unavailable</small>}
+   <canvas ref={canvas} tabIndex={failed?-1:0} aria-label="Your café on a 3D cup"
+     aria-description="Drag to turn, or use the left and right arrows. Home returns to the front."/>
+   {failed?<small>3D rotation unavailable</small>:
+     <span className="cup-hint" aria-hidden><MoveHorizontal size={18} strokeWidth={1.5}/>
+       <span>Drag to turn</span><span>Arrows to turn · Home to center</span>
+     </span>}
  </div>
 }
 interface WorldProps {speaker?:string,onSpot:(spot:Spot|null)=>void,speed:number,backFocus:BackFocus|null,setUnavailable:(v:boolean)=>void,g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}

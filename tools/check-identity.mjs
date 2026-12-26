@@ -60,6 +60,15 @@ try{
     await page.waitForTimeout(250)
     await page.screenshot({path:path+'/'+id+'.jpg',quality:95})
     const state=await page.locator('.identity').evaluate(el=>{
+      const hint=el.querySelector('.cup-hint')
+      if(hint?.clientWidth&&Number(getComputedStyle(hint).opacity)>0){
+        const h=hint.getBoundingClientRect()
+        for(const control of el.querySelectorAll('.brand-form button,.brand-form input')){
+          const b=control.getBoundingClientRect()
+          if(b.top<h.bottom&&b.left<h.right&&b.right>h.left&&b.bottom>h.top)
+            throw Error('Cup hint overlaps '+control.innerText)
+        }
+      }
       const action=el.querySelector('.engraved').getBoundingClientRect()
       return [el.scrollWidth-el.clientWidth,el.scrollTop,action.bottom-innerHeight]
     })
@@ -129,6 +138,27 @@ try{
   await click('Customize logo')
   await snap('pale-drawing',390,844)
   await click('Back')
+  if(!process.env.NO_GL){
+    const cup=page.locator('.hero-world canvas')
+    const pixels=async()=>{
+      const box=await cup.boundingBox()
+      const png=await page.screenshot({clip:{x:box.x+40,y:box.y+150,width:110,height:90}})
+      return sharp(png).raw().toBuffer()
+    }
+    await page.waitForTimeout(160)
+    const front=await pixels()
+    await cup.focus()
+    await cup.press('ArrowLeft')
+    await cup.press('ArrowLeft')
+    await page.waitForFunction(()=>document.querySelector('canvas.shown.turned'))
+    await page.waitForTimeout(500)
+    const angled=await pixels()
+    const difference=data=>front.reduce((sum,value,i)=>sum+Math.abs(value-data[i]),0)/front.length
+    assert.ok(difference(angled)>1)
+    await cup.press('Home')
+    await page.waitForTimeout(950)
+    assert.ok(difference(await pixels())<difference(angled))
+  }
   await click('Set up menu')
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('cafedays.state.v1')).game.brand)
   assert.equal(saved.name,'Wild Thyme')

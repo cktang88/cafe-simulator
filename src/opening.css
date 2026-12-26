@@ -145,3 +145,43 @@
    inset:auto 1.5% 3% 52%;text-align:center;font-size:11px;line-height:1.2
  }
 }
+
+.identity .ink-label span{
+ margin-left:10px;padding-left:10px;border-left:1px solid #edc9947a;
+ color:#f1d7af;font:500 13px/1 var(--sans);text-transform:none;letter-spacing:.02em;
+}
+.identity .cup-hint{
+ position:absolute;left:var(--anchor);top:91.5%;transform:translate(-50%,-50%);pointer-events:none;
+ display:flex;align-items:center;gap:9px;white-space:nowrap;opacity:0;
+ text-shadow:0 1px 3px #100802,0 1px 12px #100802;
+ color:#ffedca;font:550 13px/1 var(--sans);letter-spacing:.02em;transition:opacity .25s
+}
+.identity canvas.shown+.cup-hint{opacity:.88}
+.identity canvas.shown:hover+.cup-hint{opacity:1}
+.identity canvas.shown:active+.cup-hint{opacity:0}
+.identity canvas:focus-visible{outline:0}
+.identity .cup-hint span:last-child,.identity canvas:focus-visible+.cup-hint span:first-of-type{display:none}
+.identity canvas:focus-visible+.cup-hint{
+ outline:2px solid #ffda94;outline-offset:4px;opacity:1
+}
+.identity canvas:focus-visible+.cup-hint span:last-child{display:inline}
+@media(max-width:760px) and (orientation:portrait){
+ .identity .cup-hint{top:89.5%;font-size:12px}
+ .identity .scrim{background:linear-gradient(180deg,#0e0806b5,transparent 24%,transparent 88%,#170f09 99%)}
+}
+@media(max-height:520px){
+ .identity .ink-label span{font-size:11px}
+ .identity .cup-hint{font-size:11px;gap:5px}
+}
+@media(max-width:760px) and (max-height:754px) and (orientation:portrait){
+ .identity:has(.print-form) canvas:not(:focus-visible)+.cup-hint{display:none}
+ .identity canvas:focus-visible+.cup-hint{
+   top:66%;border-radius:2px;background:#25170de6;padding:5px 9px
+ }
+}
+.identity canvas.turned:not(:focus-visible)+.cup-hint{opacity:0}
+@media(min-width:761px) and (min-height:521px) and (max-height:590px){
+ .identity .brand-form:not(.print-form){padding-block:75px 10px}
+ .identity .brand-form:not(.print-form) h1{font-size:48px;margin-bottom:23px}
+ .identity .brand-form:not(.print-form) .engraved{margin-top:18px}
+}
