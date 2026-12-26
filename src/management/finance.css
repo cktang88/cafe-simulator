@@ -1,0 +1,17 @@
+.mg .mg-finance { grid-template-columns: minmax(0,1.2fr) minmax(280px,1fr); }
+.mg .mg-finance .mg-total { font-size: 15px; padding-top: 6px; }
+.mg .mg-finance .mg-callout .mg-total { padding-top: 0; }
+.mg .mg-finance .mg-stepper input { width: 8ch; }
+.mg .mg-trend { display: flex; align-items: stretch; height: 132px; }
+.mg .mg-trend button { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mg .mg-trend button > span { display: block; flex: 1; position: relative; width: 100%; }
+.mg .mg-trend i, .mg .mg-trend b { position: absolute; display: block; }
+.mg .mg-trend i { width: 100%; height: 1px; background: var(--mg-line); }
+.mg .mg-trend b { background: #78957e; width: min(70%, 44px); left: 50%; transform: translateX(-50%); border-radius: 4px; }
+.mg .mg-trend b.mg-negative { background: #c78154; }
+.mg .mg-trend button:hover b, .mg .mg-trend button[aria-pressed=true] b { background: var(--mg-green); }
+.mg .mg-trend button:hover b.mg-negative, .mg .mg-trend button[aria-pressed=true] b.mg-negative { background: var(--mg-clay); }
+.mg .mg-trend button[aria-pressed=true] small { text-decoration: underline; text-underline-offset: 3px; color: var(--mg-ink); }
+@container desk (max-width: 640px) {
+  .mg .mg-finance { grid-template-columns: minmax(0,1fr); }
+}

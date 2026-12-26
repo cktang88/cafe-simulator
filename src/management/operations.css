@@ -1,0 +1,28 @@
+.mg .mg-monogram {
+  width: 45px; height: 45px; flex: none; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--mg-soft); color: var(--mg-green);
+  font: 560 17px var(--serif, serif); letter-spacing: -.025em;
+}
+.mg .mg-campaign-flyers { background: var(--mg-peach); color: var(--mg-clay); }
+.mg .mg-campaign-social { background: #e4eaee; color: #354960; }
+.mg .mg-campaign-loyalty { background: #f2dcd6; color: #843b47; }
+.mg .mg-campaign > :last-child, .mg .mg-staff-card > .mg-primary { margin-top: auto; }
+.mg .mg-hours select { min-width: 105px; }
+.mg .mg-presets .mg-button { flex: 1 1 auto; }
+.mg .mg-chart { display: flex; align-items: stretch; height: 160px; gap: clamp(2px, .6cqi, 7px); }
+.mg .mg-chart button {
+  flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end;
+}
+.mg .mg-chart button span { display: block; min-height: 4px; max-height: calc(100% - 24px); width: 100%; border-radius: 5px; background: var(--mg-line); }
+.mg .mg-chart button.mg-open-hour span { background: #60836c; }
+.mg .mg-chart button.mg-open-hour:hover span { background: var(--mg-green); }
+.mg .mg-chart button[aria-pressed=true] span { outline: 2px solid var(--mg-clay); outline-offset: 1px; }
+.mg .mg-chart small { font-size: 11px; }
+@container desk (max-width: 530px) {
+  .mg .mg-presets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .mg .mg-presets .mg-button { padding: 8px; font-size: 12px; }
+  .mg .mg-chart { height: 128px; }
+  .mg .mg-chart small { font-size: 10px; }
+  .mg .mg-hours { width: 100%; }
+  .mg .mg-hours .mg-field { flex: 1; }
+}

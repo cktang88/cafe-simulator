@@ -1,0 +1,430 @@
+import { ArrowLeft, Check, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
+import { useState } from 'react'
+import { Logo, ProductArt } from '../Art'
+import {
+  addProduct, available, bake, bases, BATCH_SIZE, designProduct, editProduct, flavors,
+  formatTime, ingredients, MAX_PRODUCTS, MAX_SPECIALS, orderMerch, ovenCapacity, portions, removeProduct, setRefill, timeFactor, toppings,
+  type Category, type Game, type Product, type ProductDesign, type Temp,
+} from '../sim'
+import { Choices, LinkButton, Metric, money, percent, Picker, Stepper, type PanelProps } from './common'
+import './products.css'
+
+interface ProductProps extends PanelProps {
+  view: string
+  screen: (view: string, createdId?: string) => void
+}
+type ItemProps = ProductProps & { product: Product }
+
+const categories: {id: Category; name: string}[] = [
+  {id: 'coffee', name: 'Coffee'}, {id: 'matcha', name: 'Matcha'}, {id: 'tea', name: 'Tea'},
+  {id: 'other', name: 'Other drinks'}, {id: 'bakery', name: 'Bakery'}, {id: 'merch', name: 'Merch'},
+]
+const colorways = [
+  ['Linen', '#efe4ce'], ['Clay', '#b75b38'], ['Sage', '#869479'], ['Ink', '#263a41'],
+  ['Blush', '#e2b4ab'], ['Marigold', '#deaa47'],
+]
+const extras: Record<string,string> = {
+  vanilla:'#d8b679', caramel:'#ab5626', hazelnut:'#a7754d', rose:'#ca7882',
+  cinnamon:'#9b4831', chocolate:'#5c3623', berry:'#b34852', matcha:'#7c954f',
+  citrus:'#efb122', cream:'#fff9ed', foam:'#f9efd7', chips:'#614132', drizzle:'#aa5927',
+  nuts:'#b4804a', berries:'#c34244', glaze:'#f4e2c9', decaf:'#5c4334', oat:'#d3ad75',
+}
+const isDrink = (category: Category) => category !== 'bakery' && category !== 'merch'
+const sets = [
+  {id:'house', name:'House blend', ids:'espresso-hot americano-hot latte-hot latte-iced cappuccino-hot cold-brew-iced matcha-hot matcha-iced chai-hot lemonade-iced', special:'matcha-iced'},
+  {id:'espresso', name:'Espresso bar', ids:'espresso-hot americano-hot americano-iced latte-hot latte-iced flat-white-hot cortado-hot cappuccino-hot mocha-hot cold-brew-iced', special:'flat-white-hot'},
+  {id:'tea', name:'Matcha & tea', ids:'matcha-hot matcha-iced matcha-tonic-iced chai-iced chai-hot green-tea-hot herbal-tea-hot black-tea-iced smoothie-iced latte-hot', special:'matcha-tonic-iced'},
+]
+const newestFirst = (products: Product[]) => {
+  const custom = products.filter(p => p.id.startsWith('custom-')).reverse()
+  return [...custom, ...products.filter(p => !p.id.startsWith('custom-'))]
+}
+
+function DrinkSets({game, change}: PanelProps) {
+  const drinks = game.products.filter(p => p.temp && !p.id.startsWith('custom-'))
+  const active = sets.find(set => drinks.every(p => p.enabled === set.ids.split(' ').includes(p.id)))
+  const apply = (id: string) => change(() => {
+    const set = sets.find(s => s.id === id)!
+    const ids = set.ids.split(' ')
+    for (const p of drinks) {
+      const error = editProduct(game, p.id, {enabled:ids.includes(p.id), special:false})
+      if (error) return error
+    }
+    if (drinks.some(p => p.id === set.special) && game.products.filter(p => p.special).length < MAX_SPECIALS)
+      return editProduct(game, set.special, {special:true})
+    return null
+  })
+  return <Choices name="Starter drink sets" options={sets} value={active?.id ?? ''} onChange={apply}/>
+}
+
+function MenuSwitch({product, game, change}: ItemProps) {
+  const {enabled, special} = product
+  return <div className="mg-switches">
+    <button type="button" className="mg-icon mg-star" aria-pressed={special}
+      title={special ? 'Remove from specials' : 'Feature on the menu'}
+      aria-label={`${product.name} special`}
+      onClick={() => change(() => editProduct(game, product.id, {enabled: true, special: !special}))}>
+      <Star size={18} fill={special ? 'currentColor' : 'none'} />
+    </button>
+    <button type="button" className="mg-toggle" role="switch" aria-checked={enabled}
+      title={enabled ? 'Take off the menu' : 'Add to the menu'} aria-label={`${product.name} on menu`}
+      onClick={() => change(() => editProduct(game, product.id, {enabled: !enabled}))}>
+      <span>{enabled ? <Check size={11}/> : <Minus size={11}/>}</span>
+    </button>
+  </div>
+}
+
+function MenuRow(props: ItemProps) {
+  const {product, game, screen} = props
+  const count = available(game, product)
+  return <div className="mg-menu-row">
+    <button type="button" className="mg-product-link" data-item={product.id} onClick={() => screen('edit/' + product.id)} aria-label={`Edit ${product.name}`}>
+      <ProductArt brand={game.brand} product={product} size={54} />
+      <span className="mg-grow">
+        <strong>{product.name}</strong>
+        <small className={count ? '' : 'mg-warn'}>
+          {product.temp === 'iced' && <Snowflake size={12} />}
+          {product.temp === 'hot' && <Flame size={12} />}
+          {product.temp ? (product.temp === 'iced' ? 'Iced' : 'Hot') : product.category === 'merch' ? 'Merch' : 'Bakery'}
+          {' · '}{count ? count + (product.temp ? ' portions' : ' ready') : 'Sold out'}
+        </small>
+      </span>
+      <span className="mg-menu-price">{money(product.price)} <Pencil size={13}/></span>
+    </button>
+    <MenuSwitch {...props}/>
+  </div>
+}
+
+function MenuBoard({ game }: {game: Game}) {
+  const listed = game.products.filter(p => p.enabled)
+  const groups = [
+    {title: 'House specials', list: listed.filter(p => p.special)},
+    ...categories.map(({id,name}) => ({title: name, list: listed.filter(p => p.category === id && !p.special)})),
+  ]
+  return <div className="mg-board">
+    <Logo brand={game.brand} size={54}/>
+    <h3>{game.brand.name}</h3>
+    {groups.map(({title,list}) => list.length > 0 && <section key={title}>
+      <h4>{title}</h4>
+      {list.map(p => <div key={p.id} className={available(game,p) === 0 ? 'mg-unavailable' : ''}>
+        <span>{p.name}</span>
+        <span>{available(game,p) ? money(p.price) : 'Sold out'}</span>
+      </div>)}
+    </section>)}
+    {!listed.length && <p>Switch on your first item to fill the board.</p>}
+  </div>
+}
+
+function Menu(props: ProductProps & {filter: string; search: string; setFilter: (s:string) => void; setSearch: (s:string) => void}) {
+  const { game, screen, setup } = props
+  const {filter, search, setFilter, setSearch} = props
+  const [showBoard, setShowBoard] = useState(false)
+  const listed = game.products.filter(p => p.enabled)
+  const products = newestFirst(game.products).filter(p => (
+    filter === 'all' || filter === 'listed' && p.enabled || p.category === filter
+  ) && p.name.toLowerCase().includes(search.toLowerCase().trim()))
+  const specials = listed.filter(p => p.special)
+  return <div className="mg-stack">
+    <div className="mg-between mg-menu-heading">
+      <div className="mg-stack mg-tight">
+        <h3>{setup ? 'Your opening menu' : 'On the board'}</h3>
+        <p className="mg-copy">{listed.length} listed · {specials.length} of {MAX_SPECIALS} specials · {listed.filter(p => !available(game, p)).length} sold out</p>
+      </div>
+      <button type="button" className="mg-primary" data-item="new" disabled={game.products.length >= MAX_PRODUCTS}
+        onClick={() => screen('new')}><Plus size={17}/> New recipe</button>
+    </div>
+    <div className="mg-split mg-menu-pane">
+      <div className="mg-stack">
+        {setup && <DrinkSets {...props}/>}
+        <div className="mg-menu-search">
+          <label className="mg-field">
+            <Search aria-hidden size={16}/>
+            <input type="search" placeholder="Find an item" value={search} aria-label="Search menu" onChange={e => setSearch(e.target.value)} />
+          </label>
+          <select aria-label="Menu category" value={filter} onChange={e => setFilter(e.target.value)}>
+            <option value="all">All items</option>
+            <option value="listed">On menu</option>
+            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        <p className="mg-copy">Switch items on to list them. Tap a name to set its price or a star to make it a special.</p>
+        <button type="button" className="mg-button mg-preview-toggle" aria-pressed={showBoard} onClick={() => setShowBoard(v => !v)}>
+          {showBoard ? 'Edit selection' : 'Preview menu board'}
+        </button>
+        <div className={'mg-card mg-menu-list' + (showBoard ? ' mg-previewing' : '')}>
+          {products.map(product => <MenuRow key={product.id} {...props} product={product}/>)}
+          {!products.length && <div className="mg-stack">
+            <p>No recipes here yet.</p>
+            <button type="button" className="mg-button" onClick={() => {setFilter('all'); setSearch('')}}>Show all items</button>
+          </div>}
+        </div>
+      </div>
+      <div className={'mg-board-wrap' + (showBoard ? ' mg-previewing' : '')} tabIndex={0} role="region" aria-label="Menu board preview">
+        <MenuBoard game={game}/>
+      </div>
+    </div>
+  </div>
+}
+
+function ProductionCard(props: ItemProps) {
+  const {game, product, change, go, screen} = props
+  const [quantity, setQuantity] = useState(1)
+  const baking = product.category === 'bakery'
+  const units = baking ? quantity * BATCH_SIZE : quantity
+  const total = product.cost * units
+  const waiting = game.batches.filter(b => b.productId === product.id)
+  const insufficient = baking && portions(game, product) < units
+  const base = bases.find(b => b.id === product.base)!
+  return <div className="mg-card mg-stack mg-production">
+    <div className="mg-between">
+      <button type="button" className="mg-product-link" data-item={product.id} aria-label={`Edit ${product.name}`} onClick={() => screen('edit/' + product.id)}>
+        <ProductArt brand={game.brand} product={product} size={70}/>
+        <span className="mg-grow"><strong>{product.name} <Pencil size={12}/></strong><small>{money(product.price)} · {product.sold} sold</small></span>
+      </button>
+      <MenuSwitch {...props}/>
+    </div>
+    <div className="mg-between">
+      <span className={'mg-badge' + (available(game,product) ? '' : ' mg-warn')}>{available(game, product)} in stock</span>
+      <small>{money(product.cost)} cost · {money(product.price - product.cost)} per sale</small>
+    </div>
+    {waiting.map((b,i) => <span className="mg-callout" key={i}>{b.qty} in the oven · Ready at {formatTime(b.readyAt)}</span>)}
+    <hr className="mg-rule"/>
+    <div className="mg-between">
+      <div className="mg-stack mg-tight">
+        <strong>{baking ? `${quantity} batch${quantity > 1 ? 'es' : ''} · ${units} pieces` : `${quantity} unit${quantity > 1 ? 's' : ''}`}</strong>
+        <small>{baking ? (game.phase === 'planning' ? 'Ready before opening' : `About ${Math.round(base.minutes * timeFactor(game,'oven'))} min`) : 'Delivered immediately'}</small>
+      </div>
+      <Stepper name={product.name + (baking ? ' batches' : ' units')} min={1} max={baking ? 4 : 100} value={quantity} onChange={setQuantity}/>
+    </div>
+    {insufficient ? <div className="mg-callout mg-warn mg-between">
+      <span>Ingredients for {Math.floor(portions(game,product) / BATCH_SIZE)} batches</span>
+      {!props.setup && <LinkButton onClick={() => go('stock')}>Visit pantry</LinkButton>}
+    </div> : <button type="button" className="mg-primary" disabled={!baking && total > game.money}
+      onClick={() => change(() => baking ? bake(game, product.id, quantity) : orderMerch(game, product.id, quantity))}>
+      {baking ? <><Wheat size={17}/> Bake {units} · {money(total)} in ingredients</> : <><PackageOpen size={17}/> Order · {money(total)}</>}
+    </button>}
+    <div className="mg-between">
+      <div className="mg-stack mg-tight">
+        <strong>{baking ? 'Morning batches' : 'Refill to'}</strong>
+        <small>{!product.enabled ? 'Paused until listed' : !product.refill ? 'Automatic prep off' :
+          baking ? product.refill * BATCH_SIZE + ' fresh each day' : product.refill + ' in stock each day'}</small>
+      </div>
+      <Stepper name={product.name + ' morning refill'} max={baking ? 4 : 100} value={product.refill}
+        onChange={value => change(() => setRefill(game, product.id, value))}/>
+    </div>
+  </div>
+}
+
+function Production(props: ProductProps) {
+  const {tab, game, screen} = props
+  const bakery = tab === 'bakery'
+  const [products] = useState(() => newestFirst(game.products.filter(p => p.category === tab))
+    .sort((a,b) => Number(b.enabled) - Number(a.enabled)))
+  return <div className="mg-stack mg-space">
+    <div className="mg-between">
+      <div className="mg-stack mg-tight">
+        <h3>{bakery ? 'From the oven' : 'Branded goods'}</h3>
+        <p className="mg-copy">{bakery ? `Bake ${BATCH_SIZE} pieces per batch. Unsold pastries expire at close.` : 'Choose a style, add your logo and order stock for the shelf.'}</p>
+      </div>
+      <button type="button" className="mg-primary" data-item="new" disabled={game.products.length >= MAX_PRODUCTS}
+        onClick={() => screen('new')}><Plus size={17}/> {bakery ? 'New bake' : 'Design item'}</button>
+    </div>
+    <div className="mg-between">
+      <p className="mg-copy">Switch items on to sell them. Set a morning quantity to {bakery ? 'bake automatically' : 'reorder at wholesale cost'} starting tomorrow.</p>
+      {bakery && game.phase === 'open' && <span className="mg-badge">
+        Oven · {game.batches.reduce((n,b) => n + b.qty / BATCH_SIZE, 0)} / {ovenCapacity(game)} trays
+      </span>}
+    </div>
+    <div className="mg-grid">
+      {products.map(product => <ProductionCard {...props} key={product.id} product={product}/>)}
+    </div>
+    {!products.length && <p className="mg-callout">Start a design to add your first item.</p>}
+  </div>
+}
+
+export default function Products(props: ProductProps) {
+  const {tab, game, view} = props
+  const [filter, setFilter] = useState('all')
+  const [search, setSearch] = useState('')
+  const [mode, id] = view.split('/')
+  if (mode) return <Design key={view} {...props} existing={game.products.find(p => p.id === id)} copy={mode === 'copy'}
+    created={() => {setFilter('all'); setSearch(''); props.screen('', game.products.at(-1)!.id)}}/>
+  return tab === 'menu' ? <Menu {...props} filter={filter} search={search} setFilter={setFilter} setSearch={setSearch}/> : <Production {...props}/>
+}
+
+function defaultName(game: Game, recipe: ProductDesign) {
+  const base = bases.find(b => b.id === recipe.base)!
+  const flavor = flavors.find(f => f.id === recipe.flavor)
+  const topping = toppings.find(t => t.id === recipe.topping)
+  const temperature = recipe.temp === 'iced' && base.temps.length > 1 ? 'Iced' : ''
+  const color = base.category === 'merch' ? colorways.find(([,hex]) => hex === recipe.color)?.[0] : ''
+  const first = [temperature, recipe.decaf && 'Decaf', recipe.milk === 'oat' && 'Oat', color,
+    flavor?.id && flavor.name, base.name].filter(Boolean).join(' ')
+  const full = topping?.id ? first + ' · ' + topping.name : first
+  const title = (full.length <= 32 ? full : first).slice(0,32)
+  let name = title
+  for (let i = 2; game.products.some(p => p.name.toLowerCase() === name.toLowerCase()); i++) {
+    name = title.slice(0, 29) + ' ' + i
+  }
+  return name
+}
+
+function Design(props: ProductProps & {existing?: Product; copy: boolean; created: () => void}) {
+  const { tab, existing, copy, screen, game, change, go, setup } = props
+  const editing = !!existing && !copy
+  const first = bases.find(b => tab === 'menu' ? b.id === 'latte' : b.category === tab)!
+  const [recipe, setRecipe] = useState<ProductDesign>(existing ?? {
+    name: '', price: first.price, base: first.id, temp: first.temps[0], color: colorways[0][1],
+    flavor: tab === 'menu' ? 'vanilla' : tab === 'bakery' ? 'berry' : '', topping: '',
+  })
+  const [name, setName] = useState<string | null>(editing ? existing.name : null)
+  const [price, setPrice] = useState<number | null>(editing ? existing.price : null)
+  const [confirm, setConfirm] = useState(false)
+  const [special, setSpecial] = useState(editing ? existing.special : false)
+  const canFeature = game.products.filter(p => p.special && (!editing || p.id !== existing.id)).length < MAX_SPECIALS
+  const generated = defaultName(game, recipe)
+  const item = designProduct({...recipe, name: name ?? generated})
+  item.price = price ?? item.suggested
+  const merchandising = item.category === 'merch'
+  const baking = item.category === 'bakery'
+  const base = bases.find(b => b.id === item.base)!
+  const options = [
+    flavors.find(f => f.id === item.flavor), toppings.find(t => t.id === item.topping),
+    item.milk === 'oat' ? {id:'oat', name:'Oat milk'} : null,
+    item.decaf ? {id:'decaf', name:'Decaf'} : null,
+  ]
+  const contribution = item.price - item.cost
+  const duplicate = game.products.some(p => !(editing && p.id === existing.id) && p.name.toLowerCase() === item.name.trim().toLowerCase())
+  const changedBase = (id: string) => {
+    const next = bases.find(b => b.id === id)!
+    setRecipe({...recipe, base: id, temp: next.temps.includes(item.temp) ? item.temp : next.temps[0],
+      milk: next.ingredients.milk ? item.milk : 'whole', decaf: !!next.ingredients.beans && item.decaf})
+  }
+  const save = () => change(() => {
+    const result = editing
+      ? editProduct(game, existing.id, {name: item.name, price: item.price, color: item.color, special})
+      : addProduct(game, item)
+    if (!result) {
+      if (editing) screen('')
+      else {
+        if (special) editProduct(game, game.products.at(-1)!.id, {special:true})
+        props.created()
+      }
+    }
+    return result
+  })
+  const whole = baking ? BATCH_SIZE : 1
+  const productTitle = merchandising ? 'merchandise' : baking ? 'baked good' : 'drink'
+  const section = tab === 'menu' ? 'menu' : tab === 'bakery' ? 'bakery' : 'merch'
+  return <div className="mg-stack">
+    <div className="mg-between">
+      <button type="button" className="mg-link" onClick={() => screen('')}><ArrowLeft size={16}/> Back to {section}</button>
+      {editing && <button type="button" className="mg-button" disabled={game.products.length >= MAX_PRODUCTS}
+        onClick={() => screen('copy/' + existing.id)}><Copy size={15}/> Create variation</button>}
+    </div>
+    <div className="mg-split mg-design">
+      <div className="mg-stack mg-card">
+        <h3>{editing ? 'Edit' : 'New'} {productTitle}</h3>
+        {!editing && <>
+          {isDrink(item.category) && <Choices name="Drink category" value={item.category} options={categories.filter(c => isDrink(c.id))}
+            onChange={id => changedBase(bases.find(b => b.category === id)!.id)}/>}
+          <Picker name={merchandising ? 'Style' : 'Base'} value={item.base} options={bases.filter(b => b.category === item.category)}
+            onChange={changedBase}/>
+          {item.temp && <Choices name="Temperature" options={base.temps.map(t => ({
+            id: t!, name: t === 'iced' ? <><Snowflake size={14}/> Iced</> : <><Flame size={14}/> Hot</>,
+          }))} value={item.temp} onChange={temp => setRecipe({...recipe, temp: temp as Temp})}/>}
+          {item.temp && !!(base.ingredients.milk || base.ingredients.beans) && <div className="mg-row mg-wrap mg-space">
+            {!!base.ingredients.milk && <label className="mg-check">
+              <input type="checkbox" checked={item.milk === 'oat'}
+                onChange={e => setRecipe({...recipe, milk:e.target.checked ? 'oat' : 'whole'})}/>
+              Oat milk
+            </label>}
+            {!!base.ingredients.beans && <label className="mg-check">
+              <input type="checkbox" checked={!!item.decaf} onChange={e => setRecipe({...recipe, decaf:e.target.checked})}/>
+              Decaf
+            </label>}
+          </div>}
+          {!merchandising && <div className="mg-grid">
+            <Picker name="Flavor" value={item.flavor} options={flavors} onChange={flavor => setRecipe({...recipe, flavor})}/>
+            <Picker name="Topping" value={item.topping} options={toppings} onChange={topping => setRecipe({...recipe, topping})}/>
+          </div>}
+        </>}
+        {merchandising && <div className="mg-stack mg-tight">
+          <span className="mg-field">Color</span>
+          <div className="mg-row mg-wrap mg-swatches" role="group" aria-label="Merchandise color">
+            {colorways.map(([title, color]) => <button type="button" style={{backgroundColor:color}}
+              key={color} aria-label={title} title={title} aria-pressed={color === item.color} onClick={() => setRecipe({...recipe, color})}/>)}
+            <input type="color" aria-label="Custom color" title="Custom color" value={item.color}
+              onChange={e => setRecipe({...recipe, color:e.target.value})}/>
+          </div>
+        </div>}
+        <label className="mg-field">Menu name
+          <input value={item.name} maxLength={32} onChange={e => setName(e.target.value)}
+            placeholder={generated} aria-invalid={duplicate || !item.name.trim()}/>
+          {duplicate && <span className="mg-warn">Choose a different name. This one is in use.</span>}
+        </label>
+        <label className="mg-check">
+          <input type="checkbox" checked={special} disabled={!canFeature} onChange={() => setSpecial(!special)}/>
+          {canFeature ? 'Feature as a special' : 'All special slots are in use'}
+        </label>
+        <div className="mg-between">
+          <div className="mg-stack mg-tight">
+            <strong>Menu price</strong>
+            <button type="button" className="mg-link" onClick={() => setPrice(null)}>Use suggested {money(item.suggested)}</button>
+          </div>
+          <Stepper name="Menu price" value={item.price} onChange={setPrice} min={.5} max={99.99} step={.25} currency/>
+        </div>
+        <button type="button" className="mg-primary" disabled={duplicate || !item.name.trim()} onClick={save}>
+          {editing ? <><Check size={17}/> Save changes</> : <><Plus size={17}/> Add to menu</>}
+        </button>
+        {!editing && (baking || merchandising) && <small>{baking ? 'Bake a batch' : 'Order stock'} after saving to start selling.</small>}
+        {editing && !setup && !isDrink(item.category) && tab === 'menu' && <LinkButton onClick={() => go(item.category)}>
+          {baking ? 'Bake a batch' : 'Order more goods'}
+        </LinkButton>}
+        {editing && <div className="mg-between">
+          {confirm ? <>
+            <span className="mg-copy">Delete this item?</span>
+            <div className="mg-row">
+              <button type="button" className="mg-button" onClick={() => setConfirm(false)}>Cancel</button>
+              <button type="button" className="mg-danger" onClick={() => change(() => {
+                const result = removeProduct(game,existing.id)
+                if (!result) screen('')
+                return result
+              })}>Delete</button>
+            </div>
+          </> : <button type="button" className="mg-link mg-warn" onClick={() => setConfirm(true)}><Trash2 size={15}/> Delete item</button>}
+        </div>}
+      </div>
+      <div className="mg-stack mg-preview">
+        <div className="mg-art-stage">
+          <ProductArt brand={game.brand} product={item} size={154}/>
+          <div className="mg-stack mg-tight">
+            <h3>{item.name || generated}</h3>
+            <p>{money(item.price)}</p>
+            {options.some(option => option?.id) && <div className="mg-extras">
+              {options.map(extra => extra?.id &&
+                <span key={extra.id}><i style={{backgroundColor:extras[extra.id]}}/>{extra.name}</span>)}
+            </div>}
+          </div>
+        </div>
+        <div className="mg-metrics">
+          <Metric name="Unit cost">{money(item.cost)}</Metric>
+          <Metric name="Per sale"><span className={contribution < 0 ? 'mg-warn' : 'mg-green'}>{money(contribution)}</span></Metric>
+          <Metric name="Margin">{percent(contribution / item.price)}</Metric>
+        </div>
+        {contribution <= 0 && <p className="mg-callout mg-warn">This price leaves nothing to cover rent or staff.</p>}
+        {item.price > item.suggested * 1.25 && <p className="mg-callout mg-warn">A high price may turn some guests away.</p>}
+        {!merchandising && <div className="mg-stack mg-tight">
+          <span className="mg-eyebrow">{baking ? `Per batch of ${whole}` : 'Per drink'}</span>
+          {Object.entries(item.ingredients).map(([id,qty]) => {
+            const ingredient = ingredients.find(i => i.id === id)!
+            return <div className="mg-between mg-copy" key={id}>
+              <span>{ingredient.name}</span>
+              <strong className={game.inventory[id].qty < qty * whole ? 'mg-warn' : ''}>{Math.round(qty * whole * 100) / 100} {ingredient.unit}</strong>
+            </div>
+          })}
+        </div>}
+      </div>
+    </div>
+  </div>
+}
