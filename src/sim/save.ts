@@ -145,7 +145,9 @@ function validTicket(g: Game, o: Order): boolean {
     case 'Decaf': recipe.decaf = recipe.beans; delete recipe.beans; break
     case 'Extra shot': recipe.beans += 9*o.party; total += o.party; break
     case 'Half sweet': recipe.syrup = Math.ceil(recipe.syrup/2); break
-    case 'Light ice': case 'Extra hot': case '': break
+    case 'Light ice': if(g.products.find(p=>p.id===o.items[0].productId)?.temp!=='iced')return false; break
+    case 'Extra hot': if(!recipe.milk||g.products.find(p=>p.id===o.items[0].productId)?.temp!=='hot')return false; break
+    case '': break
     default: return false
   }
   if (cents(total) !== o.total || !sameAmounts(o.ingredients,recipe)) return false

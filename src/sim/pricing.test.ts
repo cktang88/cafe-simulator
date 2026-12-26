@@ -64,3 +64,16 @@ test('day runs preserve a tradeoff between ticket size and volume',()=>{
   assert(premium.lost>ordinary.lost)
   assert(ordinary.sales>value.sales&&ordinary.sales>premium.sales)
 })
+
+test('the opening visitor respects their budget and can choose a fair alternative',()=>{
+  const g=createGame(8)
+  assert.equal(editProduct(g,'latte-hot',{price:99.99}),null)
+  assert.equal(openDay(g),null)
+  assert.equal(g.orders.length,1)
+  assert.notEqual(g.orders[0].items[0].productId,'latte-hot')
+  const expensive=createGame(8)
+  for(const p of expensive.products)if(p.enabled)p.price=99.99
+  assert.equal(openDay(expensive),null)
+  assert.equal(expensive.orders.length,0)
+  assert.equal(expensive.today.lostByReason['High prices'],1)
+})

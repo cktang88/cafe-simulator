@@ -237,11 +237,12 @@ export function arrive(g: Game, tutorial = false): void {
   const bakes = menu.filter(p => p.category === 'bakery')
   const merch = menu.filter(p => p.category === 'merch')
   const choose = (options: Product[]) => weighted(g, options, p => preference(g,profile,p,previous?.favorite))
-  const tolerance = profile.budget * (.98 + random(g) * .25)
+  // The opening visitor gives a new café some leeway, but still has a budget.
+  const tolerance = Math.max(tutorial?1.16:0,profile.budget * (.98 + random(g) * .25))
   const affordable = (p: Product) => p.price / p.suggested <= tolerance
   const options = menu.filter(affordable)
   if (!menu.length) return walkAway(g, name, 'Sold out', 'found the menu sold out.')
-  if (!tutorial && !options.length) return walkAway(g, name, 'High prices', 'found the menu too expensive.')
+  if (!options.length) return walkAway(g, name, 'High prices', 'found the menu too expensive.')
   if (!tutorial && !drinks.length && random(g) > (bakes.length ? .54 : profile.shop))
     return walkAway(g, name, 'No drinks', 'wanted a drink, but none were available.')
 
@@ -253,7 +254,7 @@ export function arrive(g: Game, tutorial = false): void {
   const food=bakes.filter(affordable),gifts=merch.filter(affordable)
   const favorite=options.find(p=>p.id===previous?.favorite)
   function purpose() {
-    if(tutorial)return drinks.find(p=>p.id==='latte-hot')
+    if(tutorial)return drinks.find(p=>p.id==='latte-hot'&&affordable(p))
     if(!food.length&&!gifts.length)return
     if(favorite&&!favorite.temp&&random(g)<.49)return favorite
     const gift=gifts.length?profile.shop*.34+(gifts.some(p=>p.special)?.024:0):0
@@ -264,9 +265,9 @@ export function arrive(g: Game, tutorial = false): void {
     if(roll<gift+snack)return choose(food)
   }
   const target=purpose() || choose(drinks.filter(affordable))
-  if (!tutorial && !target && drinks.length)
+  if (!target && drinks.length && !tutorial)
     return walkAway(g,name,'High prices','decided the drinks were outside their budget.')
-  const main = target || choose(options) || choose(menu)!
+  const main = target || choose(options)!
   const party = main.category==='merch' ? 1 : Math.min(group, available(g,main))
   const wantsSeat = main.category !== 'merch' && random(g) < profile.dineIn
   const room = seats(g) - occupied(g) >= party

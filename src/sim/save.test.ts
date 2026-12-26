@@ -151,3 +151,21 @@ test('a month of mixed service round trips with consistent cash, stock and histo
   assert.ok(events.size>=10)
   assert.ok(modifiers.size>=6)
 })
+
+test('temperature requests must match the reserved drink',()=>{
+  const latte=createGame()
+  openDay(latte)
+  rejectsChanges(latte,[g=>g.orders[0].modifier='Light ice'])
+  latte.orders[0].modifier='Extra hot'
+  check(latte)
+  for(const id of ['latte-iced','americano-hot','mug']){
+    const g=createGame()
+    for(const p of g.products)editProduct(g,p.id,{enabled:p.id===id})
+    openDay(g)
+    rejectsChanges(g,[x=>x.orders[0].modifier='Extra hot'])
+    if(id==='latte-iced'){
+      g.orders[0].modifier='Light ice'
+      check(g)
+    }
+  }
+})
