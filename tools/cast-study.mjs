@@ -3,6 +3,7 @@ import {chromium} from 'playwright'
 import {writeFileSync, mkdirSync} from 'node:fs'
 // Reproducible service lineup with seated party, separate bar and tea shifts.
 // FAST=1 FACE=2 node tools/cast-study.mjs main:4 face:3 staff:6 tea:4 in:42
+// DESK=1 FAST=1 node tools/cast-study.mjs friends:46 visit-friends:28 call:4 visit-call:18 bite:0
 // CUSTOMER=Ethan FACE=5 LINE=4 FAST=1 node tools/cast-study.mjs main:20 talk:17 queue1:12 queue2:12
 const dir=process.env.FRAMES??'frames/cast-study'
 mkdirSync(dir,{recursive:true})
@@ -113,6 +114,9 @@ try {
  let last
  window.renderView=async ([view,n,fovOffset])=>{
    const c=l.camera
+   const visiting=view.startsWith('visit-')
+   const shot=visiting?view.slice(6):view
+   let sitter
    talk.restore()
    let at=[.004,1.545,.887],target=[.005,1.39,-5],fov=52
    c.clearViewOffset()
@@ -132,13 +136,27 @@ try {
      target=[x,1.016,z-.49]
      fov=58
    }
+   if(shot==='friends'){
+     const group=l.actors.children.filter(a=>a.userData.customer===g.guests[0].customer)
+     sitter=group.find(a=>!a.userData.member)
+     const partner=group.find(a=>a.userData.member===1)
+     const middle=sitter.position.clone().lerp(partner.position,.5)
+     const across=sitter.position.clone().sub(partner.position).setY(0).normalize()
+     // Frame the pair from the aisle, independent of table rotation.
+     const aisle=middle.clone().addScaledVector(across,-.173)
+     at=[aisle.x-1.46*across.z,1.334,aisle.z+1.46*across.x]
+     target=[middle.x,1.024,middle.z]
+     fov=47
+   }
    if(view==='room'){at=[.158,1.42,-.81];target=[.3,1.16,-6];fov=63}
-   if(['laptop','read','call','phone','keyboard','pages','screen','ear'].includes(view)){
-     const name=g.guests[['laptop','keyboard','screen'].includes(view)?1:['call','ear'].includes(view)?2:3].customer
-     const sitter=l.actors.children.find(x=>x.userData.customer===name)
+   if(['laptop','read','call','phone','keyboard','pages','screen','ear','bite'].includes(shot)){
+     if(!study)throw Error('Set DESK=1 to include seated desk users')
+     const name=g.guests[['laptop','keyboard','screen','bite'].includes(shot)?1:['call','ear'].includes(shot)?2:3].customer
+     sitter=l.actors.children.find(x=>x.userData.customer===name)
      const {x,y,z}=sitter.position,a=sitter.rotation.y
-     const front=['keyboard','screen','pages'].includes(view)?-.42:1.05
-     const side=view==='ear'?-.92:['screen','keyboard','pages'].includes(view)?.72:.81
+     const behind=['keyboard','screen','pages'].includes(shot)
+     const front=shot==='bite'?.843:behind?-.42:1.05
+     const side=shot==='ear'?-.92:behind?.72:.81
      at=[x+side*Math.cos(a)+front*Math.sin(a),1.374+y,z+front*Math.cos(a)-side*Math.sin(a)]
      target=[x+.27*Math.sin(a),y+(front<0?.89:1.025),z+.27*Math.cos(a)]
      fov=front<0?43:47
@@ -159,7 +177,27 @@ try {
    l.config.focus.value=c.position.distanceTo(c.position.clone().set(...target))
    l.config.aperture.value=1.4
    if(view==='main'||view==='talk'||view.startsWith('queue'))aim(l,'floor',true)
-   if(view==='talk'||view.startsWith('queue')){
+   if(visiting){
+     if(!sitter)throw Error('Pick a seated guest to visit')
+     for(let i=0;i<n;i++)r.animate(.05,false,1,sitter.userData.customer)
+   }else if(shot==='bite'){
+     // Catch the approach to the lips for any rig. The setup remains
+     // frozen at opening time, so a long study can exhaust one bite.
+     const {lipPoint}=await import('/src/world/sip.ts')
+     const head=sitter.getObjectByName('Head')
+     const lip=lipPoint(g.guests[1].portrait)
+     const mouth=c.position.clone(),point=c.position.clone()
+     if(sitter.userData.snack?.level&&!sitter.userData.snack.piece.visible)g.time+=10
+     let lifted=false
+     for(let i=0;i<500&&!lifted;i++){
+       run(1)
+       const piece=sitter.userData.snack?.piece
+       if(!piece)await new Promise(ok=>setTimeout(ok,25))
+       else lifted=piece.visible&&piece.getWorldPosition(point).distanceTo(head.localToWorld(mouth.copy(lip)))<.05
+     }
+     if(!lifted)throw Error('A bite never reached the guest')
+     run(n)
+   }else if(view==='talk'||view.startsWith('queue')){
      const guest=view==='talk'?order:g.orders.find(o=>o.id==='line-'+(+view.slice(5)-1))
      if(!guest||!talk.frame(guest.customer,innerWidth,innerHeight,false))throw Error('Guest is not ready')
      r.sync(guest)
