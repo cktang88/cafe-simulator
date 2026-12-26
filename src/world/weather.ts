@@ -53,6 +53,42 @@ vec3 tarmac(vec3 c,vec3 p) {
   vec3 wet=mix(c*(.7-.27*gloss),reflected,(.18+.55*gloss)*fresnel);
   return mix(c,wet,rain);
 }
+// Pool of reflected amber beneath a street lamp. The four stems stand
+// on the curb and the two smaller sconces flank the shop entrance.
+float lanternFalloff(vec3 p,vec2 stem) {
+  vec2 d=p.xz-stem;
+  float side=dot(d,d);
+  float fall=2.98-p.y;
+  float beam=min(1.,fall*.52);
+  float cone=1.-smoothstep(.0,7.5,side);
+  return cone*cone*(.26+.74*beam)*smoothstep(.0,.34,fall);
+}
+vec3 nightStreet(vec3 c, vec3 p) {
+  vec3 amber=vec3(1.,.519,.218);
+  if(p.y<3.3) {
+    float light=lanternFalloff(p,vec2(-1.64,-16.52))
+      +lanternFalloff(p,vec2(14.55,-5.76))
+      +lanternFalloff(p,vec2(7.45,-.68))
+      +lanternFalloff(p,vec2(5.78,-10.54));
+    c+=amber*light*(.029+.39*sqrt(min(vec3(1.),max(vec3(.0),c))));
+  }
+  if(p.z> -10.2&&p.z< -8.04&&abs(p.x)<3.23&&p.y<3.5) {
+    vec3 d=vec3(abs(p.x)-1.38,p.y-2.161,p.z+8.621);
+    float edge=1.-smoothstep(.44,1.88,abs(d.x));
+    float beam=.32+1.34/(.29+dot(d,d));
+    float light=beam*edge*(1.-smoothstep(.15,1.44,abs(d.z)));
+    c+=light*amber*(.007+.32*sqrt(max(c,vec3(0.))));
+  }
+  // Grazing light across the gold leaf and its molding, on both returns.
+  bool front=abs(p.z+8.4)<.29&&abs(p.x)<5.3;
+  bool side=abs(p.x-5.4)<.29&&abs(p.z+1.85)<6.44;
+  if((front||side)&&p.y>3.61&&p.y<4.45){
+    vec3 pigment=max(c,vec3(.0));
+    float band=1.-smoothstep(.18,.407,abs(p.y-4.035));
+    c+=band*(.004+sqrt(pigment)*vec3(1.44,.986,.547));
+  }
+  return c;
+}
 vec3 streetLight(vec3 c,vec3 p) {
   float outside=pastWall(p);
   if(outside<=.012)return c;
@@ -62,7 +98,9 @@ vec3 streetLight(vec3 c,vec3 p) {
   vec3 afternoon=mix(vec3(.71,.71,.68),vec3(.39,.48,.58),cloud);
   vec3 air=mix(afternoon,vec3(.012,.028,.068),night);
   vec3 glow=mix(vec3(1.19,1.19,1.21),vec3(.37,.52,.81),night);
-  return mix(c,mix(c*glow,air,haze),onStreet);
+  vec3 street=mix(c*glow,air,haze);
+  if(night>.001&&exterior<1.5)street=mix(street,nightStreet(street,p),night);
+  return mix(c,street,onStreet);
 }
 `
 

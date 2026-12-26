@@ -84,9 +84,10 @@ function board(game:Game,d:Design,watch?:OnPrint) {
     // and mip filtering. Set the numbers in the same ink as the names and
     // give those strokes a little extra weight, leaving chalk prices in foil.
     const darkInk=contrast(ink,'#ffffff')>contrast(bg,'#ffffff')
+    const foilInk='#'+new T.Color(accent).lerp(new T.Color(ink),.43).getHexString()
     function numbers(text:string,y:number,maxWidth:number,price=false){
       c.font='800 44px '+sans
-      c.fillStyle=price&&!darkInk?accent:ink
+      c.fillStyle=price&&!darkInk?foilInk:ink
       if(darkInk){
         c.lineWidth=2;c.strokeStyle=ink;c.strokeText(text,256,y,maxWidth)
       }
@@ -132,12 +133,23 @@ export function printSigns(game:Game,d:Design,watch?:OnPrint) {
   const logo=canvasTex(512,512,c=>stamp(c,{...game.brand,color:'#ffffff'},256,256,252))
   const brand=game.brand.color
   const gold=readable(d.panels,d.paper)
+  // Matte stock controls noon glare. A small picture light tucked below
+  // the brass hinge keeps the price and hours readable in the evening.
+  const print=new T.MeshStandardMaterial({name:'Sidewalk menu',map:board(game,d,watch),roughness:1,color:0xbebebe})
+  print.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      #if defined(CAFE_SUN) || NUM_DIR_LIGHTS > 0
+        float nightPrint=1.-smoothstep(.1,1.67,directionalLights[0].color.g);
+        outgoingLight+=nightPrint*diffuseColor.rgb*vec3(1.25,1.08,.72);
+      #endif
+      #include <opaque_fragment>
+    `)
+  }
   return {
     fascia:foil(nameplate(game,d),gold),
     blade:foil(logo,brand),
     ground:readable(brand,d.paper),
     decal:foil(logo,'#edc780'),
-    // Matte stock keeps the pale signs below the film curve's white point.
-    board:new T.MeshStandardMaterial({name:'Sidewalk menu',map:board(game,d,watch),roughness:1,color:0xbebebe}),
+    board:print,
   }
 }

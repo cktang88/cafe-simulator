@@ -1,5 +1,5 @@
 // node tools/check-signs.mjs     FAST=1 OUT=frames/signs node tools/check-signs.mjs
-// Isolate the sidewalk in direct sunlight. Render through the game's actual
+// Isolate the sidewalk at opening and after dark. Render through the game's actual
 // camera, print material and film curve without building the rest of the café.
 import {strict as assert} from 'node:assert'
 import {mkdir,writeFile} from 'node:fs/promises'
@@ -45,7 +45,7 @@ try{
     const quick=useFast?(await import('/src/world/fast.ts')).fast(l.scene):null
     l.config.aperture.value=1.1
     l.config.focus.value=designView(l.camera,'sign',currentPlan(game.decor))
-    relight(l,lamps,7,'Sunny')
+    l.config.exterior.value=1
     const frames={}
     // In the clear, with no tree shadows. Only the print face needs drawing.
     lamps.sun.shadow.mapSize.set(64,64)
@@ -57,9 +57,12 @@ try{
       front.traverse(o=>{
         if(o.isMesh)o.visible=o.material.name==='Sidewalk menu'
       })
-      quick?.update()
-      l.render()
-      frames[name]=l.renderer.domElement.toDataURL('image/jpeg',.95)
+      for(const hour of [7,21]){
+        relight(l,lamps,hour,'Sunny')
+        quick?.update()
+        l.render()
+        frames[name+'-'+hour]=l.renderer.domElement.toDataURL('image/jpeg',.95)
+      }
       l.staticRoot.remove(front)
       dispose(front)
     }
@@ -71,14 +74,14 @@ try{
   const failures=[]
   for(const [name,image] of Object.entries(images)){
     const jpg=Buffer.from(image.split(',')[1],'base64')
-    if(OUT)await writeFile(OUT+'/'+name+'-7-Sunny-sign.jpg',jpg)
+    if(OUT)await writeFile(OUT+'/'+name+'-Sunny-sign.jpg',jpg)
     const pixels=await sharp(jpg).removeAlpha().raw().toBuffer()
     const price=spread(pixels,443,363,483,379)
     const hours=spread(pixels,428,427,504,446)
     console.log(name,'price',price.toFixed(2),'hours',hours.toFixed(2))
     if(Math.min(price,hours)<4.5)failures.push(name)
   }
-  assert.deepEqual(failures,[],'Faded prices or hours in direct sunlight')
+  assert.deepEqual(failures,[],'Faded prices or hours at opening or after dark')
 }finally{
   await browser.close()
   await server.close()
