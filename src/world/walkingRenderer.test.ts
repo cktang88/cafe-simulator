@@ -108,7 +108,7 @@ test('a walking guest keeps the WebGL jacket pigment on sleeves and off hands',a
   const actor=tri(-1,1,[.04,.04,.04])
   const m=actor.materials[0]
   m.flags|=4096|65536
-  m.dye=[.04,.38,.77,.04]
+  m.pigment=[.04,.38,.77,.04]
   engine.add(actor)
   const hand=tri(-1,2,[.04,.04,.04])
   hand.materials[0]={...m,id:3}

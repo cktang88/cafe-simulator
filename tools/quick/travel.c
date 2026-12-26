@@ -240,6 +240,7 @@ static V3 surface(const Target *t,Sample s,float *alpha){
     }
     result=add(result,emission(base,m->emit,nv,n.y,m->flags));
     if(skin>0)result=softSkin(result,tint,n,v,shade,skin);
+    if(m->flags>>17)result=workroom(result,color,p,v,n,rough,metal,m,alpha);
     if(m->flags&4088u)result=special(result,color,p,v,n,rough,m->flags,alpha);
   }
   result=lerp(env->fog,result,negativeExp(square(env->density/s.z)));

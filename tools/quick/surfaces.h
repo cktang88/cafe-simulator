@@ -107,10 +107,10 @@ static V3 emission(V3 base,V3 emission,float facing,float height,u32 flags){
 static V3 garment(const Material *m,V3 color,float panel){
   float ink=dot(color,(V3){.3f,.59f,.11f});
   if(m->flags&4096){
-    float fabric=panel*(m->midtone<.16f?1-smooth(.13f,.37f,ink):1);
-    return lerp(color,scale(m->dye,minf(2.35f,ink/m->midtone)),.92f*fabric);
+    float fabric=panel*(m->level<.16f?1-smooth(.13f,.37f,ink):1);
+    return lerp(color,scale(m->pigment,minf(2.35f,ink/m->level)),.92f*fabric);
   }
-  V3 warp=scale(m->dye,minf(1.45f,ink*8.2f));
+  V3 warp=scale(m->pigment,minf(1.45f,ink*8.2f));
   V3 pale=scale((V3){1.07f,1.015f,.91f},ink);
   return lerp(color,lerp(warp,pale,smooth(.17f,.5f,ink)),.82f);
 }
@@ -163,4 +163,54 @@ static V3 nightLights(V3 c,V3 p){
     lighting=add(lighting,scale(add(scale(white,.004f),mul(root(lighting),(V3){1.44f,.986f,.547f})),band));
   }
   return lerp(c,lighting,env->night);
+}
+
+static float backBulb(V3 p,V3 r,V3 at,float size,float rough){
+  V3 delta=sub(at,p);
+  float t=dot(delta,r);
+  if(t<=0)return 0;
+  float w=size+rough*__builtin_sqrtf(dot(delta,delta));
+  V3 miss=sub(delta,scale(r,t));
+  return smooth(0,.35f,t)*size*w/(dot(miss,miss)+w*w);
+}
+static float span(float x,float a,float b,float blur){
+  return smooth(a-blur,a+blur,x)*(1-smooth(b-blur,b+blur,x));
+}
+// Window jambs and the two workroom lights provide the missing near
+// reflections on cooler glass, glazed bowls and brushed stainless steel.
+static V3 workroom(V3 result,V3 color,V3 p,V3 v,V3 n,float rough,float metal,const Material *m,float *alpha){
+  const u32 flag=m->flags>>17,kind=flag&7;
+  const float eye=sat(dot(n,v)),edge=square(1-eye)*(1-eye);
+  const V3 r=sub(scale(n,2*eye),v);
+  float blur=maxf(.012f,rough*rough),glass=0;
+  if(r.x>.07f){
+    float distance=(2.54f-p.x)/r.x,w=.017f+distance*blur;
+    float z=p.z+distance*r.z,y=p.y+distance*r.y;
+    float arch=2.56f+.72f*__builtin_sqrtf(sat(1-square((z+1.03f)/1.27f)));
+    float rear=span(z,-2.3f,.24f,w)*span(y,1.04f,arch,w);
+    float prep=span(z,.887f,2.399f,w)*span(y,1.04f,3.146f,w);
+    float frame=minf(__builtin_fabsf(frac((z+2.3f)/.3175f+.5f)-.5f),__builtin_fabsf(frac((y-1.04f)/.38f+.5f)-.5f));
+    glass=sat(rear+prep)*smooth(.07f,.38f,r.x)*(1-.77f*ribbon(frame,.048f)/(1+6*w));
+  }
+  float bulb=flag&8?
+    backBulb(p,r,(V3){-1.108f,m->level,-1.007f},m->radius,blur)+backBulb(p,r,(V3){1.108f,m->level,-1.007f},m->radius,blur):
+    backBulb(p,r,(V3){0,m->level,-.775f},m->radius,blur)+backBulb(p,r,(V3){0,2.607f,-1.874f},m->radius,blur);
+  V3 warm=add(scale((V3){1,.772f,.523f},glass*1.58f),scale(m->pigment,bulb*2.52f));
+  if(kind==2){
+    *alpha=minf(.824f,*alpha+.624f*edge+.093f*maxf(maxf(warm.x,warm.y),warm.z));
+    return add(add(scale(result,.465f),scale(warm,.552f)),scale((V3){.245f,.193f,.164f},edge));
+  }
+  if(kind==3)return add(result,scale(warm,.058f+.166f*edge));
+  if(kind==4)return add(mul(result,lerp((V3){.56f,.412f,.335f},(V3){1,1,1.16f},smooth(.01f,.975f,eye))),scale(warm,.421f));
+  float s=r.x+.172f*p.x,band=ribbon(s+.756f,.047f+blur)+ribbon(s+.571f,.018f+blur)
+    +ribbon(s+.154f,.026f+blur)+ribbon(s-.382f,.049f+blur)+ribbon(s-.611f,.012f+blur)+ribbon(s-.864f,.034f+blur);
+  float frame=ribbon(s+.309f,.058f+blur)+ribbon(s-.118f,.034f+blur);
+  V3 local=add(scale(warm,.728f),scale((V3){1,.7f,.444f},band*__builtin_fabsf(r.z)*.613f/(1+13*blur)));
+  result=scale(mul(result,(V3){.855f,.791f,.738f}),1-.39f*frame);
+  result=add(result,add(scale(mul(color,local),.116f+.885f*sat(metal)),scale(warm,edge*.24f)));
+  if((flag&8)&&p.x>1.46f&&p.z>-.742f&&p.z<.473f&&p.y<2.42f){
+    float tube=ribbon(__builtin_fabsf(p.y-1.284f)-.53f,.21f);
+    result=add(result,scale((V3){.346f,.117f,.024f},tube*maxf(0,n.z+.38f)*(.15f+band)));
+  }
+  return result;
 }

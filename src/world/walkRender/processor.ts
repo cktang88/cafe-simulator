@@ -71,11 +71,11 @@ export function processor(api:Raster,sky:Sky){
       textures.set(map.id,at)
     }
     for(const mat of data.materials){
-      const p=heap.alloc(22*4)
+      const p=heap.alloc(23*4)
       heap.f(p,18).set(mat.values)
       heap.ui(p,18)[10]=mat.flags
       heap.ui(p+56,4).set(mat.maps.map(v=>first(textures,v)))
-      if(mat.dye)heap.f(p+72,4).set(mat.dye)
+      if(mat.pigment)heap.f(p+72,5).set(mat.pigment)
       materials.set(mat.id,p)
     }
     for(const e of data.meshes){

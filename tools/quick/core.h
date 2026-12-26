@@ -24,7 +24,8 @@ typedef struct {
    u32 flags;
    float nx,ny,bias;
    Texture *map,*normal,*surface,*metalmap;
-   V3 dye;float midtone;
+   // A woven pigment and diffuse midtone, or the fixture light and profile.
+   V3 pigment;float level,radius;
 } Material;
 
 typedef struct {float x,y,w;u32 clip;} Screen;
