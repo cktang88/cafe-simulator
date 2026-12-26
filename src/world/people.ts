@@ -37,20 +37,26 @@ function skinned(object: T.Object3D): object is T.SkinnedMesh {
   return 'isSkinnedMesh' in object
 }
 
-// Window glints on the cornea are view dependent. Their footprint expands
-// over sub-pixel reflections so the highlights remain stable at a distance.
+// A highlight may cover a whole pupil once the eye is only a few pixels
+// across. Filter the two window reflections and conserve their energy as
+// the projected footprint of a pixel grows. The upper lid shades the iris.
 function cornea(mat: T.MeshStandardMaterial) {
-  mat.roughness = .25
-  mat.color.multiplyScalar(1.07)
+  mat.roughness = .285
   mat.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 r = reflect(-normalize(vViewPosition), normal);
       vec2 windowUV = r.xy - vec2(.36, .31);
-      float extent = clamp(length(fwidth(r.xy)), .085, .5);
-      float glint = 1. - smoothstep(.04, .14 + extent * .4, length(windowUV));
+      float spread = length(fwidth(r.xy));
+      float radius = .13 + .3 * min(.65, spread);
+      float glint = 1. - smoothstep(.018, radius, length(windowUV));
       vec2 fillUV = r.xy - vec2(-.47, .22);
-      glint += .33 * (1. - smoothstep(.01, .11 + extent * .4, length(fillUV)));
-      outgoingLight += glint * smoothstep(.4, .73, r.z) * vec3(1.27, 1.18, 1.02);
+      glint += .24 * (1. - smoothstep(.01, .8 * radius, length(fillUV)));
+      float cover = .035 / (.035 + spread * spread);
+      float lid = .87 - .32 * smoothstep(-.16, .34, normal.y);
+      vec3 wet = totalSpecular * (.24 + .46 * cover);
+      outgoingLight = max(vec3(0.), outgoingLight - totalSpecular) * lid
+        + wet / (1. + wet * 2.4)
+        + glint * cover * smoothstep(.4, .73, r.z) * vec3(1.1, 1.04, .98);
       #include <opaque_fragment>
     `)
   }
@@ -80,8 +86,22 @@ function complexion(mat: T.MeshStandardMaterial) {
         #include <roughnessmap_fragment>
         vec3 albedo = diffuseColor.rgb;
         float warmth = (albedo.r - albedo.g) / max(albedo.r, .02);
-        faceSkin = smoothstep(.15, .39, warmth) * smoothstep(.025, .106, albedo.r);
-        roughnessFactor = mix(.91, clamp(roughnessFactor, .51, .73), faceSkin);
+        faceSkin = smoothstep(.14, .37, warmth) * smoothstep(.018, .093, albedo.r)
+                    * smoothstep(.09, .27, albedo.g / max(albedo.r, .02));
+        // The color maps already include warm bounce. Leave room for the
+        // actual timber, lamps and afternoon sun to tint the skin in-game.
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.91, .994, 1.16), faceSkin);
+        roughnessFactor = mix(.86, clamp(roughnessFactor, .456, .67), faceSkin);
+      `)
+      .replace('#include <opaque_fragment>', `
+        vec3 skin = max(outgoingLight - totalSpecular, vec3(0.));
+        float brightness = dot(skin, vec3(.299,.587,.114));
+        // Broaden and compress small highlights on curved cheeks and hands.
+        vec3 soft = mix(skin, vec3(brightness), .12)
+          / (1. + .29 * smoothstep(.24, 1.1, brightness))
+          + totalSpecular / (1. + 1.9 * totalSpecular);
+        outgoingLight = mix(outgoingLight, soft, faceSkin);
+        #include <opaque_fragment>
       `)
   }
 }
