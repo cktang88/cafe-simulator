@@ -17,12 +17,38 @@ export function hangLamps(l:Pick<Stage,'config'>,bounce:T.DirectionalLight,d:Int
   u.lampSettings.value.set((1080-d.drop)*.001,spread[d.shade],d.brightness*.01,d.diameter/310)
 }
 
+// Both the room and the moving cast receive light from the row nearest
+// their side of the central aisle. Interpolate between two fixtures using
+// the weighted mean direction and squared distance. The extra term is the
+// variance of their positions, so the midpoint never becomes a new bulb.
+export const diningLight=/* glsl */ `
+float diningIrradiance(vec3 p,vec3 n) {
+  float row=clamp((-p.z-2.12)/2.19,0.,2.);
+  float weight=smoothstep(.24,.76,fract(row));
+  float k=floor(row)+weight;
+  vec3 v=vec3(p.x<.0?-2.66:2.66,2.69-.06*abs(k-1.)+lampSettings.x,-2.12-2.19*k)-p;
+  float lateral=dot(v.xz,v.xz)+(2.19*2.19)*weight*(1.-weight);
+  // Opal shades diffuse light across both rows of tables. Metal shades
+  // keep the narrow pool directly below the fixture.
+  float opal=smoothstep(.74,1.26,lampSettings.y);
+  float radius=clamp(.18*lampSettings.w+.68*max(.0,v.y)*lampSettings.y+.55*opal,.26,2.56);
+  float beam=1.-smoothstep(.04,radius*radius,lateral);
+  float d2=lateral+v.y*v.y;
+  float incidence=dot(v,n)*inversesqrt(max(.001,d2));
+  float facing=max(.0,.13*opal+(1.-.13*opal)*incidence);
+  // Furniture intercepts some of the pool before it reaches the floor.
+  float clearance=.34+.66*smoothstep(.035,.68,p.y);
+  return beam*facing*clearance*smoothstep(.035,.51,v.y)/(1.+.32*d2);
+}
+`
+
 export const pendantLight=/* glsl */ `
 uniform vec4 lampSettings;
 uniform vec3 lampTint;
 uniform float taskLight;
-// Evaluate only the closest pendant in each run. Support fades to zero
-// before the midpoint of neighbouring tables. Use the room depth normals
+${diningLight}
+// Use the nearest bar pendant. Its narrow pool fades to zero
+// before the next station. Use the room depth normals
 // to light counters and seat cushions without bleaching their undersides.
 float spotIrradiance(vec3 p,vec3 n,vec3 light,float extent) {
   vec3 delta=light-p;
@@ -92,9 +118,9 @@ vec3 localLighting(vec3 c,vec3 p,vec3 n) {
     vec3 service=vec3(x,2.32,-.18);
     float down=0.;
     if(p.y<2.84){
-      float seating=spotIrradiance(p,n,fixture,1.09);
+      float seating=p.z< .46?diningIrradiance(p,n):0.;
       float bar=spotIrradiance(p,n,service,.945);
-      down=seating*1.66+bar*.92;
+      down=seating*1.71+bar*.92;
     }
     float up=0.;
     if(p.y>2.79){

@@ -132,6 +132,31 @@ try {
       draw('ceiling-'+shade)
       spill[shade]=pick(2.66,3.919,-2.12)
     }
+    // Compare the light falling on identical pieces of wood in the
+    // inner and outer table positions and directly below the pendant.
+    const {seating}=await import('/src/world/seating.ts')
+    const layout=Array(12).fill('bistro')
+    const [inner,outer]=seating(layout).slice(6,8)
+    camera.fov=58
+    camera.position.set(2.66,3.28,inner.z)
+    camera.lookAt(2.66,.74,inner.z)
+    camera.updateProjectionMatrix()
+    lens.config.focus.value=2.54
+    const bench=box(mounts,neutral,2.66,.70,inner.z,4.3,.08,3.8)
+    const seat=(name,shade,brightness=100)=>{
+      hangLamps(lens,fill,{...oak,shade,brightness})
+      draw('tables-'+name)
+      const y=bench.position.y+.04
+      return {
+        inner:pick(inner.x,y,inner.z),outer:pick(outer.x,y,outer.z),
+        under:pick(2.66,y,-4.31),between:pick(2.66,y,-3.215),
+      }
+    }
+    spill.dark=seat('off','globe',0)
+    spill.opal=seat('globe','globe')
+    spill.metal=seat('cone','cone')
+    bench.position.y=-.04
+    spill.floor=seat('floor','globe')
     dispose(mounts)
     quick?.dispose()
     lens.dispose()
@@ -156,6 +181,14 @@ try {
   assert.deepEqual(spill.on.end,spill.off.end)
   assert.ok(spill.side100[0]>spill.side0[0]+21)
   assert.ok(spill.globe[0]>spill.cone[0]+18)
+  const {opal,dark,metal,floor}=spill
+  for(const seat of ['inner','outer']){
+    assert.ok(opal[seat][0]>dark[seat][0]+20,'dark table at '+seat)
+    assert.ok(opal[seat][0]>metal[seat][0]+12,'shade has no effect at '+seat)
+    assert.ok(opal[seat][0]>floor.under[0],'a brighter floor than table at '+seat)
+  }
+  assert.ok(metal.under[0]>dark.under[0]+25,'cone lost its pool')
+  assert.ok(opal.between[0]>dark.between[0]+15&&opal.between[0]<opal.under[0],'row transition')
   const sample=name=>tints.find(s=>s.name===name)
   assert.ok(sample('normal').core[1]>sample('dim').core[1]+55)
   assert.ok(sample('bright').core[1]>sample('normal').core[1]+6)

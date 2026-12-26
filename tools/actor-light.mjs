@@ -84,6 +84,7 @@ try{
     figure.material=new MeshBasicMaterial({color:0x69594b})
     l.actors.add(guest)
     l.render(true,true)
+    let expectedDraws=2
     const probes={}
     function measure(id,{x=-.61,z=.35,bulb=2200,brightness=100,shade='globe',night=1,cloud=0}={}){
       guest.position.set(x,0,z)
@@ -93,7 +94,7 @@ try{
       l.render(false,false)
       probes[id]={top:sample(x,1.45,z),side:sample(x,1.13,z+.15)}
       if(gl.getError())throw Error('GL error at '+id)
-      if(drawCount!==2)throw Error('Moving figure invalidated the cached room')
+      if(drawCount!==expectedDraws)throw Error('Moving figure invalidated the cached room')
     }
     measure('off',{brightness:0})
     measure('warm')
@@ -105,6 +106,19 @@ try{
     measure('cone',{x:0,z:-.88,shade:'cone'})
     measure('edgeL',{x:.326})
     measure('edgeR',{x:.354})
+    const {seating}=await import('/src/world/seating.ts')
+    const [inner,outer]=seating(Array(12).fill('bistro')).slice(6,8)
+    camera.position.set(2.66,4.7,-1.93)
+    camera.lookAt(2.66,1.2,-4.2)
+    l.render(true,true)
+    expectedDraws++
+    const seat=inner.seats[1]
+    measure('tableOff',{...seat,brightness:0})
+    measure('table',{...seat})
+    measure('tableCone',{...seat,shade:'cone'})
+    measure('banquette',outer.seats[1])
+    measure('rowL',{x:2.22,z:-3.23})
+    measure('rowR',{x:2.22,z:-3.2})
     l.dispose()
     return {results:samples,probes}
   })
@@ -130,6 +144,11 @@ try{
   assert.ok(sun.top[0]<rain.top[0]&&rain.top[0]<warm.top[0])
   assert.ok(pay.top[0]>cone.top[0]+2)
   assert.ok(Math.abs(edgeL.top[0]-edgeR.top[0])<=3)
+  const {table,tableOff,tableCone,banquette,rowL,rowR}=probes
+  assert.ok(table.top[0]>tableOff.top[0]+9)
+  assert.ok(banquette.top[0]>tableOff.top[0]+9)
+  assert.ok(table.top[0]>tableCone.top[0]+6)
+  assert.ok(Math.abs(rowL.top[0]-rowR.top[0])<=3)
 }finally{
   await browser.close()
   await server.close()

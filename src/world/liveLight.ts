@@ -1,3 +1,4 @@
+import {diningLight} from './pendantLight'
 import * as T from 'three'
 
 // Keep the baked room and its sun depth intact while the cast moves. The
@@ -93,6 +94,7 @@ uniform float shadowStep;
 uniform float sunStrength;
 uniform vec4 lampSettings;
 uniform vec3 lampTint;
+${diningLight}
 float linearDepth(float d){
  return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
 }
@@ -143,13 +145,7 @@ vec3 castLamps(vec3 c,vec2 uv,float depthValue,float z,vec2 slope){
     vec3 lamp=vec3(start+stepX*blend,2.32,-.18);
     flux=shadeFalloff(lamp-p,n,2.8*blend*(1.-blend));
   }
-  if(p.z< -.34){
-    float k=clamp((-p.z-2.12)/2.19,0.,2.);
-    float blend=smoothstep(.29,.71,fract(k));
-    float row=floor(k)+blend;
-    vec3 lamp=vec3(sign(p.x)*2.66,2.69-.06*abs(row-1.),-2.12-2.19*row);
-    flux+=1.45*shadeFalloff(lamp-p,n,3.8*blend*(1.-blend));
-  }
+  if(p.z< .46)flux+=3.28*diningIrradiance(p,n);
   float edge=1.-smoothstep(.007,.028,(abs(slope.x)+abs(slope.y))/z);
   float strength=.372*lampSettings.z*max(night,.31*cloud)*edge;
   return c+strength*flux*lampTint*sqrt(clamp(c,vec3(.0),vec3(.74)));
@@ -187,6 +183,12 @@ vec3 finishCast(vec3 col,vec2 uv){
  // that straddle a silhouette, e.g. a strand of hair against a window.
  vec2 slope=vec2(dFdx(z),dFdy(z));
  vec2 grad=clamp(.74*slope,vec2(-.0066),vec2(.0066))*step(abs(slope),vec2(.026));
+ bool lit=(night>.001||cloud>.1)&&exterior==1.&&lampSettings.z>.0;
+ // Blend the two-pixel depth slope with the plane through nearby samples
+ // on the same cheek or sleeve. Fitting the slope with the existing taps
+ // softens individual facets under warm light without blurring the color.
+ vec3 plane=vec3(1.16,1.16,0.);
+ vec2 shift=vec2(.0);
  for(int i=0;i<samples;i++){
    float t=(float(i)+grain)/float(samples);
    v=mat2(-.73737,.67549,-.67549,-.73737)*v;
@@ -194,8 +196,16 @@ vec3 finishCast(vec3 col,vec2 uv){
    vec2 p=uv+pixel*stepPx;
    float nearD=texture2D(peopleDepth,p).r;
    if(moving||nearD<texture2D(depth,p).r-.00000015){
-     float delta=z-linearDepth(nearD)+clamp(dot(stepPx,grad),-.026,.026);
+     float dz=linearDepth(nearD)-z;
+     float delta=-dz+clamp(dot(stepPx,grad),-.026,.026);
      ao+=smoothstep(bias,bias*4.,delta-.004*t)*(1.-smoothstep(.034,.158,delta));
+     if(moving&&lit){
+       vec2 offset=floor(stepPx+.5);
+       float error=dz-dot(offset,slope);
+       float weight=(1.-smoothstep(.004,.018,abs(error)))/max(1.,dot(offset,offset));
+       plane+=weight*offset.xyx*offset.xyy;
+       shift+=weight*offset*error;
+     }
    }
    if(moving){
      vec2 tap=uv+v*pixel*sqrt(t)*max(.81,blur);
@@ -207,7 +217,8 @@ vec3 finishCast(vec3 col,vec2 uv){
  }
  if(moving){
    col=mix(col,sum/max(w,.001),.42+.48*smoothstep(.63,2.1,blur));
-   if((night>.001||cloud>.1)&&exterior==1.&&lampSettings.z>.0){
+   if(lit){
+     slope+=(plane.yx*shift-plane.z*shift.yx)/(plane.x*plane.y-plane.z*plane.z);
      col=castLamps(col,uv,d,z,slope);
    }
    col*=max(.48,1.06-dot(uv-.5,uv-.5)*.89);
