@@ -37,9 +37,9 @@ try{
    const l=store.lens
    l.select(stage)
    const {renderer:r,camera:c,staticRoot:shop}=l
-   const trim=stage.visibility
-   const {cpuMask}=await import('/src/world/clip/frame.ts')
-   const mask=await cpuMask(shop,await fetch('/engine/raster.wasm').then(r=>r.arrayBuffer()))
+   const mask=stage.visibility
+   const {visibleGeometry}=await import('/src/world/visibility.ts')
+   const trim=visibleGeometry(shop)
    const gl=r.getContext()
    const pix=new Uint8Array(4)
    l.resize(innerWidth,innerHeight,density)
@@ -79,6 +79,7 @@ try{
    }
    const cold=draw(true,true)
    const total=sum(shop,'')
+   await mask?.ready
    window.record=(mode,number)=>{
      c.position.copy(pos)
      c.quaternion.copy(dir)
@@ -92,19 +93,8 @@ try{
      l.scene.overrideMaterial=mode==='flat'?plain:null
      l.config.quality.value=mode==='full'?1:0
      r.setOpaqueSort(mode==='near'?near:null)
-     stage.visibility=mode==='travel'||mode==='mask'?undefined:trim
-     let data
-     const before=performance.now()
-     if(mode==='mask'){
-       for(const update of l.detail)update(c,true)
-       data=mask.render(c,gl.drawingBufferWidth,gl.drawingBufferHeight)
-     }
-     const submit=Math.round(performance.now()-before)
+     stage.visibility=mode==='travel'?undefined:mode==='mask'?mask:trim
      const frame=draw(mode!=='cached',false,mode==='travel'||mode==='trim'||mode==='mask')
-     if(data){
-       frame.push(submit,data.keep,data.memory)
-       mask.restore()
-     }
      return {frame,image:number===0||angles?r.domElement.toDataURL('image/png'):null}
    }
    return {build,cold,total,structure,geometry:geometry.sort((a,b)=>b[0]-a[0]).slice(0,30)}
@@ -112,7 +102,7 @@ try{
  console.log('Build',sample.build,'cold',sample.cold,'geometry',sample.total)
  await writeFile(OUT+'/scene.json',JSON.stringify(sample,null,2))
  const stages={}
- for(const mode of (MODES??'standard,travel,trim,full,cached').split(',')){
+ for(const mode of (MODES??'standard,travel,trim,mask,full,cached').split(',')){
    const frames=[]
    let cpu
    for(let i=0;i<=+REPEAT;i++){

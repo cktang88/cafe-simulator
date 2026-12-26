@@ -262,7 +262,7 @@ export class Lens {
     const visible=travel&&!shadow&&this.software?this.stage.visibility:null
     if(visible){
       try{
-        visible.trim(this.camera)
+        visible.trim(this.camera,this.raw.width,this.raw.height)
         r.render(this.scene,this.camera)
       }finally{visible.restore()}
     }else r.render(this.scene,this.camera)

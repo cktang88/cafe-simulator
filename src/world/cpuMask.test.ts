@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {cpuMask} from './clip/frame'
+import {visibleGeometry} from './visibility'
 
 const moduleBytes=Uint8Array.from(readFileSync('public/engine/raster.wasm')).buffer
 const camera=()=>new T.PerspectiveCamera(48,1,.014,70)
@@ -80,3 +81,45 @@ test('do not retain stale passages after invisible, rebuilt or moved meshes',asy
   assert.equal(near.geometry,replacement)
 })
 
+
+test('failed, corrupt and late modules retain ordinary visibility and restore geometry',async()=>{
+  const scene=new T.Group()
+  const wall=plane(2,-2)
+  scene.add(wall)
+  const geometry=wall.geometry
+  for(const source of [
+    ()=>Promise.reject(new Error('Offline')),
+    async()=>new ArrayBuffer(4),
+    async()=>moduleBytes,
+  ]){
+    const filter=visibleGeometry(scene,source)
+    await filter.ready
+    const before=filter.trim(camera(),330,250)
+    if(before)assert.ok(before.keep>0)
+    filter.restore()
+    assert.equal(wall.geometry,geometry)
+    assert.equal(filter.trim(camera(),4100,2200),undefined)
+    assert.notEqual(wall.geometry,geometry)
+    filter.restore()
+    assert.equal(wall.geometry,geometry)
+    filter.dispose()
+  }
+  let resume!:(buf:ArrayBuffer)=>void
+  const filter=visibleGeometry(scene,()=>new Promise(r=>resume=r))
+  filter.dispose()
+  resume(moduleBytes)
+  await filter.ready
+  assert.equal(wall.geometry,geometry)
+})
+
+test('the loaded visibility pass selects a real subset of a covered draw',async()=>{
+  const root=new T.Group()
+  const shelf=plane(2,-1),hidden=plane(.4,-2)
+  root.add(shelf,hidden)
+  const filter=visibleGeometry(root,async()=>moduleBytes)
+  await filter.ready
+  const data=filter.trim(camera(),256,165)
+  assert.ok(data?.keep&&data.memory<3000000)
+  filter.restore()
+  filter.dispose()
+})

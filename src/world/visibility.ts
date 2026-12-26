@@ -1,4 +1,15 @@
 import * as T from 'three'
+import {cpuMask} from './clip/frame'
+
+// The optional module is shared across rooms. A blocked wasm fetch leaves
+// ordinary clipping available, and never delays the first scene render.
+let shared:Promise<ArrayBuffer>|undefined
+function rasterBytes(){
+  if(!shared)shared=fetch(import.meta.env.BASE_URL+'engine/raster.wasm')
+    .then(res=>{if(!res.ok)throw Error('Missing visibility module');return res.arrayBuffer()})
+    .catch(err=>{shared=undefined;throw err})
+  return shared
+}
 
 // The software driver still sets up every triangle of any draw touching
 // the frustum. Retain whole draws for shadows. On an ordinary camera pass,
@@ -67,7 +78,13 @@ export function trimmedGeometry(src:T.BufferGeometry){
   }
 }
 
-export function visibleGeometry(root:T.Group){
+export function visibleGeometry(root:T.Group,load?:()=>Promise<ArrayBuffer>){
+  let active=true
+  let optimizer:Awaited<ReturnType<typeof cpuMask>>|undefined
+  const ready=load?.().then(bytes=>cpuMask(root,bytes)).then(pass=>{
+    if(active)optimizer=pass
+    else pass.dispose()
+  }).catch(()=>{})
   const vp=new T.Matrix4(),mvp=new T.Matrix4(),frustum=new T.Frustum()
   const eye=new T.Vector3(),local=new T.Vector3()
   type Geometry=T.BufferGeometry
@@ -95,12 +112,23 @@ export function visibleGeometry(root:T.Group){
     o.geometry=reduced.geo
   }
   function restore(){
+    optimizer?.restore()
     for(let i=0;i<meshes.length;i++)meshes[i].geometry=originals[i]
     meshes.length=originals.length=0
   }
   return {
-    trim(camera:T.PerspectiveCamera){
-      if(originals.length)restore()
+    ready,
+    trim(camera:T.PerspectiveCamera,w=0,h=0){
+      restore()
+      if(optimizer&&w*h>0&&camera.near===.014){
+        try{return optimizer.render(camera,w,h)}
+        catch{
+          // Restore all object references even if a large renovation
+          // exhausts the local memory budget midway through a frame.
+          optimizer.dispose()
+          optimizer=undefined
+        }
+      }
       root.updateWorldMatrix(true,true)
       camera.updateMatrixWorld()
       eye.setFromMatrixPosition(camera.matrixWorld)
@@ -109,6 +137,18 @@ export function visibleGeometry(root:T.Group){
       root.traverseVisible(prepare)
     },
     restore,
-    dispose(){restore();for(const e of cache.values())e.reduced?.dispose();cache.clear()},
+    dispose(){
+      active=false
+      restore()
+      optimizer?.dispose()
+      optimizer=undefined
+      for(const e of cache.values())e.reduced?.dispose()
+      cache.clear()
+    },
   }
+}
+
+
+export function softwareVisibility(root:T.Group){
+  return visibleGeometry(root,typeof WebAssembly!=='undefined'?rasterBytes:undefined)
 }

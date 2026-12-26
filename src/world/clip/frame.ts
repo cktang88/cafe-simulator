@@ -58,10 +58,10 @@ function entry(mesh:T.Mesh,heap:Heap){
   const out=p.count<65535?new Uint16Array(count):new Uint32Array(count)
   const staging=new T.BufferAttribute(out,1).setUsage(T.DynamicDrawUsage)
   geo.setIndex(staging)
-  const indexVersion=g.index?.version
+  const index=g.index,indexVersion=index?.version
   return {mesh,src:g,geo,n,data,update,
     valid:()=>mesh.geometry===g&&mesh.material===material&&g.attributes.position===p&&
-      indexVersion===g.index?.version&&g.drawRange.start===0&&g.drawRange.count>=count,
+      index===g.index&&indexVersion===g.index?.version&&g.drawRange.start===0&&g.drawRange.count>=count,
     expose(){
       const size=heap.uint(visible-4,1)[0]
       if(size){
@@ -85,12 +85,13 @@ export async function cpuMask(root:T.Group,bytes:ArrayBuffer){
   const vp=new T.Matrix4(),frustum=new T.Frustum()
   const mtx=heap.alloc(16*4),target=heap.alloc(16),objects=heap.alloc(4096*32)
   const list:Item[]=[],seen=new Map<T.Mesh,Item>()
-  const on=new Set<Item>()
+  const on=new Set<Item>(),cameraLayers=new T.Layers()
   let capacity=0,cached=0,pixels=0,samples=0
   function prepare(o:T.Object3D){
     if(!(o instanceof T.Mesh)||o instanceof T.SkinnedMesh||o instanceof T.InstancedMesh||
       o instanceof T.BatchedMesh||Array.isArray(o.material)||o.morphTargetInfluences||!o.frustumCulled||
       !o.material.visible||!o.material.depthTest||o.material.isShaderMaterial||
+      !cameraLayers.test(o.layers)||o.material.wireframe||
       o.material.polygonOffset||o.material.clippingPlanes?.length||o.material.displacementMap||
       !o.geometry.attributes.position||!frustum.intersectsObject(o))return
     let item=seen.get(o)
@@ -105,8 +106,11 @@ export async function cpuMask(root:T.Group,bytes:ArrayBuffer){
     on.add(item)
   }
   function render(camera:T.PerspectiveCamera,w:number,h:number){
+    if(on.size)restore()
+    if(w<=0||h<=0||w*h>2800000)throw Error('Unexpected visibility size')
     root.updateWorldMatrix(true,true)
     camera.updateMatrixWorld()
+    cameraLayers.mask=camera.layers.mask
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(vp)
     on.clear()

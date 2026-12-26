@@ -1,6 +1,6 @@
 import type {Game} from '../sim'
 import {dispose} from './build'
-import {visibleGeometry} from './visibility'
+import {softwareVisibility} from './visibility'
 import {fast} from './fast'
 import {Lens,Stage} from './lens'
 import {ready} from './readiness'
@@ -17,7 +17,7 @@ async function assemble(lens:Lens,g:Game,view:View){
     cast=await room(stage,g,view,software)
     await ready()
     const simpler=software?fast(stage.scene):null
-    if(software)stage.visibility=visibleGeometry(stage.staticRoot)
+    if(software)stage.visibility=softwareVisibility(stage.staticRoot)
     return {
       stage,room:cast,simpler,
       dispose(){
