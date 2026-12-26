@@ -200,7 +200,11 @@ export function Floor(props:Props){
  </div>
  {floor?<div className="preopen"><span className="eyebrow">{g.weather}</span><h2>Before opening</h2></div>:<div className="preopen"><span className="eyebrow">Behind the counter</span><h2>{sceneName}</h2></div>}</>}
  </>:<>
- <div className="shift-status"><span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span> <button title="Team on duty" onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button><button title="Seating and house rules" onClick={()=>go('policies')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button><span>{g.today.served} served</span></div>
+ <div className="shift-status">
+ <span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span>
+ <button title="Team on duty" aria-label="Team on duty" aria-description={hired.length+' on shift'} onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button>
+ <button title="Seating and house rules" aria-label="Seating and house rules" aria-description={occupied(g)+' of '+seats(g)+' seats taken'} onClick={()=>go('policies')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button>
+ <span>{g.today.served} served</span></div>
  {o?<><div className="queue">
  <Handoff {...props}/>
  <div className="queue-roll">

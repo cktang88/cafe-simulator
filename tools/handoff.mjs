@@ -57,9 +57,11 @@ try{
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
     const issues=await page.evaluate(()=>{
       const problems=[]
-      for(const b of document.querySelectorAll('.handoff,.queue-item[aria-pressed=true],.ticket button.wide,.unpause')){
+      for(const b of document.querySelectorAll('.handoff,.queue-item[aria-pressed=true],.ticket button.wide,.unpause,.shift-status button,.speaker')){
         const {x,y,width,height}=b.getBoundingClientRect()
+        if(!width)continue
         if(b.matches('.handoff')&&(width<90||height<44))problems.push('small handoff')
+        if(b.matches('.shift-status button,.speaker')&&(width<43||height<35))problems.push('small '+b.title)
         if(!b.contains(document.elementFromPoint(x+width/2,y+height/2)))problems.push('blocked '+b.className)
       }
       const roll=document.querySelector('.queue-roll')
@@ -68,6 +70,13 @@ try{
     })
     assert.deepEqual(issues,[],width+'×'+height+' '+issues)
     await capture('ready-'+width)
+  }
+
+  for(const [name,tab] of [['Seating and house rules','House rules'],['Team on duty','Your team']]){
+    await button(name).tap()
+    await page.getByText(tab,{exact:true}).first().waitFor()
+    await button('Close panel').tap()
+    assert.equal(await selected.innerText(),reading.customer)
   }
 
   // Reaching the end of the queue must not displace the handoff.

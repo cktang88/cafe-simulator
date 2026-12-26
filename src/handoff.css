@@ -32,3 +32,15 @@
 @media(max-width:760px) and (max-height:720px) and (orientation:portrait){
  .handoff+.queue-roll{display:grid;grid-template-columns:44px 44px}
 }
+
+/* Keep service controls reachable between the clock and first guest. */
+.service .shift-status button{min-width:44px;min-height:38px}
+@media(max-width:760px) and (min-height:561px){
+ .service .shift-status{top:96px;gap:4px}
+ .service .shift-status button{gap:5px;padding-inline:3px}
+ .service .pace button{min-width:40px;height:33px}
+ .service .ticket button.wide{min-height:42px}
+}
+@media(max-width:760px),(max-height:560px){
+ .service .ticket h2 .speaker{min-height:36px;margin-block:-4px}
+}
