@@ -27,6 +27,7 @@ const fixture = `
   }))
   window.enter=v=>{room=v;focus=null;draw()}
   window.deepLink=()=>{focus={bay:'dairy',item:'oat'};draw()}
+  window.walkUp=bay=>{focus={bay};draw()}
   window.openCafe=()=>{openDay(g);draw()}
   window.advance=seconds=>{tick(g,seconds);draw()}
   window.valid=()=>validateGame(g)
@@ -73,6 +74,11 @@ async function screen(t){
 
 test('inventory orders, ready trays and quick bake work on desktop, phone and landscape', {timeout:65000},async t=>{
   const {click,page,errors,shot}=await screen(t)
+  await page.evaluate(()=>walkUp('dairy'))
+  await page.getByRole('combobox',{name:'Ingredient'}).waitFor()
+  await page.evaluate(()=>placeShelves())
+  await page.getByRole('button',{name:'Inspect Whole milk'}).waitFor()
+  await click('Close station')
   await page.evaluate(()=>deepLink())
   await page.getByRole('combobox',{name:'Ingredient'}).waitFor()
   await page.evaluate(()=>placeShelves())

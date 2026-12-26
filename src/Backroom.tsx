@@ -466,13 +466,13 @@ export function Backroom(props:Props){
   useLayoutEffect(()=>{
     if(active)close.current?.focus({preventScroll:true})
   },[active])
-  const ingredient=bay && bay in stockBays ? focus?.item : undefined
-  // A link from the inventory book arrives directly on a specific shelf.
-  // Bind its projected pick areas to this instance of the back room.
+  const ingredient=bay && bay in stockBays ? focus?.item??stockBays[bay as StockBay][0] : undefined
+  // The inventory book picks an ingredient. Walk mode can also arrive at
+  // the entire bay, so match its initial camera and labels to the selector.
   useLayoutEffect(()=>{
-    if(ingredient && focus && focus.shelves!==setZones){
+    if(ingredient && focus && (focus.shelves!==setZones||!focus.item)){
       setZones([])
-      onFocus({...focus,shelves:setZones})
+      onFocus({...focus,item:ingredient,shelves:setZones})
     }
   },[focus,ingredient,onFocus])
   useLayoutEffect(()=>{area.current?.scrollTo(0,0)},[bay,ingredient,focus?.load,focus?.pull])
