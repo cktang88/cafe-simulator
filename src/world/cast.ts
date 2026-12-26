@@ -1,3 +1,4 @@
+import {resolveDesign} from '../sim/design'
 import * as T from 'three'
 import {onDuty,type Game,type Order} from '../sim'
 import {dispose as clearSetting} from './build'
@@ -48,7 +49,7 @@ function nextStage(a:Actor,stage:Stage) {
 // Actor lifetimes span the ticket, visit and walk back out. Simulation
 // identity and sales stay in the game. This module owns only visual state.
 export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
-  const floor=new FloorRoutes(g.decor.layout,g.decor.pieces)
+  const floor=new FloorRoutes(g.decor.layout,g.decor.pieces,resolveDesign(g.decor.theme,g.decor.design).foliage)
   const people=new Map<string,Actor>(), tables=new Map<string,Seat[]>()
   const leaves=['arrivals','departures'].map((name,i)=>({
     leaf:l.actors.getObjectByName(name),side:i?1:-1,angle:0,

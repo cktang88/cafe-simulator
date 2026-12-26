@@ -14,7 +14,7 @@ test('the entrance, register and chair approaches connect even with every slot f
     assert.equal(seats.length,capacity)
     for(const seat of seats){
       const target=room.beside(seat)
-      assert(distance(target,seat)<.96,'chair turn is too long')
+      assert(distance(target,seat)<.96,JSON.stringify({seat:seat.id,layout:layout[0],target}))
       for(const start of [entry,lane(0),exit]){
         const route=room.route(start,target)
         assert.deepEqual(route.at(-1),target)
@@ -65,6 +65,26 @@ test('rotating a plan stamp points the drawn bistro chairs down the actual seati
         const a=f.seats[0], b=f.seats[1]
         const dx=b.x-a.x,dz=b.z-a.z
         assert.ok(Math.abs(Math.cos(angle)*dz-Math.sin(angle)*dx)<.00001)
+      }
+    }
+  }
+})
+
+test('pots never overlap a seat or a table, including rotated booths and corner positions',async()=>{
+  const {planters}=await import('./planting')
+  for(const density of ['garden','spare','none'] as const){
+    const pots=planters(density)
+    assert.equal(pots.length,density==='none'?0:density==='garden'?4:2)
+    for(const layout of decorCatalog.map(item=>Array(12).fill(item.id)))for(let turns=0;turns<4;turns++){
+      const plan=layout.map(()=>({turns}))
+      const space=new FloorRoutes(layout,plan,density)
+      for(const pot of pots){
+        assert.equal(space.clear(pot,.01),false)
+        assert(space.clear(pot,pot.radius+.02,-2),JSON.stringify({layout:layout[0],turns,pot}))
+      }
+      for(const f of seating(layout,plan))for(const s of f.seats){
+        const side=space.beside(s)
+        assert(distance(s,side)<.96,JSON.stringify({layout:layout[0],turns,seat:s.id,side}))
       }
     }
   }

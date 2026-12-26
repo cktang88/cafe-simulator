@@ -1,3 +1,4 @@
+import {planters} from './planting'
 import {relight} from './daylight'
 import {liveSigns} from './liveSigns'
 import {dressedShelves} from './larder'
@@ -77,6 +78,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    }
    seats=decor.seats
    colliders=[...decor.boxes,
+     ...planters(m.design.foliage).map(({x,z,radius:r})=>new T.Box3(vec(x-r,0,z-r),vec(x+r,1.56,z+r))),
      new T.Box3(vec(-5,0,-.53),vec(2.46,1.47,.54)),
      new T.Box3(vec(-5,0,3.426),vec(5,1.4,4.35)),
      new T.Box3(vec(-5,0,-1.83),vec(-4.46,3,1.9))]

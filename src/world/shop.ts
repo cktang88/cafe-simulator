@@ -1,3 +1,4 @@
+import {planters} from './planting'
 import type {OnPrint} from './liveSigns'
 import {readable} from '../design/contrast'
 import {washup} from './washup'
@@ -107,26 +108,40 @@ export async function props(m:Palette){
  const g=new T.Group()
  if(m.design.foliage==='none')return g
  const [plant,fern]=await Promise.all(['potted_plant_04','fern_02'].map(model))
- for(const [x,z,s] of [[-1.69,-7.35,1.31],[1.55,-7.36,1.42],[4.42,-.67,1.32],[-3.96,-1.65,1.17]]){
-  if(m.design.foliage==='spare'&&z>-2)continue
-  const p=group(g,x,0,z)
+ const soil=mat(0x302218,.94)
+ for(const {x,z,scale:s,yaw,index:i} of planters(m.design.foliage)){
+  const p=group(g,x,0,z,yaw)
   p.scale.setScalar(s)
-  const pot=group(p)
-  lathe(pot,m.ceramic,[[0,.001],[.177,.001],[.253,.411],[.242,.432],[.214,.427],[.2,.352]],32)
-  cyl(p,m.trim,0,.385,0,.219,.018)
-  const stem=rod(p,m.trim,[0,.39,0],[.03,1.14,.04],.024,.014,8)
-  for(let k=0;k<3;k++){
-    const c=fern.children[k].clone()
-    place(p,c,0,.584+.225*k,0,2*k)
-    c.scale.setScalar(1.13-.095*k)
+  const glaze=i===1?m.accent:i===2?m.trim:m.ceramic
+  const narrow=i%2===1
+  lathe(p,glaze,narrow?[[0,.001],[.142,.001],[.164,.027],[.195,.26],[.22,.326],[.226,.376],
+    [.216,.401],[.19,.403],[.184,.354]]:[[0,.001],[.177,.001],[.253,.411],[.242,.432],[.214,.427],[.2,.352]],32)
+  const y=narrow?.368:.385
+  cyl(p,soil,0,y,0,narrow?.187:.216,.018)
+  if(!narrow)cyl(p,m.brass,0,.354,0,.245,.012,.242,32)
+  const height=[1.31,1.51,1.13,.885][i]
+  rod(p,m.trim,[0,y,0],[.03,height,.04],.024,.012,9)
+  for(let k=0;k<4;k++){
+    const leaf=fern.children[(k+i)%4].clone()
+    const level=.24+.76*k/3
+    place(p,leaf,.03*level,y+(height-y)*level,.04*level,2.2*k)
+    const spread=(i<2?.79:.942)*(1.04-.065*k)
+    leaf.scale.set(spread,1.03,spread)
   }
-  shade(g,x,.001,z,.88,.96,.68)
+  shade(g,x,.001,z,.88*s,.96*s,.68)
  }
- for(const [x,y,z,s] of [[4.82,.79,-.6,1.45],[-4.72,2.98,-.22,1.75],[2.2,.946,3.86,1.65],[1.068,barY,.299,.93],[-2.28,.945,3.94,1.15]]){
-  if(m.design.foliage==='spare'&&y<2)continue
-  const o=place(g,plant.clone(),x,y,z)
+ // Keep the tallest table accessories behind the working area. A small
+ // bronze cachepot echoes the window catches and espresso machine trim.
+ for(const [i,[x,y,z,s]] of [[4.825,.792,-.407,1.26],[2.2,.94,3.846,1.51],[-2.28,.94,3.933,1.12]].entries()){
+  if(m.design.foliage==='spare'&&i!==1)continue
+  const o=place(g,plant.clone(),x,y,z,i*2.25-.61)
   o.scale.setScalar(s)
-  shade(g,x,y,z,.311,.311,.62)
+  const pot=o.getObjectByName('potted_plant_04_pot')
+  if(pot instanceof T.Mesh){
+    pot.material=[m.accent,m.brass,m.ceramic][i]
+    pot.userData={...pot.userData,localPaint:true}
+  }
+  shade(g,x,y,z,.29*s,.29*s,.62)
  }
  return batch(g)
 }

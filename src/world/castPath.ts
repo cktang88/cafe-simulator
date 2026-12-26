@@ -1,3 +1,4 @@
+import {planters,type Greenery} from './planting'
 import { local, seating, type Point, type Pose, type Seat, type LayoutTurns } from './seating'
 
 export const distance=(a:Point,b:Point)=>Math.hypot(b.x-a.x,b.z-a.z)
@@ -23,7 +24,10 @@ export class FloorRoutes {
   private parent=new Int16Array(count)
   private access=new Map<string,Point>()
 
-  constructor(layout:(string|null)[],pieces?:LayoutTurns) {
+  constructor(layout:(string|null)[],pieces?:LayoutTurns,foliage:Greenery='garden') {
+    for(const pot of planters(foliage)){
+      this.fixtures.push({x:pot.x,z:pot.z,r:pot.radius,c:1,s:0,w:0,d:0,slot:-2})
+    }
     for(const f of seating(layout,pieces)) {
       const add=(p:Pose,r:number,w=0,d=0)=>this.fixtures.push({
         x:p.x,z:p.z,r,w,d,c:Math.cos(p.yaw),s:Math.sin(p.yaw),slot:f.slot,
