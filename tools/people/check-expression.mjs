@@ -60,6 +60,25 @@ try {
     assert(unhappy<.18 && received>.9,reason)
     console.log('Verified guest',id,'gaze, speech, gesture, blink and service reaction')
   }
+  const lashes=await page.evaluate(async()=>{
+    const {makePerson}=await import('/src/world/people.ts')
+    const gaps=[]
+    for(const key of ['guest0','guest1','guest2','guest3','guest8','guest9','guest12','guest14','staff0','staff1']){
+      const actor=await makePerson(parseInt(key.slice(5)),key.slice(0,5))
+      const head=actor.root.getObjectByName('actor_head')
+      const cards=actor.root.getObjectByName('actor_opacity')
+      const read=(mesh,name)=>mesh.morphTargetInfluences[mesh.morphTargetDictionary[name]]
+      for(let i=0;i<100;i++){
+        actor.update(.05,false,i<20)
+        for(const name of ['blink','squint','cheeks'])
+          if(read(cards,name)!==read(head,name))gaps.push({key,i,name})
+      }
+      actor.dispose()
+    }
+    return gaps
+  })
+  assert.deepEqual(lashes,[])
+  console.log('Verified matching eyelash motion on all 10 rigs with lash cards')
   const staff=await page.evaluate(async()=>{
     const {makePerson}=await import('/src/world/people.ts')
     const results=[]

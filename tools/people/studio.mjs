@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { makePerson } from '../../src/world/people.ts'
+import { lashMotion } from '../../src/world/expression.ts'
 import { light } from '../../src/world/light.ts'
 
 export async function studio() {
@@ -62,6 +63,7 @@ export async function studio() {
       shape[m.cheeks] = .36
       shape[m.squint] = .19
       shape[m.brow] = .07
+      lashMotion(root,face)?.()
       for (const bone of [eye, rightEye]) bone.rotateY(root.rotation.y * .65)
       root.getObjectByName('Head').rotateY(.038 * Math.sin(1.2 * id + .3))
       root.updateMatrixWorld(true)

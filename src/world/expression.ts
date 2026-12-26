@@ -6,12 +6,26 @@ import {speechAt,type TableMoment} from './guestMotion'
 
 type Mood = TableMoment & {patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3}
 
+// Eyelashes are part of the hair cutout mesh. They have their own shape
+// deltas for blink, squint and cheek rise, with a different target order.
+export function lashMotion(actor:T.Group,face:T.SkinnedMesh){
+  const cards=actor.getObjectByName('actor_opacity') as T.SkinnedMesh|undefined
+  const weights=cards?.morphTargetInfluences,targets=cards?.morphTargetDictionary
+  if(!weights||!targets)return
+  const indices=Object.keys(targets).map(key=>[targets[key],face.morphTargetDictionary![key]])
+  return ()=>{
+    const source=face.morphTargetInfluences!
+    for(let i=0;i<indices.length;i++)weights[indices[i][0]]=source[indices[i][1]]
+  }
+}
+
 // Each motion capture drives a shared body rig. The face can keep listening,
 // blink and change focus independently of the capture's broad head turns.
 export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
   const face = actor.getObjectByName('actor_head') as T.SkinnedMesh
   const shape = face.morphTargetInfluences!
   const morph = face.morphTargetDictionary!
+  const lashes=lashMotion(actor,face)
   const eyes = [actor.getObjectByName('LEye')!, actor.getObjectByName('REye')!]
   const eyeRest = eyes.map(o => o.quaternion.clone())
   const head = actor.getObjectByName('Head')!
@@ -136,6 +150,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
       headInverse.copy(joint).invert()
       shape[morph.blink]+=.174*down*task*(1-shape[morph.blink])
     }
+    lashes?.()
     for (let i = 0; i < 2; i++) {
       const eye = eyes[i].quaternion.copy(eyeRest[i])
       if (focus > .001) {

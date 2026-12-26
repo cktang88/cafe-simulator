@@ -55,7 +55,7 @@ Each link leads to the source directory containing the facial FBX export and tex
 ## Changes for the game
 
 - The assets use meters, Y up and local positive Z forward. They preserve the highest-detail source geometry, 80 joints per person and up to four normalized influences per vertex. The walking clips retain vertical motion and stride variation. Their original speeds were approximately 1.29 and 1.40 meters per second for rigs F and M. The room controls horizontal travel.
-- Ten sparse facial targets combine the source left and right expressions for smiles, cheek movement, squint, brows, eyelids and three speech shapes. The game blends them with the body animation. Register guests turn their heads and converge their eyes toward the barista. Ordering gestures have approximate syllable timing. Table companions take turns talking after they sit down.
+- Ten sparse facial targets combine the source left and right expressions for smiles, cheek movement, squint, brows, eyelids and three speech shapes. Ten actors also carry separate source deformations for the eyelashes. Three sparse targets on the hair material follow blinks, squints and raised cheeks. The game blends them with the body animation. Register guests turn their heads and converge their eyes toward the barista. Ordering gestures have approximate syllable timing. Table companions take turns talking after they sit down.
 - Color and detail maps are compressed as WebP inside each GLB. The converter changes the normal-map convention, derives an approximate roughness from the source specular maps and exports per-vertex tangent vectors. The eye surfaces have their own material. Hair cards retain alpha. The renderer adds view-dependent corneal highlights and a wrapped diffuse term to approximate light scattering through skin.
 - The aprons were constructed for this game. Each bib, waist tape, folded hem, pocket, tabs and straps form an additional skinned primitive. Their weights follow nearby torso and leg vertices with a smoother transition across the front panel. This allows the uniform to move without running a cloth simulation.
 - The original café wardrobe is built at load time from the rig in [wardrobe.ts](../src/world/wardrobe.ts). Five scarves have separate woven textures, folded collars and fringes. The field jacket has articulated sleeves, a placket, stitching, buttons and side pockets. Two caps follow the head bone. These layers share the character's existing skinning matrices. Knit patterns and the uniform's cotton weave use the garment's rest coordinates.
@@ -103,3 +103,11 @@ node tools/people/check-posture.mjs
 ```
 
 The checks cover headwear and garment weights, bobbing foot shadows, eye convergence, blinks, gestures, alternating speech, duty changes and palm placement. The posture test checks the deformed shoe vertices of all 16 guest models at both chair and sofa heights.
+
+
+To isolate the faces, render a small cast strip under the café's register lights. These runs use the same GLBs, motions, lens, reflection probe and materials as the game. The first uses the ordinary Three.js materials. The second exercises the software renderer's material substitutions. Set `WIDTH=.24` for a tight crop or `SUN=.3` for stronger side light.
+
+```sh
+node tools/people/face-study.mjs guest2 guest5 staff1
+FAST=1 node tools/people/face-study.mjs guest2 guest5 staff1
+```

@@ -76,9 +76,9 @@ def add_mesh(glb, name, attrs, indices, material, shapes=None):
     }
     mesh = {"name": name, "primitives": [prim]}
     if shapes is not None:
-        prim["targets"] = [{"POSITION": glb.accessor(s, bounds=True, sparse=True)} for s in shapes]
+        prim["targets"] = [{"POSITION": glb.accessor(s, bounds=True, sparse=True)} for s in shapes.values()]
         mesh["weights"] = [0] * len(shapes)
-        mesh["extras"] = {"targetNames": list(morphs)}
+        mesh["extras"] = {"targetNames": list(shapes)}
     obj = {"name": name, "mesh": glb.append("meshes", mesh), "skin": 0}
     glb.meta["scenes"][0]["nodes"].append(glb.append("nodes", obj))
 
@@ -206,7 +206,20 @@ def avatar(key, directory):
         }
         if kind in ("body", "head"):
             attrs["TANGENT"] = glb.accessor(TA, "VEC4", target=34962)
-        shapes = offsets[:, ids] if kind == "head" else None
+        shapes = None
+        if kind == "head":
+            shapes = dict(zip(morphs, offsets[:, ids]))
+        elif kind == "opacity":
+            # Rocketbox cuts out eyelashes on the same material as hair. The
+            # lashes have their own authored deformation, separate from the
+            # eyelid itself. Keep just the three affected sparse targets.
+            lash = {
+                name: offset[ids]
+                for name, offset in zip(morphs, offsets)
+                if name in ("blink", "squint", "cheeks")
+            }
+            if np.any(lash["blink"]):
+                shapes = lash
         add_mesh(glb, "actor_" + kind, attrs, IX, material(glb, key, kind, cache), shapes)
     if key.startswith("staff"):
         apron(glb, key, o, weights, joints)
