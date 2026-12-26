@@ -1,3 +1,4 @@
+import {fast} from './fast'
 import type {Game} from '../sim'
 import type {Plan} from '../sim/renovation'
 import {borrowRenderer} from './rendererLease'
@@ -15,6 +16,7 @@ export function preview(host:HTMLElement,g:Game,quality:boolean,initial:Shot,
   const canvas=lease?.canvas??host.appendChild(document.createElement('canvas'))
   const lens=new Lens(canvas,quality,lease?.renderer)
   const scene=fitOut(lens,g)
+  let simpler:ReturnType<typeof fast>|undefined
   let desired=initial
   let dead=false,busy=false,needs=true,first=true
   let yaw=0,pitch=0
@@ -51,6 +53,8 @@ export function preview(host:HTMLElement,g:Game,quality:boolean,initial:Shot,
     try {
       const changed=await scene.apply(plan)
       if(dead)return
+      if(lens.software&&!simpler)simpler=fast(lens.scene)
+      if(changed||first)simpler?.update()
       if(desired.plan!==plan){
         busy=false
         needs=true
@@ -127,6 +131,7 @@ export function preview(host:HTMLElement,g:Game,quality:boolean,initial:Shot,
   const close=()=>{
     if(dead)return
     dead=true
+    simpler?.dispose()
     scene.close()
     canvas.removeEventListener('pointerdown',down)
     canvas.removeEventListener('pointermove',move)

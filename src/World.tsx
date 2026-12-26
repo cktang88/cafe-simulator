@@ -49,12 +49,15 @@ export function World(props:WorldProps){
    const el=canvas.current!
    el.classList.remove('shown')
    const world=async()=>{
-    const [{Lens},{room,aim},{walk},{ready}]=await Promise.all([import('./world/lens'),import('./world/room'),import('./world/walk'),import('./world/readiness')])
+    const [{Lens},{room,aim},{walk},{ready},{fast}]=await Promise.all([import('./world/lens'),import('./world/room'),import('./world/walk'),import('./world/readiness'),import('./world/fast')])
     if(dead)return
     const l=lens=new Lens(el,quality)
     const r=await room(l,g,current.current.view)
     await ready()
     if(dead){r.dispose();void import('./world/build').then(({dispose})=>dispose(l.scene));return}
+    const simpler=l.software?fast(l.scene):null
+    const gl=l.renderer.getContext() as WebGL2RenderingContext
+    let fence:WebGLSync|null=null
     const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!current.current.paused)
     let resized=true
     const observer=new ResizeObserver(()=>{if(el.clientWidth!==w||el.clientHeight!==h)resized=true})
@@ -73,6 +76,10 @@ export function World(props:WorldProps){
       if(dead)return
       raf=requestAnimationFrame(tick)
       if(offer?.borrowed)return
+      if(fence){
+        if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return
+        gl.deleteSync(fence);fence=null
+      }
       const {paused,ticket:o,view:v,explore:free}=current.current
       if(document.hidden||ms-last<(l.software?160:quality?1000/45:1000/24))return
       const dt=Math.min(.19,(ms-last)/1000);last=ms
@@ -89,6 +96,7 @@ export function World(props:WorldProps){
       const bucket=Math.floor(g.time/30)
       if(bucket!==lit){
         r.setSun()
+        simpler?.update()
         lit=bucket;refresh=shadows=true
       }
       if(controls.step(dt))refresh=true
@@ -97,12 +105,20 @@ export function World(props:WorldProps){
       const moving=r.animate(dt,!paused)
       if(refresh||moving){
         l.render(refresh,shadows)
+        if(l.software){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}
         el.classList.add('shown');el.dataset.view=v
         offer??=offerRenderer(l,resume)
         refresh=shadows=false
       }
     }
-    cleanup=()=>{offer?.withdraw();observer.disconnect();r.dispose();controls.dispose()}
+    cleanup=()=>{
+      offer?.withdraw()
+      if(fence)gl.deleteSync(fence)
+      simpler?.dispose()
+      observer.disconnect()
+      r.dispose()
+      controls.dispose()
+    }
     raf=requestAnimationFrame(tick)
    }
    void world().catch(err=>{console.error('Could not initialize world',err);fail(true)})
