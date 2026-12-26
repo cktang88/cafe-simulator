@@ -87,6 +87,8 @@ function validPantry(g: Game): boolean {
 function validLedger(g: Game, l: Ledger, day: number): boolean {
   return plain(l) && l.day === day && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     [l.sales,l.tips,l.wages,l.rent,l.supplies,l.advertising,l.other,l.waste,l.costOfGoods].every(n => dollars(n)) &&
+    (l.wasteAtClose === undefined || (plain(l.wasteAtClose) && dollars(l.wasteAtClose.bakery) &&
+      dollars(l.wasteAtClose.pantry) && cents(l.wasteAtClose.bakery + l.wasteAtClose.pantry) <= l.waste)) &&
     dollars(l.improvements,-MAX_AMOUNT) && Array.isArray(l.ratings) && l.ratings.length === l.served &&
     l.ratings.every(n => integer(n,1,5)) && plain(l.byProduct) &&
     plain(l.productNames) && plain(l.lostByReason) &&

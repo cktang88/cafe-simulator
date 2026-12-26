@@ -1,9 +1,10 @@
 import {nextDay} from './game'
-import {cents} from './common'
+import {cents,money} from './common'
+import {fixedCosts} from './business'
 import {BATCH_SIZE} from './catalog'
 import {restockQuote} from './inventory'
 import {equipmentCatalog} from './equipment'
-import type {Game} from './types'
+import type {Game,Ledger} from './types'
 
 export type MorningLine={id:string;label:string;quantity:number;quote:number;cost:number;held:boolean;skipped:boolean}
 
@@ -40,5 +41,26 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set()){
     add('pantry','Ingredient delivery',0,restock,cost,cost===restock)
   }
   const issues=copy.log.filter(item=>item.kind==='loss').map(item=>item.text)
-  return {lines,issues,total:cents(g.money-copy.money),balance:copy.money}
+  const total=cents(g.money-copy.money)
+  const fixed=fixedCosts(copy)
+  const committed=cents(total+fixed.total)
+  const overBudget=copy.budget ? Math.max(0,cents(committed-copy.budget)) : 0
+  return {lines,issues,total,balance:copy.money,fixed,committed,overBudget}
+}
+
+
+// A canceled ticket or a spoiled carton during service also counts as
+// waste. Never infer its source from a rounded total or the truncated log.
+export function wasteNote(ledger:Ledger):string {
+  const {waste,wasteAtClose}=ledger
+  if(!waste)return ''
+  if(!wasteAtClose)return `Waste at cost · ${money(waste)}`
+  const {bakery,pantry}=wasteAtClose
+  const service=cents(waste-bakery-pantry)
+  const lines=[]
+  if(pantry)lines.push(`Expired ingredients ${money(pantry)}`)
+  if(bakery)lines.push(`Unsold pastries ${money(bakery)}`)
+  if(service)lines.push(`Service waste ${money(service)}`)
+  const hint=pantry&&pantry>=bakery?' Review stock targets.':bakery?' Try a smaller bake.':''
+  return lines.join(' · ')+'.'+hint
 }

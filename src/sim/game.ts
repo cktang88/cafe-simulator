@@ -1,5 +1,5 @@
-import { INTEREST, MINUTES_PER_SECOND, RENT } from './catalog'
-import { makeStaff, projectedWages, seats } from './business'
+import { MINUTES_PER_SECOND, RENT } from './catalog'
+import { fixedCosts, makeStaff, seats } from './business'
 import { cents, ledger, log, money, pick, profit, spend, spending } from './common'
 import { arrive, nextArrival } from './customers'
 import { maintainEquipment, makeEquipment } from './equipment'
@@ -42,11 +42,18 @@ export function openDay(g: Game): Result {
 }
 
 function settle(g: Game): void {
+  const beforeClose = g.today.waste
   expireBakery(g)
+  const afterBakery = g.today.waste
   expireInventory(g)
+  g.today.wasteAtClose = {
+    bakery:cents(afterBakery - beforeClose),
+    pantry:cents(g.today.waste - afterBakery),
+  }
+  const {wages, interest} = fixedCosts(g)
   spend(g,'rent',RENT)
-  spend(g,'wages',projectedWages(g))
-  if (g.loan) spend(g,'other', g.loan*INTEREST)
+  spend(g,'wages',wages)
+  if (interest) spend(g,'other',interest)
   if (g.budget && spending(g.today) > g.budget) {
     log(g, `Spending exceeded today's target by ${money(spending(g.today) - g.budget)}.`, 'loss')
   }

@@ -1,7 +1,7 @@
 import {useMemo,useState} from 'react'
 import {ArrowRight,Star} from 'lucide-react'
 import {money,profit,spending,weekday,type Game} from './sim'
-import {openingPlan} from './sim/opening'
+import {openingPlan,wasteNote} from './sim/opening'
 import {Logo} from './Art'
 
 export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<string>)=>void}){
@@ -29,7 +29,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
    {adjustments.map(([label,val])=><div className="row" key={label}>{label}<b>{money(val||0)}</b></div>)}
    {l.lost>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>reason+' '+n).join(' · ')}</p>}
    {best&&<p>Best seller · {l.productNames[best[0]]??g.products.find(p=>p.id===best[0])?.name} × {best[1]}</p>}
-   {!!l.waste&&<p>Waste cost {money(l.waste)}. Try baking smaller batches.</p>}
+   {!!l.waste&&<p>{wasteNote(l)}</p>}
    {review&&<blockquote>{review.text}</blockquote>}
   </div>
   <div className="morning">
@@ -45,8 +45,11 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     <div className="opening-total" aria-live="polite">
      <div className="row">Morning spend<b>{money(morning.total)}</b></div>
      <div className="row">Opening cash<b>{money(morning.balance)}</b></div>
+     <div className="row">Rent &amp; wages{morning.fixed.interest>0?' + interest':''}<b>{money(morning.fixed.total)}</b></div>
+     <div className="row">Planned spend<b>{money(morning.committed)}</b></div>
+     {morning.overBudget>0&&<p className="issue">{money(morning.overBudget)} over your {money(g.budget)} daily budget. Adjust orders here or review shifts before opening.</p>}
+     {morning.balance<morning.fixed.total&&<p className="issue">You’ll need {money(morning.fixed.total-morning.balance)} in sales or credit to cover closing costs.</p>}
     </div>
-    {g.budget>0&&morning.total>g.budget&&<p className="issue">Orders exceed your daily budget by {money(morning.total-g.budget)}.</p>}
     <button className="solid wide" onClick={()=>advance(held)}>Start day {g.day+1} <ArrowRight size={18}/></button>
   </div>
  </section>

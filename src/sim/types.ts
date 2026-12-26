@@ -150,6 +150,7 @@ export interface Ledger {
   served: number
   lost: number
   waste: number // dollar value, already paid in supplies
+  wasteAtClose?: {bakery:number; pantry:number} // earlier saves keep only the total
   costOfGoods: number // dollar value, included in supplies
   ratings: number[] // 1..5
   byProduct: Record<string, number> // pieces sold
