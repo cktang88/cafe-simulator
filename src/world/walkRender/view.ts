@@ -10,7 +10,7 @@ export function frameSize(w:number,h:number,budget:number){
 
 // One background renderer for a room visit. The same camera still drives
 // picking, sound and the WebGL lens. The overlay never takes pointer input.
-export function walkView(l:Lens,changed:()=>void){
+export function walkView(l:Lens,failed:()=>void,visible=()=>true){
   const parent=l.renderer.domElement.parentElement!
   const canvas=document.createElement('canvas')
   const context=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
@@ -44,7 +44,7 @@ export function walkView(l:Lens,changed:()=>void){
   function fail(reason?:unknown){
     if(import.meta.env.DEV)console.warn('Walk renderer unavailable',reason)
     stop()
-    changed()
+    failed()
   }
   function watch(){
     window.clearTimeout(abandon)
@@ -57,9 +57,9 @@ export function walkView(l:Lens,changed:()=>void){
     if(data.kind==='failed'){fail(data.reason);return}
     window.clearTimeout(abandon)
     heap=data.memory
-    if(data.kind==='ready'){warm=true;changed();return}
+    if(data.kind==='ready'){warm=true;return}
     pending=0
-    if(data.id<=cancelled)return
+    if(data.id<=cancelled||!visible())return
     const {image,ms}=data
     if(canvas.width!==image.width||canvas.height!==image.height){
       canvas.width=image.width;canvas.height=image.height

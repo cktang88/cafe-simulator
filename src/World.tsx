@@ -6,6 +6,7 @@ import {art,Logo} from './Art'
 import {focusBack,type BackFocus} from './world/backView'
 import type {Game,Order,Brand} from './sim'
 import type {View} from './world/room'
+import {visit as walkingVisit} from './world/walkRender/visit'
 import type {venue} from './world/venue'
 import {offerRenderer} from './world/rendererLease'
 type Venue=ReturnType<typeof venue>
@@ -89,7 +90,8 @@ export function World(props:WorldProps){
     l.select(stage)
     const gl=l.renderer.getContext() as WebGL2RenderingContext
     let fence:WebGLSync|null=null
-    const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!current.current.speaker&&!document.hidden&&!el.closest('[inert]'))
+    const onFoot=()=>current.current.explore&&!current.current.speaker&&!document.hidden&&!el.closest('[inert]')
+    const controls=walk(el,l.camera,current.current.view,r.colliders,onFoot)
     const conversation=conversationView(l)
     const entrance=l.actors.getObjectByName('arrivals')
     sound.watchDoor(entrance?.rotation.y)
@@ -100,6 +102,8 @@ export function World(props:WorldProps){
     const observer=new ResizeObserver(()=>{if(el.clientWidth!==w||el.clientHeight!==h)resized=true})
     let last=0,rainDraw=0,voiceSample=0,refresh=true,lastView='',lit='',w=0,h=0
     let shadows=true,walking=false,settle=0
+    let swap=false
+    const travel=walkingVisit(l,()=>{refresh=true},()=>!dead&&!lost&&!offer?.borrowed&&onFoot())
     let offer:ReturnType<typeof offerRenderer>|undefined
     const resume=()=>{
       if(dead||lost)return
@@ -112,13 +116,21 @@ export function World(props:WorldProps){
     const tick=(ms:number)=>{
       if(dead||lost)return
       raf=requestAnimationFrame(tick)
-      if(offer?.borrowed)return
-      if(fence){
-        if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return
-        gl.deleteSync(fence);fence=null
-      }
       const {speed,paused,ticket:o,view:v,explore:free}=current.current
-      if(document.hidden||ms-last<(l.software?160:quality?1000/45:1000/24))return
+      const active=onFoot()
+      if(!free||document.hidden)travel.leave()
+      else if(!active||offer?.borrowed||resized)travel.hide()
+      if(offer?.borrowed||document.hidden)return
+      const fast=active&&travel.ready
+      if(fence){
+        if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
+          if(!fast||resized)return
+        }else{
+          gl.deleteSync(fence);fence=null
+          if(swap){travel.hide();swap=false}
+        }
+      }
+      if(ms-last<(l.software?(fast?32:160):quality?1000/45:1000/24))return
       const dt=Math.min(.19,(ms-last)/1000);last=ms
       if(resized){
         conversation.restore()
@@ -147,22 +159,17 @@ export function World(props:WorldProps){
       if(bucket!==lit){
         r.setSun()
         simpler?.update()
+        travel.relight()
         lit=bucket;refresh=shadows=true
       }
       const speaker=current.current.speaker
       if(conversation.frame(speaker,w,h,free))refresh=true
       const moved=controls.step()
-      if(moved){refresh=true;settle=ms+260}
-      // Preserve full-resolution workstations. When moving, save the
-      // depth-of-field/occlusion pass and restore detail after settling.
-      const quick=free&&(moved||ms<settle)
-      if(quick!==walking){
-        walking=quick
-        l.resize(w,h,l.software?(quick?.53:.87):quick?.78:1)
-        if(quick)l.config.quality.value=0
-        refresh=true
-      }
-      if(r.syncDisplays())refresh=shadows=true
+      if(moved){refresh=true;settle=ms+(fast?450:260)}
+      if(!active)settle=0
+      const quick=active&&(moved||ms<settle)
+      if(r.syncDisplays()){travel.leave();refresh=shadows=true}
+      if(active)travel.enter()
       r.sync(o)
       const moving=r.animate(dt,!paused,speed,speaker,refresh)
       if(entrance)sound.watchDoor(entrance.rotation.y,!paused&&speed<=2)
@@ -180,6 +187,19 @@ export function World(props:WorldProps){
           current.current.onSpot(currentSpot)
         }
       }
+      // The background pass keeps the WebGL targets intact and follows
+      // the same camera, props, poses and picking, even while GL is busy.
+      if(quick&&travel.step(w,h)){
+        swap=false;refresh=true
+        return
+      }
+      if(fence)return
+      if(quick!==walking){
+        walking=quick
+        l.resize(w,h,l.software?(quick?.53:.87):quick?.78:1)
+        if(quick)l.config.quality.value=0
+        refresh=true
+      }
       const rain=!paused&&g.weather==='Rain'
       if(rain)l.config.weatherTime.value+=dt
       const drops=rain&&ms-rainDraw>(l.software?325:65)
@@ -188,6 +208,10 @@ export function World(props:WorldProps){
         else l.present()
         rainDraw=ms
         fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
+        // Keep the last moving frame until the full-resolution room
+        // has finished. A new step in the meantime cancels this swap.
+        swap=!!fence
+        if(!swap)travel.hide()
         if(!el.classList.contains('shown'))current.current.setUnavailable(false)
         el.classList.add('shown');el.dataset.view=v
         if(el.dataset.speaker!==conversation.speaker)el.dataset.speaker=conversation.speaker
@@ -196,6 +220,7 @@ export function World(props:WorldProps){
       }
     }
     cleanup=()=>{
+      travel.leave()
       conversation.restore()
       current.current.onSpot(null)
       sound.listen()
