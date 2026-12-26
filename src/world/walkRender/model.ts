@@ -17,6 +17,7 @@ export interface Coat {
   flags:number
   values:number[]
   maps:number[]
+  dye?:number[]
 }
 export interface Piece {
   id:number

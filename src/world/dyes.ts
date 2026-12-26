@@ -90,6 +90,7 @@ function localMaterial(mesh:Layer){
 function tintBody(mesh:Layer,id:number,color:T.Color){
   const m=localMaterial(mesh)
   const base=m.onBeforeCompile,key=m.customProgramCacheKey()
+  m.userData.clothTone=[...color.toArray(),midtones[id]]
   m.customProgramCacheKey=()=>key+'-dyed'
   m.onBeforeCompile=(shader,renderer)=>{
     base.call(m,shader,renderer)
@@ -109,6 +110,7 @@ function tintBody(mesh:Layer,id:number,color:T.Color){
 // every visitor. Preserve the pale checks, fringe shading and dark warp.
 function tintScarf(mesh:Layer,pigment:T.Color){
   const m=localMaterial(mesh)
+  m.userData.scarfDye=pigment.toArray()
   m.customProgramCacheKey=()=>'woven-threads'
   m.onBeforeCompile=shader=>{
     shader.uniforms.scarfDye={value:pigment}

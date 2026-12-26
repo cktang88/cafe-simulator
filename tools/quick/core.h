@@ -24,6 +24,7 @@ typedef struct {
    u32 flags;
    float nx,ny,bias;
    Texture *map,*normal,*surface,*metalmap;
+   V3 dye;float midtone;
 } Material;
 
 typedef struct {float x,y,w;u32 clip;} Screen;

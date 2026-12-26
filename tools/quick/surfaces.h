@@ -101,3 +101,35 @@ static V3 emission(V3 base,V3 emission,float facing,float height,u32 flags){
   V3 tint=lerp((V3){1,.73f,.54f},(V3){1,.998f,1.08f},core);
   return scale(mul(tint,emission),opal);
 }
+
+// The GLB shares one diffuse atlas between hands, collars, trousers and
+// jackets. Apply dye in linear space only to the same cut panels as WebGL.
+static V3 garment(const Material *m,V3 color,float panel){
+  float ink=dot(color,(V3){.3f,.59f,.11f});
+  if(m->flags&4096){
+    float fabric=panel*(m->midtone<.16f?1-smooth(.13f,.37f,ink):1);
+    return lerp(color,scale(m->dye,minf(2.35f,ink/m->midtone)),.92f*fabric);
+  }
+  V3 warp=scale(m->dye,minf(1.45f,ink*8.2f));
+  V3 pale=scale((V3){1.07f,1.015f,.91f},ink);
+  return lerp(color,lerp(warp,pale,smooth(.17f,.5f,ink)),.82f);
+}
+static float complexion(V3 *color,float *rough,float panel){
+  float r=maxf(.02f,color->x);
+  float skin=smooth(.13f,.34f,(color->x-color->y)/r)*smooth(.012f,.067f,color->x)*
+             smooth(.09f,.29f,color->y/r)*(1-panel);
+  *color=mul(*color,lerp(white,(V3){.81f,.965f,1.32f},skin));
+  *rough=.86f+skin*(minf(.67f,maxf(.456f,*rough))-.86f);
+  return skin;
+}
+static V3 softSkin(V3 radiance,V3 tint,V3 n,V3 v,float shade,float strength){
+  float x=__builtin_fabsf(dot(n,env->sun));
+  V3 radius={.345f,.218f,.157f};
+  V3 wrap={__builtin_sqrtf(x*x+square(radius.x))-x,__builtin_sqrtf(x*x+square(radius.y))-x,
+    __builtin_sqrtf(x*x+square(radius.z))-x};
+  V3 soft=add(radiance,scale(mul(wrap,mul(tint,env->key)),.47f*(1-x*x)*.31831f*shade));
+  float light=maxf(0,dot(soft,(V3){.299f,.587f,.114f})),grazing=1-sat(dot(n,v));
+  soft=scale(lerp(soft,scale(white,light),.143f),1/(1+.29f*smooth(.24f,1.1f,light)));
+  soft=add(soft,scale((V3){.095f,.083f,.076f},__builtin_sqrtf(light)*grazing*grazing*grazing));
+  return lerp(radiance,soft,strength);
+}

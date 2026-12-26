@@ -169,7 +169,9 @@ static V3 surface(const Target *t,Sample s,float *alpha){
   V3 n=normal(mix3(a->n,b->n,c->n,s.a,s.b));
   V3 v=normal(sub(env->eye,p));
   if((d->side==2&&dot(n,v)<0)||d->side==1)n=scale(n,-1);
-  V3 color=mul(m->color,mix3(a->color,b->color,c->color,s.a,s.b));
+  V3 paint=mix3(a->color,b->color,c->color,s.a,s.b);
+  float panel=(m->flags&65536)?paint.x:0;
+  V3 color=(m->flags&65536)?m->color:mul(m->color,paint);
   V2 uv=interpolateUV(a,b,c,s.a,s.b);
   V3 base=white;
   float footprint=0;
@@ -183,12 +185,14 @@ static V3 surface(const Target *t,Sample s,float *alpha){
     base=lookup(m->map,uv,alpha,footprint);
     color=mul(color,base);
   }
+  if(m->flags&(4096|8192))color=garment(m,color,panel);
   *alpha*=m->opacity;
   V3 result=color;
   if(!(m->flags&2)){
     float metal=m->metal,rough=m->rough;
     if(m->surface)rough*=lookup(m->surface,uv,0,footprint).y;
     if(m->metalmap)metal*=lookup(m->metalmap,uv,0,footprint).z;
+    float skin=(m->flags&(16384|32768))?complexion(&color,&rough,panel):0;
     rough=minf(1,maxf(.068f,rough));
     float shade=(d->features&2)?visibility(t,p,n):1;
     if(m->normal){
@@ -206,6 +210,7 @@ static V3 surface(const Target *t,Sample s,float *alpha){
     }
     float nv=maxf(.001f,dot(n,v));
     V3 f0=lerp((V3){.04f,.04f,.04f},color,metal);
+    if(panel>0)f0=scale(f0,1-.68f*panel);
     V3 tint=scale(color,1-metal);
     const V3 hemi=lerp(env->floor,env->sky,.5f*n.y+.5f);
     V3 irradiant=probe(n,5);
@@ -234,7 +239,8 @@ static V3 surface(const Target *t,Sample s,float *alpha){
       }
     }
     result=add(result,emission(base,m->emit,nv,n.y,m->flags));
-    if(m->flags&~7u)result=special(result,color,p,v,n,rough,m->flags,alpha);
+    if(skin>0)result=softSkin(result,tint,n,v,shade,skin);
+    if(m->flags&4088u)result=special(result,color,p,v,n,rough,m->flags,alpha);
   }
   result=lerp(env->fog,result,negativeExp(square(env->density/s.z)));
   float exterior=env->back>1.5f?p.x-2.704f:maxf(-8.048f-p.z,p.x-5.048f);

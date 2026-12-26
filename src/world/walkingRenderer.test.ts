@@ -102,3 +102,28 @@ test('clamp memory and validate triangle indices before enabling the CPU path',a
   assert.throws(()=>p.light([1]),/lighting/)
 })
 
+
+test('a walking guest keeps the WebGL jacket pigment on sleeves and off hands',async()=>{
+  const engine=processor(await kernel(),sun())
+  const actor=tri(-1,1,[.04,.04,.04])
+  const m=actor.materials[0]
+  m.flags|=4096|65536
+  m.dye=[.04,.38,.77,.04]
+  engine.add(actor)
+  const hand=tri(-1,2,[.04,.04,.04])
+  hand.materials[0]={...m,id:3}
+  for(const i of [0,1,2])hand.meshes[0].vertex[i*11+6]=0
+  engine.add(hand)
+  engine.light(sun().values)
+  const p=camera()
+  p.palettes=[Float32Array.from(new T.Matrix4().elements)]
+  const center=(id:number)=>{
+    p.moving=[id,0]
+    const pointer=(44*88+44)*4
+    return Array.from(engine.frame(p).rgba.slice(pointer,pointer+3))
+  }
+  const [r,g,b]=center(1)
+  assert.ok(b>g&&g>r*2)
+  const neutral=center(2)
+  assert.ok(Math.max(...neutral)-Math.min(...neutral)<12)
+})

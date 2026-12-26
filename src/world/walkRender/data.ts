@@ -58,7 +58,7 @@ function placements(o:T.Mesh,live=false){
 }
 function build(o:T.Mesh,part:Position,id:number,bank:Surfaces,into:Packet){
   const g=o.geometry as T.BufferGeometry
-  const {position:p,normal,uv,color,skinIndex,skinWeight}=g.attributes
+  const {position:p,normal,uv,color,skinIndex,skinWeight,clothPanel}=g.attributes
   const {first,length,transform,material:m}=part
   const n=p.count
   const v=new Float32Array(n*11)
@@ -74,6 +74,7 @@ function build(o:T.Mesh,part:Position,id:number,bank:Surfaces,into:Packet){
     else v[i*11+4]=1
     if(use)x.fromBufferAttribute(color,i).toArray(v,i*11+6)
     else v[i*11+6]=v[i*11+7]=v[i*11+8]=1
+    if(clothPanel)v[i*11+6]=clothPanel.getX(i)
     if(uv){v[i*11+9]=uv.getX(i);v[i*11+10]=uv.getY(i)}
     if(skin&&keys)for(let j=0;j<4;j++){
       keys[i*8+j]=skinIndex.getComponent(i,j)

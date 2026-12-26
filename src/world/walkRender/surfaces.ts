@@ -62,7 +62,10 @@ export function surfaces(){
     const variant=key.includes('paneLamps')?8:key.includes('float opal')?16:key.includes('uWear')?32:
       key==='shop'||key==='lit shop'?64:key.includes('float through')?128:key==='bar-steel'?256:
       key==='bar-enamel'?512:key==='bar-glass'?1024:key==='bar-syrup'?2048:0
+    const {clothTone,scarfDye}=m.userData
+    const surface=actor&&m.name==='head'?16384:actor&&m.name==='body'?32768:0
     const flags=+m.transparent+2*+(m instanceof T.MeshBasicMaterial)+4*+!!m.emissiveMap+variant
+      +(clothTone?4096:scarfDye?8192:0)+surface+(key.includes('-woven')?65536:0)
     const values=[
       ...m.color.toArray(),m.metalness??0,...m.emissive?.clone().multiplyScalar(m.emissiveIntensity).toArray()??[0,0,0],
       m.roughness??1,m.transparent?m.opacity:1,m.alphaTest??0,0,m.normalScale?.x??1,m.normalScale?.y??1,m.polygonOffset?1:0,
@@ -70,7 +73,7 @@ export function surfaces(){
     const limit=actor?(m.name==='head'?384:192):384
     const slots=[m.map,m.normalMap,m.roughnessMap,m.metalnessMap]
     const textures=slots.map((t,i)=>texture(t,into,actor&&i?Math.min(144,limit):limit))
-    into.materials.push({id,flags,values,maps:textures})
+    into.materials.push({id,flags,values,maps:textures,dye:clothTone??scarfDye})
     materials.set(m,id)
     return id
   }
