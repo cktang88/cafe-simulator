@@ -1,3 +1,4 @@
+import {waterStand} from './waterStand'
 import {relight} from './daylight'
 import {dressedShelves} from './larder'
 import {stationLOD} from './stationLOD'
@@ -79,7 +80,7 @@ export function fitOut(lens:Lens,g:Game){
     const jobs:Promise<unknown>[]=[]
     const replace=(target:T.Group,obj:T.Group)=>closed?dispose(obj):update(target,obj)
     if(changed(walls))replace(shell,architecture(m,undefined,g.brand))
-    if(changed(cabinetry))replace(bar,fixtures(m,g))
+    if(changed(cabinetry))replace(bar,fixtures(m,g).add(waterStand(m,g)))
     if(changed([...printing,'walls','foliage','board','bulb','brightness','wall','awning','windowArc']))replace(facade,storefront(m,g))
     if(changed(['enamel','sheen']))enamel(machine,d)
     if(!sameSeats||changed(furnishings))
