@@ -30,6 +30,9 @@ def master(name):
         x*=10**(-19/20)/np.mean(rms[rms>rms.max()*.21])
         ceiling=10**(-4/20)
         x=ceiling*np.tanh(x/ceiling)
+        # Lossy encoding can overshoot on short, bright metal and paper attacks.
+        trim={"grind":2.0,"pack":2.0,"press":1.75,"sift":5.0,"steam":1.5,"whisk":2.25}
+        x*=10**(-trim.get(name,0)/20)
         attack,release=.003,.050
     elif name=="room":
         # Cross the end into the beginning away from the silence at the tail.
