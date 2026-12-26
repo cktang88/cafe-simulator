@@ -3,6 +3,9 @@ import {listedPortions} from './sellable'
 import {ingredientCost} from '../sim/inventory'
 import {cents} from '../sim/common'
 import {overBudget} from './shiftPlan'
+import {Seasonal} from './Seasonal'
+import {postSeasonalDesign,seasonalMenu} from './seasonalMenu'
+import {seasonEnd} from '../sim/seasons'
 import {StarterMenus} from './StarterMenus'
 import {clearRecipe,keepRecipe,recoverRecipe} from './recipeDraft'
 import {printColors} from '../design/contrast'
@@ -82,7 +85,8 @@ function MenuRow(props: ItemProps & {onSwitch:()=>void}) {
         <strong>{product.name}</strong>
         <small className={!product.enabled || !count ? 'mg-warn' : ''}>
           {!product.enabled && 'Off menu · '}
-          {product.daySpecial && 'Until close · '}
+          {product.rotation&&product.rotation.through>game.day?'Through day '+product.rotation.through+' · ':
+            (product.daySpecial||product.rotation)&&'Until close · '}
           {product.temp === 'iced' && <Snowflake size={12} />}
           {product.temp === 'hot' && <Flame size={12} />}
           {product.temp ? (product.temp === 'iced' ? 'Iced' : 'Hot') : product.category === 'merch' ? 'Merch' : 'Bakery'}
@@ -173,6 +177,9 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
     <div className="mg-split mg-menu-pane">
       <div className="mg-stack">
         {setup && <StarterMenus {...props} onApply={()=>browse('')}/>}
+        {!setup&&!showBoard&&!query&&(filter==='listed'||filter==='special')&&
+          (game.phase==='planning'||game.phase==='open')&&
+          <Seasonal {...props} stars={()=>browse('special')} edit={screen}/>}
         <div className="mg-menu-search">
           <label className="mg-field">
             <Search aria-hidden size={16}/>
@@ -397,7 +404,8 @@ export default function Products(props: ProductProps) {
   const [search, setSearch] = useState('')
   const [selected,select]=useState<string|null>(null)
   const [mode, id] = view.split('/')
-  if (mode) return <Design key={view} {...props} existing={game.products.find(p => p.id === id)} copy={mode === 'copy'}
+  const idea=mode==='seasonal'?seasonalMenu(game).choices.find(c=>c.id===id)?.p:undefined
+  if (mode) return <Design key={view} {...props} existing={idea??game.products.find(p => p.id === id)} copy={mode === 'copy'||!!idea}
     created={() => {
       const created=game.products.at(-1)!.id
       setFilter('')
@@ -428,32 +436,37 @@ function defaultName(game: Game, recipe: ProductDesign) {
 function Design(props: ProductProps & {existing?: Product; copy: boolean; created: () => void}) {
   const { tab, existing, copy, screen, game, change, go, setup } = props
   const editing = !!existing && !copy
+  const seasonal=props.view.startsWith('seasonal/')
+  const [through,setThrough]=useState(game.day)
+  const until=seasonEnd(game.day)
   const first = bases.find(b => tab === 'menu' ? b.id === 'latte' : b.category === tab)!
   const [draft]=useState(()=>{
     const saved=setup&&recoverRecipe(game)
     return saved&&saved.tab===tab&&saved.view===props.view?saved:null
   })
-  const firstRecipe:ProductDesign=existing ?? {
+  const [firstRecipe]=useState<ProductDesign>(()=>existing ?? {
     name: '', price: first.price, base: first.id, temp: first.temps[0], color: colorways[0][1],
     flavor: tab === 'menu' ? 'vanilla' : tab === 'bakery' ? 'berry' : '', topping: '',
-  }
+  })
   const [recipe, setRecipe] = useState<ProductDesign>(draft?.recipe??firstRecipe)
   const [name, setName] = useState<string | null>(draft ? draft.name : editing ? existing.name : null)
   const [price, setPrice] = useState<number | null>(draft ? draft.price : editing ? existing.price : null)
   const [confirm, setConfirm] = useState(false)
   const [special, setSpecial] = useState(draft ? draft.special : editing ? existing.special : false)
   const canFeature = game.products.filter(p => p.special && (!editing || p.id !== existing.id)).length < MAX_SPECIALS
-  const generated = defaultName(game, recipe)
+  const original=seasonal&&recipe.base===firstRecipe.base&&recipe.flavor===firstRecipe.flavor&&
+    recipe.topping===firstRecipe.topping&&recipe.temp===firstRecipe.temp&&recipe.milk===firstRecipe.milk&&recipe.decaf===firstRecipe.decaf
+  const generated = original ? firstRecipe.name : defaultName(game, recipe)
   const item = designProduct({...recipe, name: name ?? generated})
   item.price = price ?? item.suggested
   const pattern=housePour(item)
   const snapshot=(p:Product,star:boolean)=>JSON.stringify([p.name,p.price,star,p.base,p.temp,p.color,housePour(p),
     p.flavor,p.topping,p.milk,p.decaf])
   const [initial] = useState(()=>{
-    const start=designProduct({...firstRecipe,name:editing?existing.name:defaultName(game,firstRecipe)})
+    const start=designProduct({...firstRecipe,name:editing||seasonal?firstRecipe.name:defaultName(game,firstRecipe)})
     return editing?snapshot(start,existing.special):snapshot({...start,price:start.suggested},false)
   })
-  const dirty=snapshot(item,special)!==initial
+  const dirty=snapshot(item,special)!==initial||through!==game.day
   useLayoutEffect(()=>{
     if(!setup)return
     if(dirty)keepRecipe(game,{tab,view:props.view,recipe,name,price,special})
@@ -501,7 +514,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   const invalid = duplicate || !item.name.trim()
   const warn = !invalid && !firstOrder?.blocked && excess>0
   const save = (prepare = false) => change(() => {
-    const result = editing
+    const result = seasonal ? postSeasonalDesign(game,item,through) : editing
       ? editProduct(game, existing.id, {name: item.name, price: item.price, color: item.color, special, pour:item.pour})
       : prepare && firstOrder ? addAndPrepare(game,item,special,firstOrder.charge) : addProduct(game, item)
     if (!result) {
@@ -522,7 +535,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
     <Stepper name="Menu price" value={item.price} onChange={setPrice} min={.5} max={99.99} step={.25} currency/>
   </div>
   const whole = baking ? BATCH_SIZE : 1
-  const productTitle = merchandising ? 'merchandise' : baking ? 'baked good' : 'drink'
+  const productTitle = seasonal ? 'seasonal drink' : merchandising ? 'merchandise' : baking ? 'baked good' : 'drink'
   const section = tab === 'menu' ? 'menu' : tab === 'bakery' ? 'bakery' : 'merch'
   return <div className="recipe-editor">
     <div className="recipe-page mg-stack">
@@ -586,10 +599,13 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
               placeholder={generated} aria-invalid={duplicate || !item.name.trim()}/>
             {invalid && <span role="alert" className="mg-warn">{duplicate?'That name is in use. Try another.':'Name your item before saving.'}</span>}
           </label>
-          <label className="mg-check">
+          {seasonal?until===game.day?<span className="mg-copy">Featured until close</span>:
+            <Choices name="Feature duration" value={String(through)} onChange={d=>setThrough(Number(d))}
+              options={[{id:String(game.day),name:'Today only'},{id:String(until),name:'Through day '+until}]}/>:
+            <label className="mg-check">
             <input type="checkbox" checked={special} disabled={!canFeature} onChange={() => setSpecial(!special)}/>
             {canFeature ? 'Feature as a special' : 'All special slots are in use'}
-          </label>
+          </label>}
           {firstOrder && priceField}
           {firstOrder && <QuoteDetails quote={firstOrder}/>}
           {editing && !setup && !isDrink(item.category) && tab === 'menu' && <LinkButton onClick={() => go(item.category)}>
@@ -661,7 +677,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
             'Bake now or stock later'}</span>}
       </div> : priceField}
       <button type="button" className={firstOrder && !firstOrder.blocked ? 'mg-button' : 'mg-primary'} disabled={invalid} onClick={() => save()}>
-        {invalid ? (duplicate ? 'Name in use' : 'Name your item') : editing ? <><Check size={17}/> Save changes</> : <><Plus size={17}/> Add to menu</>}
+        {invalid ? (duplicate ? 'Name in use' : 'Name your item') : seasonal ? <><Star size={16}/> {through===game.day?'Feature today':'Feature to day '+until}</> : editing ? <><Check size={17}/> Save changes</> : <><Plus size={17}/> Add to menu</>}
       </button>
       {firstOrder && <button type="button" className="mg-primary" data-purchase disabled={invalid || !!firstOrder.blocked} onClick={() => save(true)}>
         {merchandising ? <><PackageOpen size={17}/> Add &amp; order 1 · {money(firstOrder.charge)}</> :

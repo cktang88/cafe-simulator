@@ -4,7 +4,7 @@ import {log,money,cents} from '../sim/common'
 import {ingredientCost} from '../sim/inventory'
 import {withinReach} from '../sim/market'
 import {icedPreference,season,seasonEnd,seasonalTaste} from '../sim/seasons'
-import type {Game,Product,Result} from '../sim/types'
+import type {Game,Product,ProductDesign,Result} from '../sim/types'
 import {listedPortions} from './sellable'
 
 function suggestion(g:Game,index:number){
@@ -63,6 +63,20 @@ export function postSeasonal(g:Game,id:string,through:number):Result{
   p.rotation={through,listed}
   p.special=p.enabled=true
   log(g,p.name+' featured at '+money(p.price)+(through===g.day?' until closing.':' through day '+through+'.'))
+  return null
+}
+
+// Keep a recipe draft private until both the name and the feature pass.
+// A failed posting must not consume a recipe ID or cost a permanent star.
+export function postSeasonalDesign(g:Game,design:ProductDesign,through:number):Result{
+  const draft={...g,products:g.products.slice()}
+  const issue=addProduct(draft,design)
+  if(issue)return issue
+  const recipe=draft.products.at(-1)!
+  recipe.enabled=false
+  const blocked=postSeasonal(draft,recipe.id,through)
+  if(blocked)return blocked
+  Object.assign(g,draft)
   return null
 }
 

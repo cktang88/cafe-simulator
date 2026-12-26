@@ -7,7 +7,7 @@ import {ledger} from '../sim/common'
 import {season,seasonEnd} from '../sim/seasons'
 import {decodeSave} from '../state'
 import {localSave} from '../shiftArchive'
-import {endSeasonal,postSeasonal,seasonalMenu} from './seasonalMenu'
+import {endSeasonal,postSeasonal,postSeasonalDesign,seasonalMenu} from './seasonalMenu'
 
 function morning(day=1){
   const g=createGame(7)
@@ -130,6 +130,27 @@ test('no partial writes on no cups, active incidents, full books, occupied stars
   assert.equal(postSeasonal(h,'latte-hot',14),null)
   assert.equal(h.products.find(p=>p.rotation)!.id,'latte-hot')
   assert.ok(validateGame(h))
+})
+
+test('a failed draft keeps the prior special and ID, a valid draft keeps milk choice and price',()=>{
+  const g=morning(15)
+  assert.equal(postSeasonal(g,'idea-1',28),null)
+  const old=g.products.at(-1)!
+  const design={...seasonalMenu(g).ideas[0],name:'Berry month',milk:'oat' as const}
+  const before=structuredClone(g)
+  assert.ok(postSeasonalDesign(g,{...design,name:old.name},28))
+  assert.ok(postSeasonalDesign(g,{...design,price:.5},28))
+  assert.deepEqual(g,before)
+  assert.equal(postSeasonalDesign(g,design,28),null)
+  assert.equal(old.enabled,false)
+  assert.equal(g.sequence,before.sequence+1)
+  const now=g.products.at(-1)!
+  assert.equal(now.price,design.price)
+  assert.ok(now.ingredients.oat)
+  assert.equal(now.ingredients.milk,undefined)
+  assert.ok(validateGame(g))
+  assert.equal(endSeasonal(g,now.id),null)
+  assert.equal(now.enabled,false)
 })
 
 test('removing a star cancels the schedule, and damaged or ambiguous schedules are rejected',()=>{
