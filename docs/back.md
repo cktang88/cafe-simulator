@@ -1,8 +1,36 @@
 # Kitchen and stockroom
 
-Both rooms use a 5 m × 5 m footprint, a 3.5 m ceiling and a central 1.03 m door. The tiled kitchen and plaster stockroom share a concrete floor, structural timber, copper and brass fittings, a glazed arched opening and a small exterior canopy. Objects are modeled in metres in Three.js. Furniture and fittings use local coordinates so subassemblies can be placed against any wall. Each room batches static geometry by material and supplies camera collision boxes in `userData.colliders`.
+Both rooms use a 5 m × 5 m footprint, a 3.5 m ceiling and a central 1.03 m door. The starter kitchen and stockroom share a concrete floor, structural timber, copper and brass fittings, a glazed arched opening and a small exterior canopy. Objects are modeled in metres in Three.js. Furniture and fittings use local coordinates so subassemblies can be placed against any wall. Each room batches static geometry by material and supplies camera collision boxes in `userData.colliders`.
 
 The [photographic study](visual-references.md) informed equipment proportions, ingredient storage and bakery layout. The room viewpoints and furnishing arrangement follow the supplied concept references. Each view renders from actual meshes. The room files contain no reference artwork.
+
+## Running the rooms
+
+The **Receiving desk** lists shortfalls and lots that expire at closing. Choose a line to inspect its shelf. Each dry bin or chilled product also has a physical label. Hover or focus a product to check what's free after waiting tickets. Select the product to see its dated lots, buy packs or set the morning target. A target of zero skips automatic orders. One supplier order fills every shortfall. The clipboard warns when a purchase would exceed the daily budget including closing bills. It blocks a cash shortfall.
+
+When a lot needs using today, the clipboard can offer **Use … for …**. That link prepares one candidate tray for review. It leaves cash and inventory untouched. It looks for an enabled, profitable recipe with two or fewer pieces available and no batch already baking. The oldest lot must have enough left after waiting tickets. Other ingredients must be available without a purchase. The tray needs at least an hour to sell after baking. These limits only affect suggestions. The player can always choose another recipe.
+
+Open the **Prep bench** from the workroom, by approaching the worktop in walk mode, or through **Shape by hand** in the bakery book. Select a pastry and up to four trays. Each gesture shapes all six portions on the representative tray. Tap, drag in the indicated direction or use the named action with the keyboard. A partial or reversed stroke resets the shape. Carry the tray to the oven, review the ingredients and push it in. **Bake now** and **Start oven now** skip the gesture. Cash, supplies and equipment change at the same point for both routes.
+
+The clock holds during inspection, shaping and cooling. Morning prep produces saleable stock immediately. During service, the clock runs at the oven unless paused. The bell switches the heat off and allows a manual pull for up to fifteen game minutes, capped by closing. The simulation transfers an unattended tray to the rack automatically. Check reserved portions or put an off-menu batch on sale at the cooling rack.
+
+## Design continuity
+
+Workrooms use the design studio's palette, selected floor pattern, kitchen backsplash, stockroom wall treatment, trim, hardware, mixer enamel, ceramic glazes, greenery and lighting. New tile courses use the same physical scales as the dining room. The starter lease keeps a marble pastry bench and washable concrete slab. Custom counters carry through to the pastry bench, and the stockroom runner can wear the café emblem in the chosen colours. The original tile and wood textures supply the defaults. The equipment locations, service aisle and stainless food-contact fittings stay fixed. Changing a collection leaves order reservations and production times intact.
+
+The lamp profiles reuse the dining room geometry, with a shorter drop over standing work areas. Highlights on metal, glass and glazed ceramics use the local diffuser height, size and light colour. The offline indirect-light bake remains based on the starter fixtures. Plant and rug choices preserve that file's vertex order, so small residual shadows may remain where a fixture is hidden.
+
+## Reference notes
+
+Photo IDs refer to the [bakery](visual-references.md#bakery-and-kitchen) and [store](visual-references.md#stockroom-and-wash) sections in the field guide. The [pastry studies](pastries.md) cover the named bakeries, crust and scoring references.
+
+| Study | Applied detail |
+| --- | --- |
+| 25-001, 25-020, 25-017 | Keep the portioning surface clear, leave room for rise on a sheet and provide a nearby cooling rack. |
+| 07-056, 63-018, 63-036 | Distinguish a sealed storage bin from a folded paper sack. Align print with the curve of a package. |
+| 05-029, 24-000, 27-013 | Group bottle families along shelf runs, leave space for hand access and separate fruit from chilled liquids. |
+
+The supplier illustrations are original procedural print designs. Each paper wrap shares the visibility of its bottle, jar or sack, so emptying a shelf also clears its labels. The loading views in `public/art` are camera renders of the Three.js rooms.
 
 ## Surface credits
 
@@ -36,3 +64,21 @@ ROOM=stock node --import tsx "$BARE_THREE/bin/shot.mjs" tools/backPreview.mts st
 ~~~
 
 The optional `EYE` and `TARGET` variables accept comma-separated XYZ values in metres.
+
+## Interaction checks and visual studies
+
+Run these commands from the repository root. The first check covers the physical models, stock advice, keyboard and pointer work, and narrow layouts. The browser smoke test uses a production build, a real supply order, a custom recipe and an open shift. Set `RESTORE=1` to include a WebGL loss and recovery.
+
+~~~sh
+node --import tsx --test --test-concurrency=2 src/world/back*.test.ts src/world/places.test.ts src/backroomAdvice.test.ts src/backroom.test.mjs
+npm run build
+WEBGL=1 node --import tsx tools/workrooms.mjs
+~~~
+
+For faster render comparisons, reuse a room for a series of camera views. A baking argument gives the recipe, progress from 0 to 1, optional flavour and topping. Use `DESIGN` for a design collection and `STOCK` for ingredient views. Omit `FAST` to use the standard materials.
+
+~~~sh
+FAST=1 DESIGN=mill OUT=frames/proof node tools/bench-study.mjs room croissant:.62 bun:1 cookie:.55:matcha:chips bread:.26 scone:.48 tart:.49:matcha:cream
+FAST=1 STOCK=1 DESIGN=boulevard OUT=frames/pantry node tools/bench-study.mjs room beans matcha syrup milk butter
+STILLS=1 NATIVE=1 W=1336 H=802 node tools/check.mjs stock kitchen
+~~~
