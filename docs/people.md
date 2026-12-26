@@ -75,10 +75,13 @@ Each link leads to the source directory containing the facial FBX export and tex
 
 The [shared table clock](../src/world/guestMotion.ts) coordinates short replies, longer turns and pauses. In parties of three and four, someone can answer a friend who just spoke. A listener may glance toward the next speaker as a phrase ends, raise their brows or give a small nod. Guests favor the same hand as they do in line and rest the other along the near edge of the table. The speaking turn drives the mouth, the hand gesture and the local conversation volume. [House rules](guests.md) affect that volume.
 
+A companion looks at a moving face, using the other guest's eye positions, the height of the seat and the guest’s current lean. Each pupil converges independently. Along a bench the turn starts at the waist and the neck follows. Guests can rest their hands together, drape one across a knee or rest a wrist on a sofa arm. A seated guest lifts their preferred hand when making a point.
+
 The following studies informed these animation choices. Durations, distances and gesture frequencies are game tuning.
 
 - [Stivers and colleagues on turn-taking](https://doi.org/10.1073/pnas.0903616106) examined the pauses between a question and a response in ten languages. [Holler and Kendrick](https://doi.org/10.3389/fpsyg.2015.00098) studied when a third listener looks toward the next speaker.
 - [Bavelas, Coates and Johnson](https://doi.org/10.1037/0022-3514.79.6.941) describe the part listeners play in telling a story. [Stivers](https://doi.org/10.1080/08351810701691123) examines how nodding can signal affiliation.
+- [Wohltjen and Wheatley](https://doi.org/10.1073/pnas.2106645118) studied changes in eye contact and shared attention during conversation. [Glenberg, Schroeder and Robertson](https://doi.org/10.3758/bf03211385) observed people looking away during recall. [Liu, Dudarev and Enns](https://doi.org/10.1111/bjop.70112) found differences in the coordination of head and eye movement while thinking or looking at something nearby.
 - [Roeser and colleagues](https://doi.org/10.1037/xge0001759) measured pauses between keystrokes. The game slows a guest’s wrists, fingers and nearby keyboard sound together as they read or stop to listen.
 - [Dwyer, Kushlev and Dunn](https://doi.org/10.1016/j.jesp.2017.10.007) and [Przybylski and Weinstein](https://doi.org/10.1177/0265407512453827) address phones during face-to-face interaction. In the game, a caller moves the handset away to answer a check-in. The display stays dark during the call and lights up when the guest switches to messages.
 
@@ -130,6 +133,8 @@ node tools/people/check-queue.mjs
 READY=1 node --import tsx tools/people/check-till.mjs
 node tools/people/check-gaze.mjs
 node tools/people/check-posture.mjs
+node tools/people/check-seats.mjs
+node tools/people/check-conversation.mjs
 DESKS=1 node tools/people/check-dining.mjs
 ```
 
@@ -145,9 +150,12 @@ node tools/people/face-study.mjs guest2 guest5 staff1
 FAST=1 node tools/people/face-study.mjs guest2 guest5 staff1
 ```
 
+The seat check covers 96 poses across the 16 models, including the distance from the fingers to each rounded sofa arm. The conversation check measures each eye against the other participant's moving face across a bistro table, diagonally or alongside a communal table, on a bench and on a sofa. It also repeats the same held pose to catch a neck or shoulder turn that accumulates while paused.
+
 The extended dining check exercises 192 drink cycles across all 16 rigs. It also measures wrist movement relative to the phone through a call, a check-in and the switch to texting. It checks where the hands and sleeves settle on round, oval and square tables and at the bar. For visual review the first command below renders an isolated table. The second loads the café to show a pair of friends, a visit to their table, a caller and a pastry bite.
 
 ```sh
 FAST=1 node tools/people/desk-study.mjs
+FAST=1 node tools/people/party-study.mjs bistro:2:0:5 bench:3:4:9 communal:4:8:13 sofa:2:3:14
 DESK=1 FAST=1 node tools/cast-study.mjs friends:46 visit-friends:28 call:4 visit-call:18 bite:0
 ```
