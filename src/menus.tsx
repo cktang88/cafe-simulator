@@ -1,32 +1,17 @@
 import { useState } from 'react'
-import { Star, ArrowRight, Music, SkipForward, Lightbulb, Check, BookHeart } from 'lucide-react'
-import {type Game, formatTime, money, weekday, profit, spending, restockQuote, chooseEvent} from './sim'
+import { Music, SkipForward, Lightbulb, Check, BookHeart } from 'lucide-react'
+import {type Game, formatTime, money, chooseEvent} from './sim'
 import {sound,playlist} from './audio'
 import type {PanelProps} from './management/common'
 import {SaveFiles,type SaveProps} from './SaveFiles'
 
 export {Desk,tabs} from './management/Ledger'
 
-export function Report({game:g,advance}:{game:Game,advance:()=>void}){
- const l=g.today
- const best=Object.entries(l.byProduct).sort((a,b)=>b[1]-a[1])[0]
- const reviews=g.log.filter(x=>x.day===g.day&&x.kind==='review')
- return <section className="paper sheet report">
- <span className="eyebrow">{weekday(g.day)} · Day {g.day}</span><h2>Closing time</h2>
- <div className="recap"><div><b>{l.served}</b>Served</div><div><b>{l.lost}</b>Lost</div><div><b><Star size={17}/>{g.reputation.toFixed(2)}</b>Rating</div></div>
- {([['Sales',l.sales],['Tips',l.tips],['Rent & payroll',-l.rent-l.wages],['Stock & other spend',-(spending(l)-l.rent-l.wages)],['Cash flow',profit(l)],['Cash balance',g.money]] as const).map(([label,val])=><div className="row" key={label}>{label}<b>{money(val)}</b></div>)}
- {Object.entries(l.lostByReason).length>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>reason+' '+n).join(' · ')}</p>}
- {best&&<p>Best seller · {l.productNames[best[0]]??g.products.find(p=>p.id===best[0])?.name} × {best[1]}</p>}
- {!!l.waste&&<p>Waste cost {money(l.waste)}. Try baking smaller batches.</p>}
- {reviews.length>0&&<blockquote>{reviews[0].text}</blockquote>}
- {g.autoRestock&&<p>Next morning’s supply order · {money(restockQuote(g))}</p>}
- <button className="solid wide" onClick={advance}>Start day {g.day+1} <ArrowRight size={18}/></button>
- </section>
-}
+export {Report} from './Closing'
 
 export function Situation({game:g,change}:Pick<PanelProps,'game'|'change'>){
  const e=g.event!
- return <section className="paper sheet situation"><span className="eyebrow">Day {g.day} · {formatTime(g.time)} · Paused</span>
+ return <section className="paper sheet situation" role="dialog" aria-modal="true" aria-label={e.title}><span className="eyebrow">Day {g.day} · {formatTime(g.time)} · Paused</span>
  <h2>{e.title}</h2><p>{e.description}</p>{e.options.map((o,i)=><button className="choice" key={i} disabled={o.cost>0&&o.cost>g.money} onClick={()=>change(()=>chooseEvent(g,i))}>
  <strong>{o.label} {o.cost>0&&' · '+money(o.cost)}</strong><small>{o.detail}</small></button>)}</section>
 }

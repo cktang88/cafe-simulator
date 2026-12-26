@@ -20,6 +20,7 @@ import {art} from './Art'
 import {Floor} from './Floor'
 import {Manual} from './Manual'
 import './opening.css'
+import './sheets.css'
 
 const Studio=lazy(()=>import('./design/Studio'))
 
@@ -173,7 +174,7 @@ function App(){
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
  {sheet?<section className="paper sheet" role="dialog" aria-modal="true">
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
- </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={()=>{change(()=>nextDay(g));setSpeed(1);pause(false);select('')}}/>}
+ </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={holds=>{change(()=>nextDay(g,holds));setSpeed(1);pause(false);select('')}}/>}
  </div>}
  {toast&&<div role="status" className="toast">{toast}</div>}
  </main>
