@@ -4,14 +4,19 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {
-  createGame,editProduct,openDay,chooseEvent,tick,validateGame,hire,setBudget,money,nextDay,margin,
+  createGame,editProduct,openDay,chooseEvent,tick,validateGame,hire,setBudget,money,nextDay,margin,teamTips,
 } from '../../src/sim/index.ts'
 import {openingPlan} from '../../src/sim/opening.ts'
 import {key} from '../../src/state.ts'
 
 const out=process.env.OUT||'frames/economy'
 mkdirSync(out,{recursive:true})
-const server=await createServer({cacheDir:'node_modules/.vite-economy',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
+const server=await createServer({
+  cacheDir:'node_modules/.vite-economy',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'},
+  plugins:[{name:'receipts-without-webgl',enforce:'pre',load(id){
+    if(id.endsWith('/src/World.tsx'))return 'export function World(){return null} export { World as CupPreview }'
+  }}],
+})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
   args:['--no-sandbox','--disable-webgl']})
@@ -48,6 +53,11 @@ async function pageAt(viewport,game){
 try{
   for(const [width,height] of [[1376,886],[393,810],[320,568],[667,375]]){
     const page=await pageAt({width,height},g)
+    const details=page.getByText('How the numbers add up',{exact:true})
+    await details.click()
+    assert.ok(teamTips(g.today)>0)
+    assert.ok((await page.locator('.day-tape').innerText()).includes('Guests tipped the team '+money(teamTips(g.today))+' directly.'))
+    await details.click()
     const extra=page.getByRole('checkbox',{name:'Extra whole milk tomorrow only'})
     const pantry=page.getByRole('checkbox',{name:'Ingredient delivery tomorrow'})
     const totals=page.locator('.opening-total')

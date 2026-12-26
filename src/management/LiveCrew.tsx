@@ -56,7 +56,9 @@ function Workmate({assignment:a,game:g,change,go}:{assignment:Assignment}&Pick<P
   const running=a.duty||order
   const state=order?(order.remedy?'Remaking for ':'Serving ')+order.customer:
     next?'Next up · '+next.customer:a.duty?'Free for the next ticket':a.upcoming?'Starts '+timeLabel(p.startHour):'Off duty'
-  const history=g.today.byEmployee?(a.count+' served today'):(p.served+' career orders')
+  const tips=g.today.staffTips?.[p.id]
+  const count=g.today.byEmployee?(a.count+' served today'):(p.served+' career orders')
+  const history=tips?count+' · '+cash(tips)+'\u00a0tips':count
   const clock=a.overtime?'In overtime':running?(p.extended?'Extended to ':'Until ')+timeLabel(p.endHour):
     a.upcoming?'Until '+timeLabel(p.endHour):history
   const selected=order??next

@@ -4,7 +4,7 @@ import {
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
   campaigns, fire, formatTime, hire, launchCampaign, MAX_HOUR, MAX_STAFF, MIN_HOUR, onDuty,
-  projectedWages, schedule, setHours, setOwnerFocus, train, TRAIN_COST, weekday, type Employee, type Game, type OwnerFocus, type Role,
+  projectedWages, schedule, setHours, setOwnerFocus, teamTips, train, TRAIN_COST, weekday, type Employee, type Game, type OwnerFocus, type Role,
 } from '../sim'
 import { cash, LinkButton, Meter, Metric, percent, Picker, timeLabel, type PanelProps } from './common'
 import {tradingTarget} from '../sim/business'
@@ -206,7 +206,7 @@ export function Staff({game, change, go}: PanelProps) {
       <strong>{cash(projectedWages(game))} wages</strong>
       <LinkButton onClick={()=>go('hours')}>{timeLabel(game.openHour)} – {timeLabel(game.closeHour)}</LinkButton>
     </div>
-    <p className="mg-copy">{game.phase==='planning' ? 'Shifts run up to 10h, paid at close.' :
+    <p className="mg-copy">{game.phase==='planning' ? 'Shifts run up to 10h, paid at close. Staff keep their tips.' :
       'Change shifts and hire before opening. Staff earn overtime to finish tickets.'}</p>
     {remaining!==null && remaining<0 && <button type="button" className="mg-link mg-warn" onClick={()=>go('finance')}>
       {cash(-remaining)} over today’s budget · Review
@@ -345,7 +345,7 @@ function LastOrders({game,go}:PanelProps){
       })}
     </section>
     <div className="hours-summary mg-between">
-      <span>{cash(game.today.sales)} sales · {cash(game.today.tips)} tips</span>
+      <span>{cash(game.today.sales)} sales · {cash(game.today.tips+teamTips(game.today))} total tips</span>
       <LinkButton onClick={()=>go('finance')}>Review bills</LinkButton>
     </div>
   </div>

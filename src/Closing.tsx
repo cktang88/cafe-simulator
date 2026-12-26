@@ -1,6 +1,6 @@
 import {useMemo,useState} from 'react'
 import {ArrowRight,Star} from 'lucide-react'
-import {cashChange,margin,money,profit,weekday,type Game} from './sim'
+import {cashChange,margin,money,profit,teamTips,weekday,type Game} from './sim'
 import {openingPlan,wasteNote} from './sim/opening'
 import {repeatCandidates} from './sim/products'
 import {WeekTape} from './WeekTape'
@@ -27,11 +27,12 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  const best=Object.entries(l.byProduct).sort((a,b)=>b[1]-a[1])[0]
  const review=g.log.find(x=>x.day===g.day&&x.kind==='review')
  const earnings=margin(l)
+ const direct=teamTips(l)
  const team=g.staff.filter(e=>e.hired)
  const shorter=team.length>1&&team.find(e=>e.endHour-e.startHour>1&&
    team.some(other=>other!==e&&other.startHour<=e.startHour&&other.endHour>=e.endHour))
  const adjustments:[string,number][]=[
-   ['Sales',l.sales],['Tips',l.tips],['Wages',-l.wages],['Rent',-l.rent],
+   ['Sales',l.sales],[direct?'Tips kept':'Tips',l.tips],['Wages',-l.wages],['Rent',-l.rent],
    ['Stock purchases',-l.supplies],['Advertising',-l.advertising],
    ['Décor & gear',-l.improvements],['Other bills',-l.other],
  ]
@@ -46,7 +47,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
    </div></div>
    <div className="recap"><div><b>{l.served}</b>Served</div><div><b>{l.lost}</b>Lost</div><div><b><Star size={17}/>{g.reputation.toFixed(2)}</b>Rating</div></div>
    {l.dining&&<p>{l.dining.here} for here · {l.dining.away} to go · {l.dining.cups} paper {l.dining.cups===1?'cup':'cups'}</p>}
-   <div className="row">Sales &amp; tips<b>{money(l.sales+l.tips)}</b></div>
+   <div className="row">{l.tips?direct?'Sales & tips kept':'Sales & tips':'Sales'}<b>{money(l.sales+l.tips)}</b></div>
    <div className="row">Wages<b>{money(l.wages)}</b></div>
    <div className={'row earnings'+(earnings<0?' issue':'')}>Trading profit<b>{money(earnings)}</b></div>
    <div className="row">Cash flow<b>{money(cashChange(l))}</b></div>
@@ -56,6 +57,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     <p>Profit counts {money(l.costOfGoods)} in goods sold and {money(l.waste)} in waste. Cash flow tracks actual payments, including any loans and upgrades.</p>
     {adjustments.filter(([,val])=>val).map(([label,val])=><div className="row" key={label}>{label}<b>{money(val)}</b></div>)}
     <div className="row">Net cash flow<b>{money(cashChange(l))}</b></div>
+    {!!direct&&<p>Guests tipped the team {money(direct)} directly.</p>}
    </details>
    {g.day%7===0&&<WeekTape game={g}/>}
    {earnings<0&&shorter&&<p className="issue">Shifts overlap. Shortening {shorter.name.split(' ')[0]}’s shift in Team saves {money(shorter.wage)} per hour.</p>}
