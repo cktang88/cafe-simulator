@@ -26,6 +26,11 @@ export interface BackFocus {
   shelves?: (zones:ShelfZone[])=>void
 }
 
+export function stockFocus(item:string):BackFocus|undefined {
+  const bay=(Object.keys(stockBays) as StockBay[]).find(k=>(stockBays[k] as readonly string[]).includes(item))
+  return bay?{bay,item}:undefined
+}
+
 export function trayExtension(focus?:BackFocus) {
   const fraction=Math.max(0,Math.min(1,focus?.drag??0))
   return focus?.pull ? .389+.104*fraction : .389*(1-fraction)

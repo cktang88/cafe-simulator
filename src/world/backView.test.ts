@@ -3,11 +3,14 @@ import { test } from 'node:test'
 import * as T from 'three'
 import { ingredients } from '../sim'
 import { Shop } from './backKit'
-import { focusBack, stockBays, type BackBay } from './backView'
+import { focusBack, stockBays, stockFocus, type BackBay } from './backView'
 
 test('the physical stock bays cover every supply exactly once',()=>{
   const catalog=ingredients.map(i=>i.id).sort()
   assert.deepEqual(Object.values(stockBays).flat().sort(),catalog)
+  for(const [bay,items] of Object.entries(stockBays))for(const item of items)
+    assert.deepEqual(stockFocus(item),{bay,item})
+  assert.equal(stockFocus('unknown'),undefined)
 })
 
 test('opening one hinged range preserves the rest of a merged and lit material',()=>{
