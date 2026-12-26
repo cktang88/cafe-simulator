@@ -23,12 +23,15 @@ Choose **Stock → Expiring** or inspect a shelf in the stockroom. For goods tha
 While the café is open, **Office** shows the number of staff currently on duty and the remaining budget after scheduled bills. The cash balance includes money still owed for wages and rent.
 
 - In **Team**, select a teammate’s ticket to see their customer at the counter. The top shortcut points to an order you can help with, taking ready drinks and work already in progress first. **My role → Requests** gives you first pick of orders such as oat or decaf. Use **Pass to team** if you want a free teammate to pick one up.
-- In the final hour of a shift, choose **Ask … to stay 1h** to see the cost and any shortfall. Confirm to extend that shift once, up to ten hours total or the café’s closing time. Payroll is due at close. Overtime applies to work beyond the new finish. The next day returns to the normal schedule.
+- Choose **Office → Hours** or **Team → Busy hours** to see the rest of the shift. The chart opens on the busiest remaining hour. Tap or drag across it, use the arrow buttons or press Home and End to check the first and last hours. The current hour includes only the parties still to come, accounting for commuter waves and the next guest already on their way.
+- In the final hour of a shift, choose **Ask … to stay 1h** to see the cost and any shortfall. In **Hours**, check how many parties are expected during that extra hour and who else is scheduled. If several teammates can stay, choose **Compare extra hours**. Confirm to extend that shift once, up to ten hours total or the café’s closing time. Payroll is due at close. Overtime applies to work beyond the new finish. The next day returns to the normal schedule.
 - **Office → House rules** opens the live sound meter and table list. Check a guest’s activity, clear a table or set limits for new arrivals. If you need cups, the stock link opens the supplies shelf with cups selected.
 - **Café sound** sets what guests hear. Moving calls outside switches current callers to messages. Raising music or allowing louder conversation can send a noise-sensitive guest home early. **Soft** is the default, including on older saves.
 - **Settings → Your sound** controls playback on this device. You can set music and café sounds independently while muted. Turning off the café speakers silences music during play and leaves café effects alone. Use the speaker link in Settings to change the rule during service or planning.
 
 ## Closing the books
+
+After the last expected walk-in, **Hours → Close early** shows the remaining ticket count, fixed bills and any trays still baking. Choose **Keep open** to stay on the schedule or **Close doors** to stop new arrivals. While you finish service, **Hours → Last orders** opens any remaining guest’s ticket.
 
 Trading profit counts the cost of everything sold or wasted during the shift, alongside wages, rent, interest, advertising and other operating expenses. Cash flow counts the money actually received and paid, including capital purchases, stock deliveries and loan transactions. Expand **How the numbers add up** for the day's payments. On a busy day, selling yesterday’s wholesale order can leave the till fuller even while trading at a loss.
 
@@ -74,6 +77,7 @@ node --import tsx tools/recovery.mjs
 node --import tsx tools/delegation.mjs
 node --import tsx --test src/sim/extension.test.ts src/sim/house.test.ts src/management/liveShift.test.ts
 node --import tsx tools/live-crew.mjs
+node --import tsx tools/live-hours.mjs
 node --import tsx tools/policies.mjs
 node --import tsx tools/check-in.mjs
 node --import tsx tools/audio.mjs
