@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import {dispose as disposeAttachments} from './build'
 
 export type Role = 'guest' | 'staff' | 'seated'
 export interface Person {
@@ -113,20 +114,23 @@ function prepare(scene: T.Group) {
 function acquire(key: string) {
   let model = models.get(key)
   if (!model) {
-    const ready = loader.loadAsync(path(key)).then(file => prepare(file.scene))
+    const ready = loader.loadAsync(path(key)).then(file => prepare(file.scene)).catch(error => {
+      // A later request should retry a transient fetch failure.
+      if (models.get(key) === model) models.delete(key)
+      throw error
+    })
     model = {ready, users: 0}
   }
   model.users++
   models.delete(key)
   models.set(key, model)
-  return model.ready
+  return model
 }
 
 // Keep the last few visitors warm without pinning every WebGL texture for
 // the lifetime of the tab. Models in use by others are never evicted.
-function release(key: string) {
-  const model = models.get(key)
-  if (model) model.users--
+function release(model: Entry) {
+  model.users--
   for (const [name, entry] of models) {
     if (models.size <= 5) break
     if (entry.users) continue
@@ -155,10 +159,9 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   const index = Math.abs(Math.trunc(id)) % rigs[family].length
   const rig = rigs[family][index]
   const key = family + index
-  const [source, clips] = await Promise.all([acquire(key), motionSet(rig)]).catch(error => {
-    release(key)
-    const item = models.get(key)
-    if (item && !item.users) models.delete(key)
+  const model = acquire(key)
+  const [source, clips] = await Promise.all([model.ready, motionSet(rig)]).catch(error => {
+    release(model)
     throw error
   })
   const root = new T.Group()
@@ -261,11 +264,12 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     dispose() {
       if (done) return
       done = true
-      root.removeFromParent()
+      // Reclaim this visitor’s contact shadow, preserving shared models and maps.
+      disposeAttachments(root)
       mixer.stopAllAction()
       mixer.uncacheRoot(actor)
       skin.skeleton.dispose()
-      release(key)
+      release(model)
     }
   }
 }
