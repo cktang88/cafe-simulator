@@ -56,19 +56,19 @@ export function Relief({game,change,assignment,children}:{game:Game,change:Panel
 function Workmate({assignment:a,game:g,change,go}:{assignment:Assignment}&Pick<PanelProps,'game'|'change'|'go'>){
   const {person:p,order,next}=a
   const running=a.duty||order
-  const state=order?(order.remedy?'Remaking for ':'Serving ')+order.customer:
-    next?'Next up · '+next.customer:a.duty?'Free for the next ticket':a.upcoming?'Starts '+timeLabel(p.startHour):'Off duty'
+  const state=a.sick?'Home sick':order?(order.remedy?'Remaking for ':'Serving ')+order.customer:
+    next?'Next up · '+next.customer:a.duty?'Free for the next ticket':a.upcoming?a.relief?'Arrives '+formatTime(a.starting):'Starts '+timeLabel(p.startHour):'Off duty'
   const tips=g.today.staffTips?.[p.id]
   const count=g.today.byEmployee?(a.count+' served today'):(p.served+' career orders')
   const history=tips?count+' · '+cash(tips)+'\u00a0tips':count
-  const clock=a.overtime?'In overtime':running?(p.extended?'Extended to ':'Until ')+timeLabel(p.endHour):
-    a.upcoming?'Until '+timeLabel(p.endHour):history
+  const clock=a.overtime?'In overtime':running?(p.extended?'Extended to ':'Until ')+timeLabel(a.ending/60):
+    a.upcoming?'Until '+timeLabel(a.ending/60):history
   const selected=order??next
   const contents=<>
     <img alt="" src={import.meta.env.BASE_URL+'people/staff-portrait'+g.staff.indexOf(p)+'.webp'}/>
     <span>
       <strong>{p.name}</strong>
-      <small>{job[p.role]}{running?' · '+history:''}</small>
+      <small>{a.relief?'Cover · ':''}{job[p.role]}{running?' · '+history:''}</small>
     </span>
     <span><b>{state}</b><small>{clock}</small></span>
     {selected&&<ArrowRight size={15}/>}
@@ -76,7 +76,9 @@ function Workmate({assignment:a,game:g,change,go}:{assignment:Assignment}&Pick<P
   return <article aria-label={p.name} className="live-workmate">
     {selected?<button className="watch-ticket" onClick={()=>go('visit:ticket/'+selected.id)}
       aria-label={'View '+selected.customer+' with '+p.name}>{contents}</button>:<div className="watch-ticket">{contents}</div>}
-    <RotaLabel game={g} person={p}/>
+    {a.sick?<small>Left at {formatTime(a.ending)} with full shift pay.</small>:
+      a.relief?<small>{cash(a.relief.paid)} cover paid · {formatTime(a.starting)}–{formatTime(a.ending)}</small>:
+      <RotaLabel game={g} person={p}/>}
     {a.slowed&&<small>{p.name.split(' ')[0]} is slowing down late in the shift.</small>}
     <LivePractice game={g} person={p}/>
     <ShiftNote game={g} person={p}/>

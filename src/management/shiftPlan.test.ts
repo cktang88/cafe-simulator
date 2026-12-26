@@ -129,3 +129,20 @@ test('the rest of the shift skips elapsed peaks and catches headcount-neutral ha
   assert.equal(last.total,0)
   assert.equal(nextHandoff(last),undefined)
 })
+
+test('The next handoff can be a relief worker arriving between normal hour ticks',()=>{
+  const g=createGame()
+  hire(g,'jo')
+  openDay(g)
+  g.day=10
+  g.time=575
+  g.today.sick={id:'jo',at:574.5,until:900,relief:{id:'sam',start:590,paid:92}}
+  const plan=hoursForecast(g,true)
+  assert.deepEqual(plan.values[0].staff,[])
+  const change=nextHandoff(plan)!
+  assert.equal(change.hour,590/60)
+  assert.equal(change.joining[0].id,'sam')
+  g.time=590
+  assert.equal(hoursForecast(g,true).values[0].staff[0].id,'sam')
+  assert.equal(nextHandoff(hoursForecast(g,true)),undefined)
+})

@@ -29,6 +29,8 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  const earnings=margin(l)
  const direct=teamTips(l)
  const team=g.staff.filter(e=>e.hired)
+ const sick=l.sick
+ const cover=sick?.relief&&g.staff.find(e=>e.id===sick.relief!.id)
  const relief=l.relief
  const trial=relief?.cover?.trial&&g.staff.find(e=>e.id===relief.cover!.id)
  const shorter=team.length>1&&team.find(e=>e.endHour-e.startHour>1&&
@@ -62,6 +64,10 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     {!!direct&&<p>Guests tipped the team {money(direct)} directly.</p>}
    </details>
    {g.day%7===0&&<WeekTape game={g}/>}
+   {sick&&<p>
+     {g.staff.find(e=>e.id===sick.id)?.name.split(' ')[0]} left sick on full pay.
+     {cover&&<> {cover.name.split(' ')[0]} covered · {l.byEmployee?.[cover.id]??0} served · {money(sick.relief!.paid)} paid</>}
+   </p>}
    {relief&&!relief.keep&&<p>
      {trial&&<>Paid trial · {trial.name} served {l.byEmployee?.[trial.id]??0}. </>}
      Usual shifts resume tomorrow.

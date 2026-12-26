@@ -229,7 +229,7 @@ export function Floor(props:Props){
  const action=planning&&floor&&!back&&openingAction(g)
  const Weather={Sunny:Sun,Overcast:Cloud,Rain:CloudRain,Heat:SunMedium,Cold:Snowflake}[g.weather]
  
- const hired=g.staff.filter(s=>s.hired&&(planning||onDuty(g,s)))
+ const hired=g.staff.filter(s=>planning?s.hired:onDuty(g,s))
  const preferred=g.orders.find(order=>ownerUntil(g,order)!==null)
  const rail=useRef<HTMLDivElement>(null)
  const position=o?g.orders.indexOf(o):-1

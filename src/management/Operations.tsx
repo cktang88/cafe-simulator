@@ -1,3 +1,4 @@
+import {shiftEnd} from '../sim/callOut'
 import {ReliefNote,RotaLabel} from './ReliefNote'
 import {coverLocked,trialShift} from '../sim/relief'
 import {Application,Coaching,ShiftNote} from './Coaching'
@@ -149,7 +150,7 @@ function handoffNote(plan:Forecast,showingFinish=false){
   const current=plan.values[0].staff
   if(!next)return current.length ? names(current)+' until close.' : 'Solo until close.'
   const {leaving,joining,staff,hour}=next
-  const at=' at '+timeLabel(hour)+'.'
+  const at=' at '+(Number.isInteger(hour)?timeLabel(hour):formatTime(Math.round(hour*60)))+'.'
   if(!staff.length)return showingFinish?'Then you’re solo.':'You’ll be solo'+at
   if(!joining.length)return names(leaving)+' off'+at+' Then it’s you and '+names(staff)+'.'
   if(!leaving.length)return names(joining)+(joining.length>1?' join':' joins')+' you'+at
@@ -388,7 +389,7 @@ function LiveHours({game,change,go}:PanelProps){
   const note=next?handoffNote(plan,today.length===1):
     hasCrew?'No more shift changes today.':'Hire before opening tomorrow.'
   const headline=!today.length?next?'Working solo':'Solo until close':
-    today.length===1 ? names(today)+' until '+timeLabel(today[0].endHour) : 'With '+names(today)
+    today.length===1 ? names(today)+' until '+timeLabel(shiftEnd(game,today[0])/60) : 'With '+names(today)
   const person=today.length===1?today[0]:null
   const lastCall=hasCrew?'Scheduled wages are still due.':game.orders.length?'Finish the line before settling up.':'You can wrap up early.'
   return <div className="hour-book live-hours">

@@ -1,3 +1,4 @@
+import {calledIn,shiftStart,shiftEnd} from '../sim/callOut'
 import {steadyHours} from '../sim/relief'
 import {extensionQuote,onDuty,ownerUntil,type Game,type Order} from '../sim'
 import {planStaff} from '../sim/service'
@@ -17,19 +18,21 @@ export function liveShift(g:Game){
   const help=urgent(waiting.filter(o=>!crew.some(q=>q.order===o)&&(!o.passed||solo)))
   const ticket=ready??mine??held??help
   const remaining=ticket?Math.ceil(deadline(ticket)-g.time):0
-  const assignments=g.staff.filter(p=>p.hired).map(person=>{
+  const assignments=g.staff.filter(p=>p.hired||calledIn(g,p)).map(person=>{
     const order=g.orders.find(o=>o.assigned===person.id)
     const next=crew.find(q=>q.employee===person)?.order
     const duty=onDuty(g,person)
-    const ending=person.endHour*60
-    const upcoming=g.phase==='open'&&g.time<person.startHour*60
+    const ending=shiftEnd(g,person),starting=shiftStart(g,person)
+    const sick=g.today.sick?.id===person.id
+    const relief=calledIn(g,person)
+    const upcoming=g.phase==='open'&&g.time<starting
     const rank=duty||order?0:upcoming?1:2
     const overtime=!!order&&g.time>=ending
-    const slowed=duty&&g.time>(person.startHour+steadyHours(g,person))*60
+    const slowed=duty&&g.time>starting+steadyHours(g,person)*60
     const quote=extensionQuote(g,person.id)
     const count=g.today.byEmployee?.[person.id]??0
-    return {person,order,next,duty,upcoming,rank,overtime,slowed,quote,count}
-  }).sort((a,b)=>a.rank-b.rank||a.person.startHour-b.person.startHour)
+    return {person,order,next,duty,upcoming,rank,overtime,slowed,quote,count,starting,ending,sick,relief}
+  }).sort((a,b)=>a.rank-b.rank||a.starting-b.starting)
   const working=assignments.filter(a=>a.duty)
   const next=assignments.find(a=>a.upcoming)?.person
   return {assignments,working,waiting,remaining,ticket,held,next}

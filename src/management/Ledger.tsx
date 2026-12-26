@@ -24,7 +24,8 @@ function Directory({game:g,go}:PanelProps){
    bakery:g.batches.length?g.batches.length+' in oven':listed.filter(p=>p.category==='bakery').length+' listed',
    merch:listed.filter(p=>p.category==='merch').length+' listed',
    stock:stock?cash(stock)+' to refill':'Stocked',
-   staff:live?staff.filter(p=>onDuty(g,p)).length+' on duty':staff.length+' of '+MAX_STAFF+' hired',
+   staff:live?g.staff.filter(p=>onDuty(g,p)).length+' on duty':
+     g.today.relief?.cover?.trial?staff.length-1+' hired · 1 trial':staff.length+' of '+MAX_STAFF+' hired',
    decor:seats(g)+' seats',
    marketing:g.campaigns.length+' running',
    hours:timeLabel(g.openHour)+' – '+timeLabel(g.closeHour),

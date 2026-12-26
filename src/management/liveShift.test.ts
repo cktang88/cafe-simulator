@@ -59,3 +59,24 @@ test('staff who finished their shift show up after the next arrivals',()=>{
   assert.equal(assignments[1].duty,false)
   assert.equal(assignments[1].quote,undefined)
 })
+
+test('On-call staff appear at their exact arrival and leave the roster at the promised end',()=>{
+  const g=shop()
+  g.day=10
+  g.time=575
+  g.staff[0].endHour=14
+  g.today.sick={id:'jo',at:574.5,until:840,relief:{id:'sam',start:590,paid:80}}
+  const before=liveShift(g)
+  assert.equal(before.working.length,0)
+  assert.equal(before.next?.id,'sam')
+  assert.equal(before.assignments.find(a=>a.person.id==='jo')?.sick,true)
+  assert.equal(before.assignments[0].starting,590)
+  assert.equal(before.assignments[0].ending,840)
+  g.time=590
+  const here=liveShift(g)
+  assert.deepEqual(here.working.map(a=>a.person.id),['sam'])
+  g.time=810
+  assert.equal(liveShift(g).working[0].quote,undefined)
+  g.time=840
+  assert.equal(liveShift(g).working.length,0)
+})

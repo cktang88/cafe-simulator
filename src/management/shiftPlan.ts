@@ -1,3 +1,4 @@
+import {scheduled} from '../sim/callOut'
 import {fixedCosts,forecast,MAX_HOUR,MIN_HOUR,spending,type Campaign,type Game} from '../sim'
 import {remainingArrivals} from '../sim/customers'
 import {tradingTarget} from '../sim/business'
@@ -12,13 +13,17 @@ export function hoursForecast(game: Game, fromNow = false) {
     return {
       hour, expected: live ? remainingArrivals(game,hour) : forecast(game,hour),
       open: game.openHour <= hour && game.closeHour > hour,
-      staff: game.staff.filter(e => e.hired && e.startHour <= hour && hour < e.endHour),
+      staff: game.staff.filter(e => scheduled(game,e,live?Math.max(game.time,hour*60):hour*60)),
     }
   })
   const open = values.filter(v => v.open)
   const peak = (rows: typeof open) => rows.reduce((a,b) => a.expected >= b.expected ? a : b)
+  const start=game.today.sick?.relief?.start
+  const arrival=live&&start&&start>game.time?{
+    hour:start/60,staff:game.staff.filter(e=>scheduled(game,e,start)),
+  }:undefined
   return {
-    values,
+    values,arrival,
     total: open.reduce((sum,v) => sum + v.expected, 0),
     peak: peak(values), busiest: peak(open),
   }
@@ -26,9 +31,10 @@ export function hoursForecast(game: Game, fromNow = false) {
 
 // A swap can leave the same number on shift. Use the actual names on the
 // next rota, including a temporary extension, rather than its headcount.
-export function nextHandoff({values}:ReturnType<typeof hoursForecast>) {
+export function nextHandoff({values,arrival}:ReturnType<typeof hoursForecast>) {
   const current=values[0].staff
-  const next=values.find(v=>v.staff.length!==current.length||v.staff.some(p=>!current.includes(p)))
+  const slot=values.find(v=>v.staff.length!==current.length||v.staff.some(p=>!current.includes(p)))
+  const next=arrival&&(!slot||arrival.hour<=slot.hour)?arrival:slot
   if(!next)return
   return {
     hour:next.hour,
