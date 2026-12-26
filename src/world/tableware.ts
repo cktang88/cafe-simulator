@@ -1,14 +1,19 @@
 import * as T from 'three'
-import type {Game,Product} from '../sim'
+import type {Activity,Game,Product} from '../sim'
 import {designForPiece,resolveDesign} from '../sim/design'
 import {batch,box,cyl,glass,lathe,line,mat,shade} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
 import {local,type Seat} from './seating'
 
-export function tablePlace(item:string,seat:Seat) {
+export function tablePlace(item:string,seat:Seat,activity?:Activity) {
   const member=Number(seat.id.split('-')[1])
   let side=.048, reach=.418
   if(item==='stool')reach=.38
+  // Keep the saucer outside the laptop lid and the page-turning hand.
+  if(activity==='laptop'||activity==='read'){
+    side=.23
+    reach=item==='stool'?.45:.493
+  }
   if(item==='bench'||item==='sofa') {
     const middle=item==='bench'&&member===1
     const sign=member===0?-1:1
@@ -20,9 +25,9 @@ export function tablePlace(item:string,seat:Seat) {
 
 // The counter gets the full animated drink. Across the room, a single
 // ceramic batch or an iced tumbler preserves the recipe colors and glaze.
-export function tableDrink(decor:Game['decor'],seat:Seat,product:Product) {
+export function tableDrink(decor:Game['decor'],seat:Seat,product:Product,activity?:Activity) {
   const root=new T.Group()
-  const {x,y,z}=tablePlace(decor.layout[seat.slot]!,seat)
+  const {x,y,z}=tablePlace(decor.layout[seat.slot]!,seat,activity)
   root.position.set(x,y,z)
   root.rotation.y=seat.yaw+.26
   root.name='table-'+product.id

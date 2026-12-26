@@ -55,5 +55,5 @@ export function deskHeight(item:string|undefined,rig:string,seatHeight=.48){
   return layoutHeight(item)-seatHeight+.48-(rig==='f'?.018:.007)
 }
 export function deskReach(item?:string){
-  return !atTable(item)?.276:item==='stool'?.345:.378
+  return !atTable(item)?.236:item==='stool'?.345:.369
 }
