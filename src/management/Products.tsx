@@ -1,4 +1,5 @@
 import { ArrowLeft, Check, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
+import {resolveDesign} from '../sim/design'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Logo, ProductArt } from '../Art'
 import {
@@ -102,17 +103,25 @@ function MenuBoard({ game }: {game: Game}) {
     {title: 'House specials', list: listed.filter(p => p.special)},
     ...categories.map(({id,name}) => ({title: name, list: listed.filter(p => p.category === id && !p.special)})),
   ]
-  return <div className="mg-board">
-    <Logo brand={game.brand} size={54}/>
+  const d=resolveDesign(game.decor.theme,game.decor.design)
+  const chalk=d.board==='chalk'
+  const ink=chalk?d.paper:d.ink
+  const surface=chalk?d.ink:d.paper
+  return <div className={'mg-board printed-'+d.board} style={{
+      color:ink,backgroundColor:surface,borderColor:d.trim,outlineColor:d.metal,
+      '--print-face':d.lettering==='script'?'var(--written)':d.lettering==='sans'?'var(--sans)':'var(--display)',
+      '--print-accent':chalk?d.metal:d.accent,
+    } as React.CSSProperties}>
+    <Logo brand={{...game.brand,color:ink}} size={51}/>
     <h3>{game.brand.name}</h3>
     {groups.map(({title,list}) => list.length > 0 && <section key={title}>
       <h4>{title}</h4>
       {list.map(p => <div key={p.id} className={available(game,p) === 0 ? 'mg-unavailable' : ''}>
-        <span>{p.name}</span>
+        <span>{p.name}</span><i aria-hidden/>
         <span>{available(game,p) ? money(p.price) : 'Sold out'}</span>
       </div>)}
     </section>)}
-    {!listed.length && <p>Switch on your first item to fill the board.</p>}
+    {!listed.length && <p>List your first item to fill the board.</p>}
   </div>
 }
 
@@ -148,7 +157,7 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-        <p className="mg-copy">Switch items on to list them. Tap a name to set its price or a star to make it a special.</p>
+        <p className="mg-copy">Check to list a drink. Star a special or select a name to edit its price.</p>
         <button type="button" className="mg-button mg-preview-toggle" aria-pressed={showBoard} onClick={() => setShowBoard(v => !v)}>
           {showBoard ? 'Edit selection' : 'Preview menu board'}
         </button>
@@ -250,7 +259,7 @@ function Production(props: ProductProps) {
         onClick={() => screen('new')}><Plus size={17}/> {bakery ? 'New bake' : 'Design item'}</button>
     </div>
     <div className="mg-between">
-      <p className="mg-copy">Switch items on to sell them. Set a morning quantity to {bakery ? 'bake automatically' : 'reorder at wholesale cost'} starting tomorrow.</p>
+      <p className="mg-copy">Check items to list them. Set a morning quantity to {bakery ? 'bake automatically' : 'reorder at wholesale cost'} starting tomorrow.</p>
       {bakery && game.phase === 'open' && <span className="mg-badge">
         Oven · {game.batches.reduce((n,b) => n + b.qty / BATCH_SIZE, 0)} / {ovenCapacity(game)} trays
       </span>}

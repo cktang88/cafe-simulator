@@ -1,0 +1,81 @@
+// Browser checks for the management book. No 3D device required.
+import {createServer} from 'vite'
+import {chromium} from 'playwright'
+import {mkdirSync} from 'node:fs'
+import {strict as assert} from 'node:assert'
+import {createGame} from '../src/sim/index.ts'
+const server=await createServer({cacheDir:'node_modules/.vite-ledger',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
+await server.listen()
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
+const errors=[]
+const issue=(...e)=>{errors.push(e);console.error(...e)}
+const page=await browser.newPage({viewport:{width:1366,height:800},reducedMotion:'reduce'})
+page.setDefaultTimeout(18000)
+page.on('pageerror',e=>issue(e.message))
+page.on('response',r=>{if(r.status()>=400)issue(r.status(),r.url())})
+const click=name=>page.getByRole('button',{name,exact:true}).last().click()
+const size=(width,height)=>page.setViewportSize({width,height})
+const shot=async(name,capture=true)=>{
+ await page.evaluate(()=>document.fonts.ready)
+ await page.waitForTimeout(capture?230:25)
+ const issues=await page.evaluate(()=>{
+   const errors=[]
+   for(const el of document.querySelectorAll('.desk,.tabs,.desk .mg,.desk>footer,.desk>header')){
+     if(el.scrollWidth>el.clientWidth+1)errors.push(el.className+' overflows by '+(el.scrollWidth-el.clientWidth))
+   }
+   for(const el of document.querySelectorAll('.desk>header button,.desk .tabs button,.desk>footer button')){
+     const b=el.getBoundingClientRect()
+     if(b.width===0)continue
+     if(b.left<0||b.right>innerWidth+.5||b.top<0||b.bottom>innerHeight+.5||!el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))errors.push((el.textContent||el.title)+' outside window')
+   }
+   return errors
+ })
+ if(issues.length)issue(name,issues)
+ if(capture)await page.screenshot({path:'frames/book-'+name+'.jpg',quality:95})
+}
+mkdirSync('frames',{recursive:true})
+try{
+ const game=createGame(42)
+ await page.addInitScript(game=>{
+   if(!localStorage.getItem('cafedays.state.v1'))localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'menu'}))
+ },game)
+ await page.goto(server.resolvedUrls.local[0])
+ await page.locator('.mg-menu-pane').waitFor()
+ await shot('menu')
+ await click('New recipe')
+ await shot('new')
+ await click('Back to menu')
+ await click('Bakery')
+ await shot('bakery')
+ await click('Merch')
+ await shot('merch')
+ await click('Menu')
+ for(const [w,h] of [[1280,720],[1024,768],[768,1024],[393,812],[360,730],[320,590],[844,390]]){
+   await size(w,h)
+   await shot('setup-'+w,![360,768].includes(w))
+ }
+ await size(1366,800)
+ await click('Enter café')
+ await click('Office')
+ await shot('office')
+ await size(390,844)
+ await shot('office-mobile')
+ await click('Team')
+ await shot('team-mobile')
+ await size(1366,800)
+ await shot('team')
+ const tabs=['Hours','Menu','Finance','Ads','Gear','Stock','Décor','Bakery','Merch','Team']
+ for(const tab of tabs){await click(tab);await shot(tab)}
+ console.log('Captured opening, office and all ten chapters')
+ for(const [w,h] of [[960,648],[820,585],[640,900],[393,820],[360,740],[320,590],[844,390]]){
+   await size(w,h)
+   for(const tab of tabs){
+      await click(tab)
+      await shot(tab+'-'+w,w===393||tab==='Gear'&&w===844)
+   }
+ }
+ assert.deepEqual(errors,[])
+ console.log('Checked every chapter at seven additional sizes')
+}finally{
+ await browser.close();await server.close()
+}

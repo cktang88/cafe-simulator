@@ -1,0 +1,148 @@
+/* Type and paper finish inside the house book. */
+.ledger .mg h2,.ledger .mg h3{letter-spacing:-.025em;font-weight:665;line-height:1.06}
+.ledger .mg h3{font-size:clamp(22px,3.3cqi,28px)}
+.ledger .mg .mg-card {
+  border-radius:2px;border:1px solid #aa8a563d;
+  background-color:#fffaf365;background-image:linear-gradient(128deg,#fffdf551,transparent 71%);
+  box-shadow:0 1px 1px #7856361f,0 2px 6px #86532f0e
+}
+.ledger .mg .mg-callout{
+  background:transparent;border:0;border-left:2px solid #3b614d6e;
+  font-weight:510;padding:6px 14px;border-radius:0
+}
+.ledger .mg .mg-callout.mg-warn{border-color:#b07953}
+.ledger .mg .mg-badge,.ledger .mg .mg-gear-photo span,.ledger .mg .mg-extras span {
+  border-radius:2px;border:1px solid #314d3738;line-height:1.25;
+  padding:3px 7px;color:var(--mg-green);font-size:11px
+}
+.ledger .mg .mg-badge.mg-warn{border-color:#b4674338;color:var(--mg-clay)}
+.ledger .mg .mg-badge.mg-quiet{color:var(--mg-muted)}
+.ledger .mg .mg-stepper,.ledger .mg .mg-stock-details{border-radius:2px;background-color:var(--mg-paper)}
+.ledger .mg .mg-stepper button{min-height:36px}
+.ledger .mg .mg-stepper label{font-family:var(--mono);font-weight:500}
+.ledger .mg .mg-stepper input{background:transparent!important;border:0}
+.ledger .mg .mg-field:not(:has(input[type=search])) {
+  font-weight:730;color:var(--mg-green);font-size:12px
+}
+.ledger .mg .mg-field :is(input,select),.ledger .mg .mg-menu-search select{
+  border:1px solid #ba916439;border-bottom:1px solid #99723e8a;border-radius:2px;
+  background-color:#fffaf054;min-height:40px
+}
+.ledger .mg .mg-field :is(input,select):focus,.ledger .mg .mg-menu-search select:focus{
+  border-color:#22483b;background-color:#fff9ee;outline:1px solid #22483b81;outline-offset:0
+}
+.ledger .mg .mg-button,.ledger .mg .mg-danger{
+  border-radius:1px;border-color:#3759466b;background:transparent;color:var(--mg-green)
+}
+.ledger .mg .mg-danger{border-color:var(--mg-clay);color:var(--mg-clay)}
+.ledger .mg .mg-danger:hover{color:#fff4de}
+.ledger .mg .mg-primary,.ledger>footer .solid{
+  background:linear-gradient(#285144,#193c32);border:1px solid #132f26;
+  color:#fff6e6;border-radius:2px;outline-offset:-4px;
+  outline:1px solid #b8bc9180;box-shadow:0 2px 3px #29160026;font-weight:665
+}
+.ledger .mg .mg-primary:hover:not(:disabled),.ledger>footer .solid:hover:not(:disabled){background:#31604e;color:#fff4d8}
+.ledger .mg .mg-primary:focus-visible,.ledger>footer .solid:focus-visible{outline:3px solid #b46a36;outline-offset:2px}
+.ledger .mg .mg-choices{background:none;border-radius:0;padding:0;gap:5px 12px}
+.ledger .mg .mg-choices button{
+  min-height:35px;position:relative;border-radius:0;border-bottom:1px solid var(--mg-line);
+  padding:4px 8px;background:transparent;box-shadow:none;text-align:center
+}
+.ledger .mg .mg-choices button[aria-pressed=true]{border-bottom:2px solid var(--book);color:var(--mg-green)}
+.ledger .mg .mg-choices button:hover{background:var(--mg-back)}
+.ledger .mg .mg-metrics{gap:13px 26px}
+.ledger .mg .mg-metric>span,.ledger .mg .mg-eyebrow{
+  text-transform:uppercase;font:730 10px/1.4 var(--sans);letter-spacing:.125em;color:#705139
+}
+.ledger .mg .mg-metric>strong{font:670 clamp(22px,3.4cqi,29px)/1.1 var(--display)}
+.ledger .mg .mg-meter{height:5px;background:#6c452124;border-radius:0}
+.ledger .mg .mg-meter span{border-radius:0;background-color:currentColor}
+.ledger .mg .mg-staff-card .mg-monogram {
+  width:67px;height:78px;object-fit:cover;object-position:center top;
+  border:4px solid #fff9ef;border-radius:1px;box-shadow:0 1px 4px #3316044a;
+  transform:rotate(-2deg);margin-right:7px
+}
+.ledger .mg .mg-staff-card:nth-child(even) .mg-monogram{transform:rotate(2deg)}
+.ledger .mg .mg-staff-card h3{font-size:25px}
+.ledger .mg .mg-staff-card .mg-grid .mg-small strong{font-family:var(--mono);font-size:12px}
+.ledger .mg .mg-staff-card .mg-primary{
+  width:100%;font-size:14px;min-height:42px;background:#2b4e3810;box-shadow:none;
+  border-color:#355b4791;outline-color:#355b4738;color:var(--book)
+}
+.ledger .mg .mg-staff-card .mg-primary:hover:not(:disabled){color:var(--leaf);background:var(--book)}
+.ledger .mg .mg-trend b,.ledger .mg .mg-chart button span{border-radius:0}
+.ledger .mg .mg-gear{border:0;border-top:4px solid #fff8e8}
+.ledger .mg .mg-gear-photo{background-color:#695639}
+.ledger .mg .mg-gear-photo h3{line-height:1;font-size:27px}
+.ledger .mg .mg-pantry-list,.ledger .mg .mg-menu-list{
+  border:0;background:none;border-radius:0;box-shadow:none;padding:0;border-block:1px solid #9878526e
+}
+.ledger .mg .mg-menu-row + .mg-menu-row,.ledger .mg .mg-pantry-item + .mg-pantry-item{border-top:1px solid var(--rule)}
+.ledger .mg .mg-menu-row:hover{background:#f3e1be5c}
+.ledger .mg .mg-menu-row .mg-product-link{padding-block:6px}
+.ledger .mg .mg-menu-row .mg-product-link strong{font:680 21px/1 var(--display);letter-spacing:-.02em}
+.ledger .mg .mg-menu-row .mg-product-link small{font-size:12px}
+.ledger .mg .mg-menu-price{font:500 13px var(--mono)}
+.ledger .mg .mg-menu-price svg{opacity:.5}
+.ledger .mg .mg-toggle::before{display:none}
+.ledger .mg .mg-toggle>span{
+  position:static;width:22px;height:22px;box-shadow:none;background:none;
+  border:1px solid #6b4f2b87;border-radius:2px;transform:none
+}
+.ledger .mg .mg-toggle>span svg{width:14px;height:14px;opacity:0}
+.ledger .mg .mg-toggle[aria-checked=true]>span{
+  color:var(--leaf);background:var(--book);border-color:var(--book);transform:none
+}
+.ledger .mg .mg-toggle[aria-checked=true]>span svg{opacity:1}
+.ledger .mg .mg-toggle:hover>span{outline:2px solid #25443336;outline-offset:2px}
+.ledger .mg .mg-star{color:#826646b3}
+.ledger .mg .mg-star[aria-pressed=true]{color:#a6631e}
+.ledger .mg .mg-board-wrap{
+  box-shadow:0 5px 9px #3e20092b,0 1px 2px #44290750;
+  max-height:min(634px,calc(91dvh - 188px));border:3px solid #8f6341
+}
+.setup .ledger .mg .mg-board-wrap{max-height:min(550px,calc(91dvh - 293px))}
+.ledger .mg .mg-board {
+  padding:21px clamp(17px,3.4cqi,35px) 29px;gap:12px;
+  background-image:var(--grain);background-blend-mode:multiply;background-size:270px;
+  border:2px solid;outline-offset:-9px;outline-width:1px;border-radius:0
+}
+.ledger .mg .mg-board.printed-chalk{
+  background-image:radial-gradient(ellipse at 32% 12%,#fff3dd0e,transparent 70%),var(--grain);
+  background-blend-mode:normal,multiply;box-shadow:inset 0 0 25px #140e0663
+}
+.ledger .mg .mg-board.printed-slats{
+  background-image:repeating-linear-gradient(0deg,#7441220c 0,#7441220c 1px,transparent 1px,transparent 5px),var(--grain)
+}
+.ledger .mg .mg-board h3{font:580 31px/1 var(--print-face);letter-spacing:-.015em;margin:0}
+.ledger .mg .mg-board h4{
+  font:760 10px var(--sans);text-transform:uppercase;color:var(--print-accent);
+  letter-spacing:.15em;display:flex;align-items:center;justify-content:center;gap:11px;margin-block:1px 3px
+}
+.ledger .mg .mg-board h4::before,.ledger .mg .mg-board h4::after{content:'';height:1px;width:25px;background:currentColor;opacity:.66}
+.ledger .mg .mg-board section>div{font-size:13px;align-items:baseline;gap:7px}
+.ledger .mg .mg-board section>div i{flex:1;border-bottom:1px dotted;opacity:.4;min-width:5px}
+.ledger .mg .mg-board section>div span:last-child{font:500 12px var(--mono)}
+.ledger .mg .mg-art-stage{
+  border-radius:2px;border:1px solid #93653748;
+  background:radial-gradient(ellipse,#fff8e1 0%,#ead8b932 90%),var(--grain)
+}
+@container desk (max-width:680px){
+  .ledger .mg .mg-board-wrap,.setup .ledger .mg .mg-board-wrap{max-height:none}
+}
+@container desk (max-width:505px){
+ .ledger .mg .mg-metrics{gap:10px 17px}
+ .ledger .mg .mg-choices{gap:4px}
+ .ledger .mg .mg-choices button{padding-inline:6px;font-size:12px}
+ .ledger .mg .mg-menu-row .mg-product-link strong{font-size:19px}
+ .ledger .mg .mg-menu-row .mg-product-link small{font-size:11px}
+ .ledger .mg .mg-menu-price{font-size:12px}
+ .ledger .mg .mg-menu-row .mg-toggle{width:37px}
+}
+@container desk (max-width:330px){
+ .ledger .mg .mg-choices button{padding-inline:5px;font-size:11px}
+ .ledger .mg .mg-staff-card .mg-monogram{width:58px;height:68px}
+}
+@media(max-height:515px){
+ .ledger .mg .mg-board-wrap,.setup .ledger .mg .mg-board-wrap{max-height:none}
+}

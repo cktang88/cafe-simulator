@@ -5,6 +5,7 @@ import {cash,timeLabel,type PanelProps} from './common'
 import Management from './index'
 import {Frontispiece} from './Frontispiece'
 import './ledger.css'
+import './pages.css'
 
 export const tabs=[
  ['menu','Menu',BookOpen,'Menu board'],['bakery','Bakery',Croissant,'Bakery'],['merch','Merch',Shirt,'Merchandise'],
