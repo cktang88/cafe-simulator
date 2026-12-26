@@ -17,3 +17,4 @@ export { equipmentCatalog, ovenCapacity, serviceEquipment, setAutoService, timeF
 export { addAndPrepare, prepareStock, productionQuote, type ProductionQuote } from './production'
 export { acceptSupplierCredit, openingHelp, supplierPayment, supplierTerms, type SupplierQuote } from './recovery'
 export { allowsLaptops, atmosphere, activityNow, defaultHouse, setHouse } from './house'
+export {clearTable,resetSlot,waitingSeats} from './clearing'

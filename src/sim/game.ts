@@ -98,6 +98,7 @@ function nextChange(g: Game, target: number): number {
   if (g.phase === 'open') at = Math.min(at, g.nextArrival, g.nextIncident, g.closeHour * 60)
   for (const batch of g.batches) at = Math.min(at,unloadAt(g,batch))
   for (const guest of g.guests) at = Math.min(at,guest.until)
+  for (const reset of g.clearing??[]) at = Math.min(at,reset.due)
   for (const employee of g.staff) {
     if (employee.hired && employee.startHour * 60 > g.time) at = Math.min(at, employee.startHour*60)
   }

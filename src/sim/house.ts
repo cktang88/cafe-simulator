@@ -1,3 +1,4 @@
+import {clearReady,leaveDishes} from './clearing'
 import {departing} from './party'
 import { floorNotes, focusSpot } from './tables'
 export {preferenceRoll} from './common'
@@ -5,19 +6,19 @@ import {adjustReputation,clamp,log,preferenceRoll} from './common'
 import type {Activity, Game, Guest, House, Result} from './types'
 
 export const defaultHouse: Readonly<Required<House>> = Object.freeze({
-  service:'both',laptops:'always',tables:0,calls:'inside',sound:'social',sharing:'shared',complaints:'remake',
+  service:'both',laptops:'always',tables:0,calls:'inside',sound:'social',sharing:'shared',complaints:'remake',clearing:'team',
 })
 const options: {[K in keyof House]-?: Required<House>[K][]} = {
   service:['both','here','takeaway'],laptops:['always','offPeak','never'],
   tables:[0,45,90],calls:['inside','outside'],sound:['social','quiet'],sharing:['private','shared','open'],
-  complaints:['remake','credit'],
+  complaints:['remake','credit'],clearing:['team','return'],
 }
 export const activities:Activity[]=['laptop','phone','call','chat','read','break']
 export function validHouse(h:House):boolean{
   return !!h && typeof h==='object' && Object.getPrototypeOf(h)===Object.prototype &&
     Object.keys(h).every(key=>Object.hasOwn(options,key)) &&
     (Object.keys(options) as (keyof House)[]).every(k=>
-      ((k==='sharing'||k==='complaints')&&!Object.hasOwn(h,k))||Object.hasOwn(h,k)&&(options[k] as unknown[]).includes(h[k]))
+      ((k==='sharing'||k==='complaints'||k==='clearing')&&!Object.hasOwn(h,k))||Object.hasOwn(h,k)&&(options[k] as unknown[]).includes(h[k]))
 }
 export function setHouse(g:Game,patch:Partial<House>):Result{
   if(g.event||g.phase==='closing'||g.phase==='report')return 'Update your house rules between orders or before opening.'
@@ -114,9 +115,11 @@ export function respondToNoise(g:Game){
 // Process departures once, including guests still in their seats when a
 // shift closes. Payment, tips and inventory were settled at the counter.
 export function leaveTables(g:Game,close=false){
+  if(close)delete g.clearing
+  else clearReady(g)
   g.guests=g.guests.filter(q=>{
     if(!close&&q.until>g.time)return true
-    if(!close)departing(g,q)
+    if(!close){departing(g,q);leaveDishes(g,q)}
     if(q.feedback&&q.ratingIndex!==undefined){
       log(g,q.customer+' · '+g.today.ratings[q.ratingIndex]+'★ “'+q.feedback+'”','review')
     }

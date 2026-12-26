@@ -112,6 +112,7 @@ export interface House {
   calls: 'inside' | 'outside'
   sound: 'social' | 'quiet'
   sharing?: 'private' | 'shared' | 'open'
+  clearing?: 'team' | 'return'
   complaints?: 'remake' | 'credit'
 }
 export type Activity = 'laptop' | 'phone' | 'chat' | 'call' | 'read' | 'break'
@@ -151,6 +152,15 @@ export interface Order {
   startedAt: number
   readyAt: number
   ingredients: Record<string, number>
+}
+export interface TableReset {
+  chairs: string[]
+  from: number
+  due: number
+  cups: Temp
+  plates: number
+  water: boolean
+  returned: boolean
 }
 export interface Guest {
   attention?: {kind:import('./tableTalk').TableReply;line:string}
@@ -238,6 +248,7 @@ export interface Game {
   campaigns: Promotion[]
   orders: Order[]
   guests: Guest[]
+  clearing?: TableReset[]
   event: Incident | null // pauses tick until decision
   today: Ledger
   history: Ledger[] // completed days only, most recent last

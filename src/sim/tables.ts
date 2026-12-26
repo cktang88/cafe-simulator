@@ -1,3 +1,4 @@
+import {validClearing} from './clearing'
 import {LAYOUT_COLUMNS} from './catalog'
 import {seating,type Seat} from '../world/seating'
 import {clamp,preferenceRoll} from './common'
@@ -73,13 +74,15 @@ function inventory(d:Decor){
 export function validReservations(g:Game){
   if(g.orders.some(o=>o.takeaway&&o.chairs!==undefined))return false
   const all=reservations(g)
-  if(!all.some(s=>s.chairs!==undefined))return true
+  if(g.clearing===undefined&&!all.some(s=>s.chairs!==undefined))return true
   const seats=new Set(inventory(g.decor).map(q=>q.id))
+  if(!validClearing(g,seats))return false
+  let legacy=0
   for(const {party,chairs} of all){
-    if(chairs===undefined)continue
+    if(chairs===undefined){legacy+=party;continue}
     if(!Array.isArray(chairs)||chairs.length!==party||!chairs.every(id=>seats.delete(id)))return false
   }
-  return true
+  return legacy<=seats.size
 }
 
 // Prefer one table even when individually better chairs are free elsewhere.
@@ -94,6 +97,7 @@ export function assignSeats(g:Game,count:number,activity:Activity,need:Need='ord
   // A reservation includes the guest still in the queue. Checking both
   // sides now avoids changing the table when the earlier drink is ready.
   const closed=new Set<number>()
+  for(const r of g.clearing??[])for(const chair of r.chairs)taken.add(chair)
   for(const r of reservations(g)){
     if(!r.chairs){legacy+=r.party;continue}
     for(const id of r.chairs){
