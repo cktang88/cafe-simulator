@@ -1,3 +1,4 @@
+import {acknowledgment,brief,familiarVoice,firstVoice,particularRequest} from './voice'
 import {lineRequest} from './round'
 import {recognitionLine,remembers} from './familiar'
 import {cents,clamp,log} from './common'
@@ -53,23 +54,9 @@ export function greeting(g:Game,o:Order){
     return (last.remedy==='credit'?'Thanks for the discount last time. ':'')+followUp(last.concern)
   }
   if(o.regular||o.patience===60||o.patience===48||o.wantsSeat!==!o.takeaway)return o.quote
-  if(trait==='particular'){
-    switch(o.modifier){
-      case 'Decaf':return 'Can you double-check that it’s decaf? I’m sensitive to it.'
-      case 'Light ice':return 'Just a few cubes, please. I don’t like it too cold.'
-      case 'Extra hot':return 'Could you make it a bit hotter? I have a long walk.'
-      case 'Oat milk':return 'Could you make sure you’ve got oat milk on there?'
-      case 'Extra shot':return 'You’ve got the extra shot on the ticket, right?'
-      case 'Half sweet':return 'Only half the syrup, please. Just a little sweetness.'
-      default:return o.items.length>1?'Could you read that back? I think I missed something.':
-        o.ingredients.oat?'That one’s made with oat milk, right?':
-        o.ingredients.decaf?'That’s the decaf one, yes?':
-        o.takeaway?'Did you get that it’s to go?':'For here. Could I check my order with you?'
-    }
-  }
+  if(trait==='particular')return particularRequest(g,o)??o.quote
   if(o.activity==='read'&&atmosphere(g).noise>.43)return 'Do you have a quieter spot? I’ve brought a book.'
-  if(trait==='reserved'&&o.activity==='phone')return 'Sorry, I’m in the middle of a message.'
-  return o.quote
+  return firstVoice(g,o,trait==='reserved')
 }
 
 // The first two lines of each exchange are for a chance encounter. The
@@ -171,7 +158,7 @@ export function guestLine(g:Game,o:Order):string{
     const kind=e&&remembers(g,o,e)
     if(e&&kind)return recognitionLine(e,kind,o)
   }
-  return o.quote
+  return o.regular&&o.status==='waiting'?familiarVoice(g,o):o.quote
 }
 
 // The spoken response survives a second tap on the same ticket. A new
@@ -210,14 +197,6 @@ export function respond(g:Game,id:string,reply:Reply):Result{
       o.engaged=true
     }
   }else if(reply==='confirm'){
-    const detail:Record<string,string>={
-      'Decaf':'Yes, decaf. I’ll sleep better tonight!',
-      'Oat milk':'That’s it. Oat milk, please.',
-      'Extra shot':'Yes, the extra shot is for a long afternoon.',
-      'Light ice':'Just a couple of cubes. Thank you.',
-      'Extra hot':'Yes. I’d love it to stay hot a little longer.',
-      'Half sweet':'Exactly. Half the syrup is plenty for me.',
-    }
     const previous=g.visits[o.customer]
     const friend=o.items.find(item=>item.modifier)
     const other=friend?.modifier&&friend.modifier!==o.modifier?
@@ -228,10 +207,9 @@ export function respond(g:Game,id:string,reply:Reply):Result{
       'Yes, '+friend.modifier.toLowerCase()+' for the '+friend.name+'.':undefined
     answer=o.regular&&previous?.concern&&previous.favorite===o.items[0].productId?
       'Yes, thanks for remembering. I appreciate you checking.':
-      other??detail[o.modifier]??(trait==='particular'?'That’s exactly right. Thank you for checking.':
-      o.party>1?'Yes, that’s all of us.':'Yes, that’s it. Thanks.')
+      other??acknowledgment(g,o,trait==='particular')
   }else{
-    answer=hurry(o)||urgent?'Thank you! Every minute helps.':trait==='reserved'?'Thanks, I appreciate it.':'There’s no rush, but thanks.'
+    answer=brief(g,o,hurry(o)||urgent,trait==='reserved')
   }
   o.reply=reply
   o.answer=answer

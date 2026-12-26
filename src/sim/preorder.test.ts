@@ -101,7 +101,8 @@ test('the crew takes normal paid prep time for three consecutive openings and pr
   }
 })
 test('a pickup conversation carries over to the next morning without replacing table preferences',()=>{
-  // This regular is moving offices. Other seeds follow different threads.
+  // The returning staffer can be welcoming a colleague or moving offices.
+  // Verify continuity for the actual thread even if earlier parties change.
   const g=tuesday(4)
   const guest=neighborhoodOffer(g)!.customer
   const usual=g.visits[guest]
@@ -109,7 +110,9 @@ test('a pickup conversation carries over to the next morning without replacing t
   ok(nextDay(g,undefined,undefined,true))
   ok(openDay(g))
   const ticket=g.orders[0]
-  assert.match(prompts(g,ticket).chat,/office/)
+  assert.equal(ticket.persona,'Office run')
+  const question=prompts(g,ticket).chat
+  assert.match(question,/office|work/)
   ok(respond(g,ticket.id,'chat'))
   assert.equal(ticket.engaged,true)
   assert.ok(ticket.topic!==undefined)
@@ -120,7 +123,7 @@ test('a pickup conversation carries over to the next morning without replacing t
   ok(nextDay(g))
   ok(openDay(g))
   const second=g.orders[0]
-  assert.match(prompts(g,second).chat,/moved in/)
+  assert.match(prompts(g,second).chat,question.includes('office')?/moved in/:/new colleague/)
   ok(respond(g,second.id,'chat'))
   finish(g)
   assert.equal(g.visits[guest].topic,undefined)
