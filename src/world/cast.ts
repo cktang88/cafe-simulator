@@ -1,3 +1,4 @@
+import {dressGuest} from './wardrobe'
 import {resolveDesign} from '../sim/design'
 import * as T from 'three'
 import {onDuty,type Game,type Order,type Activity,type Reply} from '../sim'
@@ -149,6 +150,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       person.root.userData.customer=name
       person.root.userData.member=member
       person.root.userData.portrait=portrait
+      if(!staff)dressGuest(person.root,portrait,name,member)
       person.root.visible=false
       l.actors.add(person.root)
       dirty=true
