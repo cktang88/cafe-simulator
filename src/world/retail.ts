@@ -5,6 +5,8 @@ import {labels} from './retailCards'
 import {pastryCase} from './retailCase'
 import {goods} from './retailGoods'
 import {planDisplay, visibleStock} from './retailPlan'
+import {retailRack} from './retailRack'
+import {group} from './build'
 
 // Avoid rebuilding geometry for a regular frame, or for sales which leave all
 // the display facings full. Product edits also invalidate printed price cards.
@@ -37,23 +39,31 @@ export async function retail(m:Palette,g:Game){
   const tickets=labels(m,g.brand)
   const caseGoods=goods(root,g.brand)
   const trays=pastryCase(root,m,caseGoods,tickets)
+  const wall=group(root,-4.994,0,-3.215,Math.PI/2)
+  wall.name='retail-rack'
+  const stock=m.design.retail==='none'?null:goods(wall,g.brand)
+  const rack=stock ? retailRack(wall,m,g.brand,stock,tickets) : null
   const changed=watchStock(g)
   let previous=''
   function sync(){
-    const loaded=caseGoods.loaded()
-    if(!changed() && previous)return loaded
+    const loaded=caseGoods.loaded(),rackLoaded=stock?.loaded()
+    if(!changed() && previous)return loaded||!!rackLoaded
     const plan=planDisplay(g,m.design.retail)
     const signature=visibleStock(plan)
-    if(previous===signature)return loaded
+    if(previous===signature)return loaded||!!rackLoaded
     previous=signature
     tickets.print(plan)
     caseGoods.clear()
     trays(plan)
     caseGoods.draw()
+    stock?.clear()
+    rack?.(plan)
+    stock?.draw()
     return true
   }
   sync()
-  await caseGoods.ready()
+  await Promise.all([caseGoods.ready(),stock?.ready()])
   caseGoods.loaded()
+  stock?.loaded()
   return {root,sync}
 }

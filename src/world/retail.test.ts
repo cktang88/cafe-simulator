@@ -51,3 +51,36 @@ test('the case updates all pastry material layers together and only redraws when
   assert.equal(instances(root,'cookie'),0)
   assert.equal(instances(root,'mug'),0)
 })
+
+test('the live rack stays over the panel rail, replaces empty facings and supports both joinery styles',async t=>{
+  Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Path2D})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document');Reflect.deleteProperty(globalThis,'Path2D')})
+  for(const style of ['shelves','pegboard'] as const){
+    const g=createGame()
+    const merchandise=g.products.filter(p=>p.category==='merch')
+    for(const p of merchandise){p.enabled=true;p.stock=5}
+    const m=materials()
+    m.design.retail=style
+    const {root,sync}=await retail(m,g)
+    t.after(()=>dispose(root))
+    const rack=root.getObjectByName('retail-rack')!
+    const bounds=new T.Box3().setFromObject(rack)
+    assert.ok(bounds.min.x>=-4.994 && bounds.max.x<=-4.7,JSON.stringify(bounds))
+    assert.ok(bounds.min.z>=-4.39 && bounds.max.z<=-2.04,JSON.stringify(bounds))
+    assert.ok(bounds.min.y>=1.09 && bounds.max.y<=2.87,JSON.stringify(bounds))
+    const mug=merchandise.find(p=>p.base==='mug')!
+    for(const item of merchandise)assert.ok(instances(root,item.id)>0,item.name)
+    assert.equal(sync(),false)
+    mug.stock=8
+    assert.equal(sync(),false)
+    mug.stock=1
+    assert.equal(sync(),true)
+    assert.equal(instances(root,mug.id),1)
+    mug.stock=0
+    assert.equal(sync(),true)
+    assert.equal(instances(root,mug.id),0)
+    for(const p of merchandise)p.enabled=false
+    assert.equal(sync(),true)
+    for(const item of merchandise)assert.equal(instances(root,item.id),0)
+  }
+})
