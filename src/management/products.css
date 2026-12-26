@@ -115,3 +115,47 @@
   .mg .mg-menu-row .mg-star { min-width: 32px; width: 32px; }
   .mg .mg-design .mg-art-stage > :first-child { width: 72px !important; height: 72px !important; }
 }
+
+/* Starter menus are proofs. Nothing is posted until the proof is signed. */
+.starter-caption,.starter-options,.starter-actions,.starter-illustrations { display:flex;align-items:center }
+.starter-caption,.starter-actions { justify-content:space-between;gap:12px }
+.ledger .starter-caption { min-height:26px }
+.ledger .starter-caption button { gap:4px;min-height:26px }
+.starter-options { gap:7px }
+.mg .starter-options button {
+  border:1px solid var(--rule); flex:1; min-height:38px; gap:3px;
+  padding-inline:4px; border-radius:2px; color:var(--book); line-height:1.12;
+}
+.mg .starter-options button[aria-pressed=true] {
+  background:var(--mg-soft);border-color:var(--book);cursor:default;
+}
+.mg .starter-options button:hover { background-color:#ad7c3214 }
+.ledger .mg .mg-draft {
+  background:var(--leaf) var(--grain); background-size:245px; background-blend-mode:multiply;
+}
+.ledger .mg .starter-proof {
+  padding:0; width:min(426px,94vw); max-height:90dvh; border:1px solid var(--book);
+}
+.starter-proof[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
+.starter-plate { text-align:center; padding:22px 22px 0 }
+.ledger .starter-plate h2 { margin:5px 0 0; font-size:34px }
+.starter-illustrations { justify-content:center; gap:6px }
+.starter-changes {
+  padding:14px 26px; overflow:auto; display:flex; flex-direction:column; gap:15px;
+  border-block:1px solid var(--rule); scrollbar-color:#926a436b transparent;
+}
+.starter-changes h4 { display:flex; align-items:center; color:var(--book); gap:6px; font-size:14px }
+.starter-changes p { font-size:14px; padding-top:4px; line-height:1.5; overflow-wrap:anywhere }
+.starter-actions { padding:12px 24px }
+@container desk (max-width: 475px) {
+ .mg .starter-options { gap:4px }
+ .mg .starter-options button { font-size:12px; padding-inline:2px }
+ .mg .starter-options button svg { display:none }
+ .mg .starter-options button[aria-pressed=true] { border-bottom:3px solid }
+}
+@media (max-height:580px) {
+ .starter-plate { padding:9px 10px }
+ .starter-plate .starter-illustrations,.starter-plate .mg-eyebrow { display:none }
+ .ledger .starter-plate h2 { font-size:24px;margin:0 }
+ .starter-actions { padding:6px 16px }
+}

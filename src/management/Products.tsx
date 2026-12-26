@@ -1,3 +1,4 @@
+import {StarterMenus} from './StarterMenus'
 import {printColors} from '../design/contrast'
 import { ArrowLeft, Check, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
 import {resolveDesign} from '../sim/design'
@@ -35,31 +36,9 @@ const extras: Record<string,string> = {
   nuts:'#b4804a', berries:'#c34244', glaze:'#f4e2c9', decaf:'#5c4334', oat:'#d3ad75',
 }
 const isDrink = (category: Category) => category !== 'bakery' && category !== 'merch'
-const sets = [
-  {id:'house', name:'House blend', ids:'espresso-hot americano-hot latte-hot latte-iced cappuccino-hot cold-brew-iced matcha-hot matcha-iced chai-hot lemonade-iced', special:'matcha-iced'},
-  {id:'espresso', name:'Espresso bar', ids:'espresso-hot americano-hot americano-iced latte-hot latte-iced flat-white-hot cortado-hot cappuccino-hot mocha-hot cold-brew-iced', special:'flat-white-hot'},
-  {id:'tea', name:'Matcha & tea', ids:'matcha-hot matcha-iced matcha-tonic-iced chai-iced chai-hot green-tea-hot herbal-tea-hot black-tea-iced smoothie-iced latte-hot', special:'matcha-tonic-iced'},
-]
 const newestFirst = (products: Product[]) => {
   const custom = products.filter(p => p.id.startsWith('custom-')).reverse()
   return [...custom, ...products.filter(p => !p.id.startsWith('custom-'))]
-}
-
-function DrinkSets({game, change}: PanelProps) {
-  const drinks = game.products.filter(p => p.temp && !p.id.startsWith('custom-'))
-  const active = sets.find(set => drinks.every(p => p.enabled === set.ids.split(' ').includes(p.id)))
-  const apply = (id: string) => change(() => {
-    const set = sets.find(s => s.id === id)!
-    const ids = set.ids.split(' ')
-    for (const p of drinks) {
-      const error = editProduct(game, p.id, {enabled:ids.includes(p.id), special:false})
-      if (error) return error
-    }
-    if (drinks.some(p => p.id === set.special) && game.products.filter(p => p.special).length < MAX_SPECIALS)
-      return editProduct(game, set.special, {special:true})
-    return null
-  })
-  return <Choices name="Starter drink sets" options={sets} value={active?.id ?? ''} onChange={apply}/>
 }
 
 function MenuSwitch({product, game, change}: ItemProps) {
@@ -146,7 +125,7 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
     </div>
     <div className="mg-split mg-menu-pane">
       <div className="mg-stack">
-        {setup && <DrinkSets {...props}/>}
+        {setup && <StarterMenus {...props} onApply={()=>{setFilter('listed');setSearch('')}}/>}
         <div className="mg-menu-search">
           <label className="mg-field">
             <Search aria-hidden size={16}/>
