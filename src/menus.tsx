@@ -2,7 +2,32 @@ import { ArrowRight, Music, SkipForward, Lightbulb, Check, Volume2, VolumeX } fr
 import {sound,playlist} from './audio'
 import {SaveFiles,type SaveProps} from './SaveFiles'
 
-export {Desk,tabs} from './management/Ledger'
+import {lazy,Suspense} from 'react'
+import type {DeskProps} from './management/Ledger'
+export {tabs} from './management/tabs'
+
+// Keep the owner handbook, editor and full stock forms off the path to
+// the first keypress. Start its download as soon as the shop is idle.
+const book=()=>import('./management/Ledger')
+const Ledger=lazy(()=>book().then(({Desk})=>({default:Desk})))
+export function warmBook(){
+  const warm=()=>void book().catch(()=>{})
+  if(typeof requestIdleCallback==='function'){
+    const next=requestIdleCallback(warm,{timeout:3500})
+    return ()=>cancelIdleCallback(next)
+  }
+  const next=setTimeout(warm,1200)
+  return ()=>clearTimeout(next)
+}
+export function Desk(props:DeskProps){
+  const loading=<div className="overlay desk-overlay" role="status">
+    <button className="glass cancel-book" onClick={()=>props.setup?props.back():props.go('')}>
+      <ArrowRight size={18} style={{transform:'rotate(180deg)'}}/>Back
+    </button>
+    <span>Opening the book…</span>
+  </div>
+  return <Suspense fallback={loading}><Ledger {...props}/></Suspense>
+}
 
 export {Report} from './Closing'
 

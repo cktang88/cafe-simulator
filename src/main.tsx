@@ -21,7 +21,7 @@ import {tick,openDay,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finis
 import {BrandEditor} from './Brand'
 import {clearSketch} from './identity/sketch'
 import {clearRecipe,recoverRecipe} from './management/recipeDraft'
-import {Desk,Journal,Report,Settings,Situation,tabs} from './menus'
+import {Desk,Journal,Report,Settings,Situation,warmBook} from './menus'
 import {Guide} from './FirstShift'
 import {Floor} from './Floor'
 import {Conversation} from './Conversation'
@@ -34,6 +34,7 @@ const Studio=lazy(()=>import('./design/Studio'))
 
 function App(){
  const [store]=useState(openStore)
+ useEffect(warmBook,[])
  const [save,setSave]=useState(store.initial)
  const saveState=useRef<WriteState>(store.recovery!==null?'protected':store.accessible?'saved':'unavailable')
  const previousNotice=useRef('')

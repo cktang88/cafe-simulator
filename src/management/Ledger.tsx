@@ -1,6 +1,7 @@
 import {useRef,useState,type MouseEvent} from 'react'
 import {listedPortions} from './sellable'
-import {Armchair,ArrowRight,BookOpen,BookMarked,Boxes,ChartNoAxesCombined,ChevronLeft,Clock3,Croissant,Megaphone,ScrollText,Shirt,SwatchBook,Users,Wrench,X} from 'lucide-react'
+import {ArrowRight,BookMarked,ChevronLeft,ScrollText,SwatchBook,X} from 'lucide-react'
+import {tabs} from './tabs'
 import {Logo} from '../Art'
 import {atmosphere,money,onDuty,seats,weekday,MAX_STAFF,restockQuote} from '../sim'
 import {cash,timeLabel,type PanelProps} from './common'
@@ -9,13 +10,6 @@ import Management from './index'
 import {Frontispiece} from './Frontispiece'
 import './ledger.css'
 import './pages.css'
-
-export const tabs=[
- ['menu','Menu',BookOpen,'Menu board'],['bakery','Bakery',Croissant,'Bakery'],['merch','Merch',Shirt,'Merchandise'],
- ['stock','Stock',Boxes,'Stockroom'],['staff','Team',Users,'Your team'],['decor','Décor',Armchair,'Floor & décor'],
- ['marketing','Ads',Megaphone,'Advertising'],['hours','Hours',Clock3,'Hours & rules'],
- ['finance','Finance',ChartNoAxesCombined,'Finances'],['equipment','Gear',Wrench,'Equipment'],
-] as const
 
 const number=(i:number)=>String(i+1).padStart(2,'0')
 function Directory({game:g,go}:PanelProps){
@@ -59,7 +53,7 @@ function Directory({game:g,go}:PanelProps){
  </div>
 }
 
-type DeskProps=PanelProps & {finish:()=>void;back:()=>void;editing:boolean}
+export type DeskProps=PanelProps & {finish:()=>void;back:()=>void;editing:boolean}
 export function Desk(props:DeskProps){
  const {tab,game:g,setup,go,back,finish,editing}=props
  const [finding,setFinding]=useState(false)

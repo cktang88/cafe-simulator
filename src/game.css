@@ -5,6 +5,8 @@ button.glass:hover,.glass button:hover{background:#563a27ed}.circle,.round{borde
 .tools{display:flex;align-items:center;gap:10px}.world>.tools{position:absolute;right:3.2vw;top:24px;z-index:2}.tools .glass{background:#20160db8}.tools .glass:hover{background:#513626}
 .cancel-brand{position:absolute;top:24px;right:calc(3.2vw + 106px);padding:0 16px;height:43px;border-radius:30px;z-index:2}
 .overlay{display:grid;place-items:center;z-index:5;background:#1b110968;backdrop-filter:blur(6px);padding:14px;animation:fade .18s ease-out}
+.desk-overlay[role=status]{color:var(--paper);font:500 28px var(--serif)}
+.desk-overlay .cancel-book{position:absolute;left:4%;top:5%;padding:12px 18px;border-radius:24px;font:600 15px var(--sans);gap:6px}
 .overlay.modal{background:#160e0991;z-index:10}
 @keyframes fade{from{opacity:0}}
 .paper{color:var(--ink);background:var(--paper);box-shadow:0 20px 94px #1a080651,0 2px 5px #250f0c29;border:1px solid #fffff8b5;border-radius:24px}
