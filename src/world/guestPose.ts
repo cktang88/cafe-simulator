@@ -76,7 +76,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     // ends, varying the size of that gesture from one guest to another.
     const accent=speaking*(data.turn?.gesture??.38)*(.63+.36*seed)
     emphasis=dt?damp(emphasis,accent,11,dt):accent
-    const partner=data.company&&!data.checking&&!data.interrupted?data.partner??0:0
+    const partner=data.company&&!data.checking?(data.partner??0)*(1-(data.attentionToOwner??0)):0
     turn=dt?damp(turn,partner,6,dt):partner
     // Tilt primarily at the waist. The preserved spine curve and shoulder
     // motion keep the hands from moving the entire torso like a rigid lever.

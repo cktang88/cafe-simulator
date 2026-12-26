@@ -510,7 +510,13 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
   // Conversation pauses the simulated clock and the queue, but the person
   // speaking can still look up, blink and answer at normal speed.
   let dialogue='',spoken='',dialogueAge=0,utterance=0
-  function display(a:Actor,dt:number,playing:boolean,refocus:boolean) {
+  function interruptedAtTable(a:Actor){
+    if(!a.member||a.name!==dialogue||a.stage!=='seated')return false
+    const lead=people.get(a.name)
+    return lead?.stage==='seated'&&lead.chair?.slot===a.chair?.slot
+  }
+
+  function display(a:Actor,dt:number,playing:boolean,refocus:boolean,interrupted:boolean) {
     const person=a.person
     if(!person || a.appear>now)return false
     // A companion can sit down before the lead has picked up the tray.
@@ -576,6 +582,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.main=a.main
     const talkingTo=!a.staff&&!a.member&&a.name===dialogue&&(a.stage==='seated'||a.stage==='waiting')
     data.checking=talkingTo
+    // Let a companion notice a table visit without addressing someone
+    // across the room or turning through the back of their chair.
+    data.interrupted=interrupted
+    data.attentionToOwner=0
     // Briefly look down as the guest mentions the cup, then meet the
     // owner's eyes. A discount settles the bill, but leaves the drink.
     data.cupConcern=a.stage!=='waiting'?0:a.issue?1:a.remedy==='credit'?.54:a.remedy==='remake'&&!a.ready?.21:0
@@ -583,12 +593,16 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     // The normal ticket view is also off axis. A guest at the front of
     // the queue follows the cashier until they turn to another task.
     data.atTill=a.main&&a.stage==='waiting'&&!a.staff&&a.goal.kind==='line'&&a.z> -1.3&&nearTill(camera)
-    if(talkingTo||data.atTill){
+    if(talkingTo||data.atTill||interrupted){
       // Lens position relative to the pelvis in the actor's space. A guest
       // leaning over a book and a standing customer have different eye lines.
       const aim=data.ownerPoint??=new T.Vector3()
       const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
       aim.set(-dx*c+dz*s,camera.y-root.position.y,-dz*c-dx*s)
+      if(interrupted){
+        const glance=l.quality?smooth(dialogueAge-.08*a.member,.07,.5):1
+        data.attentionToOwner=glance*smooth(aim.z/Math.max(.01,d),.32,.64)
+      }
     }
     if(guest&&guest.since!==undefined){
       const span=Math.max(3,guest.until-guest.since)
@@ -607,7 +621,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       data.tableTime=now+a.clockOffset
       data.partySize=group.length
       const turn=data.turn=speaker(data.tableTime,group.length)
-      const other=turn.member===a.member||(turn.anticipating&&a.member!==turn.next)?turn.next:turn.member
+      const answer=turn.member===a.member||(turn.anticipating&&a.member!==turn.next)
+      const other=interrupted?0:answer?turn.next:turn.member
       const partner=people.get(other?a.name+'#'+other:a.name)
       if(partner?.stage==='seated'&&partner.chair?.slot===a.chair.slot){
         data.company=true
@@ -639,13 +654,13 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const settling=!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
     const interval=!l.quality?.12:a.main?0:d>6?.14:d>3?.075:.035
     a.steps+=dt
-    const looking=refocus&&(data.atTill||talkingTo)
+    const looking=refocus&&(data.atTill||talkingTo||interrupted)
     if(!dirty && !changed && !looking && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false
     const greeting=l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
     const talk=talkingTo?dialogueAge<utterance&&dialogueAge>.1:
       answering?playing&&data.replyStrength>.15:greeting&&!a.reply
     // A still update can be held for an entire exchange on low power.
-    data.holdPose=!l.quality||!playing
+    data.holdPose=!l.quality||!playing||interrupted
     person.update(playing?Math.min(.51,a.steps):0,a.moving,talk)
     if(a.staff){
       const p=a.job?.product
@@ -715,9 +730,14 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       }
     }
     for(const a of people.values()){
-      const speaking=faceTime>0&&a.name===dialogue&&!a.member&&!a.staff&&
-        (a.stage==='seated'||a.stage==='waiting')
-      if(display(a,speaking?faceTime:dt,playing||speaking,refocus))changed=true
+      const visiting=faceTime>0&&a.name===dialogue&&!a.staff
+      const answering=visiting&&!a.member&&(a.stage==='seated'||a.stage==='waiting')
+      // A friend can put down a cup during the interruption. Stop
+      // updating their pose once the reaction has finished.
+      const interrupted=interruptedAtTable(a)
+      const reacting=visiting&&interrupted&&(dialogueAge<1.19||!!a.person?.root.userData.drinking)
+      const active=answering||reacting
+      if(display(a,active?faceTime:dt,playing||active,refocus,interrupted))changed=true
     }
     for(const door of leaves){
       if(!door.leaf)continue

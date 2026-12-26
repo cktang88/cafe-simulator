@@ -14,6 +14,7 @@ export type TableMoment={
   tableTime?:number
   turn?:ReturnType<typeof speaker>
   interrupted?:boolean
+  attentionToOwner?:number
   company?:boolean
   tableVoice?:number
   partySize?:number

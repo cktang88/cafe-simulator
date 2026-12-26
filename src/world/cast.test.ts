@@ -575,3 +575,42 @@ test('a paid order waits for the right visitor to reach the side counter',async(
   assert.ok(find(a.customer))
   cast.dispose()
 })
+
+test('a companion can acknowledge a table visit while other tables and service clocks stay still',async()=>{
+  for(const quality of [false,true]){
+    const game=createGame(62)
+    game.decor.layout[1]=game.decor.layout[2]='bistro'
+    const {cast,g,find,run,camera}=fixture(game,quality)
+    openDay(g)
+    g.guests=[
+      {customer:'Eli',portrait:4,party:2,activity:'chat',companions:[9],chairs:['1-0','1-1'],until:540},
+      {customer:'Ivy',portrait:0,party:1,activity:'phone',chairs:['2-0'],until:520},
+    ]
+    await run(.3)
+    const host=find('Eli'),friend=find('Eli',1),reader=find('Ivy')
+    const body=friend.position.clone(),moment=g.time
+    camera.position.copy(friend.localToWorld(new T.Vector3(.34,1.63,1.08)))
+    camera.lookAt(body.clone().setY(1.2))
+    cast.animate(.05,false,1,'Eli')
+    const still=reader.userData.dt=-1
+    let noticed=false
+    for(let i=0;i<50;i++){
+      cast.animate(.05,false,1,'Eli')
+      if(friend.userData.dt>0)noticed=true
+      assert.equal(friend.userData.interrupted,true)
+      assert.equal(friend.userData.talking,false)
+      assert.equal(friend.userData.holdPose,true)
+    }
+    assert.equal(noticed,quality)
+    assert.equal(friend.userData.attentionToOwner,1)
+    assert.equal(reader.userData.dt,still)
+    assert.equal(reader.userData.interrupted,false)
+    assert.equal(host.userData.checking,true)
+    assert.deepEqual(friend.position,body)
+    assert.equal(g.time,moment)
+    cast.animate(.05,false,1)
+    assert.equal(friend.userData.interrupted,false)
+    assert.equal(friend.userData.attentionToOwner,0)
+    cast.dispose()
+  }
+})

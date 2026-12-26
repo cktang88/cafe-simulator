@@ -68,7 +68,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     // Look toward the owner only when addressed. Continue respecting a
     // lift to the lips or a call rather than pulling the head out of a grip.
     // A held reduced-motion frame still needs a single focused pose.
-    const address=mood.checking?1:mood.atTill?.87*(1-(desk?.down??0)):0
+    const address=mood.checking?1:mood.atTill?.87*(1-(desk?.down??0)):mood.attentionToOwner??0
     listening=dt?T.MathUtils.damp(listening,address,10,dt):address
     const contact=listening*(1-sip)*(1-(desk?.call??0)*.84)
     const visiting=contact>.001?mood.ownerPoint:undefined
