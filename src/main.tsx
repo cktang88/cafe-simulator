@@ -44,6 +44,10 @@ function App(){
  const studioBack=useRef('')
  const [popup,setPopup]=useState(store.recovery!==null?'settings':'')
  const returnAfterSheet=useRef<HTMLButtonElement|null>(null)
+ // The browser may leave a clicked HUD button focused for the rest of
+ // a rush. Preserve that focus for accessibility while keeping Space and
+ // Enter available for service until the player navigates by keyboard.
+ const pointerControl=useRef<HTMLButtonElement|null>(null)
  const show=(name:string)=>{
    if(name&&!popup&&document.activeElement instanceof HTMLButtonElement)
      returnAfterSheet.current=document.activeElement
@@ -248,6 +252,7 @@ function App(){
  },[g,locked,paused,live,speed,manual])
  useEffect(()=>{
    const handle=(e:KeyboardEvent)=>{
+     if(e.key==='Tab'||e.key.startsWith('Arrow'))pointerControl.current=null
      if(e.defaultPrevented||e.isComposing)return
      if(tab==='studio'){if(e.key==='Escape')move(studioBack.current);return}
      if(e.key==='Escape'){
@@ -261,8 +266,10 @@ function App(){
        return
      }
      if(e.repeat||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||locked||!live)return
-     if(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();pause(!paused)}
-     if(e.key==='Enter'&&room==='floor'&&!document.querySelector('.walk-controls')&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();quick()}
+     if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return
+     if(e.target instanceof HTMLButtonElement&&e.target!==pointerControl.current)return
+     if(e.code==='Space'){e.preventDefault();pause(!paused)}
+     if(e.key==='Enter'&&room==='floor'&&!document.querySelector('.walk-controls')){e.preventDefault();quick()}
    }
    window.addEventListener('keydown',handle)
    return ()=>window.removeEventListener('keydown',handle)
@@ -319,7 +326,11 @@ function App(){
      </div>
    </div>
  }
- return <main className="game">
+ return <main className="game" onClickCapture={e=>{
+   const target=e.target instanceof Element?e.target.closest('button'):null
+   if(!target?.closest('.floor'))return
+   pointerControl.current=e.detail>0&&target.closest('.pace,.queue,.hud,.side-tools,.dialogue,.flip-ticket,.speaker,.dock')?target:null
+ }}>
  <div key={session} className="world" inert={blocked}>
  {!playing&&!setup&&<>
  <div className="wordmark" aria-label="Café Days">
