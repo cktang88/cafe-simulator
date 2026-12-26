@@ -2,6 +2,7 @@ import {ArrowRight,Clock3,Croissant,GlassWater,MessagesSquare,Volume1} from 'luc
 import {money,type Game} from './sim'
 import {attend,tableContext,tableOffer,type TableReply} from './sim/tableTalk'
 import type {PanelProps} from './management/common'
+import {sound} from './audio'
 
 const actions={
  water:[GlassWater,'Bring water','Here’s some water and a few fresh napkins.'],
@@ -31,7 +32,12 @@ export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Ga
    {guest.attention?<button className="solid wide" autoFocus onClick={close}>{back} <ArrowRight size={18}/></button>:<>
     <div className="replies">{options.map(id=>{
       const [Icon,caption,copy]=actions[id]
-      return <button key={id} aria-label={caption} onClick={()=>change(()=>attend(g,name,id,pastry))}>
+      return <button key={id} aria-label={caption} onClick={()=>change(()=>{
+        const error=attend(g,name,id,pastry)
+        if(!error&&id==='water')sound.effect('water')
+        if(!error&&id==='pastry'&&pastry&&guest.pastry===pastry.id)sound.effect('plate',.76)
+        return error
+      })}>
         <Icon size={19} strokeWidth={1.6}/><span><b>{caption}</b>{id==='pastry'&&pastry?
           pastry.name+' · '+money(pastry.price):copy}</span><ArrowRight size={15}/>
       </button>
