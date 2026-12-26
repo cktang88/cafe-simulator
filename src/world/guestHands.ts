@@ -79,18 +79,21 @@ export function fingers(actor:T.Group,side:string,sign:number){
   }
 }
 
-export function sleeve(actor:T.Group,side:string){
+export function sleeve(actor:T.Group,side:string,fromBind=false){
   const fore=actor.getObjectByName(side+'Forearm')!.quaternion
   const end=actor.getObjectByName(side+'Hand')!.quaternion
   const turn=new T.Quaternion()
   const axis=new T.Vector3(1,0,0)
+  // The baristas turn both palms up to carry a tray. Split that motion
+  // relative to the bind pose so passing 180° cannot flip the sleeve.
+  const neutral=fromBind?2*Math.atan(end.x/end.w):0
   return (weight:number,phone:boolean)=>{
     // A captured roll near ±π can wind a sleeve around the elbow
     // when the IK wrist points back at the table. Share the shortest
     // axial rotation across forearm and wrist, preserving both the
     // reach and the absolute orientation of the hand.
     const a=2*Math.atan2(fore.x,fore.w),b=2*Math.atan2(end.x,end.w)
-    let twist=Math.atan2(Math.sin(a+b),Math.cos(a+b))
+    let twist=Math.atan2(Math.sin(a+b-neutral),Math.cos(a+b-neutral))
     // Reaching toward the ear rolls the right palm inward. Stay on
     // that branch when the screen tilt crosses 180 degrees.
     if(phone&&twist<-.5)twist+=Math.PI*2

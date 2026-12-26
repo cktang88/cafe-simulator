@@ -39,6 +39,9 @@ try {
         const prop=crewVessel(work,product)
         const p=root.position.clone(),q=p.clone(),tool=p.clone()
         const wrist=root.getObjectByName('LHand')
+        const arms=['LForearm','LHand','RForearm','RHand'].map(name=>root.getObjectByName(name))
+        const previous=arms.map(arm=>arm.quaternion.clone())
+        let twist=0,jump=0
         const eyes=['LEye','REye'].map(k=>root.getObjectByName(k))
         const toward=p.clone(),line=p.clone(),rotation=root.quaternion.clone()
         const aim=prop.position.clone()
@@ -51,6 +54,13 @@ try {
         for(let f=0;f<36;f++){
           person.update(.13,false,false)
           root.updateMatrixWorld(true)
+          for(const [i,arm] of arms.entries()){
+            const {x,w}=arm.quaternion
+            const turn=Math.abs(Math.atan(x/w))*360/Math.PI
+            twist=Math.max(twist,turn)
+            if(f)jump=Math.max(jump,arm.quaternion.angleTo(previous[i])*180/Math.PI)
+            previous[i].copy(arm.quaternion)
+          }
           for(const eye of eyes){
             toward.copy(aim).sub(eye.getWorldPosition(q))
             line.set(1,0,0).applyQuaternion(eye.getWorldQuaternion(rotation))
@@ -90,7 +100,7 @@ try {
           if(hit)collisions++
           gap=Math.max(gap,Math.abs(contacts[0]),Math.abs(contacts[1]))
         }
-        rows.push({id,work,collisions,gap,slip,stroke:high-low,lowest,shell,meanAngle,worstAngle})
+        rows.push({id,work,twist,jump,collisions,gap,slip,stroke:high-low,lowest,shell,meanAngle,worstAngle})
       }
       person.dispose()
     }
@@ -98,6 +108,9 @@ try {
   })
   for(const row of results){
     const reason=JSON.stringify(row)
+    // Axial rotations are split at the forearm. Neither joint should
+    // wind up to a half turn or abruptly jump between two tray poses.
+    assert(row.twist<140 && row.jump<25,reason)
     assert.equal(row.collisions,0,reason)
     assert(row.meanAngle<5&&row.worstAngle<9,reason)
     if(row.work==='mix'){

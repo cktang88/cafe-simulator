@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {limb} from './limb'
+import {sleeve} from './guestHands'
 
 // Coordinates in the worker's frame, shared by the IK targets, props and gaze.
 export const tray=new T.Vector3(-.05,1.332,.335)
@@ -51,6 +52,7 @@ export function workPose(actor:T.Group,offset:T.Vector3,id:number) {
     const sign = i ? -1 : 1
     const arm = limb(actor,side+'UpperArm',side+'Forearm',side+'Hand')
     const curl = fingers(actor,side,sign)
+    const relax = sleeve(actor,side,true)
     const pole = new T.Vector3(.73*sign,-1,-.21)
     const target = new T.Vector3(), hand = new T.Quaternion()
     const carry = orientation(new T.Vector3(-sign*.64,-.034,.77),new T.Vector3(-sign*.49,.775,-.4))
@@ -69,6 +71,7 @@ export function workPose(actor:T.Group,offset:T.Vector3,id:number) {
       target.lerp(serveAt,brew)
       hand.slerpQuaternions(stir,carry,brew)
       arm(weight,target,pole,hand)
+      relax(weight,false)
       curl(weight,brew)
     }
   })
