@@ -1,5 +1,6 @@
 // node --import tsx tools/check-cup.mjs
 // WEBGL=1 also exercises the speaking character in a real Three.js scene.
+// WEBGL=1 TICKETS=1 limits a camera review to the two pickup shots.
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {chromium} from 'playwright'
@@ -11,6 +12,7 @@ import {respond} from '../src/sim/dialogue.ts'
 import {preparation} from '../src/sim/preparation.ts'
 
 const live=process.env.WEBGL==='1'
+const ticketsOnly=live&&process.env.TICKETS==='1'
 const dir=process.env.FRAMES||'frames/check-cup'
 mkdirSync(dir,{recursive:true})
 const server=await createServer({logLevel:'silent',server:{host:'127.0.0.1',port:0,watch:null,hmr:false},
@@ -42,6 +44,7 @@ const capture=async label=>{
       if(!l||Math.abs(l.camera.aspect-innerWidth/innerHeight)>.01)return false
       const name=document.querySelector('#counter-speaker,.ticket .speaker span')?.textContent
       const actor=l.actors.children.find(a=>a.userData.customer===name&&a.userData.member===0)
+      if(label.startsWith('ticket')&&l.camera.position.x<0)return false
       if(!actor?.visible||actor.userData.activity!=='waiting'||actor.userData.checking!==!!document.querySelector('#counter-speaker'))return false
       const face=actor.getObjectByName('actor_head')
       const read=key=>face.morphTargetInfluences[face.morphTargetDictionary[key]]
@@ -84,7 +87,7 @@ const capture=async label=>{
   if(issues.length)errors.push([label,issues])
   await page.screenshot({path:dir+'/'+label+'.jpg',quality:92})
 }
-try{
+async function check(){
   const g=createGame(40)
   assert.equal(setHouse(g,{service:'takeaway'}),null)
   assert.equal(openDay(g),null)
@@ -110,12 +113,19 @@ try{
   for(const [width,height] of sizes){
     await page.setViewportSize({width,height})
     await capture('ticket-'+width)
+    if(ticketsOnly)continue
     await click('Check drink')
     if(live)await page.locator('.shown[data-speaker="'+o.customer+'"]').first().waitFor()
     assert.equal(await speak(),'“'+spoken('cool')+'”')
     await capture('choices-'+width)
     await click('Back to the order')
     assert.equal((await state()).time,g.time)
+  }
+
+  if(ticketsOnly){
+    assert.deepEqual(errors,[])
+    console.log('Pickup framing at both ticket sizes passed.')
+    return
   }
 
   if(!live){
@@ -208,4 +218,5 @@ try{
   assert.deepEqual(errors,[])
   console.log(live?'3D speaker, gestures and handoff passed.':
     'Seven sizes, clock, prior readback, blocked remake, one-cup credit, reload and both handoffs passed.')
-}finally{if(errors.length)console.error(errors);await browser.close();await server.close()}
+}
+try{await check()}finally{if(errors.length)console.error(errors);await browser.close();await server.close()}

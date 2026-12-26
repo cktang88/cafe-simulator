@@ -1,5 +1,6 @@
 import {collectAt,stepToPickup} from './collection'
 import {pickupStand} from './pickup'
+import {pickupMark} from './orderView'
 import {carryOrder,type Parcel} from './carryOrder'
 import {dressGuest} from './wardrobe'
 import {resolveDesign} from '../sim/design'
@@ -43,7 +44,7 @@ type StageView=Pick<Lens,'actors'|'camera'|'quality'|'software'>
 // the door are always forward. Crossing in front of someone entering traps
 // both if a large party is already lined up behind them.
 const departure:Goal={kind:'leave',at:{x:.357,z:-7.17,yaw:Math.PI}}
-const pickup:Goal={kind:'pickup',at:{x:.624,z:-.91,yaw:-.16}}
+const pickup:Goal={kind:'pickup',at:pickupMark}
 const kitchen:Goal={kind:'off',at:{x:-4.11,z:2.69,yaw:-Math.PI/2}}
 const exitTurn=(p:Point)=>p.z< -6.924&&p.x>-.148&&p.x<.81
 const smooth=T.MathUtils.smoothstep

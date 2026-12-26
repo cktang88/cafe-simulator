@@ -72,10 +72,13 @@ try{
   const measure=async(view,name,speaking)=>{
     const {width,height}=size(view)
     await page.setViewportSize({width,height})
-    await page.waitForFunction(({width,height,name,speaking})=>{
+    await page.waitForFunction(({width,height,name,speaking,ready,last})=>{
       const l=window.__lens
       if(Math.abs(l.camera.aspect-width/height)>.005)return false
-      if(!speaking)return true
+      if(!speaking){
+        const atPickup=ready&&name===last
+        return (l.camera.position.x>0)===atPickup
+      }
       const actor=l.actors.children.find(a=>a.userData.customer===name)
       if(l.camera.view?.fullWidth!==width||!actor.userData.checking)return false
       return ['LEye','REye'].every(n=>{
@@ -83,7 +86,7 @@ try{
         const axis=eye.position.clone().set(1,0,0).applyQuaternion(eye.getWorldQuaternion(eye.quaternion.clone()))
         return axis.angleTo(l.camera.position.clone().sub(eye.getWorldPosition(eye.position.clone())))<.054
       })
-    },{width,height,name,speaking})
+    },{width,height,name,speaking,ready,last:names.at(-1)})
     const label=view+'-'+(speaking?'talk':'order')+'-'+name
     const result=await page.evaluate(async name=>{
       const {actors,camera,renderer}=window.__lens
@@ -107,6 +110,8 @@ try{
       const r=y-project(mid.clone().setY(mid.y+.073))[1]
       const errors=[]
       if(!guest.visible||x<r||x>innerWidth-r||y<r||y>innerHeight-r)errors.push('off camera')
+      if(document.querySelector('.ticket .speaker span')?.textContent===name&&!document.querySelector('.counter-talk')&&
+         (x<innerWidth*.305||x>innerWidth*.595))errors.push('ticket and speaker misaligned')
       const selectors='.order-slip,.queue-item,.handoff,.sheet,.dialogue,.unpause,.side-tools button,.shift-status,.clock,.brand-tag,.stats,.dock'
       const resumeHeight=innerWidth<=760&&innerHeight>560?44:36
       for(const el of document.querySelectorAll(selectors)){
@@ -163,7 +168,8 @@ try{
     assert.equal(await last.getAttribute('aria-pressed'),'true')
     assert.equal(await page.locator('.ticket .speaker span').innerText(),names.at(-1))
     console.log('320x568 revealed and selected the final ready guest by touch')
-    if(live)await page.screenshot({path:dir+'/ready.jpg',quality:94})
+    for(const view of viewports)await measure(view,names.at(-1),false)
+    await page.setViewportSize({width:320,height:568})
     await first.tap()
   }
   for(const view of viewports)await measure(view,names[0],false)

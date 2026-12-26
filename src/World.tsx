@@ -2,6 +2,7 @@ import {useRef,useEffect,useState} from 'react'
 import {MoveHorizontal} from 'lucide-react'
 import {sound} from './audio'
 import {conversationView} from './world/conversationView'
+import {pickupMark,pickupSide} from './world/orderView'
 import {makePicker,type Spot} from './world/places'
 import {art,Logo} from './Art'
 import {focusBack,type BackFocus} from './world/backView'
@@ -153,10 +154,12 @@ export function World(props:WorldProps){
         if(!free)lastView=''
         else {l.camera.fov=l.camera.aspect<1?79:65;l.camera.updateProjectionMatrix()}
       }
-      const newView=[v,!free&&!!o,free,JSON.stringify(current.current.backFocus)].join()
+      const aside=!free&&v==='floor'&&!!o&&pickupSide(l.actors,o.customer)
+      const newView=[v,!free&&!!o,aside,free,JSON.stringify(current.current.backFocus)].join()
       if(lastView!==newView){
         conversation.restore()
         aim(l,v,!free&&!!o,w,h)
+        if(aside)l.camera.position.x+=pickupMark.x
         if(free){
           l.camera.position.y=1.615
           l.camera.fov=l.camera.aspect<1?79:65
