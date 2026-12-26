@@ -32,7 +32,7 @@ export function CupPreview({brand}:{brand:Brand}){
      {failed&&<div className="fallback-stamp"><Logo brand={brand} size={200} paper="#fff6e8"/></div>}
    </div>
    <canvas ref={canvas} title={failed?undefined:"Drag to turn the cup"} aria-label="Your café on a 3D cup"/>
-   {failed&&<small>Enable WebGL 2 for a live cup preview</small>}
+   {failed&&<small>3D rotation unavailable</small>}
  </div>
 }
 interface WorldProps {backFocus:BackFocus|null,setUnavailable:(v:boolean)=>void,g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
