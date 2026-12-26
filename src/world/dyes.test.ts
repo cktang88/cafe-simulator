@@ -1,0 +1,67 @@
+import {strict as assert} from 'node:assert'
+import {test} from 'node:test'
+import * as T from 'three'
+import {cutPanels,dressGuest} from './dyes'
+import {dispose} from './build'
+import {neighborhoodIndex} from '../sim/customers'
+
+function jacket(){
+  const geo=new T.BufferGeometry()
+  const p=[.01,1.11,.02, .4,1.11,.02, .53,1.05,.04, -.53,1.05,.04, .02,1.36,.05, .11,.84,.05]
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute([.51,.62, .82,.32, .88,.21, .12,.21, .5,.50, .16,.62],2))
+  cutPanels(geo,1)
+  const shared=new T.MeshStandardMaterial({name:'body',map:new T.Texture()})
+  const create=(name:string,member=0)=>{
+    const actor=new T.Group(),body=new T.SkinnedMesh(geo,shared)
+    body.name='actor_body'
+    body.userData.shared=true
+    actor.add(body)
+    dressGuest(actor,1,name,member)
+    const shader={uniforms:{} as Record<string,{value:T.Vector4}>,
+      vertexShader:T.ShaderLib.standard.vertexShader,fragmentShader:T.ShaderLib.standard.fragmentShader}
+    Reflect.apply(body.material.onBeforeCompile,body.material,[shader,{}])
+    const tone=shader.uniforms.clothTone?.value.toArray().join(',')??'original'
+    return {actor,body,tone}
+  }
+  return {geo,shared,create}
+}
+
+test('the jacket excludes hand, neck and trouser islands on the same texture',()=>{
+  const {geo}=jacket()
+  assert.deepEqual(Array.from(geo.getAttribute('clothPanel').array),[255,255,0,0,0,0])
+})
+
+test('the original twelve names per face have stable distinct palettes across visits',()=>{
+  const {create}=jacket()
+  const names='Ruby Molly Nora Isla Jane Rae Alice Erin Amelia Rose Heidi Violet'.split(' ')
+  const looks=names.map(name=>create(name).tone)
+  assert.equal(new Set(looks).size,names.length)
+  for(const [i,name] of names.entries()){
+    assert.equal(neighborhoodIndex(name),i)
+    assert.equal(create(name).tone,looks[i])
+    assert.notEqual(create(name+' B.').tone,looks[i])
+  }
+  assert.equal(neighborhoodIndex('Event guest'),undefined)
+  assert.equal(create('Event guest',2).tone,create('Event guest',2).tone)
+})
+
+test('disposal frees only this person’s local material and keeps the shared scans',()=>{
+  const {create,shared,geo}=jacket()
+  const ruby=create('Ruby'),molly=create('Molly')
+  assert.notEqual(ruby.body.material,shared)
+  assert.notEqual(ruby.body.material,molly.body.material)
+  assert.equal(ruby.body.geometry,geo)
+  assert.equal(ruby.body.material.map,shared.map)
+  assert.equal(ruby.body.material.customProgramCacheKey(),molly.body.material.customProgramCacheKey())
+  const released:string[]=[]
+  shared.addEventListener('dispose',()=>released.push('shared'))
+  shared.map!.addEventListener('dispose',()=>released.push('map'))
+  geo.addEventListener('dispose',()=>released.push('geometry'))
+  ruby.body.material.addEventListener('dispose',()=>released.push('Ruby'))
+  molly.body.material.addEventListener('dispose',()=>released.push('Molly'))
+  dispose(ruby.actor)
+  assert.deepEqual(released,['Ruby'])
+  dispose(molly.actor)
+  assert.deepEqual(released,['Ruby','Molly'])
+})
