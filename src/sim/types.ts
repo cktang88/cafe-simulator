@@ -204,4 +204,19 @@ export interface Game {
   budget: number // daily spending target
   loan: number // outstanding balance
 }
-export interface Visit { day: number; favorite: string; rating: number }
+export interface Visit {
+  day: number
+  favorite: string
+  rating: number
+  // Saves from earlier versions only remember the product ID and rating.
+  // A complete record survives a name change or a delisted custom recipe.
+  itemName?: string
+  base?: string
+  temp?: Temp
+  persona?: string
+  party?: number
+  takeaway?: boolean
+  modifier?: string
+  oat?: boolean
+  decaf?: boolean
+}

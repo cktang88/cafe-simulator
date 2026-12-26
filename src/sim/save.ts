@@ -11,7 +11,7 @@ import { equipmentCatalog, ovenCapacity } from './equipment'
 import { matchesIncident, validIncidentId } from './events'
 import { freeQty, merge } from './inventory'
 import { available, designProduct, unloadAt } from './products'
-import type { Game, Ledger, Order, Product } from './types'
+import type { Game, Ledger, Order, Product, Visit } from './types'
 
 // Check saves at the boundary. Never merge arbitrary input into the catalog or
 // repair a partly valid save in place. Older versions need an explicit migration.
@@ -161,6 +161,28 @@ function validTicket(g: Game, o: Order): boolean {
     o.readyAt >= g.time && (o.assigned === 'player' || g.staff.some(e => e.id === o.assigned && e.hired))
 }
 
+function validVisit(g:Game,v:Visit):boolean{
+  if(!plain(v)||!integer(v.day,1,g.day)||!productId(g,v.favorite)||!integer(v.rating,1,5))return false
+  if(v.base===undefined)return [v.itemName,v.temp,v.persona,v.party,v.takeaway,v.modifier,v.oat,v.decaf]
+    .every(field=>field===undefined)
+  const base=bases.find(b=>b.id===v.base)
+  if(!base||v.temp===undefined||!base.temps.includes(v.temp)||!v.itemName||!named(v.itemName,32)||
+      !v.persona||!knownPersona(v.persona)||!v.party||!integer(v.party,1,3)||
+      typeof v.takeaway!=='boolean'||typeof v.modifier!=='string'||
+      typeof v.oat!=='boolean'||typeof v.decaf!=='boolean')return false
+  if(starterIds.has(v.favorite)&&v.favorite!==v.base+(v.temp?'-'+v.temp:''))return false
+  if(!v.temp)return !v.modifier&&!v.oat&&!v.decaf
+  switch(v.modifier){
+    case '': case 'Half sweet': return true
+    case 'Light ice': return v.temp==='iced'
+    case 'Extra hot': return v.temp==='hot'
+    case 'Decaf': return v.decaf
+    case 'Oat milk': return v.oat
+    case 'Extra shot': return !v.decaf
+    default: return false
+  }
+}
+
 function validService(g: Game): boolean {
   if (!Array.isArray(g.orders) || g.orders.length > 8 || !g.orders.every(o => validTicket(g,o)) ||
       !distinct(g.orders.map(o => o.id)) || !distinct(g.orders.map(o => o.customer)) ||
@@ -170,7 +192,7 @@ function validService(g: Game): boolean {
   ) || occupied(g) > seats(g)) return false
   if (!plain(g.regulars) || !plain(g.visits) || Object.keys(g.regulars).length !== Object.keys(g.visits).length ||
       !Object.entries(g.visits).every(([name, v]) => knownCustomer(name) && integer(g.regulars[name],1) &&
-        plain(v) && integer(v.day,1,g.day) && productId(g,v.favorite) && integer(v.rating,1,5))) return false
+        validVisit(g,v))) return false
   return stockIds.every(id => freeQty(g,id) >= 0) && g.products.every(p => p.temp || available(g,p) >= 0)
 }
 

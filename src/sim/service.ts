@@ -154,7 +154,14 @@ export function serveOrder(g: Game, id: string): Result {
     }
   }
   g.regulars[order.customer] = (g.regulars[order.customer] ?? 0) + 1
-  g.visits[order.customer] = {day:g.day, favorite:order.items[0].productId, rating}
+  const main=order.items[0]
+  const product=g.products.find(p=>p.id===main.productId)!
+  g.visits[order.customer] = {
+    day:g.day, favorite:main.productId, rating, itemName:main.name,
+    base:product.base, temp:product.temp, persona:order.persona, party:order.party,
+    takeaway:order.takeaway, modifier:order.modifier, oat:!!order.ingredients.oat,
+    decaf:!!order.ingredients.decaf,
+  }
   adjustReputation(g, (rating - g.reputation) * .024)
   if (!order.takeaway) {
     const stay = order.persona === 'Freelancer' ? 98 : order.persona === 'Student' ? 78 : 31
