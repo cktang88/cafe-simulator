@@ -42,13 +42,14 @@ export function walkView(l:Lens,failed:()=>void,visible=()=>true){
     hide()
   }
   function fail(reason?:unknown){
+    if(!active)return
     if(import.meta.env.DEV)console.warn('Walk renderer unavailable',reason)
     stop()
     failed()
   }
   function watch(){
     window.clearTimeout(abandon)
-    abandon=window.setTimeout(fail,warm?5500:30000)
+    abandon=window.setTimeout(()=>fail(warm?'Frame timed out':'Room upload timed out'),warm?6000:30000)
   }
   worker.onerror=event=>{event.preventDefault();fail(event.message)}
   worker.onmessageerror=fail
@@ -79,6 +80,7 @@ export function walkView(l:Lens,failed:()=>void,visible=()=>true){
       const part=stream.next()
       if(part.done){send({kind:'finish'});watch();return}
       send({kind:'geometry',data:part.value},transfers(part.value))
+      watch()
       delay=window.setTimeout(load,0)
     }catch(error){fail(error)}
   }

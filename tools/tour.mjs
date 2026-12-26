@@ -16,6 +16,7 @@ mkdirSync(frames,{recursive:true})
 const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null,hmr:false},cacheDir:'node_modules/.vite-tour',
 plugins:[{name:'floor-study',enforce:'pre',
   transform(src,id){
+    if(live&&id.endsWith('/world/walkRender/view.ts'))return src.replace('    get ready(){return warm}', '    get ready(){window.__travel=this;return warm}')
     if(!id.endsWith('/world/venue.ts'))return
     if(live)return src.replace('const lens=new Lens(canvas,quality)','const lens=window.__lens=new Lens(canvas,quality)')
     return `
@@ -52,7 +53,7 @@ const page=await browser.newPage({viewport:wide,hasTouch:true})
 page.setDefaultTimeout(live?210000:29000)
 const errors=[]
 page.on('pageerror',e=>errors.push(e.message.slice(0,170)))
-page.on('console',m=>{if(/WebGL:.*error|Could not initialize world|Error creating|shader error/i.test(m.text()))errors.push(m.text().slice(0,130))})
+page.on('console',m=>{if(/Walk renderer unavailable|WebGL:.*error|Could not initialize world|Error creating|shader error/i.test(m.text()))errors.push(m.text().slice(0,130))})
 const button=name=>page.getByRole('button',{name,exact:typeof name==='string'}).first()
 const click=name=>button(name).click()
 const read=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
@@ -76,6 +77,7 @@ const shot=async name=>{
    // The simulation and DOM can be ready while the last GPU frame still
    // shows the previous room. Wait for the submitted view to be displayed.
    await page.evaluate(async()=>{
+     while(document.querySelector('.walk-film'))await new Promise(ok=>requestAnimationFrame(ok))
      const gl=window.__lens.renderer.getContext()
      const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
      if(!fence)return
@@ -167,6 +169,25 @@ try{
    }
    await page.setViewportSize(wide)
  }
+ if(live&&process.env.WORKER){
+   await page.waitForFunction(()=>window.__travel?.ready||window.__travel?.active===false)
+   assert.ok(await page.evaluate(()=>window.__travel.ready),'No warm worker')
+   const initial=await page.evaluate(()=>window.__travel.stats)
+   const clock=Date.now()
+   await page.keyboard.down('d')
+   try{
+     await page.waitForFunction(n=>!window.__travel.active||window.__travel.stats.frames>=n+4,initial.frames)
+     const data=await page.evaluate(()=>{
+       const film=document.querySelector('.walk-film')
+       return {...window.__travel.stats,w:film.width,h:film.height,pointer:getComputedStyle(film).pointerEvents}
+     })
+     assert.equal(data.pointer,'none')
+     console.log('Walking',Date.now()-clock,data)
+   }finally{await page.keyboard.up('d')}
+   await page.waitForFunction(()=>!document.querySelector('.walk-film'))
+   await shot('settled')
+   await page.waitForFunction(()=>window.__travel.ready)
+ }
  await page.keyboard.down('d')
  await page.waitForFunction(x=>window.__lens.camera.position.x>x+.06,start[0])
  await page.keyboard.up('d')
@@ -221,6 +242,7 @@ try{
  await click('Pause')
  await page.keyboard.press('Escape')
  await button('Resume').waitFor()
+ if(live&&process.env.WORKER)await page.waitForFunction(()=>!window.__travel.active&&!document.querySelector('.walk-film'))
  assert(validateGame(await read()))
  assert.deepEqual(errors,[])
  console.log('Tour passed with '+(live?'live WebGL':'the light camera harness'))
