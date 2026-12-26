@@ -75,12 +75,15 @@ try{
     await page.waitForFunction(({width,height,name,speaking,ready,last})=>{
       const l=window.__lens
       if(Math.abs(l.camera.aspect-width/height)>.005)return false
+      const actor=l.actors.children.find(a=>a.userData.customer===name)
       if(!speaking){
         const atPickup=ready&&name===last
-        return (l.camera.position.x>0)===atPickup
-      }
-      const actor=l.actors.children.find(a=>a.userData.customer===name)
-      if(l.camera.view?.fullWidth!==width||!actor.userData.checking)return false
+        if((l.camera.position.x>0)!==atPickup)return false
+        if(!atPickup)return true
+        // The camera can settle one frame after the first held pose.
+        // A pickup guest should meet the new lens even before speaking.
+        if(!actor.userData.atTill)return false
+      }else if(l.camera.view?.fullWidth!==width||!actor.userData.checking)return false
       return ['LEye','REye'].every(n=>{
         const eye=actor.getObjectByName(n)
         const axis=eye.position.clone().set(1,0,0).applyQuaternion(eye.getWorldQuaternion(eye.quaternion.clone()))
