@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {visibleGeometry} from './visibility'
 import {pendantLight} from './pendantLight'
 import {projection,streetWeather,windowRain} from './weather'
 import {MovingSun,liveOptics} from './liveLight'
@@ -137,6 +138,7 @@ void main(){
 // Scenes and their cast, lighting and camera detail rules can stay warm
 // between visits. All rooms share a single camera and set of render targets.
 export class Stage {
+ visibility?:ReturnType<typeof visibleGeometry>
  readonly scene=new T.Scene()
  readonly staticRoot=new T.Group()
  readonly actors=new T.Group()
@@ -255,7 +257,15 @@ export class Lens {
     for(const update of this.detail)update(this.camera,travel)
     r.shadowMap.needsUpdate=shadow
     r.setRenderTarget(this.raw)
-    r.render(this.scene,this.camera)
+    // Shadows also need casters outside the camera frustum. Hardware
+    // renderers do their own clipping and never pay the CPU cost here.
+    const visible=travel&&!shadow&&this.software?this.stage.visibility:null
+    if(visible){
+      try{
+        visible.trim(this.camera)
+        r.render(this.scene,this.camera)
+      }finally{visible.restore()}
+    }else r.render(this.scene,this.camera)
     const c=this.camera
     this.config.eye.value.setFromMatrixPosition(c.matrixWorld)
     this.config.toWorld.value.multiplyMatrices(c.matrixWorld,c.projectionMatrixInverse)

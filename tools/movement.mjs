@@ -37,6 +37,7 @@ try{
    const l=store.lens
    l.select(stage)
    const {renderer:r,camera:c,staticRoot:shop}=l
+   const trim=stage.visibility
    const gl=r.getContext()
    const pix=new Uint8Array(4)
    l.resize(innerWidth,innerHeight,density)
@@ -84,22 +85,23 @@ try{
      l.scene.overrideMaterial=mode==='flat'?plain:null
      l.config.quality.value=mode==='full'?1:0
      r.setOpaqueSort(mode==='near'?near:null)
-     const frame=draw(mode!=='cached',false,mode==='travel')
-     return {frame,image:number===0?r.domElement.toDataURL('image/jpeg',.96):null}
+     stage.visibility=mode==='travel'?undefined:trim
+     const frame=draw(mode!=='cached',false,mode==='travel'||mode==='trim')
+     return {frame,image:number===0?r.domElement.toDataURL('image/png'):null}
    }
    return {build,cold,total,structure,geometry:geometry.sort((a,b)=>b[0]-a[0]).slice(0,30)}
  },{view:VIEW,density:+DENSITY})
  console.log('Build',sample.build,'cold',sample.cold,'geometry',sample.total)
  await writeFile(OUT+'/scene.json',JSON.stringify(sample,null,2))
  const stages={}
- for(const mode of (MODES??'standard,near,flat,full,cached').split(',')){
+ for(const mode of (MODES??'standard,travel,trim,full,cached').split(',')){
    const frames=[]
    let cpu
    for(let i=0;i<=+REPEAT;i++){
      if(i===1)cpu=await gpu()
      const {frame,image}=await page.evaluate(args=>window.record(...args),[mode,i])
      frames.push(frame)
-     if(image)await writeFile(OUT+'/'+mode+'.jpg',Buffer.from(image.split(',')[1],'base64'))
+     if(image)await writeFile(OUT+'/'+mode+'.png',Buffer.from(image.split(',')[1],'base64'))
    }
    cpu=Math.round(((await gpu())-cpu)/REPEAT)
    console.log(mode,JSON.stringify(frames),cpu)
