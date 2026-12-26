@@ -69,7 +69,9 @@ export function Journal({g,reviews=false}:{g:Game;reviews?:boolean}){
   const total=guests?names.length:entries.length
   const limit=guests?6:8
   const start=page*limit,end=Math.min(total,start+limit)
-  const what=guests?'guest':'entry'
+  const span=start+1===end?String(end):start+1+'–'+end
+  const position=total>1?span+' of '+total:String(total)
+  const countLabel=guests?(total===1?'guest':'guests'):(total===1?'entry':'entries')
   function filterGuests(value:string){choose(value);turn(0)}
   // Keep a search intact when the match is on a different page of the book.
   const elsewhere=!!key&&!total&&(guests?book.some(p=>p.keywords.includes(key)):g.log.some(e=>normalize(e.text).includes(key)))
@@ -131,7 +133,7 @@ export function Journal({g,reviews=false}:{g:Game;reviews?:boolean}){
     </div>
     <footer className="journal-turn">
       <button aria-label="Previous page" disabled={!page} onClick={()=>turn(page-1)}><ChevronLeft size={17}/> Prev</button>
-      <span role="status">{total?start+1+'–'+end+' of '+total:'0'} {total===1?what:guests?'guests':'entries'}</span>
+      <span role="status">{position} {countLabel}</span>
       <button aria-label="Next page" disabled={end===total} onClick={()=>turn(page+1)}>Next <ChevronRight size={17}/></button>
     </footer>
   </div>
