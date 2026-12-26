@@ -26,7 +26,7 @@ export const equipmentCatalog: EquipmentSpec[] = [
     id:'oven', name:'Bakery oven', description:'Faster baking and two more trays per upgrade.',
     serviceCost:32, wear:2.5,
     levels:[
-      {name:'Countertop oven', cost:0, speed:0},
+      {name:'Four-tray oven', cost:0, speed:0},
       {name:'Convection oven', cost:440, speed:.15},
       {name:'Double deck oven', cost:830, speed:.3},
     ],

@@ -1,4 +1,5 @@
 import type { Game } from '../sim'
+import {bakeryRack,chinaShelf,ovens} from './backAppliances'
 import {berryVase,pastryBench} from './backPastry'
 import { Shop, half, pi, type V, type Surface } from './backKit'
 import { bolt, bottle, bowl, canister, jar, pothos, shelf, spoon, toolPot, towel } from './backProps'
@@ -203,10 +204,13 @@ function island(b:Shop) {
   towel(b,[-.68,height,edge],.269,.641)
 }
 
-export function bakehouse(b:Shop, _game?:Game) {
+export function bakehouse(b:Shop, game?:Game) {
   pastryBench(b)
   spiceShelves(b)
   utensils(b)
   sinkCounter(b)
   b.at([0,0,-.777],0,()=>island(b))
+  bakeryRack(b)
+  chinaShelf(b)
+  ovens(b,game)
 }
