@@ -101,7 +101,7 @@ export function doorway(m:Palette){
  entrance.name='entrance'
  entrance.position.z=-8
  const width=.906,low=.035,high=2.798
- const clear=paneGlass(true)
+ const clear=paneGlass(true,m.design)
  for(const side of [-1,1]){
    const hinge=group(entrance,side*.914,0,0)
    hinge.name=side<0?'arrivals':'departures'
