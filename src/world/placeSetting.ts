@@ -3,7 +3,7 @@ import type {Activity,Game,Guest,Product,Visit} from '../sim/types'
 import {bases} from '../sim/catalog'
 import {designProduct} from '../sim/products'
 import {designForPiece,resolveDesign} from '../sim/design'
-import {dispose,lathe,mat,shade} from './build'
+import {box,dispose,glass,lathe,mat,shade} from './build'
 import {makePastry} from './pastry'
 import {tableDrink,tablePlace} from './tableware'
 import {local,type Seat} from './seating'
@@ -34,12 +34,46 @@ export function platePlace(item:string,seat:Seat,activity?:Activity){
   return {...local(seat,side,item==='stool'?.455:.493),y:item==='stool'?1:.753}
 }
 
+// A half-full tumbler on a folded napkin sits between existing dishes.
+// Coordinates account for paired place settings and shallow oval tabletops.
+export function waterPlace(item:string,seat:Seat) {
+  const index=Number(seat.id.split('-')[1])
+  if(item==='bench'||item==='sofa'){
+    const bench=item==='bench'
+    const offset=bench?(index-1)*.51:index?.307:-.307
+    const [x,z]=(bench?[[-.254,0],[-.05,-.06],[.254,0]]:[[0,-.18],[0,.175]])[index]
+    return {...local(seat,x-offset,.635+z),y:.753}
+  }
+  const [side,reach]=item==='stool'?[-.407,.442]:item==='communal'?[-.063,.55]:[.124,.561]
+  return {...local(seat,side,reach),y:item==='stool'?1:.753}
+}
+function water(item:string,seat:Seat) {
+  const {x,y,z}=waterPlace(item,seat)
+  const root=new T.Group()
+  root.name='water-and-napkin'
+  root.position.set(x,y,z)
+  root.rotation.y=seat.yaw+.087
+  const paper=mat(0xf0e9d8,.884)
+  box(root,paper,0,.002,0,.079,.0038,.08,.0017)
+  // A heavier base, a separate meniscus and a fine reflective rolled lip.
+  const clear=glass(.33)
+  lathe(root,clear,[[0,.004],[.027,.004],[.03,.007],[.034,.112],[.033,.114],
+    [.0315,.112],[.027,.016],[.024,.013],[0,.013]],20)
+  const liquid=glass(.43)
+  liquid.color.setHex(0xc0d9d9)
+  const fill=lathe(root,liquid,[[0,.014],[.026,.014],[.029,.078],[.027,.077],[0,.077]],20)
+  fill.castShadow=false
+  if(typeof document!=='undefined')shade(root,0,.0001,0,.145,.137,.61)
+  return root
+}
+
 export function placeSetting(g:Game,seat:Seat,guest:Guest,member:number,activity:Activity|undefined,invalidate:()=>void){
   const root=new T.Group()
   root.name='place-'+seat.id
   const product=servedProduct(g,g.visits[guest.customer])
   const drink=product?.temp?tableDrink(g.decor,seat,product,activity):undefined
   if(drink)root.add(drink)
+  if(guest.attention?.kind==='water')root.add(water(g.decor.layout[seat.slot]!,seat))
   const pastry=product?.category==='bakery'?product:
     member<(guest.portions??0)?g.products.find(p=>p.id===guest.pastry&&p.category==='bakery'):undefined
   if(pastry){

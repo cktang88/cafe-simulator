@@ -444,11 +444,13 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     if(a.stage==='seated' && a.served && a.chair){
       const guest=g.guests.find(q=>q.customer===a.name)
       const plate=guest&&a.member<(guest.portions??0)?guest.pastry:undefined
-      if(guest&&(!a.setting||a.setting.userData.pastry!==plate)){
+      const water=guest?.attention?.kind==='water'
+      if(guest&&(!a.setting||a.setting.userData.pastry!==plate||a.setting.userData.water!==water)){
         if(a.setting)clearSetting(a.setting)
         const setting=placeSetting(g,a.chair,guest,a.member,a.pastime,()=>{dirty=true})
         a.setting=setting.root
         a.setting.userData.pastry=plate
+        a.setting.userData.water=water
         person.root.userData.drink=setting.drink
         l.actors.add(a.setting)
         dirty=true

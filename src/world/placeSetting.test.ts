@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {createGame} from '../sim'
-import {servedProduct,platePlace} from './placeSetting'
+import {servedProduct,platePlace,waterPlace} from './placeSetting'
 import {tablePlace} from './tableware'
 import {local,seating} from './seating'
 import {distance} from './castPath'
@@ -18,6 +18,13 @@ test('each mixed ticket fits a plate, vase and saucer for every seat across rota
           const activity=mask&(1<<i)?'laptop':'chat'
           return [tablePlace(f.item,seat,activity),platePlace(f.item,seat,activity)]
         })
+        const waters=f.seats.map(s=>waterPlace(f.item,s))
+        for(const [i,glass] of waters.entries()){
+          const label=f.item+' '+mask+' water '+i
+          assert(distance(glass,vase)>.094,label+' vs vase')
+          for(const p of dishes)assert(distance(glass,p)>.113,label+' vs place setting')
+          for(const p of waters.slice(i+1))assert(distance(glass,p)>.086,label+' vs other water')
+        }
         for(const [i,p] of dishes.entries()){
           const label=f.item+' '+mask+' '+i
           assert.ok(distance(p,vase)>.129,label+' vase')
