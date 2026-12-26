@@ -3,6 +3,7 @@ import { bakeryToppings, bases, BATCH_SIZE, flavors, MAX_PRODUCTS, MAX_SPECIALS,
 import { canSpend, cents, log, money, spend } from './common'
 import { ovenCapacity, timeFactor, useEquipment } from './equipment'
 import { consume, freeQty, ingredientCost, merge, shortage } from './inventory'
+import { withinReach } from './market'
 import type { Batch, Game, Product, ProductDesign, Result } from './types'
 
 export function designProduct(design: ProductDesign): Product {
@@ -217,6 +218,23 @@ export function setRefill(g: Game, productId: string, qty: number): Result {
   if (!Number.isInteger(qty) || qty < 0 || qty > max) return `Choose a refill amount from 0 to ${max}.`
   product.refill = qty
   return null
+}
+
+// Closing suggestions are opt-in. Repeat mostly full trays, and replenish
+// only small runs of merchandise that actually sold out. Leave existing
+// standing targets (including off-menu ones) alone.
+export function repeatCandidates(g: Game) {
+  if (g.phase !== 'report') return []
+  return g.products.flatMap(p => {
+    const sold = g.today.byProduct[p.id] ?? 0
+    if (!sold || p.temp || p.refill || !p.enabled || p.stock || p.price <= p.cost || !withinReach(p)) return []
+    const baked = p.category === 'bakery'
+    if (baked && sold < BATCH_SIZE * 2/3) return []
+    const target = baked ? Math.max(1, Math.min(4, Math.floor(sold/BATCH_SIZE))) : Math.min(4, sold)
+    const quantity = baked ? target * BATCH_SIZE : target
+    if (quantity * p.cost >= sold * p.price) return []
+    return [{id:p.id, label:p.name, target, quantity, sold, quote:baked ? 0 : cents(quantity*p.cost)}]
+  }).sort((a,b)=>b.sold-a.sold).slice(0,3)
 }
 
 export function prepareMorning(g: Game, holds?: ReadonlySet<string>): void {

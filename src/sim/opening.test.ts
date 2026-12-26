@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,openDay,closeDay,nextDay,dismissOrder,setRefill,setPar,validateGame,type Game} from './index'
+import {createGame,openDay,closeDay,nextDay,dismissOrder,setRefill,setPar,validateGame,hire,tick,chooseEvent,type Game} from './index'
 import {openingPlan} from './opening'
+import {repeatCandidates} from './products'
 const sku=(g:Game,base:string)=>g.products.find(p=>p.base===base)!
 function close(g:Game){
   assert.equal(openDay(g),null)
@@ -61,4 +62,80 @@ test('manual stock orders never hide automatic retail orders or failed purchases
   assert.equal(next.total,0)
   assert.equal(next.balance,20)
   assert.ok(next.lines.find(l=>l.id===sku(g,'mug').id)?.skipped)
+})
+
+function sellOut(){
+  const g=createGame(23)
+  assert.equal(hire(g,'jo'),null)
+  assert.equal(openDay(g),null)
+  while(g.phase!=='report'){
+    if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>o.cost===0)),null)
+    tick(g,1200)
+  }
+  return g
+}
+test('closing repeats are opt-in, quoted before charging and persist past a one-day hold',()=>{
+  const g=sellOut()
+  const saved=structuredClone(g)
+  const rows=repeatCandidates(g)
+  assert.deepEqual(rows.map(r=>[r.id,r.sold,r.quantity,r.quote]),[
+    ['croissant',6,6,0],['cookie',6,6,0],['mug',4,4,28],
+  ])
+  const repeats=new Set(['mug','croissant'])
+  const usual=openingPlan(g)
+  const plan=openingPlan(g,undefined,repeats)
+  assert.deepEqual(g,saved)
+  assert.equal(plan.total,usual.total+28)
+  assert.equal(nextDay(saved),null)
+  assert.equal(sku(saved,'croissant').stock,0)
+  assert.equal(sku(saved,'mug').refill,0)
+  assert.equal(nextDay(g,undefined,repeats),null)
+  assert.equal(g.money,plan.balance)
+  assert.equal(sku(g,'croissant').stock,6)
+  assert.equal(sku(g,'cookie').stock,0)
+  assert.equal(sku(g,'mug').stock,4)
+  assert.equal(sku(g,'mug').refill,4)
+  assert.ok(validateGame(g))
+  close(g)
+  assert.equal(nextDay(g,repeats),null)
+  assert.equal(sku(g,'croissant').stock,0)
+  assert.equal(sku(g,'croissant').refill,1)
+  close(g)
+  assert.equal(nextDay(g),null)
+  assert.equal(sku(g,'croissant').stock,6)
+  assert.equal(sku(g,'mug').stock,4)
+  assert.ok(validateGame(g))
+})
+test('repeats protect existing settings and reject unprofitable, unlisted or slow-moving items',()=>{
+  const g=sellOut()
+  const mug=sku(g,'mug'),bake=sku(g,'cookie')
+  sku(g,'croissant').refill=2
+  g.today.byProduct.cookie=3
+  mug.enabled=false
+  assert.deepEqual(repeatCandidates(g),[])
+  mug.enabled=true
+  mug.price=mug.cost
+  assert.deepEqual(repeatCandidates(g),[])
+  mug.price=mug.suggested
+  mug.stock=1
+  assert.deepEqual(repeatCandidates(g),[])
+  assert.equal(nextDay(g,undefined,new Set(['croissant','cookie','mug','espresso-hot'])),null)
+  assert.equal(sku(g,'croissant').refill,2)
+  assert.equal(bake.refill,0)
+  assert.equal(mug.refill,0)
+  assert.equal(sku(g,'espresso').refill,0)
+})
+test('morning shortages still appear before a new standing order is confirmed',()=>{
+  const g=sellOut()
+  g.money=0
+  g.inventory.butter={...g.inventory.butter,qty:0,lots:[]}
+  const repeats=new Set(['mug','croissant'])
+  const plan=openingPlan(g,undefined,repeats)
+  assert.equal(plan.total,0)
+  for(const id of repeats)assert.ok(plan.lines.find(row=>row.id===id)?.skipped)
+  assert.equal(nextDay(g,undefined,repeats),null)
+  assert.equal(g.money,plan.balance)
+  assert.equal(sku(g,'croissant').stock,0)
+  assert.equal(sku(g,'mug').stock,0)
+  assert.ok(validateGame(g))
 })

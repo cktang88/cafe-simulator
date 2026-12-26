@@ -6,7 +6,7 @@ import { maintainEquipment, makeEquipment } from './equipment'
 import { leaveTables } from './house'
 import { scheduleIncident, triggerIncident } from './events'
 import { expireInventory, makeInventory, restock } from './inventory'
-import { expireBakery, finishBatches, makeProducts, prepareMorning, unloadAt } from './products'
+import { expireBakery, finishBatches, makeProducts, prepareMorning, repeatCandidates, setRefill, unloadAt } from './products'
 import { teamPickupAt, processOrders } from './service'
 import { openingHelp, settleSupplier } from './recovery'
 import type { Game, Result, Weather } from './types'
@@ -76,9 +76,11 @@ export function closeDay(g: Game): Result {
 
 // Holds are one opening only. Saved refill targets and standing service
 // instructions are independent of the day's cash decisions.
-export function nextDay(g: Game, holds?: ReadonlySet<string>): Result {
+export function nextDay(g: Game, holds?: ReadonlySet<string>, repeats?: ReadonlySet<string>): Result {
   if (g.phase !== 'report') return 'Finish the current shift first.'
+  const choices = repeats?.size ? repeatCandidates(g).filter(row=>repeats.has(row.id)) : []
   g.phase = 'planning'
+  for (const {id,target} of choices) setRefill(g,id,target)
   g.day++
   g.time = g.openHour * 60
   g.weather = pick<Weather>(g,['Sunny','Sunny','Overcast','Overcast','Rain','Heat','Cold'])

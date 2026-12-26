@@ -11,10 +11,10 @@ export type MorningLine={id:string;label:string;quantity:number;quote:number;cos
 
 // Forecast by running the same transition on a private copy. Supply lots,
 // cash, capacity, the PRNG and standing refills in the real game stay intact.
-export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set()){
+export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:ReadonlySet<string>){
   if(g.phase!=='report')throw Error('Close out the previous shift before planning the next one.')
   const copy:Game=structuredClone({...g,history:[],log:[]})
-  nextDay(copy,holds)
+  nextDay(copy,holds,repeats)
   const lines:MorningLine[]=[]
   const add=(id:string,label:string,quantity:number,quote:number,cost:number,fulfilled:boolean)=>{
     const held=holds.has(id)
@@ -24,9 +24,10 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set()){
   const due=g.autoService?equipmentCatalog.filter(eq=>g.equipment[eq.id].condition<=35):[]
   let wholesale=0
   for(const [i,p] of g.products.entries()){
-    if(!p.enabled||!p.refill||p.temp)continue
+    const refill=copy.products[i].refill
+    if(!p.enabled||!refill||p.temp)continue
     const baked=p.category==='bakery'
-    const quantity=baked?p.refill*BATCH_SIZE:Math.max(0,p.refill-p.stock)
+    const quantity=baked?refill*BATCH_SIZE:Math.max(0,refill-p.stock)
     if(!quantity)continue
     const done=copy.products[i].stock-p.stock
     const cost=baked?0:done*p.cost
