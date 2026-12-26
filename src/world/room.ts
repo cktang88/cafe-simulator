@@ -81,6 +81,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
      ...planters(m.design.foliage).map(({x,z,radius:r})=>new T.Box3(vec(x-r,0,z-r),vec(x+r,1.56,z+r))),
      new T.Box3(vec(-5,0,-.53),vec(2.46,1.47,.54)),
      new T.Box3(vec(-5,0,3.426),vec(5,1.4,4.35)),
+     ...(m.design.retail==='none'?[]:[new T.Box3(vec(-5,0,-4.53),vec(-4.49,2.41,-1.9))]),
      new T.Box3(vec(-5,0,-1.83),vec(-4.46,3,1.9))]
  }
  if(!back){
