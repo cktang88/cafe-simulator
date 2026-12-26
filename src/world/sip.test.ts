@@ -57,7 +57,7 @@ test('checking on a guest in mid-sip lets them settle the cup and blocks the nex
   for(const id of ['matcha-iced','latte-hot'])for(const pastime of ['laptop','read','phone','chat','break'] as const){
     const drink=tableDrink(g.decor,seat,g.products.find(p=>p.id===id)!,pastime)
     const cycle=drinking(root,3,.5)
-    const mood={drink,pastime,checking:false,visitProgress:0,furniture:'bistro'}
+    const mood={drink,pastime,checking:false,interrupted:false,visitProgress:0,furniture:'bistro'}
     const cup=drink.getObjectByName('vessel')!
     const surface=cup.getObjectByName('drink-surface')!
     const start=surface.position.y
@@ -70,7 +70,8 @@ test('checking on a guest in mid-sip lets them settle the cup and blocks the nex
     for(let i=0;i<300;i++)if(sample()>.56){lifted=true;break}
     assert.ok(lifted)
     const prev=cup.position.clone()
-    mood.checking=true
+    if(pastime==='chat')mood.interrupted=true
+    else mood.checking=true
     for(let i=0;i<500;i++){
       const lift=sample()
       assert.ok(prev.distanceTo(cup.position)<.137,'jump at '+pastime+' '+i)
@@ -78,7 +79,7 @@ test('checking on a guest in mid-sip lets them settle the cup and blocks the nex
       if(i>29)assert.equal(lift,0)
     }
     assert.equal(cup.position.length(),0)
-    mood.checking=false
+    mood.interrupted=mood.checking=false
     let sips=0
     for(let i=0;i<800;i++){
       mood.visitProgress=Math.min(1,i/500)

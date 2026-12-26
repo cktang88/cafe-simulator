@@ -53,6 +53,7 @@ export function drinking(root:T.Group,index:number,seed:number){
     }
     state.grip=state.lift=state.drink=0
     if(!cup||!dish)return
+    const checking=moment.checking||moment.interrupted
     const action=moment.pastime
     atDesk=action==='laptop'||action==='read'
     const progress=moment.visitProgress??0
@@ -71,7 +72,7 @@ export function drinking(root:T.Group,index:number,seed:number){
     const interval=atDesk?17.3+5.1*seed:moment.company?Math.max(14,4.71*(moment.partySize??2)):12.2+5.3*seed
     // A guest puts the cup down to answer a question. They can finish a
     // sip already underway but won't start one in the middle of a reply.
-    if(clock>=delay&&(interrupted||moment.checking||progress>.924)){
+    if(clock>=delay&&(interrupted||checking||progress>.924)){
       const phase=(clock-delay)%interval
       if(phase>.05&&phase<4.36&&!interrupted){
         clock=delay+(phase<.73?4.36-phase:phase<1.69?3.64-(phase-.73)*1.073:Math.max(phase,2.31))
@@ -81,7 +82,7 @@ export function drinking(root:T.Group,index:number,seed:number){
         interrupted=false
       }
     }
-    if(interrupted||(!moment.checking&&progress<=.924))clock+=dt*(interrupted?1.7:1)
+    if(interrupted||(!checking&&progress<=.924))clock+=dt*(interrupted?1.7:1)
     if(clock<delay){
       lower()
       return

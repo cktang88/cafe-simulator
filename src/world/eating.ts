@@ -35,6 +35,7 @@ export function eating(root:T.Group,id:number,seed:number,rig:string){
       t=0
     }
     if(!snack)return
+    const checking=m.checking||m.interrupted
     const {piece}=snack
     if(!atTable(m.furniture)||!m.pastime||m.pastime==='call'||m.pastime==='phone'&&snack.side<0){
       piece.visible=false
@@ -43,7 +44,7 @@ export function eating(root:T.Group,id:number,seed:number,rig:string){
     }
     if(!t){
       rest=Math.max(0,rest-dt)
-      if(rest>0||m.checking||sipping||!dt||snack.level>=portions)return
+      if(rest>0||checking||sipping||!dt||snack.level>=portions)return
       if(speechAt(m,0,seed)>.26&&progress<.84)return
       // At higher playback speeds the clock can advance by several
       // game minutes while an arm is busy. Catch up on the next lift.
@@ -60,11 +61,11 @@ export function eating(root:T.Group,id:number,seed:number,rig:string){
     }
     // A guest already holding a piece finishes it before responding.
     // If the hand is still empty, withdraw it when the owner checks in.
-    if(m.checking&&!taken&&t<.68){
+    if(checking&&!taken&&t<.68){
       cancelled=true
       t=3.08-1.5*t
     }
-    t+=dt*(m.checking?1.44:1)
+    t+=dt*(checking?1.44:1)
     if(t>=3.75){
       t=0
       piece.visible=false
