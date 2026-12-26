@@ -1,0 +1,123 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {environmentProbe} from './fastLight'
+import {fast} from './fast'
+import {nearby} from './backLight'
+import {localReflections} from './barLight'
+
+function hdr(direction=false){
+  const w=128,h=64,data=new Uint16Array(w*h*4)
+  for(let i=0;i<w*h;i++){
+    data[i*4]=T.DataUtils.toHalfFloat(direction&&i>=w*h/2?0:2)
+    data[i*4+1]=T.DataUtils.toHalfFloat(.25)
+    data[i*4+2]=data[i*4+3]=T.DataUtils.toHalfFloat(1)
+  }
+  const tex=new T.DataTexture(data,w,h,T.RGBAFormat,T.HalfFloatType)
+  tex.mapping=T.EquirectangularReflectionMapping
+  tex.flipY=true
+  return tex
+}
+const begin=(s:T.Scene)=>Reflect.apply(s.onBeforeRender,s,[])
+const end=(s:T.Scene)=>Reflect.apply(s.onAfterRender,s,[])
+const converted=(m:T.Mesh)=>{
+  const result=m.material
+  assert.ok(result instanceof T.RawShaderMaterial)
+  return result
+}
+
+test('half-float equirectangular light probes preserve constant radiance and positive-Y orientation',()=>{
+  const source=hdr(),uniform=environmentProbe(source)
+  assert.equal(environmentProbe(source),uniform)
+  assert.ok(uniform[0].distanceTo(new T.Vector3(2,.25,1))<.0001)
+  for(const band of uniform.slice(1))assert.ok(band.length()<.001)
+  const b=environmentProbe(hdr(true))
+  assert.ok(Math.abs(b[2].x-1)<.001)
+  assert.ok(b[2].y<.001)
+})
+
+test('a frame borrows visible meshes and restores originals before editing, replacement or disposal',()=>{
+  const scene=new T.Scene(),root=new T.Group(),map=hdr()
+  const sun=new T.DirectionalLight(0xffffff,6)
+  sun.castShadow=true
+  scene.add(sun,root)
+  scene.environment=map
+  let before=0,after=0
+  scene.onBeforeRender=()=>{before++}
+  scene.onAfterRender=()=>{after++}
+  const source=new T.MeshStandardMaterial({color:0x804735,vertexColors:true})
+  const a=new T.Mesh(new T.BoxGeometry(),source)
+  const b=a.clone(),outside=a.clone()
+  root.add(a,b)
+  scene.add(outside)
+  const f=fast(scene,root)
+  begin(scene)
+  const p=converted(a)
+  assert.equal(converted(b),p)
+  assert.equal(outside.material,source)
+  assert.equal(p.uniforms.uSunLight.value.r,6)
+  assert.equal(p.uniforms.uFlags.value.w,1)
+  const env=p.uniforms.uEnv.value as T.Texture
+  assert.equal(env.mapping,T.UVMapping)
+  assert.equal(env.generateMipmaps,true)
+  assert.equal(map.mapping,T.EquirectangularReflectionMapping)
+  end(scene)
+  assert.equal(a.material,source)
+  assert.equal(b.material,source)
+  const newer=a.clone()
+  newer.material=new T.MeshStandardMaterial({color:'red'})
+  root.add(newer)
+  source.color.set(0x11ff11)
+  sun.intensity=2.25
+  f.update()
+  begin(scene)
+  assert.equal(converted(a),p)
+  assert.equal(p.uniforms.uBase.value.y,1)
+  assert.equal(p.uniforms.uSunLight.value.r,2.25)
+  assert.equal(converted(newer).uniforms.uBase.value.x,1)
+  assert.notEqual(converted(newer),p)
+  end(scene)
+  let released=0
+  p.addEventListener('dispose',()=>released++)
+  source.dispose()
+  assert.equal(released,1)
+  begin(scene)
+  assert.notEqual(converted(a),p)
+  f.dispose()
+  assert.equal(a.material,source)
+  begin(scene);end(scene)
+  assert.equal(a.material,source)
+  assert.deepEqual([before,after],[4,3])
+})
+
+test('local lighting hooks, transparency and instanced alpha-cutout shadows survive conversion',()=>{
+  const scene=new T.Scene(),map=new T.Texture()
+  const glass=nearby(new T.MeshStandardMaterial({transparent:true,opacity:.27,depthWrite:false}),'stock','glass')
+  const steel=localReflections(new T.MeshStandardMaterial(),'steel')
+  const foliage=new T.MeshLambertMaterial({map,alphaTest:.4,side:T.DoubleSide,fog:false})
+  const leaves=new T.InstancedMesh(new T.BoxGeometry(),foliage,4)
+  const a=new T.Mesh(leaves.geometry,glass),b=new T.Mesh(leaves.geometry,steel)
+  scene.add(a,b,leaves)
+  const f=fast(scene)
+  begin(scene)
+  const m=converted(leaves)
+  assert.equal(m.defines.INSTANCES,1)
+  assert.equal(m.defines.CUTOUT,1)
+  assert.equal(m.alphaTest,.4)
+  assert.equal(Reflect.get(m,'map'),map)
+  assert.equal(m.side,T.DoubleSide)
+  assert.equal(m.uniforms.uFog.value.w,0)
+  assert.equal(converted(a).uniforms.uBase.value.w,.27)
+  assert.equal(converted(a).depthWrite,false)
+  for(const mesh of [a,b]){
+    const proxy=converted(mesh)
+    const shader={vertexShader:proxy.vertexShader,fragmentShader:proxy.fragmentShader}
+    Reflect.apply(proxy.onBeforeCompile,proxy,[shader,{}])
+    assert.doesNotMatch(shader.vertexShader+shader.fragmentShader,/#include/)
+    assert.match(shader.fragmentShader,mesh===a?/backSource/:/shopLight/)
+  }
+  end(scene)
+  assert.equal(a.material,glass)
+  assert.equal(b.material,steel)
+  f.dispose()
+})

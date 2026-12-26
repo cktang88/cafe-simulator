@@ -1,0 +1,142 @@
+// Software-only substitution during WebGLRenderer.render. Source materials
+// stay on their meshes between frames so editing, shared models and resource
+// disposal keep working exactly as they do in the full renderer.
+import * as T from 'three'
+import {fastLight,type FastLight} from './fastLight'
+import {fastVertex,fastFragment} from './fastShader'
+
+type Surface=T.MeshStandardMaterial|T.MeshBasicMaterial|T.MeshLambertMaterial
+type Draw=T.Material|T.Material[]
+const identity=new T.Matrix3()
+const matrix=(tex?:T.Texture|null)=>{
+  if(!tex)return identity
+  if(tex.matrixAutoUpdate)tex.updateMatrix()
+  return tex.matrix
+}
+const precision='precision highp float;\nprecision highp int;\n'
+const slots=/#include <(?:begin_vertex|map_fragment|emissivemap_fragment|opaque_fragment)>/g
+
+function surface(source:Surface,mode:number,light:FastLight){
+  const m=source as T.MeshStandardMaterial
+  const uniforms={
+    ...light.uniforms,
+    uFog:m.fog===false?{value:new T.Vector4(0,0,0,0)}:light.uniforms.uFog,
+    uMap:{value:m.map},uNormal:{value:m.normalMap},uMetal:{value:m.metalnessMap},
+    uSurface:{value:m.roughnessMap},bumpMap:{value:m.bumpMap},
+    uMapTransform:{value:identity},uNormalTransform:{value:identity},uSurfaceTransform:{value:identity},
+    uUV:{value:new T.Vector4()},uReceive:{value:0},
+    uBase:{value:new T.Vector4()},uFlags:{value:new T.Vector4()},uParams:{value:new T.Vector4()},
+    uExtra:{value:new T.Vector4()},uGlow:{value:new T.Color()},
+  }
+  const defines:Record<string,number>={}
+  if(mode)defines.INSTANCES=1
+  if(mode===2)defines.INSTANCE_TINT=1
+  if(m.alphaTest>0)defines.CUTOUT=1
+  const proxy=new T.RawShaderMaterial({
+    name:'Café surface',glslVersion:T.GLSL3,uniforms,defines,
+    vertexShader:fastVertex,fragmentShader:fastFragment,
+    side:m.side,shadowSide:m.shadowSide,depthTest:m.depthTest,depthWrite:m.depthWrite,
+    colorWrite:m.colorWrite,blending:m.blending,transparent:m.transparent,
+    premultipliedAlpha:m.premultipliedAlpha,forceSinglePass:m.forceSinglePass,
+    polygonOffset:m.polygonOffset,polygonOffsetFactor:m.polygonOffsetFactor,
+    polygonOffsetUnits:m.polygonOffsetUnits,alphaTest:m.alphaTest,
+  })
+  // WebGLShadowMap obtains its cutout mask from the surface material.
+  if(m.alphaTest>0)Object.assign(proxy,{map:m.map})
+  proxy.customProgramCacheKey=()=>source.customProgramCacheKey()
+  proxy.onBeforeCompile=(shader,renderer)=>{
+    source.onBeforeCompile(shader,renderer)
+    const brush=m.roughnessMap?'#define USE_ROUGHNESSMAP 1\n':''
+    shader.vertexShader=precision+'#define varying out\n'+shader.vertexShader.replace(slots,'')
+    shader.fragmentShader=precision+'#define varying in\n#define texture2D texture\n'+brush+shader.fragmentShader.replace(slots,'')
+  }
+  proxy.onBeforeRender=(renderer,_scene,_camera,_geometry,object)=>{
+    light.prepare(renderer)
+    const receive=object.receiveShadow&&uniforms.uShadowTex.value?1:0
+    if(uniforms.uReceive.value!==receive){
+      uniforms.uReceive.value=receive
+      proxy.uniformsNeedUpdate=true
+    }
+  }
+  let last=-1
+  function refresh(frame:number){
+    if(last===frame)return proxy
+    last=frame
+    const {map,color,normalMap,roughnessMap,metalnessMap,normalScale,bumpMap}=m
+    const surface=roughnessMap??metalnessMap
+    uniforms.uMap.value=map
+    uniforms.uNormal.value=normalMap??null
+    uniforms.uSurface.value=roughnessMap??null
+    uniforms.uMetal.value=metalnessMap??null
+    uniforms.bumpMap.value=bumpMap??null
+    uniforms.uMapTransform.value=matrix(map)
+    uniforms.uNormalTransform.value=matrix(normalMap)
+    uniforms.uSurfaceTransform.value=matrix(surface)
+    uniforms.uUV.value.set(map?.channel??0,normalMap?.channel??0,surface?.channel??0,m.side===T.BackSide?-1:1)
+    uniforms.uBase.value.set(color.r,color.g,color.b,m.transparent?m.opacity:1)
+    uniforms.uFlags.value.set(+!!map,+!!roughnessMap,+!!normalMap,+(m.vertexColors||mode===2))
+    uniforms.uParams.value.set(m.roughness??1,m.metalness??0,m.alphaTest,+(source instanceof T.MeshBasicMaterial))
+    uniforms.uExtra.value.set(+!!metalnessMap,normalScale?.x??1,normalScale?.y??1,+!!m.emissiveMap)
+    if(m.emissive)uniforms.uGlow.value.copy(m.emissive).multiplyScalar(m.emissiveIntensity)
+    else uniforms.uGlow.value.set(0)
+    proxy.visible=m.visible
+    return proxy
+  }
+  return {refresh,dispose:()=>proxy.dispose()}
+}
+
+export function fast(scene:T.Scene,root:T.Object3D=scene){
+  const light=fastLight(scene)
+  const cache=new Map<Surface,Map<number,ReturnType<typeof surface>>>()
+  const release=(event:{target:T.Material})=>{
+    const source=event.target as Surface
+    source.removeEventListener('dispose',release)
+    cache.get(source)?.forEach(entry=>entry.dispose())
+    cache.delete(source)
+  }
+  let frame=0
+  function convert(m:T.Material,mode:number){
+    if(!(m instanceof T.MeshStandardMaterial||m instanceof T.MeshBasicMaterial||m instanceof T.MeshLambertMaterial))return m
+    let variants=cache.get(m)
+    if(!variants){
+      m.addEventListener('dispose',release)
+      cache.set(m,variants=new Map())
+    }
+    let entry=variants.get(mode)
+    if(!entry)variants.set(mode,entry=surface(m,mode,light))
+    return entry.refresh(frame)
+  }
+  const meshes:T.Mesh[]=[],originals:Draw[]=[]
+  function swap(o:T.Object3D){
+    if(!(o instanceof T.Mesh)||o instanceof T.SkinnedMesh||o instanceof T.BatchedMesh||o.morphTargetInfluences)return
+    const mode=o instanceof T.InstancedMesh?(o.instanceColor?2:1):0
+    const m=o.material
+    meshes.push(o)
+    originals.push(m)
+    o.material=Array.isArray(m)?m.map(source=>convert(source,mode)):convert(m,mode)
+  }
+  function restore(){
+    for(let i=0;i<meshes.length;i++)meshes[i].material=originals[i]
+    meshes.length=originals.length=0
+  }
+  const before=scene.onBeforeRender,after=scene.onAfterRender
+  scene.onBeforeRender=function(...args){
+    before.apply(this,args)
+    frame++
+    root.traverseVisible(swap)
+  }
+  scene.onAfterRender=function(...args){
+    restore()
+    after.apply(this,args)
+  }
+  return {
+    update:light.update,
+    dispose(){
+      restore()
+      scene.onBeforeRender=before
+      scene.onAfterRender=after
+      for(const source of cache.keys())release({target:source})
+      light.dispose()
+    },
+  }
+}
