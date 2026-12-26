@@ -18,7 +18,7 @@ try {
   page.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_'))errors.push(m.text().slice(0,550))})
   await page.route('**/opal',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="/bean.svg"><canvas></canvas>'}))
   await page.goto(server.resolvedUrls.local[0]+'opal')
-  const {shots,tints}=await page.evaluate(async({fast,shotsWanted})=>{
+  const {shots,tints,spill}=await page.evaluate(async({fast,shotsWanted})=>{
     const T=await import('/node_modules/three/build/three.module.js')
     const {Lens}=await import('/src/world/lens.ts')
     const {luminaire}=await import('/src/world/lamps.ts')
@@ -86,9 +86,56 @@ try {
       tints.push({name,upper:sample(.168),core:sample(0),lower:sample(-.177),streak})
       dispose(rig)
     }
+    // Probe the light falling on real positions of the two shelf runs,
+    // menu and painted ceiling. Use identical matte receivers to separate
+    // the effect of a light from the way different finishes reflect it.
+    const {hangLamps}=await import('/src/world/pendantLight.ts')
+    const neutral=new T.MeshBasicMaterial({color:0x513d35})
+    const mounts=group(lens.staticRoot)
+    box(mounts,neutral,0,1.96,4.307,10,3.92,.05)
+    box(mounts,neutral,-4.982,1.96,.188,.04,3.92,3.44)
+    box(mounts,neutral,0,3.944,-1.85,10,.05,12.2)
+    sun.intensity=0
+    lens.config.night.value=1
+    lens.config.aperture.value=.355
+    const spill={}
+    const sampleWall=(name,settings)=>{
+      hangLamps(lens,fill,{...oak,...settings})
+      draw(name)
+      return {
+        menu:pick(.634,2.66,4.282),
+        shelf:pick(2.81,1.31,4.282),
+        end:pick(4.64,1.31,4.282),
+      }
+    }
+    camera.fov=47
+    camera.position.set(0,1.82,-2.02)
+    camera.lookAt(0,1.82,4.28)
+    camera.updateProjectionMatrix()
+    lens.config.focus.value=6.3
+    spill.off=sampleWall('off',{taskLight:0})
+    spill.on=sampleWall('on',{taskLight:100})
+    camera.position.set(.12,1.36,.62)
+    camera.lookAt(-4.91,1.48,.19)
+    lens.config.focus.value=5
+    for(const side of [0,100]){
+      hangLamps(lens,fill,{...oak,taskLight:side})
+      draw('side'+side)
+      spill['side'+side]=pick(-4.962,1.53,.18)
+    }
+    camera.position.set(2.66,1.16,-2.12)
+    camera.up.set(0,0,-1)
+    camera.lookAt(2.66,3.919,-2.12)
+    lens.config.focus.value=2.76
+    for(const shade of ['globe','cone']){
+      hangLamps(lens,fill,{...oak,shade})
+      draw('ceiling-'+shade)
+      spill[shade]=pick(2.66,3.919,-2.12)
+    }
+    dispose(mounts)
     quick?.dispose()
     lens.dispose()
-    return {shots,tints}
+    return {shots,tints,spill}
   },{fast:!!FAST,shotsWanted:!!OUT})
   assert.deepEqual(errors,[])
   if(OUT){
@@ -103,6 +150,12 @@ try {
       assert.ok(s.core[1]>s.lower[1]+12,'bottom should retain shading')
     }
   }
+  console.log('spill',spill)
+  assert.ok(spill.on.menu[0]>spill.off.menu[0]+21)
+  assert.ok(spill.on.shelf[0]>spill.off.shelf[0]+21)
+  assert.deepEqual(spill.on.end,spill.off.end)
+  assert.ok(spill.side100[0]>spill.side0[0]+21)
+  assert.ok(spill.globe[0]>spill.cone[0]+18)
   const sample=name=>tints.find(s=>s.name===name)
   assert.ok(sample('normal').core[1]>sample('dim').core[1]+55)
   assert.ok(sample('bright').core[1]>sample('normal').core[1]+6)
