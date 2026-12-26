@@ -89,7 +89,7 @@ export function World(props:WorldProps){
     l.select(stage)
     const gl=l.renderer.getContext() as WebGL2RenderingContext
     let fence:WebGLSync|null=null
-    const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!el.closest('[inert]'))
+    const controls=walk(el,l.camera,current.current.view,r.colliders,()=>current.current.explore&&!current.current.speaker&&!document.hidden&&!el.closest('[inert]'))
     const conversation=conversationView(l)
     const entrance=l.actors.getObjectByName('arrivals')
     sound.watchDoor(entrance?.rotation.y)
@@ -151,7 +151,7 @@ export function World(props:WorldProps){
       }
       const speaker=current.current.speaker
       if(conversation.frame(speaker,w,h,free))refresh=true
-      const moved=controls.step(dt)
+      const moved=controls.step()
       if(moved){refresh=true;settle=ms+260}
       // Preserve full-resolution workstations. When moving, save the
       // depth-of-field/occlusion pass and restore detail after settling.
