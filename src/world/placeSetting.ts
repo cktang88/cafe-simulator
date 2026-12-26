@@ -12,7 +12,7 @@ import {local,type Seat} from './seating'
 
 // Menu edits can retire a recipe before its guests go home. A recorded base
 // survives removal and preserves the shape of the cup or pastry on the table.
-export function servedProduct(g:Game,visit?:Visit):Product|undefined{
+export function servedProduct(g:Game,visit?:Pick<Visit,'favorite'|'itemName'|'base'|'temp'>):Product|undefined{
   if(!visit)return
   const listed=g.products.find(p=>p.id===visit.favorite)
   if(listed)return listed
@@ -72,8 +72,10 @@ function water(item:string,seat:Seat) {
 export function placeSetting(g:Game,seat:Seat,guest:Guest,member:number,activity:Activity|undefined,invalidate:()=>void){
   const root=new T.Group()
   root.name='place-'+seat.id
-  const product=servedProduct(g,g.visits[guest.customer])
-  const drink=product?.temp?tableDrink(g.decor,seat,product,activity):undefined
+  const visit=g.visits[guest.customer]
+  const cup=member?visit?.round?.[member-1]??visit:visit
+  const product=servedProduct(g,cup)
+  const drink=product?.temp?tableDrink(g.decor,seat,product,activity,cup?.modifier):undefined
   if(drink)root.add(drink)
   if(guest.attention?.kind==='water')root.add(water(g.decor.layout[seat.slot]!,seat))
   const pastry=product?.category==='bakery'?product:

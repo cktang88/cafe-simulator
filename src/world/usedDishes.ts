@@ -21,6 +21,7 @@ export function usedSetting(g:Game,seat:Seat,r:TableReset,member:number){
     return part
   }
   const dish=tablePlace(item,seat)
+  const temperature=member?r.others?.[member-1]??r.cups:r.cups
   const hasPlate=member<r.plates
   const crumbs=(object:T.Group,height:number)=>{
     const toast=mat(0xb77032,.8)
@@ -44,7 +45,7 @@ export function usedSetting(g:Game,seat:Seat,r:TableReset,member:number){
   const style=designForPiece(resolveDesign(g.decor.theme,g.decor.design),g.decor.pieces?.[seat.slot])
   const glaze=mat(style.ceramic,.2)
   const pool=mat(0x75401d,.23)
-  if(r.cups==='hot'){
+  if(temperature==='hot'){
     const cup=surface(dish,.185)
     lathe(cup,glaze,[[0,0],[.038,0],[.077,.013],[.075,.016],[.038,.006],[0,.006]],24)
     lathe(cup,glaze,[[0,.006],[.027,.006],[.036,.016],[.044,.039],[.046,.073],[.045,.075],
@@ -57,7 +58,7 @@ export function usedSetting(g:Game,seat:Seat,r:TableReset,member:number){
     const silver=mat(0xddd9c9,.23,.81)
     rod(cup,silver,[.055,.017,-.036],[.048,.018,.064],.002,.0037,8)
     ball(cup,silver,.057,.016,-.034,.011,10).scale.set(1,.28,1.43)
-  }else if(r.cups==='iced'){
+  }else if(temperature==='iced'){
     const cup=surface(dish,.133)
     lathe(cup,glass(.34),[[0,0],[.031,0],[.034,.006],[.042,.149],[.039,.149],[.03,.01],[0,.01]],20)
     cyl(cup,pool,0,.013,0,.03,.005,.03,19)

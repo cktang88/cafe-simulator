@@ -59,7 +59,7 @@ const blend = (a:Swatch,b:Swatch,k:number):Swatch =>
   [lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k)]
 export const hex = (c:Swatch) => (Math.round(c[0])<<16) + (Math.round(c[1])<<8) + Math.round(c[2])
 
-export function drinkBlend(p:ProductDesign,counter=false):Blend {
+export function drinkBlend(p:ProductDesign,counter=false,modifier=''):Blend {
   const [a,b,c,d] = (counter&&counterColors[p.base])||colors[p.base]
   const tea = p.base.endsWith('-tea')
   const blended = p.base === 'frappe' || p.base === 'smoothie'
@@ -71,10 +71,12 @@ export function drinkBlend(p:ProductDesign,counter=false):Blend {
   // Berry purée and rose syrup are stirred into the milk before the tea
   // is poured. Keep whisked matcha green above the curls of tinted milk.
   const petals=p.base==='matcha'&&(p.flavor==='rose'||p.flavor==='berry')
-  const oat = milk && p.milk === 'oat'
+  const oat = milk && (p.milk === 'oat'||modifier==='Oat milk')
   function adjust(n:number, amount:number) {
     const raw = oat ? blend(rgb(n),rgb(0xd6a86b),.11) : rgb(n)
-    return tint ? blend(raw,rgb(tint),strength*amount) : raw
+    const coffee = modifier==='Extra shot' ? blend(raw,rgb(0x3c190a),.145) : raw
+    const syrup = modifier==='Half sweet' ? strength*.5 : strength
+    return tint ? blend(coffee,rgb(tint),syrup*amount) : coffee
   }
   return {
     low:adjust(a,1.17),

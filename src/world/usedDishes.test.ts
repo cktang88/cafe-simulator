@@ -4,6 +4,7 @@ import * as T from 'three'
 import {clearTable,createGame,openDay,type TableReset} from '../sim'
 import {dirtyTables,usedSetting} from './usedDishes'
 import {seating} from './seating'
+import {leaveDishes} from '../sim/clearing'
 
 function served(chairs:string[],cups:TableReset['cups']='hot',returned=false):TableReset {
   return {chairs,cups,plates:chairs.length,water:true,returned,from:422,due:430}
@@ -47,4 +48,17 @@ test('an untouched reset retains its resources, a cleared table disappears while
   assert.equal(group.getObjectByName('clear-7-1'),prior)
   resets.dispose()
   assert.equal(group.children.length,0)
+})
+
+test('the same table holds both a finished saucer and a tall empty iced glass after reload',()=>{
+  const g=createGame()
+  const pair=seating(g.decor.layout).find(f=>f.item==='bistro')!.seats
+  g.visits.Ivy={day:1,rating:4,favorite:'latte-hot',party:2,temp:'hot',round:[
+    {favorite:'matcha-iced',base:'matcha',temp:'iced',itemName:'Iced matcha',modifier:'Light ice'},
+  ]}
+  leaveDishes(g,{customer:'Ivy',chairs:pair.map(s=>s.id),portrait:0,party:2,until:g.time})
+  const reset:TableReset=JSON.parse(JSON.stringify(g.clearing![0]))
+  const [hot,cold]=pair.map((seat,i)=>new T.Box3().setFromObject(usedSetting(g,seat,reset,i)))
+  assert.ok(hot.max.y<.753+.1)
+  assert.ok(cold.max.y>.753+.14)
 })

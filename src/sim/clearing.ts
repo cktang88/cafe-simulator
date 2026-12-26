@@ -28,6 +28,9 @@ export function leaveDishes(g:Game,q:Guest){
   const hands=generalist?1.64:spare.length?2.15:crew.length?3.55:4.67
   const delay=returned?.66+.18*q.party:Math.min(10,hands+.34*q.party+.17*plates+rush+preferenceRoll(q.customer,483+g.day))
   const reset:TableReset={chairs:[...q.chairs],cups,plates,water,returned,from:g.time,due:g.time+delay}
+  if(cups&&visit.round?.length===q.chairs.length-1&&visit.round.some(c=>c.temp!==cups)){
+    reset.others=visit.round.map(c=>c.temp)
+  }
   const queue=g.clearing??=[]
   queue.push(reset)
 }

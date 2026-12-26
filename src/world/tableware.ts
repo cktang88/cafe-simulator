@@ -27,7 +27,7 @@ export function tablePlace(item:string,seat:Seat,activity?:Activity) {
 
 // The counter gets the full animated drink. Across the room, a single
 // ceramic batch or an iced tumbler preserves the recipe colors and glaze.
-export function tableDrink(decor:Game['decor'],seat:Seat,product:Product,activity?:Activity) {
+export function tableDrink(decor:Game['decor'],seat:Seat,product:Product,activity?:Activity,modifier='') {
   const root=new T.Group()
   const {x,y,z}=tablePlace(decor.layout[seat.slot]!,seat,activity)
   root.position.set(x,y,z)
@@ -37,7 +37,7 @@ export function tableDrink(decor:Game['decor'],seat:Seat,product:Product,activit
   cup.name='vessel'
   cup.userData.iced=product.temp==='iced'
   root.add(cup)
-  const blend=drinkBlend(product)
+  const blend=drinkBlend(product,false,modifier)
   const liquid=mat(hex(blend.top),.29)
   if(product.temp==='iced'){
     const wall=glass(.26)
@@ -48,7 +48,7 @@ export function tableDrink(decor:Game['decor'],seat:Seat,product:Product,activit
     cyl(surface,liquid,0,0,0,.038,.006,.038,19)
     if(blend.ice){
       const frost=mat(0xdad6bf,.18)
-      for(const i of [-1,0,1])box(surface,frost,i*.019,.001,i?.009:-.015,.018,.016,.018).rotation.set(i*.33,.6*i,.24)
+      for(const i of modifier==='Light ice'?[0]:[-1,0,1])box(surface,frost,i*.019,.001,i?.009:-.015,.018,.016,.018).rotation.set(i*.33,.6*i,.24)
       batch(surface)
     }
   }else{
