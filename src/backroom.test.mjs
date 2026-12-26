@@ -31,7 +31,7 @@ const fixture = `
   window.advance=seconds=>{tick(g,seconds);draw()}
   window.valid=()=>validateGame(g)
   window.placeHandle=()=>focus?.grip?.(.27,.46)
-  window.placeShelves=()=>focus?.shelves?.([{id:'cold',x:.4,y:.28,width:.12,height:.13,tag:{x:.47,y:.39,width:.06,height:.04}},{id:'milk',x:.18,y:.28,width:.12,height:.13}])
+  window.placeShelves=(items)=>focus?.shelves?.(items??[{id:'cold',x:.4,y:.28,width:.12,height:.13,tag:{x:.47,y:.39,width:.06,height:.04}},{id:'milk',x:.18,y:.28,width:.12,height:.13}])
   window.gripDistance=()=>focus?.drag??0
   draw()
 `
@@ -301,5 +301,58 @@ test('a bench stroke stages the chosen recipe, and quick bake uses the exact pac
   await click(/Start oven now/)
   assert.equal(await page.evaluate(()=>game.batches[1].productId),'scone')
   assert.equal(await page.evaluate(()=>valid()),true)
+  assert.deepEqual(errors,[])
+})
+
+test('shelf inspections show usable stock, expiring ingredients and budget impact',{timeout:45000},async t=>{
+  const {page,click,errors,shot}=await screen(t)
+  await page.evaluate(()=>{
+    game.budget=1
+    game.products.find(p=>p.id==='croissant').stock=0
+    Object.assign(game.inventory.butter,{qty:1000,lots:[{qty:150,expires:2},{qty:850,expires:10}]})
+    enter('stock')
+  })
+  await click('Receiving desk')
+  await click(/Butter/)
+  const link='Use 150 g for Croissant'
+  await page.getByRole('button',{name:link}).waitFor()
+  await page.getByText(/over budget/).waitFor()
+  await shot('butter')
+  for(const [width,height,x,y] of [[1366,768,.04,.22],[320,568,.95,.36],[844,390,.43,.3]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(({x,y})=>placeShelves([{id:'butter',x,y,width:.08,height:.08}]),{x,y})
+    const zone=page.getByRole('button',{name:'Inspect Butter'})
+    await zone.hover()
+    const detail=zone.locator('span')
+    assert.equal(await zone.getAttribute('aria-description'),'1,000 g · Use today')
+    assert.equal(await detail.evaluate(el=>getComputedStyle(el).opacity),'1')
+    const text=await detail.boundingBox()
+    const pad=await page.locator('.boh-pad').boundingBox()
+    assert.ok(text.x>0&&text.x+text.width<width&&text.y>0&&text.y+text.height<height,'inspection fits on screen')
+    assert.ok(text.x+text.width<pad.x||text.y+text.height<pad.y,'inspection clear of the clipboard')
+    if(width===320)await shot('butter-phone')
+  }
+  await click(link)
+  assert.equal(await page.evaluate(()=>window.opened),'visit:kitchen/croissant/1')
+  assert.equal(await page.evaluate(()=>game.inventory.butter.qty),1000)
+  assert.equal(await page.evaluate(()=>game.money),1150)
+  await page.setViewportSize({width:1366,height:768})
+  await page.evaluate(()=>{
+    game.budget=0
+    game.inventory.flour={qty:0,lots:[],par:1000}
+    advance(0)
+  })
+  assert.equal(await page.getByText(/over budget/).count(),0)
+  assert.equal(await page.getByRole('button',{name:link}).count(),0)
+  await page.evaluate(()=>{game.budget=1;enter('kitchen')})
+  await click('Prep bench')
+  await page.getByLabel('Pastry').selectOption('cookie')
+  await page.getByText(/over budget/).waitFor()
+  await click('Oven')
+  assert.equal(await page.getByLabel('Pastry').inputValue(),'cookie')
+  await click('Prepare tray')
+  await page.getByText(/over budget/).waitFor()
+  await click('Prep bench')
+  assert.equal(await page.getByLabel('Pastry').inputValue(),'cookie')
   assert.deepEqual(errors,[])
 })
