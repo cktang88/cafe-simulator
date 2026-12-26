@@ -1,3 +1,4 @@
+import { validPour } from './pours'
 import {validCheckIn} from './tableTalk'
 import { validReservations } from './tables'
 import { activities, validHouse } from './house'
@@ -53,6 +54,7 @@ function validProduct(g: Game, p: Product): boolean {
   if (!integer(p.sold) || !integer(p.stock,0,p.temp ? 0 : MAX_AMOUNT) ||
       !integer(p.bakedDay,0,p.category === 'bakery' ? g.day : 0) ||
       !integer(p.refill,0,p.temp ? 0 : p.category === 'merch' ? 100 : 4)) return false
+  if (!validPour(p)) return false
   const recipe = designProduct(p)
   if ((p.milk ?? 'whole') !== recipe.milk || (p.decaf ?? false) !== recipe.decaf) return false
   return p.cost === recipe.cost && p.suggested === recipe.suggested && sameAmounts(p.ingredients,recipe.ingredients)

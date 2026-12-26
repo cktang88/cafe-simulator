@@ -1,3 +1,4 @@
+import type {Pour} from './pours'
 // All simulation state is plain JSON. Units are minutes since midnight, dollars,
 // and per-ingredient retail units unless a field explicitly names hours.
 export type Result = string | null // null = success, otherwise a user-facing reason
@@ -38,6 +39,7 @@ export interface ProductDesign {
   color: string // hex tint on merchandise
   milk?: 'whole' | 'oat'
   decaf?: boolean
+  pour?: Pour // optional milk art, older recipes use the base drink's pattern
 }
 export interface Base {
   id: string
