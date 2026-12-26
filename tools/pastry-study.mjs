@@ -72,8 +72,8 @@ try{
     draw(name,eye,[-1.834,rackY(5)+.054,-.904],fov)
    }
    draw('rack',[-1.61,1.68,.333],[-1.86,1.441,-1.157],37)
-   aim('tray','cookie',[-1.676,1.726,-.46],31)
-   aim('sheet','croissant',[-1.652,1.707,-.412],33)
+   aim('tray','cookie',[-1.676,1.726,-.46],39)
+   aim('sheet','croissant',[-1.652,1.707,-.412],38)
    if(pick('custom')){
     for(const [i,base] of ['bun','cake','tart','scone','brownie','muffin'].entries()){
      Object.assign(pastry(base),{enabled:true,stock:6,
@@ -94,8 +94,11 @@ try{
       topping:['','nuts','glaze','drizzle','chips','berries','chips',''][i],
     })
     for(const rise of [0,1]){
-     goods.update(()=>assorted.forEach((id,i)=>goods.place(pastry(id),
-       [((i%4)-1.5)*.151,.0001,i<4?-.077:.083],-.34+Math.sin(i)*.6,rise,.856,!!rise)))
+     goods.update(()=>{
+      goods.paper([0,.00011,0],0,6,rise,true)
+      assorted.forEach((id,i)=>goods.place(pastry(id),
+       [((i%4)-1.5)*.151,.00073,i<4?-.077:.083],-.34+Math.sin(i)*.6,rise,.856,!!rise,i))
+     })
      await ready()
      draw(rise?'baked':'stage',[.051,.389,.556],[0,.036,.009],34)
     }

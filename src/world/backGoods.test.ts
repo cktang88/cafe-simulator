@@ -31,3 +31,31 @@ test('parchment, crumbs and uneven browning stay with their slots as a tray slid
   show(0,0)
   for(const m of root.children)assert.equal(m.visible,false)
 })
+
+test('a custom finish waits until cooling, stays aligned and releases its slots on sellout',()=>{
+  const product=createGame().products.find(p=>p.id==='tart')!
+  const p={...product,topping:'berries'}
+  const root=new T.Group()
+  const rack=ovenGoods(root)
+  const capacity=root.children.length
+  const cool=(cold:boolean)=>rack.update(()=>{
+    for(let i=0;i<6;i++)rack.place(p,[0,.62,.145*i],.25,.94,1,cold,i)
+  })
+  cool(false)
+  assert.equal(root.getObjectByName('back · tart toppings'),undefined)
+  cool(true)
+  const layer=root.getObjectByName('back · tart toppings') as T.InstancedMesh
+  const tarts=root.children.find(m=>m.name==='back · tart' && m.visible) as T.InstancedMesh
+  assert.equal(layer.count,6)
+  assert.equal(tarts.count,6)
+  assert.deepEqual(layer.instanceMatrix.array,tarts.instanceMatrix.array)
+  const a=new T.Matrix4(),b=new T.Matrix4()
+  tarts.getMatrixAt(0,a)
+  tarts.getMatrixAt(1,b)
+  assert.ok(Math.hypot(a.elements[0]-b.elements[0],a.elements[2]-b.elements[2])>.5)
+  assert.ok(layer.geometry.index!.count/3<1600)
+  cool(true)
+  assert.equal(root.getObjectByName('back · tart toppings'),layer)
+  rack.update(()=>{})
+  assert.equal(root.children.length,capacity)
+})

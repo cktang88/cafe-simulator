@@ -27,12 +27,12 @@ function crumble(k:Dough,top:SurfaceMap,type:'nuts'|'dust'|'crumbs',color:number
 }
 
 function chips(k:Dough,top:SurfaceMap,n:number) {
-  for(const [x,y,z] of picks(k,top,n,10,.9,5.3)) {
-    const r=3.06+k.rand()*2.75
-    const shade = tint(0x48241b,.52+k.rand()*1.08)
-    const baseY=y-r*(.31+k.rand()*.47)
-    const stretch=.84+k.rand()*.48
-    const melt=.13+k.rand()*.26
+  for(const [x,y,z] of picks(k,top,n,11.4,.886,4.9)) {
+    const r=2.79+k.rand()*2.38
+    const shade = tint(0x351b14,.52+k.rand()*.89)
+    const baseY=y-r*(.46+k.rand()*.55)
+    const stretch=.82+k.rand()*.47
+    const melt=.15+k.rand()*.26
     top.stain(x,y,z,r*1.73,0x532310,.84)
     const [dx,dz]=top.slope(x,z,r)
     k.lathe('chocolate',k.tray?[
