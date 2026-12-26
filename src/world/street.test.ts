@@ -5,6 +5,7 @@ import {dispose, mat} from './build'
 import {StreetMesh} from './streetMesh'
 import {trees} from './streetTrees'
 import {shops} from './streetShops'
+import {paving} from './streetPaving'
 
 test('façade frames turn around the corner and retain exterior normals',()=>{
   const b = new StreetMesh(2), g = new T.Group()
@@ -73,4 +74,23 @@ test('neighborhood lines both streets with recessed shops and covered displays',
     }
   }
   dispose(group)
+})
+
+test('four-way crossing has connected paths and clear curb heights',()=>{
+  const g=geometryOnly(()=>{
+    const group=new T.Group()
+    paving(group)
+    return group
+  })
+  const ground=(x:number,z:number)=>{
+    const ray=new T.Raycaster(new T.Vector3(x,.5,z),new T.Vector3(0,-1,0))
+    return ray.intersectObjects(g.children)[0]?.point.y
+  }
+  for(const [x,z] of [[0,-8.15],[0,-10.8],[1,-17.5],[6,0],[15,0],[15,-17]]) {
+    assert.ok(Math.abs(ground(x,z)+.015)<.001,'sidewalk at '+[x,z])
+  }
+  for(const [x,z] of [[0,-13.4],[11,-13.7],[11.4,-3],[11,-25]]) {
+    assert.ok(ground(x,z)<-.13,'road at '+[x,z])
+  }
+  dispose(g)
 })
