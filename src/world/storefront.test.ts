@@ -44,14 +44,19 @@ test('moving arches keep the threshold clear across all canopy and frame styles'
   }})
   try {
     for(const [awning,windowArc] of [['none',0],['stripe',100],['canvas',43]] as const){
-      const group=storefront(surfaces('oak',{...oak,awning,windowArc}),g)
+      const foliage=awning==='none'?'none':awning==='canvas'?'spare':'garden'
+      const group=storefront(surfaces('oak',{...oak,awning,windowArc,foliage}),g)
       group.updateMatrixWorld()
       assert.equal(!!group.getObjectByName('cloth canopies'),awning!=='none')
+      assert.equal(!!group.getObjectByName('entry pots'),foliage!=='none')
+      assert.ok(group.getObjectByName('upper storeys'))
       const v=new T.Vector3()
+      let triangles=0
       group.traverse(mesh=>{
         if(!(mesh instanceof T.Mesh))return
         assert.ok(mesh.userData.noBake)
         const p=mesh.geometry.getAttribute('position')
+        triangles+=(mesh.geometry.index?.count??p.count)/3
         assert.ok(p.array.every(Number.isFinite))
         for(let i=0;i<p.count;i++){
           v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld)
@@ -61,6 +66,7 @@ test('moving arches keep the threshold clear across all canopy and frame styles'
           }
         }
       })
+      assert.ok(triangles<29000,String(triangles))
       dispose(group)
     }
   } finally{

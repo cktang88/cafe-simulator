@@ -98,6 +98,28 @@ export class StreetMesh {
     this.faces.push(i,i+1,i+2,i,i+2,i+3)
   }
 
+  // Unlike a tube, a ceramic profile can turn over at the lip. Keep the
+  // ring winding and seam fixed while allowing the normals to turn inward.
+  revolve(color:Finish,profile:[number,number][],steps:number) {
+    const ink=hue(color), normal=this.a
+    let travel=0
+    for(let j=0;j<profile.length;j++){
+      const [radius,y]=profile[j],last=profile[Math.max(0,j-1)],next=profile[Math.min(profile.length-1,j+1)]
+      const dy=next[1]-last[1],dr=next[0]-last[0]
+      travel+=Math.hypot(y-last[1],radius-last[0])
+      for(let i=0;i<=steps;i++){
+        const angle=i*Math.PI*2/steps
+        const x=Math.cos(angle),z=-Math.sin(angle),k=this.positions.length/3
+        normal.set(dy*x,-dr,dy*z).normalize()
+        this.vertex([x*radius,y,z*radius],normal,ink,j?1:.62,i/steps,travel)
+        if(i>0&&j>0){
+          const l=k-steps-1
+          this.faces.push(l-1,l,k,k,k-1,l-1)
+        }
+      }
+    }
+  }
+
   // Shared rings follow each bend, avoiding gaps between cylinder ends.
   tube(color:Finish, path:Point[], widths:number[], steps=6) {
     const ink = hue(color)

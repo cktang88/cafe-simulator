@@ -1,10 +1,11 @@
 import * as T from 'three'
 import type {Game} from '../sim'
-import {batch,box,cyl,group,mat,pbr,plane,rod,type Point} from './build'
+import {ball,batch,box,cyl,group,mat,pbr,plane,rod,shade,type Point} from './build'
 import type {Palette} from './interior'
 import {StreetMesh} from './streetMesh'
 import {printSigns} from './storefrontSigns'
 import {upperStoreys} from './storefrontUpper'
+import {plantings} from './storefrontGarden'
 
 type Signs=ReturnType<typeof printSigns>
 type Pigment=number|T.Color
@@ -200,19 +201,25 @@ class Joinery {
 
 function aBoard(parent:T.Group,m:Palette,signs:Signs) {
   const board=group(parent,2.063,0,.626,-.38)
+  shade(board,0,-.013,0,1.22,.81,.55,.39)
   for(const side of [-1,1]){
     const leaf=group(board,0,.51,side*.124,side===1?0:pi)
     leaf.rotation.order='YXZ';leaf.rotation.x=-.219
     box(leaf,m.wood,0,.046,0,.61,.913,.034)
     for(const edge of [-1,1]){
-      box(leaf,m.trim,.311*edge,0,0,.052,1.072,.061)
-      box(leaf,m.brass,edge*.31,-.498,0,.053,.054,.067)
+      box(leaf,m.trim,.311*edge,0,0,.052,1.074,.061,.0025)
+      box(leaf,m.brass,edge*.311,-.505,0,.053,.063,.067)
+      for(const y of [-.389,.479])ball(leaf,m.brass,.31*edge,y,.03,.007,8)
     }
-    for(const y of [-.39,.483])box(leaf,m.trim,0,y,0,.583,.049,.059)
+    for(const y of [-.39,.483])box(leaf,m.trim,0,y,0,.583,.049,.059,.002)
     plane(leaf,signs.board,0,.049,.019,.552,.824)
     rod(board,m.brass,[side*.319,.344,-.182],[side*.319,.344,.182],.008)
   }
-  rod(board,m.brass,[-.351,1.027,0],[.351,1.027,0],.027,.027,12)
+  rod(board,m.brass,[-.346,1.027,0],[.346,1.027,0],.021,.021,12)
+  for(const side of [-1,1]){
+    rod(board,m.brass,[side*.148,1.027,0],[side*.262,1.027,0],.029,.029,12)
+    ball(board,m.brass,side*.348,1.027,0,.022,10)
+  }
 }
 
 function blade(parent:T.Group,m:Palette,signs:Signs) {
@@ -220,12 +227,25 @@ function blade(parent:T.Group,m:Palette,signs:Signs) {
   box(bracket,m.iron,0,.302,-.378,.118,.429,.049)
   rod(bracket,m.iron,[0,.49,-.366],[0,.49,.374],.027,.027,8)
   rod(bracket,m.iron,[0,.158,-.368],[0,.488,-.129],.018)
-  for(const z of [-.167,.167])rod(bracket,m.brass,[0,.48,z],[0,.225,z],.013)
-  cyl(bracket,m.brass,0,0,0,.341,.083,.341,48).rotation.z=half
-  cyl(bracket,mat(signs.ground,.621),0,0,0,.312,.093,.312,48).rotation.z=half
+  const plate=group(bracket,0,0,0,-.315)
+  for(const z of [-.167,.167])rod(bracket,m.brass,[0,.48,z],[-.31*z,.269,z*.95],.013)
+  cyl(plate,m.brass,0,0,0,.341,.083,.341,48).rotation.z=half
+  cyl(plate,mat(signs.ground,.621),0,0,0,.312,.093,.312,48).rotation.z=half
   for(const side of [-1,1]){
-    plane(bracket,signs.blade,.05*side,0,0,.612,.612,0,half*side)
+    plane(plate,signs.blade,.05*side,0,0,.612,.612,0,half*side)
   }
+}
+
+function sconce(parent:T.Group,m:Palette,x:number) {
+  const a=group(parent,x,2.276,.127)
+  box(a,m.iron,0,0,0,.112,.289,.048)
+  for(const y of [.101,-.101])ball(a,m.brass,0,y,.032,.013,8)
+  rod(a,m.brass,[0,.033,.021],[0,.033,.247],.018)
+  rod(a,m.iron,[0,-.095,.021],[0,.032,.18],.013)
+  cyl(a,m.brass,0,.014,.244,.039,.085,.028,12)
+  cyl(a,m.iron,0,-.041,.244,.093,.039,.035,18)
+  ball(a,m.lamp,0,-.115,.244,.094,18).scale.y=1.31
+  cyl(a,m.brass,0,-.23,.244,.027,.043,.052,12)
 }
 
 export function storefront(m:Palette,game:Game):T.Group {
@@ -237,6 +257,8 @@ export function storefront(m:Palette,game:Game):T.Group {
   joinery.opening(0,2.1,true)
   for(const side of [-1,1]){
     joinery.pier(side*1.38,.429)
+    sconce(front,m,side*1.38)
+    if(m.design.foliage!=='none')shade(front,side*1.378,-.013,.426,.82,.79,.61,.43)
     joinery.pier(side*4.714,1.058)
     joinery.opening(side*2.9,2.4)
     joinery.awning(side*2.9,2.689)
@@ -254,10 +276,11 @@ export function storefront(m:Palette,game:Game):T.Group {
   plane(flank,signs.fascia,0,4.007,.149,6.029,.565)
   joinery.finish(g)
   upperStoreys(g,m.design)
+  plantings(g,m.design)
   g.add(batch(signage))
   g.traverse(o=>{
     o.userData.noBake=true
-    if(o instanceof T.Mesh && o.material.alphaTest>0)o.castShadow=false
+    if(o instanceof T.Mesh && (o.material.alphaTest>0||o.material===m.lamp))o.castShadow=false
   })
   return g
 }
