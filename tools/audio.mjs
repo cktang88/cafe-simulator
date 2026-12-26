@@ -6,12 +6,12 @@ const server=await createServer({server:{port:0,host:'127.0.0.1',watch:null,hmr:
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--disable-webgl','--no-sandbox']})
 const errors=[]
-async function session(touch=false){
+async function session(touch=false,useContext=true){
  const p=await browser.newPage({hasTouch:touch})
  p.on('pageerror',e=>errors.push(e.message))
  await p.route('**/__sound',r=>r.fulfill({contentType:'text/html',body:'<button id="mute">Mute</button> <button id="start">Begin</button>'}))
  await p.goto(server.resolvedUrls.local[0]+'__sound')
- await p.evaluate(async()=>{
+ await p.evaluate(async useContext=>{
    window.streams=[]
    window.live=new Set()
    window.starts=0
@@ -26,6 +26,30 @@ async function session(touch=false){
    }
    const gain=AudioContext.prototype.createGain
    AudioContext.prototype.createGain=function(){const g=gain.call(this);window.bus??=g;return g}
+   // Measure the actual nodes connected to each HTML media stream. This
+   // observes the transport without adding a test interface to the game.
+   const connect=AudioNode.prototype.connect
+   const paths=new WeakMap()
+   AudioNode.prototype.connect=function(next,...rest){
+     if(next instanceof AudioNode)paths.set(this,next)
+     return connect.call(this,next,...rest)
+   }
+   const create=AudioContext.prototype.createMediaElementSource
+   const starts=new Map()
+   AudioContext.prototype.createMediaElementSource=function(element){
+     const node=create.call(this,element)
+     starts.set(element,node)
+     return node
+   }
+   window.field=key=>{
+     const track=streams.find(s=>s.src.endsWith('/'+key+'.mp3'))
+     const tone=paths.get(starts.get(track)),pan=paths.get(tone),volume=paths.get(pan)
+     return {
+       pan:pan?.pan.value,gain:volume?.gain.value??track.volume,
+       cutoff:tone?.frequency.value,rate:track.playbackRate,head:track.currentTime,
+     }
+   }
+   if(!useContext)Object.defineProperty(window,'AudioContext',{value:undefined,configurable:true})
    const {sound,prepCue,playlist}=await import('/src/audio.ts')
    Object.assign(window,{sound,prepCue,playlist})
    sound.inside=true
@@ -35,7 +59,7 @@ async function session(touch=false){
      Object.defineProperty(document,'hidden',{value:hidden,configurable:true})
      document.dispatchEvent(new Event('visibilitychange'))
    }
- })
+ },useContext)
  return p
 }
 try{
@@ -88,7 +112,7 @@ try{
  })
  assert.equal(crowd,2)
  await p.waitForFunction(()=>heard().length===5)
- const level=()=>p.evaluate(()=>streams.find(e=>e.src.endsWith('conversation.mp3')).volume)
+ const level=()=>p.evaluate(()=>field('conversation').gain)
  await p.waitForTimeout(970)
  const busy=await level()
  assert.ok(busy>0)
@@ -111,6 +135,53 @@ try{
  await p.waitForFunction(()=>heard().length===1)
  assert.deepEqual(await p.evaluate(()=>heard()),['closed.mp3'])
  console.log('Voices, house rules, room isolation, laptop and empty shop passed')
+ await p.evaluate(()=>{
+   testRoom.guests=[{portrait:3,customer:'Hana',party:1,activity:'call',since:420,until:470,chairs:['7-0']}]
+   sound.listen('floor',{x:0,z:-4},{x:0,z:-1})
+   sound.room(testRoom,'floor')
+ })
+ await p.waitForFunction(()=>field('call').head>.15&&field('call').pan>.59)
+ assert.deepEqual(await p.evaluate(()=>heard()),['call.mp3','closed.mp3'])
+ await p.waitForTimeout(620)
+ const start=await p.evaluate(()=>field('call'))
+ assert.ok(start.gain>.12&&start.cutoff>6900)
+ await p.evaluate(()=>sound.listen('floor',{x:0,z:-4},{x:0,z:1}))
+ await p.waitForFunction(()=>field('call').pan<-.59)
+ await p.evaluate(()=>sound.listen('floor',{x:3.53,z:-4.12},{x:0,z:-1}))
+ await p.waitForFunction(busy=>field('call').gain>1.32*busy,start.gain)
+ await p.evaluate(()=>sound.room(testRoom,'stock'))
+ await p.waitForFunction(()=>field('call').cutoff<1600)
+ await p.evaluate(()=>{testRoom.house.calls='outside';sound.room(testRoom,'floor')})
+ await p.waitForFunction(()=>heard().length===1)
+ await p.evaluate(()=>{
+   testRoom.guests[0].activity='phone'
+   testRoom.weather='Rain'
+   sound.room(testRoom,'floor')
+ })
+ await p.waitForFunction(()=>field('shower').head>.15)
+ assert.deepEqual(await p.evaluate(()=>heard()),['closed.mp3','shower.mp3'])
+ await p.evaluate(()=>{
+   testRoom.house.calls='inside'
+   testRoom.guests[0].activity='call'
+   sound.room(testRoom,'floor')
+ })
+ await p.waitForFunction(()=>field('call').rate!==1&&field('call').gain>.10)
+ await p.evaluate(()=>{
+   testRoom.guests[0].activity='phone'
+   sound.room(testRoom,'floor')
+   testRoom.guests[0].activity='call'
+   sound.room(testRoom,'floor')
+   sound.room(testRoom,'floor','paused')
+ })
+ await p.waitForTimeout(900)
+ assert.deepEqual(await p.evaluate(()=>heard()),['call.mp3','closed.mp3','shower.mp3'])
+ assert.ok(await p.evaluate(()=>field('call').gain)<start.gain*.75)
+ await p.evaluate(()=>{sound.listen();hide(true)})
+ assert.deepEqual(await p.evaluate(()=>heard()),[])
+ await p.evaluate(()=>hide(false))
+ await p.waitForFunction(()=>field('shower').gain>.012)
+ assert.equal(await p.evaluate(()=>streams.filter(t=>t.src.endsWith('/call.mp3')).length),1)
+ console.log('Caller at a seat, front/back acoustics, turning, approaching, weather and quick recovery passed')
  await p.close()
 
  const q=await session(true)
@@ -125,6 +196,21 @@ try{
  assert.deepEqual(await q.evaluate(()=>heard()),[])
  console.log('Touch start, missing track fallback and mute passed')
  await q.close()
+ const fallback=await session(false,false)
+ await fallback.click('#start')
+ await fallback.waitForFunction(()=>heard().length===2&&field('closed').gain>.11)
+ await fallback.evaluate(async()=>{
+   const {createGame}=await import('/src/sim/game.ts')
+   const g=createGame()
+   g.phase='open'
+   g.guests=[{portrait:2,customer:'Nia',party:1,activity:'laptop',until:515,chairs:['1-0']}]
+   sound.room(g,'floor')
+ })
+ await fallback.waitForFunction(()=>heard().length===3&&field('typing').gain>.07)
+ await fallback.click('#mute')
+ assert.deepEqual(await fallback.evaluate(()=>heard()),[])
+ console.log('No-Web-Audio fallback passed')
+ await fallback.close()
  assert.deepEqual(errors,[])
 }finally{
  await browser.close()

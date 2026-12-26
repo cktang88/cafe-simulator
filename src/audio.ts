@@ -1,4 +1,5 @@
-import {layers,levelsFor,makeAmbience,type Levels} from './soundscape'
+import {makeAmbience,sameRoom} from './soundscape'
+import {roomMix,quietRoom,type Focus} from './acoustics'
 import type {Game} from './sim/types'
 import {preference,setPreference,volume} from './preferences'
 
@@ -136,14 +137,15 @@ function step(){
   window.dispatchEvent(new Event('track'))
 }
 const ambience=makeAmbience(url,stream)
-let levels:Levels={closed:.77,room:0,conversation:0,typing:0}
+let room=quietRoom()
 let warmed=false
 export const sound={
-  room(g:Game,place:string){
-    const next=levelsFor(g,place)
-    if(layers.every(key=>next[key]===levels[key]))return
-    levels=next
-    if(active()&&sound.inside)ambience.mix(levels,sound.ambience)
+  listen:ambience.listen,
+  room(g:Game,place:string,focus:Focus='floor'){
+    const next=roomMix(g,place,focus)
+    if(sameRoom(next,room))return
+    room=next
+    if(active()&&sound.inside)ambience.mix(room,sound.ambience,context)
   },
   enabled:preference('sound')!=='off',
   volume:volume('volume',.46),
@@ -174,7 +176,7 @@ export const sound={
         warmed=true
         for(const clip of ['door','plate','serve','shot','pour'] as const)void buffer(clip)
       }
-      ambience.mix(levels,sound.ambience)
+      ambience.mix(room,sound.ambience,context)
     }
   },
   effect,
