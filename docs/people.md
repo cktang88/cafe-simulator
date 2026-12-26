@@ -57,9 +57,12 @@ Each link leads to the source directory containing the facial FBX export and tex
 - The assets use meters, Y up and local positive Z forward. They preserve the highest-detail source geometry, 80 joints per person and up to four normalized influences per vertex. The walking clips retain vertical motion and stride variation. Their original speeds were approximately 1.29 and 1.40 meters per second for rigs F and M. The room controls horizontal travel.
 - Ten sparse facial targets combine the source left and right expressions for smiles, cheek movement, squint, brows, eyelids and three speech shapes. Ten actors also carry separate source deformations for the eyelashes. Three sparse targets on the hair material follow blinks, squints and raised cheeks. The game blends them with the body animation. Register guests turn their heads and converge their eyes toward the barista. Ordering gestures have approximate syllable timing. The same personality used for the dialogue influences the greeting. Guests behind the speaker smile less, and an accurate readback particularly reassures visitors who care about the details. Table companions take turns talking after they sit down.
 - Color and detail maps are compressed as WebP inside each GLB. The converter changes the normal-map convention, derives an approximate roughness from the source specular maps and exports per-vertex tangent vectors. The eye material filters the iris shading and window reflections according to the screen area covered by each eye. The skin shader preserves normal detail, uses the texture coordinates around the nose and forehead to vary roughness, and wraps red light farther around the terminator to approximate scattering. Hair cards use normals from the overall hair volume and preserve fine transparent edges. Lashes are shaded separately from scalp hair.
+- Four [additional face shapes](../src/world/features.ts) adjust cheek breadth, jaw, chin and nose once for each visitor. Their displacement stays clear of the sockets, glasses bridge and lip seam. The meshes share these targets, while each instance keeps its own weights. A hair tint applies to both the opaque roots and fine strands. The lashes keep their original pigment.
+- Visitors and companions blink and move their gaze at different times. When the game holds a pose on a slower device, a quick blink could last through a whole exchange. Those frames omit reflex blinks while keeping cheek and eyelid movements for deliberate reactions.
+- [Wire and acetate glasses](../src/world/eyewear.ts) are built in the neutral rig around each model’s eyes. The frames follow the head bone. A pair adds 1,184 triangles in two draws, including the lightly reflective lenses. One source rig also has reading glasses. It wears at most one pair at a time.
 - The aprons were constructed for this game. Each bib, waist tape, folded hem, pocket, tabs and straps form an additional skinned primitive. Their weights follow nearby torso and leg vertices with a smoother transition across the front panel. This allows the uniform to move without running a cloth simulation.
 - The original café wardrobe is built at load time from the rig in [wardrobe.ts](../src/world/wardrobe.ts). Four woven scarves have folded collars and fringes. A silk neckerchief uses a staggered dot pattern, a gathered knot and two shorter ends cut on the bias. Certain jackets can show open lapels or a [ribbed roll neck](../src/world/rollNeck.ts) tucked under the coat. Each guest draws at most one neck layer. The field jacket has articulated sleeves, a placket, stitching, buttons and side pockets. Two caps follow the head bone. These layers share the character's existing skinning matrices. Knit patterns and the uniform's cotton weave use the garment's rest coordinates.
-- Each named guest keeps a consistent outfit across saves and visits. [Garment panels](../src/world/dyes.ts) are marked once on the source body geometry with a one-byte mask per vertex. The first dozen names for each portrait have different outfits. Guests with surname initials use shifted dye lots. Each person uses local material colors and shares the underlying garment maps.
+- Each named guest keeps a consistent outfit across saves and visits. [Garment panels](../src/world/dyes.ts) are marked once on the source body geometry with a one-byte mask per vertex. The first dozen names for each portrait have different outfits. Guests with surname initials use shifted dye lots. One headscarf shares an atlas with the face. A [connected cloth mask](../src/world/headscarf.ts) follows its folds over the crown and shoulders without changing the wearer’s face or eyes. Each person uses local material colors and shares the underlying garment maps.
 - A [dining party](../src/sim/party.ts) keeps its companions’ portraits in chair order from the ticket through the table visit, including band and book club reservations. Older saves receive these IDs once on load. A walk-in or call-ahead prefers faces that are free, including a short grace period for people walking out. Busy arrivals and departures can still put more than 16 guests in view, so some models may be visible twice. Staff have five separate models.
 - At the till, [queue poses](../src/world/queuePose.ts) turn the shoulders and favor one hand while talking. A quiet guest keeps a greeting close to the body. When asking about a cup, a visitor looks down and opens a palm toward the order. The camera searches both sides of a busy queue for a clear view of the person being addressed.
 - People farther back glance at the pastry case or menu, read a phone or check a watch. A folded hand follows the opposite sleeve as the guest shifts weight. During a longer wait the arm relaxes and the guest adjusts their grip. The [field guide](visual-references.md#guests-and-seating) includes standing posture studies 55-006 and 55-008 from Brattleboro. See also [00-055](visual-references.md#ordering-and-pickup) for the offset queue beside a pastry case in Stockholm.
@@ -70,7 +73,9 @@ Each link leads to the source directory containing the facial FBX export and tex
 
 ## Portraits
 
-The ticket queue uses `portrait0.webp` through `portrait15.webp`. The team roster uses `staff-portrait0.webp` through `staff-portrait4.webp`. All 21 thumbnails were rendered from the corresponding GLBs in the game's Three.js lighting, with the same per-model eyelid adjustments used in the café. The studio aims each eye at the camera after the captured pose and head turn. The crop allows extra room for hats and full hair. A small high-resolution WebGL render is downsampled to 144 × 144. At runtime the menu can display a thumbnail without loading the model or creating a WebGL context.
+The queue, conversations, last orders, seated-guest list and journal share a [named portrait](../src/guestPhoto.ts). The 192 first-name visitors and 16 group contacts have individual 112 × 112 WebPs in `public/people/neighbors`. Names with a surname initial reuse a sitting on the matching rig. Their facial features, frames and garment style match that sitting. Their fabric tint and mood can differ. Guests without a matching name use the 16 base thumbnails. The team has five separate portraits. These 21 base and crew thumbnails are 144 × 144.
+
+The [portrait studio](../tools/people/studio.mjs) renders the actual GLBs in Three.js using the room’s light probe, window field, facial controls, expression traits and wardrobe. It aims the eyes after the capture and head turn. The camera leaves extra room for hats and full hair. The UI lazily loads the resulting thumbnails without starting a separate WebGL context. Everyone in the room is a live 3D character.
 
 ## Rebuilding the 3D assets
 
@@ -87,15 +92,19 @@ The conversion first generates resized WebP maps. Blender then extracts skeleton
 
 ### Rendering menu portraits
 
-After installing the game's development dependencies, run `node tools/people/portraits.mjs`. The script starts a local Vite server and a headless Chromium session, loads the same rig, shaders and environment as the room, and checks the format, dimensions and image entropy before writing each thumbnail. Set `CHROME` to the Chromium executable if it is installed somewhere other than `/usr/bin/chromium`.
+After installing the development dependencies, run the two commands below to rebuild the base and named portraits. The script starts a local Vite server and a headless Chromium session. It checks format, dimensions and image entropy before writing each file. Set `CHROME` to the Chromium executable if it is installed somewhere other than `/usr/bin/chromium`.
 
 ```sh
-node tools/people/portraits.mjs --check
-node tools/people/portraits.mjs --role staff --id 1 --out /tmp/portraits
+node tools/people/portraits.mjs
+node tools/people/portraits.mjs --named
 ```
 
-The first command exercises every portrait without writing files. The second renders a single team member. WebGL device, renderer and compression differences can affect the final pixels.
+Add `--check` to validate a render without writing files. Use `--out /tmp/portraits` for comparisons outside the checkout. The following examples check one crew member and the thirteen named sitters for the third guest rig. WebGL device, renderer and compression differences can affect the final pixels.
 
+```sh
+node tools/people/portraits.mjs --role staff --id 1 --check
+node tools/people/portraits.mjs --named --id 2 --check
+```
 
 ### Lightweight character checks
 
@@ -103,6 +112,8 @@ These checks use local resources and skip the complete room. The pose checks loa
 
 ```sh
 node --import tsx --test src/sim/party.test.ts src/world/wardrobe.test.ts src/world/dyes.test.ts src/world/footContact.test.ts src/world/conversationView.test.ts
+node --import tsx --test src/guestLook.test.ts src/guestPhoto.test.ts src/world/features.test.ts src/world/eyewear.test.ts src/world/expression.test.ts
+node tools/people/check-features.mjs
 node tools/people/check-expression.mjs
 node tools/people/check-queue.mjs
 READY=1 node --import tsx tools/people/check-till.mjs
@@ -110,7 +121,7 @@ node tools/people/check-gaze.mjs
 node tools/people/check-posture.mjs
 ```
 
-The checks cover headwear and garment weights, bobbing foot shadows, eye convergence, eyelash motion, blinks, greetings, reactions to small talk, gestures, alternating speech, duty changes and palm placement. The gaze test checks both eyes against the owner’s position across six poses, both approaches and all 16 rigs. The posture test checks the deformed shoe vertices of all 16 guest models at both chair and sofa heights.
+The fitting test runs the 208 named visitors through a short movement and speech sequence. It checks that expressions leave identity weights intact, frames clear each pupil and the headscarf excludes eyelids and eyebrows. The other checks cover headwear and garment weights, bobbing foot shadows, eye convergence, eyelash motion, blinks, greetings, reactions to small talk, gestures, alternating speech, duty changes and palm placement. The gaze test checks both eyes against the owner’s position across six poses, both approaches and all 16 rigs. The posture test checks the deformed shoe vertices of all 16 guest models at both chair and sofa heights.
 
 
 The queue check measures both eyes against the tray and menu, fingers against the opposite sleeve, phone and watch gestures, and skinned hand vertices against the counter edge on all 16 guest rigs. The till check projects the actual eye positions into the running interface to catch overlapping tickets, buttons and speech. With `READY=1` it also scrolls the queue by touch and taps the fourth guest on a 320 × 568 screen. Set `WEBGL=1` to load the shop and save review frames in `frames/till-ui`. To test just the counter poses and materials, run `FAST=1 SHADOWS=1 node tools/people/till-study.mjs 5:Ethan 2:Nia 4:Eli`.
