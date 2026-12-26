@@ -205,3 +205,20 @@ test('a summer berry drink or winter mocha wins more orders in its season with u
     assert.deepEqual(quiet,served(off,kind,false))
   }
 })
+
+test('new visitors can notice a seasonal sign while particular guests still ask about their order',()=>{
+  const g=morning(15)
+  g.weather='Heat'
+  for(const p of g.products)p.enabled=p.special=false
+  assert.equal(postSeasonal(g,'idea-0',g.day),null)
+  const remarks:string[]=[]
+  for(let i=1;i<=150;i++){
+    g.seed=29991*i
+    g.orders=[]
+    arrive(g)
+    if(g.orders.length)remarks.push(g.orders[0].quote)
+  }
+  assert.ok(remarks.includes('I saw the Iced berry matcha on the board outside.'))
+  assert.ok(remarks.some(s=>s.includes('special')))
+  assert.ok(remarks.some(s=>s.includes('double-check')||s.includes('oat milk')||s.includes('my order')))
+})

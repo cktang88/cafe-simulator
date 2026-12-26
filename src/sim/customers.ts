@@ -585,6 +585,15 @@ export function arrive(g: Game, tutorial = false): void {
       hasOutlet(g.decor,order)?'Could I work near an outlet?':'I’ll use my laptop until the battery runs out.'
     else if(!seat&&profile.name==='Visitor'&&party>1)order.quote='We’re taking these on our walk.'
     else if(seat&&inAHurry)order.quote='I’ve got a few minutes before I have to go.'
+    else if(!tutorial&&main.rotation){
+      // Mention the chalkboard occasionally. A request, concern or other
+      // specific greeting still takes precedence when the ticket is read.
+      const notice=preferenceRoll(name,748+g.day)
+      if(notice<.16)order.quote='I saw the '+main.name+' on the board outside.'
+      else if(notice<.26&&main.flavor==='berry')order.quote='I love berries in a drink. I’ll try your special.'
+      else if(notice<.32&&main.temp==='iced'&&g.weather==='Heat')order.quote='After that walk in the sun, the iced special sounds perfect.'
+      else if(notice<.32&&main.temp==='hot'&&g.weather==='Cold')order.quote='I need something warm. Can I try the special?'
+    }
   }
   if (!tutorial) {
     const cashier = g.staff.some(e => e.role === 'cashier' && onDuty(g,e))
