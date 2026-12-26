@@ -1,3 +1,4 @@
+import {cornerTree} from './cornerTree'
 import {planters} from './planting'
 import type {OnPrint} from './liveSigns'
 import {readable} from '../design/contrast'
@@ -107,7 +108,7 @@ export function fixtures(m:Palette,state:Game,watch?:OnPrint){
 export async function props(m:Palette){
  const g=new T.Group()
  if(m.design.foliage==='none')return g
- const [plant,fern]=await Promise.all(['potted_plant_04','fern_02'].map(model))
+ const [plant,fern]=await Promise.all([model('potted_plant_04'),m.design.foliage==='garden'?model('fern_02'):undefined])
  const soil=mat(0x302218,.94)
  for(const {x,z,scale:s,yaw,index:i} of planters(m.design.foliage)){
   const p=group(g,x,0,z,yaw)
@@ -119,14 +120,17 @@ export async function props(m:Palette){
   const y=narrow?.368:.385
   cyl(p,soil,0,y,0,narrow?.187:.216,.018)
   if(!narrow)cyl(p,m.brass,0,.354,0,.245,.012,.242,32)
-  const height=[1.31,1.51,1.13,.885][i]
-  rod(p,m.trim,[0,y,0],[.03,height,.04],.024,.012,9)
-  for(let k=0;k<4;k++){
-    const leaf=fern.children[(k+i)%4].clone()
-    const level=.24+.76*k/3
-    place(p,leaf,.03*level,y+(height-y)*level,.04*level,2.2*k)
-    const spread=(i<2?.79:.942)*(1.04-.065*k)
-    leaf.scale.set(spread,1.03,spread)
+  if(i<2)cornerTree(p,i,y)
+  else if(fern){
+    const height=i===2?1.13:.885
+    rod(p,m.trim,[0,y,0],[.03,height,.04],.024,.012,9)
+    for(let k=0;k<4;k++){
+      const leaf=fern.children[(k+i)%4].clone()
+      const level=.24+.76*k/3
+      place(p,leaf,.03*level,y+(height-y)*level,.04*level,2.2*k)
+      const spread=.942*(1.04-.065*k)
+      leaf.scale.set(spread,1.03,spread)
+    }
   }
   shade(g,x,.001,z,.88*s,.96*s,.68)
  }

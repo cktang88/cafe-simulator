@@ -7,8 +7,8 @@ export function planters(density:Greenery) {
   if(density==='none')return []
   // metres, independent of the player-placed palms
   const positions=[
-    {x:4.616,z:-7.616,scale:.804,yaw:.92},
-    {x:-4.601,z:-7.625,scale:.786,yaw:-1.2},
+    {x:4.616,z:-7.616,scale:.804,yaw:-Math.PI/4},
+    {x:-4.601,z:-7.625,scale:.786,yaw:Math.PI/4},
     {x:4.575,z:-.86,scale:1.05,yaw:1.96},
     {x:-4.556,z:-.875,scale:.84,yaw:-.19},
   ]
