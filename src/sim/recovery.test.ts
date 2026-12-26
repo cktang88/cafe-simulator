@@ -7,6 +7,7 @@ import {
   supplierPayment, tick, upgradeEquipment, validateGame, type Game,
 } from './index'
 import {cents} from './common'
+import {prepareToOpen} from './recovery'
 
 const ok=(error:string|null)=>assert.equal(error,null)
 function stranded(){
@@ -119,6 +120,89 @@ test('unlisted products, viable plain recipes and affordable orders take priorit
   assert.match(openingHelp(solvent)!.message,/Borrow \$6.00/)
   assert(!openingHelp(solvent)?.offer)
   assert(!openingHelp(createGame()))
+})
+
+test('opening from existing stock lists the quoted item without changing cash, credit or random sequence',()=>{
+  const g=stranded()
+  const mug=g.products.find(p=>p.id==='mug')!
+  mug.stock=2
+  ok(editProduct(g,mug.id,{price:22.75,enabled:false}))
+  const before=structuredClone(g)
+  const offer=openingHelp(g)!.starter!
+  assert.deepEqual(g,before)
+  assert.equal(offer.price,22.75)
+  assert.equal(offer.bank,0)
+  assert.equal(offer.cost,0)
+  ok(prepareToOpen(g,offer.confirmation))
+  assert.equal(g.products.find(p=>p.id==='mug')!.price,22.75)
+  assert.equal(g.products.find(p=>p.id==='mug')!.stock,2)
+  assert.equal(g.money,before.money)
+  assert.equal(g.loan,before.loan)
+  assert.equal(g.seed,before.seed)
+  assert.ok(validateGame(g))
+  ok(openDay(g))
+})
+test('opening from a plain recipe stages a unique new design and a tray or decaf drink',()=>{
+  for(const drink of [true,false]){
+    const g=stranded()
+    const original=createGame()
+    for(const id of drink?['decaf','cups']:['butter','sugar','flour','egg'])g.inventory[id]=original.inventory[id]
+    const occupied=drink?'decaf Espresso':'Cookie'
+    ok(editProduct(g,'mug',{name:occupied}))
+    const offer=openingHelp(g)!.starter!
+    assert.equal(offer.item.name,occupied+' 2')
+    assert.equal(offer.cost,0)
+    ok(prepareToOpen(g,offer.confirmation))
+    const recipe=g.products.at(-1)!
+    assert.equal(recipe.name,offer.item.name)
+    assert.equal(recipe.price,recipe.suggested)
+    assert.equal(recipe.stock,drink?0:6)
+    assert.equal(recipe.decaf,drink)
+    assert.ok(available(g,recipe)>0)
+    assert.equal(g.money,-1190.98)
+    assert.equal(g.today.supplies,0)
+    assert.ok(validateGame(g))
+    ok(openDay(g))
+  }
+})
+test('a quoted packs order charges once, stays atomic on stale terms and requires no financing when funded',()=>{
+  const g=stranded()
+  g.money=5.15
+  g.inventory.cups=createGame().inventory.cups
+  const offer=openingHelp(g)!.starter!
+  assert.equal(offer.bank,0)
+  assert.deepEqual(offer.order.map(line=>[line.id,line.packs]),[['lemon',1],['sugar',1]])
+  assert.equal(offer.cost,5.15)
+  const changed=structuredClone(g)
+  changed.inventory.sugar=createGame().inventory.sugar
+  const snapshot=structuredClone(changed)
+  assert.ok(prepareToOpen(changed,offer.confirmation))
+  assert.deepEqual(changed,snapshot)
+  ok(prepareToOpen(g,offer.confirmation))
+  assert.equal(g.money,0)
+  assert.equal(g.today.supplies,5.15)
+  assert.equal(g.today.creditChange,undefined)
+  assert.ok(validateGame(g))
+  assert.ok(prepareToOpen(g,offer.confirmation))
+  assert.equal(g.money,0)
+  ok(openDay(g))
+})
+test('bank-funded recovery borrows only the quoted shortfall, including any overdraft',()=>{
+  const g=stranded()
+  g.money=-1.36
+  g.loan=MAX_LOAN-10
+  const offer=openingHelp(g)!.starter!
+  assert.equal(offer.bank,7.36)
+  assert.equal(offer.cost,6)
+  assert.equal(offer.interest,3)
+  ok(prepareToOpen(g,offer.confirmation))
+  assert.equal(g.money,0)
+  assert.equal(g.loan,MAX_LOAN-2.64)
+  assert.equal(g.today.creditChange,7.36)
+  assert.equal(g.today.supplies,6)
+  assert.equal(g.products.find(p=>p.id===offer.item.id)!.stock,1)
+  assert.ok(validateGame(g))
+  ok(openDay(g))
 })
 
 test('terms are binding, the signed delivery adds no free cash and debt is repaid once per close',()=>{
