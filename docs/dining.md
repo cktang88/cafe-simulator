@@ -13,13 +13,16 @@ Open **Design studio → Styles → Try a floor plan**, or use the same control 
 
 These are starting points on the twelve-position grid. Each choice sets the placement and orientation, keeps room finishes and reuses custom pieces of the same kind first. Select a symbol or a piece in the 3D preview to change, turn or move it. Once you customize one, **Copy to** applies those edits to others of that type in one step. A copied fabric choice leaves the other tables' shapes and orientations alone. **Styles → My drawings** saves, loads or exports the whole arrangement, including upholstery, custom shapes, wall lights, windows and floor.
 
-A new front-row solo counter faces the street. Side counters at the right-hand windows face the glazing. Older shops and imported drawings retain their saved turns. The diagram shows both the stool and its worktop.
+New cafés start with 14 seats, a floor lamp by the left front window and a palm on the right of the entrance. The bistro tables sit at staggered angles so the two chairs remain visible from the till. A new front-row solo counter faces the street. Side counters at the right-hand windows face the glazing. Older shops and imported drawings retain their saved turns. The diagram shows both the stool and its worktop.
+
+Use **Turn** to rotate a quarter turn. The **Angle** slider then adjusts a bistro set, solo counter or palm by up to 45° either way. The longer communal table allows 15° so guests still have room to pass. **Square up** aligns a piece with the walls. Rotating, swapping and moving existing furniture is free. **Match room** clears finish choices and keeps placement.
 
 ## Set the lighting, window and aisle details
 
 - **Room → Windows** controls the café curtains, louvered shutters and glass band. Set their height between 300 and 820 mm above the sill. Fabric and glass take a tint. Your logo and the motif chosen in **Décor** are printed on the band. Only the four dining windows take these treatments.
 - **Room → At the entrance** sets the aisle finish, width and color. Brass inlay and tile mosaic share the flooring fee. A woven runner without a change to inlaid work uses the styling fee. Increasing its width absorbs a little more room noise. New finishes are included on the first day, while changes to the furnishing count still cost money.
 - **Lights → Wall & shelves** offers the round opal disk, a curved metal gooseneck and a bulb inside a wire guard. Dim to zero to leave the fixture mounted, or select **None** to remove it. **Wall art** in the camera menu looks across the prints. The art, storefront and window views follow changes made in the inspector.
+- Changing the sheen changes the width and brightness of reflections on the dining floor, individual tabletops and bar. The reflections use the location and size of the window openings and ceiling lights. People and loose objects cast shadows but have no mirror images in the polished wood.
 - **Water station** in the camera menu shows the sign for the current clearing rule. Check the palette against the sign at night as well as in daylight.
 
 ## Make a window seat
@@ -36,6 +39,8 @@ Walk up to a seated guest and press **E** or tap **Check on**. The water stand n
 
 In **Hours → House rules**, choose **Table service** to collect dishes or **Self-return** to invite guests to use the tray. The printed sign beside the water crock changes with this rule. The second policy tends to free seats sooner and reduces the base dine-in tip. Some people will still leave their cup behind.
 
+Watch how the food changes over a visit. Guests pause to answer a question or work at a laptop, reach for a piece of pastry and leave flakes on the plate. Foam and ice settle as they drink. The progress of the meal also advances when a guest is outside the camera view.
+
 Used places are held briefly between parties. Watch for a saucer, empty tumbler or crumbs. The manager's slip shows the next automatic reset time. A spare employee shortens the wait, especially an all-rounder. A run of waiting tickets slows the team down. To free the place sooner, point at the table and press **E**, or tap **Clear** on the slip. This leaves other diners at a shared table alone. Dish collection and self-return are timed abstractions. You never need to wash individual cups.
 
 ## Reference notes
@@ -47,6 +52,8 @@ Used places are held briefly between parties. Watch for a saucer, empty tumbler 
 - The [London Bagel Museum gallery](https://www.londonbagelmuseum.com/brand/london-bagel-museum.html) shows the rounded wire cage against brick in `lbm-37` and a patterned textile breaking up the open space between tables in `lbm-22`. The diagrams, fixtures and patterns in the game are original.
 
 ## Checks
+
+`node --import tsx tools/people/check-floor.mts 4500` fills every space in 4,500 layout variations. The seeded sample covers 152,769 reachable seat approaches and 36,000 queue positions. It checks that the floor grid connects each target to the entry. The test has no moving people. Use `node --import tsx tools/people/check-shifts.mts 6 owner normal busy fast here` to test 30 complete shifts with moving guests and staff.
 
 `FAST=1 node tools/check-dining.mjs oak archive canopy` renders a three-bay test against a plain wall. Use `HOUR=20 ARRANGEMENT=lamp VIEWS=setting,bench` to check a small light at night. Add a shade to a collection name, such as `oak:lantern`, to compare the profiles. Leave out `FAST` to use the full material shaders.
 
