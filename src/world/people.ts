@@ -169,6 +169,8 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   root.userData.rig = rig
   root.userData.patience = 1
   root.userData.ready = false
+  root.userData.seated = role==='seated' ? 1 : 0
+  root.userData.stride = 1
   const actor = clone(source) as T.Group
   root.add(actor)
   // The GLB primitives have identical bind matrices and joint indices.
@@ -184,7 +186,8 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   const eyeRest = eyes.map(o => o.quaternion.clone())
   const mixer = new T.AnimationMixer(actor)
   const seed = (Math.sin(1.73 + index * 5.187) + 1) / 2
-  const base = role === 'seated' ? ['sit', 'seated', 'listen'][index % 3]
+  const seatClip = ['sit', 'seated', 'listen'][index % 3]
+  const base = role === 'seated' ? seatClip
     : role === 'staff' ? ['work', 'prepare'][index % 2]
     : index % 3 === 0 ? 'breath' : 'idle'
   const motion = (name: string) => {
@@ -194,6 +197,9 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     return action
   }
   const rest = motion(base).play()
+  // Blend directly into the seated capture on the same skeleton. The
+  // fixed 'seated' portrait role still starts in its final seated pose.
+  const sit = role === 'guest' ? motion(seatClip) : undefined
   const walk = motion('walk')
   const chat = motion('talk')
   const head = actor.getObjectByName('Head')!
@@ -222,9 +228,12 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     step = T.MathUtils.damp(step, walking && role !== 'seated' ? 1 : 0, 14, dt)
     speech = T.MathUtils.damp(speech, talking ? 1 : 0, 10, dt)
     const gesture = role === 'guest' ? speech * (1 - step) : 0
-    blend(rest, Math.max(0, 1 - step - gesture))
-    blend(walk, step)
-    blend(chat, gesture)
+    const standing = sit ? 1-T.MathUtils.clamp(root.userData.seated,0,1) : 1
+    if (sit) blend(sit,1-standing)
+    walk.setEffectiveTimeScale(T.MathUtils.clamp(root.userData.stride,.55,1.52))
+    blend(rest, Math.max(0, 1 - step - gesture)*standing)
+    blend(walk, step*standing)
+    blend(chat, gesture*standing)
     mixer.update(dt)
     const time = age + seed * 9
     const blink = Math.max(0, 1 - Math.abs(((time + .19 * Math.sin(time * 1.1)) % lidInterval) - 1.5) / .105)
@@ -251,7 +260,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
       target.set((rig === 'm' ? .051 : -.006) + .013 * Math.sin(time * 1.6),
         .041 * Math.sin(.74 * time), .014 * Math.cos(.86 * time), 'YXZ')
       look.setFromEuler(target).multiply(restHead).premultiply(neckInverse)
-      head.quaternion.slerp(look, (.79 + .08 * speech) * (1 - step))
+      head.quaternion.slerp(look, (.79 + .08 * speech) * (1 - step)*standing)
     }
     eyeTurn.setFromAxisAngle(yaw, .026 * Math.tanh(5 * Math.sin(time * 1.34)))
     for (let i = 0; i < 2; i++) eyes[i].quaternion.copy(eyeRest[i]).multiply(eyeTurn)

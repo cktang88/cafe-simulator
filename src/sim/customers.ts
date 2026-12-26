@@ -117,7 +117,8 @@ function customer(g: Game) {
   }
   if (!choices.length) choices = people.filter(p => !atCounter(p.name))
   const varied = choices.filter(person => !g.orders.some(o => o.portrait === person.portrait))
-  const chosen = pick(g,varied.length ? varied : choices)
+  const distinct = varied.filter(person => !g.guests.some(guest => guest.portrait===person.portrait))
+  const chosen = pick(g,distinct.length ? distinct : varied.length ? varied : choices)
   return {...chosen, previous:returning ? g.visits[chosen.name] : undefined}
 }
 
