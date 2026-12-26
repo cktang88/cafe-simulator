@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import * as T from 'three'
+import { ingredients } from '../sim'
+import { Shop } from './backKit'
+import { focusBack, stockBays, type BackBay } from './backView'
+
+test('the physical stock bays cover every supply exactly once',()=>{
+  const catalog=ingredients.map(i=>i.id).sort()
+  assert.deepEqual(Object.values(stockBays).flat().sort(),catalog)
+})
+
+test('opening one hinged range preserves the rest of a merged and lit material',()=>{
+  const b=new Shop('stock')
+  const amount=b.transition(()=>b.focus?.bay==='dairy')
+  b.hinge(.5,0,Math.PI/2,amount,()=>b.box([0,0,0],[.8,1,.05],'steel'))
+  let stocked=true
+  b.reveal(()=>stocked,()=>b.box([1,0,0],[.2,.4,.2],'steel'))
+  const root=b.finish()
+  const mesh=root.getObjectByName('stock · steel') as T.Mesh
+  const {position}=mesh.geometry.attributes
+  const ix=mesh.geometry.index!
+  const topology=ix.array.slice()
+  const initial=position.array.slice()
+  root.userData.backFocus={bay:'dairy'}
+  assert.equal(root.userData.syncBack(),true)
+  assert.ok(position.getZ(0)>.09)
+  assert.deepEqual(position.array.slice(72),initial.slice(72))
+  stocked=false
+  assert.equal(root.userData.syncBack(),true)
+  assert.deepEqual(ix.array.slice(0,36),topology.slice(0,36))
+  assert.ok(ix.array.slice(36).every(i=>i===24))
+  stocked=true
+  root.userData.backFocus=null
+  assert.equal(root.userData.syncBack(),true)
+  assert.deepEqual(ix.array,topology)
+  assert.deepEqual(position.array,initial)
+  assert.equal(root.userData.syncBack(),false)
+})
+
+test('bay cameras preserve a clear working space next to the order pad',()=>{
+  for(const aspect of [390/844,1366/768,844/390]){
+    const camera=new T.PerspectiveCamera(62,aspect,.014,70)
+    const stock=new T.Group()
+    stock.name='stock'
+    const lens={camera,staticRoot:stock,software:true,config:{focus:{value:0},aperture:{value:0}}} as Parameters<typeof focusBack>[0]
+    for(const bay of Object.keys(stockBays) as BackBay[]){
+      focusBack(lens,'stock',{bay})
+      camera.updateMatrixWorld()
+      const point=new T.Vector3(0,0,-lens.config.focus.value).applyMatrix4(camera.matrixWorld).project(camera)
+      if(aspect<1)assert.ok(point.y>.35 && Math.abs(point.x)<.01)
+      else assert.ok(point.x<-.24 && Math.abs(point.y)<.1)
+    }
+    focusBack(lens,'stock',{bay:'oven'})
+    assert.equal(stock.userData.backFocus,null)
+  }
+})

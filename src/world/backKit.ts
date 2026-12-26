@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { applyAO } from './backAO'
+import type { BackFocus } from './backView'
 import { finish, type Finish } from './backFinish'
 
 export const pi = Math.PI, half = pi / 2
@@ -18,7 +19,7 @@ function matrix(p: V, rotation: Rotation, scale: V) {
 
 // Rectangular panels use an indexed grid where contact lighting needs extra
 // samples. Repeated primitives share a source until the final per-finish merge.
-type Bind = (merged:T.BufferGeometry,start:number,count:number)=>void
+type Bind = (merged:T.BufferGeometry,start:number,count:number,offset:number,length:number)=>void
 type Piece = {geo:T.BufferGeometry; matrix:T.Matrix4; color:T.Color; uv:Pair; bind?:Bind}
 type SurfaceBatch = {mat:T.Material; pieces:Piece[]; verts:number; indices:number}
 export class Shop {
@@ -52,6 +53,60 @@ export class Shop {
       old=next
       return true
     })
+  }
+
+  get focus(): BackFocus | undefined {
+    return this.root.userData.backFocus ?? undefined
+  }
+
+  // The moving parts remain in the material merge, including shadows and
+  // baked lighting. Software renderers jump straight to the final pose.
+  transition(open:()=>boolean, duration=350) {
+    let target=Number(open()), from=target, progress=target, start=0
+    this.watchers.push(()=>{
+      const next=Number(open())
+      if (next===target && progress===target) return false
+      const now=performance.now()
+      if (target!==next) {
+        target=next
+        start=now
+        from=progress
+      }
+      const t=this.root.userData.animateBack ? Math.min(1,(now-start)/duration) : 1
+      progress=t===1 ? target : from+(target-from)*t*t*(3-2*t)
+      return true
+    })
+    return ()=>progress
+  }
+
+  hinge(x:number,z:number,angle:number,amount:()=>number,draw:()=>void) {
+    this.motion(amount,(start,value)=>new T.Matrix4().makeTranslation(x,0,z)
+      .multiply(new T.Matrix4().makeRotationY((value-start)*angle))
+      .multiply(new T.Matrix4().makeTranslation(-x,0,-z)),draw)
+  }
+
+  // Use degenerate triangles to hide only the ranges belonging to an empty
+  // bin. Restoring the original indices preserves normals and baked colors.
+  reveal(visible:()=>boolean,draw:()=>void) {
+    const previous=this.bind
+    const ranges:((show:boolean)=>void)[]=[]
+    this.bind=(geo,start,_count,offset,length)=>{
+      const ix=geo.index!
+      const source=ix.array.slice(offset,offset+length)
+      const apply=(show:boolean)=>{
+        if(show) ix.array.set(source,offset)
+        else ix.array.fill(start,offset,offset+length)
+      }
+      if(!visible())apply(false)
+      ranges.push(show=>{
+        apply(show)
+        ix.addUpdateRange(offset,length)
+        ix.needsUpdate=true
+      })
+    }
+    draw()
+    this.bind=previous
+    this.watch(()=>Number(visible()),value=>ranges.forEach(apply=>apply(!!value)))
   }
 
   // Remember only the moving ranges inside a material batch. A clock tick
@@ -212,6 +267,7 @@ export class Shop {
       merged.setAttribute('position',pos)
       merged.setAttribute('normal',norm)
       merged.setAttribute('color',rgb)
+      merged.setIndex(ix)
       for (const {geo,matrix,color,uv:spread,bind} of pieces) {
         const a = geo.attributes
         nm.getNormalMatrix(matrix)
@@ -226,11 +282,11 @@ export class Shop {
           else rgb.setXYZ(v0+i,color.r,color.g,color.b)
         }
         for (let i=0;i<(geo.index ?? a.position).count;i++) ix.setX(start++,v0+(geo.index?.getX(i) ?? i))
-        bind?.(merged,v0,a.position.count)
+        const length=(geo.index ?? a.position).count
+        bind?.(merged,v0,a.position.count,start-length,length)
         v0 += a.position.count
       }
       merged.setAttribute('uv',uv)
-      merged.setIndex(ix)
       const mesh = new T.Mesh(merged,mat)
       mesh.name = this.room + ' · ' + kind
       mesh.castShadow = !mat.transparent && kind !== 'sky'
