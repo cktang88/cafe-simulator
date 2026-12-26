@@ -66,6 +66,20 @@ try{
     render('palm',[.32,1.235,1.236],[0,1.205,.066],44,13.4,'Overcast')
     render('fan',[.41,1.68,.549],[0,1.338,.116],40,13.52)
     render('planter',[-.114,.664,.89],[0,.352,0],45,14)
+    if(only.includes('bay')||only.includes('flowers')||only.includes('ledge')){
+      const {plantings}=await import('/src/world/storefrontGarden.ts')
+      for(const child of root.children)child.visible=child.position.z<-.55||child.position.y===0&&child.isMesh===true
+      const porch=group(root,1.378,.015,-8.676,Math.PI)
+      plantings(porch,m.design)
+      await ready()
+      render('bay',[.516,1.106,1.984],[0,.822,-.02],51,14.6)
+      porch.position.set(3.621,-.7,-8.402)
+      const ledge=box(root,m.wood,0,.016,0,2.5,.045,.26)
+      render('flowers',[.204,.432,.862],[.025,.333,0],43,14.62)
+      render('ledge',[-.481,.236,.786],[-.06,.313,-.024],47,9.75,'Overcast')
+      ledge.visible=false
+      porch.visible=false
+    }
     if(!only.length||only.includes('vines')||only.includes('ivy')){
       const garden=surfaces('canopy')
       const mount=group(root,4.935,-1.595,4.414,Math.PI/2)
@@ -123,14 +137,14 @@ try{
     if(only.includes('front')||only.includes('window')||only.includes('booth')||only.includes('sill')){
       const {architecture}=await import('/src/world/interior.ts')
       const {furnish}=await import('/src/world/furnish.ts')
-      const {createGame}=await import('/src/sim/index.ts')
+      const {fresh}=await import('/src/state.ts')
       root.visible=false
-      const game=createGame(),garden=surfaces('canopy')
+      const game=fresh(2026).game,garden=surfaces('canopy')
       lamps.bounce.color.copy(lampColor(garden.design.bulb))
       lamps.bounce.intensity=.0069*garden.design.brightness
       Object.assign(lamps.sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8})
       lamps.sun.shadow.camera.updateProjectionMatrix()
-      study.add(architecture(garden,undefined,game.brand),await props(garden),(await furnish(game.decor.layout,garden)).root)
+      study.add(architecture(garden,undefined,game.brand),await props(garden),(await furnish(game.decor.layout,garden,game.decor.pieces)).root)
       await ready()
       render('front',[.015,1.5,1.18],[.005,1.38,-5],59,7)
       render('window',[.95,1.34,-3.4],[4.2,1.36,-6.15],63,7)
