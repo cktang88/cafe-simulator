@@ -70,7 +70,9 @@ function Supplies({game:g,focus,onFocus,run,go}:PadProps) {
   const ids:readonly string[]=stockBays[focus.bay as StockBay]
   const id=focus.item && ids.includes(focus.item)?focus.item:ids[0]
   const item=byId.get(id)!
-  const [packs,set]=useState(1)
+  const [packs,setPacks]=useState(1)
+  const [received,mark]=useState(false)
+  const adjust=(n:number)=>{setPacks(n);mark(false)}
   const stock=g.inventory[id],held=stock.qty-freeQty(g,id)
   const price=Number((item.cost*packs).toFixed(2))
   const need=Math.max(0,Math.ceil((stock.par-stock.qty)/item.pack))
@@ -91,15 +93,19 @@ function Supplies({game:g,focus,onFocus,run,go}:PadProps) {
       </div>}
     <div className="boh-line">
       <div><strong>Order packs</strong><p>{qty(item.pack,item)} · {money(item.cost)} each</p></div>
-      <Count name="packs" value={packs} set={set} max={100}/>
+      <Count name="packs" value={packs} set={adjust} max={100}/>
     </div>
-    {need>0 && need!==packs && <button type="button" className="boh-link" onClick={()=>set(Math.min(100,need))}>
+    {need>0 && need!==packs && <button type="button" className="boh-link" onClick={()=>adjust(Math.min(100,need))}>
       Set to target · {need} {need===1?'pack':'packs'} <ArrowRight size={15}/>
     </button>}
-    <button type="button" className="boh-buy" disabled={price>g.money} onClick={()=>{
-      run(()=>buyStock(g,id,packs),'Received '+qty(item.pack*packs,item)+' · '+money(price),undefined,'pack')
-      set(1)
-    }}>Receive {qty(item.pack*packs,item)} · {money(price)}</button>
+    {received?<button type="button" className="boh-buy" onClick={()=>mark(false)}><Check size={16}/>Order again</button>:
+      <button type="button" className="boh-buy" disabled={price>g.money} onClick={()=>{
+        run(()=>{
+          const issue=buyStock(g,id,packs)
+          if(!issue){setPacks(1);mark(true)}
+          return issue
+        },'Received '+qty(item.pack*packs,item)+' · '+money(price),undefined,'pack')
+      }}>Receive {qty(item.pack*packs,item)} · {money(price)}</button>}
     {price>g.money && <p className="boh-alert">Only {money(g.money)} available</p>}
     <div className="boh-line">
       <div><strong>Target · {item.unit}</strong><p>{g.autoRestock?'Refill at dawn':'Auto order off'}</p></div>
