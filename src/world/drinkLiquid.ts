@@ -68,13 +68,18 @@ export function drinkBlend(p:ProductDesign,counter=false):Blend {
   const chocolate = ['mocha','cocoa'].includes(p.base) || p.flavor === 'chocolate'
   const tint = syrups[p.flavor]
   const strength = ['rose','berry','matcha','chocolate'].includes(p.flavor) ? .58 : .23
+  // Berry purée and rose syrup are stirred into the milk before the tea
+  // is poured. Keep whisked matcha green above the curls of tinted milk.
+  const petals=p.base==='matcha'&&(p.flavor==='rose'||p.flavor==='berry')
   const oat = milk && p.milk === 'oat'
   function adjust(n:number, amount:number) {
     const raw = oat ? blend(rgb(n),rgb(0xd6a86b),.11) : rgb(n)
     return tint ? blend(raw,rgb(tint),strength*amount) : raw
   }
   return {
-    low:adjust(a,1.17), middle:adjust(b,.81), high:adjust(c,.46), top:adjust(d,.76),
+    low:adjust(a,1.17),
+    middle:petals ? adjust(a,.27) : adjust(b,.81),
+    high:adjust(c,petals?.025:.46), top:adjust(d,petals?.065:.76),
     tea, blended, ice, chocolate, milk,
     opacity: counter&&tea ? .54 : ice ? milk ? .87 : p.base === 'lemonade' ? .64 : .78 : tea ? .82 : 1,
   }

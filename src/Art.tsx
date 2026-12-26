@@ -1,3 +1,4 @@
+import {seasonalPhotos} from './sim/seasons'
 import {housePour} from './sim/pours'
 import {Turntable} from './Turntable'
 import {underprint} from './identity/paper'
@@ -31,7 +32,9 @@ export function productImage(p:ProductDesign){
    p.base==='bread'&&p.topping==='sesame'?'-sesame':p.temp?'-'+p.temp:''
  const pattern=housePour(p)
  const design=pattern&&pattern!==housePour({...p,pour:undefined})?'-'+pattern:''
- return import.meta.env.BASE_URL+'catalog/'+p.base+suffix+design+'.webp'
+ const id=p.base+suffix+design
+ const seasonal=p.flavor&&!p.topping&&p.milk!=='oat'&&seasonalPhotos.has(id+'-'+p.flavor)
+ return import.meta.env.BASE_URL+'catalog/'+id+(seasonal?'-'+p.flavor:'')+'.webp'
 }
 function remember(signature:string,url:string){
  if(catalogue.size>=90)catalogue.delete(catalogue.keys().next().value!)

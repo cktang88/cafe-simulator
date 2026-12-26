@@ -117,3 +117,16 @@ test('matcha and mocha leave distinct rosetta leaves and flat whites have a hear
     Reflect.deleteProperty(globalThis,'document')
   }
 })
+
+test('berry and rose color the milk under the green tea in both studio and counter lighting',()=>{
+  for(const p of recipes.filter(r=>r.base==='matcha')){
+    for(const counter of [true,false])for(const flavor of ['berry','rose']){
+      const blend=drinkBlend({...p,flavor},counter)
+      const [red,green]=blend.top
+      assert.ok(green>red+16,'green surface')
+      assert.ok(blend.high[1]>blend.high[0]+20,'fresh pour')
+      assert.ok(blend.low[0]>blend.low[1]+48,'fruit in the milk')
+      assert.ok(blend.middle[1]>blend.low[1]+35,'lighter milk between layers')
+    }
+  }
+})
