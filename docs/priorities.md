@@ -1,8 +1,24 @@
-# Café Days production board
+# Café Days production and review board
 
-1. Protect the original project, check access and commit a runnable local build.
-2. Connect the identity designer and opening menu to a persistent day. Keep a fast path from naming the shop to serving a guest.
-3. Validate stock, pricing, staff, events, preparation, cash flow and closeout together. Simulate repeated days before tuning.
-4. Bring the floor, espresso bar, tea station, bakery and stockroom to life with real reference material. Evaluate the human animation at counter distance.
-5. Review renders independently, improve the least convincing details, test keyboard, touch and small screens, measure runtime and reduce load.
-6. Ship with reproducible checks, an asset record, design research, controls and a verified playable build.
+The playable branch is `main`. Verify each change in isolation first. The room render is for things a component check cannot settle, including sight lines, skin, shadows and the proportions of a whole shop. A reviewer other than the implementer should try the feature, send back reproducible issues, then inspect the fixes.
+
+| Priority | Player experience | Next check | Review evidence |
+|---|---|---|---|
+| 1 | Open a shop, serve, finish a day and keep the save | Independent playthrough, interruptions, impossible orders, imported saves, economics after repeated days | Simulation tests, management workflow and hot/iced prep replay |
+| 1 | Build a coherent place | Check the counter, dining room, light, printed identity and furniture from real player angles. Compare the four field studies with the seven original collections. | [127-image study](interior-study.md), GL studio check, seat routes, shelf and material tests |
+| 1 | Meet guests and work with staff | Review conversation from guest and cashier distance, eye contact, skin tone, gestures, handedness, clipping and floor contact | Isolated cast frames and rig tests followed by room passes |
+| 1 | Navigate without hunting through menus | Judge the setup, paper book, service HUD, receipts, guide and settings with keyboard and touch | Desktop, narrow portrait, landscape and no-WebGL checks |
+| 2 | Make the drinks, food and merchandise | Judge stock handoff and manual preparation. Check defaults, custom recipes, seasonal specials, wholesale and staff coverage | Recipe tests, catalog turntable, cup and tool clips |
+| 2 | Run the kitchen and stockroom | Tie physical shelves, chillers and ovens to stock and work in progress. Check expiry, oven loading and fulfillment. | Individual room tests and service integration |
+| 2 | Keep service responsive | Compare graphics at the same camera before and after each optimization, including cached frames and cleanup | [Software benchmarks](software-rendering.md), probe and station comparisons |
+| 2 | Audio and atmosphere | Check music and room mix, interruption, volume and browser unlock behavior, and the license record | Local audio tests and playback in the game |
+| 3 | Reproducible release | Refresh loading plates, documentation and references, run clean build, smoke checks and final independent review | Build archive and source link |
+
+## Iteration history
+
+- Doorway review flagged gaps above the storefront, repeat panels and missing window hardware. Added a street, glazing, catches, sill planting, interior prints and connected trim.
+- Interior review found a repeated grid of anonymous canisters and featureless wood flooring. Replaced the grid with five individually lit arrangements, added physical worktop cutouts and laid scanned boards.
+- Seating review found detached hairpin pads and fixed support lengths. Corrected the bends, ferrules and support heights, then checked all furniture profiles.
+- Cast review flagged blown highlights, wide eyes, a two-handed shrug and static gaze. Revised the eye shader, blink timing, gaze and conversation poses. Check again in service with moving staff.
+- Shift audit found visitors rarely shopping for a pastry or gift alone. Added explicit purchasing intentions, then checked 100 seeded shifts. Recheck demand under heavy discounts and stockouts.
+- Mobile review found hours, finance and gear difficult to discover. The Office now opens a complete directory, and short layouts expose all ten pages.
