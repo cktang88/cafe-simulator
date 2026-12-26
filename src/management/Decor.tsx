@@ -1,9 +1,8 @@
 import { Check, Move, Plus, SwatchBook, ChevronRight, X } from 'lucide-react'
 import { useState } from 'react'
-import { sceneUrl } from '../Art'
 import {
   comfort, decorCatalog, furnitureQuote, LAYOUT_COLUMNS, occupied, placeFurniture,
-  seats, setTheme, swapFurniture, themes, type Game,
+  seats, setComfort, comfortQuote, swapFurniture, themes, type Game,
 } from '../sim'
 import { cash, Choices, Metric, type PanelProps } from './common'
 import './decor.css'
@@ -89,32 +88,34 @@ export function FurnitureArt({id}: {id: string}) {
   </svg>
 }
 
-function Themes({game, change}: PanelProps) {
+function Installations({game, change}: PanelProps) {
   const [id, select] = useState(game.decor.theme)
   const selected = themes.find(t => t.id === id)!
-  const active = id === game.decor.theme && !game.decor.design
-  const owned = game.decor.unlocked.includes(id)
+  const active = id === game.decor.theme
+  const charge = comfortQuote(game,id)
+  const after = comfort({...game,decor:{...game.decor,theme:id}})
   return <div className="mg-stack">
-    <figure className="mg-room">
-      <img src={sceneUrl(id)} alt={selected.name + ' interior preview'}/>
-      <figcaption><span>{active ? 'Current interior' : 'Preview'}</span><h3>{selected.name}</h3></figcaption>
-    </figure>
-    <div className="mg-styles">
-      {themes.map(t => <button type="button" key={t.id} aria-pressed={t.id === id} onClick={() => select(t.id)}>
-        <img src={sceneUrl(t.id)} alt=""/>
-        <span>
-          <strong>{t.name}</strong>
-          <small>{game.decor.theme === t.id && !game.decor.design ? 'In use' : game.decor.unlocked.includes(t.id) ? 'Owned' : cash(t.cost)}</small>
-        </span>
-      </button>)}
+    <h3>Comfort upgrades</h3>
+    <p className="mg-copy">The work goes behind the walls. Your furniture and finishes stay as designed. Choose colors and materials in the studio.</p>
+    <div className="installation-list">
+      {themes.map(t => {
+        const cost=comfortQuote(game,t.id)
+        return <button type="button" key={t.id} aria-pressed={t.id===id} onClick={()=>select(t.id)}>
+          <span><strong>{t.installation}</strong><small>{t.description}</small></span>
+          <span>{t.comfort?'+'+t.comfort:'Base'}<small>{game.decor.theme===t.id?'In use':cost?cash(cost):'Owned'}</small></span>
+        </button>
+      })}
     </div>
     <div className="mg-between">
-      <p className="mg-copy">Owned interiors can be reused for free.</p>
-      <button type="button" className="mg-primary" disabled={active || game.phase !== 'planning' || (!owned && selected.cost > game.money)}
-        onClick={() => change(() => setTheme(game, id))}>
-        {active ? <><Check size={15}/> In use</> : owned ? 'Apply theme' : 'Buy & apply · ' + cash(selected.cost)}
+      <div><strong>Comfort {comfort(game)} → {after}</strong>
+        {charge>0&&charge<selected.cost&&<p className="mg-copy">{cash(selected.cost-charge)} credit for existing work.</p>}
+      </div>
+      <button type="button" className="mg-primary" disabled={active || game.phase !== 'planning' || charge>Math.max(0,game.money)}
+        onClick={() => change(() => setComfort(game, id))}>
+        {active ? <><Check size={15}/> In use</> : !charge ? 'Use installation' : 'Buy & apply · ' + cash(charge)}
       </button>
     </div>
+    {charge>Math.max(0,game.money)&&<p className="mg-copy">You need {cash(charge-game.money)} more for this work.</p>}
   </div>
 }
 
@@ -193,7 +194,7 @@ export default function Decor(props: PanelProps) {
     </button>
     <div className="mg-between">
       <Choices name="Décor section"  value={mode} onChange={setMode} options={[
-        {id:'layout', name:'Floor plan'}, {id:'themes',name:'Interiors'},
+        {id:'layout', name:'Floor plan'}, {id:'comfort',name:'Comfort'},
       ]}/>
       <div className="mg-metrics">
         <Metric name="Occupied">{occupied(game)} / {seats(game)}</Metric>
@@ -201,7 +202,7 @@ export default function Decor(props: PanelProps) {
       </div>
     </div>
     {game.phase !== 'planning' && <p className="mg-callout">Preview your ideas now and make changes before opening.</p>}
-    {mode === 'layout' ? <Layout {...props}/> : <Themes {...props}/>}
+    {mode === 'layout' ? <Layout {...props}/> : <Installations {...props}/>}
     {seats(game) > 18 && <p className="mg-callout mg-warn">More than 18 seats crowds the floor and reduces comfort.</p>}
   </div>
 }
