@@ -3,6 +3,10 @@ import {useEffect,useReducer,useState,useRef,type ReactNode} from 'react'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/fraunces'
 import '@fontsource-variable/fraunces/wght-italic.css'
+import '@fontsource-variable/caveat'
+import '@fontsource-variable/cormorant-garamond'
+import '@fontsource-variable/cormorant-garamond/wght-italic.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
 import './base.css'
 import './game.css'
 import { ArrowRight,Check,Coffee,Settings2,Volume2,VolumeX,X, CircleHelp, DoorClosed } from 'lucide-react'
@@ -14,6 +18,7 @@ import {Desk,Journal,Report,Settings,Situation,tabs,Guide} from './menus'
 import {art} from './Art'
 import {Floor} from './Floor'
 import {Manual} from './Manual'
+import './opening.css'
 
 function App(){
  const [save,setSave]=useState(load)
@@ -116,7 +121,12 @@ function App(){
  return <main className="game">
  <div className="world" inert={blocked}>
  {!playing&&!setup&&<>
- <div className="wordmark"><Coffee strokeWidth={1.6} size={30}/> Café Days</div>
+ <div className="wordmark" aria-label="Café Days">
+ <svg viewBox="0 0 54 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">
+ <path d="M12 20h28c0 11-4 17-13 17S12 31 12 20Zm28 3q9-2 7 4-1 5-10 5M8 38q19 4 38 0M22 16c4-5-4-5 1-10m5 10c7-6-5-7 2-14m4 14q3-2 1-6"/>
+ <path d="m8 9 1 4 4 1-4 1-1 4-1-4-4-1 4-1zm34-5 1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="currentColor" strokeWidth=".5"/>
+ </svg>
+ <span>Café Days</span></div>
  {controls}
  {edit&&<button className="glass cancel-brand" onClick={()=>setEdit(false)}>Cancel</button>}
  <BrandEditor initial={g.brand} edit={edit} save={b=>{g.brand=b;if(!edit){save.stage='menu';setTab('menu')}setEdit(false);persist();draw()}}/>

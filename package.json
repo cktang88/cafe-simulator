@@ -20,8 +20,11 @@
   },
   "homepage": "https://github.com/cktang88/cafe-simulator#readme",
   "dependencies": {
+    "@fontsource-variable/caveat": "^6.0.0",
+    "@fontsource-variable/cormorant-garamond": "^6.0.0",
     "@fontsource-variable/dm-sans": "^6.0.0",
     "@fontsource-variable/fraunces": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.0",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
