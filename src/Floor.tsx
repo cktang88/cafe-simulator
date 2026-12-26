@@ -195,7 +195,7 @@ export function Floor(props:Props){
  {!back&&<div className="side-tools">
  {planning&&<button className="open-studio" aria-label="Design studio" title="Design studio (D)" onClick={()=>go('studio')}><SwatchBook size={20}/><span>Design</span></button>}
  <button aria-label="Walk around" title={unavailable?"Walking requires WebGL 2":"Walk around (W)"} disabled={unavailable} onClick={()=>walk(true)}><Footprints size={19}/>{planning&&<span>Walk</span>}</button>
- <button title="How to play (H)" aria-label="How to play" onClick={()=>show('guide')}><CircleHelp size={19}/></button>
+ <button title="How to play (H)" aria-label="How to play" onClick={()=>show('guide')}><CircleHelp size={19}/>{planning&&floor&&g.day===1&&!action&&<span className="pocket-guide">First shift guide</span>}</button>
  <button title="Shift journal (J)" aria-label="Shift journal" onClick={()=>show('journal')}><NotebookTabs size={19}/></button>
  {!planning&&g.phase==='open'&&<button title="Close early" aria-label="Close early" onClick={()=>show('closing')}><DoorOpen size={19}/></button>}
  </div>}
