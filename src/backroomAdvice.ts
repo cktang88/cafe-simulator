@@ -1,3 +1,4 @@
+import {reliefRequest} from './sim/relief'
 import { available, bake, BATCH_SIZE, editProduct, fixedCosts, freeQty, ingredients, MAX_SPECIALS, openingHelp, productionQuote, type Game, type Product, type Result } from './sim'
 import { cents } from './sim/common'
 import { ingredientCost } from './sim/inventory'
@@ -122,6 +123,8 @@ export function openingAction(g:Game){
     return {note:'Low cash',label:'Check shifts',target:'staff'}
   if(g.preorder)return {note:'At opening',label:'Team pickup',target:'menu'}
   if(supplierOffer(g,help))return {note:'No drinks',label:'Check credit',target:'finance'}
+  const request=reliefRequest(g)
+  if(request)return {note:'From '+request.person.name.split(' ')[0],label:'Shift request',target:'staff'}
   const aging=ingredients.filter(item=>g.inventory[item.id].lots[0]?.expires===g.day+1)
   const atRisk=(item:typeof ingredients[number])=>agingLot(g,item.id,1)*item.cost/item.pack
   for(const item of aging.sort((a,b)=>atRisk(b)-atRisk(a))){

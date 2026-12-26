@@ -29,6 +29,8 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  const earnings=margin(l)
  const direct=teamTips(l)
  const team=g.staff.filter(e=>e.hired)
+ const relief=l.relief
+ const trial=relief?.cover?.trial&&g.staff.find(e=>e.id===relief.cover!.id)
  const shorter=team.length>1&&team.find(e=>e.endHour-e.startHour>1&&
    team.some(other=>other!==e&&other.startHour<=e.startHour&&other.endHour>=e.endHour))
  const adjustments:[string,number][]=[
@@ -60,6 +62,10 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     {!!direct&&<p>Guests tipped the team {money(direct)} directly.</p>}
    </details>
    {g.day%7===0&&<WeekTape game={g}/>}
+   {relief&&!relief.keep&&<p>
+     {trial&&<>Paid trial · {trial.name} served {l.byEmployee?.[trial.id]??0}. </>}
+     Usual shifts resume tomorrow.
+   </p>}
    {earnings<0&&shorter&&<p className="issue">Shifts overlap. Shortening {shorter.name.split(' ')[0]}’s shift in Team saves {money(shorter.wage)} per hour.</p>}
    {!!g.supplierDebt&&<p>Supplier balance · {money(g.supplierDebt)}</p>}
    {l.lost>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>reason+' '+n).join(' · ')}</p>}

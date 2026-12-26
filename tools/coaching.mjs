@@ -4,13 +4,13 @@ import {strict as assert} from 'node:assert'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
-import {chooseEvent,createGame,nextDay,openDay,tick,validateGame} from '../src/sim/index.ts'
+import {chooseEvent,createGame,hire,nextDay,openDay,projectedWages,tick,validateGame} from '../src/sim/index.ts'
 import {key} from '../src/state.ts'
 
 const output=process.env.FRAMES||'frames/coaching'
 await mkdir(output,{recursive:true})
 const server=await createServer({
-  logLevel:'error',cacheDir:'node_modules/.vite-coaching',
+  logLevel:'error',cacheDir:'node_modules/.vite-coaching-book',
   server:{host:'127.0.0.1',port:0,watch:null,hmr:false},
   plugins:[{name:'roster-without-webgl',enforce:'pre',configureServer(vite){
     vite.middlewares.use('/stage',(_,res)=>{
@@ -25,7 +25,7 @@ await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
 try{
   const page=await browser.newPage({viewport:{width:1312,height:800},hasTouch:true,reducedMotion:'reduce'})
-  page.setDefaultTimeout(45000)
+  page.setDefaultTimeout(60000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   const button=(name,el=page)=>el.getByRole('button',{name,exact:typeof name==='string'}).last()
@@ -37,13 +37,13 @@ try{
     localStorage.setItem('cd.sound','off')
     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({stage:'play',game:g}))
   },{g:createGame(26),key})
-  const load=async g=>{
+  const load=async (g,team=true)=>{
     assert.ok(validateGame(g))
     // Avoid a pagehide write from the prior in-game save.
     await page.goto(new URL('stage',server.resolvedUrls.local[0]).href)
     await page.evaluate(({g,key})=>localStorage.setItem(key,JSON.stringify({stage:'play',game:g})),{g,key})
     await page.goto(server.resolvedUrls.local[0])
-    await tap('Team')
+    if(team)await tap('Team')
   }
   const shot=async(label,el)=>{
     await page.evaluate(()=>document.fonts.ready)
@@ -52,10 +52,10 @@ try{
     const width=page.viewportSize().width
     const issue=await page.evaluate(()=>{
       const issues=[]
-      for(const e of document.querySelectorAll('.team-book,.crew,button,.practice-stamps,.crew-subjects,.crew-note,.crew-lesson,.crew-live-lesson,.mg,.mg-staff-card')){
+      for(const e of document.querySelectorAll('.team-book,.crew,button,.practice-stamps,.crew-subjects,.crew-note,.cover-booked,.cover-request,.cover-actions,.crew-lesson,.crew-live-lesson,.mg,.mg-staff-card')){
         if(!e.closest('.mg'))continue
         if(e.clientWidth<e.scrollWidth-2)issues.push('overflow '+e.className)
-        if(e.matches('.crew-subjects button,.crew-lesson button,.applicant .mg-primary')){
+        if(e.matches('.cover-actions button,.cover-booked button,.crew-subjects button,.crew-lesson button,.applicant .mg-primary')){
           const b=e.getBoundingClientRect()
           if(b.width<40||b.height<39)issues.push('small '+e.textContent)
         }
@@ -128,6 +128,57 @@ try{
   await tap('Register',theo)
   assert.equal((await read()).staff[2].learning,'counter')
   assert.equal((await read()).staff[2].practice.coffee,12)
+  const week=createGame(91)
+  assert.equal(hire(week,'jo'),null)
+  const close=()=>{
+    while(week.phase!=='report'){
+      if(week.event)assert.equal(chooseEvent(week,week.event.options.findIndex(o=>!o.cost)),null)
+      tick(week,1200)
+    }
+  }
+  while(week.day<5){
+    assert.equal(openDay(week),null)
+    close()
+    assert.equal(nextDay(week),null)
+  }
+  await load(week,false)
+  await tap(/Shift request/)
+  const note=page.locator('.cover-request')
+  const select=note.locator('select')
+  await select.selectOption('mei')
+  await sweep('request',note)
+  await tap('Keep shifts',note)
+  assert.equal((await read()).today.relief.keep,true)
+  await tap('Undo',page.locator('.cover-booked'))
+  await select.selectOption('owner')
+  await tap('Cover today',note)
+  assert.equal(projectedWages(await read()),96)
+  assert.equal(await portrait('Jo Silva').getByLabel('Finish').count(),0)
+  await tap('Undo',page.locator('.cover-booked'))
+  assert.equal(projectedWages(await read()),128)
+  await select.selectOption('mei')
+  await tap('Book trial',note)
+  assert.equal(projectedWages(await read()),126)
+  await page.reload()
+  await tap('Team')
+  await page.locator('.cover-booked').waitFor()
+  await tap(/^Mei/,page.getByRole('group',{name:'Choose an employee'}))
+  assert.equal(await portrait('Mei Chen').getByLabel('Finish').count(),0)
+  assert.match(await portrait('Mei Chen').innerText(),/Paid trial/)
+  await sweep('trial',page.locator('.cover-booked'))
+  Object.assign(week,await read())
+  assert.equal(openDay(week),null)
+  close()
+  assert.ok(week.today.byEmployee.mei>0)
+  assert.ok(!week.staff[1].hired)
+  assert.equal(nextDay(week),null)
+  await load(week)
+  assert.match(await portrait('Jo Silva').innerText(),/Thanks for the cover/)
+  await tap(/Review Mei/)
+  assert.match(await portrait('Mei Chen').innerText(),/Yesterday’s trial/)
+  await tap(/^Hire/,portrait('Mei Chen'))
+  assert.ok((await read()).staff[1].hired)
+  console.log('Reviewed an optional request, back to original shifts, solo cover, trial wages and recovery')
   assert.deepEqual(errors,[])
   console.log('Reviewed applicants, practice, return visits, teaching and next skill at',views.length,'sizes')
 }finally{

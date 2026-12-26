@@ -1,0 +1,37 @@
+.cover-booked,.cover-request {margin-top:12px;color:var(--book)}
+.mg .cover-booked {display:flex;align-items:center;justify-content:space-between;gap:6px;border-block:1px dashed var(--rule);padding-block:5px}
+.mg .cover-booked small,.mg .cover-request small {display:block;font:500 12px/1.35 var(--sans);color:var(--ink)}
+.mg .cover-booked .mg-link {flex:none}
+.mg .cover-request {
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,37%);gap:clamp(12px,3cqi,32px);
+ padding:clamp(12px,2.4cqi,22px);
+ background:linear-gradient(145deg,#fffcf0ac,#d9ba8118),var(--grain);
+ background-blend-mode:multiply;background-size:auto,250px;
+ border-inline-start:3px solid var(--book);
+ box-shadow:0 1px 1px #68420b42,0 3px 8px #65421414;
+ scroll-margin-block:10px
+}
+.mg .cover-story {display:flex;gap:12px;align-self:center;align-items:flex-start}
+.mg .cover-story img {width:48px;aspect-ratio:.9;object-fit:cover;object-position:center 23%;border:3px solid #fffef6;box-shadow:0 1px 4px #55341752;transform:rotate(-4deg)}
+.mg .cover-story strong,.mg .cover-booked strong {font:680 18px/1.08 var(--display)}
+.mg .cover-story blockquote {margin:6px 0;font:italic 510 clamp(17px,2.45cqi,22px)/1.13 var(--display);max-width:36ch}
+.mg .cover-actions {display:grid;gap:6px;align-content:center}
+.mg .cover-actions .mg-field {display:flex;flex-direction:row;gap:6px;align-items:center;min-width:0}
+.mg .cover-actions .mg-field span {font-size:12px;max-width:48px}
+.ledger .mg .cover-actions .mg-field select {flex:1;min-width:0;height:43px;font-size:13px}
+.mg .cover-actions>div:last-child {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mg .cover-actions .mg-primary {padding-inline:12px}
+.mg .rota-label {display:block;color:var(--mg-clay);line-height:1.35;font-size:12px}
+@container desk (max-width:620px) {
+ .mg .cover-request {grid-template-columns:1fr}
+ .mg .cover-story img {width:39px}
+ .mg .cover-story {gap:9px}
+ .mg .cover-actions .mg-field span {max-width:unset}
+}
+@container desk (max-width:330px) {
+ .mg .cover-actions .mg-field span {max-width:44px}
+ .ledger .mg .cover-actions .mg-field select {font-size:12px}
+ .mg .cover-story img {display:none}
+ .mg .cover-actions button {font-size:12px;padding-inline:8px}
+ .mg .cover-booked strong {font-size:16px}
+}

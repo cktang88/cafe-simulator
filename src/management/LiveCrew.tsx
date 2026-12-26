@@ -1,3 +1,4 @@
+import {RotaLabel} from './ReliefNote'
 import {LivePractice,ShiftNote} from './Coaching'
 import {ArrowRight,Clock3} from 'lucide-react'
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
@@ -75,6 +76,7 @@ function Workmate({assignment:a,game:g,change,go}:{assignment:Assignment}&Pick<P
   return <article aria-label={p.name} className="live-workmate">
     {selected?<button className="watch-ticket" onClick={()=>go('visit:ticket/'+selected.id)}
       aria-label={'View '+selected.customer+' with '+p.name}>{contents}</button>:<div className="watch-ticket">{contents}</div>}
+    <RotaLabel game={g} person={p}/>
     {a.slowed&&<small>{p.name.split(' ')[0]} is slowing down late in the shift.</small>}
     <LivePractice game={g} person={p}/>
     <ShiftNote game={g} person={p}/>

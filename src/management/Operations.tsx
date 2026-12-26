@@ -1,3 +1,5 @@
+import {ReliefNote,RotaLabel} from './ReliefNote'
+import {coverLocked,trialShift} from '../sim/relief'
 import {Application,Coaching,ShiftNote} from './Coaching'
 import {guestPhoto} from '../guestPhoto'
 import {
@@ -34,7 +36,11 @@ function HourPicker({name, min, max, value, onChange, disabled}: {
 function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'change'> & {person: Employee; recruit: (p: Employee) => void}) {
   const [confirm, setConfirm] = useState(false)
   const {startHour, endHour, role, hired, name, wage, id} = person
-  const locked = game.phase !== 'planning'
+  const previous=game.history.at(-1)
+  const trial=previous?.relief?.cover
+  const trialHere=!hired&&trial?.trial&&trial.id===id&&!!previous?.hours?.[id]
+  const cover = coverLocked(game,id)
+  const locked = game.phase !== 'planning' || cover
   const full = game.staff.filter(s => s.hired).length >= MAX_STAFF
   const trained = person.speed === 100 && person.hospitality === 100
   const trainedToday = person.trainedDay === game.day
@@ -54,7 +60,9 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
       <div className="mg-copy">{cash(wage)}/h · {hired ? person.served + ' served' : job.name}</div>
       {hired && <p className="mg-copy">{person.bio}</p>}
     </div>
-    {!hired && <Application person={person}/>}
+    {trialHere?<p className="mg-copy application-note">
+      Yesterday’s trial · {previous.byEmployee?.[id]??0} served in {previous.hours![id]}h · {cash(previous.staffTips?.[id]??0)} tips
+    </p>:!hired&&<Application person={person}/>}
     <div className="skills">
       {[['Speed',person.speed],['Hospitality',person.hospitality]].map(([stat,value]) =>
         <div key={stat}>
@@ -67,6 +75,8 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
         <div>{overtime ? 'Finishing a ticket' : onDuty(game,person) ? 'On duty' : (endHour-startHour)+'h shift'} · <b>{cash(bill)} wages</b></div>
         <small>{Number.isFinite(target) ? '~'+target+' items to cover' : 'No margin to cover wages'}</small>
       </div>
+      <RotaLabel game={game} person={person}/>
+      {cover?<small>{job.name} · {job.description}</small>:<>
       <div className="shift-time">
         <HourPicker name="Start" min={game.openHour} max={game.closeHour - 1} value={startHour} disabled={locked}
           onChange={hour => assign(hour, Math.max(hour + 1, Math.min(endHour, hour + 10)))}/>
@@ -85,7 +95,8 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
         <Picker name="Role" value={role} options={roles} disabled={locked} onChange={job => assign(startHour, endHour, job as Role)}/>
         <small>{job.description}</small>
       </div>
-      {!locked && <>
+      </>}
+      {game.phase==='planning'&&!trialShift(game,id)&&<>
         <Coaching game={game} person={person} change={change}/>
         <button type="button" className="mg-button" data-purchase onClick={() => change(() => train(game, id))}
           disabled={trained || trainedToday || game.money < TRAIN_COST}>
@@ -95,13 +106,13 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
         </button>
         {!trained && !trainedToday && trainingBudget!==null && trainingBudget<0 && game.money>=TRAIN_COST &&
           <small className="mg-warn">Training puts you {cash(-trainingBudget)} over budget.</small>}
-        {confirm ? <div className="mg-between">
+        {!cover&&(confirm ? <div className="mg-between">
           <span className="mg-copy">Let {name.split(' ')[0]} go?</span>
           <div className="mg-row">
             <button type="button" className="mg-button" onClick={() => setConfirm(false)}>Cancel</button>
             <button type="button" className="mg-danger" data-purchase onClick={() => change(() => fire(game, id))}>Dismiss</button>
           </div>
-        </div> : <button type="button" className="mg-link mg-warn" onClick={() => setConfirm(true)}>End employment</button>}
+        </div> : <button type="button" className="mg-link mg-warn" onClick={() => setConfirm(true)}>End employment</button>)}
       </>}
     </> : <button type="button" className="mg-primary" data-purchase disabled={locked || full} onClick={() => recruit(person)}>
       <UserPlus size={16}/>{full ? 'Team full' : locked ? 'Tomorrow' :
@@ -174,7 +185,10 @@ function Coverage({game,go}:{game:Game,go?:PanelProps['go']}){
 
 export function Staff({game, change, go}: PanelProps) {
   const hired = game.staff.filter(s => s.hired)
-  const applicants = game.staff.filter(s => !s.hired)
+  const previous=game.history.at(-1)
+  const coverYesterday=previous?.relief?.cover
+  const trial=coverYesterday?.trial&&game.staff.find(p=>!p.hired&&p.id===coverYesterday.id)
+  const applicants = game.staff.filter(s => !s.hired).sort((a,b)=>Number(b===trial)-Number(a===trial))
   const list = useRef<HTMLDivElement>(null)
   const [selected, select] = useState('')
   const [browse, showApplicants] = useState(false)
@@ -208,7 +222,7 @@ export function Staff({game, change, go}: PanelProps) {
     coverage={game.phase==='open'&&<Coverage game={game} go={go}/>}/>
   return <div className="team-book" ref={list}>
     <div className="staff-cost" role="status">
-      <span>{hired.length} of {MAX_STAFF} hired</span>
+      <span>{game.today.relief?.cover?.trial?hired.length-1+' hired · 1 trial':hired.length+' of '+MAX_STAFF+' hired'}</span>
       <strong>{cash(projectedWages(game))} wages</strong>
       <LinkButton onClick={()=>go('hours')}>{timeLabel(game.openHour)} – {timeLabel(game.closeHour)}</LinkButton>
     </div>
@@ -217,6 +231,7 @@ export function Staff({game, change, go}: PanelProps) {
     {remaining!==null && remaining<0 && <button type="button" className="mg-link mg-warn" onClick={()=>go('finance')}>
       {cash(-remaining)} over today’s budget · Review
     </button>}
+    <ReliefNote game={game} change={change}/>
     <div className={'crew'+(current?' staffed':'')}>
       {current && <OwnerPlan game={game} change={change} go={go}/>}
       {current && <div className="crew-slip">
@@ -234,7 +249,7 @@ export function Staff({game, change, go}: PanelProps) {
           onClick={()=>{
             showApplicants(!browse)
             requestAnimationFrame(()=>candidates.current?.scrollIntoView({block:'nearest'}))
-          }}>{browse?'Back to shift cover':'View applicants'}</button> : <h3>Applicants</h3>}
+          }}>{browse?'Back to shift cover':trial?'Review '+trial.name.split(' ')[0]+'’s trial & applicants':'View applicants'}</button> : <h3>Applicants</h3>}
         {(!current||browse)&&<div className="candidate-list">
           {applicants.map(person => <StaffCard key={person.id} game={game} change={change} person={person} recruit={recruit}/>)}
           {cover && <aside className="shift-note">
@@ -429,7 +444,8 @@ export function Hours(props:PanelProps){
 
 function PlanHours({game, change, go}: PanelProps) {
   const {openHour, closeHour} = game
-  const locked = game.phase !== 'planning'
+  const cover = !!game.today.relief&&!game.today.relief.keep&&game.phase==='planning'
+  const locked = game.phase !== 'planning'||cover
   const [prior, remember] = useState<{open:number;close:number;staff:Employee[]}|null>(null)
   const set = (start: number, end: number) => {
     if (start===openHour && end===closeHour) return
@@ -463,7 +479,7 @@ function PlanHours({game, change, go}: PanelProps) {
     <div className="mg-between">
       <div className="mg-stack mg-tight">
         <h3>{weekday(game.day)} · {game.weather}</h3>
-        <p className="mg-copy">{locked ? 'Adjust hours tomorrow before opening.' : 'Repeats daily until you change it.'}</p>
+        <p className="mg-copy">{cover ? <LinkButton onClick={()=>go('staff')}>Undo cover in Team to edit hours</LinkButton> : locked ? 'Adjust hours tomorrow before opening.' : 'Repeats daily until you change it.'}</p>
       </div>
       <div className="mg-row mg-hours">
         <HourPicker name="Open" min={MIN_HOUR} max={MAX_HOUR - 1} value={openHour} disabled={locked}
