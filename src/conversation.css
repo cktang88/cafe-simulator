@@ -17,6 +17,12 @@
 .counter-talk .replies button{display:flex;align-items:center;justify-content:flex-start;gap:15px;width:100%;text-align:left;padding:13px 4px;border-top:1px solid var(--impression);font:510 15px/1.28 var(--sans);color:#3f3026;transition:.16s}
 .counter-talk .replies span{flex:1;overflow-wrap:anywhere}
 .counter-talk .replies b{display:block;letter-spacing:.115em;text-transform:uppercase;font-size:10px;margin-bottom:4px;color:#804c2d}
+.counter-talk .replies small{display:block;font-weight:600;margin-top:3px;color:#805334}
+.counter-talk .replies button:disabled{color:#756554;background:none;cursor:default;opacity:.8}
+.ticket[data-issue] .total{padding-block:3px}
+.ticket .check-cup{display:flex;align-items:center;gap:6px;color:#7e361a;font:700 13px var(--sans);min-height:38px;background:#90461513;border-bottom:1px solid #90461570;padding:4px 9px}
+.ticket .check-cup:hover{background:#90461526}
+.ticket .adjusted{color:#7e361a;letter-spacing:-.02em}
 .counter-talk .replies button:hover,.counter-talk .replies button:focus-visible{background:#304c3712;color:#1d432c}
 .counter-talk .replies svg,.counter-talk .talk-pause button{color:#224636}
 .counter-talk .talk-pause{display:flex;align-items:center;gap:6px;border-top:1px solid var(--impression);font-size:12px;color:#6e543a;padding-top:10px}
@@ -44,6 +50,7 @@
  .modal .counter-talk blockquote{font-size:19px}
  .service .dialogue{max-width:calc(100vw - 378px)}
  .counter-talk:has(.solid) .caller{grid-row:1/3}
+ .counter-talk:has(.solid) blockquote{margin-right:32px}
 }
 @media(min-width:761px) and (max-width:1000px) and (min-height:561px){
  .service .dialogue{width:35vw;max-height:36dvh}

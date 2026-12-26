@@ -14,6 +14,8 @@ import './floor.css'
 import './handoff.css'
 import {Speaker} from './Conversation'
 import {guestLine} from './sim/dialogue'
+import {amountDue,discount} from './sim/cupCheck'
+import {remedies} from './sim/remake'
 
 type Props=PanelProps&{
  speaker?:string,
@@ -72,6 +74,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass}:
  const extra=o.total-o.items.reduce((v,p)=>v+p.price*p.qty,0)
  const {remain,seconds}=patience(g,o,speed)
  const blocker=orderBlocker(g,o)
+ const issue=remedies(g,o)
  const until=ownerUntil(g,o)
  const queued=o.passed&&g.staff.some(person=>onDuty(g,person))
  const handover=until?Math.ceil((until-g.time)/MINUTES_PER_SECOND/speed):0
@@ -81,7 +84,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass}:
  const number=o.id.slice(o.id.lastIndexOf('-')+1).padStart(3,'0')
  return <div className="order-slip">
  <div className="check-clip" aria-hidden="true"/>
- <section className="ticket" data-owner={until?true:undefined} data-length={o.items.length} aria-label="Selected ticket">
+ <section className="ticket" data-owner={until?true:undefined} data-issue={issue?true:undefined} data-length={o.items.length} aria-label="Selected ticket">
  <div className="order-id"><span>ORDER Nº {number}</span><span>{formatTime(o.arrivedAt)}</span></div>
  <div className="ticket-heading"><div><span className="eyebrow">{o.regular?'Visit '+((g.regulars[o.customer]??0)+1)+' · ':''}{o.persona}</span><h2><Speaker order={o} open={()=>show('talk')}/></h2></div>
  <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
@@ -99,16 +102,20 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass}:
  </div>
  {overflow&&<button className="ticket-more" onClick={()=>lines.current?.scrollBy({top:lines.current.clientHeight*.75,behavior:'smooth'})}>More items below ↓</button>}
  {o.modifier&&<div className="modifier"><span>{o.modifier}</span>{extra>.001&&<span className="price">+{money(extra)}</span>}</div>}
- <div className="total">{until&&!decline?
+ <div className="total">{issue?
+   <button className="check-cup" onClick={()=>show('talk')}><Coffee size={16}/>Check drink</button>:
+   o.remedy==='credit'?<span className="adjusted">25% off one · −{money(discount(o))}</span>:
+   o.remedy==='remake'?<span>Fresh cup</span>:until&&!decline?
    <button className="pass-ticket" onClick={()=>pass(o)}><Users size={14}/>Pass to team</button>:<span>Total</span>}
  {o.status==='waiting'&&!decline&&<button className="decline" onClick={()=>set(true)}>Decline order</button>}
- <b>{money(o.total)}</b></div>
+ <b>{money(amountDue(o))}</b></div>
  <div className="ticket-buttons">
  {decline&&o.status==='waiting'?<><p>Turn away {o.customer}?</p><div className="row"><button onClick={()=>set(false)}>Keep order</button><button className="mini danger" onClick={()=>change(()=>dismissOrder(g,o.id))}>Decline</button></div></>:<>
  {o.status==='waiting'?blocker?<><p className="problem">{blocker}</p>{!blocker.includes('current order')&&<button className="solid wide" onClick={()=>go('stock')}>Check stock</button>}</>:<>
  <button className="solid wide" onClick={quick}><Coffee size={18}/>Quick prep</button>
  <button className="outline wide" onClick={manual}><Sparkles size={17}/>Make by hand</button></>:
- o.status==='making'?<div className="making">{worker?worker.name+' is preparing':'Preparing'}…<div><span style={{width:progress+'%'}}/></div></div>:
+ o.status==='making'?<div className="making">{worker?worker.name+(o.remedy?' is remaking one drink':' is preparing'):
+   o.remedy?'Remaking one drink':'Preparing'}…<div><span style={{width:progress+'%'}}/></div></div>:
  <button className="solid wide serve" onClick={quick}><HandCoins size={20}/> Serve {o.customer}</button>}
  {first&&o.status==='waiting'&&!blocker&&!until&&<p className="first-tip">Earn extra tips by making it by hand.</p>}
  </>}
@@ -223,7 +230,7 @@ export function Floor(props:Props){
  <Face id={q.portrait}/><span><b>{q.customer}</b><small>{q.status==='ready'?'Ready':q===preferred?'Yours':q.status==='waiting'?(q.passed&&hired.length?'Passed to team':'Waiting'):q.assigned==='player'?'In prep':g.staff.find(s=>s.id===q.assigned)?.name}</small></span>
  {q===preferred&&<Star className="your-star" size={15} fill="currentColor"/>}
  {q.status==='ready'&&<Check size={16}/>}</button>)}</div></div>
- <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span>{!o.reply&&<button className="invite" onClick={()=>show('talk')}>Reply <small>T</small></button>}<p>“{guestLine(g,o)}”</p></div>
+ <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span>{!o.remedy&&(!o.reply||remedies(g,o))&&<button className="invite" onClick={()=>show('talk')}>Reply <small>T</small></button>}<p>“{guestLine(g,o)}”</p></div>
  <Ticket key={o.id} {...props} ticket={o}/>
  </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/MINUTES_PER_SECOND/speed))+'s'}</div>}
  {paused&&<button className="unpause" onClick={pause}><Play size={18}/>Resume</button>}

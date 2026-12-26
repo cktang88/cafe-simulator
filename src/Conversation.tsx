@@ -1,6 +1,8 @@
-import {ArrowRight, CheckCheck, Clock3, MessageCircle, MessagesSquare} from 'lucide-react'
-import type {Game,Order} from './sim'
-import {guestLine,prompts,replies,respond} from './sim/dialogue'
+import {ArrowRight, CheckCheck, Clock3, Coffee, MessageCircle, MessagesSquare, ReceiptText} from 'lucide-react'
+import {money,type Game,type Order} from './sim'
+import {counterLine,prompts,replies,respond} from './sim/dialogue'
+import {makeRight,remedies} from './sim/remake'
+import {amountDue} from './sim/cupCheck'
 import './conversation.css'
 
 const captions={chat:'Small talk',confirm:'Read it back',quick:'Keep it brief'}
@@ -11,14 +13,19 @@ export function Conversation({game:g,order:o,change,close}:{
 }){
   const options=prompts(g,o)
   const count=g.regulars[o.customer]??0
+  const issue=remedies(g,o)
+  const line=counterLine(g,o)
+  const label=issue?'Check one drink':o.remedy==='credit'?'New total · '+money(amountDue(o)):
+    o.remedy==='remake'?'Fresh cup · '+(o.status==='ready'?'Ready':'In prep'):o.persona
   return <div className="counter-talk">
     <div className="caller">
       <img src={import.meta.env.BASE_URL+'people/portrait'+o.portrait+'.webp'} alt=""/>
-      <div><span className="eyebrow">{count?'Visit '+(count+1)+' · ':''}{o.persona}</span>
+      <div><span className="eyebrow">{count?'Visit '+(count+1)+' · ':''}{label}</span>
         <h2 id="counter-speaker">{o.customer}</h2></div>
     </div>
-    <blockquote aria-live="polite">“{o.answer??guestLine(g,o)}”</blockquote>
-    {o.reply?<button className="solid wide" onClick={close} autoFocus>Back to the counter <ArrowRight size={18}/></button>:<>
+    <blockquote aria-live="polite">“{line}”</blockquote>
+    {issue?<Remedy game={g} order={o} issue={issue} change={change} close={close}/>:
+    o.reply||o.remedy?<button className="solid wide" onClick={close} autoFocus>Back to the counter <ArrowRight size={18}/></button>:<>
       <div className="replies">
         {replies.map(r=>{
           const Icon=icons[r]
@@ -32,6 +39,30 @@ export function Conversation({game:g,order:o,change,close}:{
       </div>
     </>}
   </div>
+}
+
+function Remedy({game,order,issue,change,close}:{
+  game:Game;order:Order;issue:NonNullable<ReturnType<typeof remedies>>;change:(fn:()=>unknown)=>void;close:()=>void
+}){
+  return <>
+    <div className="replies">
+      <button aria-label="Remake one drink" disabled={!!issue.blocked}
+        onClick={()=>change(()=>makeRight(game,order.id,'remake'))}>
+        <Coffee size={20}/><span><b>Remake one drink</b>{issue.blocked??
+          ('I’ll make you a fresh one. About '+Math.ceil(issue.duration)+' min.')}
+          {!issue.blocked&&<small>Uses {money(issue.cost)} in supplies</small>}
+        </span>{!issue.blocked&&<ArrowRight size={15}/>}
+      </button>
+      <button aria-label="Take 25% off one drink" onClick={()=>change(()=>makeRight(game,order.id,'credit'))}>
+        <ReceiptText size={20}/><span><b>Take 25% off one drink</b>
+          I’m sorry. Let me take {money(issue.discount)} off that cup.
+        </span><ArrowRight size={15}/>
+      </button>
+    </div>
+    <div className="talk-pause"><Clock3 size={14}/> Time held <i/>
+      <button onClick={close}>Back to the order</button>
+    </div>
+  </>
 }
 
 export function Speaker({order:o,open}:{order:Order;open:()=>void}){

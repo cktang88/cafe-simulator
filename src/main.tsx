@@ -220,7 +220,12 @@ function App(){
  let sheet:ReactNode=null
  const cancel=()=>{if(discard!==null)ask(null);else show('')}
  if(discard!==null)sheet=<><h2>Leave this recipe?</h2><p>Changes to this draft will be lost.</p><div className="row"><button onClick={cancel}>Keep editing</button><button className="mini danger" onClick={()=>{move(discard);ask(null)}}>Discard</button></div></>
- else if(popup==='talk'&&ticket)sheet=<Conversation game={g} order={ticket} change={change} close={cancel}/>
+ else if(popup==='talk'&&ticket)sheet=<Conversation game={g} order={ticket} change={fn=>{
+   // A fresh cup can move the selected order behind another ready ticket.
+   // Keep the same guest in the conversation and on the receipt.
+   select(ticket.id)
+   return change(fn)
+ }} close={cancel}/>
  else if(tableTalk)sheet=<TableTalk fromBook={tab==='policies'} g={g} name={popup.slice(6)} change={change} close={cancel}/>
  else if(popup==='settings')sheet=<Settings save={save} notify={msg} render={draw} close={cancel} replace={replace} state={saveState.current} recovery={store.recovery} quality={quality} setQuality={setQuality}/>
  else if(popup==='journal'||popup==='reviews')sheet=<Journal g={g} reviews={popup==='reviews'}/>
@@ -252,7 +257,7 @@ function App(){
  </div>}
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={(accuracy,readings)=>{
  if(change(()=>finishOrder(g,prep.id,accuracy,readings))){
-   sound.ready(prep);msg('Technique '+Math.round(accuracy*100)+'% · Ready to serve')
+   sound.ready(prep);msg('Technique '+Math.round(accuracy*100)+'% · '+(prep.concern?'Check drink':'Ready to serve'))
  }
  make('')
  }}/>}
