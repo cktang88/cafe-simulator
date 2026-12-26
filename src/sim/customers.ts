@@ -674,18 +674,24 @@ export function pickupProduct(g:Game,kind:Pickup) {
 export function bookPickup(g:Game,kind:Pickup) {
   const main=pickupProduct(g,kind)
   if(!main)return false
-  const onWay=g.approaching?known.get(g.approaching)?.portrait:undefined
-  const free=distinctFaces(facePriority(g),groupContacts.filter(p=>p.portrait!==onWay&&!g.orders.some(o=>o.customer===p.name)))
-  const fresh=free.filter(p=>g.visits[p.name]?.day!==g.day)
-  const contact=pick(g,fresh.length?fresh:free)
-  const visitor={...contact,previous:g.visits[contact.name]}
   const quote={
     bakery:main.base==='bagel'?'I’m picking up three bagels for the team.':
       main.base==='bread'?'I called ahead for three loaves.':'I called ahead for the pastries for our client meeting.',
     matcha:'The three matchas for our yoga group, please.',
     merch:'I’m picking up the hotel’s welcome gifts.',
   }[kind]
-  const pickup=beginTicket(g,visitor,kind==='matcha'?'Visitor':'Office run',main,3,true,quote,48)
+  return bookGroup(g,main,kind==='matcha'?'Visitor':'Office run',quote)
+}
+
+export function bookGroup(g:Game,main:Product,persona:'Visitor'|'Office run',quote:string){
+  if(g.house?.service==='here'&&main.category!=='merch'||g.orders.length>=7||
+    !main.enabled||!g.products.includes(main)||available(g,main)<3||main.temp&&freeQty(g,'cups')<3)return false
+  const onWay=g.approaching?known.get(g.approaching)?.portrait:undefined
+  const free=distinctFaces(facePriority(g),groupContacts.filter(p=>p.portrait!==onWay&&!g.orders.some(o=>o.customer===p.name)))
+  const fresh=free.filter(p=>g.visits[p.name]?.day!==g.day)
+  const contact=pick(g,fresh.length?fresh:free)
+  const visitor={...contact,previous:g.visits[contact.name]}
+  const pickup=beginTicket(g,visitor,persona,main,3,true,quote,48)
   queueTicket(g,pickup,main)
   return true
 }
