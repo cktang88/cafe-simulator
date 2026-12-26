@@ -1,0 +1,30 @@
+.interior-files{border-top:1px solid var(--rule);color:var(--cover)}
+.drawings-tab{display:flex;align-items:center;width:100%;gap:8px;text-align:left;min-height:45px;font:650 14px var(--sans)}
+.drawings-tab span{margin-left:auto;font:550 12px var(--sans);color:#644d34}
+.drawings-tab[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+.drawings-inner{padding:5px 0 13px}
+.drawings-inner label{display:flex;gap:8px;align-items:center;border-bottom:1px solid #634627;min-height:38px}
+.drawings-inner label input{font:620 19px var(--display);background:none;border:none;outline:0;box-shadow:none;color:#3b2e22;min-width:0;flex:1;padding:6px 1px}
+.drawings-inner label:focus-within{border-bottom:2px solid var(--cover)}
+.drawings-inner input::placeholder{color:#806950}
+.drawing-actions,.filed,.saved-interior,.unfile{display:flex;align-items:center}
+.drawing-actions{gap:9px 3px;justify-content:space-between;margin:9px 0 4px}
+.drawing-actions input[hidden]{display:none}
+.drawing-actions button,.filed button,.incoming button{min-height:40px;font-size:13px;gap:5px;color:var(--cover)}
+.drawing-actions button:first-child{background:var(--cover);color:#fff4d8;padding-inline:12px}
+.drawing-actions button:first-child:disabled{opacity:.57}
+.drawings-inner [role=status] p{margin:4px 0 7px;font-size:12px;color:#714720;overflow-wrap:anywhere}
+.filed{border-top:1px solid var(--rule);padding-block:7px}
+.filed>button:last-child{color:#824525;width:38px}
+.saved-interior{flex:1;width:100%;text-align:left;justify-content:flex-start;min-width:0}
+.saved-interior span{flex:1;min-width:0;padding:3px;overflow-wrap:anywhere}
+.saved-interior strong,.unfile strong{font:630 21px/1.12 var(--display);letter-spacing:-.03em;display:block}
+.saved-interior small{display:block;font-size:11px;line-height:1.4;color:#624f39;text-transform:capitalize;margin-top:4px}
+.saved-interior i{display:flex;flex-shrink:0;height:39px;border:3px solid #fff8ea;outline:1px solid var(--rule);transform:rotate(-4deg);margin:2px 6px 2px 3px;box-shadow:0 2px 2px #21160726}
+.saved-interior b{width:8px}
+.saved-interior:hover strong,.drawings-tab:hover{text-decoration:underline;text-underline-offset:4px}
+.unfile{flex-wrap:wrap;gap:4px 20px}
+.unfile strong{flex-basis:100%;overflow-wrap:anywhere;min-width:0}
+.unfile button:last-child,.incoming button:last-child{color:#823620}
+.incoming{border-block:1px solid #9a753d;background:#ac8e4b14;padding:10px}
+@media(max-width:390px){.drawing-actions button{font-size:12px}.drawing-actions button:first-child{padding-inline:7px}}

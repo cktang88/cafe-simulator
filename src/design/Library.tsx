@@ -1,3 +1,4 @@
+import {Drawings} from './Drawings'
 import {Check} from 'lucide-react'
 import {collections,type InteriorDesign} from '../sim/design'
 import type {Plan} from '../sim/renovation'
@@ -7,6 +8,7 @@ export function Library({plan,edit}:{plan:Plan;edit:(p:Plan)=>void}){
   const customized=plan.pieces.filter(p=>p&&Object.keys(p).length>1).length
   return <>
     <p>Choose a starting point. You can change every finish and make individual pieces your own.</p>
+    <Drawings plan={plan} edit={edit}/>
     <div className="study-list">
       {Object.values(collections).map(({name,note,design})=>{
         const chosen=same(design,plan.design)
