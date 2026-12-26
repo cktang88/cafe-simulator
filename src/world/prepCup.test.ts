@@ -1,4 +1,6 @@
 import {strict as assert} from 'node:assert'
+import {readFileSync} from 'node:fs'
+import {decodeGrips} from './prepGrip'
 import {test} from 'node:test'
 import * as T from 'three'
 import {createGame} from '../sim'
@@ -20,6 +22,7 @@ test('every takeaway drink ends in a labeled cup with a level base and room for 
     assert(cup,p.id)
     const seal=s.live.getObjectByName('cup-seal')
     assert(seal,p.id)
+    assert(s.live.getObjectByName('lid'),p.id)
     assert.equal(v.handled,false)
     assert.equal(v.saucer,0)
     assert(v.floor>0&&v.level>v.floor&&v.level<v.rim)
@@ -41,6 +44,38 @@ test('intermediate transfer glasses and dine-in cups stay unbranded',async()=>{
     const step=preparation(product,order).at(n)!
     const s=await prepStep({product,brand,order,detail:false},step)
     assert(!s.live.getObjectByName('cup-seal'),id)
+    clearShot(s)
+  }
+})
+
+test('the final gesture carries the lid to the rim after every cube has landed',async()=>{
+  const asset=readFileSync('public/bar/grip.mesh')
+  decodeGrips(asset.buffer.slice(asset.byteOffset,asset.byteOffset+asset.byteLength) as ArrayBuffer)
+  const {products,brand}=createGame()
+  for(const id of ['latte-hot','matcha-iced','frappe-iced','black-tea-hot']){
+    const product=products.find(p=>p.id===id)!
+    const order={takeaway:true,modifier:''}
+    const s=await prepStep({product,order,brand,detail:false},preparation(product,order).at(-1)!)
+    const lid=s.live.getObjectByName('lid')!
+    const cup=s.live.getObjectByName('cup-seal')!.parent!
+    const level=cup.position.y+vessel(product,true).rim*.001
+    const held=lid.getObjectByName('barista-grip')!.parent!
+    let leftCounter=false
+    for(let i=0;i<=32;i++){
+      const m=motion(i/49,.05,i/32)
+      s.pose(m)
+      if(lid.position.y>.004&&lid.position.x<cup.position.x-.015){
+        assert(held.visible)
+        leftCounter=true
+      }
+      if(m.finish>.66){
+        s.live.traverse(o=>{if(o.name==='falling-cube')assert(!o.visible)})
+      }
+      if(Math.abs(lid.position.x-cup.position.x)<.026)assert(lid.position.y>=level-.0001)
+    }
+    assert(leftCounter)
+    assert(!held.visible)
+    assert(lid.position.distanceTo(new T.Vector3(cup.position.x,level,cup.position.z))<.0001)
     clearShot(s)
   }
 })

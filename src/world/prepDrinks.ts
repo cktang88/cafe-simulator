@@ -107,7 +107,7 @@ export const pour:PrepStep=(r,step)=>{
     tool(tip,(.74+.26*fill)*(1-finish))
     tip.y+=.0018
     run(tip,impact,time,flow)
-    plume(impact,time,hot?.53*fill:0)
+    plume(impact,time,hot?.53*fill*(r.order.takeaway?1-smooth(finish,.5,.84):1):0)
   }
   return s
 }
@@ -124,8 +124,9 @@ export const steep:PrepStep=r=>{
     updateDrink(cup,(hot?.98:.76)+.02*fill,hot&&finish>.48,time)
     infuse(.35+.65*fill)
     infuser.position.y=level+.006*sin(time*3.6)+finish*.093
+    infuser.position.x=x+.121*smooth(finish,.59,.96)
     infuser.rotation.z=.071*sin(time*4.5)
-    mist(steamAt,time,.74)
+    mist(steamAt,time,.74*(r.order.takeaway?1-smooth(finish,.5,.84):1))
   }
   return s
 }
@@ -158,6 +159,7 @@ export const dripper:PrepStep=(r,step)=>{
 export const ice:PrepStep=r=>{
   const {s,cup,x,z}=cupStation(r,[.331,.308])
   const pivot=group(s.live)
+  s.carried='scoop'
   const scoop=place(pivot,instrument('scoop'),.044,.018,0)
   hold(scoop,'handle',.078,-.01,0,.18,PI*.5)
   const light=r.order.modifier==='Light ice'
@@ -171,6 +173,7 @@ export const ice:PrepStep=r=>{
   const crystal=crystalShape(true).scale(22,24,23)
   const cubes=Array.from({length:light?3:6},()=>{
     const block=shape(s.live,crystal,frost)
+    block.name='falling-cube'
     block.scale.setScalar(.001)
     block.renderOrder=9
     return block
@@ -185,7 +188,9 @@ export const ice:PrepStep=r=>{
     pivot.position.set(x+.009+.117*finish,.278+.037*finish+.005*sin(7*time),z)
     pivot.rotation.set(0,.16,.59+.39*fill-.67*finish,'YXZ')
     for(const [i,c] of cubes.entries()){
-      const f=T.MathUtils.clamp((fill-.13)*1.91-i*.181,0,1)
+      // A very early tap still empties the scoop before the lid lands.
+      const falling=T.MathUtils.clamp((fill-.13)*1.91-i*.181,0,1)
+      const f=Math.max(falling,smooth(finish,.105+.049*i,.509+.029*i))
       c.visible=f<1
       c.position.set(x+.008+(.011+.021*i/cubes.length)*(1-f)-.011*f,.29-.139*f*f,z+.011*sin(8*i+f))
       c.rotation.set(i+.18+f*2.4,i*2.3+.94*f,.4+i+f*1.4)

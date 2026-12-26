@@ -81,7 +81,7 @@ export function plate(width:number, height:number, depth:number, r:number, bevel
   return geo
 }
 
-export type CarriedTool='kettle'|'pitcher'|'whisk'|'blender'
+export type CarriedTool='kettle'|'pitcher'|'whisk'|'blender'|'scoop'
 export class Fixture {
   private carried?:CarriedTool
 

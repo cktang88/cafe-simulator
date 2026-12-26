@@ -55,7 +55,7 @@ test('close-up trimming conserves the camera and shadow silhouettes of both stat
 })
 
 test('taking a tool removes exactly its triangles and shadows and leaves the dock behind',()=>{
-  for(const [station,tools] of [[makeBar(),['pitcher']],[makeTea(),['kettle','whisk','blender']]] as const){
+  for(const [station,tools] of [[makeBar(),['pitcher']],[makeTea(),['kettle','whisk','blender','scoop']]] as const){
     const meshes=station.children as T.Mesh[]
     const originals=meshes.map(o=>o.geometry)
     const c=camera(0,.24,0,0,1.1,3.5)

@@ -132,7 +132,7 @@ function iceWell(k:Fixture) {
     k.box('ice',tint,pos,[23,h,24],3.1,angles)
     if(random()<.32) k.put('crystal',0xe4eeef,new THREE.IcosahedronGeometry(h*.39),pos,angles)
   }
-  k.at([19,108,-3],[0,.14,.66],()=>iceScoop(k))
+  k.at([19,108,-3],[0,.14,.66],()=>k.portable('scoop',()=>iceScoop(k)))
 }
 
 function cutCrystal(k:Fixture,base:XYZ) {
