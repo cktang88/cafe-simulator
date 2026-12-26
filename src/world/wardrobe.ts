@@ -80,21 +80,34 @@ function scarf(skin:T.SkinnedMesh,style:Tartan,male:boolean) {
       }
     }
   }
-  // One twisted roll, with a few soft longitudinal ridges and a
-  // slightly asymmetric droop over the ends of the scarf.
+  // The inner turn follows the throat. The outer fold hangs lower in
+  // front, over the two loose ends, and bunches up over the shoulders.
+  // Keeping the back narrow stops it from floating behind the collar.
   panel(42,19,(u,v)=>{
     const a=2*PI*u,q=2*PI*v
-    const fold=3*q+.84*sin(2*a)+a
-    const crumple=.0036*sin(fold)+.0019*cos(2*fold)
-    const radius=(tied?.073:small?.087:.108)+(male?.014:0)+(tied?.018:.027)*cos(q)+crumple
     const front=Math.pow(.5+.5*cos(a),3)
-    const x=sin(a)*radius
-    const sag=small?.029:.056
-    const y=drape+(style.coat?.014:0)+((tied?.036:.06)+(male?.004:0))*sin(q)+.012*sin(a+.5)+crumple
-      -front*sag+.014*cos(2*a-.8)+(tied?.032*(1-front):0)
-    const z=(male?-.008:tied?-.038:-.046)+cos(a)*(radius+.006)
-      +front*((male?.018:style.coat?.063:tied?.028:.047)-.017*sin(q))
-    return [x,y,z,.72*u,.302*v+.041*sin(a*2),.89+.13*cos(fold)+.085*sin(q)]
+    if(tied){
+      const fold=3*q+.84*sin(2*a)+a
+      const crumple=.0036*sin(fold)+.0019*cos(2*fold)
+      const radius=.073+.018*cos(q)+crumple
+      const y=drape+.036*sin(q)+.012*sin(a+.5)+crumple-front*.029+.014*cos(2*a-.8)+.032*(1-front)
+      const z=-.038+cos(a)*(radius+.006)+front*(.028-.017*sin(q))
+      return [sin(a)*radius,y,z,.72*u,.302*v+.041*sin(a*2),.89+.13*cos(fold)+.085*sin(q)]
+    }
+    const rise=sin(q),roll=cos(q),side=sin(a),outer=.5+.5*roll
+    const bulk=small?.84:1
+    const pleat=3*q+.93*side+.56*sin(3*a+.41)+a
+    const tuck=Math.pow(.5+.5*sin(pleat),3)
+    const ridge=.003*cos(5*a+2*q)-.011*tuck+.003*sin(4*q-2*a+.6)
+    const width=(male?.107:small?.084:.093)+.033*bulk*roll+ridge
+    const x=side*width
+    const y=drape+(male?.007:.027)+.055*bulk*rise+.016*side+.009*cos(2*a+.23)
+      -front*(.047+.043*outer)+.54*ridge
+    const depth=(male?.112:.097)+.024*roll+ridge
+    const z=(male?-.009:-.054)+cos(a)*depth
+      +front*((male?.027:style.coat?.054:.041)-.022*rise+.038*roll)
+    const shade=(.62+.36*outer+.092*rise-.223*tuck+.048*cos(5*a+2*q))
+    return [x,y,z,.65*u+.019*rise,.3*v+.023*sin(a*2)+.034*side,shade]
   })
   // Narrow silk tied just off centre. A gathered square knot overlaps
   // both bias-cut ends, which widen as the cloth falls over the lapel.
@@ -121,13 +134,20 @@ function scarf(skin:T.SkinnedMesh,style:Tartan,male:boolean) {
       const s=u-.5
       const y=drape-v*drop-.014*s*sign-fringe
       const slant=style.pattern==='check'?.017:0
-      const x=sign*(.08-.019*v+.007*sin(v*5.6+sign))+span*s+slant*v
+      // The gathered ends emerge from under the wrap, then widen.
+      // Follow the profile of each coat through the chest and waist.
+      const tucked=smooth(y,drape-.116,drape-.005)
+      const x=sign*(.071-.012*v+.009*sin(v*5.6+sign)-.022*tucked)
+        +span*s*(1-.54*tucked)+slant*v
       const ripple=sin(9*u+1.8*v+sign)
-      const chest=male?.167-.017*smooth(y,1.23,1.39):style.coat?.155:.134
-      const z=chest-(male?.012:.047)*smooth(y,drape-.119,drape+.005)
-        -.012*s*sign+.006*ripple-.004*cos(9*v+sign)
-        +.0045*(sign+1)+.009*Math.pow(v,4)+.20*fringe-.023*Math.abs(s)-.033*smooth(Math.abs(x),.086,.142)
-      const border=1-.32*smooth(v,.974,1)
+      const center=1-smooth(Math.abs(x),.021,.123)
+      const chest=male?.151+.016*center-.012*smooth(y,1.23,1.39)
+        :style.coat?.1+.045*center+.021*smooth(y,1.22,1.32)*(1-center)
+        :small?.114+.018*center:.076+.046*center+.031*smooth(y,1.184,1.265)*(1-center)
+      const z=chest-(male?.054:style.coat?.071:.082)*tucked
+        -.004*s*sign+.005*ripple-.003*cos(9*v+sign)
+        +.0025*(sign+1)+.004*Math.pow(v,4)+.15*fringe-.011*Math.abs(s)
+      const border=(1-.32*smooth(v,.974,1))*(1-.47*smooth(y,drape-.162,drape-.08))
       return [x,y,z,u*span,v*drop+fringe,border*(.87+.116*ripple+.047*cos(14*v))]
     }
     panel(12,17,edge)

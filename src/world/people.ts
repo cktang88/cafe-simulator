@@ -283,6 +283,9 @@ function jawShade(scene:T.Group,key:string) {
   const {position,normal}=head.geometry.attributes
   const shade=new T.Uint8BufferAttribute(new Uint8Array(position.count*3),3,true)
   const smooth=T.MathUtils.smoothstep
+  // These two necklines are always covered by wool or a rolled collar.
+  // Shade the recess where the fabric meets the neck in either outfit.
+  const covered=key==='guest0'||key==='guest2'
   for(let i=0;i<position.count;i++){
     const drop=center.y-position.getY(i)
     const depth=center.z-position.getZ(i)
@@ -290,7 +293,9 @@ function jawShade(scene:T.Group,key:string) {
     const band=smooth(drop,.069,.112)*(1-smooth(drop,.137,.194))
     const front=smooth(depth,-.028,.003)*(1-smooth(depth,.074,.122))
     const under=smooth(-normal.getY(i),.01,.77)
-    const shadow=band*front*(1-smooth(width,.043,.087))*(.39+.32*under)
+    const collar=covered?.53*smooth(drop+.38*width,.123,.216):0
+    const jaw=band*front*(1-smooth(width,.043,.087))*(.39+.32*under)
+    const shadow=jaw+collar*(1-jaw)
     shade.setXYZ(i,1-shadow*.95,1-shadow,1-shadow)
   }
   head.geometry.setAttribute('color',shade)
