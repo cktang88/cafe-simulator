@@ -1,9 +1,9 @@
-// node --import tsx tools/people/check-shifts.mts [seeds] [normal|busy|fast|here]
+// node --import tsx tools/people/check-shifts.mts [seeds] [normal|busy|fast|here|owner]
 // Advance the actual shop and cast with empty skeleton roots. This measures
 // timing, bookings and routing, including substeps at the highest game speed.
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {campaigns,chooseEvent,createGame,hire,launchCampaign,openDay,setHouse,tick} from '../../src/sim/index.ts'
+import {campaigns,chooseEvent,createGame,hire,launchCampaign,openDay,serveOrder,setHouse,startOrder,tick} from '../../src/sim/index.ts'
 import {createCast} from '../../src/world/cast.ts'
 import {distance,lane} from '../../src/world/castPath.ts'
 import {seating} from '../../src/world/seating.ts'
@@ -24,7 +24,7 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
  const totals={mode,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,sat:0,wrongChair:0,peak:0}
  for(let seed=1;seed<=count;seed++){
   const game=createGame(seed)
-  for(const id of ['jo','mei'])hire(game,id)
+  if(mode!=='owner')for(const id of ['jo','mei'])hire(game,id)
   if(mode!=='normal')for(const ad of campaigns)launchCampaign(game,ad.id)
   if(mode==='here')setHouse(game,{service:'here'})
   const actors=new T.Group(),camera=new T.PerspectiveCamera()
@@ -66,6 +66,10 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
     if(q.chairs&&q.chairs[j]!==seat)switched.add(key)
    }
    const before=game.orders.slice()
+   if(mode==='owner'){
+    for(const order of before)if(order.status==='ready')assert.equal(serveOrder(game,order.id),null)
+    for(const order of before)if(order.status==='waiting'&&!startOrder(game,order.id))break
+   }
    tick(game,speed*.1)
    for(const order of before){
     if(game.orders.includes(order)||!game.visits[order.customer])continue

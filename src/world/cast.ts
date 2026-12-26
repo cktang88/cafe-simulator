@@ -69,7 +69,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
   const direction=new T.Vector3()
   const elapsed=castClock()
   const forecast=approaches()
-  let now=0,nextEntrance=0,nextShift=0,alive=true,dirty=true,initial=true,signature=''
+  let now=0,nextEntrance=0,nextShift=0,retryAt=Infinity,alive=true,dirty=true,initial=true,signature=''
   let reducedClock=0
 
   function startPath(a:Actor) {
@@ -163,7 +163,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.assigned+(o.reply??'')),
       ...coming.map(o=>'next:'+o.customer),
       ...g.guests.map(q=>q.customer+activityNow(g,q)+(q.shortened?'!':'')),...staff.map(e=>e.id+e.role)].join('|')
-    if(!initial && current===signature)return
+    if(!initial && current===signature && now<retryAt)return
+    retryAt=Infinity
     signature=current
     const wanted=new Set<string>()
     const reserved=new Set([...line,...g.guests,...coming].map(q=>q.portrait))
@@ -219,6 +220,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     }
     for(const q of coming){
       if(back>=8)break
+      // A future visitor can change while another customer is being
+      // served. Leave them on the pavement until the doorway is free.
+      if(!people.has(q.customer)&&now<nextEntrance){
+        retryAt=nextEntrance
+        continue
+      }
       const goal:Goal={kind:'line',at:lane(back++)}
       const a=ensure(q.customer,q.customer,0,q.portrait,goal,false,reserved)
       if(!a)continue
@@ -270,6 +277,14 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       if(wanted.has(a.key) || a.stage==='outside')continue
       a.main=false
       if(a.staff){a.job=undefined;a.holdUntil=undefined;assign(a,kitchen);continue}
+      // Someone who changes their mind at the window carries on down
+      // the street instead of walking in just to turn around and leave.
+      if(a.incoming&&a.stage==='entering'&&a.z< -9.28){
+        a.goal=departure
+        nextStage(a,'outside')
+        a.route=[{x:5.96,z:-10.22}]
+        continue
+      }
       a.served ||= g.visits[a.name]?.day===g.day
       const collect=a.served && !a.member && !a.pickup && a.goal.kind!=='seat'
       assign(a,collect?pickup:departure)

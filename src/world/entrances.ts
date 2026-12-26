@@ -1,5 +1,7 @@
 import {MINUTES_PER_SECOND} from '../sim/catalog'
+import {customerPortrait} from '../sim/customers'
 import {tick} from '../sim/game'
+import {serveOrder} from '../sim/service'
 import type {Game,Order} from '../sim/types'
 
 // An order starts when the guest reaches the register. Wind the *visual*
@@ -15,12 +17,28 @@ function predict(g:Game){
   // Tick a detached, short-lived copy only to each possible arrival. Past
   // ledger pages and the running journal play no part in who walks in.
   const scene=structuredClone({...g,history:[],log:[]})
-  for(let i=0;i<12&&scene.nextArrival<=due&&scene.nextArrival<scene.closeHour*60&&
-      scene.nextArrival<scene.nextIncident&&upcoming.length<5;i++){
+  while(scene.nextArrival<=due&&scene.nextArrival<scene.closeHour*60&&upcoming.length<5){
     const at=scene.nextArrival
+    const name=scene.approaching
+    const portrait=name&&customerPortrait(name)
+    // Also stage guests who check the menu or wait and walk away. The
+    // scheduled visitor keeps their place even during a decision prompt.
+    if(name&&typeof portrait==='number')upcoming.push({customer:name,portrait,arrivedAt:at})
+    if(scene.event||at>=scene.nextIncident)break
+    // An owner tendering a drink also changes which guest comes next.
+    // Allow for the expected handoff while prep is in progress. If the
+    // owner holds the drink, recast from the real queue after a short wait.
+    for(const order of [...scene.orders]){
+      if(order.assigned!=='player'||order.readyAt>=at||order.readyAt+2<scene.time)continue
+      if(order.status==='making')tick(scene,(order.readyAt-scene.time)/MINUTES_PER_SECOND)
+      if(order.status==='ready')serveOrder(scene,order.id)
+    }
     tick(scene,(at-scene.time+.0001)/MINUTES_PER_SECOND)
-    const order=scene.orders.find(o=>o.arrivedAt===at)
-    if(order)upcoming.push({customer:order.customer,portrait:order.portrait,arrivedAt:at})
+    if(!name){
+      // Older saves have no reservation until the next arrival.
+      const order=scene.orders.find(o=>o.arrivedAt===at)
+      if(order)upcoming.push({customer:order.customer,portrait:order.portrait,arrivedAt:at})
+    }
     if(scene.nextArrival<=at||scene.event)break
   }
   const refresh=scene.nextArrival-walkIn
@@ -31,10 +49,11 @@ export function approaches(){
   let stamp='',expires=0,queued=nobody
   return (g:Game)=>{
     const next=g.nextArrival
-    if(g.phase!=='open'||g.event||next>=g.closeHour*60||next>=g.nextIncident||
+    if(g.phase!=='open'||next>=g.closeHour*60||
       next<g.time||next>g.time+walkIn)return nobody
-    const key=[g.day,g.seed,next,g.nextIncident,g.house?.service,g.today.served,g.today.lost,
-      ...g.orders.map(o=>o.id+o.status+o.assigned+(o.reply??''))].join('|')
+    const key=[g.day,g.seed,g.approaching,next,g.nextIncident,...Object.values(g.house??{}),g.today.served,g.today.lost,
+      ...g.orders.map(o=>o.id+o.status+o.assigned+(o.reply??'')+
+        (o.status==='ready'&&o.readyAt+2<g.time?'held':''))].join('|')
     if(key!==stamp||g.time>=expires){
       const forecast=predict(g)
       stamp=key
