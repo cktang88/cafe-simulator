@@ -1,8 +1,8 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
-import {arrive} from './customers'
+import {arrive,bookPickup} from './customers'
 import {ledger} from './common'
-import {chooseEvent,nextDay,tick,createGame,finishOrder,openDay,serveOrder,startOrder,validateGame} from './index'
+import {chooseEvent,closeDay,nextDay,tick,createGame,finishOrder,openDay,serveOrder,startOrder,validateGame} from './index'
 
 test('guest book keeps the latest order while accepting older product-only saves',()=>{
   const g=createGame(813)
@@ -121,4 +121,41 @@ test('an extended guest book still recognizes every repeat and never re-rolls a 
   }
   assert(visits.size>192)
   assert(repeats>50&&usual>30)
+})
+
+test('a pastry pickup does not erase a returning guest’s beverage preferences',()=>{
+  for(const modifier of ['Oat milk','Decaf']){
+    const g=regular(modifier)
+    const pastry=g.products.find(p=>p.id==='cookie')!
+    pastry.enabled=true
+    assert(bookPickup(g,'bakery'))
+    const pickup=g.orders[0]
+    assert.equal(pickup.customer,'Ivy')
+    assert.equal(startOrder(g,pickup.id),null)
+    assert.equal(finishOrder(g,pickup.id,1),null)
+    assert.equal(serveOrder(g,pickup.id),null)
+    assert.equal(g.visits.Ivy.favorite,'cookie')
+    assert.equal(g.visits.Ivy.modifier,'')
+    assert(validateGame(g))
+    assert.equal(closeDay(g),null)
+    assert.equal(nextDay(g),null)
+    pastry.enabled=false
+    g.seed=1
+    arrive(g)
+    const drink=g.orders[0]
+    assert.equal(drink.customer,'Ivy')
+    assert.equal(drink.items[0].productId,'latte-hot')
+    assert.equal(drink.modifier,modifier)
+  }
+})
+
+test('a regular who cannot substitute their drink explains the lost purchase',()=>{
+  const g=regular('Decaf')
+  g.inventory.decaf={qty:0,lots:[],par:0}
+  g.products.find(p=>p.id==='mug')!.enabled=true
+  arrive(g)
+  assert.equal(g.orders.length,0)
+  assert.equal(g.today.lostByReason['Sold out'],1)
+  assert.match(g.log[0].text,/Ivy.*No decaf/)
+  assert(validateGame(g))
 })

@@ -192,7 +192,8 @@ function validVisit(g:Game,v:Visit):boolean{
       typeof v.takeaway!=='boolean'||typeof v.modifier!=='string'||
       typeof v.oat!=='boolean'||typeof v.decaf!=='boolean')return false
   if(starterIds.has(v.favorite)&&v.favorite!==v.base+(v.temp?'-'+v.temp:''))return false
-  if(!v.temp)return !v.modifier&&!v.oat&&!v.decaf
+  // Preferences persist even when the latest purchase is food or retail.
+  if(!v.temp)return !v.modifier
   switch(v.modifier){
     case '': case 'Half sweet': return true
     case 'Light ice': return v.temp==='iced'

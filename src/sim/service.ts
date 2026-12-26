@@ -166,9 +166,9 @@ export function serveOrder(g: Game, id: string): Result {
     day:g.day, favorite:main.productId, rating, itemName:main.name,
     base:product.base, temp:product.temp, persona:order.persona, party:order.party,
     takeaway:order.takeaway, modifier:order.modifier,
-    // A day without decaf shouldn't turn tomorrow's order into a double.
-    oat:!!order.ingredients.oat||!!(product.temp&&prior?.oat&&!order.ingredients.milk),
-    decaf:!!order.ingredients.decaf||!!(product.temp&&prior?.decaf&&!order.ingredients.beans),
+    // Drink preferences outlast a visit for a pastry, souvenir or lemonade.
+    oat:!!order.ingredients.oat||!!(prior?.oat&&!order.ingredients.milk),
+    decaf:!!order.ingredients.decaf||!!(prior?.decaf&&!order.ingredients.beans),
   }
   adjustReputation(g, (rating - g.reputation) * .024)
   if (!order.takeaway) {

@@ -339,10 +339,11 @@ export function arrive(g: Game, tutorial = false): void {
   const tolerance = Math.max(tutorial?1.16:0,priceTolerance(profile.budget,random(g)))
   const affordable = (p: Product) => p.price / p.suggested <= tolerance
   const options = menu.filter(affordable)
-  if(!menu.length)return walkAway(g,name,'Sold out',previous?
-    'couldn’t get their usual. “'+usualProblem(g,previous,tolerance)+'”':'found the menu sold out.')
-  if(!options.length)return walkAway(g,name,'High prices',previous?
-    'left. “'+usualProblem(g,previous,tolerance)+'”':'found the menu too expensive.')
+  const favorite=options.find(p=>p.id===previous?.favorite)
+  const changing=previous&&!favorite?usualProblem(g,previous,tolerance):''
+  const leave=(reason:LossReason,cause:string)=>walkAway(g,name,reason,changing?'left. “'+changing+'”':cause)
+  if(!menu.length)return leave('Sold out','found the menu sold out.')
+  if(!options.length)return leave('High prices','found the menu too expensive.')
 
   const partyRoll = random(g)
   const group = tutorial ? 1 : partyRoll < profile.group ? (partyRoll < profile.group*.25 ? 3 : 2) : 1
@@ -351,7 +352,6 @@ export function arrive(g: Game, tutorial = false): void {
   // people buying a gift, picking up breakfast or returning for a pastry.
   const food=bakes.filter(affordable),gifts=merch.filter(affordable)
   const beverages=drinks.filter(affordable)
-  const favorite=options.find(p=>p.id===previous?.favorite)
   function purpose() {
     if(tutorial)return beverages.find(p=>p.id==='latte-hot')??choose(beverages)??choose(food)??choose(gifts)
     if(favorite&&random(g)<(favorite.temp?.71:favorite.category==='bakery'?.52:.16))return favorite
@@ -370,9 +370,9 @@ export function arrive(g: Game, tutorial = false): void {
   }
   const main=purpose()
   if(!main){
-    if(drinks.length)return walkAway(g,name,'High prices','decided the drinks were outside their budget.')
-    if(g.products.some(p=>p.enabled&&p.temp))return walkAway(g,name,'Sold out','couldn’t get a drink before they sold out.')
-    return walkAway(g,name,'No drinks','wanted a drink, but none were on the menu.')
+    if(drinks.length)return leave('High prices','decided the drinks were outside their budget.')
+    if(g.products.some(p=>p.enabled&&p.temp))return leave('Sold out','couldn’t get a drink before they sold out.')
+    return leave('No drinks','wanted a drink, but none were on the menu.')
   }
   const familiar=previous?.favorite===main.id
   const count=familiar?previous.party??group:group
@@ -388,7 +388,6 @@ export function arrive(g: Game, tutorial = false): void {
   const takeaway = !needCups && (!wantsSeat || !room)
   const regular = !!previous
   const modifier=choice(main)!
-  const changing=previous&&!favorite?usualProblem(g,previous,tolerance):''
   const quote=changing?changing+' I’ll try the '+main.name+'.':
       familiar&&previous.party!==undefined&&party!==previous.party?'I’ll take what you have left.':
       familiar&&previous.takeaway!==undefined&&previous.takeaway!==takeaway?
