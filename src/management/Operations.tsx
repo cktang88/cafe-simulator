@@ -9,7 +9,9 @@ import {
 } from '../sim'
 import { cash, LinkButton, Meter, Metric, percent, Picker, timeLabel, type PanelProps } from './common'
 import {tradingTarget} from '../sim/business'
-import {Logo} from '../Art'
+import {Logo,ProductArt} from '../Art'
+import {listedPortions} from './sellable'
+import {money} from '../sim/common'
 import {budgetLeft, campaignEstimate, extraItems, hoursForecast, nextHandoff, rushShift} from './shiftPlan'
 import {CounterLink, LiveCrew, Relief} from './LiveCrew'
 import {liveShift} from './liveShift'
@@ -495,7 +497,20 @@ const message:Record<string,string>={
 }
 
 function AdProof({game, id}: {game:Game;id:string}) {
-  const promoted=game.products.find(p=>p.enabled&&p.special)??game.products.find(p=>p.enabled)
+  const ready=id==='social'?game.products.filter(p=>p.enabled&&listedPortions(game,p)>0):[]
+  const promoted=ready.find(p=>p.rotation)??ready.find(p=>p.special)??ready.find(p=>p.temp)??ready[0]
+  const hours=timeLabel(game.openHour)+' – '+timeLabel(game.closeHour)
+  if(promoted?.rotation){
+    const line=money(promoted.price)+' · '+hours
+    return <div className="proof-print social seasonal-print" role="img" aria-label={game.brand.name+' · '+promoted.name+' · '+line}>
+      <ProductArt product={promoted} brand={game.brand} size={84}/>
+      <div>
+        <b>{game.brand.name}</b>
+        <span>{promoted.name}</span>
+        <small>{line}</small>
+      </div>
+    </div>
+  }
   const paper=({office:'#344454',loyalty:'#25413b',social:'#ead0c7'} as Record<string,string>)[id]??'#f1ddae'
   const heading=id==='loyalty'?'Come again':id==='social'?promoted?.name:id==='office'?'Coffee run':'Now brewing'
   return <div className={'proof-print '+id} aria-hidden="true">
@@ -504,7 +519,7 @@ function AdProof({game, id}: {game:Game;id:string}) {
       <b>{game.brand.name}</b>
       <span>{heading??'Join us for coffee'}</span>
       {id==='loyalty'?<i>{Array.from({length:6},(_,n)=><em key={n}/>)}</i>:
-       <small>{timeLabel(game.openHour)} – {timeLabel(game.closeHour)}</small>}
+       <small>{hours}</small>}
     </div>
   </div>
 }

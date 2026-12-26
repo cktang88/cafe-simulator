@@ -148,6 +148,12 @@
 .mg .proof-print small{color:inherit;font:630 10px/1.4 var(--sans);letter-spacing:.1em;text-transform:uppercase}
 .mg .proof-print span{font:590 20px/1 var(--written);overflow-wrap:anywhere}
 .mg .proof-print.social{background-color:#ead0c7;color:#793223;transform:rotate(1.5deg)}
+.mg .proof-print.seasonal-print{gap:6px;padding:16px 15px}
+.mg .seasonal-print .product-art{flex:none}
+.mg .seasonal-print small{letter-spacing:.04em}
+@container desk (max-width:380px){
+ .mg .seasonal-print .product-art{width:64px!important;height:64px!important}
+}
 .mg .proof-print.loyalty{background-color:#25413b;color:#fff2ce;transform:rotate(-1.5deg)}
 .mg .proof-print i{display:flex;gap:3px;margin-top:3px}
 .mg .proof-print em{width:12px;height:12px;border:1px solid currentColor;border-radius:50%}

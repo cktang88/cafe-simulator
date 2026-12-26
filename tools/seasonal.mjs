@@ -105,6 +105,21 @@ try{
     await tap('Through day '+(day+13))
     assert.equal((await read()).products.find(p=>p.id===original.id).rotation.through,day+13)
     await check('posted',[[390,844],[320,568],[1312,780]])
+    const showAd=async()=>{
+      await tap('Ads')
+      await p.getByRole('button',{name:/^Local social ads/}).tap()
+    }
+    await showAd()
+    const proof=p.locator('.proof-print.social')
+    assert.ok((await proof.innerText()).includes(original.name))
+    assert.ok((await proof.innerText()).includes(original.price.toFixed(2)))
+    for(const [width,height] of [[320,568],[390,844],[1312,780]]){
+      await p.setViewportSize({width,height})
+      await proof.scrollIntoViewIfNeeded()
+      assert.equal(await proof.evaluate(el=>el.scrollWidth>el.clientWidth+1),false)
+      await p.screenshot({path:out+'/'+day+'-ad-'+width+'.jpg',quality:92})
+    }
+    await tap('Menu')
     await tap('Manage')
     const drink=role('combobox','Choose a drink')
     await drink.selectOption('idea-1')
@@ -130,6 +145,9 @@ try{
     assert.equal((await read()).products.find(p=>p.rotation).id,original.id)
     await tap('Manage')
     await tap('End special')
+    await showAd()
+    assert.ok(!(await proof.innerText()).includes(original.name))
+    assert.equal((await read()).money,game.money)
     await p.close()
     console.log('Checked day',day,game.phase)
   }
