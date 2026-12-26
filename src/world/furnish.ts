@@ -23,9 +23,18 @@ export function chairs(g:T.Group,m:Palette,x:number,z:number,yaw:number,stool=fa
  }
  const hoop=shape(f,new T.TorusGeometry(.208,.011,7,32),stool?m.brass:timber,0,.192,0)
  hoop.rotation.x=Math.PI/2
- cyl(f,timber,0,height-.013,0,r,.045,r+.006,32)
- const cushion=group(f,0,height,0)
- lathe(cushion,m.seat,[[0,0],[r*.91,0],[r,.01],[r,.03],[r-.017,.04],[r-.045,.042],[0,.045]],32)
+ const seat=group(f,0,height,0)
+ lathe(seat,timber,[[0,-.038],[r-.005,-.038],[r+.002,-.034],[r+.005,-.003],
+   [r+.003,.006],[r,.009],[r-.017,.009],[0,.009]],32)
+ const pad=lathe(seat,m.seat,[[0,.006],[r-.013,.006],[r-.005,.01],[r-.003,.019],
+   [r-.004,.025],[r-.008,.032],[r-.018,.038],[r-.047,.043],[r-.092,.045],[0,.045]],32)
+ pad.name='Round seat'
+ // Leather grain crosses a single cut of the cover. Polar UVs would pull
+ // the hide to a point at its centre and stretch it into a ring at the edge.
+ const {position,uv}=pad.geometry.attributes
+ for(let i=0;i<uv.count;i++)uv.setXY(i,.5+position.getX(i)*1.21,.5-position.getZ(i)*1.21)
+ const welt=shape(seat,new T.TorusGeometry(r-.003,.0028,6,32),m.seat,0,.0185,0)
+ welt.rotation.x=Math.PI/2
  if(!stool)chairBack(f,m)
  shade(f,0,.0002,0,1.06,.93,.32)
 }

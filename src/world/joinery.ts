@@ -165,6 +165,28 @@ export function chairBack(f:T.Group,m:Palette){
   const timber=m.trim, width=.186,join=.798, rise=.013+bend*.07
   const deep=(x:number)=>-.163-bend*.104*(1-(x/width)**2)
   const top=(x:number)=>join+rise*(1-(x/width)**2)
+  if(kind==='hoop'){
+    // The back posts flow into the crest in one long steam bend. Each
+    // end of the thinner inner bow is mortised into the rim of the seat.
+    // Keep the recess behind the guest at every bend setting.
+    const loop=(half:[number,number,number][])=>[
+      ...half.slice(1).reverse().map(([x,y,z])=>[-x,y,z] as [number,number,number]),...half,
+    ]
+    const crest=top(0)
+    const sweep=(x:number)=>-.201-(.056+.052*bend)*(1-(x/width)**2)
+    const rail=loop([[0,crest,sweep(0)],[.098,crest-.006-bend*.009,sweep(.077)],
+      [.158,crest-.022-bend*.023,sweep(.139)],[.181,crest-.062-bend*.032,-.196],
+      [.175,.638,-.181],[.138,.458,-.143],[.124,.361,-.126]])
+    const bow=loop([[0,crest-.066,sweep(0)+.004],[.07,crest-.082,sweep(.073)],
+      [.114,crest-.134,sweep(.109)],[.108,.584,-.201],[.086,.48,-.177],[.079,.422,-.167]])
+    line(f,timber,rail,.0187,10,33).name='Steam bend'
+    line(f,timber,bow,.0138,9,27).name='Inner bow'
+    for(const sign of [-1,1]){
+      const cap=ball(f,m.brass,sign*.144,.479,-.165,.0068,7)
+      cap.scale.set(.93,.93,.46)
+    }
+    return
+  }
   const points=(h:(x:number)=>number)=>Array.from({length:9},(_,k)=>{
     const x=width*(k/4-1)
     return [x,h(x),deep(x)] as [number,number,number]
@@ -175,10 +197,7 @@ export function chairBack(f:T.Group,m:Palette){
     ball(f,timber,x,join,-.163,.022,10)
   }
   line(f,timber,points(top),.024,9,24)
-  if(kind==='hoop'){
-    line(f,timber,points(x=>top(x)-.069-.073*(x/width)**2),.013,7,17)
-    for(const x of [-.071,0,.071])rod(f,timber,[x,.408,-.151],[x,top(x)-.08,deep(x)],.009)
-  }else if(kind==='spindle'){
+  if(kind==='spindle'){
     for(let i=-3;i<=3;i++){
       const x=i*.044
       rod(f,timber,[x*.82,.409,-.145],[x,top(x),deep(x)],.008,.011,8)
