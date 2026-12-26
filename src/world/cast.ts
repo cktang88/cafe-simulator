@@ -9,6 +9,7 @@ import {footContact} from './footContact'
 import {castClock} from './castClock'
 import {approaches} from './entrances'
 import {crewJobs,crewVessel,type CrewJob} from './crew'
+import {dirtyTables} from './usedDishes'
 import {placeSetting} from './placeSetting'
 import {makePerson,type Person} from './people'
 import {FloorRoutes,distance,entry,exit,lane} from './castPath'
@@ -68,6 +69,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     leaf:l.actors.getObjectByName(name),side:i?1:-1,angle:0,
   }))
   const direction=new T.Vector3()
+  const resets=dirtyTables(l.actors,g,seats)
   const elapsed=castClock()
   const forecast=approaches()
   let now=0,nextEntrance=0,nextShift=0,retryAt=Infinity,alive=true,dirty=true,initial=true,signature=''
@@ -159,6 +161,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
   }
 
   function sync(ticket?:Order) {
+    if(resets.sync())dirty=true
     const staff=clockedIn(g)
     const selected=ticket && g.orders.find(o=>o.id===ticket.id)
     const line=g.orders
@@ -178,6 +181,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
     const party=[...g.guests,...line.filter(o=>!o.takeaway)]
     for(const q of party)for(const id of q.companions??[])reserved.add(id)
     const occupied=new Set([...people.values()].map(a=>a.chair?.id))
+    for(const reset of g.clearing??[])for(const id of reset.chairs)occupied.add(id)
     for(const name of tables.keys())if(!party.some(s=>s.customer===name))tables.delete(name)
     for(const seats of tables.values())for(const s of seats)occupied.add(s.id)
     // A party that paid just as a previous guest stood up can walk to
@@ -446,11 +450,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
   function display(a:Actor,dt:number,playing:boolean) {
     const person=a.person
     if(!person || a.appear>now)return false
-    if(a.stage==='seated' && a.served && a.chair){
-      const guest=g.guests.find(q=>q.customer===a.name)
-      const plate=guest&&a.member<(guest.portions??0)?guest.pastry:undefined
-      const water=guest?.attention?.kind==='water'
-      if(guest&&(!a.setting||a.setting.userData.pastry!==plate||a.setting.userData.water!==water)){
+    const guest=a.stage==='seated'&&a.served&&a.chair&&g.guests.find(q=>q.customer===a.name)
+    if(guest&&a.chair){
+      const plate=a.member<(guest.portions??0)?guest.pastry:undefined
+      const water=guest.attention?.kind==='water'
+      if(!a.setting||a.setting.userData.pastry!==plate||a.setting.userData.water!==water){
         if(a.setting)clearSetting(a.setting)
         const setting=placeSetting(g,a.chair,guest,a.member,a.pastime,()=>{dirty=true})
         a.setting=setting.root
@@ -628,6 +632,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson) {
       a.person?.dispose()
     }
     people.clear()
+    resets.dispose()
   }
   return {sync,animate,dispose}
 }
