@@ -91,7 +91,7 @@ function pool(parent:T.Group, p:ProductDesign, blend:Blend, detail:boolean,
   top.transparent = top.opacity < 1
   const mesh = shape(parent,geom,top)
   mesh.renderOrder = 3
-  mesh.name = 'liquid-surface'
+  mesh.name = finish ? 'milk-surface' : 'liquid-surface'
   return mesh
 }
 

@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {housePour} from '../sim/pours'
+import {vessel} from './drinkware'
+import {milkPath,floatingMilk} from './pourMotion'
+import {pitcherMilk} from './pitcherMilk'
 import {group,mat,place,shape,vec} from './build'
 import {dial} from './prepDial'
 import {spin} from './barGeometry'
@@ -17,6 +21,7 @@ const smooth=T.MathUtils.smoothstep
 // horizontal in world space and meets the sloping wall of the jug.
 function pourTool(s:PrepShot,water:boolean,color:number) {
   const pivot=group(s.live)
+  let pool:ReturnType<typeof pitcherMilk>|undefined
   if(water){
     s.carried='kettle'
     const kettle=place(pivot,instrument('kettle'),.136,-.156,0)
@@ -24,29 +29,13 @@ function pourTool(s:PrepShot,water:boolean,color:number) {
   }else{
     const jug=place(pivot,instrument('pitcher'),.052,-.1117,0)
     hold(jug,'handle',.061,.066,0,.37)
+    pool=pitcherMilk(jug,color)
   }
-  const pool=new T.CircleGeometry(1,47)
-  const liquid=shape(pivot,pool,mat(color,.265))
-  if(water)liquid.visible=false
-  const pos=pool.attributes.position
-  liquid.frustumCulled=false
-  return (tip:T.Vector3,amount:number)=>{
+  return (tip:T.Vector3,amount:number,raised=0)=>{
     pivot.position.copy(tip)
-    const tilt=water?.12+.55*amount:.24+.607*amount
+    const tilt=water?.12+.55*amount:.24+.607*amount+.203*raised
     pivot.rotation.set(0,.275,tilt,'YXZ')
-    if(water)return
-    const slope=Math.tan(tilt)
-    const top=(1-amount)*.033
-    for(let i=0;i<pos.count;i++){
-      const a=2*PI*(i-1)/(pos.count-2)
-      let r=i===0?0:.035
-      // Two iterations solve the small taper correction on each radial.
-      for(let j=0;j<2&&i;j++)r=.033+.0073*smooth((.052+r*cos(a))*slope+top,.016,.094)
-      const x=.052+r*cos(a)
-      pos.setXYZ(i,x,-x*slope-top,-r*sin(a))
-    }
-    pos.needsUpdate=true
-    pool.computeVertexNormals()
+    pool?.(tilt,amount)
   }
 }
 
@@ -94,7 +83,33 @@ export const pour:PrepStep=(r,step)=>{
   const rim=cup.userData.rim+y
   const garnish=cup.getObjectByName('recipe-finish')
   const ice=cup.getObjectByName('floating-ice')
+  const design=step.action==='finish'?housePour(p):undefined
+  const mark=design&&design!=='plain'?design:undefined
+  const profile=vessel(p,r.order.takeaway)
+  const reveal=mark?floatingMilk(cup,mark):undefined
+  if(mark){
+    // Leave the handle to the right and look down into the milk. A
+    // close view gives the last sweep room even on a phone.
+    s.eye=[-.081,.401,.216]
+    s.center=[x+.019,rim+.023,z-.002]
+    s.span=[.271,.188]
+  }
   s.pose=({time,fill,flow,finish})=>{
+    if(mark){
+      const stroke=milkPath(mark,profile,fill,finish,time)
+      updateDrink(cup,stroke.depth,finish>.54,time)
+      reveal?.(stroke.spread,stroke.stem)
+      if(garnish)garnish.scale.y=.05+.95*smooth(finish,.54,.95)
+      impact.set(stroke.x,0,stroke.z).applyQuaternion(cup.quaternion).add(cup.position)
+      impact.y=y+drinkSurface(cup)
+      tip.set(impact.x+.005+.092*stroke.away,y+stroke.height,impact.z)
+      tool(tip,(.9+.1*fill)*(1-stroke.away),smooth(fill,.19,.42)*(1-stroke.away))
+      tip.y+=.0018
+      const strength=.83*stroke.pressure*(1-.72*smooth(finish,.018,.21))*(1-smooth(finish,.51,.65))
+      run(tip,impact,time,strength)
+      plume(impact,time,.29*fill*(r.order.takeaway?1-smooth(finish,.5,.84):1))
+      return
+    }
     const depth=tea?.055+(hot?.925:.705)*fill:milk?.25+.75*fill:flavor&&p.base!=='matcha-tonic'?.39*fill:.22+.78*fill
     const complete=fill>.78&&step.action==='finish'||finish>.52&&step.action==='pour'
     updateDrink(cup,depth,complete,time)

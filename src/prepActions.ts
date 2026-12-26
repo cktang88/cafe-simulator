@@ -1,3 +1,4 @@
+import {housePour} from './sim/pours'
 import type {PrepCue} from './audio'
 import type {Order,Product} from './sim'
 import type {Step} from './sim/preparation'
@@ -37,6 +38,8 @@ function cue(p:Product,order:Pick<Order,'takeaway'>,s:Step):PrepCue{
 export function prepCommand(p:Product,order:Pick<Order,'takeaway'>,s:Step){
   const kind=cue(p,order,s)
   const [stage,action]=commands[kind]
+  const mark=housePour(p)
+  if(s.action==='finish'&&mark&&mark!=='plain')return {kind,stage:'Art',action:'Draw through'}
   if(kind==='pack'&&p.category==='bakery')return {kind,stage,action:'Fold bag'}
   if(kind==='pour'&&s.action==='brew')return {kind,stage:'Bloom',action:'End bloom'}
   return {kind,stage,action}

@@ -1,3 +1,4 @@
+import {housePour} from './pours'
 import type { Order, Product } from './types'
 
 export type Technique = 'dose' | 'brew' | 'steam' | 'whisk' | 'blend' | 'pour' | 'finish' | 'pack'
@@ -82,7 +83,13 @@ export function preparation(p:Product, order: Pick<Order,'modifier'|'takeaway'>)
     const light=modifier==='Light ice'
     s.push(step('finish',light?'Add light ice':'Finish with ice',takeaway?'Leave enough headroom to fit the lid.':'Leave space below the rim to carry the glass.',light?45:94,'g',0,light?84:145,light?9:18))
   }else if(!iced&&milk&&s.length<4){
-    s.push(step('finish',p.topping?'Finish the topping':'Pour the milk','Lower the spout and finish at the center of the cup.',50,'%',0,100,11))
+    const mark=housePour(p)
+    if(mark&&mark!=='plain'){
+      const strokes={heart:'Let the foam spread',tulip:'Stack the petals',rosetta:'Ripple the leaves'}
+      s.push(step('finish','Pour a '+mark,strokes[mark]+', then lift and draw through the center.',50,'%',0,100,11))
+    }else{
+      s.push(step('finish',p.topping?'Finish the topping':'Pour the milk','Lower the spout and finish at the center of the cup.',50,'%',0,100,11))
+    }
   }
   if(modifier==='Half sweet')s[0].hint+=' Use half the syrup.'
   return s
