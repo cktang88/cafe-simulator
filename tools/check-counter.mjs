@@ -1,0 +1,94 @@
+// FAST=1 OUT=frames/register node tools/check-counter.mjs well idle sale
+// Isolated register and espresso bar. Use light-study.mjs for the entire café.
+import assert from 'node:assert/strict'
+import {mkdir,writeFile} from 'node:fs/promises'
+import {createServer} from 'vite'
+import {chromium} from 'playwright'
+
+const {OUT='frames/register',FAST,W=936,H=540,THEME='oak'}=process.env
+const server=await createServer({cacheDir:'node_modules/.vite-counter',logLevel:'warn',
+  server:{host:'127.0.0.1',port:0,watch:null,hmr:false}})
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
+  args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+try{
+  await server.listen()
+  await mkdir(OUT,{recursive:true})
+  const page=await browser.newPage({viewport:{width:+W,height:+H}})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_OPERATION'))errors.push(m.text().slice(0,700))})
+  const url=server.resolvedUrls.local[0]
+  await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="/bean.svg"/><canvas></canvas>'}))
+  await page.goto(url)
+  const pictures=await page.evaluate(async({theme,fast,only})=>{
+    const {Lens}=await import('/src/world/lens.ts')
+    const {light}=await import('/src/world/light.ts')
+    const {hangLamps}=await import('/src/world/pendantLight.ts')
+    const {relight}=await import('/src/world/daylight.ts')
+    const {surfaces}=await import('/src/world/interior.ts')
+    const {fixtures,barX,barY}=await import('/src/world/shop.ts')
+    const {makeBar}=await import('/src/world/bar.ts')
+    const {enamel}=await import('/src/world/enamel.ts')
+    const {createGame,openDay}=await import('/src/sim/index.ts')
+    const {ready}=await import('/src/world/readiness.ts')
+    const {dispose,place,plane}=await import('/src/world/build.ts')
+    await Promise.all(['dm-sans','cormorant-garamond','caveat'].map(async id=>{
+      const name={'dm-sans':'DM Sans','cormorant-garamond':'Cormorant Garamond',caveat:'Caveat'}[id]
+      const file='/node_modules/@fontsource-variable/'+id+'/files/'+id+'-latin-wght-normal.woff2'
+      document.fonts.add(await new FontFace(name+' Variable','url('+file+')',{weight:'100 900'}).load())
+    }))
+    const l=new Lens(document.querySelector('canvas'))
+    const lamps=await light(l.scene,false,fast)
+    const m=surfaces(theme)
+    const shop=createGame()
+    hangLamps(l,lamps.bounce,m.design)
+    lamps.sun.shadow.mapSize.set(768,768)
+    Object.assign(lamps.sun.shadow.camera,{left:-2.8,right:2.8,top:2,bottom:-.5})
+    lamps.sun.shadow.camera.updateProjectionMatrix()
+    l.staticRoot.add(fixtures(m,shop,undefined,l.actors))
+    if(!only.length||only.some(v=>['well','floor','milk','bar'].includes(v))){
+      place(l.staticRoot,enamel(makeBar(),m.design),barX,barY,0)
+    }
+    plane(l.staticRoot,m.floor,0,0,-1.85,10,12.3,-Math.PI/2)
+    plane(l.staticRoot,m.plaster,0,1.92,-7.97,10,3.88)
+    await ready()
+    relight(l,lamps,7,'Sunny')
+    const quick=fast?(await import('/src/world/fast.ts')).fast(l.scene):null
+    const frames={}
+    const photograph=(name,eye,target,fov,redraw=true)=>{
+      if(only.length&&!only.includes(name))return
+      l.camera.position.set(...eye)
+      l.camera.fov=fov
+      l.camera.lookAt(...target)
+      l.camera.updateProjectionMatrix()
+      l.config.aperture.value=.8
+      l.config.focus.value=Math.hypot(...eye.map((v,i)=>v-target[i]))
+      l.render(redraw||!Object.keys(frames).length,!Object.keys(frames).length)
+      frames[name]=l.renderer.domElement.toDataURL('image/jpeg',.96)
+    }
+    photograph('floor',[-.103,1.624,1.38],[.238,1.35,-4.25],54)
+    photograph('well',[-.085,1.507,1.205],[.112,1.077,-.022],46)
+    photograph('milk',[-.35,1.585,.922],[-.654,1.035,.157],42)
+    photograph('bar',[barX,1.471,1.03],[barX,1.28,0],51)
+    photograph('guest',[.626,1.543,-.924],[.755,1.114,-.049],46)
+    photograph('desk',[.43,1.559,.889],[.815,1.132,.057],42)
+    const screen=(name,refresh)=>photograph(name,[.673,1.476,.59],[.98,1.24,.025],29,refresh)
+    screen('idle',true)
+    openDay(shop)
+    screen('sale',!frames.idle)
+    quick?.dispose()
+    dispose(l.scene)
+    l.dispose()
+    return frames
+  },{theme:THEME,fast:!!FAST,only:process.argv.slice(2)})
+  assert.deepEqual(errors,[])
+  assert(Object.keys(pictures).length,'unknown counter view')
+  for(const [name,data] of Object.entries(pictures)){
+    const path=OUT+'/'+THEME+'-'+name+'.jpg'
+    await writeFile(path,Buffer.from(data.split(',')[1],'base64'))
+    console.log(path)
+  }
+}finally{
+  await browser.close()
+  await server.close()
+}
