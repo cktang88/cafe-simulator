@@ -94,7 +94,7 @@ export function fitOut(lens:Lens,g:Game){
     if(changed(['foliage','ceramic','wood','trim','timber','metal','accent']))
       jobs.push(props(m).then(f=>replace(plants,f)))
     if(changed([...printing,'bulb','taskLight','shelving','wall','foliage']))replace(pantry,dressedShelves(m,g.brand))
-    if(changed(printing))jobs.push(retail(m,g).then(d=>replace(display,d.root)))
+    if(changed([...printing,'foliage','bulb','taskLight']))jobs.push(retail(m,g).then(d=>replace(display,d.root)))
     const [lights,bytes]=await Promise.all([sun,baking,...jobs])
     if(closed)return false
     if(bytes&&(changed(walls)||changed(cabinetry)))applyAOBytes(building,bytes)
