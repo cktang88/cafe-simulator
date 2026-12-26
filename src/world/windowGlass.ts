@@ -89,7 +89,14 @@ export function windows(g:T.Group,m:Palette) {
   // reveals between the side frames, without changing the baked room.
   for(let j=0;j<4;j++) {
     const z=-6.49+j*3.08
-    for(const side of [-1,1])box(g,m.trim,4.981,1.953,z+side*1.27,.073,3.91,.072)
+    for(const side of [-1,1]){
+      // A splayed casing bridges the sash and the plaster. A square
+      // return at this angle mirrored the sky as a white hairline.
+      const casing=box(g,m.trim,4.981,1.953,z+side*1.27,.073,3.91,.087)
+      const p=casing.geometry.attributes.position
+      for(let i=0;i<p.count;i++)if(p.getX(i)<0)p.setZ(i,p.getZ(i)*.565)
+      casing.geometry.computeVertexNormals()
+    }
   }
   for(const sign of [-1,1]){
     box(g,m.panels,sign*4.973,3.887,-1.85,.073,.079,12.33)
