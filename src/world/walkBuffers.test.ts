@@ -76,3 +76,27 @@ test('per-instance tint, winding and ranges survive a static worker upload',()=>
   assert.ok(Math.abs(a.vertex[6]-.7)<1e-5&&Math.abs(b.vertex[6]-.4)<1e-5)
   assert.equal(g.index!.count,6)
 })
+
+test('eating reveals the correct crumbs without reloading unchanged geometry during a walk',()=>{
+  const actors=new T.Group(),camera=new T.PerspectiveCamera()
+  const g=new T.BoxGeometry(),flakes=new T.Mesh(g,new T.MeshStandardMaterial())
+  actors.add(flakes)
+  const sample=movement({actors,camera} as Lens,bank)
+  const advance=(first:number,count:number)=>{
+    g.setDrawRange(first,count)
+    return sample(350,250)
+  }
+  const initial=advance(0,6)
+  assert.equal(initial.data.meshes[0].index.length,6)
+  const same=advance(0,6)
+  assert.equal(same.data.meshes.length,0)
+  assert.deepEqual(same.pose.moving,initial.pose.moving)
+  const next=advance(0,18)
+  assert.equal(next.data.meshes[0].index.length,18)
+  assert.notEqual(next.pose.moving[0],initial.pose.moving[0])
+  const changed=advance(3,18)
+  assert.notEqual(changed.pose.moving[0],next.pose.moving[0])
+  assert.deepEqual(advance(0,0).pose.moving,[])
+  assert.equal(advance(0,0).data.meshes.length,0)
+  assert.equal(advance(0,24).data.meshes[0].index.length,24)
+})

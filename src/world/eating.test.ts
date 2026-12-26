@@ -45,7 +45,8 @@ test('a check-in before the pickup leaves the pastry intact, after pickup it let
   for(const count of [5,12,20,29]){
     const {table,room,step,bite,snack}=await setup()
     table.visitProgress=.125
-    while(!bite.busy)step(.05,false)
+    for(let i=0;i<200&&!bite.busy;i++)step(.05,false)
+    assert.ok(bite.busy,'guest did not start picking up the first bite')
     for(let i=0;i<count;i++)step(.05,false)
     const taken=count>12
     assert.equal(snack.piece.visible,taken)

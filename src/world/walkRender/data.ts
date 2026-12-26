@@ -140,7 +140,8 @@ export function rigMatrices(o:T.SkinnedMesh){
 // bone palettes, articulated props and the current list of visible meshes
 // are transmitted again on a camera step.
 export function movement(l:Lens,bank:Surfaces){
-  const known=new WeakMap<T.Mesh,{uuid:string;ids:number[]}>()
+  type Upload={uuid:string;first:number;count:number;ids:number[]}
+  const known=new WeakMap<T.Mesh,Upload>()
   const vp=new T.Matrix4()
   let next=0
   return (width:number,height:number)=>{
@@ -152,13 +153,16 @@ export function movement(l:Lens,bank:Surfaces){
     actors.traverseVisible(o=>{
       if(!(o instanceof T.Mesh))return
       let store=known.get(o)
-      if(!store||store.uuid!==o.geometry.uuid){
+      // Crumbs on a plate expand their draw range as a guest eats.
+      // Zero triangles must also retire a previously visible range.
+      const {start:first,count}=o.geometry.drawRange
+      if(!store||store.uuid!==o.geometry.uuid||store.first!==first||store.count!==count){
         const ids:number[]=[]
         for(const part of placements(o,true)){
           ids.push(++next)
           build(o,part,next,bank,data)
         }
-        store={uuid:o.geometry.uuid,ids}
+        store={uuid:o.geometry.uuid,first,count,ids}
         known.set(o,store)
       }
       if(!store.ids.length)return
