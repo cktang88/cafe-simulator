@@ -10,15 +10,19 @@ source = Path(sys.argv[1])
 target = Path(__file__).resolve().parents[1] / "public" / "audio"
 # Raw source times. Skip recorder noise and bring the first transient under the player's tap.
 takes = {
-    "grind": (.103, 1.57), "sift": (.158, 2.5), "press": (.276, 1.96),
-    "shot": (.375, 1.01), "pour": (.425, 1.49), "whisk": (.383, 2.27),
+    "grind": (.521, 3.74), "sift": (.158, 2.5), "press": (.276, 1.96),
+    "shot": (.018, 5.15), "pour": (.425, 1.49), "whisk": (.383, 2.27),
     "steam": (.478, 2.9), "blend": (.214, 2.40), "ice": (.044, .922),
     "pack": (.311, 1.45), "plate": (.029, .94), "serve": (.122, .57), "door": (0, .68),
+    "lid": (.282, .808), "lid2": (7.94, 8.57), "paper": (5.722, 6.22), "paper2": (1.012, 1.48),
+    "saucer": (2.15, 2.64), "saucer2": (5.11, 5.69), "water": (.018, 2.12),
 }
+originals = {"grind":"burr", "shot":"extraction", "lid":"lids", "lid2":"lids",
+             "paper":"lids", "paper2":"lids", "saucer2":"saucer"}
 music = ("morning", "dusk", "noon", "quiet", "apricot", "rain")
 beds = {"conversation": 27.6, "typing": 28.2, "closed": 21.3, "shower": 19.1, "call": 36.6}
 def master(name):
-    with wave.open(str(source/(name + ".wav"))) as raw:
+    with wave.open(str(source/(originals.get(name,name) + ".wav"))) as raw:
         assert raw.getsampwidth() == 2
         rate=raw.getframerate()
         x=np.frombuffer(raw.readframes(-1),"<i2").reshape(-1,raw.getnchannels()).astype(np.float32)/32768.
@@ -65,7 +69,8 @@ def master(name):
         ceiling=10**(-4/20)
         x=ceiling*np.tanh(x/ceiling)
         # Lossy encoding can overshoot on short, bright metal and paper attacks.
-        trim={"grind":2.0,"pack":2.0,"press":1.75,"sift":5.0,"steam":1.5,"whisk":2.25}
+        trim={"grind":3.5,"shot":2.5,"lid2":-1.25,"paper":-2.75,"paper2":-.75,
+              "pack":2.0,"press":1.75,"sift":5.0,"steam":1.5,"whisk":2.25}
         x*=10**(-trim.get(name,0)/20)
         attack,release=.003,.050
     elif name=="room":
@@ -86,6 +91,8 @@ def master(name):
         n=int(release*rate)
         x[-n:]*=np.cos(np.linspace(0,math.pi*.5,n))[:,None]
     af=["-af","loudnorm=I=-19.5:TP=-3:LRA=11"] if name in music else []
+    if name=="grind":
+        af=["-af","treble=g=-4:f=4850"]
     subprocess.run(["ffmpeg","-y","-loglevel","error","-f","f32le","-ar",str(rate),"-ac",str(x.shape[1]),
         "-i","pipe:0",*af,"-ar","48000","-codec:a","libmp3lame","-b:a","160k" if name in music else "112k" if name=="room" else "96k",
         "-map_metadata","-1",str(target/(name+".mp3"))],input=x.astype("<f4").tobytes(),check=True)
