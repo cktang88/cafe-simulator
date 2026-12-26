@@ -55,12 +55,22 @@ export function furnitureMaterials(d:D){
   const hardware=({brushed:[.31,.83],polished:[.155,.93],patinated:[.46,.75],painted:[.37,.18]})[d.fittings]
   const brass=mat(d.metal,hardware[0],hardware[1])
   const lamp=lit(lampColor(d.bulb),.0126*d.brightness)
-  lamp.roughness=.18
+  // A frosted opal shell transmits light from a source below the shade
+  // collar. Keep a little reflection on the skin, even when dimmed.
+  lamp.color.multiplyScalar(.47)
+  lamp.roughness=.237
   lamp.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
-      float facing=pow(max(.0,dot(normal,normalize(vViewPosition))),.8);
-      totalEmissiveRadiance*=mix(vec3(.60,.46,.37),vec3(1.33,1.21,1.12),facing);
+      float facing=max(.0,dot(normal,normalize(vViewPosition)));
+      float height=(normal*mat3(viewMatrix)).y;
+      // The lamp holder interrupts light near the top. The bottom is a
+      // little brighter than the rim but the hot spot stays off centre.
+      float collar=1.-.48*smoothstep(.47,.99,height);
+      float core=facing*facing;
+      float opal=collar*(.30+.40*facing+.77*core-.147*height);
+      vec3 tint=mix(vec3(1.,.73,.54),vec3(1.,.998,1.08),core);
+      totalEmissiveRadiance*=opal*tint;
     `)
   }
   return {

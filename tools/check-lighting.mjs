@@ -1,0 +1,97 @@
+// Judge the actual three-dimensional opal profiles and task lighting in a
+// small neutral rig. No people, baked probes or room meshes are needed.
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+import {mkdir,writeFile} from 'node:fs/promises'
+
+const {FAST,OUT}=process.env
+const server=await createServer({cacheDir:'node_modules/.vite-opal',logLevel:'warn',optimizeDeps:{exclude:['three']},
+  server:{host:'127.0.0.1',port:0,watch:null,hmr:false}})
+await server.listen()
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
+  args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+try {
+  const page=await browser.newPage({viewport:{width:758,height:342}})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_'))errors.push(m.text().slice(0,550))})
+  await page.route('**/opal',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="/bean.svg"><canvas></canvas>'}))
+  await page.goto(server.resolvedUrls.local[0]+'opal')
+  const {shots,tints}=await page.evaluate(async({fast,shotsWanted})=>{
+    const T=await import('/node_modules/three/build/three.module.js')
+    const {Lens}=await import('/src/world/lens.ts')
+    const {luminaire}=await import('/src/world/lamps.ts')
+    const {furnitureMaterials}=await import('/src/world/finishes.ts')
+    const {oak,choices}=await import('/src/sim/design.ts')
+    const {batch,box,dispose,group}=await import('/src/world/build.ts')
+    const lens=new Lens(document.querySelector('canvas'))
+    const {scene,renderer,camera}=lens
+    const {width,height}=renderer.domElement
+    const sun=new T.DirectionalLight(0xfff5ef,0)
+    sun.position.set(5,2,-1)
+    const fill=new T.DirectionalLight(0xffddaa,.48)
+    fill.position.set(-3.5,3.8,4.5)
+    const sky=new T.HemisphereLight(0xbbdcff,0xd99560,.35)
+    scene.add(sun,fill,sky)
+    const quick=fast?(await import('/src/world/fast.ts')).fast(scene):null
+    const gl=renderer.getContext(),pixel=new Uint8Array(4)
+    const v=new T.Vector3()
+    function pick(x,y,z){
+      v.set(x,y,z).project(camera)
+      const i=Math.floor((v.x+1)*width/2),j=Math.floor((v.y+1)*height/2)
+      if(i<0||j<0||i>=width||j>=height)throw Error('Sample off screen at '+[x,y,z])
+      gl.readPixels(i,j,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+      return [...pixel].slice(0,3)
+    }
+    const tints=[],shots={}
+    function draw(name){
+      quick?.update()
+      lens.render(true,true)
+      if(gl.getError())throw Error('GL error in '+name)
+      if(shotsWanted)shots[name]=renderer.domElement.toDataURL('image/jpeg',.96)
+    }
+    camera.position.set(0,1.64,3.5)
+    camera.fov=27
+    camera.lookAt(0,1.64,0)
+    camera.updateProjectionMatrix()
+    lens.config.focus.value=3.5
+    for(const [name,bulb,brightness,power] of [['normal',2800,100,0],['dim',2800,15,0],['bright',2800,160,0],
+        ['warm',2200,100,0],['cool',5000,100,0],['day',2800,100,12.5]]){
+      sun.intensity=power
+      const rig=group(lens.staticRoot)
+      const coat=new T.MeshStandardMaterial({color:0x604530,roughness:.77})
+      box(rig,coat,0,1.88,-.86,6,4.5,.18)
+      const palette=furnitureMaterials({...oak,bulb,brightness})
+      for(const [i,shade] of choices.shade.entries()){
+        luminaire(rig,{...palette,design:{...palette.design,shade}},(i-2.5)*.602,1.64,0,.223)
+      }
+      batch(rig)
+      draw(name)
+      const x=-1.505
+      const sample=y=>pick(x,1.64+y,.223*Math.sqrt(1-y*y/(.223*.223)))
+      tints.push({name,upper:sample(.168),core:sample(0),lower:sample(-.177)})
+      dispose(rig)
+    }
+    quick?.dispose()
+    lens.dispose()
+    return {shots,tints}
+  },{fast:!!FAST,shotsWanted:!!OUT})
+  assert.deepEqual(errors,[])
+  if(OUT){
+    await mkdir(OUT,{recursive:true})
+    for(const [name,image] of Object.entries(shots))await writeFile(OUT+'/'+name+'.jpg',Buffer.from(image.split(',')[1],'base64'))
+  }
+  for(const s of tints){
+    console.log(s.name,s.upper,s.core,s.lower)
+    if(s.name!=='day'){
+      assert.ok(s.core[1]>s.upper[1]+18,'collar should darken the bulb')
+      assert.ok(s.core[1]>s.lower[1]+12,'bottom should retain shading')
+    }
+  }
+  const sample=name=>tints.find(s=>s.name===name)
+  assert.ok(sample('normal').core[1]>sample('dim').core[1]+55)
+  assert.ok(sample('bright').core[1]>sample('normal').core[1]+6)
+  assert.ok(sample('cool').core[2]>sample('warm').core[2]+32)
+  assert.ok(sample('day').upper[2]>sample('normal').upper[2]+5)
+}finally{await browser.close();await server.close()}

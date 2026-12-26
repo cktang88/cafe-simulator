@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 
-const server=await createServer({cacheDir:'node_modules/.vite-pane',logLevel:'warn',
+const server=await createServer({cacheDir:'node_modules/.vite-pane',logLevel:'warn',optimizeDeps:{exclude:['three']},
   server:{host:'127.0.0.1',port:0,watch:null,hmr:false}})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
