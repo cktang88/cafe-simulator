@@ -15,7 +15,8 @@ const basics:Product[] = []
 for (const base of bases) for (const temp of base.temps) {
   const milkOptions = temp && base.ingredients.milk ? ['whole','oat'] as const : ['whole'] as const
   for (const milk of milkOptions) for (const decaf of base.ingredients.beans ? [false,true] : [false]) {
-    const name = [temp==='iced'?'Iced':'',decaf?'decaf':'',milk==='oat'?'oat':'',base.name].filter(Boolean).join(' ')
+    const tag = [temp==='iced'?'Iced':'',decaf?'decaf':'',milk==='oat'?'oat':''].filter(Boolean).join(' ')
+    const name = tag ? tag[0].toUpperCase()+tag.slice(1)+' '+base.name.toLowerCase() : base.name
     basics.push(designProduct({
       base:base.id, name, temp, decaf, milk, color:'#efe4ce', price:base.price, flavor:'', topping:'',
     }))
@@ -63,6 +64,24 @@ function cheapestOpening(g:Game, needsCup:boolean) {
   return {item,cost,order}
 }
 
+function coffeePacks(g:Game,takeaway:boolean) {
+  const ids=takeaway?['beans','cups']:['beans']
+  return ids.map(id=>stock.get(id)!).filter(item=>g.inventory[item.id].qty<item.pack)
+}
+
+// Once the till can fund coffee, give the owner a full run of servings
+// instead of a single retail unit or a handful of lemonades. Never replace a
+// free option, increase borrowing or omit cups for a takeaway-capable café.
+function openingStock(g:Game, needsCup:boolean){
+  const cheapest=cheapestOpening(g,needsCup)
+  if(!cheapest.cost||g.money<=cheapest.cost)return cheapest
+  const item=houseCoffee(g)
+  if(!item.id&&g.products.length>=MAX_PRODUCTS)return cheapest
+  const order=coffeePacks(g,g.house?.service!=='here').map(({id,name,cost})=>({id,name,cost,packs:1}))
+  const cost=cents(order.reduce((sum,row)=>sum+row.cost,0))
+  return cost<=g.money?{item,order,cost}:cheapest
+}
+
 function starterQuote(g:Game,item:Product,cost:number,order:PackLine[]) {
   const cup=item.temp&&g.house?.service!=='here'?ingredientCost({cups:1}):0
   const price=withinReach(item)&&item.price>cents(item.cost+cup)?item.price:item.suggested
@@ -85,8 +104,7 @@ function houseCoffee(g:Game):Product {
 }
 
 function quote(g:Game, coffee:Product) {
-  const order = ['beans','cups'].map(id=>stock.get(id)!)
-    .filter(i=>g.inventory[i.id].qty < i.pack)
+  const order = coffeePacks(g,true)
     .map(i=>({id:i.id,label:`${i.pack}${i.unit==='pc'?'':' '+i.unit} ${i.name.toLowerCase()}`,cost:i.cost}))
   const supplies = cents(order.reduce((total,i)=>total+i.cost,0))
   // Exhaust the bank line first. The balance covers only the shortfall and
@@ -120,7 +138,7 @@ export function openingHelp(g:Game):OpeningHelp | null {
   if (g.products.some(p=>p.enabled && !(p.temp && needsCup) && available(g,p)>0)) return null
   if (needsCup && seats(g) && g.products.some(p=>p.enabled&&p.temp&&available(g,p)>0))
     return {tab:'policies',message:'Allow dine-in service or restock takeaway cups in Stock.'}
-  const {item,cost,order} = cheapestOpening(g,needsCup)
+  const {item,cost,order} = openingStock(g,needsCup)
   if (g.house?.service==='here'&&!seats(g)&&item.category!=='merch')
     return {tab:'policies',message:'Switch on takeaway or add seating before offering table service.'}
   const liquidity = cents(g.money+MAX_LOAN-g.loan)

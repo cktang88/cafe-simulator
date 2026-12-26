@@ -147,7 +147,7 @@ test('opening from a plain recipe stages a unique new design and a tray or decaf
     const g=stranded()
     const original=createGame()
     for(const id of drink?['decaf','cups']:['butter','sugar','flour','egg'])g.inventory[id]=original.inventory[id]
-    const occupied=drink?'decaf Espresso':'Cookie'
+    const occupied=drink?'Decaf espresso':'Cookie'
     ok(editProduct(g,'mug',{name:occupied}))
     const offer=openingHelp(g)!.starter!
     assert.equal(offer.item.name,occupied+' 2')
@@ -280,4 +280,27 @@ test('a solo shop can restock, pay off the agreement and keep its reserve',()=>{
     }
   }
   assert.fail('expected the supplier agreement to be paid off within 30 days')
+})
+
+test('after the first delivery a solo owner can follow the opening plan out of supplier debt',()=>{
+  const g=stranded()
+  g.money=-125
+  ok(acceptSupplierCredit(g,openingHelp(g)!.offer!.confirmation))
+  const before=g.loan
+  for(let i=0;i<10;i++){
+    shift(g,true)
+    if(!g.supplierDebt)break
+    ok(nextDay(g))
+    const plan=openingHelp(g)?.starter
+    if(!plan)continue
+    assert.equal(plan.bank,0)
+    if(plan.cost>0){
+      assert.equal(plan.item.base,'americano')
+      assert.ok(plan.cost<=g.money)
+    }
+    ok(prepareToOpen(g,plan.confirmation))
+  }
+  assert.equal(g.loan,before)
+  assert.equal(g.supplierDebt,0)
+  assert.ok(g.money>=100)
 })
