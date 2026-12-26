@@ -10,7 +10,7 @@ import {
   MAX_HOUR, MAX_LOAN, MAX_PRODUCTS, MAX_SPECIALS, MAX_STAFF, MIN_HOUR, themes, toppings,
 } from './catalog'
 import { makeStaff, occupied, seats, validFocus } from './business'
-import { cents, lossReasons } from './common'
+import { cents, lossReasons, teamTips } from './common'
 import { knownCustomer, knownPersona, returningChoice, walkInName } from './customers'
 import { equipmentCatalog, ovenCapacity } from './equipment'
 import { matchesIncident, validIncidentId } from './events'
@@ -101,6 +101,11 @@ function validLedger(g: Game, l: Ledger, day: number): boolean {
       integer(l.dining.away,0,l.served-l.dining.here) && integer(l.dining.cups,0,l.dining.away*3) &&
       integer(l.dining.ceramics,0,l.dining.here*3)) &&
     [l.sales,l.tips,l.wages,l.rent,l.supplies,l.advertising,l.other,l.waste,l.costOfGoods].every(n => dollars(n)) &&
+    (l.staffTips===undefined||plain(l.staffTips)&&
+      Object.entries(l.staffTips).every(([id,n])=>l.served>0&&employees.some(e=>e.id===id)&&dollars(n,.01)&&
+        (l.byEmployee===undefined||!!l.byEmployee[id]))&&
+      // Staff earn up to 20%, rounded separately for each sale.
+      teamTips(l)<=cents(.2*l.sales+.005*l.served))&&
     (l.creditChange === undefined || dollars(l.creditChange,-MAX_LOAN,MAX_LOAN)) &&
     (l.supplierDrawn === undefined || dollars(l.supplierDrawn)) &&
     (l.supplierPaid === undefined || dollars(l.supplierPaid)) &&

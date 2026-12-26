@@ -181,9 +181,16 @@ export function serveOrder(g: Game, id: string): Result {
   const serviceFactor=!order.takeaway&&g.house?.clearing==='return'?.86:1
   const tips = cents(price * (gratuity*serviceFactor + .1*technique))
   const daily = g.today
-  g.money = cents(g.money + price + tips)
+  // Staff take their own tips at the counter. Older ledgers keep the
+  // amounts already booked in the till, including on a mid-shift load.
+  const retained = employee ? 0 : tips
+  if (employee && tips) {
+    const paid = daily.staffTips ??= {}
+    paid[employee.id] = cents((paid[employee.id] ?? 0) + tips)
+  }
+  g.money = cents(g.money + price + retained)
   daily.sales = cents(daily.sales + price)
-  daily.tips = cents(daily.tips + tips)
+  daily.tips = cents(daily.tips + retained)
   daily.costOfGoods = cents(daily.costOfGoods + ticketCost(g, order))
   daily.served++
   const dining=daily.dining??={here:0,away:0,cups:0,ceramics:0}
@@ -254,7 +261,8 @@ export function serveOrder(g: Game, id: string): Result {
     else g.guests.at(-1)!.feedback=line
   }
   respondToNoise(g)
-  log(g, `${order.customer} paid ${money(price)}${tips ? ' + ' + money(tips) + ' tip' : ''}.`, 'sale')
+  const tipLine = tips ? ' + ' + money(tips) + ' tip' + (employee ? ' for ' + employee.name.split(' ')[0] : '') : ''
+  log(g, `${order.customer} paid ${money(price)}${tipLine}.`, 'sale')
   return null
 }
 

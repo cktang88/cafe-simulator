@@ -8,7 +8,7 @@ import {
   acceptSupplierCredit, addProduct, borrow, campaigns, cashChange, chooseEvent, editProduct, fixedCosts,
   hire, launchCampaign, margin, MINUTES_PER_SECOND, nextDay, openDay, openingHelp,
   repay, schedule, serveOrder, setAutoService, setHours, setHouse, setRefill,
-  startOrder, tick, train, upgradeEquipment, validateGame,
+  startOrder, teamTips, tick, train, upgradeEquipment, validateGame,
   type Game, type House, type Role, type Station,
 } from '../../src/sim/index.ts'
 import {advanceMorning,openingPlan} from '../../src/sim/opening.ts'
@@ -139,12 +139,12 @@ function run(name:string,seed:number,days:number) {
     assert.ok(visit.every(([name])=>customerPortrait(name)!=null))
     const liabilities=cents(g.loan+(g.supplierDebt??0))
     data.push({
-      day,extra,cash:g.money,liabilities,equity:cents(g.money-liabilities),trading:margin(l),
+      day,extra,cash:g.money,liabilities,netCash:cents(g.money-liabilities),trading:margin(l),
       served:l.served,lost:l.lost,here:l.dining?.here??0,away:l.dining?.away??0,
       lines:(reasons['Long line']??0)+(reasons['Timed out']??0),
       shortage:(reasons['Sold out']??0)+(reasons['No cups']??0),
       seats:reasons['No seating']??0,price:reasons['High prices']??0,
-      sales:l.sales,tips:l.tips,wages:l.wages,ads:l.advertising,supplies:l.supplies,
+      sales:l.sales,tips:l.tips,crewTips:teamTips(l),wages:l.wages,ads:l.advertising,supplies:l.supplies,
       capital:l.improvements,other:l.other,waste:l.waste,incidents,
       bakery:count('bakery'),merch:count('merch'),custom:l.byProduct['custom-1']??0,
       rep:g.reputation,owner:l.served-Object.values(l.byEmployee??{}).reduce((a,b)=>a+b,0),
@@ -170,7 +170,7 @@ function summarize(name:string,rows:Day[][]) {
   const mean=(k:keyof Day,list=days)=>cents(list.reduce((s,r)=>s+r[k],0)/list.length)
   const stats:Record<string,string|number>={name,through:last[0].day}
   for(const key of Object.keys(last[0]) as (keyof Day)[])if(key!=='day')
-    stats[key]=mean(key,['cash','equity','liabilities','known'].includes(key)?last:days)
+    stats[key]=mean(key,['cash','netCash','liabilities','known'].includes(key)?last:days)
   stats.deficits=days.filter(d=>d.cash<0).length
   return stats
 }

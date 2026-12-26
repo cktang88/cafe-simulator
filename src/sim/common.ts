@@ -64,6 +64,10 @@ export function spending(l: Ledger): number {
   return cents(l.wages + l.rent + l.supplies + l.advertising + l.improvements + l.other)
 }
 
+export function teamTips(l: Ledger): number {
+  return cents(Object.values(l.staffTips ?? {}).reduce((a,b)=>a+b,0))
+}
+
 export function profit(l: Ledger): number {
   return cents(l.sales + l.tips - spending(l))
 }

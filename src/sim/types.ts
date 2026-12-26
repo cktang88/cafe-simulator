@@ -201,10 +201,11 @@ export interface Incident {
 }
 export interface Ledger {
   byEmployee?: Record<string,number> // completed handoffs by staff, absent on older shifts
+  staffTips?: Record<string,number> // direct gratuities by employee, outside shop cash flow
   dining?: {here:number;away:number;cups:number;ceramics:number}
   day: number
   sales: number
-  tips: number
+  tips: number // gratuities retained in the till
   wages: number
   rent: number
   supplies: number

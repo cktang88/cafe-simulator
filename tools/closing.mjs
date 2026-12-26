@@ -46,8 +46,8 @@ try{
    await page.close()
    console.log(width,height,'receipt and day two reconciled')
  }
- function runShift(...ids){
-   const staffed=createGame(23)
+ function runShift(seed,...ids){
+   const staffed=createGame(seed)
    for(const id of ids)assert.equal(hire(staffed,id),null)
    assert.equal(openDay(staffed),null)
    while(staffed.phase!=='report'){
@@ -57,7 +57,7 @@ try{
    return staffed
  }
  // Paying for supplies on another day can mask an operating loss.
- const staffed=runShift('jo','sam','mei')
+ const staffed=runShift(5,'jo','sam','mei')
  const day=staffed.today
  assert.ok(margin(day)<0&&cashChange(day)>0)
  const page=await browser.newPage({viewport:{width:390,height:844}})
@@ -72,7 +72,7 @@ try{
  await page.screenshot({path:'frames/close-payroll.jpg',quality:94})
  await page.close()
  console.log('Wages, trading loss and positive cash flow reconciled')
- const sold=runShift('jo')
+ const sold=runShift(23,'jo')
  const expected=structuredClone(sold)
  assert.equal(nextDay(expected,undefined,new Set(['mug','croissant'])),null)
  for(const width of [1440,320]){
