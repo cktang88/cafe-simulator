@@ -94,6 +94,7 @@ uniform float shadowStep;
 uniform float sunStrength;
 uniform vec4 lampSettings;
 uniform vec3 lampTint;
+uniform float taskLight;
 ${diningLight}
 float linearDepth(float d){
  return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
@@ -130,7 +131,7 @@ float shadeFalloff(vec3 v,vec3 n,float middle){
 }
 vec3 castLamps(vec3 c,vec2 uv,float depthValue,float z,vec2 slope){
   vec3 p=worldAt(uv,depthValue);
-  if(p.z< -8.||abs(p.x)>4.92||p.z>1.6||p.y>2.63)return c;
+  if(p.z< -8.||abs(p.x)>4.92||p.z>4.1||p.y>2.63)return c;
   // Differentiate P = eye + ray * z. Reuse the depth slope already taken
   // in uniform flow. This also handles a shifted conversation camera.
   vec3 ray=(p-eye)/z;
@@ -138,12 +139,23 @@ vec3 castLamps(vec3 c,vec2 uv,float depthValue,float z,vec2 slope){
   vec3 dy=(2.*pixel.y*z)*toWorld[1].xyz+ray*slope.y;
   vec3 n=normalize(cross(dx,dy));
   float flux=0.;
-  if(p.z> -1.96){
+  if(p.z> -1.96&&p.z<1.6){
     float start=p.x< -.61?-2.52:-.61;
     float stepX=p.x< -.61?1.91:1.90;
     float blend=smoothstep(.29,.71,(p.x-start)/stepX);
     vec3 lamp=vec3(start+stepX*blend,2.32,-.18);
     flux=shadeFalloff(lamp-p,n,2.8*blend*(1.-blend));
+  }
+  // The coffee and tea worktops return a soft pool onto a barista
+  // leaning over the counter. Keep it off the waiting line and street.
+  if(p.z>.12&&taskLight>0.){
+    float side=p.z>2.?1.:-1.;
+    float depth=p.z>2.?3.83:.17;
+    float band=1.-smoothstep(.53,1.64,abs(p.z-depth));
+    float width=1.-smoothstep(2.32,3.72,abs(p.x));
+    float face=max(.0,.33+.67*dot(n,vec3(.0,-.47,.88*side)));
+    float height=smoothstep(.86,1.15,p.y)*(1.-smoothstep(1.58,2.04,p.y));
+    flux+=.86*taskLight*width*band*height*face*smoothstep(.12,.53,p.z);
   }
   if(p.z< .46)flux+=3.28*diningIrradiance(p,n);
   float edge=1.-smoothstep(.007,.028,(abs(slope.x)+abs(slope.y))/z);

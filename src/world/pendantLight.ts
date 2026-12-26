@@ -72,25 +72,40 @@ float stripWash(float level,float depth,float first,float pitch,float tiers){
   float under=smoothstep(.006,.115,below)*(1.-smoothstep(.36,end,below));
   return under*profile*(1.-smoothstep(.25,.56,abs(depth)));
 }
-float taskWash(vec3 p,vec3 n){
+float taskWash(vec3 p,vec3 n,vec3 c){
   float wash=0.;
   if(p.z>3.365){
     float shelf=1.-smoothstep(1.02,1.32,abs(abs(p.x)-2.94));
-    wash=shelf*stripWash(p.y,p.z-3.976,1.553,.49,3.);
+    wash=1.21*shelf*stripWash(p.y,p.z-3.976,1.553,.49,3.);
     // The lowest strip also reaches the pale worktop under each bay.
     float sink=1.-smoothstep(.032,.23,abs(p.y-.948));
-    wash+=.33*shelf*sink*max(.0,n.y)*(1.-smoothstep(.2,.48,abs(p.z-3.976)));
-    // Wide, soft light on the chalkboard. Avoid losing dark chalk marks
-    // or burning out a white paper menu under a warm fixture.
+    wash+=.45*shelf*sink*max(.0,n.y)*(1.-smoothstep(.2,.48,abs(p.z-3.976)));
+    // The picture lights overlap on the lower menu rows and carry a
+    // little past the frame to the tea station immediately below.
     float board=(1.-smoothstep(1.08,1.59,abs(p.x)))*smoothstep(4.02,4.142,p.z);
-    float beam=smoothstep(1.06,2.68,p.y)*(1.-smoothstep(2.75,3.128,p.y));
+    float beam=smoothstep(1.12,1.82,p.y)*(1.-smoothstep(2.83,3.128,p.y));
     float center=abs(abs(p.x)-.634);
     float spot=1.-smoothstep(.18,.71,center);
-    wash+=board*beam*(.247+.291*spot);
+    // Attenuate spill on dark ink. A square-root response alone lifts
+    // the chalk ground and paper lettering too close to one another.
+    float pigment=dot(c,vec3(.5,.4,.1));
+    float reflectance=.34+1.41*smoothstep(.014,.104,pigment);
+    wash+=reflectance*board*beam*(.68+.38*spot*smoothstep(1.46,2.72,p.y));
+    float counter=1.-smoothstep(.9,1.72,abs(p.x));
+    float work=1.-smoothstep(.24,.5,abs(p.z-3.83));
+    wash+=counter*work*(1.-smoothstep(.96,1.59,p.y))*(.12+.31*max(.0,n.y));
+  }
+  // Light from the underside of the display shelves falls on the two
+  // trays, ticket rails and the handover edge of the service counter.
+  if(abs(p.z+.022)<.59&&abs(p.x-1.755)<.93){
+    float tray=1.-smoothstep(.48,.74,abs(p.x-1.755));
+    float front=1.-smoothstep(.27,.53,abs(p.z+.022));
+    float tiers=smoothstep(.97,1.19,p.y)*(1.-smoothstep(1.55,1.68,p.y));
+    wash+=.94*tray*front*tiers*(.73+.27*max(.0,n.y));
   }
   if(p.x< -4.03&&abs(p.z-.19)<1.95){
     float shelf=1.-smoothstep(1.45,1.8,abs(p.z-.19));
-    wash+=shelf*stripWash(p.y,-4.546-p.x,1.248,.536,4.);
+    wash+=1.21*shelf*stripWash(p.y,-4.546-p.x,1.248,.536,4.);
   }
   return wash*(.31+.69*smoothstep(-.76,.12,n.y))*taskLight;
 }
@@ -109,7 +124,7 @@ vec3 localLighting(vec3 c,vec3 p,vec3 n) {
   if(p.y>3.93||p.z>4.31||p.z< -8.03||abs(p.x)>5.)return c;
   float flux=0.;
   if(p.y>.764&&p.y<3.24&&taskLight>0.){
-    flux=taskWash(p,n)*(.42+night*.21);
+    flux=taskWash(p,n,c)*(.42+night*.21);
   }
   if(p.z<1.32){
     float k=floor(clamp((-p.z-2.12)/2.19+.5,0.,2.));

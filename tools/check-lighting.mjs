@@ -104,6 +104,7 @@ try {
       draw(name)
       return {
         menu:pick(.634,2.66,4.282),
+        bottom:pick(.634,1.79,4.282),
         shelf:pick(2.81,1.31,4.282),
         end:pick(4.64,1.31,4.282),
       }
@@ -115,6 +116,20 @@ try {
     lens.config.focus.value=6.3
     spill.off=sampleWall('off',{taskLight:0})
     spill.on=sampleWall('on',{taskLight:100})
+    // Read the guest-facing tickets on each tier and a point outside
+    // the case. The counter reflection should stay local to the display.
+    const tickets=box(mounts,neutral,1.755,1.37,-.229,2.2,.59,.06)
+    camera.position.set(1.755,1.37,-2.23)
+    camera.lookAt(1.755,1.37,-.259)
+    lens.config.focus.value=1.97
+    for(const taskLight of [0,100]){
+      hangLamps(lens,fill,{...oak,taskLight})
+      draw('case-'+taskLight)
+      spill['case'+taskLight]={
+        lower:pick(1.755,1.237,-.259),upper:pick(1.755,1.478,-.259),end:pick(2.76,1.237,-.259),
+      }
+    }
+    tickets.visible=false
     camera.position.set(.12,1.36,.62)
     camera.lookAt(-4.91,1.48,.19)
     lens.config.focus.value=5
@@ -177,8 +192,11 @@ try {
   }
   console.log('spill',spill)
   assert.ok(spill.on.menu[0]>spill.off.menu[0]+21)
+  assert.ok(spill.on.bottom[0]>spill.off.bottom[0]+21)
   assert.ok(spill.on.shelf[0]>spill.off.shelf[0]+21)
   assert.deepEqual(spill.on.end,spill.off.end)
+  for(const tier of ['lower','upper'])assert.ok(spill.case100[tier][0]>spill.case0[tier][0]+18)
+  assert.deepEqual(spill.case100.end,spill.case0.end)
   assert.ok(spill.side100[0]>spill.side0[0]+21)
   assert.ok(spill.globe[0]>spill.cone[0]+18)
   const {opal,dark,metal,floor}=spill

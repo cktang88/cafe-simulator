@@ -86,9 +86,9 @@ try{
     l.render(true,true)
     let expectedDraws=2
     const probes={}
-    function measure(id,{x=-.61,z=.35,bulb=2200,brightness=100,shade='globe',night=1,cloud=0}={}){
+    function measure(id,{x=-.61,z=.35,bulb=2200,brightness=100,shade='globe',night=1,cloud=0,taskLight=62}={}){
       guest.position.set(x,0,z)
-      hangLamps(l,bounce,{...oak,bulb,brightness,shade})
+      hangLamps(l,bounce,{...oak,bulb,brightness,shade,taskLight})
       l.config.night.value=night
       l.config.cloud.value=cloud
       l.render(false,false)
@@ -106,6 +106,13 @@ try{
     measure('cone',{x:0,z:-.88,shade:'cone'})
     measure('edgeL',{x:.326})
     measure('edgeR',{x:.354})
+    measure('line',{x:0,z:-.88,taskLight:0})
+    camera.position.set(0,3.35,5.02)
+    camera.lookAt(-.61,1.22,2.93)
+    l.render(true,true)
+    expectedDraws++
+    measure('behind',{z:2.93,taskLight:0})
+    measure('apron',{z:2.93,taskLight:100})
     const {seating}=await import('/src/world/seating.ts')
     const [inner,outer]=seating(Array(12).fill('bistro')).slice(6,8)
     camera.position.set(2.66,4.7,-1.93)
@@ -144,6 +151,8 @@ try{
   assert.ok(sun.top[0]<rain.top[0]&&rain.top[0]<warm.top[0])
   assert.ok(pay.top[0]>cone.top[0]+2)
   assert.ok(Math.abs(edgeL.top[0]-edgeR.top[0])<=3)
+  assert.ok(probes.apron.side[0]>probes.behind.side[0]+10)
+  assert.deepEqual(probes.line,pay)
   const {table,tableOff,tableCone,banquette,rowL,rowR}=probes
   assert.ok(table.top[0]>tableOff.top[0]+9)
   assert.ok(banquette.top[0]>tableOff.top[0]+9)
