@@ -134,7 +134,7 @@ export function Floor(props:Props){
     </div>}
    </div>
    <div className="stats">
-     <button title="Rating and reviews" onClick={()=>show('journal')}><Star size={17} fill="currentColor"/>{g.reputation.toFixed(2)}</button>
+     <button title="Rating and reviews" onClick={()=>show('reviews')}><Star size={17} fill="currentColor"/>{g.reputation.toFixed(2)}</button>
      <button title="Finances" onClick={()=>go('finance')}>{money(g.money)}</button>
    </div>
    {controls}

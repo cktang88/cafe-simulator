@@ -169,7 +169,7 @@ function App(){
  const cancel=()=>{if(discard!==null)ask(null);else show('')}
  if(discard!==null)sheet=<><h2>Leave this recipe?</h2><p>Changes to this draft will be lost.</p><div className="row"><button onClick={cancel}>Keep editing</button><button className="mini danger" onClick={()=>{move(discard);ask(null)}}>Discard</button></div></>
  else if(popup==='settings')sheet=<Settings save={save} notify={msg} render={draw} close={cancel} replace={replace} state={saveState.current} recovery={store.recovery} quality={quality} setQuality={setQuality}/>
- else if(popup==='journal')sheet=<Journal g={g}/>
+ else if(popup==='journal'||popup==='reviews')sheet=<Journal g={g} reviews={popup==='reviews'}/>
  else if(popup==='guide')sheet=<Guide/>
  else if(popup==='closing')sheet=<><DoorClosed/><h2>Close early?</h2><p>New arrivals stop. Finish serving everyone in line. Rent and scheduled wages are still due.</p><button className="solid wide" onClick={()=>{change(()=>closeDay(g));cancel();pause(false)}}>Close doors</button></>
  return <main className="game">
@@ -204,7 +204,7 @@ function App(){
  </Suspense>:(setup||tab)&&<Desk game={g} go={go} tab={tab||'menu'} change={change} setup={setup} editing={editing} onEditing={setEditing} onDirty={setDirty} back={()=>go('back')} finish={()=>{save.stage='play';setTab('');persist();draw()}}/>}
  </div>
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
- {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='journal'?'shift-journal-title':undefined}>
+ {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='journal'||popup==='reviews'?'shift-journal-title':undefined}>
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
  </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={holds=>{change(()=>nextDay(g,holds));visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}
