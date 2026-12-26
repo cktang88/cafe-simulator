@@ -42,7 +42,7 @@ try{
    root.position.set(0,0,0)
    root.rotation.y=0
    Object.assign(root.userData,{atTill:false,holdPose:false})
-   for(const task of ['waiting','laptop','read','chat','phone','break']){
+   for(const task of ['waiting','laptop','read','chat','phone','call','break']){
     let total=0,max=0,samples=0
     for(const sign of [-1,1]){
      const reach=task==='waiting'?1.42:1.48
@@ -51,6 +51,11 @@ try{
      target.set(Math.sin(angle)*reach,y,Math.cos(angle)*reach)
      Object.assign(root.userData,{main:task==='waiting',checking:true,seated:+(task!=='waiting'),ownerPoint:target,ready:true,
        seatHeight:.48,furniture:'bistro',pastime:task,company:task==='chat',partner:.33,tableTime:1})
+     if(task==='call'){
+       root.userData.checking=false
+       for(let j=0;j<11;j++)p.update(.073,false,false)
+       root.userData.checking=true
+     }
      for(let j=0;j<21;j++){
       p.update(.073,false,j<15)
       if(j<7)continue
