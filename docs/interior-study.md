@@ -32,4 +32,4 @@ The [official gallery](https://www.londonbagelmuseum.com/brand/london-bagel-muse
 2. From a seated position, compare dining materials, edge profiles and textile shapes with the counter and millwork. A furniture override must travel with its seat assignment.
 3. At hand distance, check stone roughness, glaze highlights, tile joints, packaging and the printed prices against the live menu. Art and signs must remain legible after a palette edit.
 
-See also [bread displays](bread-displays.md), [operations research](research.md), [visual references](visual-references.md) and [street references](street.md).
+See also [dining room](dining.md), [bread displays](bread-displays.md), [operations research](research.md), [visual references](visual-references.md) and [street references](street.md).
