@@ -2,7 +2,7 @@
 // the stock and oven camera moves with Three.js and the shared renderer.
 import {chromium} from 'playwright'
 import {preview} from 'vite'
-import {createGame,validateGame} from '../src/sim/index.ts'
+import {addProduct,createGame,validateGame} from '../src/sim/index.ts'
 import {key} from '../src/state.ts'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -42,7 +42,15 @@ try{
      }
    })
  }
- await page.addInitScript(({key,game})=>localStorage.setItem(key,JSON.stringify({game,stage:'play'})),{key,game:createGame(14)})
+ const game=createGame(14)
+ // A valid custom recipe and one expiring lot exercise the shortcut from
+ // the receiving desk all the way through the actual morning oven.
+ assert.equal(addProduct(game,{base:'bun',flavor:'berry',topping:'nuts',temp:null,
+   name:'Orchard morning bun',price:6,color:'#efe4ce'}),null)
+ const custom=game.products.at(-1).id
+ game.inventory.butter.lots[0].expires=game.day+1
+ assert.ok(validateGame(game))
+ await page.addInitScript(({key,game})=>localStorage.setItem(key,JSON.stringify({game,stage:'play'})),{key,game})
  await page.goto(server.resolvedUrls.local[0])
  await camera('floor')
  await click('Stockroom')
@@ -57,6 +65,22 @@ try{
  await click('More packs')
  await click('Receive 4,000 ml · $7.60')
  assert.equal((await read()).money,cash-7.6)
+ await page.keyboard.press('Escape')
+ await click('Receiving desk')
+ await click(/Butter/)
+ await shot('butter')
+ await click('Use 150 g for Orchard morning bun')
+ await camera('kitchen')
+ assert.equal(await page.getByLabel('Pastry').inputValue(),custom)
+ await click('Roll the buns')
+ await shot('morning')
+ assert.equal((await read()).inventory.butter.qty,1000)
+ await click('Bake now')
+ const baked=await read()
+ assert.equal(baked.money,cash-7.6)
+ assert.equal(baked.inventory.butter.qty,850)
+ assert.equal(baked.products.find(p=>p.id===custom).stock,6)
+ assert.ok(validateGame(baked))
  await page.keyboard.press('Escape')
  await click('Back to counter')
  await camera('floor')
