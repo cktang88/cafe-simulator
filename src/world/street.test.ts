@@ -7,6 +7,7 @@ import {trees} from './streetTrees'
 import {shops} from './streetShops'
 import {paving} from './streetPaving'
 import {street} from './street'
+import {artBounds,sheetWidth,sheetHeight,shopNames} from './streetPrint'
 
 test('façade frames turn around the corner and retain exterior normals',()=>{
   const b = new StreetMesh(2), g = new T.Group()
@@ -90,6 +91,39 @@ test('neighborhood lines both streets with recessed shops and covered displays',
     }
   }
   dispose(group)
+})
+
+test('the eight shops share one print sheet, with readable lettering on both sides of hanging signs',()=>{
+  const shop=geometryOnly(street)
+  const signs=shop.getObjectByName('street lettering and print editions') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+  assert.equal(signs.material.map?.name,'street-type-d')
+  assert.equal(signs.material.emissiveMap,signs.material.map)
+  const {uv,normal,position}=signs.geometry.attributes
+  const lintels=new Set<number>()
+  let shields=0
+  for(let i=0;i<uv.count;i+=4){
+    const x=uv.getX(i)*sheetWidth,y=(1-uv.getY(i+2))*sheetHeight
+    const width=(uv.getX(i+1)-uv.getX(i))*sheetWidth
+    const height=(uv.getY(i+2)-uv.getY(i))*sheetHeight
+    assert.ok(width>0&&height>0&&x>0&&y>0&&x+width<sheetWidth&&y+height<sheetHeight)
+    if(y<256){
+      const n=shopNames.findIndex((_,index)=>{
+        const r=artBounds('lintel',index)
+        return Math.abs(r.x+2-x)<.01&&Math.abs(r.y+2-y)<.01
+      })
+      assert.ok(n>=0&&!lintels.has(n))
+      lintels.add(n)
+    }
+    if(y>256&&y<384&&position.getY(i)>2){
+      if(!(shields%2)){
+        const opposite=normal.getX(i)*normal.getX(i+4)+normal.getZ(i)*normal.getZ(i+4)
+        assert.ok(opposite<-.999)
+      }
+      shields++
+    }
+  }
+  assert.equal(lintels.size,shopNames.length)
+  assert.equal(shields,10)
 })
 
 test('four-way crossing has connected paths and clear curb heights',()=>{

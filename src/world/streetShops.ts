@@ -1,6 +1,7 @@
 import * as T from 'three'
-import {lit,mat,pbr,random} from './build'
+import {lit,mat,pbr,random,texture} from './build'
 import {hue,StreetMesh} from './streetMesh'
+import {artBounds,sheetWidth,sheetHeight,type Printing} from './streetPrint'
 import {spray} from './streetTrees'
 
 type Shop = {
@@ -66,7 +67,37 @@ class Block {
   private display=new StreetMesh()
   private linen=new StreetMesh(1.03)
   private light=new StreetMesh()
+  private paper=new StreetMesh()
+  private tenant=0
+  private edition=0
   private rng=random(967)
+
+  // Hang a printed face between two posts or jambs. Varying z turns a
+  // projecting sign onto the street without a second mesh or material.
+  private print(type:Printing,j:number,x:number,y:number,z:number,w:number,h:number,d=0) {
+    const region=artBounds(type,j)
+    const u=(region.x+2)/sheetWidth,v=(region.y+2)/sheetHeight
+    const l=x-.5*w,r=x+.5*w,a=y-.5*h,b=y+.5*h,f=z-.5*d,g=z+.5*d
+    this.paper.panel([l,a,f],[r,a,g],[r,b,g],[l,b,f],u,v,(region.w-4)/sheetWidth,(region.h-4)/sheetHeight)
+  }
+
+  private signs(s:Shop,w:number) {
+    const b=this.trim,n=this.tenant
+    // Glass door medallion above the pull. Use the fascia where there is
+    // no awning. The canvas shops carry their letters on the fabric drop.
+    const door=s.door*(w*.5-1.01)
+    this.print('shield',n,door,1.567,-.018,.308,.308)
+    if(!s.canopy)this.print('lintel',n,0,2.893,.417,w*.613,.324)
+    if(n!==1&&n!==2&&n!==3&&n!==5&&n!==7)return
+    const x=(w*.5-.161)*(n===1||n===3?1:-1)
+    const y=2.678+.131*(n%2)
+    b.box(iron,x,y+.33,.214,.147,.68,.187,true)
+    b.rod(iron,[x,y+.536,.22],[x,y+.536,1.334],.03,.03,7)
+    b.rod(iron,[x,y+.254,.24],[x,y+.533,.524],.018,.018,5)
+    for(const k of [-1,1])b.rod(brass,[x,y+.536,.907+k*.201],[x,y+.295,.907+k*.201],.012,.012,4)
+    b.box(iron,x,y,.907,.082,.606,.606,true)
+    for(const k of [-1,1])this.print('shield',n,x+k*.049,y,.907,0,.576,-k*.576)
+  }
 
   // A book display set back from the pane, with varied stacks and two
   // shelves at different heights. Shallow wall bays limit overdraw.
@@ -75,13 +106,20 @@ class Block {
     for(let i=0;i<2;i++) {
       const y=.66+i*.49
       b.box(0x754633,x,y,-.26,w,.057,.23)
-      const count=Math.floor(w*(2.5+r()))
+      const vinyl=this.tenant===3
+      const count=vinyl?Math.floor(w/.378):Math.floor(w*(2.5+r()))
       const step=w/count
       for(let j=0;j<count;j++) {
-        const h=.11+.26*r(),px=x+(j+.5-count/2)*step
+        const h=vinyl?.314:.172+.19*r(),px=x+(j+.5-count/2)*step
         const color=stock[Math.floor(r()*stock.length)]
-        b.face(color,px,y+.027+h*.5,-.172,step*(.54+.36*r()),h,.46,1.43)
-        if(r()<.4)b.face(0xf9ce84,px,y+h*.55,-.16,step*.41,.053)
+        const width=vinyl?h:Math.min(.91*step,h*.719)
+        b.box(color,px,y+.027+h*.5,-.214,width,h,.095)
+        if(vinyl)this.print('sleeve',(j+3*i)%8,px,y+.027+h*.5,-.16,width,h)
+        else this.print('cover',(j+5*i+this.tenant*2)%16,px,y+.027+h*.5,-.16,width,h)
+        if(!vinyl&&step-width>.096){
+          b.face(0x935739,px-width*.5-.04,y+h*.46,-.196,.063,h*.84)
+          b.face(0xefc87d,px-width*.5-.04,y+h*.76,-.194,.061,.017)
+        }
       }
     }
   }
@@ -105,19 +143,14 @@ class Block {
   }
 
   private gallery(x:number,w:number) {
-    const n=Math.round(w/1.18)
+    const n=Math.ceil(w/1.49)
     for(let i=0;i<n;i++) {
       const b=this.trim,px=x+w*((i+.5)/n-.5)
       const h=1.03+.23*this.rng(), width=w/n*.7, y=1.38
       b.box(iron,px,y,-.342,width,h,.11)
       b.face(0xecd7b9,px,y,-.284,width-.063,h-.067,1,.55)
-      const base=stock[Math.floor(this.rng()*stock.length)]
-      const off=(this.rng()-.5)*.35
-      b.face(base,px,y-.079+off,-.271,width*.72,h*.458)
-      const color=stock[Math.floor(this.rng()*stock.length)]
-      b.quad(color,[px-width*.36,y-.21,-.256],[px+width*.36,y-.04,-.256],
-        [px+width*.36,y+.29,-.256],[px-width*.36,y+.219,-.256])
-      b.face(0x3b4c49,px+off,y+.07-off,-.233,width*.25,h*(.21+this.rng()*.22))
+      this.print('poster',this.edition++%8,px,y,-.277,width-.181,h-.184)
+      b.face(0xffedd6,px,y-h*.5-.078,-.291,.21,.073)
     }
   }
 
@@ -188,10 +221,11 @@ class Block {
     b.box(s.sill,0,3.322,.202,w,.106,.637)
   }
 
-  private awning(s:Shop,w:number) {
+  private awning(s:Shop,w:number,close:boolean) {
     const canvas=this.linen, width=w-.61
     const n=s.stripe ? Math.round(width/.439)*2+1 : 1
     const depth=1.04+.52*this.rng(), h=2.52+.21*this.rng()
+    const drop=close?.315:.187
     for(let j=0;j<n;j++) {
       const l=(j/n-.5)*width,r=((j+1)/n-.5)*width
       const color=tint(j%2 ? s.stripe! : s.canopy!,2.67)
@@ -199,13 +233,14 @@ class Block {
       const d=depth*.7, y=h+(3.15-h)*.29
       canvas.quad(color,[l,h,depth],[r,h,depth],[r,y,d],[l,y,d],1.12,.95)
       canvas.quad(color,[l,y,d],[r,y,d],[r,3.15,.393],[l,3.15,.393],.95,.63)
-      canvas.face(color,(l+r)*.5,h-.093,depth,r-l,.187,.72,1.02)
+      canvas.face(color,(l+r)*.5,h-.5*drop,depth,r-l,drop,.72,1.02)
     }
     for(const x of [width*-.488,width*.488]){
       this.trim.rod(iron,[x,2.19,.198],[x,h,depth-.025],.018,.016,4)
       this.trim.rod(iron,[x,h,depth-.025],[x,3.14,.388],.014,.014,4)
     }
-    this.trim.face(0xe0c398,0,h-.185,depth+.003,width,.017,.69,.83)
+    if(close)this.print('lintel',this.tenant,0,h-drop*.52,depth+.009,width*.554,.219)
+    this.trim.face(0xe0c398,0,h-drop+.002,depth+.003,width,.017,.69,.83)
     if(!s.stripe) {
       this.trim.face(0xc39c6e,0,h-.042,depth+.003,width,.011,.59,.73)
     }
@@ -254,7 +289,7 @@ class Block {
 
   bay(x:number,z:number,angle:number,width:number,id:number,close=true) {
     const s=units[id],b=this.trim
-    for(const m of [this.brick,this.stone,this.stucco,b,this.glass,this.plants,this.display,this.linen,this.light])m.frame(x,z,angle)
+    for(const m of [this.brick,this.stone,this.stucco,b,this.glass,this.plants,this.display,this.linen,this.light,this.paper])m.frame(x,z,angle)
     const wall=this[s.wall]
     const height=3.388+s.levels*3.08
     const color=tint(s.wallColor,s.wall==='brick'?2.2:3.6)
@@ -262,7 +297,11 @@ class Block {
     b.box(s.sill,0,height,.111,width,.246,.393)
     b.box(s.frame,0,height-.223,.088,width,.107,.233)
     this.shop(s,width,close)
-    if(s.canopy)this.awning(s,width)
+    if(s.canopy)this.awning(s,width,close)
+    if(close){
+      this.signs(s,width)
+      this.tenant++
+    }
     const n=width>5.82 ? 3 : 2
     for(let i=0;i<s.levels;i++)for(let j=0;j<n;j++) {
       const offset=(j+.5-n*.5)*(width-.4)/n
@@ -282,13 +321,18 @@ class Block {
     this.plants.draw(g,'florist displays',plant)
     const glass=mat(0xffffff,.105,.29)
     glass.transparent=true
-    glass.opacity=.33
+    glass.opacity=.215
     glass.depthWrite=false
     this.display.draw(g,'display glass',glass)
     const awning=pbr('linen',0xffffff,1,1,.34,.97)
     awning.side=T.DoubleSide
     this.linen.draw(g,'awnings',awning)
     this.light.draw(g,'window lights',lit(0xffac58,3.85))
+    const ink=mat(0xffffff,.637)
+    ink.map=texture('street-type-d')
+    ink.emissiveMap=ink.map
+    ink.emissive.setRGB(.305,.167,.072)
+    this.paper.draw(g,'street lettering and print editions',ink)
     // The café HDR contains an interior. Add cool, diffuse skylight for
     // the shaded side of the street, following daylight and weather.
     for(const mesh of g.children.slice(base)) {

@@ -78,6 +78,14 @@ export class StreetMesh {
     this.quad(color,[a,base,z],[b,base,z],[b,top,z],[a,top,z],low,high)
   }
 
+  // Atlas regions are measured in image coordinates from the top left.
+  // Keep each edge a little inside the paint so narrower mip samples stay
+  // on this board at the long views down a side street.
+  panel(a:Point,b:Point,c:Point,d:Point,u:number,v:number,w:number,h:number) {
+    this.quad(0xffffff,a,b,c,d)
+    this.uv.splice(-8,8,u,1-v-h,u+w,1-v-h,u+w,1-v,u,1-v)
+  }
+
   floor(color:Finish,x:number,y:number,z:number,w:number,d:number,near=1,far=1) {
     const a=x-w*.5,b=x+w*.5,front=z+d*.5,back=z-d*.5
     this.quad(color,[a,y,front],[b,y,front],[b,y,back],[a,y,back],near,far)
