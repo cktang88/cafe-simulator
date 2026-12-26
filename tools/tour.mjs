@@ -13,9 +13,12 @@ import {lane} from '../src/world/castPath.ts'
 const live=!!process.env.WEBGL
 const frames=process.env.FRAMES||'frames/'+(live?'walk-live':'walk')
 mkdirSync(frames,{recursive:true})
-const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null,hmr:false},cacheDir:'node_modules/.vite-tour',
+const server=await createServer({optimizeDeps:{include:['react-dom']},server:{host:'127.0.0.1',port:0,watch:null,hmr:false},cacheDir:'node_modules/.vite-tour',
 plugins:[{name:'floor-study',enforce:'pre',
   transform(src,id){
+    // The test uses its own GL-free venue. Bypass only the canvas probe
+    // so that --disable-webgl can still exercise real camera controls.
+    if(!live&&id.endsWith('/World.tsx'))return src.replace('useState(graphicsEnabled)','useState(true)')
     if(live&&id.endsWith('/world/drawing/drive.ts'))return src.replace('swap=!!fence',`
         window.__drawn=quick?'moving':[
           ...l.camera.position.toArray(),...l.camera.quaternion.toArray(),
@@ -134,6 +137,34 @@ const fit=()=>page.evaluate(()=>{
  return issues
 })
 try{
+ if(!live){
+   // Planning can be reached directly at either station while walking.
+   // Loading and closing a test-pour slip should consume nothing.
+   const plan=fresh(14).game
+   await page.addInitScript(({key,plan})=>{
+     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({game:plan,stage:'play'}))
+   },{key,plan})
+   await page.goto(server.resolvedUrls.local[0]+'?renderer=local')
+   await waitScene('floor')
+   for(const [room,label,from,to] of [
+     ['bar','Espresso bar',[-1.607,1.616,1.18],[-1.607,1.258,0]],
+     ['tea','Tea station',[.149,1.616,2.62],[.149,1.202,3.834]],
+   ]){
+     await click('Walk around')
+     await button('Exit walk mode').waitFor()
+     await tick()
+     await aim(from,to)
+     await button(label).waitFor()
+     await page.keyboard.press('e')
+     await waitScene(room)
+     await click('Test pour')
+     await page.getByLabel('Test recipe').waitFor()
+     await page.keyboard.press('Escape')
+     await click('Back to counter')
+     await waitScene('floor')
+   }
+   assert.deepEqual(await read(),plan)
+ }
  const g=fresh(14).game
  setHouse(g,{service:'here'});openDay(g)
  const first=g.orders[0].id

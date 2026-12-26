@@ -2,6 +2,16 @@
 
 The espresso and tea stations are original three-dimensional models built in TypeScript. No photographs, concept art or AI-rendered images are used as equipment textures. The pressure gauge, control labels, scales and surface grains are drawn procedurally. The [field guide](visual-references.md) records the commercial measurements and photographic references.
 
+## Before opening
+
+Choose **Espresso bar** or **Tea station** from the counter. You can also walk up to the station and press E. Check the hopper or matcha shelf, open the equipment book for maintenance, or try **Test pour**. Choose any drink listed at that station. The slip shows the recipe, stock cost and prep targets before you spend anything.
+
+Starting a test takes ingredients from the oldest available lots and wears the machine. The stockroom holds back ingredients promised for team pickups. Leaving a test early still counts the cup in Finances. A test earns no sales or tips.
+
+An accurate pour dials in one recipe per station until two hours after opening or closing time, whichever comes first. It saves the owner 10% of the drink’s prep time on unmodified quick orders. Sides and employee timing stay the same. A missed test leaves an earlier success in place. Choose **Feature today** on a successful pour to give the drink a board slot at its existing price until closing. Tap the same control to undo it.
+
+Run the two-station scenario with `node --import tsx tools/check-test-pour.mjs`. Set `WEBGL=1` to exercise the live renderer. Set `FRAMES` to an output folder for screenshots.
+
 ## Placement
 
 Call `makeBar()` or `makeTea()` from `src/world/bar.ts`. Coordinates are meters with +Y up, +Z facing the operator and the counter top at Y = 0. The caller supplies the counter. The espresso station exports `espressoTrayY` and `espressoSpout` for the left group. Its two outlets sit 25 mm to either side of the center point.

@@ -103,8 +103,25 @@ try{
    await tap(name)
    await button('Back to counter').waitFor()
    await camera(room)
+   if(room==='bar'||room==='tea'){
+     assert.equal(await page.locator('.pin').count(),0)
+     assert.equal(await button('Equipment').getAttribute('aria-description'),'100% condition')
+     assert.equal(await button('Drink recipes').isVisible(),true)
+     assert.equal(await button('Test pour').isVisible(),true)
+   }
    for(const size of WEBGL?[[1312,808],[390,844]]:[[1312,808],[761,561],[390,844],[320,568],[568,320]])
      await check(...size,room)
+   if(!WEBGL&&(room==='bar'||room==='tea')){
+     await tap('Equipment')
+     await tap('Close panel')
+     await tap('Drink recipes')
+     await tap('Close panel')
+     await tap(room==='tea'?'Matcha stock':'Coffee beans')
+     const item=page.getByLabel('Ingredient',{exact:true})
+     await item.waitFor()
+     assert.equal(await item.inputValue(),room==='tea'?'matcha':'beans')
+     await page.keyboard.press('Escape')
+   }
    await tap('Back to counter')
    await seat.waitFor()
    await camera('floor')

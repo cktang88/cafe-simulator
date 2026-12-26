@@ -3,7 +3,7 @@ import {StationPractice} from './StationPractice'
 import {ownerMinutes} from './sim/tasting'
 import {guestPhoto} from './guestPhoto'
 import {useState,useEffect,useLayoutEffect,useRef,type ReactNode} from 'react'
-import {BookMarked,MessageCircleWarning,SwatchBook,Footprints,Armchair,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
+import {BookMarked,MessageCircleWarning,SwatchBook,Footprints,Armchair,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils,Wrench,X} from 'lucide-react'
 import {Logo,ProductArt} from './Art'
 import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,ownerUntil,MINUTES_PER_SECOND, type Game,type Order} from './sim'
 import {tabs} from './menus'
@@ -31,10 +31,27 @@ type Props=PanelProps&{
 const rooms=[
  ['floor','Counter',Store],['bar','Espresso bar',Coffee],['tea','Tea station',Leaf],['kitchen','Kitchen',Croissant],['stock','Stockroom',Boxes]
 ] as const
-const stations:Record<string,[number,number,string,string,LucideIcon][]>={
- bar:[[13,38,'stock','Coffee beans',Boxes],[55,33,'menu','Drink recipes',BookOpen],[85,61,'tea','Tea station',Leaf]],
- tea:[[18,50,'menu','Matcha & tea',Leaf],[56,30,'stock','Ingredients',Boxes],[78,53,'bar','Espresso bar',Coffee]],
-
+function DrinkBar({game,room,visit,go}:Pick<Props,'game'|'room'|'visit'|'go'>){
+ const tea=room==='tea'
+ const label=tea?'Espresso bar':'Tea station'
+ const Next=tea?Coffee:Leaf
+ const condition=Math.floor(game.equipment[tea?'prep':'espresso'].condition)
+ const ingredient=tea?'matcha':'beans'
+ return <nav aria-label="At the bar" className="behind drink-tools">
+   <button title={label} aria-label={label} onClick={()=>visit(tea?'bar':'tea')}>
+     <Next size={17}/><span>{label}</span><span className="compact">{tea?'Espresso':'Tea'}</span>
+   </button>
+   <button onClick={()=>go('menu')} aria-label="Drink recipes">
+     <BookOpen size={17}/><span>Drink recipes</span><span className="compact">Recipes</span>
+   </button>
+   <button onClick={()=>go('visit:stock/'+ingredient)} aria-label={tea?'Matcha stock':'Coffee beans'}>
+     <Boxes size={17}/><span>{tea?'Matcha stock':'Coffee beans'}</span><span className="compact">{tea?'Matcha':'Beans'}</span>
+   </button>
+   <button className="seat-plan" title={'Equipment · '+condition+'% condition'} aria-label="Equipment"
+     aria-description={condition+'% condition'} onClick={()=>go('equipment')}>
+     <Wrench size={17}/><span>Gear · {condition}%</span><span className="compact">{condition}%</span>
+   </button>
+ </nav>
 }
 function Destinations({game,visit,go}:Pick<Props,'game'|'visit'|'go'>){
  const count=seats(game)
@@ -220,7 +237,6 @@ export function Floor(props:Props){
    if(position<0||g.orders.length<2)return
    select(g.orders[(position+g.orders.length+delta)%g.orders.length].id)
  }
- const station=(s:string)=>s===room?go(s):rooms.some(([id])=>id===s)?visit(s):go(s)
  const work=room==='kitchen'?'bakery':room==='stock'?'stock':'menu'
  const sceneName=rooms.find(([key])=>key===room)![1]
  const [explore,walk]=useState(false)
@@ -326,10 +342,8 @@ export function Floor(props:Props){
    <button aria-label="Dismiss 3D notice" onClick={()=>acknowledge(true)}><X size={14}/></button>
  </div>}
  {(planning||!floor)?<>
- {workshop?<Backroom game={g} room={room} focus={back} onFocus={setBack} change={props.change} go={go} paused={paused}/>:<>
- {floor?<Destinations game={g} visit={visit} go={go}/>:<div className="pins">
-   {stations[room].map(([x,y,id,label,Icon])=><button key={label} style={{left:x+'%',top:y+'%'}} onClick={()=>station(id)} className="pin"><span><Icon size={18} strokeWidth={1.65}/></span><b>{label}</b></button>)}
- </div>}</>}
+ {workshop?<Backroom game={g} room={room} focus={back} onFocus={setBack} change={props.change} go={go} paused={paused}/>:
+ floor?<Destinations game={g} visit={visit} go={go}/>:<DrinkBar game={g} room={room} visit={visit} go={go}/>}
  {!back&&<>
  <div className="prepare">
  {floor?<button className="engraved" onClick={open}><DoorOpen size={19}/> Open café</button>:<>

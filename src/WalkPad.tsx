@@ -1,6 +1,7 @@
 import {useEffect,type ReactNode} from 'react'
 import {AlarmClock,ArrowLeft,Armchair,Boxes,ChevronDown,ChevronLeft,ChevronRight,ChevronUp,Coffee,Croissant,DoorOpen,Leaf,MessageCircle,Pause,Play,ReceiptText,Shirt,Users,Utensils,type LucideIcon} from 'lucide-react'
 import {slotLabel} from './sim/tables'
+import {drinkStation} from './sim/equipment'
 import {clearTable,resetSlot,formatTime,orderBlocker,type Game,type Order} from './sim'
 import {remedies} from './sim/remake'
 import type {Spot} from './world/places'
@@ -71,8 +72,12 @@ function options(p:WalkProps):Action[]{
   if(spot==='bakery')return [book(Croissant,'Bake a batch','bakery')]
   if(spot==='espresso'||spot==='tea'){
     const tea=spot==='tea'
+    if(planning)return [link(tea?Leaf:Coffee,tea?'Tea station':'Espresso bar',()=>{
+      visit(tea?'tea':'bar')
+      close()
+    }),book(ReceiptText,'Drink recipes','menu')]
     const product=ticket&&g.products.find(z=>z.id===ticket.items[0].productId)
-    const match=product?.temp&&tea===(product.category==='matcha'||product.category==='tea')
+    const match=product?.temp&&tea===(drinkStation(product)==='prep')
     if(ticket&&match&&ticket.status==='waiting'&&!orderBlocker(g,ticket)){
       return [link(tea?Leaf:Coffee,'Make by hand',p.manual),link(Coffee,'Quick prep',p.quick)]
     }

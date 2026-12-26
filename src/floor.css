@@ -232,11 +232,6 @@
  .dock svg{width:22px;height:22px}.dock i{left:61%;top:2px}
  .pin{font-size:12px}
  .pin span{width:28px;height:28px}.pin span svg{width:16px}
- .pins .pin:nth-child(1){left:19%!important;top:47%!important}
- .pins .pin:nth-child(2){left:47%!important;top:36%!important}
- .pins .pin:nth-child(3){left:20%!important;top:25%!important}
- .pins .pin:nth-child(4){left:76%!important;top:54%!important}
- .pins .pin:nth-child(5){left:80%!important;top:29%!important}
  .prepare{bottom:83px;gap:8px}
  .prepare .engraved{min-width:149px;min-height:46px;padding:10px 16px;font-size:14px;gap:8px}
  .prepare .hours-link{font-size:12px;gap:5px}
@@ -330,11 +325,6 @@
  .dialogue p{font-size:13px;margin:0}.dialogue span{display:none}
  .prepare{bottom:12px;gap:1px}.prepare .engraved{min-height:38px;min-width:147px;padding:8px 16px;font-size:13px}
  .pin{font-size:11px}.pin span{width:24px;height:24px}
- .pins .pin:nth-child(1){left:16%!important;top:51%!important}
- .pins .pin:nth-child(2){left:42%!important;top:34%!important}
- .pins .pin:nth-child(3){left:23%!important;top:31%!important}
- .pins .pin:nth-child(4){left:75%!important;top:53%!important}
- .pins .pin:nth-child(5){left:79%!important;top:26%!important}
 }
 .ticket{display:flex;flex-direction:column}
 .ticket>*{flex-shrink:0}
@@ -383,7 +373,7 @@
  .ticket:is([data-length="2"],[data-length="3"]) .total{padding-top:3px}
 }
 /* Keep pale labels legible across bright pendants on any camera crop. */
-.planning:not(.away) .vignette::after{
+.planning:has(.behind) .vignette::after{
  content:'';position:absolute;inset:0 0 auto;
  height:calc(clamp(18px,3.3vh,44px) + 128px);
  background:linear-gradient(transparent,#150d0738 62%,transparent)
@@ -401,6 +391,7 @@
 .behind .compact{display:none}
 .behind svg{color:var(--amber);filter:drop-shadow(0 1px 3px #0c08046b)}
 .behind button:hover{color:var(--amber)}
+.behind.drink-tools{font-variant-numeric:tabular-nums}
 .behind .seat-plan::before{content:'';height:17px;width:1px;background:#ddc09469;margin-right:clamp(7px,1vw,19px)}
 .schedule span{font-size:16px;color:var(--amber);font-weight:560}
 .clock .schedule{min-height:40px}
@@ -422,7 +413,7 @@
 }
 .render-notice button{width:32px;min-height:32px}
 @media(max-width:760px){
- .planning:not(.away) .vignette::after{height:180px;background:linear-gradient(transparent,#150d0740 45%,#150d078c 74%,transparent)}
+ .planning:has(.behind) .vignette::after{height:180px;background:linear-gradient(transparent,#150d0740 45%,#150d078c 74%,transparent)}
  .clock .schedule{min-height:31px;gap:6px}
  .behind{top:102px;left:12px;right:12px;gap:0;justify-content:space-between}
  .behind button{min-width:44px;min-height:43px}
@@ -434,6 +425,7 @@
  .behind button{flex-direction:column;gap:4px;font-size:11px}
  .behind span,.behind .seat-plan::before{display:none}
  .behind .compact{display:block}
+ .behind.drink-tools{justify-content:space-around}
 }
 @media(max-width:380px){
  .clock .schedule{gap:5px}
@@ -447,7 +439,7 @@
  .clock .schedule svg:last-child{display:none}
 }
 @media(max-height:560px) and (orientation:landscape){
- .planning:not(.away) .vignette::after{height:110px;background:linear-gradient(transparent,#150d0787 65%,transparent)}
+ .planning:has(.behind) .vignette::after{height:110px;background:linear-gradient(transparent,#150d0787 65%,transparent)}
  .behind{top:48px;right:var(--edge);left:auto;gap:12px}
  .behind button{min-height:31px;font-size:11px}
  .clock .schedule{min-height:30px;gap:6px}
