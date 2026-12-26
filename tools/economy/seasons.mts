@@ -11,6 +11,7 @@ import {
   startOrder, tick, train, upgradeEquipment, validateGame,
   type Game, type House, type Role, type Station,
 } from '../../src/sim/index.ts'
+import {advanceMorning,openingPlan} from '../../src/sim/opening.ts'
 import {cents} from '../../src/sim/common.ts'
 import {customerPortrait, neighborhoodIndex} from '../../src/sim/customers.ts'
 import {prepareToOpen} from '../../src/sim/recovery.ts'
@@ -23,7 +24,7 @@ type Strategy = {
   crew?: Shift[]; hours?: [number,number]; owner?: boolean; price?: number
   ads?: string[]; repeats?: boolean; service?: House['service']; train?:boolean
   repair?:boolean; upgrade?:Station[]; credit?:number; menu?: (g:Game)=>void
-  pickups?: boolean; specials?: string[]
+  buffer?:boolean; pickups?: boolean; specials?: string[]
 }
 const ads=campaigns.map(p=>p.id)
 const rush:Shift[]=['jo',['mei',7,10,'cashier']]
@@ -40,7 +41,7 @@ const strategies:Record<string,Strategy>={
   office:{ads:['office']}, loyalty:{ads:['loyalty']}, ads:{ads},
   repeats:{repeats:true}, feature:{specials:['latte-hot','cappuccino-hot']},
   boutique:{repeats:true,pickups:true,specials:['mug','croissant']},
-  busy, tuned:{...busy,train:true}, worn:{...busy,repair:false}, upgrade:expensive,
+  busy, buffer:{...busy,buffer:true}, tuned:{...busy,train:true}, worn:{...busy,repair:false}, upgrade:expensive,
   loan:{...busy,credit:2000}, peak:{...busy,crew:pair}, staff:{...busy,crew:trio},
   deluxe:{...busy,menu(g){
     assert.equal(addProduct(g,{base:'latte',name:'Rose oat cloud',flavor:'rose',temp:'hot',
@@ -114,7 +115,14 @@ function run(name:string,seed:number,days:number) {
   const data=[]
   setup(g,p)
   for(let day=1;day<=days;day++){
-    if(day!==1)assert.equal(nextDay(g,undefined,undefined,p.pickups),null)
+    let extra=0
+    if(day!==1&&p.buffer){
+      const none=new Set<string>()
+      const plan=openingPlan(g,none,none,p.pickups,true)
+      if(plan.accepted)extra=plan.offer!.item.cost
+      assert.equal(advanceMorning(g,none,none,!!p.pickups,plan.accepted),null)
+      assert.equal(g.money,plan.balance)
+    }else if(day!==1)assert.equal(nextDay(g,undefined,undefined,p.pickups),null)
     decisions(g,p)
     const previous={...g.visits}
     const before=Object.keys(previous).length
@@ -131,7 +139,7 @@ function run(name:string,seed:number,days:number) {
     assert.ok(visit.every(([name])=>customerPortrait(name)!=null))
     const liabilities=cents(g.loan+(g.supplierDebt??0))
     data.push({
-      day,cash:g.money,liabilities,equity:cents(g.money-liabilities),trading:margin(l),
+      day,extra,cash:g.money,liabilities,equity:cents(g.money-liabilities),trading:margin(l),
       served:l.served,lost:l.lost,here:l.dining?.here??0,away:l.dining?.away??0,
       lines:(reasons['Long line']??0)+(reasons['Timed out']??0),
       shortage:(reasons['Sold out']??0)+(reasons['No cups']??0),
@@ -144,7 +152,7 @@ function run(name:string,seed:number,days:number) {
       office:guests.filter(([,v])=>v.persona==='Office run').length,
       regulars:guests.filter(([name])=>g.regulars[name]>=3).length,
       upset:guests.filter(([name])=>(previous[name]?.rating??5)<3).length,
-      noCups:reasons['No cups']??0,soldOut:reasons['Sold out']??0,
+      pantry:l.wasteAtClose?.pantry??0,noCups:reasons['No cups']??0,soldOut:reasons['Sold out']??0,
     })
     if(day%7===0||day===days){
       const text=JSON.stringify({game:g,stage:'play'})

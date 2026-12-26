@@ -3,16 +3,17 @@ import {cents,money} from './common'
 import {fixedCosts} from './business'
 import {openingHelp} from './recovery'
 import {BATCH_SIZE} from './catalog'
-import {restockQuote} from './inventory'
+import {extraPack} from './extraPack'
+import {buyStock,restockQuote} from './inventory'
 import {equipmentCatalog} from './equipment'
 import {neighborhoodOffer,preorderPlan} from './preorder'
-import type {Game,Ledger} from './types'
+import type {Game,Ledger,Result} from './types'
 
 export type MorningLine={id:string;label:string;quantity:number;quote:number;cost:number;held:boolean;skipped:boolean}
 
 // Forecast by running the same transition on a private copy. Supply lots,
 // cash, capacity, the PRNG and standing refills in the real game stay intact.
-export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:ReadonlySet<string>,pickup?:boolean){
+export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:ReadonlySet<string>,pickup?:boolean,extra=false){
   if(g.phase!=='report')throw Error('Close out the previous shift before planning the next one.')
   const copy:Game=structuredClone({...g,history:[],log:[]})
   nextDay(copy,holds,repeats,pickup)
@@ -44,6 +45,8 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:
     add('pantry','Ingredient delivery',0,restock,cost,cost===restock)
   }
   const issues=copy.log.filter(item=>item.kind==='loss').map(item=>item.text)
+  const offer=issues.length?undefined:extraPack(g,copy,holds)
+  const accepted=extra&&offer&&!offer.cashGap&&!buyStock(copy,offer.item.id,1)?offer.confirmation:undefined
   const total=cents(g.money-copy.money)
   const fixed=fixedCosts(copy)
   const committed=cents(total+fixed.total)
@@ -51,7 +54,16 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:
   // The request stays visible while the box is unchecked. Price prep
   // against tomorrow's equipment, stock and speed, even before booking.
   const invitation=preorderPlan(copy,copy.preorder??g.preorder??neighborhoodOffer(g))
-  return {lines,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy),invitation}
+  return {lines,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy),invitation,offer,accepted}
+}
+
+// Recheck the whole opening before charging for a one-time extra. Keep
+// existing receipts intact and make the preview and final state identical.
+export function advanceMorning(g:Game,holds:ReadonlySet<string>,repeats:ReadonlySet<string>,pickup:boolean,confirmation?:string):Result{
+  if(!confirmation||g.phase!=='report')return nextDay(g,holds,repeats,pickup)
+  const plan=openingPlan(g,holds,repeats,pickup,true)
+  if(!plan.offer||confirmation!==plan.accepted)return 'The delivery changed. Review the extra pack again.'
+  return nextDay(g,holds,repeats,pickup)||buyStock(g,plan.offer.item.id,1)
 }
 
 // A canceled ticket or a spoiled carton during service also counts as
