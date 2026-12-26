@@ -36,6 +36,10 @@ async function fit(){
     const issues=[]
     const camera=document.querySelector('.shot-select label')
     if(!camera||getComputedStyle(camera).color!=='rgb(255, 246, 227)')issues.push('Camera label lacks light-on-dark contrast')
+    const hint=document.querySelector('.view-canvas[data-state=unavailable]~.finder-hint')
+    if(hint&&(!hint.clientHeight||parseFloat(getComputedStyle(hint).fontSize)<10))issues.push('WebGL hint invisible')
+    const compare=document.querySelector('.before-label')
+    if(compare&&compare.getBoundingClientRect().top<document.querySelector('.drawing-tools').getBoundingClientRect().bottom)issues.push('Comparison label overlaps controls')
     for(const q of ['.drawing-pages','.drawing-book>footer','.drawing-tools','.shot-select','.floor-drawing']){
       const e=document.querySelector(q)
       if(e&&e.scrollWidth>e.clientWidth+2)issues.push(q+' overflow by '+(e.scrollWidth-e.clientWidth))
@@ -80,11 +84,13 @@ try{
   await click('Redo')
   await shot('piece')
   if(!live){
-    for(const [width,height] of [[393,850],[360,720],[320,640],[768,1024],[844,390],[990,641],[1280,720]]){
+    await click('Compare original')
+    for(const [width,height] of [[568,320],[667,375],[393,850],[360,720],[320,640],[768,1024],[844,390],[990,641],[1280,720]]){
       await page.setViewportSize({width,height})
       await shot(width)
       await fit()
     }
+    await click('Compare original')
     await page.setViewportSize({width:1280,height:755})
   }
   await click('Review changes')
