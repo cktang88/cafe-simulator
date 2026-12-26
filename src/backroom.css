@@ -32,7 +32,7 @@
 .boh-pad nav button{font:650 12px/1.2 var(--sans);min-height:40px;color:#655242;flex:auto;border-bottom:2px solid transparent}
 .boh-pad nav button[aria-pressed=true]{border-bottom-color:currentColor;color:var(--print);font-weight:810}
 .boh-pad nav button:hover,.boh-pad header button:hover,.boh-link:hover{color:var(--rust)}
-.boh-scroll{min-height:0;min-width:0;display:flex;flex-direction:column;gap:11px;overflow-y:auto;overscroll-behavior:contain;padding:14px var(--gutter) 15px;scrollbar-width:thin;scrollbar-color:#98653d85 transparent}
+.boh-scroll{--pad-y:15px;min-height:0;min-width:0;display:flex;flex-direction:column;gap:11px;overflow-y:auto;overscroll-behavior:contain;padding:var(--pad-y) var(--gutter);scrollbar-width:thin;scrollbar-color:#98653d85 transparent}
 .boh-scroll>*{flex:none;min-width:0}
 .boh-choice{position:relative;display:flex;align-items:center}
 .boh-choice svg{position:absolute;right:0;pointer-events:none;color:var(--print)}
@@ -56,7 +56,12 @@
 }
 .boh-pad .boh-buy:not(:disabled):hover{background:#33624f}
 .boh-pad :is(button,select):focus-visible{outline:2px solid #b66626;outline-offset:2px}
-.boh-pad .boh-confirm{display:grid;gap:3px}
+.boh-scroll:has(.boh-confirm){scroll-padding-bottom:60px}
+.boh-pad .boh-confirm{
+ display:grid;gap:3px;position:sticky;bottom:calc(-1 * var(--pad-y));z-index:1;padding:5px 0 6px;
+ background:var(--page) url('/ui/paper.webp');background-blend-mode:multiply;background-size:300px;
+ box-shadow:0 -4px 7px -3px #fff5df
+}
 .boh-count{border-block:1px solid var(--rule);justify-content:space-evenly;gap:0}
 .boh-count button{width:37px;height:37px;color:var(--print)}
 .boh-count button:hover:not(:disabled){background:#95713918}
@@ -74,7 +79,7 @@
 .boh-note.boh-error{color:var(--rust);background:#86351512}
 @media(max-width:926px),(max-height:738px){
  .boh-pad{--gutter:16px;font-size:13px;padding-top:13px}
- .boh-scroll{gap:8px;padding-block:11px}
+ .boh-scroll{gap:8px;--pad-y:11px}
  .boh-pad nav button{font-size:12px;min-height:36px}
  .boh-pad header{padding-bottom:6px}
  .boh-pad header h2{font-size:27px}
@@ -90,12 +95,11 @@
  .boh-pad header small{display:none}.boh-pad header h2{font-size:24px}.boh-pad header button{height:29px}
  .boh-pad nav button{min-height:31px;font-size:11px}
  .boh-pad .boh-link{font-size:12px}
- .boh-pad .boh-scroll{gap:5px;padding-block:6px}
+ .boh-pad .boh-scroll{gap:5px;--pad-y:6px}
  .boh-pad .boh-buy{min-height:35px}
  .boh-pad p,.boh-pad .boh-service{font-size:12px}
  .boh-choice select{font-size:20px;min-height:32px;padding-bottom:2px}
  .boh-pad .boh-count button{height:31px;width:32px}
- .boh-pad .boh-confirm{position:sticky;bottom:-6px;padding-top:4px;background:var(--page) url('/ui/paper.webp');background-blend-mode:multiply;background-size:300px}
  .boh-pins .pin:nth-child(2){top:51%!important}
 }
 .boh-pad .boh-grip{

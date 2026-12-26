@@ -297,13 +297,16 @@ function Oven({game:g,focus,onFocus,run,paused,go,grip}:PadProps){
         {!!quote.packs.length && <p>Buy {quote.packs.map(line=>line.packs+' × '+line.name).join(', ')} · {money(quote.charge)}</p>}
         {quote.blocked?<p className="boh-alert">{quote.blocked}</p>:<p>{morning?'Baked immediately before opening.':
           'Ready at '+formatTime(quote.readyAt!)+'. Pull by hand or let the tray unload automatically.'}</p>}
-        {focus.load?<div className="boh-confirm">
-          <button type="button" className="boh-buy" disabled={!!quote.blocked} onClick={accept}><ArrowUpFromLine size={17}/> {morning?'Bake & cool':'Slide in & start'}{quote.charge?' · '+money(quote.charge):''}</button>
-          <button type="button" className="boh-link" onClick={()=>onFocus({bay:'oven',item:p.id})}>Return dough to bench</button>
-        </div>:<button type="button" className="boh-buy" disabled={!!quote.blocked}
-          onClick={()=>onFocus({bay:'oven',item:p.id,load:trays})}>
-          <Flame size={17}/> {trays>1?'Prepare '+trays+' trays':'Prepare tray'}
-        </button>}
+        <div className="boh-confirm">
+          {focus.load?<>
+            <button type="button" className="boh-buy" disabled={!!quote.blocked} onClick={accept}><ArrowUpFromLine size={17}/> {morning?'Bake & cool':'Slide in & start'}{quote.charge?' · '+money(quote.charge):''}</button>
+            <button type="button" className="boh-link" onClick={()=>onFocus({bay:'oven',item:p.id})}>Return dough to bench</button>
+          </>:<button type="button" className="boh-buy" disabled={!!quote.blocked}
+            onClick={()=>onFocus({bay:'oven',item:p.id,load:trays})}>
+            <Flame size={17}/> {trays>1?'Prepare '+trays+' trays':'Prepare tray'}
+            {!!quote.charge && <span aria-hidden="true"> · {money(quote.charge)}</span>}
+          </button>}
+        </div>
       </>}
       {!focus.load&&<div className="boh-line">
         <button type="button" className="boh-link" onClick={()=>go('bakery')}>Quick bake <ArrowRight size={14}/></button>
