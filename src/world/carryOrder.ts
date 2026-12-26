@@ -1,0 +1,135 @@
+import * as T from 'three'
+import {readable} from '../design/contrast'
+import type {Game,Order,Product} from '../sim'
+import {designForPiece,resolveDesign} from '../sim/design'
+import {stamp} from './brand'
+import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,rod} from './build'
+import {labelCup} from './cupSeal'
+import {vessel} from './drinkware'
+import {drinkBlend,hex} from './drinkLiquid'
+
+export type CarryKind='cup'|'bag'|'tray'
+export type Parcel=T.Group&{userData:{kind:CarryKind;radius:number;grip:number;gifts:boolean}}
+const lid=0x302823
+
+// Use a single imprint for all copies in an order and keep the counter's
+// cup dimensions. From the aisle, two smooth liquid layers are enough to
+// distinguish iced matcha from the coffee in the next guest's hands.
+function cups(parent:T.Group,g:Game,p:Product,order:Order,count:number,snack:boolean){
+  const toGo=order.takeaway
+  const profile=vessel(p,toGo)
+  const cold=p.temp==='iced'
+  const color=drinkBlend(p,true)
+  const style=designForPiece(resolveDesign(g.decor.theme,g.decor.design),g.decor.pieces?.[Number(order.chairs?.[0]?.split('-')[0])])
+  const shell=cold?glass(.23):mat(toGo?0xfff1dd:style.ceramic,toGo?.75:.235)
+  const lower=mat(hex(color.middle),.35),top=mat(hex(color.top),.32)
+  const edge=mat(cold?0xe2e5d9:lid,.32)
+  const a=toGo?profile.radius(0)*.001:cold?.03:p.base==='espresso'?.021:.03
+  const r=toGo?profile.radius(1)*.001:cold?.039:p.base==='espresso'?.031:.046
+  const h=toGo?profile.rim*.001:cold?.149:p.base==='espresso'?.055:.075
+  let seal:T.MeshStandardMaterial|undefined
+  for(let i=0;i<count;i++){
+    const x=count===1?(snack?.065:0):(i%2?-.061:.061)
+    const z=count<3?0:i<2?.057:-.057
+    const cup=group(parent,x,0,z,i%2?.26:-.26)
+    cup.name=(toGo?'takeaway-':'ceramic-')+p.id
+    if(toGo||cold){
+      lathe(cup,shell,[[0,0],[a,0],[a+.0006,.005],[r+.0007,h-.003],[r+.002,h],[r-.001,h]],22)
+      if(cold){
+        cyl(cup,lower,0,.064,0,a-.0005,.119,r-.0017,19)
+        cyl(cup,top,0,.129,0,r-.0017,.011,r-.0015,19)
+        if(color.ice)for(const k of [-1,0,1])box(cup,edge,.018*k,.135,k?.009:-.014,.017,.012,.016).rotation.set(.39*k,k*.91,.24)
+      }
+      if(toGo){
+        seal=labelCup(cup,profile,g.brand,seal)
+        if(cold){
+          // Clear press-on lid with rolled lip and a paper straw.
+          lathe(cup,shell,[[r+.003,h-.002],[r+.003,h+.003],[r-.007,h+.008],[0,h+.008]],22)
+          rod(cup,edge,[0,h-.019,0],[-.014,h+.073,.014],.0037,.0037,9)
+        }else{
+          lathe(cup,edge,[[r+.003,h-.003],[r+.003,h+.003],[r-.001,h+.005],
+            [r-.004,h+.014],[r-.011,h+.014],[r-.013,h+.007],[0,h+.007]],24)
+        }
+      }
+    }else{
+      lathe(cup,shell,[[0,0],[a,0],[a+.004,h*.135],[r-.003,h*.44],[r,h],[r-.003,h],[r-.004,h*.78]],24)
+      line(cup,shell,[[-r+.003,h*.84,0],[-r-.018,h*.88,0],[-r-.023,h*.623,0],[-r-.014,h*.344,0],[-r+.005,h*.331,0]],.0046,6,9)
+      cyl(cup,top,0,h-.011,0,r-.005,.004,r-.003,19)
+    }
+  }
+  return {radius:toGo?(r+a)*.5:cold?.036:r,grip:cold?.065:h*.414}
+}
+
+function print(g:Game){
+  const d=resolveDesign(g.decor.theme,g.decor.design)
+  const m=mat(d.paper,.83)
+  if(typeof document!=='undefined'){
+    m.color.setHex(0xffffff)
+    m.map=canvasTex(256,256,c=>{
+      c.fillStyle=d.paper;c.fillRect(0,0,256,256)
+      stamp(c,{...g.brand,color:readable(d.paper,g.brand.color)},128,128,97,d.paper)
+    })
+  }
+  return m
+}
+
+function parcel(root:T.Group,g:Game,gift:boolean){
+  const d=resolveDesign(g.decor.theme,g.decor.design)
+  const kraft=mat(gift?d.paper:0xc7975e,.84),fold=mat(gift?d.accent:0x926638,.72)
+  const width=gift?.24:.18,depth=gift?.121:.096,height=gift?.244:.18
+  const bag=group(root,0,-height-.093,0)
+  // Handles run across the hand on the outboard side of the hip.
+  bag.rotation.y=-Math.PI/2
+  bag.name=gift?'merchandise-bag':'bakery-bag'
+  box(bag,kraft,0,height*.488,0,width,height*.972,depth,.003)
+  for(const side of [-1,1]){
+    box(bag,kraft,0,height*.973,side*depth*.5,width,.024,.0027)
+    box(bag,fold,0,.012,side*(depth*.5+.0004),width-.001,.003,.001)
+    plane(bag,print(g),0,height*.5,side*(depth*.5+.0006),width*.61,width*.61,0,side<0?Math.PI:0)
+    line(bag,fold,[[-.051,height-.015,side*depth*.517],[-.046,height+.042,side*depth*.32],
+      [-.029,height+.087,side*.007],[0,height+.093,side*.004],[.029,height+.087,side*.007],
+      [.046,height+.042,side*depth*.32],[.051,height-.015,side*depth*.517]],.0033,6,16)
+  }
+}
+
+// The lead carries the order from pickup. Additional pastries and gifts
+// use a folded packet on the carrier. Guests collecting several drinks get
+// a pulp tray. At a table the party gets individual cups and place settings.
+export function carryOrder(g:Game,o:Order):Parcel|undefined{
+  const p=g.products.find(p=>p.id===o.items[0]?.productId)
+  if(!p)return
+  const root=new T.Group() as Parcel
+  root.name='carrying-'+o.id
+  const count=Math.min(4,Math.max(1,o.items[0].qty))
+  const gift=o.items.some(item=>g.products.some(z=>z.id===item.productId&&z.category==='merch'))
+  const tray=!!p.temp&&(count>1||o.items.length>1)
+  const bag=!p.temp
+  root.userData={kind:bag?'bag':tray?'tray':'cup',grip:0,radius:0,gifts:gift}
+  if(bag)parcel(root,g,gift)
+  else{
+    const extra=o.items.length>1
+    Object.assign(root.userData,cups(root,g,p,o,count,extra))
+    if(tray){
+      const d=resolveDesign(g.decor.theme,g.decor.design)
+      const pulp=mat(o.takeaway?0xc09761:d.wood,.72)
+      box(root,pulp,0,-.009,0,.294,.018,.251,.008)
+      for(const side of [-1,1]){
+        box(root,pulp,0,.003,side*.12,.291,.017,.009,.003)
+        box(root,pulp,side*.142,.003,0,.009,.017,.239,.003)
+      }
+      if(extra){
+        const sleeve=group(root,count===1?-.053:count<4?-.068:0,0,count===1?0:count===2?-.091:count===3?-.056:0,.021)
+        sleeve.name='folded-packet'
+        const w=count===1?.105:count===2?.144:count===3?.094:.104
+        const h=count===2||count===4?.032:.065
+        // A four-cup tray has no space between the drinks. Slip the pack
+        // underneath in the same two-handed grip.
+        if(count===4)sleeve.position.y=-.018-h
+        const paper=mat(d.paper,.862)
+        box(sleeve,paper,0,h*.5,0,w,h,count===1?.163:count===2?.044:.093,.003)
+        plane(sleeve,print(g),0,h+.0005,0,h,h,-Math.PI/2)
+      }
+    }
+  }
+  return batch(root) as Parcel
+}
