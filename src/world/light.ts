@@ -6,8 +6,8 @@ export async function light(scene:T.Scene,back=false){
  scene.environmentIntensity=back?.48:.54
  scene.environmentRotation.y=.61
  scene.fog=new T.FogExp2(0xffdfb5,.026)
- const sun=new T.DirectionalLight(0xffdfb1,back?6.5:6.9)
- sun.position.set(5,back?2.55:1.82,back?3.25:-2.1).multiplyScalar(3.8)
+ const sun=new T.DirectionalLight(0xffdfb1,back?9.21:6.9)
+ sun.position.set(5,back?2.147:1.82,back?2.68:-2.1).multiplyScalar(3.8)
  sun.castShadow=true
  const radius=back?4.5:8.5
  Object.assign(sun.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:.2,far:44})

@@ -138,7 +138,7 @@ export async function room(l:Lens,g:Game,mode:View){
    const hour=g.time/60
    const late=1-T.MathUtils.smoothstep(Math.min(hour-4.4,20.5-hour),0,2.9)
    const factor=g.weather==='Rain'?.1:g.weather==='Overcast'?.38:1
-   lighting.sun.intensity=(back?6.5:6.9)*(1-late)*factor
+   lighting.sun.intensity=(back?9.21:6.9)*(1-late)*factor
    lighting.sun.color.set(g.weather==='Rain'?0xbbd3ff:hour>16?0xffb275:0xffdfb1)
    if(!back){
     lighting.sun.position.set(5,1.64+.57*Math.max(0,Math.sin((hour-6)*Math.PI/12)),-2.24+(hour-7)*.345).multiplyScalar(3.8)
