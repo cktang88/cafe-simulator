@@ -55,16 +55,21 @@ export function breadBaskets(crust:T.MeshStandardMaterial,labels:Stationery){
         geo.rotateZ(j?.056*j:-.03)
         geo.rotateY(j?(rand()-.5)*.115:-.214)
         geo.computeBoundingBox()
-        shape(g,geo,crust,j*.121,(j?.012:.151)-geo.boundingBox!.min.y,j?0:.023)
+        shape(g,geo,crust,j*.121,(j?.012:.144)-geo.boundingBox!.min.y,j?0:.023)
       }
     }else{
-      for(let j=-2;j<=2;j++){
-        const geo=scoredLoaf((seed+4+j)%3,true,.295+.061*rand(),.045+rand()*.004,seed+j,12)
-        geo.rotateY(.56*(rand()-.5))
-        geo.rotateZ(-.127*j+.095*(rand()-.5))
-        geo.rotateX(-.272-.165*rand())
+      // Tuck four shorter batons into the gaps between the five baguettes.
+      // The front row leans on the tall bread, which fans out against the rim.
+      for(let j=-4;j<=4;j++){
+        const short=j%2!==0
+        const length=short?.209+rand()*.052:.316+rand()*.047
+        const radius=short?.048+rand()*.006:.041+rand()*.004
+        const geo=scoredLoaf((seed+4+j)%3,true,length,radius,seed+j,short?9:12)
+        geo.rotateY(.77*(rand()-.5))
+        geo.rotateZ(-.051*j+.118*(rand()-.5))
+        geo.rotateX(short?-.347-.11*rand():-.224-.048*rand())
         geo.computeBoundingBox()
-        shape(g,geo,crust,.109*j,.012-geo.boundingBox!.min.y,-.104-geo.boundingBox!.min.z)
+        shape(g,geo,crust,.051*j+.006*(rand()-.5),.012-geo.boundingBox!.min.y,short?.049:-.054)
       }
     }
     labels.ticket(g,handle?'white':'baton',handle?.089:-.099,.027,.148,.051,.13,handle?.044:-.057,true)

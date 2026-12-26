@@ -14,7 +14,7 @@ function bake(){
 }
 
 function ring(kind:number,seed:number,detail:boolean){
-  const n=detail?22:14
+  const n=detail?22:13
   const geo=new T.PlaneGeometry(1,1,n,detail?10:8)
   const {position:p,uv}=geo.attributes
   for(let i=0;i<p.count;i++){
@@ -67,8 +67,8 @@ export function bagelStand(m:Palette,labels:Stationery){
       }
       paper.computeVertexNormals()
       shape(t,paper,m.white,0,0,.003).rotation.x=-Math.PI/2
-      for(let j=0;j<7;j++){
-        const flake=shape(t,new T.TetrahedronGeometry(.00082+.00153*r()),m.wood,(r()-.5)*.237,.00164,.092+r()*.019)
+      for(let j=0;j<12;j++){
+        const flake=shape(t,new T.TetrahedronGeometry(.00112+.0024*r()),m.wood,(r()-.5)*.258,.00172,.079+r()*.036)
         flake.scale.set(.73+.58*r(),.71,.79)
       }
       for(const side of [-1,1]){
@@ -83,12 +83,13 @@ export function bagelStand(m:Palette,labels:Stationery){
             .name='Hand-rolled bagel'
         }
       }
-      const center=x+.025*s+.024*(r()-.5)
-      const height=counter?.144+(kind%2)*.039:.168
-      labels.ticket(g,rows[kind],center,.084+lift,-.13,height+.014*r(),.156,(r()-.5)*.18)
+      const center=x+.02*s+.052*(r()-.5)
+      const height=counter?.148+(kind%2)*.034:.152+.025*r()
+      labels.ticket(g,rows[kind],center,.084+lift,-.13,height+.014*r(),.156,(r()-.5)*.253)
       if(counter){
         const face=labels.print(g,rows[kind],.056,true)
-        face.position.set(x,.048,.131)
+        face.position.set(x+.014*(r()-.5),.049,.131)
+        face.rotation.z=.12*(r()-.5)
       }
     }
   }

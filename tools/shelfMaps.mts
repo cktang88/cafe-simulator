@@ -37,16 +37,16 @@ await save('bagels',w,h*4,c=>{
   }
   c.putImageData(img,0,0)
   for(let j=1;j<4;j++) {
-    const count=j===2?1660:j===3?642:417
+    const count=j===2?2732:j===3?789:498
     for(let i=0;i<count;i++){
       const x=r()*w,y=h*(j+.5+(r()-.5)*.46)
       const sesame=j===1||j===3&&r()>.54
-      const l=sesame?2.5+r()*1.58:1.14+r()*1.2
-      const b=sesame?.88+r()*.93:.91+r()*.72
+      const l=sesame?2.5+r()*1.58:1.48+r()*1.26
+      const b=sesame?.88+r()*.93:1.14+r()*.91
       const a=r()*PI
-      const tint=sesame?(r()>.33?'#f4d293':'#d9ac6c'):r()<.4?'#402619':'#312828'
+      const tint=sesame?(r()>.33?'#f4d293':'#d9ac6c'):r()<.4?'#1b2330':'#12141b'
       for(const layer of [-1,0,1]){
-        c.fillStyle=layer<0?'#47180197':layer===0?tint:'#ffffff62'
+        c.fillStyle=layer<0?'#47180197':layer===0?tint:sesame?'#ffffff62':'#99b7cf48'
         c.beginPath()
         c.ellipse(x,y-layer*.93,l*(layer>0?.77:1),b*(layer>0?.44:1),a,0,tau)
         c.fill()

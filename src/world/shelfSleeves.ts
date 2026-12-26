@@ -8,14 +8,16 @@ import type {Stationery} from './shelfStationery'
 export function wrappedLoaves(g:T.Group,seed:number,crust:T.MeshStandardMaterial,kraft:T.Material,labels:Stationery){
   const r=random(seed*158)
   for(let j=-2;j<=2;j++){
-    const t=group(g,j*.121,0,(r()-.5)*.092,(r()-.5)*.35)
-    const loaf=scoredLoaf((seed+3+j)%3,true,.309+r()*.052,.05,seed+j,11)
+    const t=group(g,j*.122+.008*(r()-.5),0,(r()-.5)*.119,(r()-.5)*.443)
+    const loaf=scoredLoaf((seed+3+j)%3,true,.276+r()*.084,.046,seed+j,11)
     loaf.rotateY((r()-.5)*.47)
+    loaf.rotateZ(.033*j+(r()-.5)*.071)
+    loaf.rotateX(-.07+r()*.126)
     loaf.computeBoundingBox()
     shape(t,loaf,crust,0,.004-loaf.boundingBox!.min.y)
     const panel=new T.PlaneGeometry(1,1,16,6)
     const p=panel.attributes.position
-    const height=.173+.021*r()
+    const height=.157+.047*r()
     const square=(t:number)=>Math.sign(t)*Math.abs(t)**.47
     for(let i=0;i<p.count;i++){
       const angle=(p.getX(i)+.5)*Math.PI*2
@@ -29,6 +31,8 @@ export function wrappedLoaves(g:T.Group,seed:number,crust:T.MeshStandardMaterial
     }
     panel.computeVertexNormals()
     shape(t,panel,kraft)
-    labels.print(t,'wheat',.079,true).position.set(0,.091,.053)
+    const label=labels.print(t,'wheat',.078,true)
+    label.position.set((r()-.5)*.008,height*.49+.011*(r()-.5),.053)
+    label.rotation.z=.13*(r()-.5)
   }
 }
