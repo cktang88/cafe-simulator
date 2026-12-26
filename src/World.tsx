@@ -116,6 +116,7 @@ export function World(props:WorldProps){
     let last=0,rainDraw=0,voiceSample=0,refresh=true,lastView='',lit='',w=0,h=0
     let shadows=true,walking=false,settle=0
     let swap=false,pendingActors=false
+    let firstPaint:(()=>void)|undefined
     const travel=walkingVisit(l,()=>{refresh=true},()=>!dead&&!lost&&!offer?.borrowed&&onFoot())
     let offer:ReturnType<typeof offerRenderer>|undefined
     const resume=()=>{
@@ -137,9 +138,14 @@ export function World(props:WorldProps){
       const fast=active&&travel.ready
       if(fence){
         if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
-          if(!fast||resized)return
+          if(firstPaint||!fast||resized)return
         }else{
           gl.deleteSync(fence);fence=null
+          if(firstPaint){
+            firstPaint()
+            firstPaint=undefined
+            return
+          }
           if(swap){travel.hide();swap=false}
         }
       }
@@ -223,7 +229,12 @@ export function World(props:WorldProps){
       if(rain)l.config.weatherTime.value+=dt
       const drops=rain&&ms-rainDraw>(l.software?325:65)
       if(refresh||moving||drops){
-        if(refresh||moving)l.render(refresh,shadows,quick&&l.software)
+        // On a CPU renderer presenting a long command queue can stall
+        // the whole page. Keep the first frame in the existing targets
+        // until a fence signals. This leaves the UI and audio responsive.
+        const first=!el.classList.contains('shown')
+        const defer=first&&l.software
+        if(refresh||moving)l.render(refresh,shadows,quick&&l.software,!defer)
         else l.present()
         rainDraw=ms
         fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
@@ -231,10 +242,15 @@ export function World(props:WorldProps){
         // has finished. A new step in the meantime cancels this swap.
         swap=!!fence
         if(!swap)travel.hide()
-        if(!el.classList.contains('shown'))current.current.setUnavailable(false)
-        el.classList.add('shown');el.dataset.view=v
-        if(el.dataset.speaker!==conversation.speaker)el.dataset.speaker=conversation.speaker
-        offer??=offerRenderer(l,resume)
+        const reveal=()=>{
+          if(defer)l.present()
+          if(first)current.current.setUnavailable(false)
+          el.classList.add('shown');el.dataset.view=v
+          if(el.dataset.speaker!==conversation.speaker)el.dataset.speaker=conversation.speaker
+          offer??=offerRenderer(l,resume)
+        }
+        if(defer&&fence)firstPaint=reveal
+        else reveal()
         refresh=shadows=false
       }
     }

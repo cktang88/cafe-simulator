@@ -238,7 +238,7 @@ export class Lens {
    this.renderer.setRenderTarget(to)
    this.renderer.render(this.full,this.ortho)
  }
- render(refresh=true,shadow=true,travel=false){
+ render(refresh=true,shadow=true,travel=false,present=true){
    const r=this.renderer
    this.actors.visible=false
    this.staticRoot.visible=true
@@ -305,7 +305,7 @@ export class Lens {
    this.config.visibleDepth.value=live?this.composed.depthTexture:this.raw.depthTexture
    this.finish=finish
    this.finishTarget=live?this.composed:this.cached
-   this.present()
+   if(present)this.present()
 
    this.staticRoot.visible=true;this.actors.visible=true
  }
