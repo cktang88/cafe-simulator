@@ -338,7 +338,7 @@ function validTicket(g: Game, o: Order): boolean {
     (o.precision === null || numeric(o.precision,0,1))
   return o.status === 'making' && o.precision === null && o.readyAt === o.startedAt + o.duration &&
     o.readyAt >= g.time && (o.assigned === 'player' || g.staff.some(e => e.id === o.assigned &&
-      g.today.sick?.id!==e.id&&(e.hired||scheduled(g,e,o.startedAt)||o.remedy==='remake'&&g.today.sick?.relief?.id===e.id&&o.startedAt>=g.today.sick.relief.start)))
+      !resting(g,e)&&g.today.sick?.id!==e.id&&(e.hired||scheduled(g,e,o.startedAt)||o.remedy==='remake'&&g.today.sick?.relief?.id===e.id&&o.startedAt>=g.today.sick.relief.start)))
 }
 
 function validIntent(v:Order|Visit){

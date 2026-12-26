@@ -1,3 +1,4 @@
+import {onRota} from '../sim/week'
 import {collectAt,stepToPickup} from './collection'
 import {parting} from './goodbye'
 import {pickupStand} from './pickup'
@@ -50,7 +51,7 @@ const kitchen:Goal={kind:'off',at:{x:-4.11,z:2.69,yaw:-Math.PI/2}}
 const exitTurn=(p:Point)=>p.z< -6.924&&p.x>-.148&&p.x<.81
 const smooth=T.MathUtils.smoothstep
 const nearTill=(camera:T.Vector3)=>camera.z>.61&&camera.z<1.64&&Math.abs(camera.x)<.49
-const clockedIn=(g:Game)=>g.staff.filter(e=>(g.phase==='planning' && e.hired) || onDuty(g,e) || g.orders.some(o=>o.assigned===e.id))
+const clockedIn=(g:Game)=>g.staff.filter(e=>(g.phase==='planning' && onRota(g,e)) || onDuty(g,e) || g.orders.some(o=>o.assigned===e.id))
 const turned=(a:number,b:number,dt:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-11*dt))
 
 function chooseSeats(pool:Seat[],count:number,g:Game,activity?:Activity):Seat[] {
