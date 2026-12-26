@@ -22,11 +22,11 @@ export function orderBlocker(g: Game, order: Order): Result {
   return stockIssue(g, order)
 }
 
-function staffMinutes(g: Game, order: Order, employee: Employee): number {
+function staffMinutes(g: Game, order: Order, employee: Employee, at = g.time): number {
   const drink = Object.keys(order.ingredients).length > 0
   const role = employee.role === 'barista' && drink ? .7 :
     employee.role === 'cashier' && !drink ? .6 : employee.role === 'all-rounder' ? .88 : 1
-  const fatigue = 1 + Math.max(0, g.time/60 - employee.startHour - 5) * .05
+  const fatigue = 1 + Math.max(0, at/60 - employee.startHour - 5) * .05
   // Ring up the order, package the goods, call the name and reset the
   // station. A cashier speeds up the till, a barista speeds up the drinks.
   const handling=.84+(order.takeaway ? .36 : .14)+.2*(order.party-1)+.16*(order.items.length-1)
@@ -42,6 +42,7 @@ function start(g: Game, order: Order, employee?: Employee): void {
     if (product.temp) useEquipment(g, drinkStation(product), item.qty)
     else product.stock -= item.qty
   }
+  delete order.passed
   order.status = 'making'
   order.assigned = employee?.id ?? 'player'
   if (employee) order.duration = staffMinutes(g,order,employee)
@@ -227,6 +228,48 @@ export function serveOrder(g: Game, id: string): Result {
 // Give the owner first pick before a free employee takes the oldest ticket.
 // Even a shift ending mid-order finishes the ticket, with overtime in wages.
 export const pickupAt = (order: Order) => order.arrivedAt + (order.patience === 60 ? 10.5 : 2.25)
+// A preferred ticket stays unclaimed just long enough to check the
+// request. All deadlines use shift time and the original arrival. Opening
+// the book, changing the speed or reloading never restarts the window.
+function matchesOwner(g:Game,o:Order){
+  if(g.ownerFocus==='requests')return !!o.modifier
+  return g.ownerFocus==='specials'&&o.items.some(line=>g.products.some(p=>p.id===line.productId&&p.special))
+}
+
+export function ownerUntil(g:Game,o:Order):number|null {
+  if(o.status!=='waiting'||o.passed||!matchesOwner(g,o)||g.phase!=='open')return null
+  // Hold at most one ticket. Help with the rest of the line while the
+  // owner works the bar or has a finished order on the pass.
+  if(g.orders.some(q=>q.assigned==='player')||
+    g.orders.find(q=>q.status==='waiting'&&!q.passed&&matchesOwner(g,q))!==o)return null
+  const limit=o.arrivedAt+Math.min(10.5,.42*o.patience)
+  let until=0
+  for(const e of g.staff){
+    if(!onDuty(g,e))continue
+    // Leave a little room to finish another handoff and catch a guest
+    // before they walk, or for the barista to pick up before clocking out.
+    const at=Math.min(limit,e.endHour*60-1.5)
+    const backup=staffMinutes(g,o,e,at)
+    until=Math.max(until,Math.min(at,o.arrivedAt+o.patience-backup-2.25))
+  }
+  return until>g.time&&until>=pickupAt(o)&&!stockIssue(g,o)?until:null
+}
+
+export function teamPickupAt(g:Game,o:Order){
+  if(o.passed)return o.arrivedAt
+  return ownerUntil(g,o)??pickupAt(o)
+}
+
+export function passToTeam(g:Game,id:string):Result {
+  const order=g.orders.find(o=>o.id===id)
+  if(!order||g.event||ownerUntil(g,order)===null)return 'This ticket is no longer held for you.'
+  order.passed=true
+  // A busy crew will get the passed ticket at the next opening. Only
+  // start() consumes its reserved stock, no matter who takes it first.
+  for(const {employee,order} of planStaff(g))start(g,order,employee)
+  return null
+}
+
 interface Assignment {employee:Employee;order:Order}
 
 // Select the oldest tickets unless a guest is close to walking out. Group
@@ -235,11 +278,12 @@ interface Assignment {employee:Employee;order:Order}
 export function planStaff(g:Game,preview=false):Assignment[] {
   const idle=g.staff.filter(e=>onDuty(g,e)&&!g.orders.some(o=>o.assigned===e.id))
   if(!idle.length)return []
-  const waiting=g.orders.filter(o=>o.status==='waiting'&&(preview||pickupAt(o)<=g.time)&&!stockIssue(g,o))
+  const waiting=g.orders.filter(o=>o.status==='waiting'&&
+    (preview?ownerUntil(g,o)===null:teamPickupAt(g,o)<=g.time)&&!stockIssue(g,o))
   if(!waiting.length)return []
   const slack=(o:Order)=>o.arrivedAt+o.patience-g.time-o.duration
   waiting.sort((a,b)=>{
-    const eligible=Number(pickupAt(a)>g.time)-Number(pickupAt(b)>g.time)
+    const eligible=Number(teamPickupAt(g,a)>g.time)-Number(teamPickupAt(g,b)>g.time)
     if(eligible)return eligible
     if(Math.min(slack(a),slack(b))<2.5)return slack(a)-slack(b)
     return a.arrivedAt-b.arrivedAt
@@ -247,7 +291,7 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   const n=Math.min(waiting.length,idle.length)
   const costs=waiting.slice(0,n).map(order=>idle.map(employee=>{
     const prep=staffMinutes(g,order,employee)
-    const finish=Math.max(g.time,pickupAt(order))+prep
+    const finish=Math.max(g.time,teamPickupAt(g,order))+prep
     const late=finish-order.arrivedAt-order.patience
     const extra=Math.max(0,finish-employee.endHour*60)
     return prep+.68*extra+(late>0?120+late:0)

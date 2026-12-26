@@ -7,7 +7,7 @@ import { leaveTables } from './house'
 import { scheduleIncident, triggerIncident } from './events'
 import { expireInventory, makeInventory, restock } from './inventory'
 import { expireBakery, finishBatches, makeProducts, prepareMorning, unloadAt } from './products'
-import { pickupAt, processOrders } from './service'
+import { teamPickupAt, processOrders } from './service'
 import { openingHelp, settleSupplier } from './recovery'
 import type { Game, Result, Weather } from './types'
 
@@ -104,7 +104,10 @@ function nextChange(g: Game, target: number): number {
   for (const order of g.orders) {
     at = Math.min(at, order.arrivedAt + order.patience)
     if (order.status === 'making') at = Math.min(at,order.readyAt)
-    if (order.status === 'waiting' && pickupAt(order) > g.time) at = Math.min(at,pickupAt(order))
+    if (order.status === 'waiting') {
+      const pickup = teamPickupAt(g,order)
+      if (pickup > g.time) at = Math.min(at,pickup)
+    }
   }
   return at
 }

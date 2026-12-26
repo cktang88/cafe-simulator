@@ -10,7 +10,7 @@ export { buyStock, freeQty, restock, restockQuote, setAutoRestock, setPar } from
 export { addProduct, available, bake, designProduct, editProduct, orderMerch, portions, removeProduct, setRefill } from './products'
 export { forecast, pricingImpact } from './customers'
 export { chooseEvent } from './events'
-export { dismissOrder, finishOrder, orderBlocker, serveOrder, startOrder } from './service'
+export { dismissOrder, finishOrder, orderBlocker, ownerUntil, passToTeam, serveOrder, startOrder } from './service'
 export { closeDay, createGame, nextDay, openDay, tick } from './game'
 export { validateGame } from './save'
 export { equipmentCatalog, ovenCapacity, serviceEquipment, setAutoService, timeFactor, upgradeEquipment } from './equipment'
