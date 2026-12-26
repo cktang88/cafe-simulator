@@ -87,6 +87,9 @@ function validPantry(g: Game): boolean {
 function validLedger(g: Game, l: Ledger, day: number): boolean {
   return plain(l) && l.day === day && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     [l.sales,l.tips,l.wages,l.rent,l.supplies,l.advertising,l.other,l.waste,l.costOfGoods].every(n => dollars(n)) &&
+    (l.creditChange === undefined || dollars(l.creditChange,-MAX_LOAN,MAX_LOAN)) &&
+    (l.supplierDrawn === undefined || dollars(l.supplierDrawn)) &&
+    (l.supplierPaid === undefined || dollars(l.supplierPaid)) &&
     (l.wasteAtClose === undefined || (plain(l.wasteAtClose) && dollars(l.wasteAtClose.bakery) &&
       dollars(l.wasteAtClose.pantry) && cents(l.wasteAtClose.bakery + l.wasteAtClose.pantry) <= l.waste)) &&
     dollars(l.improvements,-MAX_AMOUNT) && Array.isArray(l.ratings) && l.ratings.length === l.served &&
@@ -96,6 +99,22 @@ function validLedger(g: Game, l: Ledger, day: number): boolean {
     Object.entries(l.byProduct).every(([id,count]) => productId(g,id) && integer(count,1) && named(l.productNames[id],32)) &&
     Object.entries(l.lostByReason).every(([reason,count]) => lossReasons.some(r => r === reason) && integer(count,1)) &&
     Object.values(l.lostByReason).reduce((sum,n) => sum+n, 0) === l.lost
+}
+
+function reconcilesSupplierDebt(g: Game): boolean {
+  if (g.supplierDebt !== undefined && !dollars(g.supplierDebt)) return false
+  let balance = 0
+  // The report is a snapshot of today's ledger, also present in history.
+  for (let i = 0; i < g.day; i++) {
+    const line = i === g.day - 1 ? g.today : g.history[i]
+    balance = cents(balance + (line.supplierDrawn ?? 0) - (line.supplierPaid ?? 0))
+    if (balance < 0) return false
+  }
+  if (g.phase === 'report') {
+    const last = g.history.at(-1)!
+    if (last.supplierDrawn !== g.today.supplierDrawn || last.supplierPaid !== g.today.supplierPaid) return false
+  }
+  return balance === (g.supplierDebt ?? 0)
 }
 
 function validBusiness(g: Game): boolean {
@@ -121,7 +140,7 @@ function validBusiness(g: Game): boolean {
   return dollars(g.money,-MAX_AMOUNT) && dollars(g.budget,0,99999) && dollars(g.loan,0,MAX_LOAN) &&
     numeric(g.reputation,1,5) && validLedger(g,g.today,g.day) && Array.isArray(g.history) &&
     g.history.length === g.day - (g.phase === 'report' ? 0 : 1) &&
-    g.history.every((l,i) => validLedger(g,l,i+1))
+    g.history.every((l,i) => validLedger(g,l,i+1)) && reconcilesSupplierDebt(g)
 }
 
 function validTicket(g: Game, o: Order): boolean {

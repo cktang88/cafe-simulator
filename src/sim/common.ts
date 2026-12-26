@@ -68,6 +68,10 @@ export function profit(l: Ledger): number {
   return cents(l.sales + l.tips - spending(l))
 }
 
+export function cashChange(l: Ledger): number {
+  return cents(profit(l) + (l.creditChange ?? 0) + (l.supplierDrawn ?? 0) - (l.supplierPaid ?? 0))
+}
+
 // Profit after goods consumed, independently of when stock was paid for.
 // Capital purchases affect cash flow but don't get counted in this estimate.
 export function margin(l: Ledger): number {

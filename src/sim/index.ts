@@ -1,6 +1,6 @@
 export * from './types'
 export * from './catalog'
-export { formatTime, margin, money, profit, spending, weekday } from './common'
+export { cashChange, formatTime, margin, money, profit, spending, weekday } from './common'
 export {
   borrow, breakEven, comfort, fire, fixedCosts, furnitureQuote, hire, launchCampaign, occupied,
   onDuty, placeFurniture, projectedWages, repay, schedule, seats, setBudget, setHours,

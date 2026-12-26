@@ -62,6 +62,7 @@ export function borrow(g: Game, dollars: number): Result {
     return `You can borrow up to ${money(MAX_LOAN - g.loan)} more.`
   g.loan = cents(g.loan + amount)
   g.money = cents(g.money + amount)
+  g.today.creditChange = cents((g.today.creditChange ?? 0) + amount)
   log(g, `Withdrew ${money(amount)} from the credit line.`)
   return null
 }
@@ -73,6 +74,7 @@ export function repay(g: Game, dollars: number): Result {
   if (amount <= 0 || amount > g.loan) return 'Choose a payment up to the outstanding balance.'
   g.loan = cents(g.loan - amount)
   g.money = cents(g.money - amount)
+  g.today.creditChange = cents((g.today.creditChange ?? 0) - amount)
   log(g, `Repaid ${money(amount)} on the credit line.`)
   return null
 }

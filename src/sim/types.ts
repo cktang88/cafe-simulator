@@ -147,6 +147,10 @@ export interface Ledger {
   advertising: number
   improvements: number
   other: number
+  // Financing moves cash separately from sales and operating expenses.
+  creditChange?: number
+  supplierDrawn?: number
+  supplierPaid?: number
   served: number
   lost: number
   waste: number // dollar value, already paid in supplies
@@ -203,7 +207,8 @@ export interface Game {
   demand: number
   delay: number
   budget: number // daily spending target
-  loan: number // outstanding balance
+  loan: number // outstanding bank credit
+  supplierDebt?: number // balance of signed recovery agreements
 }
 export interface Visit {
   day: number
