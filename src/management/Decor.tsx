@@ -9,7 +9,7 @@ import { cash, Choices, Metric, type PanelProps } from './common'
 import './decor.css'
 
 const furnishing = (id: string | null) => decorCatalog.find(d => d.id === id)
-const slotLabel = (slot: number) => String.fromCharCode(65 + Math.floor(slot / LAYOUT_COLUMNS)) + (slot % LAYOUT_COLUMNS + 1)
+export const slotLabel = (slot: number) => String.fromCharCode(65 + Math.floor(slot / LAYOUT_COLUMNS)) + (slot % LAYOUT_COLUMNS + 1)
 
 function Chair({x, y, rotate = 0}: {x: number; y: number; rotate?: number}) {
   return <g transform={`translate(${x} ${y}) rotate(${rotate})`}>
@@ -19,7 +19,7 @@ function Chair({x, y, rotate = 0}: {x: number; y: number; rotate?: number}) {
   </g>
 }
 
-function FurnitureArt({id}: {id: string}) {
+export function FurnitureArt({id}: {id: string}) {
   return <svg aria-hidden className="mg-furniture-art" viewBox="0 0 100 82" stroke="#65462e" strokeWidth="1.35" strokeLinejoin="round">
     {id === 'bistro' && <>
       <Chair x={21} y={41} rotate={-90}/><Chair x={79} y={41} rotate={90}/>
