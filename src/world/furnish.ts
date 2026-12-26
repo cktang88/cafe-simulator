@@ -7,7 +7,7 @@ import {designForPiece,hasFinish} from '../sim/design'
 import {furnitureMaterials} from './finishes'
 import {luminaire} from './lamps'
 import * as T from 'three'
-import {batch,box,cyl,group,lathe,mat,random,shade,shape,vec} from './build'
+import {batch,batchContacts,box,cyl,group,lathe,mat,random,shade,shape,vec} from './build'
 import type {Palette} from './interior'
 import type {Brand,Game} from '../sim'
 import {benchSpan,local,seating,type Seat} from './seating'
@@ -134,10 +134,10 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
      const pos=group(f,0,0,.328)
      table(pos,m,wax(m),.322,false,i,print)
    }
-   if(separate)batch(f)
+   if(separate)batchContacts(batch(f))
    const half=item==='lamp'||item==='plant'?.319:.823
    boxes.push(new T.Box3(vec(x-half,0,z-half),vec(x+half,1.2,z+half)))
  }
- if(!separate)batch(shared)
+ if(!separate)batchContacts(batch(shared))
  return {root,seats,boxes}
 }

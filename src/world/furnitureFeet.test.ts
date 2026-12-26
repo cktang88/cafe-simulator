@@ -80,3 +80,39 @@ test('counter seats support both thin and thick counters and shelves stand on th
     dispose(root)
   }
 }))
+
+test('floor shadows preserve every contact in two draws per repeated chair design',()=>preview(async()=>{
+  const {batchContacts}=await import('./build')
+  const root=new T.Group(),m=surfaces('oak')
+  root.position.set(.3,0,-1)
+  root.rotation.y=.29
+  for(let i=0;i<6;i++)chairs(root,m,.4*i,.9*(i%2),i*.71,!!(i%2))
+  const corners=()=>{
+    root.updateMatrixWorld()
+    const points:{v:T.Vector3,opacity:number}[]=[]
+    let count=0
+    root.traverse(o=>{
+      if(!(o instanceof T.Mesh)||!o.userData.contact)return
+      count++
+      assert.ok(!o.castShadow&&!o.receiveShadow&&!o.material.depthWrite)
+      const a=o.geometry.attributes.position
+      for(let i=0;i<a.count;i++){
+        const v=new T.Vector3().fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld)
+        points.push({v,opacity:o.material.opacity})
+      }
+    })
+    return {count,points}
+  }
+  const before=corners()
+  assert.equal(before.count,30)
+  batchContacts(root)
+  const after=corners()
+  assert.equal(after.count,2)
+  assert.equal(after.points.length,before.points.length)
+  for(const {v,opacity} of after.points){
+    const i=before.points.findIndex(p=>p.opacity===opacity&&p.v.distanceTo(v)<1e-6)
+    assert.notEqual(i,-1)
+    before.points.splice(i,1)
+  }
+  dispose(root)
+}))

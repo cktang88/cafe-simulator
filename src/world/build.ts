@@ -111,7 +111,39 @@ export function shade(g:T.Object3D,x:number,y:number,z:number,w:number,h:number,
  const m=new T.MeshBasicMaterial({color:0x1c0802,map:ao.get(power),transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1})
  const p=plane(g,m,x,y+.00045,z,w,h,-Math.PI/2)
  p.receiveShadow=false
+ p.userData.contact=true
  return p
+}
+
+// Coplanar contact patches share a pigment. Their alpha composites in
+// either order, so every foot using a given falloff can share one draw.
+// Keep the studio's groups separate for moving and selecting a whole set.
+export function batchContacts(root:T.Group){
+ root.updateWorldMatrix(true,true)
+ const inverse=root.matrixWorld.clone().invert()
+ const buckets=new Map<string,T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>[]>()
+ root.traverseVisible(o=>{
+   if(!(o instanceof T.Mesh)||!o.userData.contact||!(o.material instanceof T.MeshBasicMaterial))return
+   const key=o.material.map!.uuid+'/'+o.material.opacity
+   if(!buckets.has(key))buckets.set(key,[])
+   buckets.get(key)!.push(o)
+ })
+ for(const list of buckets.values()){
+   if(list.length<2)continue
+   const pieces=list.map(mesh=>mesh.geometry.clone().applyMatrix4(inverse.clone().multiply(mesh.matrixWorld)))
+   const geometry=mergeGeometries(pieces)
+   if(geometry){
+     const patch=shape(root,geometry,list[0].material)
+     patch.receiveShadow=false
+     patch.userData.contact=true
+     for(const mesh of list){
+       mesh.removeFromParent()
+       mesh.geometry.dispose()
+       if(mesh.material!==patch.material)mesh.material.dispose()
+     }
+   }
+   for(const piece of pieces)piece.dispose()
+ }
 }
 
 // Collapse static meshes by material. Preserve independent transforms and
