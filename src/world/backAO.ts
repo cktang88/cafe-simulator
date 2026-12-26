@@ -1,0 +1,66 @@
+import * as T from 'three'
+
+export const AO_MAGIC = 0x31414f43 // COA1
+export type BakeMesh = T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+
+// The baker and loader intentionally share mesh selection and traversal order.
+// Meshes animated independently or added after a bake can opt out with noBake.
+export function staticMeshes(root: T.Object3D): BakeMesh[] {
+  const meshes: BakeMesh[] = []
+  root.traverse(o => {
+    const mesh = o as BakeMesh
+    if (!mesh.isMesh || mesh.userData.noBake || mesh.userData.shared ||
+        (o as T.InstancedMesh).isInstancedMesh || (o as T.SkinnedMesh).isSkinnedMesh ||
+        !mesh.material.isMeshStandardMaterial || mesh.material.transparent ||
+        !mesh.geometry.attributes.position || !mesh.geometry.attributes.normal) return
+    meshes.push(mesh)
+  })
+  return meshes
+}
+
+const tinted = new WeakSet<T.BufferGeometry>()
+
+export function applyAOBytes(root: T.Object3D, bytes: ArrayBuffer): boolean {
+  const meshes = staticMeshes(root)
+  const offset = (2 + meshes.length) * 4
+  if (bytes.byteLength < offset) return false
+  const header = new Uint32Array(bytes, 0, 2 + meshes.length)
+  const factors = new Uint8Array(bytes, offset)
+  if (header[0] !== AO_MAGIC || header[1] !== meshes.length ||
+      meshes.some((m,i) => header[i+2] !== m.geometry.attributes.position.count) ||
+      meshes.reduce((n,m) => n + m.geometry.attributes.position.count,0) !== factors.length) return false
+  // If several placements share a primitive, each needs its own lighting.
+  const unique = new Set<T.BufferGeometry>()
+  for (const mesh of meshes) {
+    if (unique.has(mesh.geometry)) mesh.geometry = mesh.geometry.clone()
+    unique.add(mesh.geometry)
+  }
+  let cursor = 0
+  for (const {geometry,material} of meshes) {
+    const count = geometry.attributes.position.count
+    if (!tinted.has(geometry)) {
+      const old = geometry.attributes.color
+      const color = new T.Float32BufferAttribute(new Float32Array(3 * count),3)
+      for (let i=0;i<count;i++) {
+        const a = factors[cursor+i] / 255
+        if (old) color.setXYZ(i,old.getX(i)*a,old.getY(i)*a,old.getZ(i)*a)
+        else color.setXYZ(i,a,a,a)
+      }
+      geometry.setAttribute('color', color)
+      if (!material.vertexColors) {
+        material.vertexColors = true
+        material.needsUpdate = true
+      }
+      tinted.add(geometry)
+    }
+    cursor += count
+  }
+  return true
+}
+
+export async function applyAO(root: T.Object3D, path: string) {
+  if (typeof document === 'undefined') return false
+  const loader = new T.FileLoader().setResponseType('arraybuffer')
+  const data = await loader.loadAsync((import.meta.env?.BASE_URL ?? 'public/') + path)
+  return applyAOBytes(root, data as ArrayBuffer)
+}
