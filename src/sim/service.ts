@@ -140,7 +140,19 @@ export function serveOrder(g: Game, id: string): Result {
     daily.productNames[product.id] ??= item.name
     daily.byProduct[product.id] = (daily.byProduct[product.id] || 0) + item.qty
   }
-  if (employee) employee.served++
+  if (employee) {
+    employee.served++
+    // Practice teaches routine service gradually. Training can exceed the
+    // experience ceiling and is much faster than relying on shift time.
+    if(employee.served%90===0 && employee.speed<88){
+      employee.speed++
+      log(g,employee.name+' has served '+employee.served+' orders. Speed +1.')
+    }
+    if(employee.served%120===0 && employee.hospitality<88 && rating>=4){
+      employee.hospitality++
+      log(g,employee.name+' earned a compliment after '+employee.served+' orders. Hospitality +1.')
+    }
+  }
   g.regulars[order.customer] = (g.regulars[order.customer] ?? 0) + 1
   g.visits[order.customer] = {day:g.day, favorite:order.items[0].productId, rating}
   adjustReputation(g, (rating - g.reputation) * .024)
@@ -158,6 +170,45 @@ export function serveOrder(g: Game, id: string): Result {
 // Give the owner first pick before a free employee takes the oldest ticket.
 // Even a shift ending mid-order finishes the ticket, with overtime in wages.
 export const pickupAt = (order: Order) => order.arrivedAt + (order.patience === 60 ? 10.5 : 2.25)
+interface Assignment {employee:Employee;order:Order}
+
+// Select the oldest tickets unless a guest is close to walking out. Group
+// assignment lets a fast generalist leave the grinder to a barista while
+// taking the register. With at most three staff there are six arrangements.
+export function planStaff(g:Game,preview=false):Assignment[] {
+  const idle=g.staff.filter(e=>onDuty(g,e)&&!g.orders.some(o=>o.assigned===e.id))
+  if(!idle.length)return []
+  const waiting=g.orders.filter(o=>o.status==='waiting'&&(preview||pickupAt(o)<=g.time)&&!stockIssue(g,o))
+  if(!waiting.length)return []
+  const slack=(o:Order)=>o.arrivedAt+o.patience-g.time-o.duration
+  waiting.sort((a,b)=>{
+    const eligible=Number(pickupAt(a)>g.time)-Number(pickupAt(b)>g.time)
+    if(eligible)return eligible
+    if(Math.min(slack(a),slack(b))<2.5)return slack(a)-slack(b)
+    return a.arrivedAt-b.arrivedAt
+  })
+  const n=Math.min(waiting.length,idle.length)
+  const costs=waiting.slice(0,n).map(order=>idle.map(employee=>{
+    const prep=cents(order.duration*durationFactor(g,order,employee))
+    const finish=Math.max(g.time,pickupAt(order))+prep
+    const late=finish-order.arrivedAt-order.patience
+    const extra=Math.max(0,finish-employee.endHour*60)
+    return prep+.68*extra+(late>0?120+late:0)
+  }))
+  let best=Infinity,team:number[]=[]
+  const current:number[]=[]
+  function match(i:number,busy:number,cost:number){
+    if(cost>=best)return
+    if(i===n){best=cost;team=current.slice();return}
+    for(let j=0;j<idle.length;j++)if(!(busy&1<<j)){
+      current[i]=j
+      match(i+1,busy|1<<j,cost+costs[i][j])
+    }
+  }
+  match(0,0,0)
+  return team.map((j,i)=>({employee:idle[j],order:waiting[i]}))
+}
+
 export function processOrders(g: Game): void {
   for (const order of [...g.orders]) {
     if (order.status === 'making' && g.time >= order.readyAt) {
@@ -169,11 +220,5 @@ export function processOrders(g: Game): void {
     }
     if (g.time >= order.arrivedAt + order.patience) lose(g, order, false)
   }
-  const idle = g.staff.filter(e => onDuty(g,e) && !g.orders.some(o => o.assigned === e.id))
-  for (const order of g.orders) {
-    if (!idle.length) break
-    if (order.status !== 'waiting' || pickupAt(order) > g.time || stockIssue(g, order)) continue
-    idle.sort((a,b) => durationFactor(g,order,a) - durationFactor(g,order,b))
-    start(g, order, idle.shift())
-  }
+  for(const {employee,order} of planStaff(g))start(g,order,employee)
 }
