@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {partnerAngle,speaker,speechAt} from './guestMotion'
+import {inputBurst,partnerAngle,readAcross,speaker,speechAt} from './guestMotion'
 import {seating} from './seating'
 
 test('each member of a party gets a turn, even with staggered arrival and private blink clocks',()=>{
@@ -74,4 +74,26 @@ test('a check-in silences the old conversation and the remote caller',()=>{
     assert.equal(speechAt({...moment,checking:true},i/10,.26),0)
     assert.equal(speechAt({...moment,interrupted:true},i/10,.26),0)
   }
+})
+
+
+test('a desk user alternates input and reading with a smooth return across each line',()=>{
+  const activity=(texting:boolean)=>{
+    let active=0,inactive=0,prior=inputBurst(0,texting)
+    for(let i=1;i<3600;i++){
+      const at=i/60
+      const level=inputBurst(at,texting)
+      if(level>.96)active++
+      if(level<.02)inactive++
+      assert(level>=0&&level<=1)
+      assert(Math.abs(level-prior)<.15)
+      prior=level
+      const x=readAcross(at)
+      assert(Math.abs(x)<=.093)
+      assert(Math.abs(x-readAcross(at-1/60))<.014)
+    }
+    assert(active>550&&inactive>550)
+    return active
+  }
+  assert(activity(true)<activity(false))
 })

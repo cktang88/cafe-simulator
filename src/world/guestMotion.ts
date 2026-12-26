@@ -17,6 +17,8 @@ export type TableMoment={
   attentionToOwner?:number
   company?:boolean
   tableVoice?:number
+  typing?:number
+  customer?:string
   partySize?:number
   member?:number
   partner?:number
@@ -66,7 +68,7 @@ export function speaker(time:number,size:number){
   const start=boundary(turn),end=boundary(turn+1)
   const beat=time-start
   const rest=variation(turn+53)
-  const duration=(end-start)*(rest>.89?.65:.95-.068*rest)
+  const duration=(end-start)*(rest>.89 ? .65:.95-.068*rest)
   const pace=variation(turn+91)
   const voice=smooth(beat,.02,.16)*(1-smooth(beat,duration-.18,duration))
   const emphasis=duration*(.29+.37*pace)
@@ -87,6 +89,23 @@ export function speechAt(m:TableMoment,elapsed:number,seed:number){
   if(!m.company || (m.pastime && m.pastime!=='chat'))return 0
   const {member,voice}=m.turn??speaker(m.tableTime??elapsed,m.partySize??2)
   return member===(m.member??0)?voice*(m.quiet?.44:.77):0
+}
+
+// Typing comes in bursts. A person reading a message can hold their
+// thumb still for longer than someone writing on a full keyboard.
+export function inputBurst(seconds:number,texting:boolean){
+  const span=texting?3.41:4.8
+  const cycle=Math.floor(seconds/span)
+  const at=seconds-cycle*span
+  const length=span*((texting ? .18 : .47)+variation(cycle+319)*(texting ? .33 : .41))
+  return smooth(at,0,.18)*(1-smooth(at,length-.22,length))
+}
+
+// Track a line of text and sweep back for the next one. A quick return
+// still travels across the page, avoiding a frame where the head snaps.
+export function readAcross(seconds:number){
+  const progress=seconds*.48%1
+  return .093*(1-2*(smooth(progress,0,.82)-smooth(progress,.82,1)))
 }
 
 export function partnerAngle(a:Seat,b:Seat){

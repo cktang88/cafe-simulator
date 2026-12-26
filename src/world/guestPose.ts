@@ -2,11 +2,12 @@ import * as T from 'three'
 import {fingers,handAxes,sleeve} from './guestHands'
 import {queuePose} from './queuePose'
 import {limb} from './limb'
-import {atTable,deskHeight,deskReach,speechAt,type TableMoment} from './guestMotion'
+import {atTable,deskHeight,deskReach,inputBurst,readAcross,speechAt,type TableMoment} from './guestMotion'
 import {guestProp,type TableProp} from './guestProps'
 import {dispose} from './build'
 import {drinking} from './sip'
 import {eating} from './eating'
+import {preferenceRoll} from '../sim/common'
 
 const {smoothstep,damp}=T.MathUtils
 // The actor index determines cuff width, earring depth and hairstyle.
@@ -35,7 +36,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   const bite=eating(root,id,seed,rig)
   const meal=look.snack=bite.state
   let prop:T.Group|undefined,last:TableProp|undefined,screen:T.Object3D|undefined
-  let atEar=0,paused=0
+  let atEar=0,paused=0,writing=0,phase=0,handClock=0
   let weight=0,height=0,reach=0,typing=false,reading=false,mobile=false
   let speaking=0,lap=false,tilt=0,emphasis=0,turn=0
   const tall=rig==='m'
@@ -57,6 +58,8 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       if(prop)dispose(prop)
       prop=kind?guestProp(kind,id,lap):undefined
       if(prop)root.add(prop)
+      phase=data.customer?preferenceRoll(data.customer,714+(data.member??0))*41:seed*41
+      handClock=time+phase
       screen=mobile?prop?.getObjectByName('messages'):undefined
       last=kind
     }
@@ -66,10 +69,17 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       return look
     }
 
+    const busy=data.checking||data.interrupted
+    // Advance key taps, wrist motion and texting with one clock. Hold
+    // that clock while listening, taking a drink or reading the screen.
+    const typingNow=typing||pastime==='phone'
+    const active=typingNow&&!busy?inputBurst(time+phase,mobile)*(1-look.sip):0
+    writing=dt?damp(writing,active,18,dt):active
+    handClock+=dt*writing
+    data.typing=typing?writing:undefined
     // Ease the phone away from the cheek to answer the owner. Keep
     // the screen dark during calls and preserve the same object when
     // the guest switches to messaging under the house rules.
-    const busy=data.checking||data.interrupted
     const call=pastime==='call'&&!busy?1:0
     paused=dt?damp(paused,busy?1:0,7,dt):busy?1:0
     atEar=mobile&&dt?atEar+T.MathUtils.clamp(call-atEar,-1.85*dt,1.85*dt):call
@@ -91,10 +101,13 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     // Tilt primarily at the waist. The preserved spine curve and shoulder
     // motion keep the hands from moving the entire torso like a rigid lever.
     const lean=tall?(id%3===2?.098:-.043):id%3===2?.163:.313
-    const posture=weight*((typing||reading)?lean+(lap?-.12:0):mobile?lean*(.37+.63*look.sip):lean*look.sip)
+    const posture=weight*((typing||reading)?lean+(lap?-.12:0)-.037*paused:mobile?lean*(.37+.63*look.sip):lean*look.sip)
       +.025*Math.sin(time*1.16)*weight*(typing||reading?0:1)
-    spine.rotateZ(posture*.61)
-    spine1.rotateZ(posture*.39)
+    // On a desk the saucer sits beyond the keyboard. Lean into the
+    // first and last part of the reach, then sit back for the sip.
+    const leanIn=(typing||reading)?sip.state.grip*(1-look.lift)*.044:0
+    spine.rotateZ((posture+leanIn)*.61)
+    spine1.rotateZ((posture+leanIn)*.39)
     if(turn)spine1.rotateX(-.26*weight*turn*(1-look.sip))
     if(mobile){
       const t=time*1.63
@@ -106,8 +119,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       look.target.copy(phone)
     }else if(typing||reading){
       prop?.position.set(0,height,reach)
-      const progress=(time*.48)%1
-      const scan=reading?-.093*2*(progress-.5):.05*Math.tanh(Math.sin(time*2.15)*1.8)
+      const scan=reading?readAcross(time+phase):.05*Math.tanh(Math.sin(time*2.15)*1.8)
       look.target.set(scan,height+(typing?.111:.019),reach+(typing?.11:.026))
     }
     return look
@@ -135,8 +147,8 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       if(typing){
         // Wider coat cuffs on these visitors need extra desk clearance.
         const cuff=id===3?.009:id===9?.001:0
-        const t=time*3.771+sign
-        aiming.set(sign*(.112-.009*Math.sin(t)),height+(tall?.064:.061)+cuff+.0023*Math.sin(t*3),reach-.135+.009*Math.cos(t*1.1))
+        const t=handClock*3.771+sign
+        aiming.set(sign*(.112-.009*Math.sin(t)),height+(tall?.064:.061)+cuff+.0023*Math.sin(t*3)+.007*paused,reach-.135+.009*Math.cos(t*1.1)-.009*paused)
         hand.copy(angled)
         pose='type'
       }else if(reading){
@@ -176,7 +188,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       }
       bend(weight,aiming,pole,hand)
       untwist(weight,!!i&&mobile)
-      curl(weight,pose,time,hold,pinch)
+      curl(weight,pose,typing||mobile?handClock:time,hold,pinch)
     }
   })
 
