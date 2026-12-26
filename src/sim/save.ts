@@ -149,8 +149,15 @@ function validBusiness(g: Game): boolean {
     g.history.every((l,i) => validLedger(g,l,i+1)) && reconcilesSupplierDebt(g)
 }
 
+function validCompanions(q:Pick<Order,'companions'|'party'|'portrait'>){
+  const ids=q.companions
+  return ids===undefined||Array.isArray(ids)&&ids.length===q.party-1&&ids.length>0&&
+    ids.every(id=>integer(id,0,15))&&distinct([q.portrait,...ids])
+}
+
 function validTicket(g: Game, o: Order): boolean {
-  if (!plain(o) || !validIntent(o) || (o.reply===undefined)!==(o.answer===undefined) ||
+  if (!plain(o) || !validIntent(o) || (o.takeaway ? o.companions!==undefined : !validCompanions(o)) ||
+      (o.reply===undefined)!==(o.answer===undefined) ||
       (o.answer!==undefined&&!named(o.answer,200)) ||
       (o.engaged!==undefined&&(o.engaged!==true||o.reply!=='chat')) ||
       (o.topic!==undefined&&!o.engaged) || (o.activity!==undefined&&!activities.includes(o.activity)) ||
@@ -225,7 +232,7 @@ function validService(g: Game): boolean {
       !distinct(g.orders.map(o => o.id)) || !distinct(g.orders.map(o => o.customer)) ||
       !distinct(g.orders.filter(o => o.status === 'making').map(o => o.assigned))) return false
   if (!Array.isArray(g.guests) || g.guests.length > 48 || !g.guests.every(s =>
-    plain(s) && validCheckIn(s) && (s.lowVoices===undefined||s.lowVoices===true&&s.attention?.kind==='volume'&&s.activity==='chat') &&
+    plain(s) && validCheckIn(s) && validCompanions(s) && (s.lowVoices===undefined||s.lowVoices===true&&s.attention?.kind==='volume'&&s.activity==='chat') &&
     (s.activity===undefined||activities.includes(s.activity)) &&
     (s.since===undefined||numeric(s.since,g.openHour*60,g.time)) &&
     (s.pastry===undefined?s.portions===undefined:
@@ -265,6 +272,10 @@ export function validateGame(data: unknown): data is Game {
   if (!Array.isArray(g.products) || g.products.length > MAX_PRODUCTS || !g.products.every(p => validProduct(g,p)) ||
       !distinct(g.products.map(p => p.id)) || !distinct(g.products.map(p => p.name.toLowerCase())) ||
       g.products.filter(p => p.special).length > MAX_SPECIALS || !validPantry(g) || !validBusiness(g) || !validService(g)) return false
+  if (g.departures!==undefined && ((g.phase!=='open'&&g.phase!=='closing') ||
+      !Array.isArray(g.departures) || g.departures.length>16 ||
+      !g.departures.every(d=>plain(d)&&integer(d.portrait,0,15)&&numeric(d.at,g.openHour*60,g.time)) ||
+      !distinct(g.departures.map(d=>d.portrait)))) return false
   if (g.approaching!==undefined && (!walkInName(g.approaching) || g.phase!=='open' ||
       g.orders.some(o=>o.customer===g.approaching) || g.guests.some(o=>o.customer===g.approaching))) return false
   const active = g.phase === 'open' || g.phase === 'closing'

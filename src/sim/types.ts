@@ -115,6 +115,7 @@ export type Activity = 'laptop' | 'phone' | 'chat' | 'call' | 'read' | 'break'
 export type Reply = 'chat' | 'confirm' | 'quick'
 export interface Order {
   chairs?: string[]
+  companions?: number[] // portrait IDs in seat order, excluding the lead
   answer?: string
   engaged?: boolean
   // A returning guest can continue the last conversation they actually had.
@@ -152,6 +153,7 @@ export interface Guest {
   ratingIndex?: number
   feedback?: string
   chairs?: string[]
+  companions?: number[] // portrait IDs in seat order, excluding the lead
   pastry?: string
   portions?: number
   activity?: Activity
@@ -235,6 +237,7 @@ export interface Game {
   regulars: Record<string, number> // customer -> completed visits
   visits: Record<string, Visit>
   nextArrival: number
+  departures?: {portrait:number; at:number}[] // recent walk-outs, at most one per face
   approaching?: string // next walk-in, before the ticket exists
   nextIncident: number
   recentIncidents: string[]
