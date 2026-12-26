@@ -113,6 +113,35 @@ function complexion(mat: T.MeshStandardMaterial) {
   }
 }
 
+// An eyelash can cover less than a pixel. Treating every dark strand
+// above the hair alpha cutoff as fully opaque forms a black ring. The lash
+// cards have their own sparse motion, making them identifiable without a
+// model-specific UV atlas. Draw just one side of the duplicated strips with
+// partial coverage, reusing the same map, morph targets and skeleton.
+function featherLashes(scene:T.Group){
+  const mesh=scene.getObjectByName('actor_opacity') as T.SkinnedMesh|undefined
+  const names=mesh?.morphTargetDictionary
+  if(!mesh||!names||names.squint===undefined)return
+  const g=mesh.geometry
+  const motion=g.morphAttributes.position![names.squint]
+  const {normal}=g.attributes
+  const active=(i:number)=>Math.abs(motion.getY(i))+Math.abs(motion.getX(i))+Math.abs(motion.getZ(i))>0
+  const index=g.index!,hair:number[]=[],lashes:number[]=[]
+  for(let j=0;j<index.count;j+=3){
+    const a=index.getX(j),b=index.getX(j+1),c=index.getX(j+2)
+    if(!active(a)&&!active(b)&&!active(c))hair.push(a,b,c)
+    else if(normal.getZ(a)+normal.getZ(b)+normal.getZ(c)>0)lashes.push(a,b,c)
+  }
+  const cutout=materialOf(mesh)
+  const thin=new T.MeshBasicMaterial({map:cutout.map,transparent:true,
+    opacity:.59,depthWrite:false,side:T.FrontSide,color:0x564137})
+  thin.name='eyelashes'
+  g.setIndex(hair.concat(lashes))
+  g.addGroup(0,hair.length,0)
+  g.addGroup(hair.length,lashes.length,1)
+  mesh.material=[cutout,thin]
+}
+
 // Faces are lit as moving objects, outside the static room bake. Locate
 // the hollow under the jaw in the neutral mesh relative to the eye sockets.
 // The attenuation travels with the skin in both lighting paths.
@@ -164,6 +193,7 @@ function prepare(scene: T.Group, key: string) {
       mesh.castShadow = false
     }
   })
+  featherLashes(scene)
   return scene
 }
 
@@ -195,10 +225,11 @@ function release(model: Entry) {
       const textures = new Set<T.Texture>()
       scene.traverse(o => {
         if (!skinned(o)) return
-        const mat = materialOf(o)
-        for (const item of Object.values(mat)) if (item?.isTexture) textures.add(item)
+        for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
+          for (const item of Object.values(mat)) if (item?.isTexture) textures.add(item)
+          mat.dispose()
+        }
         o.geometry.dispose()
-        mat.dispose()
         o.skeleton.dispose()
       })
       for (const map of textures) {
@@ -265,7 +296,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   } : undefined
   const fitLegs = role === 'staff' ? undefined : seatPose(actor, rig, seed)
   const pastime = role==='guest' ? guestPose(root,actor,rig,index,seed) : undefined
-  const animateFace = expression(actor, role, rig, seed)
+  const animateFace = expression(actor, role, rig, seed, key)
   let age = 0, speech = 0, step = 0, done = false
 
   function blend(action: T.AnimationAction, weight: number) {

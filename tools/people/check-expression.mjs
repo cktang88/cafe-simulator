@@ -67,6 +67,9 @@ try {
       const actor=await makePerson(parseInt(key.slice(5)),key.slice(0,5))
       const head=actor.root.getObjectByName('actor_head')
       const cards=actor.root.getObjectByName('actor_opacity')
+      const {groups,index}=cards.geometry
+      if(groups.length!==2||groups[1].count!==104*3||groups[0].count+groups[1].count!==index.count)
+        gaps.push({key,groups})
       const read=(mesh,name)=>mesh.morphTargetInfluences[mesh.morphTargetDictionary[name]]
       for(let i=0;i<100;i++){
         actor.update(.05,false,i<20)

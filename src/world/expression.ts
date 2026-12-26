@@ -19,9 +19,16 @@ export function lashMotion(actor:T.Group,face:T.SkinnedMesh){
   }
 }
 
+// Match the top of the iris to the resting eyelid of each model. The
+// individual blink shapes move by 7–11 mm even in the same rig family.
+const lidTrim:Record<string,number>={
+  guest0:-.024,guest1:.032,guest2:.087,guest3:.054,guest5:.024,guest7:.025,
+  guest12:.026,guest14:.034,guest15:.028,staff1:.028,staff2:.051,staff4:.029,
+}
+
 // Each motion capture drives a shared body rig. The face can keep listening,
 // blink and change focus independently of the capture's broad head turns.
-export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
+export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:string) {
   const face = actor.getObjectByName('actor_head') as T.SkinnedMesh
   const shape = face.morphTargetInfluences!
   const morph = face.morphTargetDictionary!
@@ -38,7 +45,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number) {
   const joint=new T.Quaternion(),correction=new T.Quaternion()
   let station=0,task=0,partner=0
   const lidInterval = 3.15 + 1.66 * seed
-  const restingLids = (rig === 'f' ? .087 : .042) + .034 * seed
+  const restingLids = (rig === 'f' ? .087 : .042) + .034 * seed + (lidTrim[key]??0)
   // A register guest's eyes are ~1.7 m from the barista. The two eyes
   // converge separately by about one degree at that distance.
   const pitch = rig === 'm' ? .078 : .047
