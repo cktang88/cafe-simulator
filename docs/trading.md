@@ -35,7 +35,13 @@ After the last expected walk-in, **Hours → Close early** shows the remaining t
 
 Trading profit counts the cost of everything sold or wasted during the shift, alongside wages, rent, interest, advertising and other operating expenses. Cash flow counts the money actually received and paid, including capital purchases, stock deliveries and loan transactions. Expand **How the numbers add up** for the day's payments. On a busy day, selling yesterday’s wholesale order can leave the till fuller even while trading at a loss.
 
+Staff keep the tips on their own tickets. The owner’s tips stay in the till. **Team** shows each worker’s tips during service. See **Finance → Daily ledger → Cash & costs** for the breakdown on a past shift. Older saves keep their original balances, including any tips already booked. This simplified direct tipping model draws on the [US Department of Labor guidance for tipped employees](https://www.dol.gov/agencies/whd/fact-sheets/15-tipped-employees-flsa). The game omits tip pools, payroll taxes and an owner’s salary.
+
+On Sundays, open **Week profit** to compare all seven days. Select a day for that shift’s trading profit and order count. The receipt highlights one recurring problem when it finds a pattern and compares complete weeks from the second Sunday onward.
+
 **Repeat each morning** offers up to three orders based on that day's sales. Check a box to start recurring prep, with the first run on the next morning. Uncheck it before advancing to cancel. Pastries use pantry stock and retail refills are quoted at wholesale. Future receipts let you skip one morning. Change the ongoing target or turn it off under **Bakery** or **Merch**. If the order would run out of stock or cash, the forecast shows the shortfall before you start the next day.
+
+If you repeatedly lose orders to one short ingredient, the receipt can suggest an extra pack **for tomorrow only**. The suggestion needs a compatible menu, a refill target and enough demand to use the pack before it expires. It leaves cash for scheduled bills and missing pickup supplies. The receipt flags any budget overrun. Turning off the morning ingredient delivery cancels this extra, and the ordinary refill target stays unchanged.
 
 ## Team pickups
 
@@ -52,10 +58,10 @@ Run `node --import tsx tools/shift-audit.mjs` to replay 560 shifts in the simula
 
 | Choices | Closing cash | Trading profit | Expired ingredients at cost | Pastries sold | Mugs sold |
 |---|---:|---:|---:|---:|---:|
-| Leave the opening stock as is | $2,920.83 | $1,697.46 | $27.86 | 11.9 | 4.0 |
-| Accept recurring offers | $3,807.98 | $2,597.69 | $27.44 | 167.2 | 37.8 |
-| Feature expiring lots on their last day | $3,101.54 | $1,891.81 | $10.49 | 23.9 | 4.0 |
-| Use both | $3,884.79 | $2,678.30 | $10.13 | 178.7 | 39.3 |
+| Leave the opening stock as is | $2,553.42 | $1,330.05 | $27.86 | 11.9 | 4.0 |
+| Accept recurring offers | $3,357.82 | $2,147.53 | $27.44 | 167.2 | 37.8 |
+| Feature expiring lots on their last day | $2,730.65 | $1,520.92 | $10.49 | 23.9 | 4.0 |
+| Use both | $3,439.38 | $2,232.88 | $10.13 | 178.7 | 39.3 |
 
 These figures describe a specific strategy. Serving more orders changes the random sequence, so the groups can meet different guests. The trial excludes owner wages and active hand preparation. It does not predict a return for another café.
 
@@ -63,13 +69,15 @@ Run `node --import tsx tools/shift-audit.mjs --pickups` for the same staffing an
 
 | Tuesday decision | Mean pickup receipts | Closing cash | Trading profit | Orders lost |
 |---|---:|---:|---:|---:|
-| Decline | $0.00 | $1,848.15 | $636.97 | 3.91 |
-| Accept | $40.65 | $1,866.97 | $655.13 | 3.81 |
+| Decline | $0.00 | $1,721.16 | $509.98 | 3.91 |
+| Accept | $40.65 | $1,738.91 | $527.07 | 3.81 |
 
 ### Additional checks
 
 ```sh
 node --import tsx --test src/sim/opening.test.ts src/sim/preorder.test.ts src/sim/recovery.test.ts src/backroomAdvice.test.ts
+node --import tsx --test src/sim/{weekly,extraPack,stockMisses,gratuities}.test.ts
+node --import tsx tools/economy/receipt.mjs
 node --import tsx tools/closing.mjs
 node --import tsx tools/pantry.mjs
 node --import tsx tools/preorder.mjs
