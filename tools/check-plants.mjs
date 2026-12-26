@@ -95,6 +95,23 @@ try{
     if(only.includes('ferns')){
       for(const node of root.children)node.visible=node.position.z<=-.56||node.position.y===0&&node.isMesh===true
       const sides=await props(surfaces('canopy'))
+      sides.updateMatrixWorld()
+      for(const child of sides.children)if(child.position.y>.5)child.visible=false
+      let count=0
+      sides.traverse(o=>{
+        if(o.name!=='Boston fern')return
+        count++
+        const pos=o.geometry.attributes.position
+        const world=o.position.clone().setFromMatrixPosition(o.matrixWorld)
+        const v=world.clone()
+        for(let i=0;i<pos.count;i++){
+          v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld)
+          const radius=Math.hypot(v.x-world.x,v.z-world.z)
+          if(v.x>4.766||v.x< -4.83||v.z> -.512||v.y>1.25||radius>(v.x>0?.463:.394))
+            throw Error('Fern clips counter, sill or aisle at '+v.toArray())
+        }
+      })
+      if(count!==2)throw Error('Expected one batched fern per side')
       for(const {x,z} of planters('garden').slice(2)){
         const face=group(root,Math.sign(x)*.57,0,0,Math.sign(x)*Math.PI/2)
         const mount=group(face,-x,0,-z)

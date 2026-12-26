@@ -1,3 +1,4 @@
+import {fernBed,fernStand} from './ferns'
 import {cornerTree} from './cornerTree'
 import {planters} from './planting'
 import type {OnPrint} from './liveSigns'
@@ -6,7 +7,7 @@ import {washup} from './washup'
 import {casework,menuTexture} from './casework'
 import {counterMaterial} from './finishes'
 import * as T from 'three'
-import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,rod,shade,shape,vec,canvasTex,type Point} from './build'
+import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,shade,shape,vec,canvasTex,type Point} from './build'
 import {grid,type Palette} from './interior'
 import {smallVase,bookshelf} from './furnish'
 import {stamp} from './brand'
@@ -111,8 +112,11 @@ export async function props(m:Palette){
  const [plant,fern]=await Promise.all([model('potted_plant_04'),m.design.foliage==='garden'?model('fern_02'):undefined])
  const soil=mat(0x302218,.94)
  for(const {x,z,scale:s,yaw,index:i} of planters(m.design.foliage)){
-  const p=group(g,x,0,z,yaw)
-  p.scale.setScalar(s)
+  const pot=group(g,x,0,z,yaw)
+  pot.scale.setScalar(s)
+  const base=i===2?.165:i===3?.263:0
+  if(base)fernStand(pot,m,base)
+  const p=group(pot,0,base,0)
   const glaze=i===1?m.accent:i===2?m.trim:m.ceramic
   const narrow=i%2===1
   lathe(p,glaze,narrow?[[0,.001],[.142,.001],[.164,.027],[.195,.26],[.22,.326],[.226,.376],
@@ -121,17 +125,7 @@ export async function props(m:Palette){
   cyl(p,soil,0,y,0,narrow?.187:.216,.018)
   if(!narrow)cyl(p,m.brass,0,.354,0,.245,.012,.242,32)
   if(i<2)cornerTree(p,i,y)
-  else if(fern){
-    const height=i===2?1.13:.885
-    rod(p,m.trim,[0,y,0],[.03,height,.04],.024,.012,9)
-    for(let k=0;k<4;k++){
-      const leaf=fern.children[(k+i)%4].clone()
-      const level=.24+.76*k/3
-      place(p,leaf,.03*level,y+(height-y)*level,.04*level,2.2*k)
-      const spread=.942*(1.04-.065*k)
-      leaf.scale.set(spread,1.03,spread)
-    }
-  }
+  else if(fern)fernBed(p,fern,y,i)
   shade(g,x,.001,z,.88*s,.96*s,.68)
  }
  // Keep the tallest table accessories behind the working area. A small
