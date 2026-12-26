@@ -24,9 +24,11 @@ export function cutPanels(geometry:T.BufferGeometry,id:number){
       if(id===13&&(side>.204||v>.786))continue // canvas vest over a dark knit
       if(y>.76&&(side<.193||sleeve))masks[i]=255
     }else{
+      // The wine knit has its own full sleeve island, extending below the
+      // hem in the rest pose. The skin sits entirely below v=.25.
+      if(id===0&&v>.41&&v<.61&&side>.19&&y>1){masks[i]=255;continue}
       if(id===0&&y<1.033)continue
       if((id===1||id===14)&&side<.064&&v>.425&&v<.543)continue
-      if(id===0&&side<.046&&v>.484&&v<.609)continue
       if(id===9&&v>.796)continue // roll neck
       if(y>.75&&(side<.193||v>.278&&v<.533))masks[i]=255
     }
@@ -63,8 +65,13 @@ const swatches=[
   [0x5383a1,0xbe8c5f],[0x316660,0xa35b41],[0x664f70,0x9a9594],
   [0x293c59,0x9b493d],[0x956040,0x375465],[0xa69f98,0x56747b],
   [0x666e4e,0x90674d],[0x833647,0x5e7182],[0x8689a9,0x896e54],
-  [0x37444a,0x68794d],[0x627a76,0xa28250],
+  [0x37444a,0x68794d],[0x627a76,0xa28250],[0xad7365,0x4f586b],
 ]
+// A block contains the same first names with a different surname initial.
+// The first block keeps the clean swatches. Later blocks alternate lighter
+// and darker dye lots without changing the textures or compiling new shaders.
+const lots=[0,-.5,.5,-.375,.375,-.25,.25,-.125]
+const collars=[0xc6b394,0xe0d4bf,0x767270,0x404c4b]
 const midtones=[.041,.027,1,.11,.024,.051,.52,.015,.21,.02,.046,.016,.008,.34,.016,.081]
 const strength=[1,.45,1,1,.91,1,1.14,.53,1,.54,.83,.4,.46,1,.46,1]
 
@@ -100,9 +107,8 @@ function tintBody(mesh:Layer,id:number,color:T.Color){
 
 // Re-dye the woven threads without regenerating the 128² atlas for
 // every visitor. Preserve the pale checks, fringe shading and dark warp.
-function tintScarf(mesh:Layer,selection:number){
+function tintScarf(mesh:Layer,pigment:T.Color){
   const m=localMaterial(mesh)
-  const pigment=new T.Color(swatches[selection][1])
   m.customProgramCacheKey=()=>'woven-threads'
   m.onBeforeCompile=shader=>{
     shader.uniforms.scarfDye={value:pigment}
@@ -110,10 +116,10 @@ function tintScarf(mesh:Layer,selection:number){
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         float lightness=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-        float pale=smoothstep(.23,.58,lightness);
-        vec3 thread=mix(scarfDye*min(lightness*9.,1.67),
+        float pale=smoothstep(.17,.5,lightness);
+        vec3 thread=mix(scarfDye*min(lightness*8.2,1.45),
           vec3(1.07,1.015,.91)*lightness,pale);
-        diffuseColor.rgb=mix(diffuseColor.rgb,thread,.887);
+        diffuseColor.rgb=mix(diffuseColor.rgb,thread,.82);
       `)
   }
 }
@@ -124,20 +130,48 @@ export function dressGuest(root:T.Group,portrait:number,name:string,member:numbe
   const body=root.getObjectByName('actor_body') as Layer|undefined
   if(!body||root.userData.dressed)return
   root.userData.dressed=true
-  const options=swatches.length+1
+  const options=swatches.length
   const index=member?undefined:neighborhoodIndex(name)
+  const block=index===undefined?0:Math.floor(index/options)
+  // Offset the last four portraits so the two light jackets and two scarves
+  // twelve places apart in the cast don't repeat the same pair of dyes.
   const selection=index===undefined?Math.floor(preferenceRoll(name,607+member*313)*options):
-    (index+portrait*5+Math.floor(index/options)*4)%options
-  if(selection===swatches.length)return // The original garment.
-  const color=new T.Color(swatches[selection][0]).multiplyScalar(strength[portrait])
-  if(body.geometry.hasAttribute('clothPanel'))tintBody(body,portrait,color)
+    (index+portrait*5+Math.floor(portrait/options)*7+block*4)%options
+  // Use the existing lapels on tailored jackets and a rolled collar under
+  // the V-neck and canvas coat. Only one neck layer is drawn at a time.
   const scarf=root.getObjectByName('woven scarf') as Layer|undefined
-  if(scarf)tintScarf(scarf,selection)
+  if(scarf){
+    const knit=root.getObjectByName('roll neck') as Layer|undefined
+    const style=index===undefined?Math.floor(preferenceRoll(name,129+member)*options):
+      (index+block*7+(portrait===12||portrait===10?1:0))%options
+    scarf.visible=[0,2,5,8,9,11].includes(style)
+    if(knit&&!scarf.visible){
+      knit.visible=true
+      localMaterial(knit).color.setHex(collars[selection%collars.length])
+    }
+  }
+  if(index!==undefined&&!block&&selection===options-1)return // The original garment.
+  const offset=index===undefined?preferenceRoll(name,401+member)-.5:lots[block]??0
+  function dye(n:number){
+    const color=new T.Color(n)
+    if(!offset)return color
+    const {h,s,l}=color.getHSL({h:0,s:0,l:0},T.SRGBColorSpace)
+    return color.setHSL(h+.065*offset,s-.08*offset,l+.18*offset,T.SRGBColorSpace)
+  }
+  const color=dye(swatches[selection][0]).multiplyScalar(strength[portrait])
+  if(body.geometry.hasAttribute('clothPanel'))tintBody(body,portrait,color)
+  if(scarf?.visible){
+    // Give the tartan its own order of accents, so it rarely echoes the
+    // dominant colour of a nearby silk wrap or checked neck scarf.
+    const accent=portrait===0?(selection+3)%options:selection
+    tintScarf(scarf,dye(swatches[accent][1]))
+  }
   // Separate knitted layers already carry their own color in the vertex data.
   for(const [label,tint] of [['field jacket',0xa86234],['newsboy cap',0x635d49],['wool cap',0x98743b]] as const){
     const layer=root.getObjectByName(label) as Layer|undefined
     if(!layer)continue
     const base=new T.Color(tint)
-    localMaterial(layer).color.setRGB(color.r/base.r,color.g/base.g,color.b/base.b)
+    const cloth=label==='field jacket'?color:base.clone().lerp(color,.45)
+    localMaterial(layer).color.setRGB(cloth.r/base.r,cloth.g/base.g,cloth.b/base.b)
   }
 }

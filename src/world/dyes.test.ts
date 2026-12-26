@@ -69,3 +69,20 @@ test('disposal frees only this person’s local material and keeps the shared sc
   dispose(molly.actor)
   assert.deepEqual(released,['Ruby','Molly'])
 })
+
+test('visitors with the same portrait and a surname initial keep their own dye lot',()=>{
+  const {create}=jacket()
+  const names='Ruby Molly Nora Isla Jane Rae Alice Erin Amelia Rose Heidi Violet'.split(' ')
+  const swatches=['',...'BCHKPST'.split('').map(k=>' '+k+'.')].flatMap(suffix=>
+    names.map(name=>create(name+suffix).tone))
+  assert.equal(new Set(swatches).size,96)
+  assert.notEqual(create('Ruby',1).tone,create('Ruby',2).tone)
+})
+
+test('the full ribbed sleeve is dyed down to the cuff without touching the hand',()=>{
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute([.51,1.027,0,.52,1.052,0,.18,.83,0],3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute([.93,.584,.87,.158,.91,.568],2))
+  cutPanels(geo,0)
+  assert.deepEqual(Array.from(geo.getAttribute('clothPanel').array),[255,0,0])
+})

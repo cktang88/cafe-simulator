@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import * as T from 'three'
-import {wardrobe} from './wardrobe'
+import {wardrobe,dressGuest} from './wardrobe'
 import {dispose} from './build'
 import {apronFabric} from './textiles'
 
@@ -40,6 +40,31 @@ test('woven layers use the same skeleton and a single folded, textured surface',
       assert(pos.getY(i)>.96 && pos.getY(i)<1.62)
     }
     assert(layer.material.map?.generateMipmaps)
+    const collar=scene.getObjectByName('roll neck') as T.SkinnedMesh|undefined
+    if(id===0||id===2){
+      assert(collar)
+      assert.equal(collar.skeleton,body.skeleton)
+      assert(collar.geometry.index!.count/3<2800)
+      assert.equal(collar.visible,false)
+      const vertices=collar.geometry.getAttribute('position')
+      const weights=collar.geometry.getAttribute('skinWeight')
+      for(let k=0;k<vertices.count;k++){
+        assert(vertices.getY(k)>1.2&&vertices.getY(k)<1.54)
+        assert(Math.abs(weights.getX(k)+weights.getY(k)-1)<1e-6)
+      }
+    }
+    // Clones share their skinned meshes and maps. Each visitor wears at
+    // most one neck layer, and changing a second outfit leaves it alone.
+    const names=({0:['Ivy','Mei'],2:['Nia','Mabel'],10:['Carl','Tom'],
+      12:['Lila','Pearl'],14:['Priya','Anya']} as Record<number,string[]>)[id]
+    for(const [i,name] of names.entries()){
+      const guest=scene.clone()
+      dressGuest(guest,id,name,0)
+      assert.equal(guest.getObjectByName('woven scarf')!.visible,i===0,name)
+      assert.equal(!!guest.getObjectByName('roll neck')?.visible,i===1&&!!collar,name)
+      assert(layer.visible)
+      assert(!collar?.visible)
+    }
     dispose(scene)
   }
 })
