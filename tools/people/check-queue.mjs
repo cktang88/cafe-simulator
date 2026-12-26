@@ -16,6 +16,7 @@ try{
   const rows=await page.evaluate(async()=>{
     const {makePerson}=await import('/src/world/people.ts')
     const {lane}=await import('/src/world/castPath.ts')
+    const {Triangle}=await import('/node_modules/three/build/three.module.js')
     const rows=[]
     for(let id=0;id<16;id++){
       const person=await makePerson(id,'guest')
@@ -67,6 +68,30 @@ try{
         for(let i=0;i<16;i++)person.update(.05,true,false)
         row.released=!root.getObjectByName('line-phone')?.visible&&!root.getObjectByName('wristwatch')?.visible
       }
+      // Compare the thumb pad to the clothing surface on the actual
+      // deformed mesh. Triangles on the wrist itself are not a contact.
+      const body=root.getObjectByName('actor_body')
+      function pocketGap(side){
+        root.updateMatrixWorld(true)
+        const {skinIndex,skinWeight}=body.geometry.attributes
+        const cloth=[],thumb=[]
+        for(let i=0;i<skinIndex.count;i++){
+          let slot=0
+          for(let j=1;j<4;j++)if(skinWeight.getComponent(i,j)>skinWeight.getComponent(i,slot))slot=j
+          const name=body.skeleton.bones[skinIndex.getComponent(i,slot)].name
+          if(name.startsWith(side+'Finger0'))thumb.push(body.getVertexPosition(i,v).clone())
+          else if(/Pelvis|Spine|Thigh/.test(name))cloth[i]=body.getVertexPosition(i,v).clone()
+        }
+        const tri=new Triangle(),index=body.geometry.index.array
+        let gap=1
+        for(let i=0;i<index.length;i+=3){
+          const a=cloth[index[i]],b=cloth[index[i+1]],c=cloth[index[i+2]]
+          if(!a||!b||!c||a.y<.72||a.y>1.24)continue
+          tri.set(a,b,c)
+          for(const p of thumb)gap=Math.min(gap,tri.closestPointToPoint(p,w).distanceTo(p))
+        }
+        return gap
+      }
       // Both hands meet without locking in the air. Compare the centres
       // of the two palms while breathing, including the mirrored grip.
       for(const name of ['Nia','Julia','June','Ana']){
@@ -91,6 +116,7 @@ try{
           for(const [,elbow,hand,finger] of arm)
             row.bend=Math.max(row.bend,ang(elbow,hand,finger))
         }
+        if(!clasp)row.gap=pocketGap(active?'R':'L')
         rows.push(row)
         root.userData.activity='moving'
         for(let i=0;i<16;i++)person.update(.05,true,false)
@@ -128,7 +154,6 @@ try{
       rows.push({id,turns})
       // Fingers can extend beyond the last joint. Sample the actual
       // skinned hand as the guest greets the cashier and queries a cup.
-      const body=root.getObjectByName('actor_body')
       const {skinIndex,skinWeight}=body.geometry.attributes
       const hand=[]
       for(let i=0;i<skinIndex.count;i++)for(let j=0;j<4;j++){
@@ -223,7 +248,7 @@ try{
     if('clasp' in row){
       assert(row.bend<65 && row.slip<.16,reason)
       if(row.clasp)assert(row.near>.034 && row.far<.052,reason)
-      else assert(row.near>.16 && row.far<.25 && row.far-row.near<.008,reason)
+      else assert(row.near>.16 && row.far<.25 && row.far-row.near<.008 && row.gap<.012,reason)
       continue
     }
     if('skin' in row){

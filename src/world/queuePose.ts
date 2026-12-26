@@ -39,6 +39,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   // Fit a resting hand to each guest's hip in millimetres. Thin tops
   // follow the body closely, while the overcoats project beyond the belt.
   const ease=[7,-8,3,28,0,-4,-5,12,-3,2,-4,1,9,29,-4,-11][id]*.001
+  // Thumb opposition in degrees at the root, fitted to the pocket seam.
+  const hook=[46,48,40,44,28,36,33,29,32,37,28,38,40,30,28,36][id]
   const pelvis=actor.getObjectByName('Pelvis')!
   const screen=v(0,0,0),rotation=new T.Quaternion(),euler=new T.Euler()
   const grip=handAxes(v(.301,.96,-.204),v(.203,0,-1))
@@ -70,6 +72,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
 
   const arms=['L','R'].map((side,i)=>{
     const s=i?-1:1
+    const thumb=hook+(s>0&&!tall?1:0)+(id===3&&s>0?5:0)
     const bend=limb(actor,side+'UpperArm',side+'Forearm',side+'Hand')
     const curl=fingers(actor,side,s),untwist=sleeve(actor,side)
     const wrist=actor.getObjectByName(side+'Hand')!
@@ -81,7 +84,9 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const relaxed=handAxes(v(-s*.135,-.95,.18),v(-s,0,-.26))
     const under=handAxes(v(-s*.783,-.632,.091),v(-s*.14,.23,-1))
     const over=handAxes(v(-s*.787,-.671,-.031),v(-s*.19,.028,-1))
-    const hip=handAxes(v(-s*.345,-.903,.191),v(-s*.73,.068,-.729))
+    // These axes are in the pelvis frame, so twisting at the waist
+    // also keeps the curled thumb against the pocket opening.
+    const hip=handAxes(v(-.903,.231,-s*.329),v(.068,-.729,-s*.73))
     const read=handAxes(v(-.74,.13,.64),v(-.16,-.84,.41))
     const angle=new T.Quaternion()
     const gesturingElbow=v(.445*s,-.62,-1)
@@ -139,7 +144,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
         target.set((tall?.149:.099)+.022*(habit-.5),(tall?.121:.097)+.63*ease,s*((tall?.211:.187)+.78*ease))
           .applyQuaternion(pelvis.quaternion).add(pelvis.position)
         pole.lerp(local.set((.584+.185*habit)*s,-.175,-1),pocket)
-        hand.slerp(hip,pocket)
+        hand.slerp(angle.multiplyQuaternions(pelvis.quaternion,hip),pocket)
         goal.lerp(target,pocket)
       }
       if(!i){
@@ -185,9 +190,9 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       }
       bend(weight,goal,pole,hand)
       untwist(weight,i===1&&call>.02)
-      const hold=shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold-(forward?.24:0)*pocket
+      const hold=shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold+(forward?.101:0)*pocket
         :shape==='chat'&&tone==='reserved'?.54*(1-issue):0
-      curl(weight,shape,time,hold)
+      curl(weight,shape,time,hold,0,forward?pocket:0,thumb)
       if(!forward&&fold>.001){
         sleevePoint.set(0,0,0)
         joint.identity()

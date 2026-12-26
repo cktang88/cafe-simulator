@@ -17,7 +17,7 @@ export function fingers(actor:T.Group,side:string,sign:number){
     bones.push(actor.getObjectByName(side+'Finger'+f+(j?j:''))!)
   }
   const rotation=new T.Quaternion(),angle=new T.Euler()
-  return (weight:number,grip:'phone'|'type'|'rest'|'chat'|'page'|'handle'|'shot'|'cup'|'support',time:number,hold=0,pinch=0)=>{
+  return (weight:number,grip:'phone'|'type'|'rest'|'chat'|'page'|'handle'|'shot'|'cup'|'support',time:number,hold=0,pinch=0,pocket=0,hook=0)=>{
     for(let f=0;f<5;f++){
       const beat=time*(15.7+f*.728)+f*2.143+sign
       const tap=smoothstep(Math.sin(beat),-.53,.81)*smoothstep(Math.sin(time*1.7),-.9,.32)
@@ -63,6 +63,13 @@ export function fingers(actor:T.Group,side:string,sign:number){
           y+=(f===0?(j?0:2)-y:-y)*hold
           const curl=f===0?(j===0?-8:j===1?36:25):(j===0?5:j===1?33:20)
           z+=(curl-z)*hold
+        }
+        if(!f&&pocket){
+          // Oppose the thumb toward the cloth with the other fingers
+          // outside the pocket. The angle follows the garment thickness.
+          x+=((j?0:94+.48*hook)-x)*pocket
+          y+=((j?0:hook)-y)*pocket
+          z+=((j===0?-14-.42*hook:j===1?18:10)-z)*pocket
         }
         if(pinch){
           // Bring thumb and index pad together for a small piece of pastry.
