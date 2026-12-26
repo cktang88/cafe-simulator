@@ -119,7 +119,7 @@ export function Floor(props:Props){
    return ()=>window.removeEventListener('keydown',key,true)
  },[explore,planning,props.tab,go,back,unavailable,floor,o])
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
- <World backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ <World speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  <div className="vignette"/>
  {explore?<WalkPad close={()=>walk(false)}/>:<>
  <header className="hud">

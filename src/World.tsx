@@ -35,7 +35,7 @@ export function CupPreview({brand}:{brand:Brand}){
    {failed&&<small>3D rotation unavailable</small>}
  </div>
 }
-interface WorldProps {backFocus:BackFocus|null,setUnavailable:(v:boolean)=>void,g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
+interface WorldProps {speed:number,backFocus:BackFocus|null,setUnavailable:(v:boolean)=>void,g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
 export function World(props:WorldProps){
  const {g,view,explore,quality}=props
  const [restore,rebuild]=useState(0)
@@ -108,7 +108,7 @@ export function World(props:WorldProps){
         if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return
         gl.deleteSync(fence);fence=null
       }
-      const {paused,ticket:o,view:v,explore:free}=current.current
+      const {speed,paused,ticket:o,view:v,explore:free}=current.current
       if(document.hidden||ms-last<(l.software?160:quality?1000/45:1000/24))return
       const dt=Math.min(.19,(ms-last)/1000);last=ms
       if(resized){
@@ -142,7 +142,7 @@ export function World(props:WorldProps){
       }
       if(r.syncDisplays())refresh=shadows=true
       r.sync(o)
-      const moving=r.animate(dt,!paused)
+      const moving=r.animate(dt,!paused,speed)
       if(refresh||moving){
         l.render(refresh,shadows)
         fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
