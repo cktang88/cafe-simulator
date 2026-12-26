@@ -37,7 +37,7 @@ export function openDay(g: Game): Result {
   g.nextIncident = scheduleIncident(g,true)
   log(g, `${g.brand.name} is open for day ${g.day}.`)
   arrive(g,g.day === 1)
-  g.nextArrival = Math.max(nextArrival(g), g.time + (g.day === 1 ? 30 : 0))
+  g.nextArrival = Math.max(nextArrival(g), g.time + (g.day === 1 && g.orders.length ? 30 : 0))
   return null
 }
 
