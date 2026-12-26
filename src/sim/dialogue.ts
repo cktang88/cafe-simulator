@@ -15,13 +15,19 @@ export function character(o:Pick<Order,'customer'>):Tone{
 export function hurry(o:Order){
   return o.persona==='Commuter'||o.persona==='Office run'||o.persona==='Shift worker'||character(o)==='brisk'
 }
-function detail(g:Game,o:Order){
-  const p=g.products.find(p=>p.id===o.items[0].productId)
-  if(!p)return o.items[0].name
-  const preparation=o.modifier?o.modifier.toLowerCase():p.decaf?'decaf':p.milk==='oat'?'oat milk':
-    p.temp==='iced'?'over ice':p.temp==='hot'?'hot':''
-  return [o.party>1?o.party+' × '+o.items[0].name:o.items[0].name,preparation,
-    o.takeaway?'to go':'for here'].filter(Boolean).join(', ')
+function readBack(g:Game,o:Order){
+  const items=o.items.map((item,i)=>{
+    const p=g.products.find(product=>product.id===item.productId)
+    const request=i===0?o.modifier.toLowerCase():''
+    const preparation=request||(p?.decaf?'decaf':p?.milk==='oat'?'oat milk':
+      p?.temp==='iced'&&!/iced|cold brew/i.test(item.name)?'over ice':'')
+    const count=item.qty>1?item.qty+' × ':''
+    return count+item.name+(preparation?', '+preparation:'')
+  })
+  const list=items.length===1?items[0]:items.length===2?items.join(' and '):
+    items.slice(0,-1).join(', ')+', and '+items.at(-1)
+  const service=o.takeaway?'to go':'for here'
+  return list+'. '+(items.length>1||o.party>1?'All '+service:service==='to go'?'To go':'For here')+', right?'
 }
 export function greeting(g:Game,o:Order){
   const trait=character(o)
@@ -109,11 +115,10 @@ function subject(g:Game,o:Order):[string,string,number?]{
 
 export function prompts(g:Game,o:Order){
   const talk=subject(g,o)
-  const readback=detail(g,o)
   const lead=g.regulars[o.customer]?'Good to see you again. ':''
   const options:Record<Reply,string>={
     chat:lead+talk[0],
-    confirm:readback+(o.items.length>1?' and '+o.items.slice(1).map(i=>(i.qty>1?i.qty+' × ':'')+i.name).join(' and '):'')+'. Right?',
+    confirm:readBack(g,o),
     quick:o.status==='ready'?'All set. I’ll get you on your way.':'I’ll keep it quick for you.',
   }
   return options

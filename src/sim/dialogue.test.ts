@@ -91,3 +91,16 @@ test('invalid answers and forged callbacks cannot enter the game',()=>{
     assert.equal(validateGame(copy),false)
   }
 })
+test('the service choice follows all items when the barista reads back a mixed order',()=>{
+  const {g,o}=fixture()
+  o.modifier='Light ice'
+  o.items=[
+    {productId:'matcha-iced',name:'Matcha latte',qty:1,price:5.5},
+    {productId:'cookie',name:'Cookie',qty:2,price:3.25},
+    {productId:'mug',name:'Ceramic mug',qty:1,price:14},
+  ]
+  o.takeaway=true
+  assert.equal(prompts(g,o).confirm,'Matcha latte, light ice, 2 × Cookie, and Ceramic mug. All to go, right?')
+  o.takeaway=false
+  assert.match(prompts(g,o).confirm,/All for here, right\?$/)
+})
