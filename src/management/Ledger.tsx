@@ -20,7 +20,7 @@ const number=(i:number)=>String(i+1).padStart(2,'0')
 function Directory({game:g,go}:PanelProps){
  const listed=g.products.filter(p=>p.enabled)
  const staff=g.staff.filter(p=>p.hired)
- const low=Math.round(Math.min(...Object.values(g.equipment).map(s=>s.condition)))
+ const low=Math.floor(Math.min(...Object.values(g.equipment).map(s=>s.condition)))
  const stock=restockQuote(g)
  const note:Record<typeof tabs[number][0],string>={
    menu:listed.filter(p=>p.temp).length+' drinks',
@@ -31,7 +31,7 @@ function Directory({game:g,go}:PanelProps){
    decor:seats(g)+' seats',
    marketing:g.campaigns.length+' running',
    hours:timeLabel(g.openHour)+' – '+timeLabel(g.closeHour),
-   finance:cash(g.budget)+' budget',
+   finance:g.budget?cash(g.budget)+' budget':'Target off',
    equipment:low===100?'Serviced':low+'% minimum',
  }
  return <div className="mg ledger-index">
@@ -59,7 +59,10 @@ export function Desk(props:DeskProps){
  const last=useRef<{x:number;y:number;at:number;button:HTMLButtonElement}|null>(null)
  const guard=(e:MouseEvent<HTMLElement>)=>{
    const button=(e.target as Element).closest('button')
-   if(!button||!e.detail)return
+   if(!button)return
+   // A deliberate keyboard activation (e.g. Order again on a receipt)
+   // starts a new interaction even if the next tap uses the old coordinates.
+   if(!e.detail){last.current=null;return}
    const {clientX:x,clientY:y,timeStamp:at}=e
    const previous=last.current
    // A revised price on the same order button is safe to accept right
@@ -70,7 +73,12 @@ export function Desk(props:DeskProps){
      e.stopPropagation()
      return
    }
-   last.current={x,y,at,button}
+   const current=last.current={x,y,at,button}
+   // A slow device can spend a frame rebuilding the menu. Measure the
+   // repeat window from when the new action is actually on the screen.
+   requestAnimationFrame(now=>{
+     if(last.current===current)current.at=Math.max(at,now)
+   })
  }
  const enabled=g.products.filter(p=>p.enabled)
  const ready=enabled.filter(p=>listedPortions(g,p)>0)

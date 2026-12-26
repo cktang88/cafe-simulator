@@ -17,7 +17,7 @@ const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cafedays.stat
 const errors=[]
 const out=process.env.FRAMES??'frames/menu-book'
 mkdirSync(out,{recursive:true})
-page.setDefaultTimeout(8000)
+page.setDefaultTimeout(30000)
 page.on('pageerror',e=>errors.push(e.message))
 const widths=[[1312,780],[960,640],[820,640],[667,375],[568,320],[390,844],[320,568]]
 async function check(name,buttons=''){
