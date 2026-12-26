@@ -1,3 +1,4 @@
+import {resetSlot} from '../sim/clearing'
 import {resolveDesign} from '../sim/design'
 import type {Game} from '../sim/types'
 import type {BackBay} from './backView'
@@ -5,7 +6,7 @@ import {seating} from './seating'
 import type {View} from './room'
 
 export type Spot = 'espresso'|'tea'|'staff'|'bakery'|'menu'|'merch'|'register'|'stock'|'studio'|
-  'hours'|'passage'|'floor'|'decor'|BackBay|`guest:${string}`|`ticket:${string}`
+  'hours'|'passage'|'floor'|'decor'|BackBay|`clear:${number}`|`guest:${string}`|`ticket:${string}`
 type Box=[name:Spot,x:number,y:number,z:number,w:number,h:number,d:number]
 type Point={x:number,y:number,z:number}
 type Actor={visible:boolean,position:Point,userData:{customer?:string,member?:number,activity?:string,work?:string}}
@@ -59,12 +60,15 @@ function hit(o:Point,d:Point,[,x,y,z,w,h,l]:Box,max:number){
 export function makePicker(view:View,g:Game){
   const dining=view!=='stock'&&view!=='kitchen'
   const zones=view==='stock'?stock:view==='kitchen'?kitchen:[...shop]
+  const tables=new Map<Box,number>()
   if(dining){
     if(resolveDesign(g.decor.theme,g.decor.design).retail!=='none')zones.push(['merch',-4.715,1.553,-3.215,.536,2.106,2.92])
-    for(const {x,z,seats,item} of seating(g.decor.layout,g.decor.pieces)){
+    for(const {slot,x,z,seats,item} of seating(g.decor.layout,g.decor.pieces)){
       const decor=!seats.length
       const size=item==='communal'||item==='sofa'?1.584:decor?.782:1.199
-      zones.push([decor?'studio':'decor',x,decor?1.006:.593,z,size,decor?1.913:1.139,size])
+      const zone:Box=[decor?'studio':'decor',x,decor?1.006:.593,z,size,decor?1.913:1.139,size]
+      zones.push(zone)
+      if(!decor)tables.set(zone,slot)
     }
   }
   return (origin:Point,dir:Point,actors:Actor[]=[])=>{
@@ -72,7 +76,8 @@ export function makePicker(view:View,g:Game){
     const consider=(box:Box)=>{
       const t=hit(origin,dir,box,range)
       if(t<range){
-        spot=box[0]
+        const slot=tables.get(box)
+        spot=slot!==undefined&&g.clearing?.some(p=>resetSlot(p)===slot)?`clear:${slot}`:box[0]
         range=t
       }
     }

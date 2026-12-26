@@ -130,6 +130,7 @@ try{
  startOrder(g,first);finishOrder(g,first,.9);serveOrder(g,first)
  const person=g.guests[0]
  person.chairs=['9-0']
+ g.clearing=['hot','iced'].map((cups,i)=>({chairs:['7-'+i],cups,plates:1,water:i===1,returned:false,from:g.time,due:g.time+8}))
  setHouse(g,{service:'takeaway'})
  for(let i=0;i<4&&!g.orders.length;i++)arrive(g)
  const ticket=g.orders[0]
@@ -216,6 +217,19 @@ try{
  }
  await click('Back to the floor')
  if(live)await page.waitForFunction(()=>!window.__lens.camera.view?.enabled)
+ await aim([2.54,1.616,-4.1],[3.63,.79,-4.486])
+ await button('Clear B4').waitFor()
+ if(live)await page.waitForFunction(()=>window.__lens.actors.getObjectByName('clear-7-1'))
+ await shot('dishes')
+ await page.keyboard.press('e')
+ await button('Clear B4').waitFor({state:'detached'})
+ const cleared=await read()
+ assert.equal(cleared.clearing,undefined)
+ assert.equal(cleared.guests[0].customer,person.customer)
+ if(live){
+   await page.waitForFunction(()=>!window.__lens.actors.getObjectByName('clear-7-1'))
+   await shot('cleared')
+ }
  await aim([-2.53,1.616,2.22],[-4.79,1.39,2.61])
  await button('Stockroom').waitFor()
  await shot('passage')

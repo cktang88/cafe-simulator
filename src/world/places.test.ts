@@ -69,3 +69,21 @@ test('the screen is reachable from both corners of the till without targeting th
    assert.equal(pick(...ray(eye,[1.395,1.19,.082])),'bakery')
  }
 })
+
+test('the same reticle tracks service, clearing and neighbours at a shared table',()=>{
+  const g=createGame()
+  g.decor.layout[7]='communal'
+  openDay(g)
+  const pick=makePicker('floor',g)
+  const aim=ray([2.36,1.616,-4.1],[3.63,.79,-4.486])
+  assert.equal(pick(...aim),'decor')
+  g.clearing=[{chairs:['7-1'],cups:'iced',plates:1,water:false,from:g.time,due:g.time+8,returned:false}]
+  assert.equal(pick(...aim),'clear:7')
+  const seat=vector([3.165,0,-5.015])
+  const guest={visible:true,position:seat,userData:{customer:'Kai',activity:'seated'}}
+  g.guests=[{customer:'Kai',portrait:1,party:1,chairs:['7-0'],until:g.time+20}]
+  assert.equal(pick(...ray([2.37,1.616,-5.025],[seat.x,1.29,seat.z]),[guest]),'guest:Kai')
+  assert.equal(pick(...aim,[guest]),'clear:7')
+  delete g.clearing
+  assert.equal(pick(...aim,[guest]),'decor')
+})

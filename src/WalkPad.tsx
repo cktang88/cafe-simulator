@@ -1,12 +1,14 @@
 import {useEffect,type ReactNode} from 'react'
-import {AlarmClock,ArrowLeft,Armchair,Boxes,ChevronDown,ChevronLeft,ChevronRight,ChevronUp,Coffee,Croissant,DoorOpen,Leaf,MessageCircle,Pause,Play,ReceiptText,Shirt,Users,type LucideIcon} from 'lucide-react'
-import {formatTime,orderBlocker,type Game,type Order} from './sim'
+import {AlarmClock,ArrowLeft,Armchair,Boxes,ChevronDown,ChevronLeft,ChevronRight,ChevronUp,Coffee,Croissant,DoorOpen,Leaf,MessageCircle,Pause,Play,ReceiptText,Shirt,Users,Utensils,type LucideIcon} from 'lucide-react'
+import {slotLabel} from './sim/tables'
+import {clearTable,resetSlot,formatTime,orderBlocker,type Game,type Order} from './sim'
 import {remedies} from './sim/remake'
 import type {Spot} from './world/places'
 import type {BackBay,BackFocus} from './world/backView'
 import './walk.css'
 
 interface WalkProps {
+  change:(fn:()=>unknown)=>void
   g:Game;ticket?:Order;room:string;spot:Spot|null;pause:()=>void;paused:boolean;close:()=>void
   select:(s:string)=>void;visit:(r:string)=>void;go:(s:string)=>void;show:(s:string)=>void
   setBack:(s:BackFocus)=>void;handoff:(order:Order)=>void;quick:()=>void;manual:()=>void;checkIn:(s:string)=>void
@@ -41,6 +43,13 @@ function options(p:WalkProps):Action[]{
     const name=spot.slice(6)
     return g.guests.some(q=>q.customer===name)?
       [link(MessageCircle,'Check on '+name,()=>p.checkIn(name)),rules]:[]
+  }
+  if(spot.startsWith('clear:')){
+    const slot=Number(spot.slice(6))
+    const queue=g.clearing?.filter(r=>resetSlot(r)===slot)
+    if(!queue?.length)return [rules]
+    const action=(queue.every(p=>p.returned)?'Wipe ':'Clear ')+slotLabel(slot)
+    return [link(Utensils,action,()=>p.change(()=>clearTable(g,slot,queue[0].from))),rules]
   }
   if(spot in shelves){
     const bay=spot as BackBay
