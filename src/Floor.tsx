@@ -11,11 +11,13 @@ import {WalkPad} from './WalkPad'
 import type {Spot} from './world/places'
 import type {View} from './world/room'
 import './floor.css'
+import './handoff.css'
 import {Speaker} from './Conversation'
 import {guestLine} from './sim/dialogue'
 
 type Props=PanelProps&{
  speaker?:string,
+ handoff:(order:Order)=>void,
  room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
  pause:()=>void,paused:boolean,speed:number,setSpeed:(s:number)=>void,open:()=>void,show:(s:string)=>void,controls:ReactNode
 }
@@ -31,6 +33,29 @@ const stations:Record<string,[number,number,string,string,LucideIcon][]>={
 export function Face({id}:{id:number}){
  return <span className="portrait" style={{backgroundImage:'url('+import.meta.env.BASE_URL+'people/portrait'+id+'.webp'+')',backgroundSize:'cover'}}/>
 }
+function patience(g:Game,o:Order,speed:number){
+ const left=Math.max(0,o.arrivedAt+o.patience-g.time)
+ return {remain:left/o.patience,seconds:Math.ceil(left/MINUTES_PER_SECOND/speed)}
+}
+
+function Handoff({game:g,ticket,speed,paused,handoff}:Props){
+ // Keep the closest deadline reachable even when the queue scrolls off screen.
+ let next:Order|undefined
+ for(const o of g.orders){
+   if(o===ticket||o.status!=='ready'||o.assigned!=='player')continue
+   if(!next||o.arrivedAt+o.patience<next.arrivedAt+next.patience)next=o
+ }
+ if(!next)return null
+ const order=next
+ const {remain,seconds}=patience(g,order,speed)
+ const method=order.takeaway?'To go':'For here'
+ return <button key={order.id} className="handoff" data-urgent={!paused&&(seconds<=3||remain<.25)}
+   aria-label={'Serve '+order.customer} aria-description={method+' · '+(paused?'Paused':seconds+' seconds left')}
+   onClick={()=>handoff(order)}>
+   <span>{order.takeaway?<ShoppingBag size={14}/>:<Utensils size={14}/>} Serve <small>{paused?<Pause size={12} fill="currentColor"/>:seconds+'s'}</small></span>
+   <b>{order.customer}</b>
+ </button>
+}
 function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show}:Props & {ticket:Order}){
  const [decline,set]=useState(false)
  const lines=useRef<HTMLDivElement>(null)
@@ -45,8 +70,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show}:Props & {tic
    return ()=>{size.disconnect();el.removeEventListener('scroll',update)}
  },[])
  const extra=o.total-o.items.reduce((v,p)=>v+p.price*p.qty,0)
- const remain=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
- const seconds=Math.ceil(remain*o.patience/MINUTES_PER_SECOND/speed)
+ const {remain,seconds}=patience(g,o,speed)
  const blocker=orderBlocker(g,o)
  const worker=g.staff.find(s=>s.id===o.assigned)
  const progress=Math.min(100,(g.time-o.startedAt)/o.duration*100)
@@ -178,9 +202,11 @@ export function Floor(props:Props){
  </>:<>
  <div className="shift-status"><span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span> <button title="Team on duty" onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button><button title="Seating and house rules" onClick={()=>go('policies')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button><span>{g.today.served} served</span></div>
  {o?<><div className="queue">
+ <Handoff {...props}/>
+ <div className="queue-roll">
  {g.orders.map(q=><button key={q.id} className="queue-item" aria-label={q.customer+' · '+(q.status==='making'?'In prep':q.status)} aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
  <Face id={q.portrait}/><span><b>{q.customer}</b><small>{q.status==='ready'?'Ready':q.status==='waiting'?'Waiting':q.assigned==='player'?'In prep':g.staff.find(s=>s.id===q.assigned)?.name}</small></span>
- {q.status==='ready'&&<Check size={16}/>}</button>)}</div>
+ {q.status==='ready'&&<Check size={16}/>}</button>)}</div></div>
  <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span>{!o.reply&&<button className="invite" onClick={()=>show('talk')}>Reply <small>T</small></button>}<p>“{guestLine(g,o)}”</p></div>
  <Ticket key={o.id} {...props} ticket={o}/>
  </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/MINUTES_PER_SECOND/speed))+'s'}</div>}

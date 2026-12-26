@@ -14,7 +14,7 @@ import { ArrowRight,Check,Coffee,Settings2,Volume2,VolumeX,X, CircleHelp, DoorCl
 import {openStore,type Save,type WriteState} from './state'
 import {preference,setPreference} from './preferences'
 import {sound,prepCue} from './audio'
-import {tick,openDay,openingHelp,nextDay,closeDay,serveOrder,startOrder,finishOrder,formatTime,money} from './sim'
+import {tick,openDay,openingHelp,nextDay,closeDay,serveOrder,startOrder,finishOrder,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {Desk,Journal,Report,Settings,Situation,tabs,Guide} from './menus'
 import {art} from './Art'
@@ -110,14 +110,18 @@ function App(){
    setTab(t)
  }
  const go=(t:string)=>{if(editing&&t===(tab||'menu'))return;if(dirty)ask(t);else move(t)}
+ const handoff=(order:Order)=>{
+   const gain=g.money
+   if(change(()=>serveOrder(g,order.id))){
+     sound.handoff(order.takeaway)
+     msg('Served '+order.customer+'  ·  +'+money(g.money-gain))
+     if(order.id===selected)select('')
+   }
+ }
  const quick=()=>{
    if(!ticket)return
-   if(ticket.status==='ready'){
-     const gain=g.money
-     if(change(()=>serveOrder(g,ticket.id))){
-       sound.handoff(ticket.takeaway);msg('Served '+ticket.customer+'  ·  +'+money(g.money-gain));select('')
-     }
-   }else if(ticket.status==='waiting'&&change(()=>startOrder(g,ticket.id))){
+   if(ticket.status==='ready')handoff(ticket)
+   else if(ticket.status==='waiting'&&change(()=>startOrder(g,ticket.id))){
       select(ticket.id)
       const items=ticket.items.map(item=>g.products.find(p=>p.id===item.productId)!)
       const drink=items.find(p=>p.temp)
@@ -219,7 +223,7 @@ function App(){
  </>}
  {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
  {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
- <Floor game={g} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} quick={quick} manual={()=>{
+ <Floor game={g} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{

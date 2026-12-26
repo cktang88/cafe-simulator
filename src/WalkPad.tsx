@@ -8,7 +8,7 @@ import './walk.css'
 interface WalkProps {
   g:Game;ticket?:Order;room:string;spot:Spot|null;pause:()=>void;paused:boolean;close:()=>void
   select:(s:string)=>void;visit:(r:string)=>void;go:(s:string)=>void;show:(s:string)=>void
-  setBack:(s:BackFocus)=>void;quick:()=>void;manual:()=>void;checkIn:(s:string)=>void
+  setBack:(s:BackFocus)=>void;handoff:(order:Order)=>void;quick:()=>void;manual:()=>void;checkIn:(s:string)=>void
 }
 const shelves:Record<BackBay,string>={
   baking:'Baking bins',roastery:'Coffee & tea',supplies:'Cups & syrups',dairy:'Chilled drinks',
@@ -27,7 +27,7 @@ function options(p:WalkProps):Action[]{
     const counter=()=>{select(o.id);visit('floor');close()}
     const talk=link(MessageCircle,'Talk to '+o.customer,()=>{select(o.id);show('talk')})
     const read=link(ReceiptText,o.customer+'’s order',counter)
-    if(o.status==='ready'&&ticket===o)return [link(Coffee,'Serve '+o.customer,p.quick),read]
+    if(o.status==='ready')return [link(Coffee,'Serve '+o.customer,()=>p.handoff(o)),read]
     if(o.status==='waiting'&&!o.reply)return [talk,read]
     return [read]
   }
