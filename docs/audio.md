@@ -11,10 +11,28 @@ The six original instrumentals, ambient layers and short effects in `public/audi
 | Last table | dusk.mp3 | 1m 48s |
 | Keys in the lock | quiet.mp3 | 2m 13s |
 
-Four looping recordings supply the closed room, the occupied shop, nearby conversations and typing. The layers respond to seating, conversations, active calls, laptops, house rules, surfaces and station. Step into the kitchen or stockroom and the front room sounds more distant. The mix eases between levels to prevent a jump each time someone sits down. Music and room levels are separate controls.
+## Listening from the counter or a table
 
-Thirteen short cues cover entry, handoff, packing, plates, grinding, tamping, extracting, pouring, steaming, sifting, whisking, blending and ice. Playback uses short decoded buffers with gain envelopes. Music and ambient audio use streaming media elements. A blocked autoplay request is retried on a user gesture. Hiding the tab or muting stops the mix.
+Six looping recordings supply quiet room tone, dishes and distant voices, nearby conversations, laptop keys, a phone caller and rain on glass. One takeout customer hears an otherwise quiet room. People chatting, taking calls or working on laptops bring their own layers into the mix. Table requests, shop finishes and house rules affect which sounds carry. A phone used for messaging stays silent.
 
-## Reproduction
+Walking or turning changes the balance between the left and right channels. The mixer uses actual chair positions, including rotated furniture, and the camera’s horizontal direction. Each activity uses one stream regardless of guest count. The nearest active tables have more influence on its position. The kitchen and stockroom filter and soften sounds from the front. The entrance bell follows the moving hinge, so a group holding the door open only rings once. When the entrance is unavailable, the bell follows new tickets.
 
-The exported files ship with the build. `tools/masterSound.py` documents trimming, loop seams, limiting and encoding for original WAV sources. It takes a directory of source recordings as the first argument and an optional list of track stems. Python, NumPy and FFmpeg are needed only for mastering. Browser playback is in [audio.ts](../src/audio.ts) and [soundscape.ts](../src/soundscape.ts). Run `node tools/audio.mjs` to exercise the mix, mute, unlock, gain settings, hidden-tab behavior, and character activity in Chromium.
+Guests walking to a chair stay quiet until seated. Visible callers and groups follow the gestures that drive the characters’ conversations and pauses for sips. Individual dialogue remains in text. The voices are indistinct ambience, without scripted speech or phoneme matching. For held poses, reduced motion or guests outside the drawing budget, the mix follows their simulated activity. Pausing softens the room. Muting and hiding the tab stop playback.
+
+## Service
+
+Twenty short recordings cover the entrance, counter and table service, packaging, plates, grinding, tamping, espresso extraction, pouring, steaming, sifting, whisking, blending and ice. A to-go drink has a lid and a paper cup landing on the counter. Dine-in drinks have ceramic sounds. The lid, cup and saucer each have two different takes. Small speed changes vary repeated impacts independently of the simulation’s random sequence. Water and plate sounds at tables follow a successful action, including the guest accepting a pastry.
+
+Web Audio decodes and caches short effects. Music and long ambient layers stream. Café sounds and music have separate controls. The game retries blocked playback on a user gesture. Without Web Audio, music and ambient streams still work on browsers that support HTML audio. Short effects and stereo positioning require Web Audio.
+
+## Reproduction and checks
+
+The exported MP3 files ship with the build. [masterSound.py](../tools/masterSound.py) records trimming, gain adjustments, loop crossfades, stereo correction and encoding from the original Sound WAV files. Pass a private source directory as the first argument and optionally the output names without file extensions. Python, NumPy and FFmpeg are only needed for mastering.
+
+Playback lives in [audio.ts](../src/audio.ts), [soundscape.ts](../src/soundscape.ts) and [acoustics.ts](../src/acoustics.ts). Run these checks from the repository root. The two Chromium scripts accept a `CHROME` path and require no WebGL renderer.
+
+| Check | Coverage |
+| --- | --- |
+| `node --import tsx --test src/acoustics.test.ts src/prepActions.test.ts` | Seating, house rules, listener angle, distance, room changes and prep choices |
+| `node tools/audio.mjs` | Real browser streams, live animated caller, door timing, interruptions, reduced motion, touch start, mute, hidden tab and fallback |
+| `node --import tsx tools/audio-service.mjs` | Quick prep, both handoff methods, water, accepted and declined pastry offers through the game controls |
