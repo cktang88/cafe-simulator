@@ -34,7 +34,8 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   const sip=drinking(root,id,seed)
   const bite=eating(root,id,seed,rig)
   const meal=look.snack=bite.state
-  let prop:T.Group|undefined,last:TableProp|undefined
+  let prop:T.Group|undefined,last:TableProp|undefined,screen:T.Object3D|undefined
+  let atEar=0,paused=0
   let weight=0,height=0,reach=0,typing=false,reading=false,mobile=false
   let speaking=0,lap=false,tilt=0,emphasis=0,turn=0
   const tall=rig==='m'
@@ -56,21 +57,30 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       if(prop)dispose(prop)
       prop=kind?guestProp(kind,id,lap):undefined
       if(prop)root.add(prop)
+      screen=mobile?prop?.getObjectByName('messages'):undefined
       last=kind
     }
     if(!weight){
-      emphasis=turn=look.down=look.call=0
+      atEar=paused=emphasis=turn=look.down=look.call=0
       inLine.pose(dt,time,data,look)
       return look
     }
 
-    const call=pastime==='call'?1:0
-    look.call=mobile?(dt?damp(look.call,call,7,dt):call):0
+    // Ease the phone away from the cheek to answer the owner. Keep
+    // the screen dark during calls and preserve the same object when
+    // the guest switches to messaging under the house rules.
+    const busy=data.checking||data.interrupted
+    const call=pastime==='call'&&!busy?1:0
+    paused=dt?damp(paused,busy?1:0,7,dt):busy?1:0
+    atEar=mobile&&dt?atEar+T.MathUtils.clamp(call-atEar,-1.85*dt,1.85*dt):call
+    look.call=smoothstep(atEar,0,1)
+    if(screen)screen.visible=pastime==='phone'&&look.call<.62
     const focusing=mobile?1-look.call:typing||reading?1:0
     look.down=focusing*weight*(1-look.sip)
     height=deskHeight(furniture,rig,seatHeight)
     reach=deskReach(furniture)
     speaking=speechAt(data,time-seed*9,seed)*(1-look.sip)*(1-meal.chew)
+    if(pastime==='call')speaking*=smoothstep(look.call,.61,.92)
     data.tableVoice=speaking
     // A hand marks one point in a story. Let it settle before the turn
     // ends, varying the size of that gesture from one guest to another.
@@ -88,8 +98,11 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     if(turn)spine1.rotateX(-.26*weight*turn*(1-look.sip))
     if(mobile){
       const t=time*1.63
-      tilt=.689+.03*Math.cos(t)
-      phone.set(-.085-.047*look.sip+.009*Math.sin(t),(tall?1.041:.986)-.094*look.sip,(tall?.359:.305)+.008*Math.sin(time*1.931))
+      const drop=paused*(1-look.sip)
+      tilt=.689+.03*Math.cos(t)+.234*drop
+      phone.set(-.085-.047*look.sip+.009*Math.sin(t)-.038*drop,
+        (tall?1.041:.986)-.094*look.sip-.051*drop,
+        (tall?.359:.305)+.008*Math.sin(time*1.931)-.022*drop)
       look.target.copy(phone)
     }else if(typing||reading){
       prop?.position.set(0,height,reach)
@@ -186,6 +199,8 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         // neck chain, avoiding a scene traversal just to place a handset.
         headPosition.add(point.set(.057,.034,-earDistance[id]).applyQuaternion(q))
         phone.lerp(headPosition,look.call)
+        // Move around the jaw, keeping the screen on the inside.
+        phone.x-=.078*Math.sin(Math.PI*look.call)
         q.setFromEuler(euler.set(-.071,-Math.PI/2-.053,.393,'YXZ'))
         rotation.slerp(q,look.call)
       }

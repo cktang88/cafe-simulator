@@ -102,7 +102,7 @@ function handset(index:number){
   const shell=mat(bindings[index%bindings.length],.4),metal=mat(0x706b69,.29,.57),black=mat(0x111515,.21,.15)
   box(root,shell,0,0,0,.074,.154,.01,.004)
   box(root,black,0,0,-.005,.071,.15,.001,.0005)
-  plane(root,print(160,320,phoneDisplay,true),0,0,-.0056,.068,.143,0,Math.PI)
+  plane(root,print(160,320,phoneDisplay,true),0,0,-.0056,.068,.143,0,Math.PI).name='messages'
   box(root,black,0,.069,-.006,.027,.005,.001,.0005)
   for(const s of [-1,1])box(root,metal,s*.037,.022,0,.0013,.02,.003)
   box(root,metal,.018,.055,.0056,.029,.035,.002,.001)
