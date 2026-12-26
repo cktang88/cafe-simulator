@@ -95,7 +95,7 @@ export const collections = {
     design:{...oak,wall:'#f2e4c9',ceiling:'#c09b75',wood:'#cf8443',trim:'#916240',panels:'#295473',
       iron:'#253d48',metal:'#c39d64',counter:'#efd3ae',upholstery:'#486783',tile:'#edcd97',
       contrast:'#f7efd9',grout:'#c0aa84',accent:'#a8632a',enamel:'#254460',paper:'#fef0d5',ink:'#273c49',
-      ceramic:'#f7f0d8',walls:'board',floor:'planks',facing:'petal',backsplash:'petal',timber:'pine',worktop:'oak',
+      ceramic:'#f7f0d8',walls:'board',floor:'planks',facing:'petal',backsplash:'subway',timber:'pine',worktop:'oak',
       shade:'schoolhouse',table:'square',base:'tapered',chair:'cane',textile:'linen',arrangement:'card',
       art:'botanical',rug:'woven',motif:'grain',board:'paper',retail:'shelves',mullions:'grid',tileWidth:190,
       windowArc:88,edge:16,corner:22,bend:45,thickness:56,shelving:'bakery',taskLight:71,bulb:3000,drop:1200,diameter:300}},
