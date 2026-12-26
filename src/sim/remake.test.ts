@@ -62,6 +62,9 @@ test('a second cup reserves no new seat and keeps the same order through a reloa
   assert.equal(restored.visits[o.customer].remedy,'remake')
   assert.equal(restored.visits[o.customer].concern,'cool')
   assert(validateGame(restored))
+  const forged=structuredClone(restored)
+  forged.visits[o.customer].concern='icy'
+  assert.equal(validateGame(forged),false)
   assert.equal(serveOrder(before,o.id),null)
   assert.ok(restored.today.ratings[0]>before.today.ratings[0])
   assert.equal(before.today.tips,0)

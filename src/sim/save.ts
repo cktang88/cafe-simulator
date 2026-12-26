@@ -1,5 +1,5 @@
 import { validPour } from './pours'
-import { validConcern } from './cupCheck'
+import { fitsDrink, validConcern } from './cupCheck'
 import {validCheckIn} from './tableTalk'
 import { validReservations } from './tables'
 import { activities, validHouse } from './house'
@@ -177,6 +177,7 @@ function validTicket(g: Game, o: Order): boolean {
         !integer(item.qty,1,o.party) || (!index && item.qty !== o.party)) return false
     const p = g.products.find(p => p.id === item.productId)
     if (!p || (index && p.temp)) return false
+    if(!index&&o.concern&&!fitsDrink(o.concern,p.base,p.temp))return false
     if (p.temp) {
       merge(recipe,p.ingredients,item.qty)
       if (o.takeaway) recipe.cups = o.party
@@ -214,7 +215,7 @@ function validIntent(v:Order|Visit){
 
 function validVisit(g:Game,v:Visit):boolean{
   if(!plain(v)||!validIntent(v)||!integer(v.day,1,g.day)||!productId(g,v.favorite)||!integer(v.rating,1,5))return false
-  if(v.concern&&!v.temp)return false
+  if(v.concern&&!fitsDrink(v.concern,v.base,v.temp))return false
   if(v.base===undefined)return [v.itemName,v.temp,v.persona,v.party,v.takeaway,v.modifier,v.oat,v.decaf]
     .every(field=>field===undefined)
   const base=bases.find(b=>b.id===v.base)

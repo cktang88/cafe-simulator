@@ -30,7 +30,8 @@ test('a crooked leaf on a latte leaves its taste unchanged',()=>{
   assert.equal(finishOrder(g,o.id,score,readings),null)
   assert.equal(o.concern,'cool')
   assert(validateGame(JSON.parse(JSON.stringify(g))))
-  for(const invalid of [{concern:'bad'},{concern:null},{remedy:'give away'},{concern:undefined,remedy:'credit'}])
+  for(const invalid of [{concern:'bad'},{concern:null},{concern:'melted'},{concern:'lumpy'},{concern:'chunky'},
+    {remedy:'give away'},{concern:undefined,remedy:'credit'}])
     assert(!validateGame({...g,orders:[{...o,...invalid}]}))
 })
 

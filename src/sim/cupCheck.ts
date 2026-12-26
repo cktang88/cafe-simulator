@@ -1,7 +1,7 @@
 import {cents,preferenceRoll} from './common'
 import {drinkStation} from './equipment'
 import {preparation,techniqueScore,type Step} from './preparation'
-import type {Employee,Game,Order,Product} from './types'
+import type {Employee,Game,Order,Product,Temp} from './types'
 
 // Only describe something a guest can see or taste. The ticket's actual
 // ingredients stay authoritative for oat milk, decaf and other substitutions.
@@ -22,6 +22,17 @@ export type Concern=keyof typeof concerns
 export type Remedy='remake'|'credit'
 export function validConcern(kind:unknown):kind is Concern {
   return typeof kind==='string'&&Object.hasOwn(concerns,kind)
+}
+// Use the original visit's recipe, which can outlive a menu edit.
+export function fitsDrink(kind:Concern,base:string|undefined,temp:Temp|undefined){
+  if(typeof base!=='string'||!temp)return false
+  switch(kind){
+    case 'hot': case 'cool': return temp==='hot'
+    case 'icy': case 'melted': return temp==='iced'
+    case 'chunky': return base==='smoothie'||base==='frappe'
+    case 'lumpy': return base.startsWith('matcha')||base==='cocoa'
+    default: return true
+  }
 }
 export const spoken=(kind:Concern)=>concerns[kind][0]
 export const complaint=(kind:Concern)=>concerns[kind][1]
