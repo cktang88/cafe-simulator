@@ -2,14 +2,14 @@
 // exercise every recipe. The browser also uses a licensed croissant scan.
 import { strict as assert } from 'node:assert'
 import { Box3, Mesh, Vector3, type BufferGeometry } from 'three'
-import { bases, flavors, toppings } from '../src/sim/catalog.ts'
+import { bases, flavors, bakeryToppings as toppings } from '../src/sim/catalog.ts'
 import { makePastry } from '../src/world/pastry.ts'
 import { trayPastry } from '../src/world/pastryTray.ts'
 
 const bakery=bases.filter(b=>b.category==='bakery')
 const all=process.argv.includes('--all')
 const combinations=flavors.flatMap(f=>toppings.map(t=>[f.id,t.id]))
-assert.equal(bakery.length,8)
+assert.equal(bakery.length,10)
 for(const [i,item] of bakery.entries()) {
   const recipes=all ? combinations : [[flavors[i%flavors.length].id,toppings[i%toppings.length].id]]
   let peak=0

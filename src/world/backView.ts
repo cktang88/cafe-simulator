@@ -3,7 +3,7 @@ import type { Lens } from './lens'
 import { railY } from './backTrayPlan'
 
 export const stockBays = {
-  baking: ['flour','sugar','chips','nuts','cocoa'],
+  baking: ['flour','sugar','chips','nuts','cocoa','breadMix','sesame'],
   roastery: ['beans','decaf','tea','matcha'],
   supplies: ['cups','syrup'],
   dairy: ['milk','oat','cream','cold','chai','tonic'],
@@ -70,7 +70,8 @@ function shelfFace({id,position:[x,y,z]}:ShelfCard):Face{
     case 'tea':case 'matcha':case 'decaf':return [-1.739,z,.39,1.203,1.48]
     case 'cups':return [-1.56,.379,1.132,1.203,1.59]
     case 'syrup':return [-1.635,-.632,.44,1.2,1.593]
-    case 'beans':if(y>1.3)return [-1.672,.195,1.55,1.687,2.02]
+    case 'sesame':return [-1.508,-.253,.195,1.2,1.415]
+    case 'beans':return [-1.672,.195,1.55,1.687,2.02]
   }
   return [x,z,.289,.655,1.109]
 }
@@ -97,6 +98,10 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
     eye = [.44,height+.386,height<1.22 ? -.365 : -.54]
     target = [1.654,height+.015,-.065]
     fov = 54
+  }
+  if(focus.bay==='baking' && focus.item==='sesame'){
+    eye=[-.21,1.52,.13]
+    target=[-1.64,1.38,-.03]
   }
   if(focus.bay==='roastery' && focus.item==='beans'){
     eye=[-.045,1.65,.032]
@@ -149,7 +154,7 @@ export function focusBack(l: Pick<Lens,'staticRoot'|'camera'|'config'|'software'
     for(const card of cards){
       const {id,position:[x,y,z],width:w}=card
       const {bay}=focus
-      if(id==='beans' && (y>1.3)!==(bay==='roastery' || bay==='supplies'))continue
+      if(id==='beans' && bay!=='roastery' && bay!=='supplies')continue
       if((x>0)!==(bay==='dairy'||bay==='produce'))continue
       // Keep these as separate rectangles on the same control. Viewed at
       // an angle, one jar can be directly above its neighbour's price tag.

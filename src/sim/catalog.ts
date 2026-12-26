@@ -41,11 +41,15 @@ export const ingredients: Ingredient[] = [
   ingredient('chips', 'Chocolate chips', 'g', 500, 6.75),
   ingredient('nuts', 'Roasted nuts', 'g', 300, 5.4),
   ingredient('cups', 'Cups & lids', 'pc', 50, 8.5),
+  // A dry high-protein wheat blend includes starter and salt. Water is
+  // supplied by the shop, as it is for the coffee and tea recipes.
+  ingredient('breadMix', 'Bread flour & starter', 'g', 1000, 3.2),
+  ingredient('sesame', 'Sesame blend', 'g', 250, 3.5),
 ]
 export const initialPacks: Record<string, number> = {
   beans: 1, decaf: 1, milk: 3, oat: 2, cold: 1, matcha: 1, tea: 1, chai: 1, tonic: 1,
   cocoa: 1, syrup: 1, berries: 1, lemon: 1, cream: 1, flour: 2, butter: 2,
-  sugar: 1, egg: 1, chips: 1, nuts: 1, cups: 2,
+  sugar: 1, egg: 1, chips: 1, nuts: 1, cups: 2, breadMix: 2, sesame: 1,
 }
 
 const both: Temp[] = ['hot', 'iced']
@@ -89,6 +93,9 @@ export const bases: Base[] = [
   pastry('scone', 'Scone', 3.75, 21, {flour:54, butter:16, sugar:11, cream:22}),
   pastry('brownie', 'Brownie', 3.75, 30, {flour:25, butter:22, sugar:29, egg:1/3, cocoa:10}),
   pastry('tart', 'Custard tart', 5.25, 32, {flour:28, butter:16, sugar:15, egg:1/2, cream:28}),
+  // Six kettle-boiled rings or six individual country loaves per sheet.
+  pastry('bagel', 'Bagel', 3.25, 22, {breadMix:78, sugar:4}),
+  pastry('bread', 'Country loaf', 5, 34, {breadMix:132}),
   goods('cup', 'Travel cup', 16, 6.5),
   goods('mug', 'Ceramic mug', 18, 7),
   goods('bottle', 'Water bottle', 24, 10),
@@ -122,6 +129,8 @@ export const toppings: Extra[] = [
   extra('berries', 'Fresh berries', .75, {berries:20}),
   extra('glaze', 'Sugar glaze', .5, {sugar:17}),
 ]
+
+export const bakeryToppings = [...toppings, extra('sesame', 'Sesame', .5, {sesame:5})]
 
 export const themes: Theme[] = [
   {id:'oak', name:'Oak & linen', cost:0, installation:'Standard fit', comfort:0,

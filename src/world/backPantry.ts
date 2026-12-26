@@ -124,7 +124,7 @@ function nearShelves(b:Shop,g?:Game) {
   tin(b,[.786,.151,.082],0xb9b6a7)
   const grains:[string,number,number][]=[
     ['chips',0x542e20,716],['flour',0xf7ebcf,2975],['nuts',0xbe8851,427],
-    ['sugar',0xe9d2a3,1470],['beans',0x694632,1544],['cocoa',0x824f33,517],
+    ['sugar',0xe9d2a3,1470],['breadMix',0xdac19c,2975],['cocoa',0x824f33,517],
   ]
   for(let i=0;i<grains.length;i++) {
     const [key,color,capacity]=grains[i]
@@ -136,8 +136,10 @@ function nearShelves(b:Shop,g?:Game) {
   }
   for(let i=0;i<3;i++) {
     const x=.277+i*.014
-    b.box([x,1.234+i*.071,.212],[.202,.068,.221],['paper',0xba8d5a],.008)
-    b.box([x,1.235+i*.071,.325],[.091,.024,.009],0x483427)
+    facing(b,g,'sesame',250/3,i,()=>{
+      b.box([x,1.234+i*.071,.212],[.202,.068,.221],['paper',0xba8d5a],.008)
+      b.box([x,1.235+i*.071,.325],[.091,.024,.009],0x483427)
+    })
   }
   for(let k=0;k<2;k++) for(let i=0;i<4;i++) {
     facing(b,g,'syrup',187.5,k*4+i,()=>dispenser(b,[.503+i*.112,1.2,.199-k*.182],

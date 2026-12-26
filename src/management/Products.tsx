@@ -11,7 +11,7 @@ import {unloadAt} from '../sim/products'
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { Logo, ProductArt } from '../Art'
 import {
-  addAndPrepare, addProduct, available, bases, BATCH_SIZE, designProduct, editProduct, flavors,
+  addAndPrepare, addProduct, available, bakeryToppings, bases, BATCH_SIZE, designProduct, editProduct, flavors,
   formatTime, freeQty, ingredients, MAX_PRODUCTS, MAX_SPECIALS, ovenCapacity, prepareStock,
   productionQuote, removeProduct, setRefill, toppings,
   type Category, type Game, type Product, type ProductDesign, type ProductionQuote, type Temp,
@@ -37,7 +37,7 @@ const extras: Record<string,string> = {
   vanilla:'#d8b679', caramel:'#ab5626', hazelnut:'#a7754d', rose:'#ca7882',
   cinnamon:'#9b4831', chocolate:'#5c3623', berry:'#b34852', matcha:'#7c954f',
   citrus:'#efb122', cream:'#fff9ed', foam:'#f9efd7', chips:'#614132', drizzle:'#aa5927',
-  nuts:'#b4804a', berries:'#c34244', glaze:'#f4e2c9', decaf:'#5c4334', oat:'#d3ad75',
+  sesame:'#bfa579', nuts:'#b4804a', berries:'#c34244', glaze:'#f4e2c9', decaf:'#5c4334', oat:'#d3ad75',
 }
 const isDrink = (category: Category) => category !== 'bakery' && category !== 'merch'
 const newestFirst = (products: Product[]) => {
@@ -386,7 +386,7 @@ export default function Products(props: ProductProps) {
 function defaultName(game: Game, recipe: ProductDesign) {
   const base = bases.find(b => b.id === recipe.base)!
   const flavor = flavors.find(f => f.id === recipe.flavor)
-  const topping = toppings.find(t => t.id === recipe.topping)
+  const topping = bakeryToppings.find(t => t.id === recipe.topping)
   const temperature = recipe.temp === 'iced' && base.temps.length > 1 ? 'Iced' : ''
   const color = base.category === 'merch' ? colorways.find(([,hex]) => hex === recipe.color)?.[0] : ''
   const first = [temperature, recipe.decaf && 'Decaf', recipe.milk === 'oat' && 'Oat', color,
@@ -444,7 +444,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   const baking = item.category === 'bakery'
   const base = bases.find(b => b.id === item.base)!
   const options = [
-    flavors.find(f => f.id === item.flavor), toppings.find(t => t.id === item.topping),
+    flavors.find(f => f.id === item.flavor), bakeryToppings.find(t => t.id === item.topping),
     item.milk === 'oat' ? {id:'oat', name:'Oat milk'} : null,
     item.decaf ? {id:'decaf', name:'Decaf'} : null,
   ]
@@ -530,7 +530,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
             </div>}
             {!merchandising && <div className="mg-grid mg-pair">
               <Picker name="Flavor" value={item.flavor} options={flavors} onChange={flavor => setRecipe({...recipe, flavor})}/>
-              <Picker name="Topping" value={item.topping} options={toppings} onChange={topping => setRecipe({...recipe, topping})}/>
+              <Picker name="Topping" value={item.topping} options={baking ? bakeryToppings : toppings} onChange={topping => setRecipe({...recipe, topping})}/>
             </div>}
           </>}
           {merchandising && <div className="mg-stack mg-tight">

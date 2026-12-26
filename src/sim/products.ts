@@ -1,4 +1,4 @@
-import { bases, BATCH_SIZE, flavors, MAX_PRODUCTS, MAX_SPECIALS, toppings } from './catalog'
+import { bakeryToppings, bases, BATCH_SIZE, flavors, MAX_PRODUCTS, MAX_SPECIALS, toppings } from './catalog'
 import { canSpend, cents, log, money, spend } from './common'
 import { ovenCapacity, timeFactor, useEquipment } from './equipment'
 import { consume, freeQty, ingredientCost, merge, shortage } from './inventory'
@@ -7,7 +7,7 @@ import type { Batch, Game, Product, ProductDesign, Result } from './types'
 export function designProduct(design: ProductDesign): Product {
   const base = bases.find(b => b.id === design.base)!
   const flavor = flavors.find(f => f.id === design.flavor)!
-  const topping = toppings.find(t => t.id === design.topping)!
+  const topping = (base.category === 'bakery' ? bakeryToppings : toppings).find(t => t.id === design.topping)!
   const ingredients = {...base.ingredients}
   const iced = design.temp === 'iced' && base.temps.length > 1
   if (iced && ingredients.milk) ingredients.milk = Math.round(ingredients.milk * .8)
@@ -38,10 +38,10 @@ export function makeProducts(): Product[] {
   return bases.flatMap(base => base.temps.map(temp => {
     const id = base.id + (temp ? '-' + temp : '')
     const iced = temp === 'iced' && base.temps.length > 1
-    const cookie = id === 'cookie'
+    const cookie = id === 'cookie', bagel = id === 'bagel'
     const product = designProduct({
-      name:cookie ? 'Chocolate chip cookie' : (iced ? 'Iced ' + base.name.toLowerCase() : base.name),
-      price:base.price, base:base.id, temp, color:'#efe4ce', flavor:'', topping:cookie ? 'chips' : '',
+      name:cookie ? 'Chocolate chip cookie' : bagel ? 'Sesame bagel' : (iced ? 'Iced ' + base.name.toLowerCase() : base.name),
+      price:base.price, base:base.id, temp, color:'#efe4ce', flavor:'', topping:cookie ? 'chips' : bagel ? 'sesame' : '',
     })
     product.id = id
     product.enabled = listed.includes(id)
@@ -72,7 +72,7 @@ export function addProduct(g: Game, design: ProductDesign): Result {
   if (error) return error
   const base = bases.find(b => b.id === design.base)
   if (!base || !base.temps.includes(design.temp)) return 'Choose a valid base and temperature.'
-  if (!flavors.some(f => f.id === design.flavor) || !toppings.some(t => t.id === design.topping)
+  if (!flavors.some(f => f.id === design.flavor) || !(base.category === 'bakery' ? bakeryToppings : toppings).some(t => t.id === design.topping)
     || (base.category === 'merch' && (design.flavor || design.topping))) return 'Choose valid extras.'
   const product = designProduct({...design, name})
   product.id = 'custom-' + ++g.sequence

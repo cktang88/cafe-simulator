@@ -11,7 +11,7 @@ const cardWidth=256,cardHeight=88,columns=4,rows=8
 const names:Record<string,string>={
   beans:'Espresso',decaf:'Decaf',milk:'Whole milk',oat:'Oat milk',cream:'Cream',cold:'Cold brew',
   chai:'Chai',tonic:'Tonic',egg:'Eggs',butter:'Butter',lemon:'Citrus',berries:'Berries',cups:'Cups & lids',
-  matcha:'Matcha',tea:'Tea',chips:'Choc chips',nuts:'Nuts',sugar:'Cane sugar',flour:'Flour',syrup:'Syrups',cocoa:'Cocoa',
+  breadMix:'Bread mix',sesame:'Sesame',matcha:'Matcha',tea:'Tea',chips:'Choc chips',nuts:'Nuts',sugar:'Cane sugar',flour:'Flour',syrup:'Syrups',cocoa:'Cocoa',
 }
 
 export function shelfLabel(g:Game,id:string){
@@ -123,10 +123,11 @@ export function stockLabels(b:Shop,g:Game,scope:'stock'|'cold'|'dry'|'desk'='sto
     cold('berries',.41,.696,.19)
   }
   if(scope==='stock'||scope==='dry'){
-    for(const [i,id] of ['chips','flour','nuts','sugar','beans','cocoa'].entries())
+    for(const [i,id] of ['chips','flour','nuts','sugar','breadMix','cocoa'].entries())
       card(id,[-1.548,.814,.039+.785-.314*i],half,.177)
     card('beans',[-1.439,1.659,.038],half,.213)
     card('cups',[-1.439,1.173,.348],half,.225)
+    card('sesame',[-1.439,1.173,-.253],half,.162)
     card('syrup',[-1.439,1.173,-.623],half,.209)
     for(const [i,id] of ['decaf','tea','matcha'].entries()){
       const z=-1.644-(i-1)*.442

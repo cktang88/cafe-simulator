@@ -2,7 +2,7 @@
 // the sacks, canisters, nesting cups, chilled cases and produce in the shop.
 const palette:Record<string,string>={
   beans:'#b8783e',decaf:'#c79860',cocoa:'#95613c',flour:'#e5c492',sugar:'#eee6d2',
-  chips:'#8e5936',nuts:'#ad7343',matcha:'#83a15b',tea:'#5b7862',
+  breadMix:'#dab274',sesame:'#bf8847',chips:'#8e5936',nuts:'#ad7343',matcha:'#83a15b',tea:'#5b7862',
   milk:'#668997',oat:'#bc883b',cream:'#b26341',cups:'#aa7139',
   cold:'#6a4329',chai:'#b07945',tonic:'#a7b3a0',syrup:'#b26928',lemon:'#deb448',
   berries:'#ad4842',butter:'#e7bd52',egg:'#bc7542',
@@ -13,13 +13,17 @@ export function SupplyArt({id}:{id:string}){
   return <svg className="supply-art" aria-hidden="true" viewBox="0 0 54 54"
     fill={wash} stroke="#533b27" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
     <ellipse cx="28" cy="47" rx="19" ry="2.5" fill="#67361e" opacity=".16" stroke="none"/>
-    {['beans','decaf','flour','sugar'].includes(id)?<g transform="rotate(-3 27 27)">
+    {['beans','decaf','flour','sugar','breadMix','sesame'].includes(id)?<g transform="rotate(-3 27 27)">
       <path d="M15 9h24l3 15-1 12 2 9q-13 5-31 0l2-13-2-8Z"/>
       <path d="m36 10 1 10-1 18 5 7-8 2V9" fill="#533018" opacity=".32"/>
       <path d="M14 6h26v6H14z"/>
       <path d="M20 6v5m2-5v5m2-5v5m2-5v5m2-5v5m2-5v5m2-5v5m-17 25 2-6m20 10-3-4" opacity=".44" fill="none"/>
       <path d="M17 19h15v18H17z" fill={paper}/>
-      {id==='beans'||id==='decaf'?<g transform="rotate(29 24 26)">
+      {id==='sesame'?<g fill="#744a23" strokeWidth=".6">
+        <ellipse cx="22" cy="25" rx="1.4" ry="2.6" transform="rotate(28 22 25)"/>
+        <ellipse cx="27" cy="24" rx="1.4" ry="2.6" transform="rotate(-20 27 24)" fill={wash}/>
+        <ellipse cx="25" cy="30" rx="1.5" ry="2.7" transform="rotate(67 25 30)"/>
+      </g>:id==='beans'||id==='decaf'?<g transform="rotate(29 24 26)">
         <ellipse cx="24" cy="26" rx="4" ry="5.3" fill="#684229"/>
         <path d="M24 21q-2 3 0 5t0 5" stroke={paper}/>
       </g>:<path d="M24 31V21m-3 2 3 3 3-3m-6 4 3 3 3-3" fill="none"/>}

@@ -4,7 +4,7 @@ import { activities, validHouse } from './house'
 import { validPrint } from './print'
 import { validDesign, validPieces } from './design'
 import {
-  bases, BATCH_SIZE, campaigns, decorCatalog, flavors, ingredients, LAYOUT_COLUMNS, LAYOUT_ROWS,
+  bakeryToppings, bases, BATCH_SIZE, campaigns, decorCatalog, flavors, ingredients, LAYOUT_COLUMNS, LAYOUT_ROWS,
   MAX_HOUR, MAX_LOAN, MAX_PRODUCTS, MAX_SPECIALS, MAX_STAFF, MIN_HOUR, themes, toppings,
 } from './catalog'
 import { makeStaff, occupied, seats } from './business'
@@ -46,7 +46,7 @@ function validProduct(g: Game, p: Product): boolean {
   if (!plain(p) || !productId(g,p.id) || !named(p.name,32) || !dollars(p.price,.5,99.99) || !color(p.color)) return false
   const base = bases.find(b => b.id === p.base)
   if (!base || base.category !== p.category || !base.temps.includes(p.temp) ||
-      !flavors.some(f => f.id === p.flavor) || !toppings.some(t => t.id === p.topping)) return false
+      !flavors.some(f => f.id === p.flavor) || !(base.category === 'bakery' ? bakeryToppings : toppings).some(t => t.id === p.topping)) return false
   if (p.category === 'merch' && (p.flavor || p.topping)) return false
   if (starterIds.has(p.id) && p.id !== base.id + (p.temp ? '-' + p.temp : '')) return false
   if (typeof p.enabled !== 'boolean' || typeof p.special !== 'boolean' || (p.special && !p.enabled)) return false
