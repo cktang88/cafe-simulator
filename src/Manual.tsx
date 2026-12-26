@@ -2,7 +2,8 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {Check,FastForward,Pause,Target} from 'lucide-react'
 import {money,type Game,type Order} from './sim'
 import {preparation,techniqueScore} from './sim/preparation'
-import {sound} from './audio'
+import {prepCue} from './audio'
+import {prepCommand,prepReading} from './prepActions'
 import {ProductArt} from './Art'
 import {Manual3D,type PrepClock} from './Manual3D'
 import './manual.css'
@@ -29,14 +30,26 @@ export function Manual({g,order,quality,skip,finish}:Props){
   const speed=quality?2100:3500
   const toPercent=(n:number)=>Math.min(100,Math.max(0,(n-s.min)/(s.max-s.min)*100))
   const left=toPercent(s.target-s.tolerance),right=toPercent(s.target+s.tolerance)
-  const display=(n:number)=>(s.max<=12?n.toFixed(1):Math.round(n))+s.unit
+  const display=(n:number)=>prepReading(n,s.unit)
+  const {kind,action}=prepCommand(p,order,s)
+  const locked=!ready||feedback!==null
   const act=()=>{
     if(!ready||feedback!==null||committed.current)return
     committed.current=true
     const accuracy=techniqueScore(s,clock.current.measure)
     feedbackNow(accuracy)
-    if(p.temp)sound.effect(s.action==='brew'&&p.category==='coffee'?'shot':'pour',.3)
   }
+  useEffect(()=>{
+    if(locked)return
+    let stop:undefined|(()=>void)
+    const cue=()=>{
+      stop?.()
+      stop=document.hidden?undefined:prepCue(kind)
+    }
+    cue()
+    document.addEventListener('visibilitychange',cue)
+    return ()=>{document.removeEventListener('visibilitychange',cue);stop?.()}
+  },[index,kind,locked])
   useEffect(()=>{
     if(!fallback)return
     let stale=false
@@ -101,7 +114,7 @@ export function Manual({g,order,quality,skip,finish}:Props){
       </div>
       <ol className="prep-stages" aria-label={'Step '+(index+1)+' of '+steps.length}>
         {steps.map((v,i)=><li key={i} className={i===index?'current':i<index?'done':''} aria-current={i===index?'step':undefined}>
-          <b>{i<index?<Check size={13}/>:i+1}</b>{v.action}
+          <b>{i<index?<Check size={13}/>:i+1}</b>{prepCommand(p,order,v).stage}
         </li>)}
       </ol>
       <button className="auto-prep" onClick={skip} aria-label="Use quick prep"><FastForward size={16}/><span>Use quick prep</span></button>
@@ -117,16 +130,16 @@ export function Manual({g,order,quality,skip,finish}:Props){
         <p>{s.hint}</p>
       </div>
       <div className="prep-operation">
-        <div className="prep-gauge" key={index}>
-          <div className="technique-label"><span><Target size={17}/>Target {display(s.target)}</span><output ref={reading} aria-live="off">{display(s.min)}</output></div>
-          <div className="range-track">
-            <div className="range-goal" style={{left:left+'%',width:right-left+'%'}}/>
-            <div className="range-point" ref={cursor}/>
-          </div>
-        </div>
-        <button className="engraved prep-action" aria-label={feedback===null?'Tap in the green':undefined}
-          disabled={!ready||feedback!==null} onClick={act}>
-          {feedback===null?<>Tap in the green<kbd>Space</kbd></>:feedback===1?<><Check size={18}/>Perfect timing</>:Math.round(feedback*100)+'% accuracy'}
+        <button type="button" className="prep-gauge" key={index} disabled={locked} onClick={act}
+          aria-label={action+' in the green zone at '+display(s.target)}>
+          <span className="technique-label"><span><Target size={17}/>Target {display(s.target)}</span><output ref={reading} aria-live="off">{display(s.min)}</output></span>
+          <span className="range-track">
+            <span className="range-goal" style={{left:left+'%',width:right-left+'%'}}/>
+            <span className="range-point" ref={cursor}/>
+          </span>
+        </button>
+        <button type="button" className="engraved prep-action" disabled={locked} onClick={act} aria-keyshortcuts="Space Enter">
+          {feedback===null?<><span>{action}<span className="timing-hint">Tap in the green</span></span><kbd>Space</kbd></>:feedback===1?<><Check size={18}/>Perfect timing</>:Math.round(feedback*100)+'% accuracy'}
         </button>
       </div>
       <small><Pause size={12} fill="currentColor"/>Time paused <i/>{!p.temp?'Pack the full ticket':order.modifier||(order.takeaway?'To go':'Dine in')}</small>

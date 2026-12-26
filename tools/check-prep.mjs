@@ -48,7 +48,7 @@ try{
         label:document.querySelector('.technique h2').innerText,
         canvas:document.querySelector('.manual-scene canvas')?.width,
         borrowed:window.shared&&window.shared===document.querySelector('.manual-scene canvas'),
-        overflow:[...document.querySelectorAll('.hands-header,.prep-ticket,.technique,.prep-action,.prep-operation,.prep-stages,.hands')]
+        overflow:[...document.querySelectorAll('.hands-header,.prep-ticket,.technique,.prep-action,.prep-gauge,.prep-operation,.prep-stages,.hands')]
           .filter(el=>{
             const {left,top,right,bottom}=el.getBoundingClientRect()
             return left<-.5||top<-.5||right>innerWidth+.5||bottom>innerHeight+.5
@@ -64,8 +64,14 @@ try{
         await page.getByRole('button',{name:'Use quick prep'}).click()
         break
       }
-      if(i%2===0)await page.keyboard.press('Space')
-      else await page.getByRole('button',{name:'Tap in the green'}).click()
+      const gauge=page.locator('.prep-gauge')
+      const action=page.locator('.prep-action')
+      assert((await action.innerText()).includes('Tap in the green'))
+      if(i%3===0)await gauge.locator('.range-track').click()
+      else if(i%3===1)await action.click()
+      else await page.keyboard.press('Space')
+      assert(await gauge.isDisabled())
+      assert(await action.isDisabled())
       await page.waitForFunction(n=>document.querySelector('#result')||
         document.querySelector('.prep-stages')?.getAttribute('aria-label')?.startsWith('Step '+n+' of '),i+2)
       if(await page.locator('#result').count())break
