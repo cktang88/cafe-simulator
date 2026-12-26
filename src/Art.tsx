@@ -26,7 +26,9 @@ const placements:Record<string,number[]>={
  cup:[50,51,27],mug:[43,52,36],bottle:[50,52,19],shirt:[50,45,25],hat:[51,49,30],tote:[50,64,31],
 }
 export function productImage(p:ProductDesign){
- return import.meta.env.BASE_URL+'catalog/'+p.base+(p.temp?'-'+p.temp:'')+'.webp'
+ const suffix=p.base==='bagel'&&p.topping!=='sesame'?'-plain':
+   p.base==='bread'&&p.topping==='sesame'?'-sesame':p.temp?'-'+p.temp:''
+ return import.meta.env.BASE_URL+'catalog/'+p.base+suffix+'.webp'
 }
 function remember(signature:string,url:string){
  if(catalogue.size>=90)catalogue.delete(catalogue.keys().next().value!)
@@ -42,6 +44,9 @@ export function ProductArt({product:p,brand,size=56}:{product:ProductDesign,bran
  return <span className="product-art" style={{width:size,height:size}} role={live?'group':'img'} aria-label={p.name}>
   <span className="product-photo">
    <img draggable="false" src={src} alt=""/>
+   {p.base==='bread'&&!cached&&<svg viewBox="0 0 100 100" style={{position:'absolute',inset:0,color:'#fff4da',opacity:.89}} aria-hidden>
+    <g transform="translate(50 34) rotate(-11) scale(1 .72)"><Plate layers={[emblem(brand,0,26)]}/></g>
+   </svg>}
    {merch&&!cached&&<>
     <span className="tint" style={{background:p.color,maskImage:'url('+src+')'}}/>
     <span className="printed" style={{left:x+'%',top:y+'%',width:d+'%'}}><Logo brand={brand} size={size*d/100} paper="#faf0d9"/></span>

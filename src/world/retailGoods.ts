@@ -33,7 +33,7 @@ async function productInstances(product:Product,brand:Brand) {
     const draw=new T.InstancedMesh(o.geometry,o.material,24)
     draw.castShadow=draw.receiveShadow=true
     draw.name=o.name
-    if(edible && ['skin','crust','sponge','croissant'].includes(o.name))
+    if(edible && ['skin','crust','sponge','croissant','kettle'].includes(o.name))
       draw.setColorAt(0,new T.Color(0xffffff))
     if(o.userData.shared)draw.userData.shared=true
     draw.count=0

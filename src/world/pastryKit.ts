@@ -26,11 +26,11 @@ export function grain(x:number,y:number,z:number) {
   return sheet(k)*(1-w)+sheet(k+1)*w
 }
 
-type Surface = 'sponge'|'crust'|'skin'|'crumb'|'cream'|'chocolate'|'fruit'|'icing'|'paper'
+type Surface = 'sponge'|'crust'|'skin'|'kettle'|'crumb'|'cream'|'chocolate'|'fruit'|'icing'|'paper'
 type Grain = 'sponge'|'crust'|'skin'
 const surfaces: Record<Surface, [roughness:number,grain?:Grain,depth?:number]> = {
   sponge:[.91,'sponge',.0016], crust:[.64,'crust',.0013], skin:[.365,'skin',.00071],
-  crumb:[.84], cream:[.49,'skin',.00021], chocolate:[.48], fruit:[.22,'skin',.00011], icing:[.24], paper:[.93],
+  kettle:[.506,'crust',.00056], crumb:[.84], cream:[.49,'skin',.00021], chocolate:[.48], fruit:[.22,'skin',.00011], icing:[.24], paper:[.93],
 }
 
 const maps = new Map<Grain,T.DataTexture>()

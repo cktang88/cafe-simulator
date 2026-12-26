@@ -10,14 +10,14 @@ export function bagel(k:Dough) {
   const profile:[number,number][]=[]
   for(let i=0;i<=size;i++){
     const a=tau*(i/size-.25)
-    profile.push([34.9+23.64*Math.cos(a),19.5+24.7*Math.sin(a)])
+    profile.push([35.95+22.75*Math.cos(a),18.92+24.21*Math.sin(a)])
   }
-  const base=k.bake(0xc97932,.26)
+  const base=k.bake(0xbf7439,.26)
   const seam=(a:number,h:number)=>{
     const d=Math.cos(a+.59+.011*h)
     return smooth(d,.984,1)
   }
-  k.lathe('skin',profile,k.count(128,54,35),(x,y,z)=>{
+  k.lathe('kettle',profile,k.count(128,54,35),(x,y,z)=>{
     const d=Math.hypot(x,z)
     const fleck=grain(x/3.7,y/4,z/4)
     const scorched=.56*smooth(y,17,42)+.44*(1-smooth(d,12,26))+.26*fleck
@@ -25,7 +25,7 @@ export function bagel(k:Dough) {
     const pale=smooth(Math.abs(y-11+fleck*3),.8,8)
     const line=seam(Math.atan2(x,z),y)
     return tint(mix(baked,0xefbb7a,(1-pale)*.47),
-      (.94+.14*fleck+.27*grain(x/11,y/7,z/12))*(1-.37*line)*(.47+.62*smooth(y,0,11)))
+      (.94+.24*fleck+.28*grain(x/11,y/7,z/12))*(1-.37*line)*(.47+.62*smooth(y,0,11)))
   },(p,a)=>{
     const d=Math.hypot(p.x,p.z)
     const arc=.5*Math.cos(3*a+.5)+.5*Math.sin(5*a)+.33*Math.cos(2*a-.83)
@@ -73,18 +73,18 @@ function stencil(brand?:Brand) {
 }
 
 export function loaf(k:Dough) {
-  const plain=k.bake(0xb3632c,.24)
+  const plain=k.bake(0x96502b,.24)
   const flour=stencil(k.brand)
   // A split has an exposed strip of crumb and a raised, dark lip on
   // one side. The two long slashes curve around the flour stencil.
   function blade(x:number,z:number) {
     const u=Math.abs(x+.21*z)
-    const slit=(u-29-z*z*.013)
-    const width=1-smooth(Math.abs(z+Math.sign(x)*2),12,32)
+    const slit=(u-28-z*z*.012)
+    const width=1-smooth(Math.abs(z+Math.sign(x)*2),15,36)
     const distance=slit/(.61+.54*width)
-    const opening=width*(1-smooth(Math.abs(distance),1.15,4.93))
-    const ear=width*(1-smooth(Math.abs(distance+4.93),.32,4.48))
-    const notch=(1-smooth(Math.abs(u-51-.27*z),1,4.44))*(1-smooth(Math.abs(z),10,24))
+    const opening=width*(1-smooth(Math.abs(distance),1.72,5.31))
+    const ear=width*(1-smooth(Math.abs(distance+4.93),.61,4.72))
+    const notch=(1-smooth(Math.abs(u-51-.27*z),1.51,4.81))*(1-smooth(Math.abs(z),10,24))
     return {opening:Math.max(opening,notch),ear}
   }
   k.sheet('crust',k.count(148,57,36),k.count(84,33,17),(u,v)=>{
@@ -99,11 +99,11 @@ export function loaf(k:Dough) {
     const {opening,ear}=blade(x,z)
     const top=smooth(Math.cos(a),.19,.67)
     const dome=1.7*ripple+.81*rough
-    const lift=top*(3.68*ear-3.54*opening)
-    const y=Math.max(0,27+fullness*(38.3*Math.cos(a)+dome+lift))
+    const lift=top*(2.92*ear-4.71*opening)
+    const y=Math.max(0,22+fullness*(38.3*Math.cos(a)+dome+lift))
     return [x,y,z]
   },(x,y,z)=>{
-    const top=smooth(y,35,52)
+    const top=smooth(y,26,43)
     const {opening,ear}=blade(x,z)
     const toast=grain(x/9,y/8,z/7)
     const scar=grain(x/2,y/2,z/3)
@@ -111,7 +111,7 @@ export function loaf(k:Dough) {
     const crust=mix(plain,0x5e220a,ear*top*.87)
     const baked=mix(crust,exposed,opening*top)
     const bloom=grain(x/11,y/9,z/13)
-    const dust=.52*smooth(bloom+.75*scar,.09,1.35)
+    const dust=.59*smooth(bloom+.96*scar,.08,1.42)
     const mark=flour?.(x,z)??0
     const powder=Math.max(mark*.94,dust*(1-opening))
     return tint(mix(baked,0xfff2d2,powder*top),(.53+.54*smooth(y,0,26))*(1+.21*toast+.16*scar))

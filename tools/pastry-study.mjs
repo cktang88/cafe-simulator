@@ -54,7 +54,7 @@ try{
   }
   const products=g.products.filter(p=>p.category==='bakery')
   const pastry=base=>products.find(p=>p.base===base)
-  if(['rack','tray','sheet','baked','stage','custom'].some(pick)){
+  if(['rack','tray','sheet','baked','stage','custom','proofed','bagels'].some(pick)){
    const {Shop}=await import('/src/world/backKit.ts')
    const {trayMotion}=await import('/src/world/backTrays.ts')
    const {bakeryRack}=await import('/src/world/backAppliances.ts')
@@ -74,7 +74,13 @@ try{
    draw('rack',[-1.61,1.68,.333],[-1.86,1.441,-1.157],37)
    aim('tray','cookie',[-1.676,1.726,-.46],39)
    aim('sheet','croissant',[-1.652,1.707,-.412],38)
+   if(pick('proofed')||pick('bagels')){
+    for(const id of ['bread','bagel'])Object.assign(pastry(id),{stock:6,enabled:true})
+    aim('proofed','bread',[-1.665,1.716,-.385],38)
+    aim('bagels','bagel',[-1.665,1.716,-.385],38)
+   }
    if(pick('custom')){
+    pastry('bread').stock=pastry('bagel').stock=0
     for(const [i,base] of ['bun','cake','tart','scone','brownie','muffin'].entries()){
      Object.assign(pastry(base),{enabled:true,stock:6,
       flavor:['cinnamon','chocolate','','berry','chocolate','berry'][i],
@@ -125,7 +131,7 @@ try{
     draw(display,[1.405,1.804,-.782],[1.748,1.475,-.041],33,false)
     dispose(root)
   }
-  if(['cookie','croissant','bagel','bread','goods'].some(pick)){
+  if(['cookie','croissant','bagel','bread','goods','flour'].some(pick)){
    const {makePastry}=await import('/src/world/pastry.ts')
    const base=group(l.staticRoot)
    box(base,mat(0xc9b6a3),0,-.018,0,3,.036,3)
@@ -144,6 +150,17 @@ try{
     else if(name==='bagel'||name==='bread')draw(name,[.017,.156,.181],[0,.028,0],31)
     else draw(name,[.011,.095,.165],[0,name==='cookie'?.012:.022,0],name==='cookie'?24:31)
     dispose(hero)
+   }
+   if(pick('flour')){
+    const set=group(base)
+    for(const [i,logo] of ['wheat','leaf','monogram'].entries()){
+      const brand={...g.brand,initials:'CO',logo}
+      const item=await makePastry(pastry('bread'),true,brand)
+      item.position.x=(i-1)*.149
+      set.add(item)
+    }
+    draw('flour',[.023,.462,.192],[0,.041,0],34)
+    dispose(set)
    }
    dispose(base)
   }
