@@ -222,3 +222,9 @@
   .ledger.directory .ledger-index{align-items:start}
   .ledger-index .flyleaf{position:sticky;top:0}
 }
+@media(min-width:550px) and (max-height:500px){
+  .desk-overlay:not(.setup) .ledger .tabs{grid-template-columns:repeat(10,minmax(0,1fr))}
+  .desk-overlay:not(.setup) .ledger .tabs button{height:38px;padding:0 2px;font-size:11.5px}
+  .desk-overlay:not(.setup) .ledger>header .back-cover{width:38px;height:38px}
+  .desk-overlay:not(.setup) .ledger>header{padding-block:4px}
+}

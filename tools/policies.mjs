@@ -5,7 +5,10 @@ import {strict as assert} from 'node:assert'
 import {createGame,defaultHouse,validateGame,openDay,finishOrder,startOrder,serveOrder,setHouse} from '../src/sim/index.ts'
 import {leaveTables} from '../src/sim/house.ts'
 import {mkdirSync} from 'node:fs'
-const server=await createServer({cacheDir:'node_modules/.vite-rules',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
+const server=await createServer({cacheDir:'node_modules/.vite-rules',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'},
+  plugins:[{name:'ledger-without-webgl',enforce:'pre',load(id){
+    if(id.endsWith('/src/World.tsx'))return 'export function World(){return null} export { World as CupPreview }'
+  }}]})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
 const errors=[]
@@ -25,6 +28,10 @@ const check=async(w,h,s='plan')=>{
       if(el.tagName==='BUTTON'&&el.getBoundingClientRect().height<39)found.push('Small '+el.textContent)
     }
     document.querySelector('.desk .mg').scrollTop=0
+    for(const el of document.querySelectorAll('.house-mix button')){
+      const {x,y,width,height,bottom}=el.getBoundingClientRect()
+      if(bottom>innerHeight||!el.contains(document.elementFromPoint(x+width/2,y+height/2)))found.push('Blocked '+el.textContent)
+    }
     return found
   })
   assert.deepEqual(problems,[])
@@ -34,13 +41,20 @@ mkdirSync('frames/policies',{recursive:true})
 try{
   const game=createGame(702)
   await page.addInitScript(game=>{
-    localStorage.setItem('sound','off')
+    localStorage.setItem('cd.sound','off')
     if(!localStorage.getItem('cafedays.state.v1'))localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'}))
   },game)
   await page.goto(server.resolvedUrls.local[0])
   await click('Office')
   await click('Hours')
   await click('House rules')
+  const music=page.getByRole('group',{name:'Music'})
+  assert.equal(await music.getByRole('button',{name:'Soft'}).getAttribute('aria-pressed'),'true')
+  await click('Lively')
+  assert.equal((await read()).house.music,'lively')
+  await click('Off')
+  assert.equal((await read()).house.music,'off')
+  await click('Soft')
   await click('Dine in')
   await click('45 min')
   await click('Outside')
@@ -60,9 +74,10 @@ try{
   await click('25% off')
   assert.equal((await read()).house.complaints,'credit')
   assert.ok(validateGame(plan))
-  for(const [w,h] of [[1366,800],[1060,640],[883,568],[744,940],[390,844],[320,568],[667,375]])await check(w,h)
+  for(const [w,h] of [[1366,800],[1060,640],[883,568],[744,940],[390,844],[320,568],[568,320],[667,375]])await check(w,h)
   await click('To go')
-  assert.equal(await page.locator('.rule-line').count(),2)
+  assert.equal(await page.locator('.rule-line').count(),3)
+  assert.ok(await music.isVisible())
   await click('Close panel')
   await click('Open café')
   // In short landscape the status strip yields space to the ticket.
@@ -109,6 +124,20 @@ try{
   assert.equal(clean.clearing,undefined)
   assert.ok(validateGame(clean))
   assert.deepEqual(clean.today,game.today)
+  clean.inventory.cups={qty:0,par:0,lots:[]}
+  assert.ok(validateGame(clean))
+  await page.evaluate(game=>localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'})),clean)
+  await page.reload()
+  await page.getByTitle('Seating and house rules').click()
+  await click('To go')
+  await page.getByText(/No cups for new drinks/).waitFor()
+  await click('Both')
+  assert.equal(await page.locator('.service-warning').count(),0)
+  await click('To go')
+  await click('Restock cups')
+  assert.equal(await page.getByLabel('Ingredient',{exact:true}).inputValue(),'cups')
+  await page.locator('.boh-buy').first().click()
+  assert.equal((await read()).inventory.cups.qty,50)
   assert.deepEqual(errors,[])
-  console.log('House rules survive reload, preserve existing tickets and change new service. Layout checks passed at eight sizes including turnover.')
+  console.log('House rules survive reload, preserve tickets and reach the right shelf. Sound and layout checks passed through 568 × 320.')
 }finally{await browser.close();await server.close()}
