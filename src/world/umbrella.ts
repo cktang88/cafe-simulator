@@ -17,8 +17,8 @@ export function umbrella(root:T.Group,actor:T.Group,id:number,short:boolean){
   for(let j=0;j<=rings;j++)for(let i=0;i<n;i++){
     const a=2*Math.PI*i/n
     const u=j/rings,fold=Math.sin(Math.PI*(i%5)/5)
-    const r=(.49-.039*fold)*u
-    const y=.854-u*u*(.206+.016*fold)
+    const r=(.428-.033*fold)*u
+    const y=.854-u*u*(.173+.016*fold)
     points.push(r*Math.sin(a),y,r*Math.cos(a))
     if(j){
       const b=j*n+i,c=j*n+(i+1)%n
@@ -54,6 +54,6 @@ export function umbrella(root:T.Group,actor:T.Group,id:number,short:boolean){
     curl(1,'rest',t,1)
     roll(1,false)
     stick.position.set(wrist.x+.068,wrist.y+.008,wrist.z+.047)
-    stick.rotation.set(-.245+.018*Math.cos(t*5.38),.044*Math.cos(t*5.01),.047)
+    stick.rotation.set(-.245+.018*Math.cos(t*5.38),.044*Math.cos(t*5.01),.021)
   }
 }

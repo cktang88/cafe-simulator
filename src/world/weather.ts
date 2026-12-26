@@ -69,7 +69,7 @@ vec3 nightStreet(vec3 c, vec3 p) {
     float light=lanternFalloff(p,vec2(-1.64,-16.52))
       +lanternFalloff(p,vec2(14.55,-5.76))
       +lanternFalloff(p,vec2(7.45,-.68))
-      +lanternFalloff(p,vec2(5.78,-10.54));
+      +lanternFalloff(p,vec2(5.437,-10.37));
     c+=amber*light*(.029+.39*sqrt(min(vec3(1.),max(vec3(.0),c))));
   }
   if(p.z> -10.2&&p.z< -8.04&&abs(p.x)<3.23&&p.y<3.5) {

@@ -97,7 +97,7 @@ export function passers(l:StreetView,g:Game,load=pedestrian){
       const walk=walkingRoute(g.day,elapsed,i)
       const at=pavementAt(walk.distance,walk.reverse)
       sphere.center.set(at.x,1,at.z)
-      if(walk.distance>walkDistance||!frustum.intersectsSphere(sphere)){
+      if(walk.distance>walkDistance(walk.reverse)||!frustum.intersectsSphere(sphere)){
         if(hide(t))changed=true
         continue
       }

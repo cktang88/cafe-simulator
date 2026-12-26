@@ -112,7 +112,7 @@ function contacts(g:T.Group) {
     b.patch(0,-.009,0,2.18,1.26)
   }
   b.frame(0,0)
-  for(const [x,z] of [[-1.64,-16.52],[14.55,-5.76],[7.45,-.68],[5.78,-10.54]])b.patch(x,-.008,z,.89,.77)
+  for(const [x,z] of [[-1.64,-16.52],[14.55,-5.76],[7.45,-.68],[5.437,-10.37]])b.patch(x,-.008,z,.89,.77)
   b.frame(-.559,-16.57,.114)
   b.patch(0,-.008,0,2.03,.68)
   for(const u of [-.52,.52])b.patch(u,-.008,0,.526,.164)
@@ -128,7 +128,7 @@ export function streetProps(g:T.Group) {
   lantern(b,glow,-1.64,-16.52)
   lantern(b,glow,14.55,-5.76)
   lantern(b,glow,7.45,-.68)
-  lantern(b,glow,5.78,-10.54)
+  lantern(b,glow,5.437,-10.37)
   const r=random(362)
   const up=vec(0,1,0),colors=[0xab7044,0xd18845,0xbc6039,0xd4a655]
   for(const [i,[x,,z]] of [...curbTrees,...distant].entries()){

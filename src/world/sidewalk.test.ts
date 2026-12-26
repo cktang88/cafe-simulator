@@ -7,7 +7,7 @@ import {curbTrees,distant} from './streetTrees'
 test('walkers clear the lanterns, cycle rack, shop displays and trees in both directions',()=>{
   for(const reverse of [true,false]){
     let prev=pavementAt(0,reverse)
-    for(let d=.01;d<walkDistance;d+=.01){
+    for(let d=.01;d<walkDistance(reverse);d+=.01){
       const p=pavementAt(d,reverse)
       const {x,y,z}=p
       assert.ok(y>=-.154&&y<=-.014)
@@ -18,7 +18,7 @@ test('walkers clear the lanterns, cycle rack, shop displays and trees in both di
                                    Math.max(0,Math.abs(z-v)-(turn?.644:.397)))
         assert.ok(clearance>.211,'tree '+u+' '+v+' at '+[x,z,clearance])
       }
-      for(const [u,v] of [[-1.64,-16.52],[14.55,-5.76],[7.45,-.68],[5.78,-10.54]]){
+      for(const [u,v] of [[-1.64,-16.52],[14.55,-5.76],[7.45,-.68],[5.437,-10.37]]){
         assert.ok(Math.hypot(u-x,v-z)>.414)
       }
       if(Math.abs(x+.56)<1.61)assert.ok(z< -17.03)
@@ -26,8 +26,32 @@ test('walkers clear the lanterns, cycle rack, shop displays and trees in both di
       const heading=Math.atan2(x-prev.x,z-prev.z)
       assert(Math.abs(Math.sin(heading-p.yaw))<.035)
       assert(Math.cos(heading-p.yaw)>0)
-      assert(Math.hypot(x-prev.x,z-prev.z)<.0145)
+      assert(Math.abs(Math.hypot(x-prev.x,z-prev.z)-.01)<.000003)
       prev=p
+    }
+  }
+})
+
+test('umbrella ribs pass one another, the curb lamps and the tree trunks',()=>{
+  // Pole position at the bottom of the canopy in the walker’s frame.
+  function center(d:number,reverse:boolean){
+    const {x,z,yaw}=pavementAt(d,reverse)
+    return [x-.17*Math.cos(yaw)+.126*Math.sin(yaw),
+            z+.17*Math.sin(yaw)+.126*Math.cos(yaw)]
+  }
+  for(const reverse of [true,false]){
+    for(let d=0;d<walkDistance(reverse);d+=.051){
+      const [x,z]=center(d,reverse)
+      assert.ok(x<16.21&&z> -18.26)
+      for(const [u,,v] of [...curbTrees,...distant])assert.ok(Math.hypot(x-u,z-v)>.615)
+      for(const [u,v] of [[-1.64,-16.52],[14.55,-5.76],[7.45,-.68],[5.437,-10.37]]){
+        assert.ok(Math.hypot(u-x,v-z)>.547)
+      }
+      const opposite=walkDistance(!reverse)-d
+      for(let q=opposite-2;q<opposite+2;q+=.079){
+        const [u,v]=center(q,!reverse)
+        assert.ok(Math.hypot(x-u,z-v)>.925)
+      }
     }
   }
 })
@@ -37,8 +61,8 @@ test('opposing pedestrian streams keep distinct lanes and do not consume simulat
     for(let i=0;i<2;i++){
       const route=walkingRoute(day,second,i)
       const p=pavementAt(route.distance,route.reverse)
-      if(route.distance>walkDistance)continue
-      const q=pavementAt(walkDistance-route.distance,!route.reverse)
+      if(route.distance>walkDistance(route.reverse))continue
+      const q=pavementAt(walkDistance(!route.reverse)-route.distance,!route.reverse)
       assert.ok(Math.hypot(q.x-p.x,q.z-p.z)>.63)
       assert.ok(streetModels.includes(route.id))
       assert.deepEqual(walkingRoute(day,second,i),route)
