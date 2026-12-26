@@ -10,7 +10,7 @@ import {
 } from './sim'
 import { loadOven, pullTray } from './sim/oven'
 import { unloadAt } from './sim/products'
-import { stockBays, type BackBay, type BackFocus, type StockBay } from './world/backView'
+import { stockBays, type BackBay, type BackFocus, type StockBay, type ShelfZone } from './world/backView'
 import './backroom.css'
 
 interface Props {
@@ -323,6 +323,7 @@ function Pull({game:g,focus,onFocus,accept}:Pick<PadProps,'game'|'focus'|'onFocu
 export function Backroom(props:Props){
   const {game:g,focus,onFocus}=props
   const [note,tell]=useState('')
+  const [zones,setZones]=useState<ShelfZone[]>([])
   const [error,warn]=useState(false)
   const close=useRef<HTMLButtonElement>(null)
   const grip=useRef<HTMLButtonElement>(null)
@@ -345,12 +346,12 @@ export function Backroom(props:Props){
       e.stopImmediatePropagation()
       e.preventDefault()
       onFocus(null)
+      setZones([])
       tell('')
     }
     window.addEventListener('keydown',key,true)
     return ()=>window.removeEventListener('keydown',key,true)
   },[active,onFocus])
-  if(!focus)return <Pins {...props}/>
   const position=(x:number,y:number)=>{
     const handle=grip.current
     if(!handle)return
@@ -361,8 +362,11 @@ export function Backroom(props:Props){
   }
   const navigate=(to:BackFocus|null)=>{
     tell('')
-    onFocus(to && (to.load || to.pull) ? {...to,grip:position} : to)
+    if(!to || to.bay!==bay)setZones([])
+    onFocus(to && (to.load || to.pull) ? {...to,grip:position} :
+      to && to.bay in stockBays ? {...to,shelves:setZones} : to)
   }
+  if(!focus)return <Pins {...props} onFocus={navigate}/>
   const run:PadProps['run']=(action,message,to,cue)=>props.change(()=>{
     const issue=action()
     warn(!!issue)
@@ -377,7 +381,16 @@ export function Backroom(props:Props){
   const group=grouped.find(items=>items.includes(focus.bay))
   const cold=focus.bay==='dairy'||focus.bay==='produce'
   const title=props.room==='kitchen'?'Bakehouse':focus.bay==='desk'?'Receiving desk':cold?'Cold storage':'Dry goods'
-  return <aside className="boh-pad" aria-label={title}>
+  return <>
+  {focus.bay in stockBays && zones.map(({id,x,y,width,height},i)=>{
+    const next=(Object.keys(stockBays) as StockBay[]).find(k=>(stockBays[k] as readonly string[]).includes(id))!
+    return <button key={id+i} type="button" className="boh-zone" aria-label={'Inspect '+byId.get(id)!.name}
+      style={{left:x*100+'%',top:y*100+'%',width:width*100+'%',height:height*100+'%'}}
+      onClick={()=>navigate({bay:next,item:id})}>
+      <span>{byId.get(id)!.name}</span>
+    </button>
+  })}
+  <aside className="boh-pad" aria-label={title}>
     <header>
       <div><small>Day {g.day} · {g.brand.name}</small><h2>{title}</h2></div>
       <button ref={close} type="button" aria-label="Close station" onClick={()=>navigate(null)}><X size={22}/></button>
@@ -392,4 +405,5 @@ export function Backroom(props:Props){
       {error?<CircleAlert size={16}/>:<Check size={16}/>} {note}
     </div>}
   </aside>
+  </>
 }

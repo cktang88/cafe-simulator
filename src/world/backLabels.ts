@@ -2,11 +2,12 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ingredients } from '../sim/catalog'
 import type { Game } from '../sim/types'
+import type { ShelfCard } from './backView'
 import { stamp } from './brand'
 import { canvasTex } from './build'
 import { half, type Shop, type V } from './backKit'
 
-const cardWidth=256,cardHeight=88,columns=4,rows=6
+const cardWidth=256,cardHeight=88,columns=4,rows=8
 const names:Record<string,string>={
   beans:'Espresso',decaf:'Decaf',milk:'Whole milk',oat:'Oat milk',cream:'Cream',cold:'Cold brew',
   chai:'Chai',tonic:'Tonic',egg:'Eggs',butter:'Butter',lemon:'Citrus',berries:'Berries',cups:'Cups & lids',
@@ -61,6 +62,30 @@ function print(c:CanvasRenderingContext2D,g:Game,selected?:string){
     }
     c.restore()
   }
+  // Tablet at receiving. Keep the order summary in the same diffuse atlas.
+  const due=ingredients.filter(i=>g.inventory[i.id].qty<g.inventory[i.id].par)
+  const shortfall=due.reduce((total,item)=>{
+    const supply=g.inventory[item.id]
+    return total+Math.ceil((supply.par-supply.qty)/item.pack)*item.cost
+  },0)
+  c.save()
+  c.translate(0,6*cardHeight)
+  c.fillStyle='#102f27'
+  c.fillRect(0,0,288,176)
+  c.fillStyle='#ffe1a4'
+  c.font='bold 17px sans-serif'
+  c.fillText('ORDERS     /     DAY '+g.day,16,27)
+  c.fillStyle='#fff2db'
+  c.font='bold 41px sans-serif'
+  c.fillText('$'+shortfall.toFixed(2),16,81,254)
+  c.font='bold 18px sans-serif'
+  c.fillText(due.length ? due.length+' to replenish' : 'Shelves filled',16,110)
+  c.fillStyle='#89baa0'
+  c.fillRect(16,126,256,2)
+  c.fillStyle='#fff1d6'
+  c.font='16px sans-serif'
+  c.fillText(g.autoRestock?'Morning order on':'Ordering by hand',16,155)
+  c.restore()
 }
 
 /** A single diffuse print sheet carries the dated shelf cards and shipping
@@ -69,7 +94,10 @@ export function stockLabels(b:Shop,g:Game,scope:'stock'|'cold'|'dry'|'desk'='sto
   const atlas=typeof document==='undefined' ? new T.Texture() :
     canvasTex(cardWidth*columns,cardHeight*rows,c=>print(c,g))
   const parts:T.PlaneGeometry[]=[]
+  const cards:ShelfCard[]=[]
+  b.root.userData.backCards=cards
   const card=(id:string,at:V,yaw:number,width:number)=>{
+    if(id)cards.push({id,position:at,width})
     const index=id ? ingredients.findIndex(i=>i.id===id) : ingredients.length
     const geo=new T.PlaneGeometry(width,width*cardHeight/cardWidth)
     const uv=geo.attributes.uv
@@ -97,6 +125,7 @@ export function stockLabels(b:Shop,g:Game,scope:'stock'|'cold'|'dry'|'desk'='sto
   if(scope==='stock'||scope==='dry'){
     for(const [i,id] of ['chips','flour','nuts','sugar','beans','cocoa'].entries())
       card(id,[-1.548,.814,.039+.785-.314*i],half,.177)
+    card('beans',[-1.439,1.659,.038],half,.213)
     card('cups',[-1.439,1.173,.348],half,.225)
     card('syrup',[-1.439,1.173,-.623],half,.209)
     for(const [i,id] of ['decaf','tea','matcha'].entries()){
@@ -107,6 +136,12 @@ export function stockLabels(b:Shop,g:Game,scope:'stock'|'cold'|'dry'|'desk'='sto
     card('',[-1.529,.347,.748],half,.226)
   }
   if(scope==='stock'||scope==='desk'){
+    const screen=new T.PlaneGeometry(.243,.151)
+    const uv=screen.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setXY(i,(2+uv.getX(i)*284)/(columns*cardWidth),
+      (2+uv.getY(i)*172)/(rows*cardHeight))
+    screen.translate(0,0,.017).rotateX(-.425).rotateY(.138).translate(.771,1.085,-2.072)
+    parts.push(screen)
     // Place the print on each actual carton face, clearing the tape seam
     // and barcode already modeled on the smaller dispatch labels.
     for(const [x,y,z,d,angle,width] of [
@@ -124,9 +159,9 @@ export function stockLabels(b:Shop,g:Game,scope:'stock'|'cold'|'dry'|'desk'='sto
   labels.userData.noBake=true
   labels.receiveShadow=true
   b.root.add(labels)
-  b.watch(()=>JSON.stringify([g.brand,g.day,b.focus?.item,ingredients.map(i=>{
+  b.watch(()=>JSON.stringify([g.brand,g.day,g.autoRestock,b.focus?.item,ingredients.map(i=>{
     const s=g.inventory[i.id]
-    return [s.qty,s.lots[0]?.expires]
+    return [s.qty,s.par,s.lots[0]?.expires]
   })]),()=>{
     if(atlas.image)print((atlas.image as HTMLCanvasElement).getContext('2d')!,g,b.focus?.item)
     atlas.needsUpdate=true

@@ -30,6 +30,7 @@ const fixture = `
   window.advance=seconds=>{tick(g,seconds);draw()}
   window.valid=()=>validateGame(g)
   window.placeHandle=()=>focus?.grip?.(.27,.46)
+  window.placeShelves=()=>focus?.shelves?.([{id:'cold',x:.4,y:.28,width:.12,height:.13},{id:'milk',x:.18,y:.28,width:.12,height:.13}])
   window.gripDistance=()=>focus?.drag??0
   draw()
 `
@@ -73,6 +74,11 @@ test('inventory orders, ready trays and quick bake work on desktop, phone and la
   const {click,page,errors,shot}=await screen(t)
   await click('Cold storage')
   await shot('dairy')
+  await page.evaluate(()=>placeShelves())
+  await click('Inspect Cold brew concentrate')
+  assert.equal(await page.getByLabel('Ingredient').inputValue(),'cold')
+  await page.getByRole('button',{name:'Inspect Whole milk'}).press('Enter')
+  assert.equal(await page.getByLabel('Ingredient').inputValue(),'milk')
   await click('More packs')
   await click('Receive 4,000 ml · $7.60')
   assert.equal(await page.evaluate(()=>game.inventory.milk.qty),10000)

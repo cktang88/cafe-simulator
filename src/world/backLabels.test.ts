@@ -4,6 +4,7 @@ import * as T from 'three'
 import { buyStock, createGame, ingredients } from '../sim'
 import { Shop } from './backKit'
 import { shelfLabel, stockLabels } from './backLabels'
+import { focusBack, stockBays, type StockBay } from './backView'
 import { pantry } from './backPantry'
 
 test('batch cards print total on hand and the oldest lot’s last usable day',()=>{
@@ -55,4 +56,22 @@ test('sliding bin lids and depleted cups, matcha and syrup update in the origina
   }
   assert.deepEqual(lids.array,closed)
   assert.equal(root.userData.syncBack(),false)
+})
+
+test('the selected shelf stays in reach on all three screen shapes',()=>{
+  const b=new Shop('stock')
+  stockLabels(b,createGame())
+  const staticRoot=b.finish()
+  for(const [width,height] of [[1366,768],[390,844],[844,390]]){
+    const camera=new T.PerspectiveCamera(62,width/height,.014,70)
+    const lens={camera,staticRoot,software:true,config:{focus:{value:0},aperture:{value:0}}} as Parameters<typeof focusBack>[0]
+    for(const bay of Object.keys(stockBays) as StockBay[])for(const item of stockBays[bay]){
+      let projected=false
+      focusBack(lens,'stock',{bay,item,shelves:zones=>{
+        projected=zones.some(zone=>zone.id===item)
+        assert.equal(new Set(zones.map(z=>z.id)).size,zones.length,'each item has one hit target')
+      }})
+      assert.ok(projected,width+' '+item)
+    }
+  }
 })
