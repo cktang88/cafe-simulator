@@ -98,11 +98,29 @@ try{
   assert.equal((await state()).game.products.find(p=>p.id==='latte-hot').price,5.67)
   await click('Bakery')
   await check('bakery')
+  // Pressing the order button blurs the typed quantity. The old button
+  // must never authorize the new quote, even if both cost zero.
+  const beforeBaking=(await state()).game
+  await field('Croissant batches').fill('4')
+  await role('button','Bake 6 · use pantry stock').tap()
+  assert.deepEqual((await state()).game.products,beforeBaking.products)
+  assert.ok(await role('button','Bake 24 · use pantry stock').isVisible())
   await click('New bake')
   await check('bake','.recipe-save button')
   await click('Back to bakery')
   await click('Merch')
   await check('merch')
+  for(const [width,height,press] of [[1312,780,'click'],[390,844,'tap']]){
+    await page.setViewportSize({width,height})
+    const units=field('Ceramic mug units')
+    await units.fill('50')
+    await role('button','Order · $7.00')[press]()
+    assert.equal((await state()).game.money,beforeBaking.money)
+    assert.ok(await role('button','Order · $350.00').isVisible())
+    await units.fill('1')
+    await units.press('Enter')
+  }
+  await page.setViewportSize({width:320,height:568})
   // Reproduce the tap-through that used to buy a third shirt after a
   // two-unit purchase, or go straight into the shop from the editor.
   const doubleTap=async name=>{

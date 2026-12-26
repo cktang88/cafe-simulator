@@ -15,7 +15,7 @@ import {
   productionQuote, removeProduct, setRefill, toppings,
   type Category, type Game, type Product, type ProductDesign, type ProductionQuote, type Temp,
 } from '../sim'
-import { Choices, LinkButton, Metric, money, percent, Picker, Stepper, type PanelProps } from './common'
+import { Choices, LinkButton, Metric, money, percent, Picker, Stepper, useQuote, type PanelProps } from './common'
 import './products.css'
 
 interface ProductProps extends PanelProps {
@@ -223,6 +223,15 @@ function OrderSlip(props: ItemProps) {
   const canSchedule = !baking || !quote.blocked || charge > 0
   const stock=available(game,product)
   const contribution=cents(product.price-product.cost)
+  const buy=useQuote(units+'/'+charge,()=>change(()=>{
+    const problem=prepareStock(game,product.id,quantity,charge)
+    if(!problem){
+      const result=readyAt?'in the oven':baking?'baked':'delivered'
+      receipt(units+' '+result+(charge?' · '+money(charge)+' paid':''))
+      setQuantity(1)
+    }
+    return problem
+  }))
   return <div className="mg-stack order-slip-page" role="group" aria-label={product.name} id="item-order">
     <div className="mg-row slip-product">
       <ProductArt brand={game.brand} product={product} size={81}/>
@@ -257,16 +266,7 @@ function OrderSlip(props: ItemProps) {
     </div>}
     {nextTray ? <div className="mg-callout mg-between"><strong>Oven full</strong> Tray free at {formatTime(nextTray)}</div> :
       <QuoteDetails quote={quote}/>}
-    {canSchedule && <button type="button" className="mg-primary" data-purchase disabled={!!quote.blocked}
-      onClick={() => change(() => {
-        const problem=prepareStock(game,product.id,quantity,charge)
-        if(!problem){
-          const result=readyAt?'in the oven':baking?'baked':'delivered'
-          receipt(units+' '+result+(charge?' · '+money(charge)+' paid':''))
-          setQuantity(1)
-        }
-        return problem
-      })}>
+    {canSchedule && <button type="button" className="mg-primary" data-purchase disabled={!!quote.blocked} {...buy}>
       {!baking ? <><PackageOpen size={17}/> Order · {money(charge)}</> :
         charge ? <><Wheat size={17}/> Restock &amp; bake {units} · {money(charge)}</> :
         <><Wheat size={17}/> Bake {units} · use pantry stock</>}

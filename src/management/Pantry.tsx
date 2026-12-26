@@ -3,23 +3,10 @@ import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { buyStock, restock, restockQuote, setAutoRestock, setPar, type Result } from '../sim'
 import { cents, spending } from '../sim/common'
 import { prepCue } from '../audio'
-import { money, Stepper, type PanelProps } from './common'
+import { money, Stepper, useQuote, type PanelProps } from './common'
 import { inventoryLines, qty, shelfGroups, supplyAlert, type Count, type Filter } from './shelves'
 import { SupplyArt } from './SupplyArt'
 import './pantry.css'
-
-// A press can blur a number field and change the price before release.
-// Only charge the price that was visible at the start of the press.
-function useQuote(price:number,order:()=>void){
-  const pressed=useRef<number|null>(null)
-  return {
-    onPointerDown:()=>{pressed.current=price},
-    onClick:(event:{detail:number})=>{
-      if(!event.detail||pressed.current===null||pressed.current===price)order()
-      pressed.current=null
-    },
-  }
-}
 
 interface SlipProps extends PanelProps {
   line:Count
