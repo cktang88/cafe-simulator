@@ -51,7 +51,7 @@ export async function room(l:Lens,g:Game,mode:View){
  }else{
    const m=surfaces(g.decor.theme)
    const building=group(root)
-   building.add(architecture(m),fixtures(m,g))
+   building.add(architecture(m,l.actors),fixtures(m,g))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
    root.add(street())
    place(root,makeBar(),barX,barY,0)

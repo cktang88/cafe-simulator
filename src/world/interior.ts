@@ -69,21 +69,42 @@ function arch(g:T.Group,m:Palette,x:number,z:number,w:number,door=false){
    box(a,m.trim,0,sill,.012,w+.16,.098,.38,.012)
    box(a,m.wood,0,sill+.059,.021,w+.2,.032,.415,.008)
    for(let j=0;j<3;j++)box(a,m.trim,(j-1)*r*.6,.35,.064,r*.55,.51,.034)
+   const glazing=plane(a,m.glass,0,(sill+top)/2,-.048,w-.15,top-sill-.02)
+   glazing.castShadow=false
  }else{
-   for(const side of [-1,1]){
-    const d=group(a,r*side*.5,0,0)
-    for(const s of [-1,1])box(d,m.trim,s*(r/2-.063),top/2,0,.114,top,.12,.008)
-    for(const t of [.17,top-.16])box(d,m.trim,0,t,0,r,.29,.13)
-    box(d,m.brass,0,.095,.073,r-.165,.152,.012)
-    for(const t of [.34,top-.33,1.87])box(d,m.trim,0,t,.019,r,.045,.092)
-    const hx=-side*(r/2-.082)
-    for(const h of [.93,1.32])rod(d,m.brass,[hx,h,.064],[hx,h,.17],.016)
-    cyl(d,m.brass,hx,1.125,.171,.019,.432)
-   }
    box(a,m.stone,0,.012,0,w,.025,.33)
  }
- const glazing=plane(a,m.glass,0,(sill+top)/2,-.048,w-.15,top-sill-.02)
- glazing.castShadow=false
+}
+
+// Keep the arched frame in the building, with each glazed leaf attached to
+// its own hinge. The glass, stile, mullions and both handles move together.
+export function doorway(m:Palette){
+ const entrance=new T.Group()
+ entrance.name='entrance'
+ entrance.position.z=-8
+ const width=.906,low=.035,high=2.798
+ const clear=m.glass.clone()
+ clear.side=T.DoubleSide
+ clear.forceSinglePass=true
+ for(const side of [-1,1]){
+   const hinge=group(entrance,side*.914,0,0)
+   hinge.name=side<0?'arrivals':'departures'
+   const d=group(hinge,-side*width*.5,0,0)
+   for(const s of [-1,1])box(d,m.trim,s*(width/2-.054),(low+high)/2,0,.108,high-low,.103,.006)
+   for(const y of [low+.129,high-.129])box(d,m.trim,0,y,0,width-.207,.258,.111,.004)
+   box(d,m.brass,0,.13,.059,width-.188,.142,.012)
+   for(const y of [.321,high-.282,1.87])box(d,m.trim,0,y,.002,width-.21,.046,.092)
+   const hx=-side*(width/2-.061)
+   for(const face of [-1,1]){
+     for(const y of [.93,1.32])rod(d,m.brass,[hx,y,.048*face],[hx,y,.133*face],.014)
+     cyl(d,m.brass,hx,1.125,.133*face,.017,.432,.017,16)
+   }
+   const pane=plane(d,clear,0,(low+high)/2,0,width-.199,high-low-.49)
+   pane.castShadow=false
+   batch(hinge)
+ }
+ entrance.traverse(o=>{o.userData.noBake=true})
+ return entrance
 }
 
 function painting(g:T.Group,m:Palette,x:number,y:number,z:number,w:number,h:number,angle:number,seed:number){
@@ -110,7 +131,7 @@ function painting(g:T.Group,m:Palette,x:number,y:number,z:number,w:number,h:numb
  }
 }
 
-export function architecture(m:Palette){
+export function architecture(m:Palette,dynamic?:T.Group){
  const g=new T.Group()
  grid(g,m.floor,0,0,-1.85,10,12.3,-Math.PI/2)
  const ceilingMat=pbr('board',m.green?0xfbf1ce:0xa2866c,4,6,.28)
@@ -155,7 +176,10 @@ export function architecture(m:Palette){
  for(let j=0;j<3;j++)globe(g,m,0,2.82,-1.36-2.29*j,.215-j*.02)
  box(g,m.trim,0,.098,4.235,10,.196,.12)
  box(g,m.trim,0,3.73,4.24,10,.198,.122)
- return batch(g)
+ batch(g)
+ const doors=dynamic??g
+ doors.add(doorway(m))
+ return g
 }
 
 // Street geometry beyond the shop glazing. The windows and canopy also break
