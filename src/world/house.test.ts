@@ -1,3 +1,4 @@
+import {collections} from '../sim/design'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -17,7 +18,7 @@ test('Entrance leaf transforms and shop bounce light match every décor palette'
  T.TextureLoader.prototype.load=()=>new T.Texture() as any
  Object.assign(globalThis,{Path2D,document:{createElement:()=>createCanvas(8,8)}})
  try{
-  for(const theme of ['oak','fern','walnut']){
+  for(const theme of Object.keys(collections)){
    const root=new T.Group(),dynamic=new T.Group(),m=surfaces(theme)
    const g=createGame()
    g.decor.theme=theme

@@ -1,3 +1,4 @@
+import {luminaire} from './lamps'
 import * as T from 'three'
 import {ball,batch,box,cyl,glass,group,lathe,line,lit,mat,model,pbr,place,plane,random,rod,shade,shape,vec,canvasTex,type Point} from './build'
 import {resolveDesign, type InteriorDesign} from '../sim/design'
@@ -20,22 +21,22 @@ export function grid(g:T.Object3D,m:T.Material,x:number,y:number,z:number,w:numb
 }
 
 export function globe(g:T.Group,m:Palette,x:number,y:number,z:number,size:number){
- const brass=m.brass
- cyl(g,m.cord,x,(ceiling+y)/2,z,.006,ceiling-y,.006,8)
- cyl(g,brass,x,ceiling-.038,z,.083,.076,.098)
- cyl(g,brass,x,y+size+.046,z,.038,.128,.03)
- cyl(g,brass,x,y+size-.003,z,size*.42,.046,.05)
- cyl(g,m.iron,x,y+size-.026,z,size*.45,.011)
- ball(g,m.lamp,x,y,z,size,32)
+ const h=y+(1080-m.design.drop)*.001
+ const r=size*m.design.diameter/310
+ cyl(g,m.cord,x,(ceiling+h)/2,z,.006,ceiling-h,.006,8)
+ cyl(g,m.brass,x,ceiling-.038,z,.083,.076,.098)
+ luminaire(g,m,x,h,z,r)
 }
 
-function arch(g:T.Group,m:Palette,x:number,z:number,w:number,door=false){
+function arch(g:T.Group,detail:T.Group,m:Palette,x:number,z:number,w:number,door=false){
  const a=group(g,x,0,z)
- const r=w/2-.04,top=3.64-r*.73,sill=door?.015:.71
+ const r=w/2-.04,sill=door?.015:.71
+ const rise=(door?.734:r)*Math.max(.06,m.design.windowArc/100)
+ const top=door?2.892:3.64-rise
  const sash=m.iron
  const curve=(k:number)=>Array.from({length:33},(_,i)=>{
   const angle=i/32*Math.PI
-  return [Math.cos(angle)*(r+k),top+Math.sin(angle)*(r*.73+k),.022] as Point
+  return [Math.cos(angle)*(r+k),top+Math.sin(angle)*(rise+k),.022] as Point
  })
  const cut=new T.Shape()
  cut.moveTo(-w/2,top);cut.lineTo(-w/2,ceiling);cut.lineTo(w/2,ceiling);cut.lineTo(w/2,top)
@@ -50,14 +51,15 @@ function arch(g:T.Group,m:Palette,x:number,z:number,w:number,door=false){
  }
  box(a,sash,0,top,0,w,.078,.092)
  box(a,m.trim,0,top-.062,.038,w,.062,.145)
- const bars=door?4:5
+ const bars=door?4:m.design.mullions==='single'?2:m.design.mullions==='grid'?7:5
+ const pane=group(detail,x,0,z)
  for(let j=1;j<bars;j++){
-   const u=2*j/bars-1,xx=u*r,head=top+r*.73*Math.sqrt(1-u*u)
-   box(a,sash,xx,(head+top)/2,0,.027,head-top,.055)
-   if(!door)box(a,sash,xx,(top+sill)/2,0,.035,top-sill,.066)
+   const u=2*j/bars-1,xx=u*r,head=top+rise*Math.sqrt(1-u*u)
+   box(pane,sash,xx,(head+top)/2,0,.027,head-top,.055)
+   if(!door)box(pane,sash,xx,(top+sill)/2,0,.035,top-sill,.066)
  }
  if(!door){
-   for(const f of [.4,.765])box(a,sash,0,sill+(top-sill)*f,0,w,.036,.055)
+   for(const f of m.design.mullions==='single'?[]:m.design.mullions==='grid'?[.25,.5,.75]:[.4,.765])box(pane,sash,0,sill+(top-sill)*f,0,w,.036,.055)
    box(a,m.panels,0,sill/2,-.075,w,sill,.24)
    box(a,m.trim,0,sill,.012,w+.16,.098,.38,.012)
    box(a,m.wood,0,sill+.059,.021,w+.2,.032,.415,.008)
@@ -142,20 +144,21 @@ export function architecture(m:Palette,dynamic?:T.Group){
   box(g,m.trim,sign*2.66,ceiling-.193,-1.85,.196,.25,12.3)
   for(let i=0;i<16;i++)box(g,m.brass,sign*2.66,ceiling-.321,-7.6+i*.736,.126,.015,.068)
  }
- const front=group(g,0,0,-8)
- arch(front,m,0,0,2.1,true)
+ const details=new T.Group()
+ const front=group(g,0,0,-8),transoms=group(details,0,0,-8)
+ arch(front,transoms,m,0,0,2.1,true)
  for(const side of [-1,1]){
-  arch(front,m,side*2.9,0,2.4)
+  arch(front,transoms,m,side*2.9,0,2.4)
   for(const [x,w] of [[1.38,.68],[4.55,.94]]){
     box(front,m.plaster,side*x,ceiling/2,-.12,w,ceiling,.24)
     for(const y of [.14,3.64])box(front,m.trim,side*x,y,.015,w+.04,.16,.094)
   }
-  painting(front,m,side*4.56,1.97,.032,.66,.88,0,side+2)
+  painting(transoms,m,side*4.56,1.97,.032,.66,.88,0,side+2)
  }
- const win=group(g,5,0,-8,-Math.PI/2)
+ const win=group(g,5,0,-8,-Math.PI/2),lights=group(details,5,0,-8,-Math.PI/2)
  for(let i=0;i<4;i++){
   const x=i*3.08+1.51
-  arch(win,m,x,0,2.54)
+  arch(win,lights,m,x,0,2.54)
   box(win,m.plaster,x-1.52,ceiling/2,-.1,.53,ceiling,.21)
   box(win,m.trim,x-1.51,.39,.04,.53,.78,.1)
  }
@@ -165,17 +168,20 @@ export function architecture(m:Palette,dynamic?:T.Group){
  box(g,m.panels,-4.94,.52,-1.85,.12,1.04,12.3)
  for(const y of [.07,.16,.97,1.044])box(g,m.trim,-4.87,y,-1.85,.058,.06,12.3)
  for(let j=0;j<19;j++)box(g,m.trim,-4.87,.56,-8+.672*j,.032,.72,.042)
- for(let i=0;i<4;i++)painting(g,m,-4.962,2.15,-6.94+i*1.54,.92,1.236,Math.PI/2,6+i)
- for(const [x,y,z,r] of pendants)globe(g,m,x,y,z,r)
+ for(let i=0;i<(m.design.retail==='none'?4:2);i++)painting(details,m,-4.962,2.15,-6.94+i*1.54,.92,1.236,Math.PI/2,6+i)
+ for(const [x,y,z,r] of pendants)globe(details,m,x,y,z,r)
  box(g,m.trim,0,.098,4.235,10,.196,.12)
  box(g,m.trim,0,3.73,4.24,10,.198,.122)
  batch(g)
- g.traverse(o=>{
+ batch(details)
+ details.traverse(o=>{
+   o.userData.noBake=true
    if(o instanceof T.Mesh&&o.material===m.lamp){
      o.userData.noBake=true
      o.castShadow=false
    }
  })
+ g.add(details)
  const doors=dynamic??g
  doors.add(doorway(m))
  return g
