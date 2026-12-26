@@ -17,27 +17,34 @@ export function CupPreview({brand}:{brand:Brand}){
  const latest=useRef(brand);latest.current=brand
  const redraw=useRef<()=>void>(()=>{})
  const [failed,fail]=useState(false)
+ const [ready,reveal]=useState(false)
  useEffect(()=>{
   let dead=false,timeout=0
   let dispose=()=>{}
   const el=canvas.current!
+  // The still from the same Three camera takes live ink while the module,
+  // materials and cup-free backdrop load. Swap them together in one paint.
+  const backdrop=new Image()
+  backdrop.src=art('countertop')
+  const loaded=backdrop.decode().catch(()=>{})
   void import('./world/displayCup').then(({displayCup})=>{
     if(dead)return
     const preview=displayCup(el,latest.current)
     dispose=preview.dispose
     redraw.current=()=>{clearTimeout(timeout);timeout=window.setTimeout(()=>preview.print(latest.current),42)}
     void document.fonts.ready.then(()=>{if(!dead)redraw.current()})
+    void loaded.then(()=>{if(!dead)reveal(true)})
   }).catch(()=>{if(!dead)fail(true)})
   return ()=>{dead=true;dispose();clearTimeout(timeout)}
  },[])
  useEffect(()=>redraw.current(),[brand])
- return <div className={'hero-world'+(failed?' no-gl':'')}>
-   <div className="countertop" style={{backgroundImage:'url('+art(failed?'intro':'countertop')+')'}}>
-     {failed&&<div className="fallback-stamp"><Logo brand={brand} size={200} paper="#fff6e8"/></div>}
+ return <div className={'hero-world'+(ready?'':' no-gl')}>
+   <div className="countertop" style={{backgroundImage:'url('+art(ready?'countertop':'intro')+')'}}>
+     {!ready&&<div className="fallback-stamp"><Logo brand={brand} size={200} paper="#fff6e8"/></div>}
    </div>
-   <canvas ref={canvas} tabIndex={failed?-1:0} aria-label="Your café on a 3D cup"
+   <canvas ref={canvas} tabIndex={ready?0:-1} aria-label="Your café on a 3D cup"
      aria-description="Drag to turn, or use the left and right arrows. Home returns to the front."/>
-   {failed?<small>3D rotation unavailable</small>:
+   {failed?<small>3D rotation unavailable</small>:ready&&
      <span className="cup-hint" aria-hidden><MoveHorizontal size={18} strokeWidth={1.5}/>
        <span>Drag to turn</span><span>Arrows to turn · Home to center</span>
      </span>}

@@ -45,7 +45,24 @@ try{
   }
   console.log('Worst mean channel error',worst)
   assert.ok(worst<2)
-  await page.goto(site)
+  // Simulate a slow chunk on first launch. The counter should already carry
+  // the owner's chosen name before a WebGL renderer can be constructed.
+  let loadCup
+  const gate=new Promise(done=>{loadCup=done})
+  await page.route('**/src/world/displayCup.ts*',async route=>{
+    await gate
+    await route.continue()
+  },{times:1})
+  await page.goto(site,{waitUntil:'domcontentloaded'})
+  const shop=page.locator('#shop')
+  const original=await shop.inputValue()
+  await shop.fill('Milk Glass')
+  await page.getByRole('img',{name:'Milk Glass emblem'}).waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  await page.screenshot({path:path+'/cold.jpg',quality:95})
+  await page.getByRole('button',{name:'Undo'}).click()
+  assert.equal(await shop.inputValue(),original)
+  loadCup()
   await page.locator(process.env.NO_GL?'.fallback-stamp':'.hero-world canvas.shown').waitFor()
   await page.evaluate(()=>document.fonts.ready)
   const button=name=>page.getByRole('button',{name,exact:true})
