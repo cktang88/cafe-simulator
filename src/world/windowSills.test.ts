@@ -44,6 +44,9 @@ test('window plantings and keepsakes follow the design without entering the door
           v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld)
           assert.ok(v.x<5.01&&v.z> -8.01,'exterior object '+v.toArray())
           assert.ok(Math.abs(v.x)>1.03||v.y>2.35,'blocked entrance '+v.toArray())
+          if(mesh.name==='window ivy'&&v.y>1.5){
+            assert.ok(v.y>1.93,'a hanging vine enters the walking path at '+v.toArray())
+          }
         }
       })
       assert.ok(count<18500,String(count))
