@@ -1,14 +1,15 @@
 import {dressTable,tableCards} from './tableSetting'
+import {banquette,sofa} from './banquette'
 import {palm} from './palm'
 import {chairBack,frame,tabletop,turnedLeg} from './joinery'
 import {designForPiece} from '../sim/design'
 import {furnitureMaterials} from './finishes'
 import {luminaire} from './lamps'
 import * as T from 'three'
-import {ball,batch,box,cyl,group,lathe,mat,random,shade,shape,vec} from './build'
+import {batch,box,cyl,group,lathe,mat,random,shade,shape,vec} from './build'
 import type {Palette} from './interior'
 import type {Brand,Game} from '../sim'
-import {seating,type Seat} from './seating'
+import {benchSpan,local,seating,type Seat} from './seating'
 export type {Seat} from './seating'
 
 export function chairs(g:T.Group,m:Palette,x:number,z:number,yaw:number,stool=false){
@@ -34,30 +35,6 @@ function table(g:T.Group,m:Palette,size:number,shared:boolean,i:number,print?:Re
  shade(g,0,0,0,w*2.1,depth*2.3,.26)
  dressTable(g,m,.018,.7531,.03,i,print)
 }
-function couch(g:T.Group,m:Palette,bench:boolean){
- const w=bench?1.57:1.42,leather=m.seat
- box(g,m.trim,0,.182,0,w,.28,.6,.03)
- box(g,leather,0,.58,-.272,w,.655,.175,.082).rotation.x=-.096
- box(g,leather,0,.387,.018,w,.158,.542,.06)
- if(m.design.quilting==='buttons'){
-   for(let i=0;i<3;i++)for(let j=0;j<(i===1?8:7);j++){
-     const x=(j-(i===1?3.5:3))*w/8
-     ball(g,m.brass,x,.54+.13*i,-.181-.012*(i-1),.013,9).scale.z=.67
-   }
- }else if(m.design.quilting==='channel')for(let j=-6;j<=6;j++){
-   box(g,leather,j*w/13,.674,-.17,w/13-.002,.438,.123,.048).rotation.x=-.096
-   ball(g,m.brass,j*w/13,.78,-.123,.009,8)
- }
- for(const s of [-1,1]){
-   if(!bench){
-     box(g,leather,s*(w*.5-.036),.422,0,.145,.396,.664,.064)
-     const pillow=box(g,s===1?m.accent:m.white,s*.433,.599,-.052,.354,.347,.186,.091)
-     pillow.rotation.set(-.33,.08,s*.22)
-   }
-   for(const t of [-1,1])cyl(g,m.brass,s*w*.41,.043,.214*t,.029,.086)
- }
- shade(g,0,0,0,w*1.6,1.2,.67)
-}
 const swatches=[0x943f23,0x263930,0x957044,0x633026,0xb5a275,0xae6234,0x243231,0x684634].map(n=>mat(n))
 export function bookshelf(g:T.Group,m:Palette){
  const r=random(832)
@@ -80,7 +57,9 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
  const shared=new T.Group()
  let print:ReturnType<typeof tableCards>|undefined
  root.add(shared)
- for(const {slot:i,item,x,z,yaw:face,seats:spots} of seating(layout,pieces)){
+ const fixtures=seating(layout,pieces)
+ for(const fixture of fixtures){
+   const {slot:i,item,x,z,yaw:face,seats:spots}=fixture
    const custom=pieces?.[i]
    const m=custom&&Object.keys(custom).length>1?
      {...house,...furnitureMaterials(designForPiece(house.design,custom))}:house
@@ -116,7 +95,18 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
      }
      dressTable(f,m,.388,1.0001,.068,i,print)
    }else if(item==='sofa'||item==='bench'){
-     couch(group(f,0,0,-.396),m,item==='bench')
+     const couch=group(f,0,0,-.396)
+     if(item==='sofa')sofa(couch,m)
+     else{
+       const span=benchSpan(fixture,fixtures)
+       banquette(couch,m,span)
+       // Fill just the rear of the gap in a linked run. The space between
+       // adjacent café tables stays accessible to the player.
+       if(span.right>.785){
+         const a=local(fixture,.785,-.815),b=local(fixture,2*span.right-.785,-.107)
+         boxes.push(new T.Box3().setFromPoints([vec(a.x,0,a.z),vec(b.x,.93,b.z)]))
+       }
+     }
      const pos=group(f,0,0,.328)
      table(pos,m,.322,false,i,print)
    }

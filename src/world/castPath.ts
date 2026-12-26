@@ -1,5 +1,5 @@
 import {planters,type Greenery} from './planting'
-import { local, seating, type Point, type Pose, type Seat, type LayoutTurns } from './seating'
+import { benchSpan, local, seating, type Point, type Pose, type Seat, type LayoutTurns } from './seating'
 
 export const distance=(a:Point,b:Point)=>Math.hypot(b.x-a.x,b.z-a.z)
 export const entry={x:-.334,z:-7.67}, exit={x:.334,z:-7.67}
@@ -31,14 +31,19 @@ export class FloorRoutes {
     for(const pot of planters(foliage)){
       this.fixtures.push({x:pot.x,z:pot.z,r:pot.radius,c:1,s:0,w:0,d:0,slot:-2})
     }
-    for(const f of seating(layout,pieces)) {
+    const fixtures=seating(layout,pieces)
+    for(const f of fixtures) {
       const add=(p:Pose,r:number,w=0,d=0)=>this.fixtures.push({
         x:p.x,z:p.z,r,w,d,c:Math.cos(p.yaw),s:Math.sin(p.yaw),slot:f.slot,
       })
       const offset=(z:number)=>({...local(f,0,z),yaw:f.yaw})
       if(f.item==='plant'||f.item==='lamp') add(f,f.item==='plant'?.32:.28)
       else if(f.item==='shelf')add(f,.01,.6,.18)
-      else if(f.item==='bench'||f.item==='sofa'){
+      else if(f.item==='bench'){
+        const span=benchSpan(f,fixtures)
+        add({...local(f,span.center,-.461),yaw:f.yaw},.012,span.width*.5,.354)
+        add(offset(.328),.322)
+      }else if(f.item==='sofa'){
         add(offset(-.395),.015,.789,.312)
         add(offset(.328),.322)
       }else{
@@ -64,7 +69,7 @@ export class FloorRoutes {
     for(const b of this.fixtures) {
       if(b.slot===slot)continue
       const dx=p.x-b.x,dz=p.z-b.z
-      if(Math.abs(dx)>1.25 || Math.abs(dz)>1.25)continue
+      if(Math.abs(dx)>1.4 || Math.abs(dz)>1.4)continue
       const x=Math.max(0,Math.abs(dx*b.c-dz*b.s)-b.w)
       const z=Math.max(0,Math.abs(dx*b.s+dz*b.c)-b.d)
       if(x*x+z*z<(r+b.r)**2)return false

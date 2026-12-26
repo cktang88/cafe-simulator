@@ -1,5 +1,5 @@
 // FAST=1 node tools/check-dining.mjs oak mill walnut
-// Isolate the banquette, two bistros and their centerpieces at player height.
+// Isolate the banquette, a bistro and their centerpieces at player height.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {createServer} from 'vite'
@@ -82,7 +82,7 @@ try{
         l.render(true,!Object.keys(shots).length)
         shots[name]=l.renderer.domElement.toDataURL('image/jpeg',.965)
       }
-      shoot('hanami',[1.372,1.07,-4.057],[1.557,.899,-4.45],37)
+      shoot('setting',[1.372,1.07,-4.057],[1.557,.899,-4.45],37)
       shoot('bistro',[.792,1.223,-3.48],[1.612,.744,-4.396],41)
       shoot('bench',[2.083,1.18,-3.635],[3.853,.614,-4.534],47)
       shoot('run',[2.07,1.473,-.23],[3.856,.47,-4.559],48)

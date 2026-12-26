@@ -12,6 +12,25 @@ export function local(p:Pose,side:number,forward:number):Point {
 
 export type LayoutTurns=ReadonlyArray<{turns:number}|null>
 
+export function fittedBench(slot:number,turns=0){
+  return (slot%4===0||slot%4===3)&&turns%4===0
+}
+
+// Only the two side walls take a fitted run. Each upholstered bay finishes
+// halfway to its neighbour, so the upholstery belongs to the slot beside it.
+// Rotating a bench or changing the next piece exposes a finished end again.
+export function benchSpan(f:Fixture,fixtures:Fixture[]){
+  const wall=f.item==='bench'&&fittedBench(f.slot)&&f.yaw===fixtureYaw('bench',f.slot)
+  let left=.785,right=.785
+  if(wall)for(const other of fixtures){
+    if(other.item!=='bench'||Math.abs(other.slot-f.slot)!==4||other.yaw!==f.yaw)continue
+    const half=(other.z-f.z)*-Math.sin(f.yaw)*.5
+    if(half<0)left=-half
+    else right=half
+  }
+  return {wall,left,right,width:left+right,center:(right-left)*.5}
+}
+
 // The drawings have the front windows at the top, so screen +y is world +z.
 export function fixtureYaw(item:string,slot:number,turns=0) {
   const face=slot%4===3?-Math.PI/2:slot%4===0?Math.PI/2:0

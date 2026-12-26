@@ -28,7 +28,7 @@ const walls:Detail[]=[...common,'foliage','arrangement','ceiling','wall','walls'
 const cabinetry:Detail[]=[...common,'facing','worktop','backsplash','contrast','grout','tileWidth','joint',
   'counter','edge','rug','foliage','board','ink','lettering','motif','bulb','brightness','shade','diameter','drop']
 const furnishings:Detail[]=[...common,'chair','base','bend','corner','thickness','table','textile','upholstery',
-  'arrangement','quilting','bulb','brightness','shade','diameter','ink','lettering']
+  'arrangement','quilting','bulb','brightness','shade','diameter','ink','lettering','motif']
 const printing:Detail[]=[...common,'retail','ink','lettering','motif']
 
 function update(root:T.Group,child:T.Group){
@@ -100,8 +100,11 @@ export function fitOut(lens:Lens,g:Game){
   function pick(x:number,y:number){
     const ray=new T.Raycaster()
     ray.setFromCamera(new T.Vector2(x,y),lens.camera)
-    const hit=ray.intersectObject(seats,true)[0]
-    for(let o:T.Object3D|null=hit?.object;o;o=o.parent){
+    // Floor shadows extend under neighbouring tables. Pick the actual
+    // furniture so either side of a banquette seam edits the intended bay.
+    const hit=ray.intersectObject(seats,true).find(({object})=>
+      object instanceof T.Mesh&&!object.material.transparent)
+    for(let o:T.Object3D|null=hit?.object??null;o;o=o.parent){
       if(typeof o.userData.slot==='number')return o.userData.slot as number
     }
     return -1
