@@ -12,6 +12,8 @@ export type TableMoment={
   carry?:import('./carryOrder').Parcel
   pastime?:Activity
   tableTime?:number
+  turn?:ReturnType<typeof speaker>
+  interrupted?:boolean
   company?:boolean
   tableVoice?:number
   partySize?:number
@@ -27,23 +29,62 @@ export type TableMoment={
   seatHeight?:number
 }
 
-// One clock per table, independent of when each person reached their chair.
-// Leave pauses at the ends of phrases. Two guests never share a speaking turn.
+// A fresh answer can be shorter than the story it follows. Vary each
+// boundary independently, leaving enough space for a brief response.
+// Indexing by time keeps the same speaker after a skip or a dropped frame.
+function variation(index:number){
+  let n=Math.imul(index+341,0x9e3779b9)
+  n=Math.imul(n^(n>>>16),0x21f0aaad)
+  return ((n^(n>>>15))>>>0)/4294967296
+}
+
+const phrase=2.48
+const boundary=(n:number)=>phrase*n+1.58*(variation(n)-.5)
+const exchanges=[[],[0],[0,1],[0,1,0,2,1,2],[0,1,0,2,3,2,1,3]]
+function participant(turn:number,size:number){
+  // In a group, the first person can respond to a friend before someone
+  // else joins in. Rotate the roles so the same two don't always start.
+  const sequence=exchanges[size]
+  if(!sequence?.length)return 0
+  const cycle=Math.floor(turn/sequence.length)
+  const place=sequence[turn-cycle*sequence.length]
+  const offset=size>2?cycle:0
+  return ((place+offset)%size+size)%size
+}
+
+const smooth=MathUtils.smoothstep
+function pulse(t:number,center:number,width:number){
+  return 1-smooth(Math.abs(t-center),0,width)
+}
+
+// Each party shares a clock, independent of when anyone reached the chair.
 export function speaker(time:number,size:number){
-  const beat=time*.346+.134*Math.sin(time*.51)
-  const turn=Math.floor(beat)
-  const t=beat-turn
-  const voice=MathUtils.smoothstep(t,.035,.144)*(1-MathUtils.smoothstep(t,.779,.97))
-  return {member:turn%size,voice}
+  let turn=Math.floor(time/phrase)
+  if(time<boundary(turn))turn--
+  else if(time>=boundary(turn+1))turn++
+  const start=boundary(turn),end=boundary(turn+1)
+  const beat=time-start
+  const rest=variation(turn+53)
+  const duration=(end-start)*(rest>.89?.65:.95-.068*rest)
+  const pace=variation(turn+91)
+  const voice=smooth(beat,.02,.16)*(1-smooth(beat,duration-.18,duration))
+  const emphasis=duration*(.29+.37*pace)
+  const gesture=voice*pulse(beat,emphasis,.48+.31*rest)
+  // A listener may nod just after a point is made. Leave other phrases
+  // unacknowledged and let the eyes lead the next speaker's first words.
+  const nod=rest<.42?0:pulse(beat,Math.min(emphasis+.38,end-start-.25),.25)
+  return {member:participant(turn,size),next:participant(turn+1,size),
+    voice,gesture,nod,anticipating:end-time<.19}
 }
 
 export function speechAt(m:TableMoment,elapsed:number,seed:number){
+  if(m.checking||m.interrupted)return 0
   if(m.pastime==='call'){
     const {member,voice}=speaker(elapsed+seed*8,2)
     return member?0:.78*voice
   }
   if(!m.company || (m.pastime && m.pastime!=='chat'))return 0
-  const {member,voice}=speaker(m.tableTime??elapsed,m.partySize??2)
+  const {member,voice}=m.turn??speaker(m.tableTime??elapsed,m.partySize??2)
   return member===(m.member??0)?voice*(m.quiet?.44:.77):0
 }
 

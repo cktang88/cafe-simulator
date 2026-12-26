@@ -601,12 +601,13 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.quiet=g.house?.sound==='quiet'||!!(a.chair&&g.guests.find(q=>q.customer===a.name)?.lowVoices)
     data.furniture=a.chair?g.decor.layout[a.chair.slot]:undefined
     data.company=false
+    data.turn=undefined
     const group=tables.get(a.name)
     if(a.stage==='seated'&&a.chair&&group&&group.length>1){
       data.tableTime=now+a.clockOffset
       data.partySize=group.length
-      const lead=speaker(data.tableTime,group.length).member
-      const other=lead===a.member?(lead+1)%group.length:lead
+      const turn=data.turn=speaker(data.tableTime,group.length)
+      const other=turn.member===a.member||(turn.anticipating&&a.member!==turn.next)?turn.next:turn.member
       const partner=people.get(other?a.name+'#'+other:a.name)
       if(partner?.stage==='seated'&&partner.chair?.slot===a.chair.slot){
         data.company=true

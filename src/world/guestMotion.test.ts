@@ -40,3 +40,38 @@ test('table partners look across the table, or turn toward their neighbor on a b
     assert.ok(Math.abs(partnerAngle(sofa.seats[1],sofa.seats[0])+Math.PI/2)<1e-6)
   }
 })
+
+test('answers vary in length, listeners can anticipate the next voice and everyone participates',()=>{
+  for(const size of [2,3,4]){
+    const starts:number[]=[],replies=Array.from({length:size},()=>new Set<number>())
+    let previous=speaker(-1,size)
+    let warned=0
+    for(let i=-59;i<6000;i++){
+      const t=i/60,m=speaker(t,size)
+      assert(m.member>=0&&m.member<size&&m.next>=0&&m.next<size)
+      assert.notEqual(m.member,m.next)
+      assert(m.voice>=0&&m.voice<=1&&m.gesture>=0&&m.gesture<=m.voice)
+      if(previous.member!==m.member){
+        assert(previous.anticipating&&previous.next===m.member)
+        assert(previous.voice<.01&&m.voice<.01)
+        assert(warned>=10&&warned<=12)
+        starts.push(t)
+        warned=0
+      }
+      if(m.anticipating)warned++
+      replies[m.member].add(m.next)
+      previous=m
+    }
+    const spans=starts.slice(1).map((t,i)=>t-starts[i])
+    assert(Math.max(...spans)-Math.min(...spans)>1.4)
+    assert(replies.every(s=>s.size===size-1))
+  }
+})
+
+test('a check-in silences the old conversation and the remote caller',()=>{
+  for(const pastime of ['call','chat'] as const)for(let i=0;i<120;i++){
+    const moment={pastime,company:true,tableTime:i/10,member:0}
+    assert.equal(speechAt({...moment,checking:true},i/10,.26),0)
+    assert.equal(speechAt({...moment,interrupted:true},i/10,.26),0)
+  }
+})
