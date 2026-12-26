@@ -162,7 +162,7 @@ export function World(props:WorldProps){
       }
       if(r.syncDisplays())refresh=shadows=true
       r.sync(o)
-      const moving=r.animate(dt,!paused,speed,speaker)
+      const moving=r.animate(dt,!paused,speed,speaker,refresh)
       // Pan around the actual view, including the angle used for a table
       // visit. No renderer or game state is retained by the audio system.
       if(refresh)sound.listen(v,l.camera.position,l.camera.getWorldDirection(heading))

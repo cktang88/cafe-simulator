@@ -15,6 +15,7 @@ import {applyAO} from './backAO'
 import {furnish,type Seat} from './furnish'
 import {place,vec,group} from './build'
 import {fixtures,props,barX,barY,teaX,teaY,teaZ} from './shop'
+import {passers} from './passers'
 import {createCast} from './cast'
 import type {Game,Order} from '../sim'
 import type {Lens,Stage} from './lens'
@@ -65,7 +66,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    const m=surfaces(g.decor.theme,g.decor.design)
    hangLamps(l,lighting.bounce,m.design)
    const building=group(root),signs=liveSigns(g)
-   building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch))
+   building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch,l.actors))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
    root.add(street(),storefront(m,g,signs.watch),dressedShelves(m,g.brand))
    place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
@@ -97,5 +98,14 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    relight(l,lighting,g.time/60,g.weather,back)
  }
  setSun()
- return {...cast,colliders,setSun,syncDisplays}
+ const outside=back?null:passers(l,g)
+ function animate(dt:number,playing=true,speed?:number,visitor?:string,refresh=false){
+   const changed=cast.animate(dt,playing,speed,visitor)
+   return outside?.animate(dt,playing,speed,refresh)||changed
+ }
+ function dispose(){
+   outside?.dispose()
+   cast.dispose()
+ }
+ return {sync:cast.sync,animate,dispose,colliders,setSun,syncDisplays}
 }
