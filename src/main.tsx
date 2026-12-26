@@ -1,3 +1,4 @@
+import {receiptFor,type Receipt} from './farewell'
 import {TableTalk} from './TableTalk'
 import {createRoot} from 'react-dom/client'
 import {useEffect,useReducer,useState,useRef,type ReactNode,lazy,Suspense} from 'react'
@@ -75,8 +76,26 @@ function App(){
  const [editing,setEditing]=useState(false)
  const [dirty,setDirty]=useState(false)
  const [discard,ask]=useState<string|null>(null)
- const [toast,flash]=useState<{text:string;service:boolean}|null>(null)
- const timer=useRef(0)
+ const [toast,flash]=useState<{text:string;service:boolean;receipt?:Receipt}|null>(null)
+ useEffect(()=>{
+   if(!toast)return
+   const expire=()=>flash(current=>current===toast?null:current)
+   if(!toast.receipt){
+     const timer=window.setTimeout(expire,2700)
+     return ()=>clearTimeout(timer)
+   }
+   // Hold the receipt through a slow camera switch. Only count frames
+   // the browser got to show, capped at a tenth of a second each.
+   let last=0,remaining=3500
+   function shown(now:number){
+     if(last)remaining-=Math.min(100,now-last)
+     last=now
+     if(remaining>0)frame=requestAnimationFrame(shown)
+     else expire()
+   }
+   let frame=requestAnimationFrame(shown)
+   return ()=>cancelAnimationFrame(frame)
+ },[toast])
  const [,draw]=useReducer(n=>n+1,0)
  const [quality,qualityState]=useState(()=>preference('fx')!=='off'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
  const setQuality=(v:boolean)=>{qualityState(v);setPreference('fx',v?'on':'off')}
@@ -89,8 +108,6 @@ function App(){
  const locked=!!(popup||tab||g.event||discard!==null||manual||!playing||(room!=='floor'&&!watchOven))
  const msg=(text:string,service=false)=>{
    flash({text,service})
-   clearTimeout(timer.current)
-   timer.current=window.setTimeout(()=>flash(null),2700)
  }
  const record=(data:Save,replace=false)=>{
    const result=store.write(data,replace)
@@ -164,10 +181,13 @@ function App(){
      show('talk')
      return
    }
-   const gain=g.money
-   if(change(()=>serveOrder(g,order.id))){
+   const tips=g.today.tips
+   if(change(()=>{
+     const error=serveOrder(g,order.id)
+     if(!error)flash({text:'Served '+order.customer,service:true,receipt:receiptFor(g,order,tips)})
+     return error
+   })){
      sound.handoff(order.takeaway)
-     msg('Served '+order.customer+'  ·  +'+money(g.money-gain),true)
      if(order.id===selected)select('')
    }
  }
@@ -251,6 +271,7 @@ function App(){
    if(record(s,true)==='conflict')return
    clearSketch()
    clearRecipe()
+   flash(null)
    setSave(s);restart();setTab(s.stage==='menu'?'menu':'');show('');setEdit(false);visit('floor')
    make('');ask(null);select('');pause(s.game.phase==='open'||s.game.phase==='closing')
    setSpeed(1);setEditing(false);setDirty(false)
@@ -313,7 +334,7 @@ function App(){
  </>}
  {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
  {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
- <Floor game={g} notice={toast?.service&&live&&!locked&&room==='floor'?toast.text:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} quick={quick} manual={()=>{
+ <Floor game={g} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{

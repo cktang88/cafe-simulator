@@ -324,6 +324,7 @@
  .ticket .wide.serve,.ticket .problem+.wide{width:100%}
  .ticket .remaining{font-size:10px}.ticket .patience{margin-top:6px}
  .dock{right:282px;bottom:8px;left:8px;gap:1px;justify-content:space-around}
+ .floor.service .next{right:var(--edge);bottom:18px;transform:none;font-size:13px}
  .dock button{min-width:0;flex-direction:column;gap:2px;font-size:10px}.dock button svg{width:18px;height:18px}
  .dialogue{bottom:65px;left:36%;max-width:40vw;padding:5px 12px}
  .dialogue p{font-size:13px;margin:0}.dialogue span{display:none}

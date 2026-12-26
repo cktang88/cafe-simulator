@@ -1,3 +1,4 @@
+import type {Receipt} from './farewell'
 import {guestPhoto} from './guestPhoto'
 import {useState,useEffect,useLayoutEffect,useRef,type ReactNode} from 'react'
 import {BookMarked,MessageCircleWarning,SwatchBook,Footprints,AlarmClock,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
@@ -19,7 +20,7 @@ import {amountDue,discount} from './sim/cupCheck'
 import {remedies} from './sim/remake'
 
 type Props=PanelProps&{
- speaker?:string,notice?:string,
+ speaker?:string,notice?:{text:string;receipt?:Receipt},
  handoff:(order:Order,asIs?:boolean)=>void,pass:(order:Order)=>void,
  room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
  pause:()=>void,paused:boolean,speed:number,setSpeed:(s:number)=>void,open:()=>void,show:(s:string)=>void,controls:ReactNode
@@ -39,6 +40,19 @@ export function Face({id,name}:{id:number;name:string}){
 function patience(g:Game,o:Order,speed:number){
  const left=Math.max(0,o.arrivedAt+o.patience-g.time)
  return {remain:left/o.patience,seconds:Math.ceil(left/MINUTES_PER_SECOND/speed)}
+}
+
+function Feedback({notice,walking=false}:{notice:NonNullable<Props['notice']>;walking?:boolean}){
+ const {text,receipt:r}=notice
+ return <div className={'toast service-toast'+(walking?' walking':'')+(r?' sale':'')} role="status">
+   {r?<><b>{text}</b>
+     <small>
+       <span aria-label={r.rating+' stars'}>{r.rating}<Star size={11} fill="currentColor" aria-hidden/></span>
+       <span>{money(r.price)}</span>
+       {r.tip>0&&<span>+{money(r.tip)} tip</span>}
+     </small>
+   </>:text}
+ </div>
 }
 
 function Handoff({game:g,ticket,speed,paused,handoff}:Props){
@@ -157,7 +171,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
  </div>:
  issue?<button className="solid wide check-cup" onClick={()=>show('talk')}><Coffee size={18}/>Check drink</button>:
  <button className="solid wide serve" onClick={quick}><HandCoins size={20}/> Serve {o.customer}</button>}
- {first&&o.status==='waiting'&&!blocker&&!until&&<p className="first-tip">Prepare the order, then serve before time runs out.</p>}
+ {first&&o.status==='waiting'&&!blocker&&!until&&<p className="first-tip">Prep uses stock. Serve while it’s fresh.</p>}
  </>}
  </div>
  </section></div>
@@ -166,6 +180,7 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
 export function Floor(props:Props){
  const {game:g,ticket:o,select,controls,go,quality,edit,room,visit,show,paused,pause,speed,setSpeed,open}=props
  const {back,setBack}=props
+ const receipt=props.notice?.receipt
  const workshop=room==='stock'||room==='kitchen'
  const planning=g.phase==='planning'
  const held=!planning&&workshop&&back?.bay!=='oven'
@@ -240,14 +255,14 @@ export function Floor(props:Props){
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
  <World speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  <div className="vignette"/>
- {explore&&props.notice&&<div className="toast service-toast walking" role="status">{props.notice}</div>}
+ {explore&&props.notice&&<Feedback notice={props.notice} walking/>}
  {explore?<WalkPad {...props} g={g} spot={spot} checkIn={name=>show('table:'+name)} close={()=>walk(false)}/>:<>
  <header className="hud">
    <button className="brand-tag" title="Edit café identity" aria-label={'Edit café identity · '+g.brand.name} onClick={edit}>
     <span className="seal"><Logo brand={{...g.brand,color:'#ffdfad'}} size={48}/></span>
     <span className="store-details"><b>{g.brand.name}</b><small>Day {g.day} <i/> {weekday(g.day)}</small></span>
    </button>
-   {props.notice&&<div className="toast service-toast" role="status">{props.notice}</div>}
+   {props.notice&&<Feedback notice={props.notice}/>}
    <div className="clock">
     <button className="dial" title={'Set hours · '+g.weather} onClick={()=>go('hours')}>
       <Weather size={21} strokeWidth={1.6}/><strong>{hour}</strong><small>{period}</small>
@@ -305,6 +320,9 @@ export function Floor(props:Props){
  <button title="Team on duty" aria-label="Team on duty" aria-description={hired.length+' on shift'} onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button>
  <button title="Seating and house rules" aria-label="Seating and house rules" aria-description={occupied(g)+' of '+seats(g)+' seats taken'} onClick={()=>go('policies')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button>
  <span>{g.today.served} served</span></div>
+ {!o&&receipt?.line&&<div className="farewell" role="status">
+   <b>{receipt.customer}</b><p>“{receipt.line}”</p>
+ </div>}
  {o?<><div className="queue">
  <Handoff {...props}/>
  <div className="queue-roll" ref={rail} role="group" aria-label="Order queue" aria-description="Up and down arrows change tickets.">
