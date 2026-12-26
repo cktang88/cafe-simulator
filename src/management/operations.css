@@ -19,6 +19,7 @@
 .mg .mg-staff-card{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:11px 4px;min-width:0}
 .mg .mg-staff-card>:nth-child(n+3){grid-column:1/-1}
 .mg .applicant{padding:12px 15px;border:1px solid var(--rule);background:linear-gradient(143deg,#fffaf09a,#fffaf02b);box-shadow:0 1px 3px #77563414}
+.mg .application-note{align-self:start;line-height:1.32;max-width:38ch;}
 .mg .skills{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .mg .skills .mg-between{margin-bottom:4px;gap:2px}
 .mg .skills strong{font:500 12px var(--mono)}

@@ -53,6 +53,7 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
       <div className="mg-copy">{cash(wage)}/h · {hired ? person.served + ' served' : job.name}</div>
       {hired && <p className="mg-copy">{person.bio}</p>}
     </div>
+    {!hired && <p className="mg-copy application-note">{person.bio}</p>}
     <div className="skills">
       {[['Speed',person.speed],['Hospitality',person.hospitality]].map(([stat,value]) =>
         <div key={stat}>
