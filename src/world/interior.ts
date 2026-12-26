@@ -1,3 +1,4 @@
+import {serviceDoor} from './serviceDoor'
 import {luminaire} from './lamps'
 import type {Brand} from '../sim'
 import {outlets} from '../sim/tables'
@@ -169,6 +170,7 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  for(let j=0;j<19;j++)box(g,m.trim,-4.87,.56,-8+.672*j,.032,.72,.042)
  windows(details,m)
  wallPower(details,m)
+ serviceDoor(details,m)
  dressSills(details,m,brand)
  wallArt(details,m,brand)
  for(const [x,y,z,r] of pendants)globe(details,m,x,y,z,r)
