@@ -144,7 +144,6 @@ function pendant(b:Shop,shade:boolean) {
       b.turned([0,0,0],[[.14,-.021],[.142,-.014],[.112,.009],[.067,.023],[.034,.046],[.03,.117],[.009,.119]],'brass',32)
       b.cyl([0,-.021,0],.138,.004,0xf4dcac,.14,28)
       b.ball([0,-.029,0],.047,'glow',16)
-      b.light([0,-.063,.007],0xffc17f,1.25,2.7)
     } else {
       const globe=surfaceGrid(32,17,(u,v)=>{
         const a=2*pi*u, theta=pi*(v*.96+.011)

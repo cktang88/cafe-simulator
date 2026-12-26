@@ -1,3 +1,4 @@
+import {coldRoom} from './backCooler'
 import {pantry} from './backPantry'
 import {packingDesk} from './backPacking'
 import type { Game } from '../sim'
@@ -24,6 +25,7 @@ function wallClock(b:Shop,minutes:number) {
 export function storeroom(b:Shop,game?:Game) {
   packingDesk(b)
   pantry(b,game)
+  coldRoom(b)
   b.deck([-.046,.009,-1.033],[1.141,1.564],'rug',[1,1],[20,33])
   b.at([.58,2.365,-2.445],0,()=>wallClock(b,game?.time??610))
   b.at([-.364,1.997,-2.5],0,()=>shelf(b,1.086,.288,'iron'))
