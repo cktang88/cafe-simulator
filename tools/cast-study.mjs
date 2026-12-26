@@ -36,30 +36,44 @@ try {
  order.portrait=id
  order.takeaway=true
  order.party=1
- g.guests=[{customer:'Eli',portrait:4,party:2,until:500,activity:'chat'}]
+ // This fixture bypasses the ordinary walk-in and party allocator. Reserve
+ // the requested face and name first, including when the subject is one of
+ // the regulars who usually appears elsewhere in the study.
+ if(!Number.isInteger(id)||id<0||id>=16)throw Error('FACE must be a guest index from 0 to 15')
+ const used=new Set([id])
+ const face=preferred=>{
+   let portrait=preferred
+   while(used.has(portrait))portrait=(portrait+1)%16
+   used.add(portrait)
+   return portrait
+ }
+ const guest=(name,portrait)=>({customer:customer===name?name+' B.':name,portrait:face(portrait)})
+ g.guests=[{...guest('Eli',4),party:2,until:500,activity:'chat'}]
  if(study){
    g.guests.push(...['laptop','call',study==='read'?'read':'phone'].map((activity,i)=>({
-     activity,customer:['Alice','Luca','Ivy'][i],portrait:[1,6,0][i],party:1,until:510,since:g.time,
+     activity,...guest(['Alice','Luca','Ivy'][i],[1,6,0][i]),party:1,until:510,since:g.time,
    })))
  }
  const crew=g.staff.filter(e=>e.hired&&onDuty(g,e))
  for(const [i,worker] of crew.entries()){
    const id=i?'matcha-iced':'latte-hot'
    const p=g.products.find(p=>p.id===id)
-   const o={...structuredClone(order),customer:i?'Priya':'Vera',portrait:i?14:8,id:'worker'+i,status:'making',assigned:worker.id}
+   const o={...structuredClone(order),...guest(i?'Priya':'Vera',i?14:8),id:'worker'+i,status:'making',assigned:worker.id}
    o.items=[{productId:p.id,name:p.name,price:p.price,qty:1}]
    g.orders.push(o)
  }
- g.visits.Eli={day:1,rating:5,favorite:'matcha-iced'}
+ g.visits[g.guests[0].customer]={day:1,rating:5,favorite:'matcha-iced'}
  if(study){
-   g.visits.Alice={day:1,rating:5,favorite:'latte-hot'}
-   g.visits.Luca={day:1,rating:5,favorite:'matcha-iced'}
-   g.visits.Ivy={day:1,rating:5,favorite:'croissant'}
+   g.visits[g.guests[1].customer]={day:1,rating:5,favorite:'latte-hot'}
+   g.visits[g.guests[2].customer]={day:1,rating:5,favorite:'matcha-iced'}
+   g.visits[g.guests[3].customer]={day:1,rating:5,favorite:'croissant'}
    g.guests[1].pastry='croissant'
    g.guests[1].portions=1
  }
  const lineCount=Math.min(5,Math.max(0,line-1))
- for(let i=0;i<lineCount;i++)g.orders.push({...order,id:'line-'+i,portrait:[0,11,9,7,13][i],customer:['June','Ian','Nori','Miles','Adam'][i]})
+ for(let i=0;i<lineCount;i++)g.orders.push({...order,id:'line-'+i,...guest(['June','Ian','Nori','Miles','Adam'][i],[0,11,9,7,13][i])})
+ g.guests[0].companions=[face(9)]
+ const arrival=guest('Noor',3)
  const l=new Lens(document.querySelector('#c'),true)
  const talk=conversationView(l)
  l.resize(innerWidth,innerHeight)
@@ -87,7 +101,7 @@ try {
    if(view==='staff'){at=[-.67,1.61,.63];target=[-1.61,1.31,.87];fov=59}
    if(view==='tea'){at=[1.23,1.62,3.89];target=[.16,1.25,3.26];fov=61}
    if(view==='companions'){
-     const seat=l.actors.children.find(x=>x.userData.customer==='Eli')
+     const seat=l.actors.children.find(x=>x.userData.customer===g.guests[0].customer&&!x.userData.member)
      const {x,z}=seat.position
      at=[x+Math.sign(x)*1.74,1.31,z-.52]
      target=[x,1.016,z-.49]
@@ -95,7 +109,7 @@ try {
    }
    if(view==='room'){at=[.158,1.42,-.81];target=[.3,1.16,-6];fov=63}
    if(['laptop','read','call','phone','keyboard','pages','screen','ear'].includes(view)){
-     const name=['laptop','keyboard','screen'].includes(view)?'Alice':['call','ear'].includes(view)?'Luca':'Ivy'
+     const name=g.guests[['laptop','keyboard','screen'].includes(view)?1:['call','ear'].includes(view)?2:3].customer
      const sitter=l.actors.children.find(x=>x.userData.customer===name)
      const {x,y,z}=sitter.position,a=sitter.rotation.y
      const front=['keyboard','screen','pages'].includes(view)?-.42:1.05
@@ -109,10 +123,10 @@ try {
    if(view==='line'){at=[-2.2,1.6,-.94];target=[.26,1.22,-1.96];fov=62}
    if(view==='face'){at=[-.18,1.576,.025];target=[-.06,1.559,-1.163];fov=38}
    if(view==='in'){
-    if(last!==view){
-      g.orders.push({...order,customer:'Noor',id:'wait2',portrait:3})
+    if(!g.orders.some(o=>o.id==='wait2')){
+      g.orders.push({...order,...arrival,id:'wait2'})
       r.sync(order)
-      await waitFor(4+crew.length*2)
+      await waitFor(4+crew.length*2+(study?3:0)+lineCount)
     }
     at=[-.1,1.505,-4.81];target=[-.17,1.167,-8.01];fov=54
    }
