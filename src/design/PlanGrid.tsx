@@ -1,17 +1,17 @@
 import {floorNotes,placeFeatures} from '../sim/tables'
-import {fittedBench} from '../world/seating'
+import {fineAngle,fittedBench} from '../world/seating'
 import {useState} from 'react'
 import {Plus,Copy,Move,RotateCw,RotateCcw,PlugZap,Eraser,X} from 'lucide-react'
 import {decorCatalog,seats,comfort,type Game} from '../sim'
 import {renovationQuote,type Plan} from '../sim/renovation'
-import type {Detail} from '../sim/design'
+import {adjustable,angleLimit,hasFinish,type Detail} from '../sim/design'
 import {cash} from '../management/common'
 import {FurnitureArt,PowerMark,slotLabel} from '../management/Decor'
 import {arrange,detail,finishFor,repeatFinish} from './history'
 import {Controls,forPiece} from './Controls'
 
 export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
-  g:Game;plan:Plan;slot:number;select:(i:number)=>void;edit:(p:Plan)=>void
+  g:Game;plan:Plan;slot:number;select:(i:number)=>void;edit:(p:Plan,merge?:string)=>void
   local:(key:Detail,value:string|number|undefined,merge?:boolean)=>void
   open:(piece:boolean)=>void
 }){
@@ -28,7 +28,12 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
   const extra=repeat.count?renovationQuote(g,repeat.plan).total-renovationQuote(g,p).total:0
   const targets=repeat.count||others
   const copies=targets===1?'':occupied==='bench'?'es':'s'
-  const repeated=!!piece&&Object.keys(piece).length>1&&!repeat.count
+  const repeated=hasFinish(piece)&&!repeat.count
+  const angle=fineAngle(occupied??'',slot,piece?.angle)
+  const rotate=(value:number,drag=false)=>{
+    edit(detail(p,slot,{angle:value}),drag?'angle-'+slot:undefined)
+    open(true)
+  }
   const put=(id:string|null)=>{
     edit(arrange(p,slot,id))
     show(false)
@@ -55,7 +60,7 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
               select(i)
               if(moving)open(true)
             }}>
-            {id?<div><FurnitureArt id={id} slot={i} turns={p.pieces[i]?.turns}/></div>:<Plus size={14}/>}
+            {id?<div><FurnitureArt id={id} slot={i} piece={p.pieces[i]}/></div>:<Plus size={14}/>}
             <small>{slotLabel(i)}</small><PowerMark decor={after.decor} i={i}/>
           </button>
         })}
@@ -81,6 +86,14 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
       </div>
       <p>Return a furnishing for half its price. The estimate includes your trade-in.</p>
     </>:<>
+      {adjustable(occupied)&&<div className="measure piece-angle">
+        <label><span>Angle</span><output>{angle>0?'+':''}{angle}°</output>
+          <input type="range" aria-label="Furniture angle" min={-angleLimit(occupied)} max={angleLimit(occupied)} step={1} value={angle}
+            aria-valuetext={angle===0?'Square':Math.abs(angle)+' degrees '+(angle<0?'left':'right')}
+            onChange={e=>rotate(e.target.valueAsNumber,true)}/>
+        </label>
+        <button disabled={angle===0} title="Align with the room" onClick={()=>rotate(0)}>Square up</button>
+      </div>}
       {others>0&&<button className="repeat-finish" disabled={!repeat.count}
         title={repeat.count?'Keep other edits and rotations':repeated?'Already matched':'Change a finish first'}
         onClick={()=>{edit(repeat.plan);open(false)}}>
@@ -88,7 +101,7 @@ export function PlanGrid({g,plan:p,slot,select,edit,local,open}:{
         {extra!==0&&<small>{extra>0?'+':'−'}{cash(Math.abs(extra))}</small>}
       </button>}
       <div className="design-group-title"><span>Piece finish</span>
-        <button disabled={!piece||Object.keys(piece).length===1}
+        <button disabled={!hasFinish(piece)}
           onClick={()=>edit(detail(p,slot,'reset'))}><RotateCcw size={14}/>Match room</button></div>
       <Controls key={slot} fields={forPiece(occupied,hasLamp)} design={finish} patch={piece}
         edit={local} brand={g.brand.color}/>

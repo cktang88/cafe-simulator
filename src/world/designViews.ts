@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Point} from './build'
-import {seating,local} from './seating'
+import {seating,local,fixtureYaw} from './seating'
 import type {Plan} from '../sim/renovation'
 
 export const angles={
@@ -36,7 +36,9 @@ function pieceView(plan:Plan,slot:number):Frame{
   const wall=f.item==='shelf'||f.item==='sofa'||f.item==='bench'
   const high=f.item==='lamp'||f.item==='shelf'
   const distance=wall?2.05:f.item==='communal'?2.3:1.78
-  const view=local(f,wall?.38:1.345,wall?1:.77)
+  // Keep the camera planted while a player fine-tunes a furniture angle.
+  const anchor={...f,yaw:fixtureYaw(f.item,f.slot,plan.pieces[slot]?.turns)}
+  const view=local(anchor,wall?.38:1.345,wall?1:.77)
   const x=T.MathUtils.clamp(f.x+(view.x-f.x)*distance*(wall?1:.61),-4.56,4.61)
   const z=T.MathUtils.clamp(f.z+(view.z-f.z)*distance*(wall?1:.61),-7.59,-.85)
   const blocked=Math.hypot(x-f.x,z-f.z)<1.3

@@ -1,5 +1,5 @@
 import { floorNotes, placeFeatures, slotLabel } from '../sim/tables'
-import {startingPiece} from '../sim/design'
+import {startingPiece,type Orientation} from '../sim/design'
 import {symbolAngle} from '../world/seating'
 import { Check, Move, Plus, PlugZap, SwatchBook, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -27,8 +27,8 @@ function Chair({x, y, rotate = 0}: {x: number; y: number; rotate?: number}) {
   </g>
 }
 
-export function FurnitureArt({id,slot,turns}: {id:string;slot?:number;turns?:number}) {
-  const angle=slot===undefined?0:symbolAngle(id,slot,turns)
+export function FurnitureArt({id,slot,piece}: {id:string;slot?:number;piece?:Orientation|null}) {
+  const angle=slot===undefined?0:symbolAngle(id,slot,piece?.turns,piece?.angle)
 
   return <svg aria-hidden className="mg-furniture-art"
     style={slot===undefined?undefined:{transform:'rotate('+angle+'deg) scale(.85)'}} viewBox="0 0 100 82" stroke="#65462e" strokeWidth="1.35" strokeLinejoin="round">
@@ -177,7 +177,7 @@ function Layout({game, change}: PanelProps) {
           {draft.decor.layout.map((id, i) => <button type="button" key={i} aria-pressed={slot === i}
             title={slotLabel(i) + ' · ' + (furnishing(id)?.name ?? 'Empty') + (placeFeatures(draft.decor,i).power?' · By outlet':'')}
             aria-label={`Space ${slotLabel(i)}, ${furnishing(id)?.name ?? 'empty'}`} aria-description={placeFeatures(draft.decor,i).power?'Near a power outlet':undefined} onClick={() => select(i)}>
-            {id ? <FurnitureArt id={id} slot={i} turns={i===slot&&changed?startingPiece(id,i)?.turns:game.decor.pieces?.[i]?.turns}/> : <Plus size={18}/>}
+            {id ? <FurnitureArt id={id} slot={i} piece={i===slot&&changed?startingPiece(id,i):game.decor.pieces?.[i]}/> : <Plus size={18}/>}
             <small>{slotLabel(i)}</small><PowerMark decor={draft.decor} i={i}/>
           </button>)}
         </div>

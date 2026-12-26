@@ -23,7 +23,7 @@ export function FloorPlans({game,plan,show,toggle,tryPlan}:{
         return <button className="floor-study" key={f.name} aria-pressed={current===f} onClick={()=>tryPlan(next)}>
           <span className="study-diagram" aria-hidden="true">
             {next.layout.map((id,i)=><span key={i}>
-              {id&&<FurnitureArt id={id} slot={i} turns={next.pieces[i]?.turns}/>}
+              {id&&<FurnitureArt id={id} slot={i} piece={next.pieces[i]}/>}
             </span>)}
           </span>
           <span className="study-spec"><strong>{f.name}</strong>
