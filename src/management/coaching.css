@@ -1,0 +1,39 @@
+.mg .crew-lesson {border-block:1px dashed var(--rule);scroll-margin-block:12px}
+.mg .crew-lesson-open {width:100%;text-align:left;color:var(--book);align-items:center}
+.mg .crew-lesson-open strong {font:650 19px/1.02 var(--display)}
+.mg .crew-lesson-open small {margin-left:auto;white-space:nowrap;font-weight:630}
+.mg .crew-lesson-open[aria-expanded=true] svg {transform:rotate(180deg)}
+.mg .crew-practice {padding:1px 0 10px}
+.crew-subjects {display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+.mg .crew-subjects button {flex-direction:column;color:var(--book);font-size:12px;gap:4px;padding:8px 2px;border-bottom:1px solid var(--rule)}
+.mg .crew-subjects button:hover {background:#78936812}
+.mg .crew-subjects button[aria-pressed=true] {background:#263f340f;box-shadow:inset 0 -2px var(--book)}
+.mg .crew-subjects button:disabled {opacity:.8}
+.mg .crew-subjects button small {font-size:10px;line-height:1;font-weight:500}
+.mg .crew-practice .mg-copy,.mg .crew-practice .crew-target{font-size:13px;line-height:1.38;margin:8px 0 2px}
+.mg .crew-practice .crew-target {color:var(--book);font-weight:650}
+.mg .crew-practice .mg-link {display:flex;margin:5px auto -9px;color:var(--mg-clay);font-size:12px}
+.crew-live-lesson {margin-top:9px}
+.crew-live-lesson .practice-stamps {margin-top:3px}
+.practice-stamps {display:flex;align-items:center;gap:5px;color:var(--book);margin-top:9px}
+.practice-stamps i {flex:0 1 13px;aspect-ratio:1;border:1px dashed #8d725a85;border-radius:100%;position:relative}
+.practice-stamps i:nth-child(4n+2) {transform:rotate(25deg)}
+.practice-stamps i:nth-child(3n) {transform:rotate(-15deg)}
+.practice-stamps i[data-filled] {background:var(--book);border-color:var(--book)}
+.practice-stamps i[data-filled]:after {content:'';position:absolute;inset:6% 3% 6% 43%;border-radius:50%;border-left:2px solid var(--leaf);transform:rotate(29deg)}
+.practice-stamps b {font:500 12px/1.45 var(--mono);margin-left:auto;white-space:nowrap}
+.crew-note {display:flex;align-items:center;gap:8px;margin-top:9px;color:var(--book);overflow-wrap:anywhere}
+.crew-note img {width:34px;height:34px;border:2px solid var(--leaf);box-shadow:0 1px 2px #634a2e55;flex:none;border-radius:50%;object-fit:cover;object-position:center 20%}
+.crew-note small {display:block;font-size:12px}
+.mg .crew-note p {margin:0;font:550 13px/1.42 var(--sans)}
+@container desk (max-width:330px) {
+  .mg .crew-lesson-open strong {font-size:17px}
+  .practice-stamps {gap:3px}
+  .mg .crew-practice .mg-copy,.mg .crew-practice .crew-target {font-size:12px}
+}
+
+@container desk (min-width:790px) {
+  .mg .crew:not(.staffed) .applicant {row-gap:8px;padding:10px 14px}
+  .ledger .mg .crew:not(.staffed) .applicant .mg-monogram {height:67px;width:58px}
+  .mg .crew:not(.staffed) .application-note {font-size:12.5px;line-height:1.28}
+}

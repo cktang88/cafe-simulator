@@ -1,3 +1,4 @@
+import {Application,Coaching,ShiftNote} from './Coaching'
 import {guestPhoto} from '../guestPhoto'
 import {
   Check, ChevronLeft, ChevronRight, Undo2, GraduationCap, UserPlus,
@@ -53,7 +54,7 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
       <div className="mg-copy">{cash(wage)}/h · {hired ? person.served + ' served' : job.name}</div>
       {hired && <p className="mg-copy">{person.bio}</p>}
     </div>
-    {!hired && <p className="mg-copy application-note">{person.bio}</p>}
+    {!hired && <Application person={person}/>}
     <div className="skills">
       {[['Speed',person.speed],['Hospitality',person.hospitality]].map(([stat,value]) =>
         <div key={stat}>
@@ -85,6 +86,7 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
         <small>{job.description}</small>
       </div>
       {!locked && <>
+        <Coaching game={game} person={person} change={change}/>
         <button type="button" className="mg-button" data-purchase onClick={() => change(() => train(game, id))}
           disabled={trained || trainedToday || game.money < TRAIN_COST}>
           <GraduationCap size={17}/>{trained ? 'Fully trained' : trainedToday ? 'Trained today' : requested[0]===requested[1] ?
@@ -227,7 +229,7 @@ export function Staff({game, change, go}: PanelProps) {
         <StaffCard key={current.id} game={game} change={change} person={current} recruit={recruit}/>
       </div>}
       <div className="applicants" ref={candidates}>
-        {current && !browse && <Coverage game={game}/>}
+        {current && !browse && <><Coverage game={game}/><ShiftNote game={game} person={current}/></>}
         {current ? <button type="button" className="mg-button" aria-expanded={browse}
           onClick={()=>{
             showApplicants(!browse)

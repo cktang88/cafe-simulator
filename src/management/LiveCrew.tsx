@@ -1,3 +1,4 @@
+import {LivePractice,ShiftNote} from './Coaching'
 import {ArrowRight,Clock3} from 'lucide-react'
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {extendShift,formatTime,projectedWages,type Game} from '../sim'
@@ -75,6 +76,8 @@ function Workmate({assignment:a,game:g,change,go}:{assignment:Assignment}&Pick<P
     {selected?<button className="watch-ticket" onClick={()=>go('visit:ticket/'+selected.id)}
       aria-label={'View '+selected.customer+' with '+p.name}>{contents}</button>:<div className="watch-ticket">{contents}</div>}
     {a.slowed&&<small>{p.name.split(' ')[0]} is slowing down after five hours.</small>}
+    <LivePractice game={g} person={p}/>
+    <ShiftNote game={g} person={p}/>
     <Relief game={g} change={change} assignment={a}/>
   </article>
 }

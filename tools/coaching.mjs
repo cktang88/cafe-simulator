@@ -1,0 +1,136 @@
+// Set up a two-person training shift using the real roster controls,
+// finish the shifts in the simulator, then inspect the returned book.
+import {strict as assert} from 'node:assert'
+import {mkdir} from 'node:fs/promises'
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+import {chooseEvent,createGame,nextDay,openDay,tick,validateGame} from '../src/sim/index.ts'
+import {key} from '../src/state.ts'
+
+const output=process.env.FRAMES||'frames/coaching'
+await mkdir(output,{recursive:true})
+const server=await createServer({
+  logLevel:'error',cacheDir:'node_modules/.vite-coaching',
+  server:{host:'127.0.0.1',port:0,watch:null,hmr:false},
+  plugins:[{name:'roster-without-webgl',enforce:'pre',configureServer(vite){
+    vite.middlewares.use('/stage',(_,res)=>{
+      res.setHeader('Content-Type','text/html')
+      res.end('<!doctype html><title>Load a recorded shift</title>')
+    })
+  },load(id){
+    if(id.endsWith('/src/World.tsx'))return 'export function World(){return null} export { World as CupPreview }'
+  }}],
+})
+await server.listen()
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
+try{
+  const page=await browser.newPage({viewport:{width:1312,height:800},hasTouch:true,reducedMotion:'reduce'})
+  page.setDefaultTimeout(45000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  const button=(name,el=page)=>el.getByRole('button',{name,exact:typeof name==='string'}).last()
+  const tap=(name,el)=>button(name,el).tap()
+  const read=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
+  const portrait=name=>page.getByRole('article',{name})
+  const theo=portrait('Theo Davis')
+  await page.addInitScript(({g,key})=>{
+    localStorage.setItem('cd.sound','off')
+    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({stage:'play',game:g}))
+  },{g:createGame(26),key})
+  const load=async g=>{
+    assert.ok(validateGame(g))
+    // Avoid a pagehide write from the prior in-game save.
+    await page.goto(new URL('stage',server.resolvedUrls.local[0]).href)
+    await page.evaluate(({g,key})=>localStorage.setItem(key,JSON.stringify({stage:'play',game:g})),{g,key})
+    await page.goto(server.resolvedUrls.local[0])
+    await tap('Team')
+  }
+  const shot=async(label,el)=>{
+    await page.evaluate(()=>document.fonts.ready)
+    if(el)await el.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}))
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+    const width=page.viewportSize().width
+    const issue=await page.evaluate(()=>{
+      const issues=[]
+      for(const e of document.querySelectorAll('.team-book,.crew,button,.practice-stamps,.crew-subjects,.crew-note,.crew-lesson,.crew-live-lesson,.mg,.mg-staff-card')){
+        if(!e.closest('.mg'))continue
+        if(e.clientWidth<e.scrollWidth-2)issues.push('overflow '+e.className)
+        if(e.matches('.crew-subjects button,.crew-lesson button,.applicant .mg-primary')){
+          const b=e.getBoundingClientRect()
+          if(b.width<40||b.height<39)issues.push('small '+e.textContent)
+        }
+      }
+      return issues
+    })
+    assert.deepEqual(issue,[],label+' '+width+' '+issue)
+    await page.screenshot({path:output+'/'+label+'-'+width+'.jpg',quality:94})
+  }
+  const views=[[1312,800],[820,590],[390,844],[320,568],[667,375],[568,320]]
+  const sweep=async(label,el)=>{
+    for(const [width,height] of views){
+      await page.setViewportSize({width,height})
+      await shot(label,el)
+    }
+    await page.setViewportSize({width:390,height:844})
+  }
+  await page.goto(server.resolvedUrls.local[0])
+  await tap('Team')
+  await page.locator('.application-note').first().waitFor()
+  assert.match(await theo.innerText(),/learn/)
+  await sweep('hire')
+  await tap(/^Hire/,portrait('Jo Silva'))
+  await tap('View applicants')
+  await button(/^Hire/,theo).press('Enter')
+  await tap('Coach on shift No fee')
+  await tap('Espresso',theo)
+  await page.locator('.crew-target').waitFor()
+  assert.equal((await read()).staff[2].learning,'coffee')
+  assert.match(await theo.innerText(),/Jo can demonstrate/)
+  await sweep('choose',page.locator('.crew-lesson'))
+  await tap(/Pause practice/)
+  assert.equal((await read()).staff[2].learning,undefined)
+  await button('Espresso',theo).press('Enter')
+  const plan=await read()
+  assert.equal(plan.staff[2].learning,'coffee')
+  assert.ok(validateGame(plan))
+  await page.reload()
+  await tap('Team')
+  await tap(/^Theo/,page.getByRole('group',{name:'Choose an employee'}))
+  await button(/^Espresso practice/).waitFor()
+  assert.deepEqual((await read()).staff,plan.staff)
+
+  const g=structuredClone(plan)
+  let live,graduated
+  for(let day=1;day<=6;day++){
+    assert.equal(openDay(g),null)
+    while(g.phase!=='report'){
+      if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
+      tick(g,3)
+      if(!live&&g.phase==='open'&&!g.event&&g.today.lessons?.theo?.served&&g.today.welcomes)live=structuredClone(g)
+    }
+    assert.ok(validateGame(g))
+    console.log('Day',day,'Theo',g.today.lessons?.theo,'welcomes',Object.values(g.today.welcomes??{}).map(n=>n.count))
+    const finished=g.today.lessons?.theo?.finished
+    assert.equal(nextDay(g),null)
+    if(finished)graduated=structuredClone(g)
+    if(graduated&&live)break
+  }
+  assert.ok(live&&graduated)
+  await load(live)
+  await page.locator('.crew-live-lesson').waitFor()
+  await page.locator('.crew-note').first().waitFor()
+  await sweep('live',page.locator('.crew-live-lesson').first())
+  await load(graduated)
+  await tap(/^Theo/,page.getByRole('group',{name:'Choose an employee'}))
+  await tap(/^Espresso signed off/)
+  assert.equal(await button(/^Espresso/,page.locator('.crew-subjects')).isDisabled(),true)
+  await sweep('earned',page.locator('.crew-lesson'))
+  await tap('Register',theo)
+  assert.equal((await read()).staff[2].learning,'counter')
+  assert.equal((await read()).staff[2].practice.coffee,12)
+  assert.deepEqual(errors,[])
+  console.log('Reviewed applicants, practice, return visits, teaching and next skill at',views.length,'sizes')
+}finally{
+  await browser.close()
+  await server.close()
+}
