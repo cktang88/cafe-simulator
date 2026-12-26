@@ -116,7 +116,8 @@ function run(name:string,seed:number,days:number) {
   for(let day=1;day<=days;day++){
     if(day!==1)assert.equal(nextDay(g,undefined,undefined,p.pickups),null)
     decisions(g,p)
-    const before=Object.keys(g.visits).length
+    const previous={...g.visits}
+    const before=Object.keys(previous).length
     const incidents=trade(g,p)
     const l=g.today
     const reasons=l.lostByReason
@@ -139,7 +140,11 @@ function run(name:string,seed:number,days:number) {
       capital:l.improvements,other:l.other,waste:l.waste,incidents,
       bakery:count('bakery'),merch:count('merch'),custom:l.byProduct['custom-1']??0,
       rep:g.reputation,owner:l.served-Object.values(l.byEmployee??{}).reduce((a,b)=>a+b,0),
-      known,new:known-before,visitors:guests.filter(([_,v])=>v.persona==='Visitor').length,
+      known,new:known-before,visitors:guests.filter(([,v])=>v.persona==='Visitor').length,
+      office:guests.filter(([,v])=>v.persona==='Office run').length,
+      regulars:guests.filter(([name])=>g.regulars[name]>=3).length,
+      upset:guests.filter(([name])=>(previous[name]?.rating??5)<3).length,
+      noCups:reasons['No cups']??0,soldOut:reasons['Sold out']??0,
     })
     if(day%7===0||day===days){
       const text=JSON.stringify({game:g,stage:'play'})

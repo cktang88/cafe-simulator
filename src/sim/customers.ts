@@ -221,56 +221,61 @@ function persona(g: Game): Persona {
   })!
 }
 
-function customer(g: Game) {
+function customer(g: Game, at=g.time) {
   const busy=new Set([...g.orders,...g.guests].map(o=>o.customer))
   if(g.preorder)busy.add(g.preorder.customer)
-  const familiar=Object.keys(g.visits).flatMap(name=>{
-    const who=known.get(name)
-    return who&&!busy.has(name)&&g.visits[name].day!==g.day?[who]:[]
-  })
-  // Most disappointed guests stay away. Occasionally a local is willing
-  // to give the café another try after a few days away.
-  const happy=familiar.filter(p=>{
-    const v=g.visits[p.name]
-    return v.rating>=3||v.concern&&g.day-v.day>=2&&preferenceRoll(p.name,1321+g.day)<.18
-  })
-  const loyalty=g.campaigns.some(c=>c.id==='loyalty')
-  const chance=(loyalty?.56:.28)+Math.min(.12,happy.length*.0004)
   const rank=facePriority(g)
   const best=Math.min(...rank)
-  const returning=happy.length&&random(g)<chance?happy.filter(p=>rank[p.portrait]===best):[]
-  let pool=returning
-  // When the only eligible regular is already at a table under a different
-  // name, let somebody else visit first. Never spend an extra random draw.
-  if(!pool.length){
+  const familiar:typeof people=[], returning:typeof people=[]
+  let satisfied=0,seen=0
+  for(const name in g.visits){
+    const person=known.get(name)
+    if(!person)continue
+    seen++
+    const visit=g.visits[name]
+    if(visit.day===g.day||busy.has(name))continue
+    familiar.push(person)
+    // Occasionally a local is willing to give the café another try.
+    if(visit.rating<3&&!(visit.concern&&g.day-visit.day>=2&&preferenceRoll(name,1321+g.day)<.18))continue
+    satisfied++
+    if(rank[person.portrait]===best)returning.push(person)
+  }
+  const loyalty=g.campaigns.some(c=>c.id==='loyalty')
+  const chance=(loyalty?.56:.28)+Math.min(.12,satisfied*.0004)
+  const lookForRegular=satisfied&&random(g)<chance
+  // When the only eligible regular is at a table under another name,
+  // let somebody else visit first. Never spend an extra random draw.
+  if(seen<known.size&&(!lookForRegular||!returning.length)){
     for(const block of rosters){
       const available=block.filter(p=>!busy.has(p.name)&&!g.visits[p.name]&&rank[p.portrait]===best)
-      if(available.length){pool=available;break}
+      if(available.length)return {...pick(g,available),previous:undefined}
     }
   }
-  if(!pool.length)pool=distinctFaces(rank,familiar.length?familiar:people.filter(p=>!busy.has(p.name)))
-  // Satisfied locals are more likely to return. A weekend visitor is
-  // much less likely to become a daily fixture than a morning commuter.
-  const chosen=pool===returning?weighted(g,pool,p=>{
+  // A full guest book must not turn repeat business into a uniform draw
+  // that ignores poor reviews, disputes, campaigns and time of day.
+  const pool=returning.length?returning:distinctFaces(rank,familiar.length?familiar:people.filter(p=>!busy.has(p.name)))
+  const office=g.campaigns.some(c=>c.id==='office')
+  const officeWeight=office?(officeHour(at/60)?4:1.7):1
+  const chosen=weighted(g,pool,p=>{
     const v=g.visits[p.name]
+    if(!v)return 1
     const routine=v.persona==='Visitor'?.15:v.persona==='Commuter'?(g.time<600?1.95:.43):
-      v.persona==='Office run'?((g.day-1)%7<5&&g.time<900?1.2:.19):1
+      v.persona==='Office run'?((g.day-1)%7<5&&g.time<900?1.2:.19)*officeWeight:1
     const visits=g.regulars[p.name]??1
+    // Punch cards are most attractive to guests who already come often.
+    const regular=1+Math.min(visits-1,7)*.19
     const trust=v.concern?(v.remedy==='remake'?1.09:v.remedy==='credit'?.86:.58):1
-    return routine*trust*Math.max(.08,.4+.35*(v.rating-3))*(1+Math.min(visits-1,7)*.19)
-  })!:pick(g,pool)
-  // Recognition follows the selected identity in every path, including
-  // fallback once all rosters have been seen.
+    return routine*trust*Math.max(.08,.4+.35*(v.rating-3))*regular*(loyalty?regular:1)
+  })!
   return {...chosen,previous:g.visits[chosen.name] as Visit|undefined}
 }
-
 
 // Draw the visitor when they set off. Serving someone, changing a policy or
 // taking a phone order can alter the menu they find, not who is at the door.
 // Keep older saves playable by allowing the first arrival to have no name.
 export function setWalkIn(g:Game, at:number) {
   g.nextArrival=at
-  if(at<g.closeHour*60)g.approaching=customer(g).name
+  if(at<g.closeHour*60)g.approaching=customer(g,at).name
   else delete g.approaching
 }
 export function walkInName(name:unknown): name is string {

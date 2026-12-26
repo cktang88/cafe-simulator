@@ -156,7 +156,7 @@ export const campaigns: Campaign[] = [
   {id:'social', name:'Local social ads', cost:38, days:3, reach:.19,
     description:'Target nearby customers with the specials board.'},
   {id:'loyalty', name:'Loyalty cards', cost:65, days:5, reach:.1,
-    description:'Invite past guests back. Doubles the chance of a returning regular.'},
+    description:'Invite past guests back. Frequent customers are more likely to visit.'},
   {id:'office', name:'Office tasting', cost:55, days:2, reach:.28,
     description:'Sample boxes for local teams. Larger group orders.'},
 ]
