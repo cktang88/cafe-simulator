@@ -72,7 +72,7 @@ function settle(g: Game): void {
     log(g, `Spending exceeded today's target by ${money(spending(g.today) - g.budget)}.`, 'loss')
   }
   leaveTables(g,true)
-  for (const product of g.products) restoreSpecial(product)
+  for (const product of g.products) restoreSpecial(product,g.day)
   g.phase = 'report'
   g.history.push(g.today)
   log(g, `Closed with ${g.today.served} sales. Cash flow ${money(cashChange(g.today))}.`)

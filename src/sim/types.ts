@@ -57,6 +57,7 @@ export interface Product extends ProductDesign {
   category: Category
   enabled: boolean
   special: boolean
+  rotation?: {through:number; listed:boolean} // seasonal drink, revert after this shift
   daySpecial?: 'listed' | 'off' // listing to restore after a one-day feature
   ingredients: Record<string, number>
   cost: number // unit prep cost or merch wholesale

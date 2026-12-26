@@ -1,3 +1,4 @@
+import {icedPreference,seasonalTaste} from './seasons'
 import { assignCompanions, departing, facePriority } from './party'
 import { waitingSeats } from './clearing'
 import { assignSeats, hasOutlet, sharesSmallTable, wouldShare } from './tables'
@@ -310,13 +311,14 @@ function preference(g: Game, profile: Persona, product: Product, favorite?: stri
   const popular = product.special ? 2.5 : 1
   const preference = profile.likes.includes(product.category) ? 2.8 : 1
   const familiar = product.id === favorite ? 18 : 1
-  const coldChance = {Heat:.89, Sunny:.55, Overcast:.4, Cold:.16, Rain:.25}[g.weather]
+  const coldChance = icedPreference[g.weather]
   const seasonal = !product.temp ? 1 : product.temp === 'iced' ? coldChance : 1 - coldChance
   const cool=g.weather==='Cold'||g.weather==='Rain'
   const warm=g.weather==='Heat'||g.weather==='Sunny'
   const flavor=(cool&&['cinnamon','chocolate','hazelnut'].includes(product.flavor))||
     (warm&&['berry','rose','citrus'].includes(product.flavor))
-  return price * popular * preference * familiar * seasonal * (flavor?1.33:1) * occasion(profile,product)
+  return price * popular * preference * familiar * seasonal * (flavor?1.33:1) * occasion(profile,product) *
+    (product.rotation ? seasonalTaste(g.day,product) : 1)
 }
 
 function customize(g:Game,order:Order,drink:Product):string {

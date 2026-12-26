@@ -1,3 +1,4 @@
+import {seasonEnd} from './seasons'
 import { validPour } from './pours'
 import { fitsDrink, validConcern } from './cupCheck'
 import {validCheckIn} from './tableTalk'
@@ -54,6 +55,12 @@ function validProduct(g: Game, p: Product): boolean {
   if (typeof p.enabled !== 'boolean' || typeof p.special !== 'boolean' || (p.special && !p.enabled)) return false
   if (p.daySpecial !== undefined && (g.phase === 'report' || !p.special || p.category === 'merch' ||
       !['listed','off'].includes(p.daySpecial))) return false
+  if(p.rotation!==undefined){
+    const r=p.rotation
+    if(!plain(r)||!p.temp||p.daySpecial||!p.special||typeof r.listed!=='boolean'||
+      (r.through!==g.day&&r.through!==seasonEnd(g.day))||
+      (g.phase==='report'&&r.through===g.day))return false
+  }
   if (!integer(p.sold) || !integer(p.stock,0,p.temp ? 0 : MAX_AMOUNT) ||
       !integer(p.bakedDay,0,p.category === 'bakery' ? g.day : 0) ||
       !integer(p.refill,0,p.temp ? 0 : p.category === 'merch' ? 100 : 4)) return false
@@ -316,6 +323,7 @@ export function validateGame(data: unknown): data is Game {
       !['Sunny','Overcast','Rain','Heat','Cold'].includes(g.weather)) return false
   if (!Array.isArray(g.products) || g.products.length > MAX_PRODUCTS || !g.products.every(p => validProduct(g,p)) ||
       !distinct(g.products.map(p => p.id)) || !distinct(g.products.map(p => p.name.toLowerCase())) ||
+      g.products.filter(p=>p.rotation).length>1 ||
       g.products.filter(p => p.special).length > MAX_SPECIALS || !validPantry(g) || !validBusiness(g) || !validService(g)) return false
   if (g.departures!==undefined && ((g.phase!=='open'&&g.phase!=='closing') ||
       !Array.isArray(g.departures) || g.departures.length>16 ||
