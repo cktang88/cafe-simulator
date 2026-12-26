@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {box,cyl,group,lathe,line,random,rod,shape,vec,type Point} from './build'
+import {box,cyl,group,lathe,line,lit,random,rod,shade,shape,vec,type Point} from './build'
+import {lampColor} from './finishes'
 import {Leaflets} from './leaflets'
 import {branchingVeins,translucentLeaves} from './plantDetails'
 import {pothos} from './windowGarden'
@@ -7,7 +8,8 @@ import type {Palette} from './interior'
 
 // A continuous veneer around drilled holes. The shaded inner walls have real
 // depth, a useful cue up close when looking sideways along the peg rails.
-function pegboard(g:T.Group,m:Palette){
+function pegboard(g:T.Group,wood:T.MeshStandardMaterial,m:Palette){
+  const lamp=lampColor(m.design.bulb).multiplyScalar(m.design.taskLight*.004)
   const positions:number[]=[],uv:number[]=[],tint:number[]=[],indices:number[]=[]
   const cols=28,rows=12,dx=2.26/cols,dy=.988/rows,n=8
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
@@ -20,9 +22,15 @@ function pegboard(g:T.Group,m:Palette){
       const a=x+u*(ring?.009:dx*s),b=y+v*(ring?.009:dy*s)
       positions.push(a,b,ring===2?.011:.031)
       uv.push(a*.72,b*.72)
-      const rim=Math.min(1,(1.14-Math.abs(a))*6,(2.47-b)*5.2)
-      const light=[1,.91,.127][ring]*(.51+.49*Math.max(0,rim))
-      tint.push(light,light,light)
+      // Darken the junctions behind the shelves. The task strip on the
+      // top rail throws a softer gradient down the back of the cabinet.
+      const span=Math.max(0,Math.abs(a-.086)-.368)
+      const contact=Math.min(1.14-Math.abs(a),2.47-b,b-1.447,
+        Math.hypot(span,b-1.754),Math.hypot(span,b-2.069))
+      const occlusion=.46+.54*Math.min(1,contact*8.4)
+      const light=[1,.91,.127][ring]*occlusion
+      const spill=Math.exp((b-2.45)*4.11)
+      tint.push(light*(1+spill*lamp.r),light*(1+spill*lamp.g),light*(1+spill*lamp.b))
       if(ring===2)continue
       const k0=start+ring*n+k,k1=start+ring*n+(k+1)%n
       indices.push(k0,k1,k0+n,k0+n,k1,k1+n)
@@ -37,33 +45,58 @@ function pegboard(g:T.Group,m:Palette){
   // The drilled wall and the face intersect at a sharp right angle.
   const normal=surface.attributes.normal
   for(let i=0;i<normal.count;i++)if(i%(3*n)<2*n)normal.setXYZ(i,0,0,1)
-  const wood=m.wood.clone()
-  wood.vertexColors=true
   shape(g,surface,wood)
 }
 
 export function frame(g:T.Group,m:Palette){
   const peg=m.design.retail==='pegboard'
-  const paint=peg?m.wood:m.trim
+  const wood=m.wood.clone(),trim=m.trim.clone()
+  wood.vertexColors=trim.vertexColors=true
+  const paint=peg?wood:trim
+  const tint=lampColor(m.design.bulb)
+  const strip=lit(tint,.019*m.design.taskLight)
+  strip.name='Retail shelf lights'
+  strip.color.multiplyScalar(.35)
+  const light=m.design.taskLight*.01
+  // Cut the long grain from a different part of the same plank on each
+  // board. Match the end grain and bevels to the thickness of the timber.
+  const board=(material:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,r:number)=>{
+    const geo=box(g,material,x,y,z,w,h,d,r).geometry
+    const {position:p,normal,uv}=geo.attributes
+    const colors=[]
+    for(let i=0;i<p.count;i++){
+      const px=p.getX(i),py=p.getY(i),pz=p.getZ(i)
+      const along=h>w?py:px
+      const face=h>w?px:py
+      const edge=Math.abs(normal.getZ(i))<.6
+      uv.setXY(i,along*.73+.67*x+y*.28,(edge?pz:face)*1.12+.61*x+.78*y)
+      const depth=(pz/d+.5)
+      const occlusion=.51+.49*Math.min(1,depth*1.31)
+      const spill=light*.26*Math.max(0,1-normal.getZ(i))*Math.max(0,1-depth)
+      colors.push(occlusion*(1+spill*tint.r),occlusion*(1+spill*tint.g),occlusion*(1+spill*tint.b))
+    }
+    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  }
   box(g,m.panels,0,1.779,.007,2.3,1.35,.01)
   for(const y of [1.112,1.447,2.467]){
-    box(g,paint,0,y,.142,2.31,.027,.276,.003)
+    board(paint,0,y,.142,2.31,.027,.276,.003)
+    if(y>1.2)box(g,strip,0,y-.015,.243,2.21,.004,.016).castShadow=false
     box(g,m.brass,0,y-.004,.281,2.306,.005,.003)
   }
   for(const s of [-1,1]){
-    box(g,paint,1.14*s,1.79,.138,.03,1.326,.268,.005)
-    box(g,paint,.381*s,1.278,.136,.024,.322,.262)
+    board(paint,1.14*s,1.79,.138,.03,1.326,.268,.005)
+    board(paint,.381*s,1.278,.136,.024,.311,.262,.002)
   }
-  if(peg)pegboard(g,m)
+  if(peg)pegboard(g,wood,m)
   else{
-    for(let i=-10;i<=10;i++)box(g,m.wood,i*.107,1.957,.021,.105,.996,.017,.004)
+    for(let i=-10;i<=10;i++)board(wood,i*.107,1.957,.021,.105,.996,.017,.004)
     for(const x of [-.295,.471]){
-      box(g,m.trim,x,1.961,.139,.028,1.002,.24,.004)
+      board(trim,x,1.961,.139,.028,1.002,.24,.004)
       box(g,m.brass,x,1.961,.261,.011,.971,.005)
     }
   }
   for(const y of [1.754,2.069]){
-    box(g,paint,.086,y,.147,.738,.023,.222,.003)
+    board(paint,.086,y,.147,.738,.023,.222,.003)
     for(const x of [-.198,.366]){
       rod(g,peg?m.wood:m.brass,[x,y-.022,.023],[x,y-.022,.256],.011,.011,10)
       cyl(g,m.brass,x,y-.022,.259,.012,.006,.012,11).rotation.x=Math.PI/2
@@ -90,6 +123,7 @@ export function foliage(g:T.Group,m:Palette){
   for(const [i,[x,size,runner]] of collection.entries()){
     const y=2.481,z=.138+rand()*.017
     const pot=group(g,x,y,z)
+    shade(g,x,2.4805,z,.271*size,.247*size,.73,.52)
     pot.scale.setScalar(size)
     const finish=i%3===1?m.panels:m.ceramic
     const rim=i%2?.157:.131
