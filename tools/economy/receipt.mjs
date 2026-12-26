@@ -4,7 +4,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {
-  createGame,editProduct,openDay,chooseEvent,tick,validateGame,hire,setBudget,money,
+  createGame,editProduct,openDay,chooseEvent,tick,validateGame,hire,setBudget,money,nextDay,margin,
 } from '../../src/sim/index.ts'
 import {openingPlan} from '../../src/sim/opening.ts'
 import {key} from '../../src/state.ts'
@@ -81,6 +81,41 @@ try{
   assert.ok(await page.getByRole('checkbox',{name:'Extra whole milk tomorrow only'}).isDisabled())
   assert.match(await page.locator('.extra-pack').innerText(),/\$3\.80 short/)
   await page.close()
+  for(let day=2;day<=14;day++){
+    assert.equal(nextDay(g),null)
+    if(day===10)for(const id of ['matcha-iced','chai-hot','lemonade-iced'])
+      assert.equal(editProduct(g,id,{enabled:true}),null)
+    assert.equal(openDay(g),null)
+    while(g.phase!=='report'){
+      if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
+      tick(g,1600)
+    }
+    if(day!==7&&day!==14)continue
+    assert.ok(validateGame(g))
+    const week=g.history.slice(-7)
+    const amount=money(week.reduce((sum,l)=>sum+margin(l),0))
+    for(const [width,height] of [[1232,862],[320,568],[667,375]]){
+      const page=await pageAt({width,height},g)
+      const summary=page.locator('.week-tape summary')
+      assert.ok((await summary.innerText()).includes(amount))
+      await summary.click()
+      const chart=page.getByRole('group',{name:'Daily trading profit'})
+      const bars=chart.getByRole('button')
+      assert.equal(await bars.count(),7)
+      if(day===14)assert.match(await page.locator('.week-tape small').innerText(),/last week/i)
+      for(const i of [0,3,6]){
+        await bars.nth(i).click()
+        const label=await page.locator('.week-legend').innerText()
+        assert.ok(label.includes(money(margin(week[i]))))
+        assert.ok(label.includes(week[i].served+' served'))
+      }
+      await chart.evaluate(el=>el.scrollIntoView({block:'center'}))
+      await shot(page,'week-'+day+'-'+width)
+      await summary.click()
+      await page.close()
+      console.log(day,width,'weekly trading profit',amount)
+    }
+  }
   assert.deepEqual(errors,[])
 }finally{
   await browser.close()

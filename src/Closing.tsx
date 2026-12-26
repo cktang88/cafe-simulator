@@ -3,6 +3,7 @@ import {ArrowRight,Star} from 'lucide-react'
 import {cashChange,margin,money,profit,weekday,type Game} from './sim'
 import {openingPlan,wasteNote} from './sim/opening'
 import {repeatCandidates} from './sim/products'
+import {WeekTape} from './WeekTape'
 import {Logo} from './Art'
 
 function toggle(set:ReadonlySet<string>,id:string){
@@ -56,6 +57,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     {adjustments.filter(([,val])=>val).map(([label,val])=><div className="row" key={label}>{label}<b>{money(val)}</b></div>)}
     <div className="row">Net cash flow<b>{money(cashChange(l))}</b></div>
    </details>
+   {g.day%7===0&&<WeekTape game={g}/>}
    {earnings<0&&shorter&&<p className="issue">Shifts overlap. Shortening {shorter.name.split(' ')[0]}’s shift in Team saves {money(shorter.wage)} per hour.</p>}
    {!!g.supplierDebt&&<p>Supplier balance · {money(g.supplierDebt)}</p>}
    {l.lost>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>reason+' '+n).join(' · ')}</p>}

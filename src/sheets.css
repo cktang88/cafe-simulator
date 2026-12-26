@@ -91,6 +91,22 @@
 .modal .report .earnings b{font-size:18px}
 .report .reconcile summary{padding:11px 0;cursor:pointer;font-size:13px;font-weight:700;color:#345545}
 .report .reconcile[open]{padding-bottom:8px}
+/* A folded week's tape on the Sunday receipt. */
+.week-tape{border-block:1px dashed var(--impression);overflow-wrap:anywhere}
+.week-tape summary b,.week-tape .week-legend b{float:right;font:600 13px var(--mono)}
+.week-tape small{font:600 12px var(--sans);color:#634930}
+.week-chart{display:grid;grid-template-columns:repeat(7,1fr);margin:8px 0 5px}
+.week-chart button{display:grid;grid-template-columns:1fr;gap:5px;min-width:0;min-height:82px;background:none;border:0;
+  color:#624c39;font:600 11px var(--mono);cursor:pointer;padding:6px 0}
+.week-chart button[aria-pressed=true]{background:#70421b19;color:#163b2d;box-shadow:inset 0 -2px #365847}
+.week-chart button:hover{background:#70421b11}
+.week-chart button span{position:relative;height:52px}
+.week-chart button i{position:absolute;inset-inline:25%;background:#315746}
+.week-chart button .week-loss{background:#a5512a}
+.week-chart button .week-zero{height:1px;inset-inline:0;background:#70523375}
+.week-legend{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;
+  font:675 13px var(--sans);padding:4px 0}
+.modal .report .week-tape p{margin:5px 0 0}
 .report .pickup-note{
   display:grid;gap:5px;border-top:1px dashed var(--impression);margin-top:12px;
   padding-top:12px;color:#204332;overflow-wrap:anywhere;font-size:14px
