@@ -61,6 +61,10 @@ export function serving(r:PrepRecipe,base?:string,separateIce=false) {
   const profile=vessel(product,takeaway)
   const cup=makeDrink(product,r.detail,{counter:true,takeaway,separateIce})
   cup.userData.rim=profile.rim*.001
+  const foot=profile.radius(0),rim=profile.radius(1)
+  const curve=4*((profile.radius(.5)-foot)/(rim-foot)-.5)
+  cup.userData.brew={base:.001*(foot+3),rim:.001*(rim+3),curve,clear:profile.clear,glaze:profile.glaze,
+    saucer:profile.saucer*.001,handle:profile.handled?(rim<30?.023:.029):0}
   if(takeaway)labelCup(cup,profile,r.brand)
   if(typeof document!=='undefined'){
     const size=takeaway||p.temp==='iced'&&!base?.12:product.base==='espresso'?.145:.215

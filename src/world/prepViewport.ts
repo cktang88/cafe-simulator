@@ -2,6 +2,8 @@ import * as T from 'three'
 import {resolveDesign} from '../sim/design'
 import type {Game} from '../sim'
 import {makeBar,makeTea} from './bar'
+import {enamel} from './enamel'
+import {polish,type Steel} from './steel'
 import {batch,box,dispose,group,mat,vec} from './build'
 import {counterMaterial} from './finishes'
 import {Lens} from './lens'
@@ -85,6 +87,7 @@ function workbench(l:Lens,decor:Game['decor']) {
 export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game['decor'],renderer?:T.WebGLRenderer) {
   const l=new Lens(canvas,quality,renderer)
   let shot:PrepShot|undefined,disposed=false
+  let mirror:Promise<Steel|undefined>|undefined
   const gl=l.renderer.getContext() as WebGL2RenderingContext
   const positionSun=lighting(l)
   const counter=workbench(l,decor)
@@ -143,7 +146,8 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     shot=next
     const name=next.station
     if(name!=='wrap'&&!stations.has(name)){
-      const bar=name==='bar'?makeBar():makeTea()
+      const bar=name==='bar'?enamel(makeBar(),resolveDesign(decor.theme,decor.design)):makeTea()
+      if(name==='bar')mirror=polish(bar,l.config)
       stations.set(name,bar)
       closeups.set(name,trimStation(bar,!l.software))
       l.staticRoot.add(bar)
@@ -153,6 +157,9 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     l.staticRoot.add(next.still)
     l.actors.add(next.live)
     await env
+    const steel=await mirror
+    if(disposed||shot!==next)return
+    steel?.pour(next)
     // Counter maps may still be decoding the first time the café opens.
     for(let i=0;i<45&&!disposed&&shot===next;i++){
       if([counter.map,counter.normalMap,counter.roughnessMap].every(map=>!map||map.image))break
