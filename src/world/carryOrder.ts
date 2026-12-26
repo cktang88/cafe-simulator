@@ -3,6 +3,7 @@ import * as T from 'three'
 import {readable} from '../design/contrast'
 import type {Game,Order,Product} from '../sim'
 import {designForPiece,resolveDesign} from '../sim/design'
+import {lineRequest} from '../sim/round'
 import {stamp} from './brand'
 import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,rod,shape,shade} from './build'
 import {labelCup} from './cupSeal'
@@ -16,46 +17,61 @@ const lid=0x302823
 // Use a single imprint for all copies in an order and keep the counter's
 // cup dimensions. From the aisle, two smooth liquid layers are enough to
 // distinguish iced matcha from the coffee in the next guest's hands.
-function cups(parent:T.Group,g:Game,p:Product,order:Order,count:number,snack:boolean){
+type DrinkLine={p:Product;modifier:string;qty:number}
+function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,snack:boolean){
   const toGo=order.takeaway
-  const profile=vessel(p,toGo)
-  const cold=p.temp==='iced'
-  const color=drinkBlend(p,true)
   const style=designForPiece(resolveDesign(g.decor.theme,g.decor.design),g.decor.pieces?.[Number(order.chairs?.[0]?.split('-')[0])])
-  const shell=cold?glass(.23):mat(toGo?0xfff1dd:style.ceramic,toGo?.75:.235)
-  const lower=mat(hex(color.middle),.35),top=mat(hex(color.top),.32)
-  const edge=mat(cold?0xe2e5d9:lid,.32)
-  const a=toGo?profile.radius(0)*.001:cold?.03:p.base==='espresso'?.021:.03
-  const r=toGo?profile.radius(1)*.001:cold?.039:p.base==='espresso'?.031:.046
-  const h=toGo?profile.rim*.001:cold?.149:p.base==='espresso'?.055:.075
   let seal:T.MeshStandardMaterial|undefined
-  for(let i=0;i<count;i++){
-    const x=count===1?(snack?.065:0):(i%2?-.061:.061)
-    const z=count<3?0:i<2?.057:-.057
-    const cup=group(parent,x,0,z,i%2?.26:-.26)
-    cup.name=(toGo?'takeaway-':'ceramic-')+p.id
-    if(toGo||cold){
-      lathe(cup,shell,[[0,0],[a,0],[a+.0006,.005],[r+.0007,h-.003],[r+.002,h],[r-.001,h]],22)
-      if(cold){
-        cyl(cup,lower,0,.064,0,a-.0005,.119,r-.0017,19)
-        cyl(cup,top,0,.129,0,r-.0017,.011,r-.0015,19)
-        if(color.ice)for(const k of [-1,0,1])box(cup,edge,.018*k,.135,k?.009:-.014,.017,.012,.016).rotation.set(.39*k,k*.91,.24)
-      }
-      if(toGo){
-        seal=labelCup(cup,profile,g.brand,seal)
+  let i=0,radius=0,grip=0
+  // Share the glass, porcelain, paper and lids across different recipes.
+  // The tinted liquid and ice belong to just one line of the order.
+  const materials=(cold:boolean)=>({
+    shell:cold?glass(.23):mat(toGo?0xfff1dd:style.ceramic,toGo?.75:.235),
+    edge:mat(cold?0xe2e5d9:lid,.32),
+  })
+  let hotCup:ReturnType<typeof materials>|undefined,coldCup:ReturnType<typeof materials>|undefined
+  for(const {p,modifier,qty} of lines){
+    const profile=vessel(p,toGo)
+    const cold=p.temp==='iced'
+    const color=drinkBlend(p,true,modifier)
+    const {shell,edge}=cold?(coldCup??=materials(true)):(hotCup??=materials(false))
+    const lower=mat(hex(color.middle),.35),top=mat(hex(color.top),.32)
+    const a=toGo?profile.radius(0)*.001:cold?.03:p.base==='espresso'?.021:.03
+    const r=toGo?profile.radius(1)*.001:cold?.039:p.base==='espresso'?.031:.046
+    const h=toGo?profile.rim*.001:cold?.149:p.base==='espresso'?.055:.075
+    if(!i){
+      radius=toGo?(r+a)*.5:cold?.036:r
+      grip=cold?.065:h*.414
+    }
+    for(let j=0;j<qty&&i<count;j++,i++){
+      const x=count===1?(snack?.065:0):(i%2?-.061:.061)
+      const z=count<3?0:i<2?.057:-.057
+      const cup=group(parent,x,0,z,i%2?.26:-.26)
+      cup.userData.foot=a
+      cup.name=(toGo?'takeaway-':'ceramic-')+p.id
+      if(toGo||cold){
+        lathe(cup,shell,[[0,0],[a,0],[a+.0006,.005],[r+.0007,h-.003],[r+.002,h],[r-.001,h]],22)
         if(cold){
-          // Clear press-on lid with rolled lip and a paper straw.
-          lathe(cup,shell,[[r+.003,h-.002],[r+.003,h+.003],[r-.007,h+.008],[0,h+.008]],22)
-          rod(cup,edge,[0,h-.019,0],[-.014,h+.073,.014],.0037,.0037,9)
-        }else{
-          lathe(cup,edge,[[r+.003,h-.003],[r+.003,h+.003],[r-.001,h+.005],
-            [r-.004,h+.014],[r-.011,h+.014],[r-.013,h+.007],[0,h+.007]],24)
+          cyl(cup,lower,0,.064,0,a-.0005,.119,r-.0017,19)
+          cyl(cup,top,0,.129,0,r-.0017,.011,r-.0015,19)
+          if(color.ice)for(const k of modifier==='Light ice'?[0]:[-1,0,1])box(cup,edge,.018*k,.135,k?.009:-.014,.017,.012,.016).rotation.set(.39*k,k*.91,.24)
         }
+        if(toGo){
+          seal=labelCup(cup,profile,g.brand,seal)
+          if(cold){
+            // Clear press-on lid with rolled lip and a paper straw.
+            lathe(cup,shell,[[r+.003,h-.002],[r+.003,h+.003],[r-.007,h+.008],[0,h+.008]],22)
+            rod(cup,edge,[0,h-.019,0],[-.014,h+.073,.014],.0037,.0037,9)
+          }else{
+            lathe(cup,edge,[[r+.003,h-.003],[r+.003,h+.003],[r-.001,h+.005],
+              [r-.004,h+.014],[r-.011,h+.014],[r-.013,h+.007],[0,h+.007]],24)
+          }
+        }
+      }else{
+        lathe(cup,shell,[[0,0],[a,0],[a+.004,h*.135],[r-.003,h*.44],[r,h],[r-.003,h],[r-.004,h*.78]],24)
+        line(cup,shell,[[-r+.003,h*.84,0],[-r-.018,h*.88,0],[-r-.023,h*.623,0],[-r-.014,h*.344,0],[-r+.005,h*.331,0]],.0046,6,9)
+        cyl(cup,top,0,h-.011,0,r-.005,.004,r-.003,19)
       }
-    }else{
-      lathe(cup,shell,[[0,0],[a,0],[a+.004,h*.135],[r-.003,h*.44],[r,h],[r-.003,h],[r-.004,h*.78]],24)
-      line(cup,shell,[[-r+.003,h*.84,0],[-r-.018,h*.88,0],[-r-.023,h*.623,0],[-r-.014,h*.344,0],[-r+.005,h*.331,0]],.0046,6,9)
-      cyl(cup,top,0,h-.011,0,r-.005,.004,r-.003,19)
     }
   }
   if(parent.userData.kind==='tray'&&canPaint()){
@@ -63,7 +79,7 @@ function cups(parent:T.Group,g:Game,p:Product,order:Order,count:number,snack:boo
     contact.map=canvasTex(256,224,c=>{
       for(const cup of parent.children){
         const x=128+cup.position.x*921,y=112+cup.position.z*956
-        const radius=a*926
+        const radius=cup.userData.foot*926
         const gradient=c.createRadialGradient(x,y,0,x,y,radius+22)
         gradient.addColorStop(0,'#fff')
         gradient.addColorStop(radius/(radius+22),'#fffe')
@@ -75,7 +91,7 @@ function cups(parent:T.Group,g:Game,p:Product,order:Order,count:number,snack:boo
     })
     plane(parent,contact,0,.00045,0,.278,.233,-Math.PI/2)
   }
-  return {radius:toGo?(r+a)*.5:cold?.036:r,grip:cold?.065:h*.414}
+  return {radius,grip}
 }
 
 function print(g:Game){
@@ -150,15 +166,20 @@ export function carryOrder(g:Game,o:Order):Parcel|undefined{
   if(!p)return
   const root=new T.Group() as Parcel
   root.name='carrying-'+o.id
-  const count=Math.min(4,Math.max(1,o.items[0].qty))
+  const drinks:DrinkLine[]=[]
+  for(const [i,row] of o.items.entries()){
+    const item=g.products.find(z=>z.id===row.productId)
+    if(item?.temp)drinks.push({p:item,modifier:lineRequest(o,i),qty:row.qty})
+  }
+  const count=Math.min(4,drinks.reduce((n,d)=>n+d.qty,0))
+  const extra=o.items.length>drinks.length
   const gift=o.items.some(item=>g.products.some(z=>z.id===item.productId&&z.category==='merch'))
-  const tray=!!p.temp&&(count>1||o.items.length>1)
+  const tray=!!p.temp&&(count>1||extra)
   const bag=!p.temp
   root.userData={kind:bag?'bag':tray?'tray':'cup',grip:0,radius:0,gifts:gift}
   if(bag)parcel(root,g,gift)
   else{
-    const extra=o.items.length>1
-    Object.assign(root.userData,cups(root,g,p,o,count,extra))
+    Object.assign(root.userData,cups(root,g,o,drinks,count,extra))
     if(tray){
       const d=resolveDesign(g.decor.theme,g.decor.design)
       const pulp=mat(o.takeaway?0xc09761:d.wood,.72)

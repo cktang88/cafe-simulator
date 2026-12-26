@@ -41,3 +41,31 @@ test('orders keep individual seals and leave with the correct package, even at t
         }
   assert.equal(carryOrder(g,{...example,items:[]}),undefined)
 })
+
+test('a tray holds the ordered drinks in ticket order without an imaginary food packet',()=>{
+  const g=createGame()
+  openDay(g)
+  const line=(id:string,modifier:string)=>({productId:id,name:id,price:4,qty:1,...(modifier?{modifier}:{})})
+  const drinks=[line('espresso-hot',''),line('latte-iced','Oat milk'),line('matcha-iced','Light ice')]
+  for(const takeaway of [true,false])for(const extra of [true,false]){
+    const items=extra?[...drinks,line('cookie','')]:drinks
+    const tray=carryOrder(g,{...g.orders[0],takeaway,party:3,items})!
+    assert.equal(tray.userData.kind,'tray')
+    const prefix=takeaway?'takeaway-':'ceramic-'
+    const cups=tray.children.filter(c=>c.name.startsWith(prefix))
+    assert.deepEqual(cups.map(c=>c.name),drinks.map(d=>prefix+d.productId))
+    assert.equal(!!tray.getObjectByName('folded-packet'),extra)
+    const spots=cups.map(c=>c.position)
+    for(const [i,spot] of spots.entries())for(const other of spots.slice(i+1))
+      assert.ok(spot.distanceTo(other)>.104)
+    let draws=0
+    const seals=new Set<T.Material>()
+    tray.traverse(m=>{
+      if(m instanceof T.Mesh)draws++
+      if(m instanceof T.Mesh&&m.name==='cup-seal')seals.add(m.material)
+    })
+    assert.equal(seals.size,+takeaway)
+    assert.ok(draws<=23,'unexpected draw calls '+draws)
+    dispose(tray)
+  }
+})
