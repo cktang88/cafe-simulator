@@ -1,4 +1,4 @@
-import { assignSeats, hasOutlet, wouldShare } from './tables'
+import { assignSeats, hasOutlet, sharesSmallTable, wouldShare } from './tables'
 import { greeting } from './dialogue'
 import { allowsLaptops, defaultHouse, intention, preferenceRoll, respondToNoise } from './house'
 import { bases, campaigns } from './catalog'
@@ -420,8 +420,7 @@ export function arrive(g: Game, tutorial = false): void {
   let seat=wantsSeat
   let context=''
   let action=intention(g,name,profile.name,party)
-  const permitsSharing=preferenceRoll(name,259)<(action==='read'||action==='laptop'?.35:.69)
-  const places=()=>assignSeats(g,party,action,'ordinary',permitsSharing)
+  const places=()=>assignSeats(g,party,action,'ordinary',sharesSmallTable(name,action))
   let chairs:string[]=[]
   if(main.category!=='merch'){
     if(rule.service==='takeaway'&&seat){

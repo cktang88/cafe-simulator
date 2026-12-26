@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {createGame,openDay,finishOrder,startOrder,serveOrder,setHouse,validateGame,seats,occupied} from './index'
 import {arrive} from './customers'
 import {resolveDesign} from './design'
-import {assignSeats,floorNotes,focusSpot,hasOutlet,validReservations} from './tables'
+import {assignSeats,floorNotes,focusSpot,hasOutlet,sharesSmallTable,validReservations} from './tables'
 import {seating} from '../world/seating'
 import type {Guest} from './types'
 
@@ -133,4 +133,41 @@ test('concealed acoustic lining affects voices and a worker packing up stops typ
   respondToNoise(g)
   assert.equal(activityNow(g,worker),'break')
   assert.equal(atmosphere(g).laptops,0)
+})
+
+test('ask first respects both sides of a request before and after handoff',()=>{
+  const g=createGame(28)
+  g.decor.layout.fill(null)
+  g.decor.layout[0]='bistro'
+  assert.equal(setHouse(g,{service:'here',sharing:'open'}),null)
+  assert.equal(openDay(g),null)
+  const booked=g.orders[0]
+  assert.ok(booked&&!booked.takeaway)
+  Object.assign(booked,{party:1,customer:'Theo',activity:'read',chairs:['0-0']})
+  assert.equal(sharesSmallTable('Theo','read'),false)
+  assert.equal(sharesSmallTable('Theo','break'),true)
+  assert.deepEqual(assignSeats(g,1,'phone'),[])
+  booked.activity='break'
+  assert.deepEqual(assignSeats(g,1,'phone'),['0-1'])
+  assert.deepEqual(assignSeats(g,1,'phone','ordinary',false),[])
+  g.orders=[]
+  g.guests.push({...booked,until:g.time+30,activity:'laptop'})
+  assert.deepEqual(assignSeats(g,1,'phone'),[])
+  g.decor.layout[1]='bistro'
+  assert.ok(assignSeats(g,1,'break')[0].startsWith('1-'))
+  g.decor.layout[1]=null
+  g.decor.layout[0]='communal'
+  assert.equal(assignSeats(g,3,'chat').length,3)
+  assert.deepEqual(g.guests[0].chairs,['0-0'])
+})
+
+test('a third party at a bench still needs consent from its other two occupants',()=>{
+  const g=createGame()
+  g.decor.layout.fill(null)
+  g.decor.layout[3]='bench'
+  assert.equal(setHouse(g,{sharing:'open'}),null)
+  g.guests=['Hana','Ethan'].map((customer,i)=>({customer,party:1,portrait:i,chairs:['3-'+i],until:480}))
+  assert.deepEqual(assignSeats(g,1,'phone'),[])
+  g.guests[1].customer='Carmen'
+  assert.deepEqual(assignSeats(g,1,'phone'),['3-2'])
 })

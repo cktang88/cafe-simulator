@@ -1,5 +1,6 @@
 import { floorNotes, focusSpot } from './tables'
-import {adjustReputation,clamp,log} from './common'
+export {preferenceRoll} from './common'
+import {adjustReputation,clamp,log,preferenceRoll} from './common'
 import type {Activity, Game, Guest, House, Result} from './types'
 
 export const defaultHouse: Readonly<Required<House>> = Object.freeze({
@@ -58,15 +59,6 @@ export function atmosphere(g:Game){
   const noise=clamp((.16*seated+.44*queue+1.5*voices+1.34*prep*reflect+.23*laptops)/9,0,1)
   const label=noise<.18?'Quiet':noise<.4?'Low hum':noise<.71?'Lively':'Loud'
   return {seated,queue,voices,conversations,laptops,calls,prep,noise,label}
-}
-
-// Keep habits stable for a named guest while leaving the simulation RNG
-// untouched by frame rate, previews, dialogue and background animation.
-export function preferenceRoll(name:string,salt=0):number{
-  let n=11726813+salt
-  for(let i=0;i<name.length;i++)n=Math.imul(n^name.charCodeAt(i),16777619)
-  n=Math.imul(n^(n>>>16),0x21f0aaad)
-  return ((n^(n>>>15))>>>0)/4294967296
 }
 
 export function intention(g:Game,name:string,persona:string,party:number):Activity{

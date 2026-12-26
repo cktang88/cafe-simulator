@@ -90,3 +90,12 @@ export function recordLoss(g: Game, reason: LossReason, message: string): void {
   g.today.lost++
   log(g, message, 'loss')
 }
+
+// Keep habits stable for a named guest while leaving the simulation RNG
+// untouched by frame rate, previews, dialogue and background animation.
+export function preferenceRoll(name:string,salt=0):number{
+  let n=11726813+salt
+  for(let i=0;i<name.length;i++)n=Math.imul(n^name.charCodeAt(i),16777619)
+  n=Math.imul(n^(n>>>16),0x21f0aaad)
+  return ((n^(n>>>15))>>>0)/4294967296
+}

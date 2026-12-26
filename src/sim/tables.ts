@@ -1,5 +1,5 @@
 import {seating,type Seat} from '../world/seating'
-import {clamp} from './common'
+import {clamp,preferenceRoll} from './common'
 import {resolveDesign} from './design'
 import type {Activity,Decor,Game,Guest,Order} from './types'
 
@@ -55,7 +55,12 @@ export function hasOutlet(d:Decor,o:Order|Guest,member=0){
   return !!chair&&poweredChairs(d,inventory(d)).has(chair)
 }
 
-type Reservation=Pick<Guest,'chairs'|'party'>
+export function sharesSmallTable(name:string,activity?:Activity){
+  const working=activity==='read'||activity==='laptop'
+  return preferenceRoll(name,259)<(working?.35:.69)
+}
+
+type Reservation=Pick<Guest,'chairs'|'party'|'customer'|'activity'>
 function reservations(g:Game):Reservation[]{
   return [...g.guests,...g.orders.filter(o=>!o.takeaway)]
 }
@@ -83,14 +88,23 @@ export function assignSeats(g:Game,count:number,activity:Activity,need:Need='ord
   if(count<1||!Number.isInteger(count))return []
   let legacy=0
   const taken=new Set<string>()
+  // A reservation includes the guest still in the queue. Checking both
+  // sides now avoids changing the table when the earlier drink is ready.
+  const closed=new Set<number>()
   for(const r of reservations(g)){
     if(!r.chairs){legacy+=r.party;continue}
-    for(const id of r.chairs)taken.add(id)
+    for(const id of r.chairs){
+      taken.add(id)
+      if(!sharesSmallTable(r.customer,r.activity))closed.add(Number(id.split('-')[0]))
+    }
   }
   const all=inventory(g.decor)
   const wiredSeats=activity==='laptop'?poweredChairs(g.decor,all):null
   const unticketed=all.filter(s=>!taken.has(s.id))
-  for(const s of unticketed.slice(0,legacy))taken.add(s.id)
+  for(const s of unticketed.slice(0,legacy)){
+    taken.add(s.id)
+    closed.add(s.slot)
+  }
   const free=unticketed.slice(legacy)
   if(free.length<count)return []
   const policy=g.house?.sharing??'shared'
@@ -101,7 +115,7 @@ export function assignSeats(g:Game,count:number,activity:Activity,need:Need='ord
     const id=g.decor.layout[lead.slot]
     const {desk,atWindow,nearBar}=placeFeatures(g.decor,lead.slot)
     const neighbours=busy.get(lead.slot)??0
-    if(neighbours&&(policy==='private'||id!=='communal'&&(policy!=='open'||!shareSmall)))continue
+    if(neighbours&&(policy==='private'||id!=='communal'&&(policy!=='open'||!shareSmall||closed.has(lead.slot))))continue
     if(need==='window'&&!atWindow||need==='groupTable'&&!desk||
       need==='outlet'&&!wiredSeats?.has(lead.id)||need==='quiet'&&nearBar)continue
     // Friends stay together. A couple of empty chairs across the room
