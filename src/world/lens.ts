@@ -103,16 +103,34 @@ void main(){
 }
 `
 
+// Scenes and their cast, lighting and camera detail rules can stay warm
+// between visits. All rooms share a single camera and set of render targets.
+export class Stage {
+ readonly scene=new T.Scene()
+ readonly staticRoot=new T.Group()
+ readonly actors=new T.Group()
+ readonly detail:((camera:T.PerspectiveCamera)=>void)[]=[]
+ readonly config={night:{value:0},rain:{value:0}}
+ constructor(){
+  this.scene.add(this.staticRoot,this.actors)
+ }
+}
+
 // The camera can move, but most of a shift is spent at one station. Preserve
 // the opaque scene and its depth until the view, room or lighting changes.
 // Cost while serving scales with the animated cast instead of all the fixtures.
 export class Lens {
  readonly renderer:T.WebGLRenderer
  readonly camera=new T.PerspectiveCamera(58,1,.014,70)
- readonly scene=new T.Scene()
- readonly staticRoot=new T.Group()
- readonly actors=new T.Group()
- readonly detail:((camera:T.PerspectiveCamera)=>void)[]=[]
+ private stage=new Stage()
+ get scene(){return this.stage.scene}
+ get staticRoot(){return this.stage.staticRoot}
+ get actors(){return this.stage.actors}
+ get detail(){return this.stage.detail}
+ select(stage:Stage){
+  this.stage=stage
+  Object.assign(this.config,stage.config)
+ }
  readonly software:boolean
  quality=true
  private raw:T.WebGLRenderTarget
@@ -128,7 +146,7 @@ export class Lens {
    src:{value:null as null|T.Texture},depth:{value:null as null|T.Texture},
    pixel:{value:new T.Vector2(1,1)},clip:{value:new T.Vector2(.014,70)},
    focus:{value:2},aperture:{value:1.6},exposure:{value:.82},quality:{value:1},
-   night:{value:0},rain:{value:0}
+   ...this.stage.config
  }
  private readonly borrowed:boolean
  constructor(canvas:HTMLCanvasElement,quality=true,existing?:T.WebGLRenderer){
@@ -149,7 +167,6 @@ export class Lens {
   this.full.add(this.screen)
   this.full.matrixWorldAutoUpdate=false
   this.screen.frustumCulled=false
-  this.scene.add(this.staticRoot,this.actors)
   const make=(code:string,depthWrite=false)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:code,uniforms:this.config,depthWrite,depthTest:depthWrite})
   this.post=make(optics);this.blit=make(composite,true);this.output=make(show)
   if(this.software)this.post.defines.SOFTWARE_OPTICS=1
@@ -214,6 +231,11 @@ export class Lens {
  dispose(){
   this.raw.dispose();this.cached.dispose();this.composed.dispose()
   this.screen.geometry.dispose();this.blit.dispose();this.post.dispose();this.output.dispose()
-  if(!this.borrowed)this.renderer.dispose()
+  if(!this.borrowed){
+    // The same canvas can be used again after changing graphics mode.
+    // Reset pixel unpack flags before Three creates placeholder 3D textures.
+    if(!this.renderer.getContext().isContextLost())this.renderer.resetState()
+    this.renderer.dispose()
+  }
  }
 }

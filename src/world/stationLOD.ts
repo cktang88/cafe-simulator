@@ -67,7 +67,7 @@ export function stationLevels(group:T.Group,bytes:ArrayBuffer){
   }
 }
 
-export function stationLOD(lens:Lens,group:T.Group,id:Station){
+export function stationLOD(lens:Pick<Lens,'detail'>,group:T.Group,id:Station){
   if(typeof window!=='undefined'&&import.meta.env?.BASE_URL){
     // A missing or outdated optimization must never hide the real machine.
     loading(indices(id).then(data=>{

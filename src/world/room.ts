@@ -14,7 +14,7 @@ import {place,vec,group} from './build'
 import {fixtures,props,barX,barY,teaX,teaY,teaZ} from './shop'
 import {createCast} from './cast'
 import type {Game,Order} from '../sim'
-import type {Lens} from './lens'
+import type {Lens,Stage} from './lens'
 
 export type View='floor'|'bar'|'tea'|'stock'|'kitchen'
 export const backroom=(s:string)=>s==='kitchen'||s==='stock'
@@ -44,7 +44,8 @@ export function aim(l:Lens,mode:View,guest=false){
  }
  c.updateProjectionMatrix()
 }
-export async function room(l:Lens,g:Game,mode:View,softwareShaders=false){
+type RoomView=Stage & Pick<Lens,'camera'|'quality'|'software'>
+export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  const root=l.staticRoot,back=backroom(mode)
  const lighting=await light(l.scene,back,softwareShaders)
  let syncDisplays:()=>boolean=()=>false
