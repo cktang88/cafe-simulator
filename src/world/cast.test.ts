@@ -287,6 +287,7 @@ test('an answer waits for the menu to close, plays once, then gives way to the n
     await run(4)
     const data=find(order.customer).userData
     assert.equal(data.talking,false)
+    assert.equal(data.holdPose,!quality)
     Object.assign(order,{reply,engaged,answer:'That sounds just right, thank you.'})
     await run(5,order,false)
     assert.equal(data.replyAge,0)
@@ -295,6 +296,7 @@ test('an answer waits for the menu to close, plays once, then gives way to the n
     assert.equal(data.reply,reply)
     assert.equal(data.engaged,engaged)
     assert.equal(data.talking,true)
+    assert.equal(data.holdPose,!quality)
     assert.equal(data.replyStrength,1)
     const start=data.replyAge
     await run(4,order,false)

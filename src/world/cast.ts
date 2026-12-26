@@ -641,6 +641,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const greeting=l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
     const talk=talkingTo?dialogueAge<utterance&&dialogueAge>.1:
       answering?playing&&data.replyStrength>.15:greeting&&!a.reply
+    // A still update can be held for an entire exchange on low power.
+    data.holdPose=!l.quality||!playing
     person.update(playing?Math.min(.51,a.steps):0,a.moving,talk)
     if(a.staff){
       const p=a.job?.product

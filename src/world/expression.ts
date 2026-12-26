@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {character} from '../sim/dialogue'
+import {preferenceRoll} from '../sim/common'
 import type { Role, Work } from './people'
 import {bowl,tray} from './workPose'
 import type {GuestLook} from './guestPose'
 import {speechAt,type TableMoment} from './guestMotion'
 
 type Mood = TableMoment & {customer?:string, checking?:boolean,atTill?:boolean,ownerPoint?:T.Vector3, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3,
-  cupConcern?:number,cupGlance?:number}
+  cupConcern?:number,cupGlance?:number,holdPose?:boolean}
 
 // Eyelashes are part of the hair cutout mesh. They have their own shape
 // deltas for blink, squint and cheek rise, with a different target order.
@@ -50,7 +51,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   const owner=new T.Vector3(),origin=new T.Vector3(),point=new T.Vector3(),aim=new T.Vector3(),axis=new T.Vector3()
   const joint=new T.Quaternion(),correction=new T.Quaternion()
   let station=0,task=0,partner=0
-  const lidInterval = 3.15 + 1.66 * seed
+  let lidInterval = 3.15 + 1.66 * seed
+  let lidPhase=0,gazePhase=0
   const restingLids = relaxedLids(rig,key,seed)
   // A register guest's eyes are ~1.7 m from the barista. The two eyes
   // converge separately by about one degree at that distance.
@@ -75,18 +77,26 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const bite=desk?.snack
     speech*=(1-sip)*(1-(bite?.chew??0))
     if(role!=='staff')partner=T.MathUtils.damp(partner,company?mood.partner??0:0,6,dt)
-    const phase = (time + .18 * Math.sin(time * .91) + .09 * Math.cos(time * 1.39)) % lidInterval - 1.5
-    const blink = smooth(phase, -.093, -.012) * (1 - smooth(phase, .01, .136))
+    if(mood.customer!==visitor){
+      visitor=mood.customer
+      tone=visitor&&role==='guest'?character({customer:visitor}):undefined
+      // Companions can share a booking name and a body capture. Keep
+      // their blinks and changes of fixation independent at the table.
+      const group=(mood.member??0)*313
+      lidPhase=visitor?4*preferenceRoll(visitor,712+group):0
+      gazePhase=visitor?5*preferenceRoll(visitor,840+group):0
+      lidInterval=3.15+1.66*seed+(visitor ? .96*(preferenceRoll(visitor,608+group)-.5) : 0)
+    }
+    const phase = (time + lidPhase + .18 * Math.sin(time * .91) + .09 * Math.cos(time * 1.39)) % lidInterval - 1.5
+    // A held pose retains squint, raised cheeks, task gaze and the
+    // reaction to a cup. Only the fleeting reflex blink is suppressed.
+    const blink = mood.holdPose?0:smooth(phase, -.093, -.012) * (1 - smooth(phase, .01, .136))
     shape[morph.blink] = restingLids + (1 - restingLids) * blink
     const response=mood.replyStrength??0
     const responseTime=mood.replyAge??0
     const reluctant=mood.reply==='chat'&&!mood.engaged?response:0
     const issue=mood.cupConcern??0
     concern=dt?T.MathUtils.damp(concern,issue,12,dt):issue
-    if(mood.customer!==visitor){
-      visitor=mood.customer
-      tone=visitor&&role==='guest'?character({customer:visitor}):undefined
-    }
     // A confirmed order reassures a particular guest. A brisk exchange
     // lands especially well for people who prefer a quick interaction.
     const relief=mood.reply==='confirm'?(tone==='particular'?.84:.44):
@@ -153,7 +163,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const call=desk?.call??0
     const focus = (role==='seated'?1:attention) * (1 - step) *
       Math.min(1,Math.max(contact,(role==='seated'?0:standing)+company+call+sip))
-    const glance = Math.tanh(5 * Math.sin(time * 1.34))
+    const gazeTime=time+gazePhase
+    const glance = Math.tanh(5 * Math.sin(gazeTime * 1.34))
     // A guest behind the person ordering may glance at the menu or
     // someone moving in the room. Keep the speaker's gaze on the till.
     const waiting=role==='guest'&&mood.main===false&&!mood.ready&&seated<.01
@@ -222,9 +233,9 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     // Alternate fixation between the two eyes with brief, irregular
     // saccades. Move the target for both eyes together to preserve vergence.
     if(visiting){
-      const sweep=Math.sin(2.34*time+seed*3.5)+.37*Math.sin(4.72*time)
+      const sweep=Math.sin(2.34*gazeTime+seed*3.5)+.37*Math.sin(4.72*gazeTime)
       owner.x+=.014*Math.tanh(8*sweep)
-      owner.y-=.009*smooth(Math.sin(1.52*time+.52*Math.sin(3.12*time)),.72,.95)
+      owner.y-=.009*smooth(Math.sin(1.52*gazeTime+.52*Math.sin(3.12*gazeTime)),.72,.95)
     }
     lashes?.()
     for (let i = 0; i < 2; i++) {
