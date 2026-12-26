@@ -52,6 +52,17 @@ test('a silent actor cannot pan the other table and a speaking partner takes ove
   assert.ok(Math.abs(fieldFor(party,'conversation',undefined,two).pan)<.002)
 })
 
+test('visiting one party quiets both its speaker and their friends without muting the next table',()=>{
+  const person=(customer:string,checking=false,interrupted=false)=>({visible:true,userData:{
+    customer,checking,interrupted,activity:'seated',pastime:'chat',tableVoice:.73,
+  }})
+  for(const moving of [true,false]){
+    const gains=tableGains([person('Mei',true),person('Mei',false,true),person('Ivy')],moving)
+    assert.equal(gains.get('Mei'),0)
+    assert.equal(gains.get('Ivy'),1)
+  }
+})
+
 test('a takeout ticket, reserved laptop, caller, and active laptop have different sound',()=>{
   const g=floor()
   g.orders.push({status:'waiting',takeaway:true} as Order)
