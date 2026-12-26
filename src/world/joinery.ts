@@ -80,12 +80,13 @@ export function frame(g:T.Group,m:Palette,w:number,depth:number,high:number,shar
         const metal=m.iron
         line(f,metal,[[-i*.013,high,0],[0,.054,0],[-i*.015,.01,-j*.011],[-i*.032,.053,-j*.022],
           [-i*.118,high,-j*.081]],.0105,7,15)
+        cyl(f,metal,-i*.016,.008,-j*.011,.018,.016,.014,9)
         cyl(f,metal,-i*.065,high-.008,-j*.046,.084,.018,.084,18)
       }else{
         rod(f,m.trim,[0,.009,0],[-i*.047,high,-j*.057],.019,.046,12)
-        cyl(f,m.brass,-i*.003,.039,-j*.003,.022,.072,.023,12)
+        cyl(f,m.brass,-i*.003,.036,-j*.003,.022,.072,.023,12)
       }
-      shade(f,0,0,0,.15,.17,.68)
+      shade(f,kind==='hairpin'?-i*.016:0,0,kind==='hairpin'?-j*.011:0,.11,.115,.63,.28)
     }
   }
 }

@@ -30,8 +30,8 @@ export function chairs(g:T.Group,m:Palette,x:number,z:number,yaw:number,stool=fa
  for(const i of [-1,1])for(const j of [-1,1]){
    const l:Point=[i*.178,.012,j*.165],top:Point=[i*.122,height,j*.129]
    rod(f,timber,l,top,.017,.024,10)
-   cyl(f,m.brass,l[0],.022,l[2],.018,.037,.018,10)
-   shade(f,l[0],0,l[2],.116,.11,.72)
+   cyl(f,m.brass,l[0],.019,l[2],.018,.038,.018,10)
+   shade(f,l[0],0,l[2],.086,.086,.69,.28)
  }
  const hoop=shape(f,new T.TorusGeometry(.208,.011,7,32),stool?m.brass:timber,0,.192,0)
  hoop.rotation.x=Math.PI/2
@@ -39,7 +39,7 @@ export function chairs(g:T.Group,m:Palette,x:number,z:number,yaw:number,stool=fa
  const cushion=group(f,0,height,0)
  lathe(cushion,m.seat,[[0,0],[r*.91,0],[r,.01],[r,.03],[r-.017,.04],[r-.045,.042],[0,.045]],32)
  if(!stool)chairBack(f,m)
- shade(f,0,.0002,0,.86,.82,.34)
+ shade(f,0,.0002,0,1.06,.93,.32)
 }
 function setting(g:T.Group,m:Palette,x:number,y:number,z:number,i:number){
  const kind=m.design.arrangement
@@ -67,7 +67,7 @@ function table(g:T.Group,m:Palette,size:number,shared:boolean,i:number){
  const w=shared?1.42:size*2,depth=shared?.72:size*2
  const h=tabletop(g,m,.753,w,depth,shared)
  frame(g,m,w,depth,h,shared)
- shade(g,0,0,0,1.33,1.33,.21)
+ shade(g,0,0,0,w*2.1,depth*2.3,.26)
  setting(g,m,.018,.754,.03,i)
 }
 function couch(g:T.Group,m:Palette,bench:boolean){
