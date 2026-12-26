@@ -1,0 +1,74 @@
+import * as T from 'three'
+
+export type Finish =
+  'satin'|'matte'|'rubber'|'steel'|'chrome'|'iron'|'brass'|'copper'|
+  'wood'|'beech'|'plaster'|'tile'|'concrete'|'marble'|'pottery'|
+  'glass'|'smoke'|'milk'|'crumb'|'glaze'|'towel'|'rug'|'flour'|'leaf'|
+  'sky'|'fall'|'glow'|'heat'|'cool'|'paper'
+
+function texture(name: string, color=false) {
+  if (typeof document==='undefined') return new T.Texture()
+  const map=new T.TextureLoader().load((import.meta.env?.BASE_URL ?? 'public/')+'back/'+name+'.webp',()=>{})
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.anisotropy = 4
+  if (color) map.colorSpace = T.SRGBColorSpace
+  return map
+}
+
+const linear = (r:number,g:number,b:number) => new T.Color().setRGB(r,g,b)
+
+export function finish(kind: Finish): T.Material {
+  function standard(props: T.MeshStandardMaterialParameters) {
+    return new T.MeshStandardMaterial({name:kind,vertexColors:true,...props})
+  }
+  function mapped(name:string, scale:number, roughness:number, color=linear(1,1,1)) {
+    return standard({
+      color, map:texture(name+'-d',true), roughnessMap:texture(name+'-r'), roughness,
+      normalMap:texture(name+'-n'), normalScale:new T.Vector2(scale,scale),
+    })
+  }
+  switch (kind) {
+    case 'wood': return mapped('wood',.7, .94, linear(1.7,1.75,1.7))
+    case 'beech': return mapped('wood',.45,.64,linear(4.9,6,5.8))
+    case 'plaster': return mapped('plaster',.76, .9, linear(2.27,2.05,1.88))
+    case 'tile': return mapped('tile',.86,.94,linear(.78,.64,.53))
+    case 'concrete': return mapped('concrete',.76,.79,linear(1.8,1.56,1.37))
+    case 'marble': return standard({map:texture('marble-d',true),color:0xfff0db,
+      roughnessMap:texture('marble-r'), roughness:.69, metalness:.09})
+    case 'steel': return standard({color:0xf4f2ed, metalness:.92, roughness:.68,
+      roughnessMap:texture('steel-r'),normalMap:texture('steel-n'),normalScale:new T.Vector2(.68,.68)})
+    case 'iron': return standard({color:0x4c4238, roughness:.38, metalness:.78})
+    case 'chrome': return standard({color:0xf3f4ef, metalness:.98, roughness:.145})
+    case 'copper': return standard({color:0xf39866, metalness:.96, roughness:.21})
+    case 'brass': return standard({color:0xf7ba64, metalness:.94, roughness:.205})
+    case 'pottery': return standard({color:0xfffbf1, roughness:.21, metalness:.025})
+    case 'glass':
+    case 'smoke': return standard({
+      color:kind==='glass'?0xdcf2e8:0x453429, transparent:true, roughness:.068,
+      metalness:.15, envMapIntensity:2.1, opacity:kind==='glass'?.14:.29, depthWrite:false,
+    })
+    case 'milk': return standard({roughness:.31,color:0xfff1cc})
+    case 'crumb': return standard({map:texture('crumb-d',true), roughness:.82, side:T.DoubleSide})
+    case 'glaze': return standard({map:texture('crumb-d',true), roughness:.28, metalness:.066})
+    case 'leaf': return standard({map:texture('leaf-d',true), roughness:.365, side:T.DoubleSide})
+    case 'towel': case 'rug': return standard({
+      map:texture(kind+'-d',true), normalMap:texture('linen-n'), normalScale:new T.Vector2(.72,.72),
+      side:T.DoubleSide, roughness:.91,
+    })
+    case 'paper': return standard({roughness:.81, map:texture('crumb-d',true), side:T.DoubleSide})
+    case 'flour': return standard({
+      map:texture('flour',true), roughness:.87, transparent:true, depthWrite:false,
+    })
+    case 'glow': return standard({color:0xd39146, roughness:.15, emissive:linear(2.14,1.04,.32),metalness:.13})
+    case 'sky': case 'fall': case 'heat': case 'cool': {
+      const color = {
+        sky:linear(4.7,3.95,2.45), fall:linear(2.65,2.17,1.56),
+        heat:linear(5.2,2.4,.68), cool:linear(2.85,3.15,3.1),
+      }[kind]
+      return new T.MeshBasicMaterial({vertexColors:true,color,side:T.DoubleSide})
+    }
+    case 'matte': return standard({roughness:.74})
+    case 'rubber': return standard({color:0x231f1a, roughness:.6})
+    default: return standard({roughness:.38})
+  }
+}
