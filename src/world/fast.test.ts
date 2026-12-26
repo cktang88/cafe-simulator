@@ -113,7 +113,8 @@ test('local lighting hooks, transparency and instanced alpha-cutout shadows surv
     const proxy=converted(mesh)
     const shader={vertexShader:proxy.vertexShader,fragmentShader:proxy.fragmentShader}
     Reflect.apply(proxy.onBeforeCompile,proxy,[shader,{}])
-    assert.doesNotMatch(shader.vertexShader+shader.fragmentShader,/#include/)
+    assert.doesNotMatch(shader.vertexShader,/#include <begin_vertex>/)
+    assert.doesNotMatch(shader.fragmentShader,/#include/)
     assert.match(shader.fragmentShader,mesh===a?/backSource/:/shopLight/)
   }
   end(scene)
@@ -144,5 +145,31 @@ test('repeated wood scans share storage while retaining per-surface UV matrices'
   assert.equal(b.uMapTransform.value.elements[0],.5)
   end(scene)
   assert.notEqual(wide.material.map,narrow.material.map)
+  f.dispose()
+})
+
+test('body and facial variants preserve bone, blink and smile inputs on a shared material',()=>{
+  const scene=new T.Scene()
+  const skin=new T.MeshStandardMaterial()
+  const geo=new T.BoxGeometry()
+  const faceGeo=geo.clone()
+  faceGeo.morphAttributes.position=[geo.attributes.position.clone(),geo.attributes.position.clone()]
+  faceGeo.morphAttributes.normal=[geo.attributes.normal.clone(),geo.attributes.normal.clone()]
+  const body=new T.SkinnedMesh(geo,skin),face=new T.SkinnedMesh(faceGeo,skin)
+  face.morphTargetInfluences![0]=.72
+  scene.add(body,face)
+  const f=fast(scene)
+  begin(scene)
+  const bodyDraw=converted(body),faceDraw=converted(face)
+  assert.notEqual(bodyDraw,faceDraw)
+  assert.equal(bodyDraw.defines.USE_SKINNING,1)
+  assert.equal(bodyDraw.defines.USE_MORPHTARGETS,undefined)
+  assert.equal(faceDraw.defines.USE_SKINNING,1)
+  assert.equal(faceDraw.defines.MORPHTARGETS_COUNT,2)
+  assert.equal(faceDraw.defines.MORPHTARGETS_TEXTURE_STRIDE,2)
+  assert.equal(faceDraw.defines.USE_MORPHNORMALS,1)
+  end(scene)
+  assert.equal(face.morphTargetInfluences![0],.72)
+  assert.equal(face.material,skin)
   f.dispose()
 })

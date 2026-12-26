@@ -15,9 +15,19 @@ const matrix=(tex?:T.Texture|null)=>{
   return tex.matrix
 }
 const precision='precision highp float;\nprecision highp int;\n'
-const slots=/#include <(?:begin_vertex|map_fragment|emissivemap_fragment|opaque_fragment)>/g
+const slots=/#include <(?:begin_vertex|map_fragment|roughnessmap_fragment|emissivemap_fragment|opaque_fragment)>/g
 
-function surface(source:Surface,mode:number,light:FastLight,{sampler}:FastTextures){
+function variant(mesh:T.Mesh){
+  const mode=mesh instanceof T.InstancedMesh?(mesh.instanceColor?'tinted':'instances')
+    :mesh instanceof T.SkinnedMesh?'skeleton':'still'
+  const count=mesh.morphTargetInfluences?.length
+  if(!count)return mode
+  const morph=mesh.geometry.morphAttributes
+  return [mode,count,morph.color?3:morph.normal?2:1].join('/')
+}
+
+function surface(source:Surface,key:string,light:FastLight,{sampler}:FastTextures){
+  const [mode,count,stride]=key.split('/')
   const m=source as T.MeshStandardMaterial
   const uniforms={
     ...light.uniforms,
@@ -30,8 +40,15 @@ function surface(source:Surface,mode:number,light:FastLight,{sampler}:FastTextur
     uExtra:{value:new T.Vector4()},uGlow:{value:new T.Color()},
   }
   const defines:Record<string,number>={}
-  if(mode)defines.INSTANCES=1
-  if(mode===2)defines.INSTANCE_TINT=1
+  if(mode==='instances'||mode==='tinted')defines.INSTANCES=1
+  if(mode==='tinted')defines.INSTANCE_TINT=1
+  if(mode==='skeleton')defines.USE_SKINNING=1
+  if(count){
+    defines.USE_MORPHTARGETS=1
+    defines.MORPHTARGETS_COUNT=Number(count)
+    defines.MORPHTARGETS_TEXTURE_STRIDE=Number(stride)
+    if(Number(stride)>1)defines.USE_MORPHNORMALS=1
+  }
   if(m.alphaTest>0)defines.CUTOUT=1
   const proxy=new T.RawShaderMaterial({
     name:'Café surface',glslVersion:T.GLSL3,uniforms,defines,
@@ -75,7 +92,7 @@ function surface(source:Surface,mode:number,light:FastLight,{sampler}:FastTextur
     uniforms.uSurfaceTransform.value=matrix(surface)
     uniforms.uUV.value.set(map?.channel??0,normalMap?.channel??0,surface?.channel??0,m.side===T.BackSide?-1:1)
     uniforms.uBase.value.set(color.r,color.g,color.b,m.transparent?m.opacity:1)
-    uniforms.uFlags.value.set(+!!map,+!!roughnessMap,+!!normalMap,+(m.vertexColors||mode===2))
+    uniforms.uFlags.value.set(+!!map,+!!roughnessMap,+!!normalMap,+(m.vertexColors||mode==='tinted'))
     uniforms.uParams.value.set(m.roughness??1,m.metalness??0,m.alphaTest,+(source instanceof T.MeshBasicMaterial))
     uniforms.uExtra.value.set(+!!metalnessMap,normalScale?.x??1,normalScale?.y??1,+!!m.emissiveMap)
     if(m.emissive)uniforms.uGlow.value.copy(m.emissive).multiplyScalar(m.emissiveIntensity)
@@ -89,7 +106,7 @@ function surface(source:Surface,mode:number,light:FastLight,{sampler}:FastTextur
 export function fast(scene:T.Scene,root:T.Object3D=scene){
   const light=fastLight(scene)
   const textures=fastTextures()
-  const cache=new Map<Surface,Map<number,ReturnType<typeof surface>>>()
+  const cache=new Map<Surface,Map<string,ReturnType<typeof surface>>>()
   const release=(event:{target:T.Material})=>{
     const source=event.target as Surface
     source.removeEventListener('dispose',release)
@@ -97,7 +114,7 @@ export function fast(scene:T.Scene,root:T.Object3D=scene){
     cache.delete(source)
   }
   let frame=0
-  function convert(m:T.Material,mode:number){
+  function convert(m:T.Material,mode:string){
     if(!(m instanceof T.MeshStandardMaterial||m instanceof T.MeshBasicMaterial||m instanceof T.MeshLambertMaterial))return m
     let variants=cache.get(m)
     if(!variants){
@@ -110,8 +127,8 @@ export function fast(scene:T.Scene,root:T.Object3D=scene){
   }
   const meshes:T.Mesh[]=[],originals:Draw[]=[]
   function swap(o:T.Object3D){
-    if(!(o instanceof T.Mesh)||o instanceof T.SkinnedMesh||o instanceof T.BatchedMesh||o.morphTargetInfluences)return
-    const mode=o instanceof T.InstancedMesh?(o.instanceColor?2:1):0
+    if(!(o instanceof T.Mesh)||o instanceof T.BatchedMesh)return
+    const mode=variant(o)
     const m=o.material
     meshes.push(o)
     originals.push(m)

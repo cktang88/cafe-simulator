@@ -7,6 +7,15 @@ in vec3 normal;
 in vec2 uv;
 in vec2 uv1;
 in vec3 color;
+#ifdef USE_SKINNING
+  in vec4 skinIndex;
+  in vec4 skinWeight;
+  #include <skinning_pars_vertex>
+#endif
+#ifdef USE_MORPHTARGETS
+  precision highp sampler2DArray;
+  #include <morphtarget_pars_vertex>
+#endif
 #ifdef INSTANCES
 in mat4 instanceMatrix;
 #ifdef INSTANCE_TINT
@@ -35,8 +44,14 @@ out vec3 vViewPosition;
 out vec3 vShadow;
 void main(){
   #include <begin_vertex>
-  vec4 p=vec4(position,1.);
-  vec3 n=normal;
+  vec3 transformed=position,objectNormal=normal;
+  #include <morphtarget_vertex>
+  #include <morphnormal_vertex>
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <skinning_vertex>
+  vec4 p=vec4(transformed,1.);
+  vec3 n=objectNormal;
   #ifdef INSTANCES
     p=instanceMatrix*p;
     mat3 r=mat3(instanceMatrix);
@@ -139,8 +154,8 @@ vec3 encode(vec3 rgb){
 }
 void main() {
   vec4 diffuseColor=uBase;
-  vec4 albedo=uFlags.x>.5?texture(uMap,vMapUv):vec4(1.);
-  diffuseColor*=albedo;
+  vec4 baseMap=uFlags.x>.5?texture(uMap,vMapUv):vec4(1.);
+  diffuseColor*=baseMap;
   #include <map_fragment>
   #ifdef CUTOUT
     if(diffuseColor.a<uParams.z)discard;
@@ -153,10 +168,15 @@ void main() {
   float NV=max(.001,dot(n,v));
   float roughness=uParams.x;
   float roughnessFactor=clamp(roughness*(uFlags.y>.5?texture(uSurface,vSurfaceUv).g:1.),.0525,1.);
+  #ifdef USE_SKINNING
+    // people.ts writes the complexion mask at the roughness slot below.
+    float faceSkin=0.;
+  #endif
+  #include <roughnessmap_fragment>
   float metalnessFactor=uParams.y*(uExtra.x>.5?texture(uMetal,vSurfaceUv).b:1.);
   vec3 f0=mix(vec3(.04),diffuseColor.rgb,metalnessFactor);
   vec3 diffuse=diffuseColor.rgb*(1.-metalnessFactor);
-  vec3 totalEmissiveRadiance=uGlow*mix(vec3(1.),albedo.rgb,uExtra.w);
+  vec3 totalEmissiveRadiance=uGlow*mix(vec3(1.),baseMap.rgb,uExtra.w);
   #include <emissivemap_fragment>
   Direction directionalLights[1];
   directionalLights[0]=Direction(mat3(viewMatrix)*uSun,uSunLight);
@@ -164,11 +184,18 @@ void main() {
   vec3 outgoingLight=diffuseColor.rgb;
   if(uParams.w<.5){
     float NL=saturate(dot(n,uSun));
-    vec3 key=uSunLight*NL*visibility();
+    float sunMask=visibility();
+    vec3 key=uSunLight*NL*sunMask;
     vec3 irradiance=key;
     if(max3(key)>.001)reflectedLight.directSpecular+=key*direct(n,v,uSun,f0,NV,NL,roughnessFactor);
     float NF=saturate(dot(n,uFill));
     irradiance+=uFillLight*NF;
+    #ifdef USE_SKINNING
+      vec3 tint=vec3(.40,.19,.105);
+      vec3 warmSun=max(vec3(0.),(dot(n,uSun)+tint)/(1.+tint)-NL);
+      vec3 warmFill=max(vec3(0.),(dot(n,uFill)+tint)/(1.+tint)-NF);
+      irradiance+=.74*faceSkin*(warmSun*uSunLight*sunMask+warmFill*uFillLight);
+    #endif
     if(NF>.001)reflectedLight.directSpecular+=uFillLight*NF*direct(n,v,uFill,f0,NV,NF,roughnessFactor);
     for(int i=0;i<uPointCount;i++){
       vec3 toLight=uLightPoints[i].xyz-vWorld;
