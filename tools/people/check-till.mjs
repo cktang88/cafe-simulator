@@ -107,7 +107,7 @@ try{
       const r=y-project(mid.clone().setY(mid.y+.073))[1]
       const errors=[]
       if(!guest.visible||x<r||x>innerWidth-r||y<r||y>innerHeight-r)errors.push('off camera')
-      const selectors='.order-slip,.queue-item,.sheet,.dialogue,.unpause,.side-tools button,.shift-status,.clock,.brand-tag,.stats,.dock'
+      const selectors='.order-slip,.queue-item,.handoff,.sheet,.dialogue,.unpause,.side-tools button,.shift-status,.clock,.brand-tag,.stats,.dock'
       const resumeHeight=innerWidth<=760&&innerHeight>560?44:36
       for(const el of document.querySelectorAll(selectors)){
         const b=el.getBoundingClientRect()
@@ -128,13 +128,16 @@ try{
     // Swipe the queue, then tap the revealed portrait. Locator.click
     // would silently scroll it into view and mask broken touch scrolling.
     await page.setViewportSize({width:320,height:568})
-    const queue=page.locator('.queue')
+    const queue=page.locator('.queue-roll')
     const first=queue.locator('.queue-item').first()
     const last=queue.locator('.queue-item').last()
     await first.tap()
     assert.equal(await first.getAttribute('aria-pressed'),'true')
-    const b=await queue.boundingBox()
-    assert.ok((await last.boundingBox()).y>b.y+b.height)
+    const handoff=page.locator('.queue .handoff')
+    await handoff.waitFor()
+    assert.equal(await handoff.getAttribute('aria-label'),'Serve '+names.at(-1))
+    const b=await queue.boundingBox(),hidden=await last.boundingBox()
+    assert.ok(hidden.y+hidden.height>b.y+b.height)
     const cdp=await page.context().newCDPSession(page)
     const finger=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,
       touchPoints:y?[{x:b.x+b.width/2,y:b.y+y}]:[]})
@@ -142,18 +145,21 @@ try{
       await finger('touchStart',b.height-5)
       for(let i=1;i<=7;i++)await finger('touchMove',b.height-5-(b.height-9)*i/7)
       await finger('touchEnd')
-      await page.waitForFunction(()=>document.querySelector('.queue').scrollTop>0)
-      if((await last.boundingBox()).y<b.y+b.height-30)break
+      await page.waitForFunction(()=>document.querySelector('.queue-roll').scrollTop>0)
+      const q=await last.boundingBox()
+      if(q.y+q.height<b.y+b.height+1)break
     }
     await cdp.detach()
     await page.waitForFunction(()=>{
-      const b=document.querySelector('.queue').getBoundingClientRect()
+      const b=document.querySelector('.queue-roll').getBoundingClientRect()
       const q=Array.from(document.querySelectorAll('.queue-item')).at(-1).getBoundingClientRect()
       return q.bottom<=b.bottom+1
     })
+    assert.ok(await handoff.isVisible())
     const target=await last.boundingBox()
     await page.touchscreen.tap(target.x+target.width/2,target.y+target.height/2)
     await page.locator('.ticket .serve').waitFor()
+    assert.equal(await handoff.count(),0)
     assert.equal(await last.getAttribute('aria-pressed'),'true')
     assert.equal(await page.locator('.ticket .speaker span').innerText(),names.at(-1))
     console.log('320x568 revealed and selected the final ready guest by touch')
