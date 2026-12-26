@@ -1,0 +1,119 @@
+// Run node --import tsx tools/studio.mjs. WEBGL=1 includes live spatial
+// inspection, GPU synchronization and relocation of the shared shop canvas.
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+import {createGame,validateGame} from '../src/sim/index.ts'
+
+const live=!!process.env.WEBGL
+const server=process.env.URL?null:await createServer({cacheDir:'node_modules/.vite-studio',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
+await server?.listen()
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage',live?'--enable-unsafe-swiftshader':'--disable-webgl']})
+const page=await browser.newPage({viewport:{width:1400,height:856}})
+const start=performance.now()
+const time=(...s)=>console.log(Math.round((performance.now()-start)/1000),...s)
+const errors=[]
+page.setDefaultTimeout(live?160000:15000)
+page.on('pageerror',e=>{time(e.message);errors.push(e.message.slice(0,220))})
+page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url().slice(-100))})
+page.on('console',m=>{if(live&&m.type()==='error')time(m.text().slice(0,190))})
+const button=name=>page.getByRole('button',{name,exact:typeof name==='string'}).first()
+const click=name=>button(name).click()
+const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cafedays.state.v1')))
+const ready=async()=>{
+  if(live)await page.locator('.view-canvas[data-ready="true"][data-state=ready]').waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+}
+const shot=async(name)=>{
+  await ready()
+  await page.waitForTimeout(400)
+  await page.screenshot({path:'frames/studio-'+(live?'room-':'')+name+'.jpg',quality:94})
+  time(name)
+}
+async function fit(){
+  const bad=await page.evaluate(()=>{
+    const issues=[]
+    for(const q of ['.drawing-pages','.drawing-book>footer','.drawing-tools','.shot-select','.floor-drawing']){
+      const e=document.querySelector(q)
+      if(e&&e.scrollWidth>e.clientWidth+2)issues.push(q+' overflow by '+(e.scrollWidth-e.clientWidth))
+    }
+    for(const b of document.querySelectorAll('.drawing-book>footer button,.shot-select button,.drawing-tools button,.drawing-book nav button')){
+      const r=b.getBoundingClientRect()
+      if(r.left<-.5||r.right>innerWidth+.5)issues.push((b.textContent||b.title)+' outside viewport')
+      if(!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))issues.push((b.getAttribute('aria-label')||b.textContent)+' overlapped')
+    }
+    return issues
+  })
+  assert.deepEqual(bad,[])
+}
+try{
+  mkdirSync('frames',{recursive:true})
+  await page.addInitScript(({game,stage})=>{
+    if(!localStorage.getItem('cafedays.state.v1'))localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage}))
+  },{game:createGame(73),stage:live?'play':'menu'})
+  await page.goto(process.env.URL??server.resolvedUrls.local[0])
+  if(live)await page.waitForSelector('.viewport canvas.shown')
+  time('start')
+  await click('Design studio')
+  await page.locator('.drawing-book').waitFor()
+  await shot('library')
+  await fit()
+  await click(/The Mill/)
+  await shot('mill')
+  assert.equal((await state()).game.decor.design,undefined)
+  await click('Room')
+  await page.getByLabel('Floor',{exact:true}).selectOption('diamond')
+  await page.getByRole('slider',{name:'Grout width'}).fill('8')
+  await page.getByLabel('Field color hex code').fill('#F4E8D6')
+  await shot('surfaces')
+  await click('Layout')
+  await click(/^B4 ·/)
+  await click('Turn')
+  await page.getByLabel('Top shape',{exact:true}).selectOption('oval')
+  await page.getByRole('slider',{name:'Corner radius'}).fill('48')
+  await click('Move')
+  await click(/^B2 ·/)
+  await click('Undo')
+  await click('Redo')
+  await shot('piece')
+  if(!live){
+    for(const [width,height] of [[393,850],[360,720],[320,640],[768,1024],[844,390],[990,641],[1280,720]]){
+      await page.setViewportSize({width,height})
+      await shot(width)
+      await fit()
+    }
+    await page.setViewportSize({width:1280,height:755})
+  }
+  await click('Review changes')
+  await page.locator('.order-sheet').waitFor()
+  await shot('estimate')
+  await click('Apply design')
+  await page.locator('.drawing-book').waitFor({state:'detached'})
+  const saved=await state()
+  assert.ok(validateGame(saved.game))
+  assert.equal(saved.game.decor.design.facing,'petal')
+  assert.equal(saved.game.decor.design.floor,'diamond')
+  assert.equal(saved.game.decor.design.tile,'#f4e8d6')
+  assert.equal(saved.game.decor.design.joint,8)
+  assert.equal(saved.game.decor.layout[5],'bistro')
+  assert.equal(saved.game.decor.pieces[5].turns,3)
+  assert.equal(saved.game.decor.pieces[5].corner,48)
+  assert.equal(saved.game.decor.pieces[5].table,'oval')
+  if(!live)await click('Enter café')
+  else await page.waitForSelector('.viewport canvas.shown')
+  await page.reload()
+  await click('Design studio')
+  await click(/Archive/)
+  await page.keyboard.press('Escape')
+  await click('Discard changes')
+  assert.deepEqual((await state()).game.decor,saved.game.decor)
+  assert.deepEqual(errors,[])
+  time('Saved, restored, discarded, and kept original')
+}catch(e){
+  console.error(errors.slice(0,4))
+  await page.screenshot({path:'frames/studio-error.jpg',quality:90})
+  throw e
+}finally{
+  await browser.close();await server?.close()
+}
