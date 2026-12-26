@@ -1,5 +1,7 @@
 import { ArrowLeft, Check, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
 import {resolveDesign} from '../sim/design'
+import {pullTray} from '../sim/oven'
+import {unloadAt} from '../sim/products'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Logo, ProductArt } from '../Art'
 import {
@@ -200,7 +202,7 @@ function ProductionCard(props: ItemProps) {
   const quote = requested === quantity ? first : productionQuote(game,product,quantity)
   const {units, readyAt, charge} = quote
   const waiting = game.batches.filter(b => b.productId === product.id)
-  const nextTray = !quote.limit && Math.min(...game.batches.map(b => b.readyAt))
+  const nextTray = !quote.limit && Math.min(...game.batches.map(b => unloadAt(game,b)))
   const canSchedule = !baking || !quote.blocked || charge > 0
   return <div className="mg-card mg-stack mg-production" role="group" aria-label={product.name}>
     <div className="mg-between">
@@ -215,7 +217,11 @@ function ProductionCard(props: ItemProps) {
       <small>{money(product.cost)} cost · {money(product.price - product.cost)} per sale</small>
     </div>
     {!product.enabled && <small className="mg-warn">Off menu. Stock won't sell until listed.</small>}
-    {waiting.map((b,i) => <span className="mg-callout" key={i}>{b.qty} in the oven · Ready at {formatTime(b.readyAt)}</span>)}
+    {waiting.map((b,i) => b.readyAt > game.time
+      ? <span className="mg-callout" key={i}>{b.qty} in the oven · Ready at {formatTime(b.readyAt)}</span>
+      : <button type="button" className="mg-primary" key={i} onClick={() => change(() => pullTray(game,b))}>
+        <Flame size={16}/> Pull {b.qty} now · Auto at {formatTime(unloadAt(game,b))}
+      </button>)}
     <hr className="mg-rule"/>
     {canSchedule && <div className="mg-between">
       <div className="mg-stack mg-tight">
