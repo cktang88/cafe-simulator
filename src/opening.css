@@ -154,7 +154,7 @@
  position:absolute;left:var(--anchor);top:91.5%;transform:translate(-50%,-50%);pointer-events:none;
  display:flex;align-items:center;gap:9px;white-space:nowrap;opacity:0;
  text-shadow:0 1px 3px #100802,0 1px 12px #100802;
- color:#ffedca;font:550 13px/1 var(--sans);letter-spacing:.02em;transition:opacity .25s
+ color:#ffedca;font:550 15px/1 var(--sans);letter-spacing:.02em;transition:opacity .25s
 }
 .identity canvas.shown+.cup-hint{opacity:.88}
 .identity canvas.shown:hover+.cup-hint{opacity:1}
