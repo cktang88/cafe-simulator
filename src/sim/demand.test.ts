@@ -22,8 +22,6 @@ function shirtShop(seed:number,bait:boolean){
 
 function run(g:Game){
   assert.equal(openDay(g),null)
-  // Compare identical traffic without a bakery-only incident changing the seed.
-  g.nextIncident=g.closeHour*60+1
   while(g.phase!=='report'){
     if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
     tick(g,1200)
@@ -42,6 +40,7 @@ test('unaffordable pastries and empty listings cannot create retail demand',()=>
     const plain=run(a),bait=run(b)
     assert.equal(bait.byProduct.shirt,plain.byProduct.shirt)
     assert.equal(bait.sales,plain.sales)
+    assert.equal(bait.served+bait.lost,plain.served+plain.lost)
     total+=plain.byProduct.shirt??0
   }
   assert(total>8&&total<100)

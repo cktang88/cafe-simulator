@@ -3,6 +3,8 @@ import { adjustReputation, canSpend, cents, clamp, log, money, pick, random, spe
 import { ingredients } from './catalog'
 import { bookPickup, pickupProduct, type Pickup } from './customers'
 import { buyStock, consume, freeQty, ingredientCost } from './inventory'
+import { withinReach } from './market'
+import { available } from './products'
 import type { Game, Incident, Result } from './types'
 
 // We save the choices as plain data. Keep all effects here so a suspended
@@ -143,7 +145,7 @@ const scenarios: Scenario[] = [
   {
     id:'bread', title:'A bakery collaboration',
     description:'The bakery next door has a line around the corner. They ask to put up a shared sign with your cafe.',
-    when:g => g.products.some(p => p.category === 'bakery' && p.enabled),
+    when:g => g.products.some(p => p.category === 'bakery' && p.enabled && withinReach(p) && available(g,p)>0),
     options:[
       {label:'Split the cost', detail:'A cross-promotion brings 28% more traffic today.', cost:15, traffic:1.28},
       {label:'Swap recommendations', detail:'Help guests find both shops. Reputation +0.04.', cost:0, reputation:.04},
