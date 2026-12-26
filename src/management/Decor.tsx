@@ -1,6 +1,6 @@
 import {symbolAngle} from '../world/seating'
 import { Check, Move, Plus, SwatchBook, ChevronRight, X } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   comfort, decorCatalog, furnitureQuote, LAYOUT_COLUMNS, occupied, placeFurniture,
   seats, setComfort, comfortQuote, swapFurniture, themes, type Game,
@@ -128,6 +128,11 @@ function Layout({game, change}: PanelProps) {
   const [slot, setSlot] = useState(Math.max(0, layout.indexOf(null)))
   const [candidate, choose] = useState<string | null>(layout[slot])
   const [moving, move] = useState(false)
+  const quote = useRef<HTMLDivElement>(null)
+  const preview = (id:string|null) => {
+    choose(id)
+    requestAnimationFrame(()=>quote.current?.scrollIntoView({block:'nearest'}))
+  }
   const current = layout[slot]
   const changed = candidate !== current
   const cost = furnitureQuote(game, slot, candidate)
@@ -154,33 +159,36 @@ function Layout({game, change}: PanelProps) {
         </div>
         <div className="mg-door-label">Service counter</div>
       </div>
-      <div className="mg-between">
-        <strong>{slotLabel(slot)} · {furnishing(current)?.name ?? 'Open space'}</strong>
-        {current && game.phase === 'planning' && <button type="button" className="mg-button"
-          onClick={() => {choose(current); move(!moving)}}>
-          {moving ? <><X size={15}/> Cancel move</> : <><Move size={15}/> Move</>}
-        </button>}
+      <div ref={quote} className="mg-stack mg-tight">
+        <div className="mg-between">
+          <strong aria-live="polite">{slotLabel(slot)} · {furnishing(candidate)?.name ?? 'Open space'}</strong>
+          {changed && <span className="mg-eyebrow">Preview</span>}
+          {!changed && current && game.phase === 'planning' && <button type="button" className="mg-button"
+            onClick={() => move(!moving)}>
+            {moving ? <><X size={15}/> Cancel move</> : <><Move size={15}/> Move</>}
+          </button>}
+        </div>
+        {moving ? <p className="mg-callout">Select a destination to move or swap furniture for free.</p>
+          : changed ? <div className="mg-stack mg-tight">
+            <p className="mg-copy">{seats(draft)} seats · {comfort(draft)} comfort after change{current ? ' · 50% trade-in on ' + furnishing(current)?.name : ''}</p>
+            <div className="mg-row">
+              <button type="button" className="mg-button" onClick={() => choose(current)}>Cancel</button>
+              <button type="button" className="mg-primary mg-grow" disabled={game.phase !== 'planning' || (cost > 0 && cost > game.money)}
+                onClick={() => change(() => placeFurniture(game, slot, candidate))}>
+                {!candidate ? 'Remove' : current ? 'Replace' : 'Place'} · {cost < 0 ? 'Get ' + cash(-cost) : cash(cost)}
+              </button>
+            </div>
+          </div> : <p className="mg-copy">Select a space, then preview a furnishing. Trade-ins return half of the original price.</p>}
       </div>
-      {moving ? <p className="mg-callout">Select a destination to move or swap furniture for free.</p>
-        : changed ? <div className="mg-stack mg-tight">
-          <p className="mg-copy">{seats(draft)} seats · {comfort(draft)} comfort after change{current ? ' · Includes 50% trade-in' : ''}</p>
-          <div className="mg-row">
-            <button type="button" className="mg-button" onClick={() => choose(current)}>Cancel</button>
-            <button type="button" className="mg-primary mg-grow" disabled={game.phase !== 'planning' || (cost > 0 && cost > game.money)}
-              onClick={() => change(() => placeFurniture(game, slot, candidate))}>
-              {!candidate ? 'Remove' : current ? 'Replace' : 'Place'} · {cost < 0 ? 'Get ' + cash(-cost) : cash(cost)}
-            </button>
-          </div>
-        </div> : <p className="mg-copy">Select a space, then preview a furnishing. Trade-ins return half of the original price.</p>}
     </div>
     <div className="mg-furnishings" role="group" aria-label="Furnishings">
       {decorCatalog.map(f => <button type="button" key={f.id} aria-pressed={candidate === f.id} disabled={moving}
-        onClick={() => choose(f.id)} title={`${f.seats} seats · +${f.comfort} comfort`}>
+        onClick={() => preview(f.id)} title={`${f.seats} seats · +${f.comfort} comfort`}>
         <FurnitureArt id={f.id}/>
         <strong>{f.name}</strong>
         <small>{cash(f.cost)} · {f.seats ? f.seats + (f.seats === 1 ? ' seat' : ' seats') : '+' + f.comfort + ' comfort'}</small>
       </button>)}
-      <button type="button" aria-pressed={!candidate} disabled={moving} onClick={() => choose(null)}>
+      <button type="button" aria-pressed={!candidate} disabled={moving} onClick={() => preview(null)}>
         <X size={22}/><strong>Empty</strong><small>Clear space</small>
       </button>
     </div>
