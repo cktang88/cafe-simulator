@@ -115,7 +115,7 @@ function App(){
    if(ticket.status==='ready'){
      const gain=g.money
      if(change(()=>serveOrder(g,ticket.id))){
-       sound.effect('serve');msg('Served '+ticket.customer+'  ·  +'+money(g.money-gain));select('')
+       sound.handoff(ticket.takeaway);msg('Served '+ticket.customer+'  ·  +'+money(g.money-gain));select('')
      }
    }else if(ticket.status==='waiting'&&change(()=>startOrder(g,ticket.id))){
       select(ticket.id)
@@ -147,15 +147,15 @@ function App(){
    const t=window.setInterval(()=>{
      const now=performance.now()
      if(document.hidden){last=now;return}
-     const seq=g.sequence,served=g.today.served,lost=g.today.lost
+     const seq=g.sequence,served=g.today.served,lost=g.today.lost,away=g.today.dining?.away??0
      const working=g.orders.find(o=>o.assigned==='player'&&o.status==='making')
      tick(g,Math.min(.5,(now-last)/1000)*speed);last=now
-     if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.effect('door',.86,'door')
+     if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.door()
      if(working&&working.status==='ready'&&g.orders.includes(working)){
        sound.stopPrep()
-       sound.effect('plate')
+       sound.ready(working)
      }
-     if(g.today.served!==served&&speed<=2)sound.effect('serve',.7,'staff')
+     if(g.today.served!==served&&speed<=2)sound.handoff((g.today.dining?.away??0)>away,true)
      if(lost!==g.today.lost)msg(g.log.find(x=>x.kind==='loss')?.text||'A guest left')
      if(now-stored>1200||g.event||g.phase==='report'||g.today.served!==served){persist();stored=now}
      draw()
@@ -225,11 +225,14 @@ function App(){
  open={()=>{
    const help=openingHelp(g)
    if(help){go(help.tab);if(!help.offer)msg(help.message);return}
-   if(change(()=>openDay(g))){pause(false);sound.effect('door',1,'door');select('')}
+   if(change(()=>openDay(g))){pause(false);sound.door();select('')}
  }} show={show} controls={controls}/>
  </div>}
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={accuracy=>{
- change(()=>finishOrder(g,prep.id,accuracy));sound.effect('plate');make('');msg('Technique '+Math.round(accuracy*100)+'% · Ready to serve')
+ if(change(()=>finishOrder(g,prep.id,accuracy))){
+   sound.ready(prep);msg('Technique '+Math.round(accuracy*100)+'% · Ready to serve')
+ }
+ make('')
  }}/>}
  {tab==='studio'?<Suspense fallback={<div className="overlay"><button className="solid" onClick={()=>move(studioBack.current)}>Opening design studio…</button></div>}>
    <Studio game={g} quality={quality} exit={()=>move(studioBack.current)} save={()=>{persist();draw();msg('Design applied')}}/>

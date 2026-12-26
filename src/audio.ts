@@ -1,6 +1,7 @@
 import {makeAmbience,sameRoom} from './soundscape'
 import {roomMix,quietRoom,type Focus} from './acoustics'
-import type {Game} from './sim/types'
+import type {Game,Order} from './sim/types'
+import type {Point} from './world/seating'
 import {preference,setPreference,volume} from './preferences'
 
 const tracks=[
@@ -14,8 +15,9 @@ const tracks=[
 export const playlist=tracks.map(t=>t[1])
 export type PrepCue='grind'|'sift'|'heat'|'press'|'shot'|'steep'|'pour'|'whisk'|'steam'|'blend'|'ice'|'pack'|'plate'
 const recordings={grind:'grind',sift:'sift',heat:'steam',press:'press',shot:'shot',steep:'plate',pour:'pour',whisk:'whisk',steam:'steam',blend:'blend',ice:'ice',pack:'pack',plate:'plate'} as const
-type Clip=typeof recordings[PrepCue]|'door'|'serve'
+type Clip=typeof recordings[PrepCue]|'door'|'serve'|'lid'|'lid2'|'paper'|'paper2'|'saucer'|'saucer2'|'water'
 type Group='prep'|'staff'|'door'|'service'
+const entry={x:-.334,z:-8},pickup={x:.624,z:-.91}
 const url=(name:string)=>import.meta.env.BASE_URL+'audio/'+name+'.mp3'
 const active=()=>sound.enabled&&sound.started&&!document.hidden
 const idle=()=>{}
@@ -25,6 +27,8 @@ let fadeFrame=0
 let context:AudioContext|undefined, fx:GainNode|undefined
 const loaded=new Map<Clip,Promise<AudioBuffer>>()
 const voices=new Map<Group,()=>void>()
+const takes=new Map<Clip,number>()
+const rates=[1,.969,1.021,.986,1.035,.955,1.009]
 let retry=false
 
 // Long tracks stream directly from the server. Short close-miked sounds share
@@ -53,9 +57,9 @@ function buffer(name:Clip){
   }
   return data
 }
-function effect(name:Clip,level=1,group:Group='service'){
+function effect(name:Clip,level=1,group:Group='service',point?:Point,alternate?:Clip){
   voices.get(group)?.()
-  if(!active()||!sound.ambience)return idle
+  if(!active()||!sound.inside||!sound.ambience)return idle
   unlock()
   if(!context||!fx)return idle
   const ctx=context,bus=fx
@@ -71,17 +75,33 @@ function effect(name:Clip,level=1,group:Group='service'){
   }
   voices.set(group,stop)
   const start=performance.now()
-  void buffer(name).then(audio=>{
+  // Cycle independent takes and slight motor speed / impact differences
+  // without drawing from the simulation's random sequence.
+  const take=takes.get(name)??0
+  takes.set(name,take+1)
+  void buffer(alternate&&take%2?alternate:name).then(audio=>{
     if(stopped||!active()||performance.now()-start>1200){stop();return}
     clip=ctx.createBufferSource()
     clip.buffer=audio
+    clip.playbackRate.value=rates[take%rates.length]
     volume=ctx.createGain()
-    volume.gain.value=level
+    const field=point&&ambience.at(point)
+    volume.gain.value=level*(field?Math.min(1.08,field.gain):1)
     clip.connect(volume)
-    volume.connect(bus)
+    let tone:BiquadFilterNode|undefined,pan:StereoPannerNode|undefined
+    if(field&&ctx.createStereoPanner){
+      tone=ctx.createBiquadFilter()
+      tone.Q.value=-2.8
+      tone.frequency.value=Math.min(ctx.sampleRate*.45,field.cutoff)
+      pan=ctx.createStereoPanner()
+      pan.pan.value=field.pan
+      volume.connect(tone).connect(pan).connect(bus)
+    }else volume.connect(bus)
     clip.onended=()=>{
       clip?.disconnect()
       volume?.disconnect()
+      tone?.disconnect()
+      pan?.disconnect()
       if(voices.get(group)===stop)voices.delete(group)
     }
     clip.start()
@@ -89,7 +109,8 @@ function effect(name:Clip,level=1,group:Group='service'){
   return stop
 }
 export function prepCue(kind:PrepCue){
-  return effect(recordings[kind],kind==='steep'?.56:kind==='heat'?.68:.95,'prep')
+  const level:Partial<Record<PrepCue,number>>={steep:.56,heat:.63,steam:.74,whisk:.78,blend:.76,pour:1.12}
+  return effect(recordings[kind],level[kind]??.95,'prep')
 }
 function fadeEnd(){
   cancelAnimationFrame(fadeFrame)
@@ -174,12 +195,24 @@ export const sound={
     if(sound.inside&&sound.ambience){
       if(!warmed&&context){
         warmed=true
-        for(const clip of ['door','plate','serve','shot','pour'] as const)void buffer(clip)
+        for(const clip of ['door','plate','serve','shot','pour','lid','saucer','paper'] as const)void buffer(clip)
       }
       ambience.mix(room,sound.ambience,context)
     }
   },
   effect,
+  door(){effect('door',.92,'door',entry)},
+  ready(order:Order){
+    // A pastry or merchandise order was plated or bagged during prep.
+    if(!Object.keys(order.ingredients).length)return
+    if(order.takeaway)effect('lid',.95,'service',pickup,'lid2')
+    else effect('saucer',.88,'service',pickup,'saucer2')
+  },
+  handoff(takeaway:boolean,staff=false){
+    const group=staff?'staff':'service',level=staff?.62:.88
+    if(takeaway)effect('paper',level,group,pickup,'paper2')
+    else effect('serve',level,group,pickup)
+  },
   stopPrep(){voices.get('prep')?.()},
   next(){failed=0;step()},
   save(){
