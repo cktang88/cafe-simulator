@@ -72,11 +72,18 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     listening=dt?T.MathUtils.damp(listening,address,10,dt):address
     const contact=listening*(1-sip)*(1-(desk?.call??0)*.84)
     const visiting=contact>.001?mood.ownerPoint:undefined
-    const company = mood.company ? smooth(seated, .55, 1)*(1-sip)*(1-contact) : 0
-    if (seated>.6) speech=Math.max(speech,speechAt(mood,time-seed*9,seed)*smooth(seated,.6,1)*(1-contact))
     const bite=desk?.snack
     speech*=(1-sip)*(1-(bite?.chew??0))
-    if(role!=='staff')partner=T.MathUtils.damp(partner,company?mood.partner??0:0,6,dt)
+    const company = mood.company ? smooth(seated,.55,1)*(1-sip)*(1-contact) : 0
+    if(seated>.6){
+      // The hand, mouth and local sound all follow the same speaking turn.
+      const voice=mood.tableVoice??speechAt(mood,time-seed*9,seed)
+      speech=Math.max(speech,voice*smooth(seated,.6,1)*(1-contact))
+    }
+    const replyNod=company&&mood.turn?.next===(mood.member??0)&&!mood.interrupted
+      ?company*mood.turn.nod*(.68+.32*seed):0
+    const direction=company?mood.partner??0:0
+    if(role!=='staff')partner=dt?T.MathUtils.damp(partner,direction,6,dt):direction
     if(mood.customer!==visitor){
       visitor=mood.customer
       tone=visitor&&role==='guest'?character({customer:visitor}):undefined
@@ -113,23 +120,25 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const table=mood.company?.62: .12
     const engage=(1-step*.86)*T.MathUtils.lerp(counter,table,seated)
     sociable=T.MathUtils.damp(sociable,engage,5,dt)
-    gratitude=T.MathUtils.damp(gratitude,mood.ready?1-concern:0,6.8,dt)
+    // A collected order brings a smile at pickup. At the table, settle
+    // back into a resting expression until another person makes a point.
+    gratitude=T.MathUtils.damp(gratitude,mood.ready?(1-concern)*(1-seated):0,6.8,dt)
     const smile=T.MathUtils.lerp((.27 + .17 * seed + .104 * Math.cos(time * .82))*sociable,
       .61+.15*sociable,gratitude)
     const warmth = welcome * Math.min(.91,smile+.52*pleased) * (1 - (.57-.18*pleased)*speech) * (1-.77*reluctant)
       * (1 - seated * (.57 + .18 * Math.cos(1.64 * time))) * (1-.91*concern)
     const corners=T.MathUtils.lerp(.14+.41*sociable,.46,gratitude)
-    shape[morph.smile] = .035 + corners * welcome*(1-.66*reluctant)*(1-.88*concern) + .19*pleased + .031 * Math.sin(time * .76)
+    shape[morph.smile] = .035 + corners * welcome*(1-.66*reluctant)*(1-.88*concern) + .19*pleased + .19*replyNod + .031 * Math.sin(time * .76)
     // The large smile parts the lips by nearly 7 mm on these rigs. A
     // restrained smile lives in the corners and cheeks, leaving the jaw
     // closed until a syllable or a broad grin actually needs it open.
     const grin=warmth*smooth(warmth,.18,.52)
     shape[morph.bigSmile] = grin
-    shape[morph.cheeks] = warmth * .63
+    shape[morph.cheeks] = warmth * .63 + .126*replyNod
     shape[morph.cheek] = .09 + .052 * Math.cos(time * .8)
     shape[morph.squint] = (.184 + warmth * .19 + .12 * (1 - welcome) + .18*concern) * (1 - blink)
     shape[morph.brow] = .032 + .18*reluctant + .401*concern + (1 - welcome) * .18
-      + speech * (.098 + .081 * Math.sin(time * 4)) + .073*contact*(1-concern)
+      + speech * (.098 + .081 * Math.sin(time * 4)) + .073*contact*(1-concern) + .131*replyNod
 
     // Vary syllable length and leave short gaps with closed lips between
     // phrases. These gestures accompany orders without a voice recording.
@@ -172,8 +181,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     let aside = (1 - welcome) * .26 * Math.cos(time * 1.65)
       + reluctant*(.084+.139*Math.sin(responseTime*6.86))
       + scan*(seed>.5?.24:-.31)+T.MathUtils.clamp(partner,-1.36,1.36)
-    const nodAtTable=company*(.061+.046*Math.sin(time*1.43)
-      +.05*smooth(Math.sin(time*2.17),.28,.87)*Math.sin(time*5.97))
+    const nodAtTable=company*(.033+.014*Math.sin(time*1.43))+.156*replyNod
     let elevation=pitch*(1-company)+nodAtTable-.17*scan+.089*call+sip*(.524-.47*lift)
     if(bite?.reach)aside+=bite.side*.263*bite.reach*(1-bite.lift)
     if (focus > .001 || task > .001 || visiting) {

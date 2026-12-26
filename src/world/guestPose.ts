@@ -36,7 +36,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   const meal=look.snack=bite.state
   let prop:T.Group|undefined,last:TableProp|undefined
   let weight=0,height=0,reach=0,typing=false,reading=false,mobile=false
-  let speaking=0,lap=false,tilt=0
+  let speaking=0,lap=false,tilt=0,emphasis=0,turn=0
   const tall=rig==='m'
 
   function prepare(dt:number,time:number,seated:number,data:TableMoment){
@@ -59,7 +59,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       last=kind
     }
     if(!weight){
-      look.down=look.call=0
+      emphasis=turn=look.down=look.call=0
       inLine.pose(dt,time,data,look)
       return look
     }
@@ -72,6 +72,12 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     reach=deskReach(furniture)
     speaking=speechAt(data,time-seed*9,seed)*(1-look.sip)*(1-meal.chew)
     data.tableVoice=speaking
+    // A hand marks one point in a story. Let it settle before the turn
+    // ends, varying the size of that gesture from one guest to another.
+    const accent=speaking*(data.turn?.gesture??.38)*(.63+.36*seed)
+    emphasis=dt?damp(emphasis,accent,11,dt):accent
+    const partner=data.company&&!data.checking&&!data.interrupted?data.partner??0:0
+    turn=dt?damp(turn,partner,6,dt):partner
     // Tilt primarily at the waist. The preserved spine curve and shoulder
     // motion keep the hands from moving the entire torso like a rigid lever.
     const lean=tall?(id%3===2?.098:-.043):id%3===2?.163:.313
@@ -79,7 +85,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       +.025*Math.sin(time*1.16)*weight*(typing||reading?0:1)
     spine.rotateZ(posture*.61)
     spine1.rotateZ(posture*.39)
-    if(data.company)spine1.rotateX(-.26*weight*(data.partner??0)*(1-look.sip))
+    if(turn)spine1.rotateX(-.26*weight*turn*(1-look.sip))
     if(mobile){
       const t=time*1.63
       tilt=.689+.03*Math.cos(t)
@@ -130,7 +136,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         hand.multiplyQuaternions(rotation,grip)
         pose='phone'
       }else{
-        const gesture=i?speaking*(.75+.25*Math.sin(time*4.23)):0
+        const gesture=i?emphasis:0
         aiming.set(sign*(restX-.038*gesture),height+(tall?.037:.029)+.154*gesture,lap?.114:restZ+.032*gesture)
         hand.slerpQuaternions(forward,up,gesture)
         if(gesture>.3)pose='chat'
