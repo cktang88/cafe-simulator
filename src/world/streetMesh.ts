@@ -67,6 +67,11 @@ export class StreetMesh {
     this.quad(color,[a,y,front],[b,y,front],[b,y,back],[a,y,back],near,far)
   }
 
+  patch(x:number,y:number,z:number,w:number,d:number) {
+    this.floor(0xffffff,x,y,z,w,d)
+    this.uv.splice(-8,8,0,0,1,0,1,1,0,1)
+  }
+
   // A projecting sill or a freestanding object. Trim against a building
   // omits its invisible rear face.
   box(color:Finish,x:number,y:number,z:number,w:number,h:number,d:number,closed=false) {

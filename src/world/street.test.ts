@@ -6,6 +6,7 @@ import {StreetMesh} from './streetMesh'
 import {trees} from './streetTrees'
 import {shops} from './streetShops'
 import {paving} from './streetPaving'
+import {street} from './street'
 
 test('façade frames turn around the corner and retain exterior normals',()=>{
   const b = new StreetMesh(2), g = new T.Group()
@@ -94,4 +95,24 @@ test('four-way crossing has connected paths and clear curb heights',()=>{
     assert.ok(ground(x,z)<-.13,'road at '+[x,z])
   }
   dispose(g)
+})
+
+test('one indexed draw per street finish stays inside the static scene budget',()=>{
+  const group=geometryOnly(street)
+  let triangles=0
+  for(const mesh of group.children as T.Mesh[]) {
+    assert.ok(mesh.userData.noBake && mesh.geometry.index)
+    triangles+=mesh.geometry.index.count/3
+    for(const attr of Object.values(mesh.geometry.attributes) as T.BufferAttribute[]){
+      assert.ok(attr.array.every(Number.isFinite))
+    }
+  }
+  assert.ok(group.children.length<=20)
+  assert.ok(triangles<90000,String(triangles))
+  const path=group.getObjectByName('cycle, lanterns and ironwork') as T.Mesh
+  const p=path.geometry.getAttribute('position')
+  for(let i=0;i<p.count;i++) {
+    if (Math.abs(p.getX(i))<1.1 && p.getZ(i)>-11.2) assert.fail('Obstructed doorway')
+  }
+  dispose(group)
 })
