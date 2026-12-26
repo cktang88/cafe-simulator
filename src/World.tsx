@@ -8,6 +8,19 @@ import type {venue} from './world/venue'
 import {offerRenderer} from './world/rendererLease'
 type Venue=ReturnType<typeof venue>
 
+// Some browsers still expose worker WebGL when the document has disabled
+// it. Respect the document setting for the entire game, including walking
+// and the by-hand bench. Reuse the opening cup result on a new lease.
+let pageGL:boolean|undefined
+function graphicsEnabled(){
+ if(pageGL!==undefined)return pageGL
+ const probe=document.createElement('canvas')
+ probe.width=probe.height=1
+ const gl=probe.getContext('webgl2',{powerPreference:'high-performance'})
+ gl?.getExtension('WEBGL_lose_context')?.loseContext()
+ return pageGL=!!gl
+}
+
 export function CupPreview({brand}:{brand:Brand}){
  const canvas=useRef<HTMLCanvasElement>(null)
  const latest=useRef(brand);latest.current=brand
@@ -25,6 +38,9 @@ export function CupPreview({brand}:{brand:Brand}){
   const loaded=backdrop.decode().catch(()=>{})
   void import('./world/displayCup').then(({displayCup})=>{
     if(dead)return
+    const gl=el.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'})
+    if(!gl){fail(true);return}
+    pageGL=true
     const preview=displayCup(el,latest.current)
     dispose=preview.dispose
     redraw.current=()=>{clearTimeout(timeout);timeout=window.setTimeout(()=>preview.print(latest.current),42)}
@@ -52,6 +68,13 @@ export function World(props:WorldProps){
  const [inline,local]=useState(()=>typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'||
    !HTMLCanvasElement.prototype.transferControlToOffscreen||
    new URLSearchParams(location.search).get('renderer')==='local')
+ const [enabled]=useState(graphicsEnabled)
+ const {setUnavailable}=props
+ useEffect(()=>{if(!enabled)setUnavailable(true)},[enabled,setUnavailable])
+ if(!enabled){
+   const still=art(props.view==='floor'?props.g.decor.theme:props.view)
+   return <div className="viewport" style={{backgroundImage:'url('+still+')'}}/>
+ }
  return inline?<LocalWorld {...props}/>:<RemoteWorld key={String(props.quality)} {...props} fallback={()=>local(true)}/>
 }
 

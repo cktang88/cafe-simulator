@@ -70,10 +70,10 @@ export function background(canvas:HTMLCanvasElement,current:()=>Properties,fallb
   function running(){
     if(!active)return
     if(!walking())film.remove()
-    if(current().explore){
-      const path=controls.take()
-      if(path.length)send({kind:'move',path})
-    }
+    // take() also clears any held keys when leaving walk mode or
+    // entering the desk, even if the browser never sends a keyup.
+    const path=controls.take()
+    if(path.length)send({kind:'move',path})
     raf=requestAnimationFrame(running)
   }
   function close(){
