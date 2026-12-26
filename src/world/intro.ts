@@ -2,6 +2,7 @@ import * as T from 'three'
 import {travelCup,grain} from './brand'
 import {group,pbr,place,mat,lit,cyl,lathe,random,ball,batch,box,model,shade,shape,rod,plane,dispose} from './build'
 import {saucer} from './shop'
+import {makeBar} from './bar'
 import {environment} from './build'
 import type {Lens} from './lens'
 import type {Brand} from '../sim'
@@ -19,21 +20,27 @@ function bean(g:T.Group,x:number,z:number,angle:number,roll:number,m:T.Material)
  shape(b,geo,m);shade(g,x,.0001,z,.017,.017,.86)
 }
 function napkin(g:T.Group){
- const linen=mat(0x937657,.97)
+ const linen=pbr('linen',0xd2b28d,.61,.35,1.75,.95)
  linen.side=T.DoubleSide
- linen.bumpMap=grain(347);linen.bumpScale=.00022;linen.bumpMap.repeat.set(2,2)
- const geo=new T.PlaneGeometry(.32,.157,76,46)
+ const geo=new T.PlaneGeometry(.254,.151,165,96)
  geo.rotateX(-Math.PI/2)
  const p=geo.attributes.position
- for(let i=0;i<p.count;i++){
-  const x=p.getX(i),z=p.getZ(i),d=Math.min(1,Math.max(0,(.163-x)*18))
-  const folds=Math.pow(.5+.48*Math.cos(x*71+z*36+Math.cos(z*47+x*13)),2)
-  p.setY(i,.001+d*(.004+.019*folds+.0024*Math.sin(x*205+z*55)))
-  p.setZ(i,z+.009*Math.sin(x*43))
+ for(let j=0;j<p.count;j++){
+  const u=p.getX(j),v=p.getZ(j)
+  const x=u+.009*Math.sin(v*52+u*23)+.008*Math.cos(u*31+v*21)
+  const z=v+.012*Math.sin(u*37)+.003*Math.sin(v*85+u*56)+.01*Math.sin(59*u+v*4.7)
+  const billow=Math.exp(-(u**2*146+v**2*189))
+  const edge=Math.min(1,Math.max(0,(.077-Math.abs(v))*128),Math.max(0,(.127-Math.abs(u))*82))
+  const lift=.0008+(edge*.79+.21)*(.0055*Math.pow(Math.sin(x*93+z*36),2)+billow*(.005+.03*Math.pow(.5+.5*Math.cos(x*83+z*56+Math.cos(v*44+x*23)),2)))
+  p.setXYZ(j,x,lift,z)
  }
  geo.computeVertexNormals()
- const cloth=shape(g,geo,linen,-.269,0,-.015);cloth.rotation.y=-.45
- shade(g,-.27,-.0001,-.015,.442,.24,.68)
+ const cloth=shape(g,geo,linen,-.158,0,-.072)
+ cloth.rotation.y=.43
+ const fold=cloth.clone()
+ fold.scale.y=.4;fold.position.z+=.004
+ g.add(fold)
+ shade(g,-.17,.0002,-.046,.29,.19,.92).rotation.set(-Math.PI/2,0,.44)
 }
 export function frameIntro(lens:Lens){
  const a=lens.camera.aspect
@@ -46,86 +53,96 @@ export function frameIntro(lens:Lens){
  lens.camera.setViewOffset(1000*a,1000, a<1.15?0:-Math.min(.213*a,.43)*1000,0,1000*a,1000)
  lens.camera.updateProjectionMatrix()
  lens.config.focus.value=.375
- lens.config.aperture.value=Math.min(36,1/lens.config.pixel.value.y*.026)
+ lens.config.aperture.value=Math.min(36,1/lens.config.pixel.value.y*.018)
  lens.config.exposure.value=.89
 }
-export async function intro(lens:Lens,b:Brand){
+export async function intro(lens:Lens,b:Brand,backdrop=false){
  const g=lens.staticRoot
  const {root,relabel}=travelCup(b)
  g.add(root)
- const counter=pbr('timber',0xffdcaa,1.7,.68,.5,.86)
- counter.color.multiplyScalar(1.3)
+ if(backdrop)root.traverse(o=>{
+   if(o instanceof T.Mesh){
+    o.material.colorWrite=false
+    o.material.depthWrite=false
+   }
+ })
+ const counter=pbr('timber',0xffe7bd,2.13,1.006,.95,.76)
+ counter.color.multiplyScalar(1.45)
  box(g,counter,0,-.017,0,1.32,.034,.629,.004)
  shade(g,0,0,0,.176,.175,.76,.33)
  shade(g,0,.00015,0,.094,.094,.88,.5)
- const dark=mat(0x411e0b,.42)
+ const dark=mat(0x6b3921,.36)
  dark.bumpMap=grain(243);dark.bumpScale=.000025
  const r=random(714)
  for(let i=0;i<12;i++){
-   const x=-.099+r()*.068,z=.01+r()*.085
+   const x=-.119+r()*.074,z=.021+r()*.047
    bean(g,x,z,r()*Math.PI,r()*.98,dark)
  }
  napkin(g)
- const plate=mat(0xf4dab3,.31)
- saucer(g,plate,.139,.001,-.033,1.14)
+ const plate=mat(0xbba27f,.36)
+ saucer(g,plate,.151,.001,-.033,1.1)
  shade(g,.14,.001,-.033,.287,.262,.76,.53)
  const [env,bread]=await Promise.all([environment(),model('croissant')])
  if(!lens.staticRoot.parent)return relabel
- place(g,bread,.139,.014,-.029,.31).scale.setScalar(.837)
+ place(g,bread,.155,.016,-.029,.382).scale.setScalar(1.01)
  shade(g,.139,.014,-.027,.172,.091,.64)
  // A second, shallower focus setup at the service bar. The shop behind it
  // has real distance, so the same optics also resolve the contour of the lid.
  const body=mat(0x281609,.76),frame=mat(0x392110,.56),bronze=mat(0x9b5332,.28,.78)
- const lamps=lit(0xff7e20,2.3),sky=lit(0xffdf99,1.2)
+ const lamps=lit(0xffab58,.95)
+ const sky=lit(0xffedbd,.67)
  const back=group(g)
- box(back,body,0,-.55,-2.44,5,.926,1.02)
- box(back,pbr('walnut',0xab663c),0,-.07,-2.33,5,.093,1.19)
- box(back,body,-.9,.26,-3.56,4.92,4,.14)
+ box(back,body,-.48,-.64,-1.41,3.16,.95,.89)
+ box(back,pbr('walnut',0x9f6e4f),-.48,-.136,-1.41,3.16,.077,.89)
+ box(back,body,-1.14,.26,-3.01,2.98,4,.14)
  box(back,frame,0,1.3,-1.8,6,.16,5)
- box(back,bronze,-.549,.115,-2.28,.859,.345,.5,.052)
- for(let i=0;i<7;i++){
-  cyl(back,plate,-.85+i*.093,.334,-2.154,.043,.085,.037)
-  cyl(back,bronze,-.85+i*.093,.411,-2.383,.04,.25)
- }
+ const machine=place(back,makeBar(),-.49,-.129,-1.785,-.20)
+ machine.scale.setScalar(.72)
  for(let i=0;i<4;i++){
-   box(back,frame,-.99,.057+i*.374,-3.29,2.66,.045,.41)
-   for(let j=0;j<14;j++)cyl(back,j%4?bronze:plate,-2.15+j*.175,.174+i*.374,-3.28,.047,.195)
+   box(back,frame,-1.39,.057+i*.374,-2.84,2.66,.045,.41)
+   for(let j=0;j<14;j++)cyl(back,j%5?frame:bronze,-2.56+j*.175,.174+i*.374,-2.86,.047,.195)
  }
- for(let i=0;i<9;i++){
-   const x=.075-i*.102,z=-.71-i*.24,y=.237+r()*.092
-   cyl(back,body,x,.8,z,.006,1.1)
-   ball(back,lamps,x,y,z,.050+i*.005)
+ for(let i=0;i<7;i++){
+   const x=-.189-i*.225,z=-.633-i*.344,y=.272+r()*.03
+   cyl(back,body,x,.81,z,.004,1.1)
+   ball(back,lamps,x,y,z,.029+i*.0031)
  }
- box(back,sky,.761,.89,-2.68,1.32,3,.064)
- for(let i=0;i<6;i++)box(back,frame,.097+.238*i,.572,-2.575,.047,2.7,.081)
- for(let i=0;i<4;i++)box(back,frame,.723,.131+.358*i,-2.577,1.29,.039,.081)
- const greens=[mat(0x6a7725),mat(0x95832d),mat(0x2e4609)]
- for(let i=0;i<44;i++){
-   const x=.19+r()*.51,z=-.32-r()*.8
-   const fl=ball(back,greens[i%3],x,r()*.83-.02,z,.057,14)
-   fl.scale.set(.49,1.3,.19);fl.rotation.set(r(),r(),r()*2.1)
+ const window=group(back,.061,.162,-1.35,-.705)
+ box(window,sky,.63,.85,-.384,2.47,3,.03)
+ for(let i=0;i<7;i++)box(window,frame,-.25+.244*i,.572,-.02,.029,2.7,.057)
+ for(let i=0;i<6;i++)box(window,frame,.52,-.31+.237*i,-.02,1.66,.025,.04)
+ const greens=[lit(0x8a883d,.15),lit(0x9f842d,.24),mat(0x373c18)]
+ for(let i=0;i<420;i++){
+   const fl=ball(window,greens[i%3],-.31+r()*1.46,r()*.98-.28,-.26+r()*.16,.028+r()*.092,6)
+   fl.scale.set(.34,1,.28);fl.rotation.set(r(),r(),r()*3.14)
  }
  batch(back)
+ const plant=await model('potted_plant_04')
+ place(g,plant,.213,.365,-.263,-.61).scale.set(.8,-.8,.8)
  back.traverse(o=>o.castShadow=false)
- lens.scene.environment=env;lens.scene.environmentIntensity=.74
- const sun=new T.DirectionalLight(0xffe1b4,5.65)
- sun.position.set(.948,.756,-.386)
+ lens.scene.environment=env;lens.scene.environmentIntensity=.33
+ const sun=new T.DirectionalLight(0xffe4be,6.94)
+ sun.position.set(.948,.557,-.521)
  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
  Object.assign(sun.shadow.camera,{left:-.31,right:.31,bottom:-.31,top:.31,near:.05,far:2})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.00045;sun.shadow.radius=3
- const fill=new T.DirectionalLight(0xffe6cc,.85)
+ const fill=new T.DirectionalLight(0xffe6cc,.77)
  fill.position.set(.37,.28,.8)
- lens.scene.add(sun,fill,new T.HemisphereLight(0xffedcc,0xd27d49,.46))
+ lens.scene.add(sun,fill,new T.HemisphereLight(0xffedcc,0xd27d49,.34))
  const cutter=mat(0x26201b)
  cutter.colorWrite=false;cutter.depthWrite=false
  for(let i=0;i<3;i++){
-   const beam=box(g,cutter,.66,.511,-.485+i*.27,.02,.81,.048)
+   const beam=box(g,cutter,.66,.434,-.487+i*.204,.02,.81,.048)
    beam.rotation.x=.02
  }
  for(let i=0;i<18;i++){
-  const leaf=ball(g,cutter,.68,.428+r()*.14,-.168+r()*.296,.028,8)
+  const leaf=ball(g,cutter,.68,.327+r()*.14,-.25+r()*.404,.021,8)
   leaf.scale.set(1,1.4,.45);leaf.rotation.x=r()*2
  }
  frameIntro(lens)
+ if(backdrop){
+   lens.camera.setViewOffset(1000*lens.camera.aspect,1000,-.198*1000*lens.camera.aspect,0,1000*lens.camera.aspect,1000)
+   lens.camera.updateProjectionMatrix()
+ }
  return relabel
 }

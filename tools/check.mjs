@@ -12,7 +12,7 @@ try{
   page.on('pageerror',e=>{console.error(e.message.slice(0,450));process.exitCode=1})
   page.on('response',r=>{if(r.status()>=400)console.error(r.status(),r.url().slice(-100))})
   page.on('console',m=>{if(['log','error'].includes(m.type()))console.log(mode,m.text().slice(0,750))})
-  await page.goto((process.env.URL||'http://localhost:5173')+'/tools/view.html?'+mode)
+  await page.goto((process.env.URL||'http://localhost:5173')+'/tools/view.html?'+mode+(process.env.NATIVE?'#native':''))
   await page.waitForFunction(()=>window.rendered,{},{timeout:150000})
   fs.mkdirSync('frames',{recursive:true})
   const canvas=await page.locator('canvas').first().evaluate(c=>c.toDataURL('image/png'))

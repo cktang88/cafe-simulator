@@ -7,10 +7,11 @@ const mode=location.search.slice(1)
 async function inspect(){
  const g=createGame()
  const lens=new Lens(document.body.appendChild(document.createElement('canvas')),true)
+ if(new URLSearchParams(location.hash.slice(1)).has("native"))lens.resize(innerWidth,innerHeight,Math.max(1,Math.sqrt(innerWidth*innerHeight/900000)))
  lens.renderer.domElement.style.cssText='display:block;width:100vw;height:100dvh'
  const start=performance.now()
  const loaded=new Promise<void>(resolve=>{T.DefaultLoadingManager.onLoad=()=>resolve()})
- if(mode==='intro')await intro(lens,g.brand)
+ if(mode==='intro'||mode==='countertop')await intro(lens,g.brand,mode==='countertop')
  else{
    const service=mode==='service'
    const view=['bar','tea','stock','kitchen'].includes(mode)?mode as View:'floor'

@@ -19,3 +19,4 @@ The scene uses original Three.js geometry, procedural labels and these [CC0 Poly
 | brick | [Brick Wall 08](https://polyhaven.com/a/brick_wall_08) | Amal Kumar |
 | board | [Wood Table 001](https://polyhaven.com/a/wood_table_001) | Dimitrios Savva, Rico Cilliers |
 | timber | [Wood Table Large](https://polyhaven.com/a/wood_table_large) | Dimitrios Savva |
+| linen | [Rough Linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers |
