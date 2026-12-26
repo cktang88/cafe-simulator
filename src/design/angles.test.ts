@@ -14,6 +14,9 @@ test('fine rotation is free, saved, and independent from buying or copying finis
   const save=fresh(572)
   const g=save.game
   const p=currentPlan(g.decor)
+  const prior=createGame(572).decor.layout
+  assert.deepEqual([...p.layout].sort(),[...prior].sort())
+  assert.equal(p.pieces[6]?.turns,1)
   const adjusted=detail(detail(p,6,{angle:0}),7,{turns:1,angle:-23})
   assert.equal(renovationQuote(g,adjusted).total,0)
   assert.ok(!hasFinish(adjusted.pieces[6])&&!hasFinish(adjusted.pieces[7]))

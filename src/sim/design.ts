@@ -96,6 +96,22 @@ export function startingPiece(id:string|null,slot:number):Piece|null{
   return slot%4===3?{turns:2}:null
 }
 
+// Stage a new café without changing the footprint of an existing one.
+// Turn guests at the middle pair partly toward each other across the
+// aisle. A palm by the doors frames the street without hiding the till.
+export function openingRoom(){
+  const layout=[
+    'lamp', 'stool', 'plant',  'bench',
+    'sofa', null,    'bistro', 'bistro',
+    null,   'bistro',null,     'bistro',
+  ]
+  const pieces=layout.map(startingPiece)
+  pieces[6]={turns:1,angle:37}
+  pieces[7]={turns:0,angle:-22}
+  pieces[9]={turns:1,angle:28}
+  return {layout,pieces}
+}
+
 // The house shade setting is in pendant dimensions. Keep the same scale
 // control, but show the real width in millimetres for each compact lamp.
 export function readingDiameter(width:number,table:boolean){

@@ -1,6 +1,6 @@
 import {assignCompanions} from './sim/party'
 import {customerPortrait} from './sim/customers'
-import {startingPiece,upgradeDesign} from './sim/design'
+import {openingRoom,upgradeDesign} from './sim/design'
 import {makeProducts} from './sim/products'
 import {makeInventory} from './sim/inventory'
 import {createGame,MAX_PRODUCTS,validateGame,type Game} from './sim'
@@ -9,7 +9,7 @@ export type Save={game:Game,stage:Stage}
 export const key='cafedays.state.v1'
 export function fresh(seed=Math.floor(Math.random()*4294967296)):Save{
   const game=createGame(seed)
-  game.decor.pieces=game.decor.layout.map(startingPiece)
+  Object.assign(game.decor,openingRoom())
   return {game,stage:'identity'}
 }
 export function decodeSave(text:string):Save|null{

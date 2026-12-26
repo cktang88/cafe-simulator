@@ -4,9 +4,9 @@ import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {strict as assert} from 'node:assert'
 import {mkdirSync} from 'node:fs'
-import {createGame,openDay,startOrder,finishOrder,serveOrder,setHouse,validateGame} from '../src/sim/index.ts'
+import {openDay,startOrder,finishOrder,serveOrder,setHouse,validateGame} from '../src/sim/index.ts'
 import {arrive} from '../src/sim/customers.ts'
-import {key} from '../src/state.ts'
+import {fresh,key} from '../src/state.ts'
 import {seating} from '../src/world/seating.ts'
 import {lane} from '../src/world/castPath.ts'
 
@@ -36,7 +36,7 @@ plugins:[{name:'floor-study',enforce:'pre',
       const stage={staticRoot:new T.Group(),actors}
       const lens=window.__lens={...stage,camera,config,software:false,renderer:{getContext:()=>gl},
         resize(w,h){camera.aspect=w/h},render(){},select(){}}
-      const seats=seating(g.decor.layout).flatMap(p=>p.seats)
+      const seats=seating(g.decor.layout,g.decor.pieces).flatMap(p=>p.seats)
       const room={colliders:[],syncDisplays:()=>false,setSun(){},animate:()=>false,sync(){
         actors.clear()
         function actor(q,pos,activity){
@@ -134,7 +134,7 @@ const fit=()=>page.evaluate(()=>{
  return issues
 })
 try{
- const g=createGame(14)
+ const g=fresh(14).game
  setHouse(g,{service:'here'});openDay(g)
  const first=g.orders[0].id
  startOrder(g,first);finishOrder(g,first,.9);serveOrder(g,first)
@@ -203,7 +203,7 @@ try{
  await page.waitForFunction(x=>window.__lens.camera.position.x>x+.06,start[0])
  await page.keyboard.up('d')
  // The saved visitor is actually seated. Look at that chair from the aisle.
- const chair=seating(g.decor.layout).flatMap(f=>f.seats).find(s=>s.id===person.chairs[0])
+ const chair=seating(g.decor.layout,g.decor.pieces).flatMap(f=>f.seats).find(s=>s.id===person.chairs[0])
  await aim([-.24,1.616,-3.34],[chair.x,1.261,chair.z])
  await button('Check on '+person.customer).waitFor()
  await shot('reader')
