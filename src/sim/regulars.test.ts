@@ -200,3 +200,21 @@ test('group contacts collect quoted items without changing personal usuals',()=>
     assert.deepEqual(modifier==='Decaf'?latte.ingredients.decaf:latte.ingredients.oat,modifier==='Decaf'?36:420)
   }
 })
+
+test('loading an old in-progress group ticket keeps the assigned guest’s personal profile',()=>{
+  const g=regular('Decaf')
+  const prior=structuredClone(g.visits.Ivy)
+  g.products.find(p=>p.id==='matcha-iced')!.enabled=true
+  assert(bookPickup(g,'matcha'))
+  const ticket=g.orders[0]
+  Object.assign(ticket,{customer:'Ivy',portrait:0,persona:'Office run',regular:true,
+    quote:'I called ahead for the group order.'})
+  assert.equal(startOrder(g,ticket.id),null)
+  const restored=JSON.parse(JSON.stringify(g))
+  assert(validateGame(restored))
+  assert.equal(finishOrder(restored,ticket.id,1),null)
+  assert.equal(serveOrder(restored,ticket.id),null)
+  assert.equal(restored.regulars.Ivy,2)
+  assert.deepEqual(restored.visits.Ivy,{...prior,day:2,rating:restored.today.ratings[0]})
+  assert(validateGame(restored))
+})
