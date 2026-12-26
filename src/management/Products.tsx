@@ -119,7 +119,7 @@ function MenuBoard({ game }: {game: Game}) {
 
 function Menu(props: ProductProps & {filter: string; search: string; setFilter: (s:string) => void; setSearch: (s:string) => void}) {
   const { game, screen, setup } = props
-  const {filter, search, setFilter, setSearch} = props
+  const {filter:selection, search, setFilter, setSearch} = props
   const [showBoard, setShowBoard] = useState(false)
   // Don't let the next switch slide under a finger when the owner removes
   // a listing. Keep that item in place until the user changes the filter.
@@ -128,6 +128,9 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
   const soldOut=listed.filter(p=>!listedPortions(game,p))
   const specials = listed.filter(p => p.special)
   const query=search.toLowerCase().trim()
+  // Initially show the board, but let a first search find off-menu recipes.
+  // Explicit category choices stay in effect while the owner types.
+  const filter=selection||(query?'all':'listed')
   const products = newestFirst(game.products).filter(p => (
     filter === 'all' || filter === 'listed' && p.enabled || filter==='special' && p.special ||
     filter==='sold' && soldOut.includes(p) || p.category===filter || touched.has(p.id)
@@ -154,15 +157,15 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
     </div>
     <div className="mg-split mg-menu-pane">
       <div className="mg-stack">
-        {setup && <StarterMenus {...props} onApply={()=>browse('listed')}/>}
+        {setup && <StarterMenus {...props} onApply={()=>browse('')}/>}
         <div className="mg-menu-search">
           <label className="mg-field">
             <Search aria-hidden size={16}/>
             <input type="search" placeholder="Find a recipe" value={search} aria-label="Search menu"
-              onKeyDown={clearSearch(()=>browse(filter))}
-              onChange={e=>browse('all',e.target.value)} />
+              onKeyDown={clearSearch(()=>browse(selection))}
+              onChange={e=>browse(selection,e.target.value)} />
           </label>
-          <select aria-label="Menu category" value={filter} onChange={e => browse(e.target.value)}>
+          <select aria-label="Menu category" value={filter} onChange={e => browse(e.target.value,search)}>
             <option value="listed">On menu</option>
             <option value="all">All items</option>
             <option value="special">Specials</option>
@@ -178,9 +181,10 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
           {products.map(product => <MenuRow key={product.id} {...props} product={product}
             onSwitch={()=>keep(prev=>new Set(prev).add(product.id))}/>)}
           {!products.length && <div className="mg-stack">
-            <p>{filter==='special'?'Star any recipe to feature it.':filter==='sold'?'Everything on the board is in stock.':
-              query?'No matches for “'+search+'”.':'No recipes here yet.'}</p>
-            <button type="button" className="mg-button" onClick={()=>browse('all')}>Show all items</button>
+            <p>{query?'No matches for “'+search+'”.':filter==='special'?'Star any recipe to feature it.':
+              filter==='sold'?'Everything on the board is in stock.':'No recipes here yet.'}</p>
+            {query&&filter!=='all'?<button type="button" className="mg-button" onClick={()=>browse('all',search)}>Search all items</button>:
+              <button type="button" className="mg-button" onClick={()=>browse('all')}>Show all items</button>}
           </div>}
         </div>
         {products.length>0&&filter==='listed'&&listed.length<game.products.length&&
@@ -363,14 +367,14 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
 
 export default function Products(props: ProductProps) {
   const {tab, game, view} = props
-  const [filter, setFilter] = useState('listed')
+  const [filter, setFilter] = useState('')
   const [search, setSearch] = useState('')
   const [selected,select]=useState<string|null>(null)
   const [mode, id] = view.split('/')
   if (mode) return <Design key={view} {...props} existing={game.products.find(p => p.id === id)} copy={mode === 'copy'}
     created={() => {
       const created=game.products.at(-1)!.id
-      setFilter('listed')
+      setFilter('')
       setSearch('')
       select(created)
       props.screen('',created)
