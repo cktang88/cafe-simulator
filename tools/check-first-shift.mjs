@@ -16,6 +16,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bi
 try{
   await server.listen()
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'})
+  page.setDefaultTimeout(60000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   const game=createGame(42)
@@ -23,7 +24,7 @@ try{
     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({stage:'identity',game}))
     localStorage.setItem('cd.sound','off')
   },{key,game})
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0]+(process.env.LOCAL?'?renderer=local':''))
   const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).game,key)
   const button=name=>page.getByRole('button',{name,exact:typeof name==='string'}).first()
   const tap=name=>button(name).tap()

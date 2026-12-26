@@ -21,7 +21,7 @@ export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>v
     Service:[
       planning?[DoorOpen,'Open café','Opening starts the clock. Tap a guest’s name on the ticket to chat.']:
         [MessageCircle,'Meet your guest','Pick a portrait or use ↑ ↓. Tap the name to chat. The clock pauses.'],
-      [Coffee,'Prepare the order','Choose Quick prep or Make by hand. Good timing can earn extra tips.'],
+      [Coffee,'Prepare the order','Both options use stock. Quick prep runs on the clock. By hand, timing earns tips.'],
       [HandCoins,'Serve while it’s fresh','Serve before the bar empties. Enter starts prep, checks a drink or serves it.'],
     ],
     Floor:[
