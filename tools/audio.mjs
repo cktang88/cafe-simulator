@@ -30,6 +30,13 @@ async function session(touch=false,useContext=true){
    // observes the transport without adding a test interface to the game.
    const connect=AudioNode.prototype.connect
    const paths=new WeakMap()
+   window.lastCue=()=>{
+     const clip=Array.from(live).at(-1)
+     if(!clip)return null
+     const level=paths.get(clip),tone=paths.get(level),pan=paths.get(tone)
+     return {pan:pan?.pan.value,rate:clip.playbackRate.value,gain:level.gain.value,
+       length:clip.buffer.duration,cutoff:tone?.frequency.value}
+   }
    AudioNode.prototype.connect=function(next,...rest){
      if(next instanceof AudioNode)paths.set(this,next)
      return connect.call(this,next,...rest)
@@ -182,6 +189,54 @@ try{
  await p.waitForFunction(()=>field('shower').gain>.012)
  assert.equal(await p.evaluate(()=>streams.filter(t=>t.src.endsWith('/call.mp3')).length),1)
  console.log('Caller at a seat, front/back acoustics, turning, approaching, weather and quick recovery passed')
+ // Run a real guest rig in isolation. No WebGL context or full café needed.
+ await p.evaluate(async()=>{
+   const {makePerson}=await import('/src/world/people.ts')
+   window.caller=await makePerson(3,'guest')
+   const d=caller.root.userData
+   Object.assign(d,{customer:'Hana',activity:'moving',seated:0})
+   sound.actors([caller.root],true)
+ })
+ await p.waitForFunction(()=>field('call').gain<.002)
+ const choose=async speaking=>p.evaluate(speaking=>{
+   const d=caller.root.userData
+   Object.assign(d,{activity:'seated',seated:1,pastime:'call',furniture:'bistro'})
+   for(let i=0;i<80;i++){
+     caller.update(.1,false,false)
+     if(speaking?d.tableVoice>.7:d.tableVoice<.02){
+       sound.actors([caller.root],true)
+       return true
+     }
+   }
+   return false
+ },speaking)
+ assert.ok(await choose(true))
+ await p.waitForFunction(()=>field('call').gain>.026)
+ const talking=await p.evaluate(()=>field('call').gain)
+ assert.ok(await choose(false))
+ await p.waitForFunction(loud=>field('call').gain<loud*.15,talking)
+ await p.evaluate(()=>sound.actors([caller.root],false))
+ await p.waitForFunction(()=>field('call').gain>.026)
+ await p.evaluate(()=>{
+   caller.dispose()
+   sound.listen('floor',{x:-1,z:0},{x:0,z:-1})
+   sound.room(testRoom,'floor')
+   sound.handoff(true)
+ })
+ await p.waitForFunction(()=>lastCue()?.pan>.4)
+ const firstCup=await p.evaluate(()=>lastCue())
+ await p.evaluate(()=>{
+   sound.listen('floor',{x:-1,z:0},{x:0,z:1})
+   sound.handoff(true)
+ })
+ await p.waitForFunction(()=>lastCue()?.pan<-.4)
+ const secondCup=await p.evaluate(()=>lastCue())
+ assert.notEqual(firstCup.length,secondCup.length)
+ assert.notEqual(firstCup.rate,secondCup.rate)
+ await p.evaluate(()=>{sound.room(testRoom,'kitchen');sound.handoff(true,true)})
+ await p.waitForFunction(()=>lastCue()?.cutoff<=1650)
+ assert.ok((await p.evaluate(()=>lastCue().gain))<firstCup.gain/4)
+ console.log('Live animated guest, reduced motion, pickup angles, takes and wall attenuation passed')
  await p.close()
 
  const q=await session(true)
