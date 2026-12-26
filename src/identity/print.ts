@@ -1,5 +1,5 @@
 import type {Brand} from '../sim'
-import {monogram} from '../sim/print'
+import {monogram,visibleName} from '../sim/print'
 import {cuts} from './marks'
 
 // All positions are on the same 200-unit plate, centred at the origin.
@@ -70,7 +70,15 @@ export function penPath(points:number[]) {
 }
 
 export function emblem(b:Brand,y=0,size=100):Impression {
-  if(b.logo==='monogram')return printLine(monogram(b),0,y,size*1.05,size*.99,serif)
+  if(b.logo==='monogram'){
+    const run=printLine(monogram(b),0,y,size*.96,size*.95,serif)
+    if(!ruler)return run
+    // Centre the actual ink. Accents can sit well above the cap height.
+    ruler.font=run.weight+' '+run.size+'px '+run.family
+    const {actualBoundingBoxAscent:a,actualBoundingBoxDescent:d}=ruler.measureText(run.text)
+    const fit=Math.min(1,size*.8/Math.max(1,a+d))
+    return {...run,size:run.size*fit,y:y+(a-d)*fit/2}
+  }
   if(b.logo==='drawing'){
     if(!b.strokes?.length)return path('M0 0')
     const s=size*.9
@@ -103,7 +111,7 @@ const flourish='M-57 0 Q-42 -5 -13 0 Q-42 4 -57 0 M57 0 Q42 -5 13 0 Q42 4 57 0'
 const arch='M-71 60V-20 A71 71 0 0 1 71 -20V60H-71Z'
 
 export function imprint(b:Brand,small=false):Impression[] {
-  const name=b.name.normalize().trim().replace(/\s+/g,' ')||'Your Café'
+  const name=visibleName(b.name)?b.name.normalize().trim().replace(/\s+/g,' '):'Your Café'
   if(b.layout==='wordmark') {
     if(small)return [emblem(b,-10,146),path(flourish,undefined,0,73),path(star,undefined,0,73)]
     return [

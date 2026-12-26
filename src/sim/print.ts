@@ -5,10 +5,15 @@ export const layouts = ['seal','wordmark','arch'] as const
 export const maxStrokes = 24
 export const maxPoints = 128
 
+// Check for a visible base glyph without stripping joiners from real names.
+export function visibleName(name:string) {
+  return /[^\s\p{C}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u.test(name)
+}
+
 // A decomposed accent belongs to the letter before it. Keep the same limit
 // when the player uses a keyboard, pastes text or imports a save.
 export function letters(text:string) {
-  return (text.normalize().match(/\p{L}\p{M}{0,4}/gu) ?? []).slice(0,3).join('')
+  return (text.normalize().replace(/\p{Default_Ignorable_Code_Point}/gu,'').match(/\p{L}\p{M}{0,4}/gu) ?? []).slice(0,3).join('')
 }
 
 export function monogram(b:Brand) {
@@ -18,8 +23,9 @@ export function monogram(b:Brand) {
 }
 
 export function validPrint(b:Brand) {
+  if (!visibleName(b.name)) return false
   if (b.layout !== undefined && !layouts.includes(b.layout)) return false
-  if (b.initials !== undefined && (typeof b.initials !== 'string' || !b.initials ||
+  if (b.initials !== undefined && (typeof b.initials !== 'string' || !visibleName(b.initials) ||
       b.initials.length > 30 || letters(b.initials) !== b.initials.normalize())) return false
   // Store bounded coordinates only. Never parse player-supplied SVG or paths.
   if (b.strokes !== undefined && (!Array.isArray(b.strokes) || b.strokes.length === 0 ||

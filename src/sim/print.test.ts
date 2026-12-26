@@ -37,3 +37,17 @@ test('rejects invalid or excessive artwork, even when the drawing is inactive',(
   ]
   for(const bad of invalid)assert.equal(validateGame({...g,brand:{...g.brand,...bad}}),false)
 })
+
+test('a name needs a visible glyph and preserves joiners within a real name',()=>{
+  for(const name of ['\u200b\u200b','\u200c\u200d',' \u2060\u034f','\u2800','\u3164','\u0301']){
+    const g=createGame()
+    g.brand.name=name
+    assert.equal(validateGame(g),false)
+  }
+  for(const name of ['دست\u200cساز','👩\u200d🍳','茶屋','Café']){
+    const g=createGame()
+    g.brand.name=name
+    assert.equal(validateGame(g),true)
+    assert.equal(g.brand.name,name)
+  }
+})

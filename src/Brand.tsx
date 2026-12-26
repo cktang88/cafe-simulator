@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import {ArrowRight,Check,Dices,Palette,Pencil,PenTool,Undo2} from 'lucide-react'
 import type {Brand} from './sim'
 import {readable} from './design/contrast'
+import {visibleName} from './sim/print'
 import {nameWidth} from './identity/print'
 import {Mark} from './Art'
 import {CupPreview} from './World'
@@ -79,7 +80,7 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
     {draft?<PrintOptions brand={draft} set={preview} close={close}/>:
     <form className="brand-form" onSubmit={e=>{
       e.preventDefault()
-      if(b.name.trim())save({...b,name:b.name.trim()})
+      if(visibleName(b.name))save({...b,name:b.name.trim()})
     }}>
       <div className="opening-kicker"><i/>{edit?'DESIGN STUDIO':'OPENING DAY'}<i/>
         {history.length>0&&<button className="print-link undo-brand" type="button" onClick={undo}>
@@ -119,7 +120,7 @@ export function BrandEditor({initial,save,edit=false}:{initial:Brand,save:(b:Bra
             onChange={e=>change({...b,color:e.target.value},'ink')}/>
         </label>
       </div>
-      <button className="hero-button engraved" disabled={!b.name.trim()}>
+      <button className="hero-button engraved" disabled={!visibleName(b.name)}>
         {edit?'Save branding':'Set up menu'} <ArrowRight size={21}/>
       </button>
     </form>}

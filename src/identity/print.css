@@ -38,7 +38,7 @@
 }
 .identity .namefield{container-type:inline-size}
 .identity .brand-form #shop{
-  font-size:clamp(16px,calc((100cqi - 49px) / var(--units)),var(--name-size,32px));letter-spacing:normal
+  font-size:clamp(9px,calc((100cqi - 52px) / var(--units)),var(--name-size,32px));letter-spacing:normal
 }
 .identity .opening-kicker,.identity .emblem-label{position:relative}
 .identity .opening-kicker i:last-of-type{width:min(17%,74px)}
