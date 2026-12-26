@@ -18,7 +18,7 @@ import {BrandEditor} from './Brand'
 import {Desk,Journal,Report,Settings,Situation,tabs,Guide} from './menus'
 import {art} from './Art'
 import {Floor} from './Floor'
-import type {BackFocus} from './world/backView'
+import {stockFocus,type BackFocus} from './world/backView'
 import {Manual} from './Manual'
 import './opening.css'
 import './sheets.css'
@@ -79,6 +79,15 @@ function App(){
    setEditing(false)
    setDirty(false)
    if(t==='back'){save.stage='identity';persist();draw();setTab('');return}
+   if(t.startsWith('visit:stock/')){
+     const focus=stockFocus(t.slice('visit:stock/'.length))
+     if(focus){
+       visit('stock')
+       setBack(focus)
+       setTab('')
+     }
+     return
+   }
    if(t==='visit:kitchen'||t==='visit:stock'){
      visit(t.slice(6))
      setTab('')
