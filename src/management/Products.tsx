@@ -257,7 +257,7 @@ function OrderSlip(props: ItemProps) {
     </div>}
     {nextTray ? <div className="mg-callout mg-between"><strong>Oven full</strong> Tray free at {formatTime(nextTray)}</div> :
       <QuoteDetails quote={quote}/>}
-    {canSchedule && <button type="button" className="mg-primary" disabled={!!quote.blocked}
+    {canSchedule && <button type="button" className="mg-primary" data-purchase disabled={!!quote.blocked}
       onClick={() => change(() => {
         const problem=prepareStock(game,product.id,quantity,charge)
         if(!problem){
@@ -600,7 +600,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
       <button type="button" className={firstOrder && !firstOrder.blocked ? 'mg-button' : 'mg-primary'} disabled={invalid} onClick={() => save()}>
         {invalid ? (duplicate ? 'Name in use' : 'Name your item') : editing ? <><Check size={17}/> Save changes</> : <><Plus size={17}/> Add to menu</>}
       </button>
-      {firstOrder && <button type="button" className="mg-primary" disabled={invalid || !!firstOrder.blocked} onClick={() => save(true)}>
+      {firstOrder && <button type="button" className="mg-primary" data-purchase disabled={invalid || !!firstOrder.blocked} onClick={() => save(true)}>
         {merchandising ? <><PackageOpen size={17}/> Add &amp; order 1 · {money(firstOrder.charge)}</> :
           firstOrder.charge ? <><Wheat size={17}/> Add, restock &amp; bake {whole} · {money(firstOrder.charge)}</> :
           <><Wheat size={17}/> Add &amp; bake {whole}</>}

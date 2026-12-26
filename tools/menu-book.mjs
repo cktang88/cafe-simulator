@@ -9,7 +9,7 @@ import {createGame,validateGame} from '../src/sim/index.ts'
 const server=await createServer({cacheDir:'node_modules/.vite-menu-book',server:{port:0,host:'127.0.0.1',watch:null,hmr:false},logLevel:'error'})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--disable-webgl','--no-sandbox']})
-const page=await browser.newPage({viewport:{width:1312,height:780},reducedMotion:'reduce'})
+const page=await browser.newPage({viewport:{width:1312,height:780},reducedMotion:'reduce',hasTouch:true})
 const role=(kind,name)=>page.getByRole(kind,{name,exact:typeof name==='string'}).last()
 const click=name=>role('button',name).click()
 const field=name=>role('textbox',name)
@@ -103,10 +103,27 @@ try{
   await click('Back to bakery')
   await click('Merch')
   await check('merch')
+  // Reproduce the tap-through that used to buy a third shirt after a
+  // two-unit purchase, or go straight into the shop from the editor.
+  const doubleTap=async name=>{
+    const button=role('button',name)
+    await button.scrollIntoViewIfNeeded()
+    const b=await button.boundingBox()
+    for(let i=0;i<2;i++)await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+  }
+  await click('Order T-shirt')
+  await click('Increase T-shirt units')
+  const before=(await state()).game.money
+  await doubleTap('Order · $23.00')
+  const order=(await state()).game
+  assert.equal(order.money,before-23)
+  assert.equal(order.products.find(p=>p.id==='shirt').stock,2)
   await click('Design item')
   await check('shirt','.recipe-save button')
-  await click('Back to merch')
-  await click('Enter café')
+  await doubleTap('Add & order 1 · $6.50')
+  assert.equal((await state()).stage,'menu')
+  assert.equal((await state()).game.money,before-29.5)
+  await role('button','Enter café').press('Enter')
   await click('Menu')
   await click('New recipe')
   await check('live','.recipe-save button')

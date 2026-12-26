@@ -1,3 +1,4 @@
+import {useRef,type MouseEvent} from 'react'
 import {listedPortions} from './sellable'
 import {Armchair,ArrowRight,BookOpen,BookMarked,Boxes,ChartNoAxesCombined,ChevronLeft,Clock3,Croissant,Megaphone,Shirt,SwatchBook,Users,Wrench,X} from 'lucide-react'
 import {Logo} from '../Art'
@@ -53,6 +54,21 @@ function Directory({game:g,go}:PanelProps){
 type DeskProps=PanelProps & {finish:()=>void;back:()=>void;editing:boolean}
 export function Desk(props:DeskProps){
  const {tab,game:g,setup,go,back,finish,editing}=props
+ // A changing slip can put a second purchase or Enter café under the
+ // previous tap. Guard that exact spot, leaving keyboard and steppers free.
+ const last=useRef<{x:number;y:number;at:number}|null>(null)
+ const guard=(e:MouseEvent<HTMLElement>)=>{
+   const button=(e.target as Element).closest('button')
+   if(!button||!e.detail)return
+   const {clientX:x,clientY:y,timeStamp:at}=e
+   const previous=last.current
+   last.current={x,y,at}
+   if(previous&&at-previous.at<375&&Math.hypot(x-previous.x,y-previous.y)<13&&
+     button.matches('[data-purchase],.ledger>footer button')){
+     e.preventDefault()
+     e.stopPropagation()
+   }
+ }
  const enabled=g.products.filter(p=>p.enabled)
  const ready=enabled.filter(p=>listedPortions(g,p)>0)
  const chapter=tab==='policies'?'hours':tab
@@ -62,7 +78,7 @@ export function Desk(props:DeskProps){
  const title=office?'Office':setup?'Set up your menu':tabs[index]?.[3]
  const mark=setup?'Opening day':weekday(g.day)+' · Day '+g.day
  return <div className={'overlay desk-overlay'+(setup?' setup':'')}>
-  <section className={'desk paper ledger'+(office?' directory':'')} role="dialog" aria-modal="true" aria-label={setup?'Set up your menu':'Management'} data-page={tab}>
+  <section className={'desk paper ledger'+(office?' directory':'')} role="dialog" aria-modal="true" aria-label={setup?'Set up your menu':'Management'} data-page={tab} onClickCapture={guard}>
     <header>
       {setup?<button onClick={back} className="back-cover" aria-label="Back to identity"><ChevronLeft size={22}/></button>:
         <span className="owner-seal"><Logo brand={{...g.brand,color:'#f2d9a9'}} size={45}/></span>}
