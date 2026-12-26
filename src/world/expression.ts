@@ -4,7 +4,7 @@ import {preferenceRoll} from '../sim/common'
 import type { Role, Work } from './people'
 import {bowl,tray} from './workPose'
 import type {GuestLook} from './guestPose'
-import {speechAt,type TableMoment} from './guestMotion'
+import {speechAt,turnToward,type TableMoment} from './guestMotion'
 
 type Mood = TableMoment & {customer?:string, checking?:boolean,atTill?:boolean,ownerPoint?:T.Vector3, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3,
   cupConcern?:number,cupGlance?:number,holdPose?:boolean}
@@ -54,6 +54,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   const owner=new T.Vector3(),origin=new T.Vector3(),point=new T.Vector3(),aim=new T.Vector3(),axis=new T.Vector3()
   const joint=new T.Quaternion(),correction=new T.Quaternion()
   let station=0,task=0,partner=0
+  let bearing=0,slope=0,fixationYaw=0,following=false
   let lidInterval = 3.15 + 1.66 * seed
   let lidPhase=0,gazePhase=0
   const restingLids = relaxedLids(rig,key,seed)
@@ -87,7 +88,9 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       ?company*mood.turn.nod*(.68+.32*seed):0
     const talking=company&&mood.partnerEyes?company*(1-(desk?.down??0)):0
     const direction=company?mood.partner??0:0
-    if(role!=='staff')partner=dt?T.MathUtils.damp(partner,direction,6,dt):direction
+    const lookStep=dt?mood.lookStep??dt:0
+    if(role!=='staff')partner=turnToward(partner,direction,6,4.6,lookStep)
+    if(!talking||mood.customer!==visitor)following=false
     if(mood.customer!==visitor){
       visitor=mood.customer
       tone=visitor&&role==='guest'?character({customer:visitor}):undefined
@@ -201,11 +204,28 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       if(tracking)origin.add(point.copy(head.position).applyQuaternion(joint))
       if(talking){
         friend.copy(mood.partnerEyes!).sub(origin)
+        const radius=Math.hypot(friend.x,friend.z)
         const yaw=Math.atan2(friend.x,friend.z)
-        const tilt=Math.atan2(.081-friend.y,Math.hypot(friend.x,friend.z))
-        const social=T.MathUtils.clamp(yaw,-1.93,1.93)
-        aside=T.MathUtils.lerp(aside,social,talking)
-        elevation=T.MathUtils.lerp(elevation,tilt+nodAtTable,talking)
+        const tilt=Math.atan2(.081-friend.y,radius)
+        const shift=mood.interrupted||mood.checking?undefined:mood.turn
+        const member=mood.member??0
+        const recall=shift?.member===member?shift.recall??0:0
+        const follow=shift?.next===member?shift.follow??0:0
+        const side=Math.abs(yaw)>.61?-Math.sign(yaw):gazePhase<2.5?-1:1
+        const away=side*(.274+.037*Math.cos(time*13))*recall
+        const lower=.332*follow
+        // Eyes lead a change of speaker. The head follows a gesture
+        // more closely than it follows a passing thought.
+        const limit=following?lookStep:0
+        bearing=turnToward(bearing,T.MathUtils.clamp(yaw+.29*away,-1.93,1.93),15,3.92,limit)
+        slope=turnToward(slope,tilt+.68*lower+.053*recall,14,2.4,limit)
+        following=true
+        aside=T.MathUtils.lerp(aside,bearing,talking)
+        elevation=T.MathUtils.lerp(elevation,slope+nodAtTable,talking)
+        const target=T.MathUtils.clamp(yaw+away,bearing-.326,bearing+.326)
+        fixationYaw=turnToward(fixationYaw,target,68,7.6,limit)
+        const pitch=T.MathUtils.clamp(tilt+lower+.142*recall,slope-.282,slope+.282)
+        friend.set(radius*Math.sin(fixationYaw),.081-radius*Math.tan(pitch),radius*Math.cos(fixationYaw))
       }
       if(visiting){
         owner.copy(visiting).sub(origin)

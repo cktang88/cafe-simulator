@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {inputBurst,partnerAngle,readAcross,speaker,speechAt} from './guestMotion'
+import {inputBurst,partnerAngle,readAcross,speaker,speechAt,turnToward} from './guestMotion'
 import {seating} from './seating'
 
 test('each member of a party gets a turn, even with staggered arrival and private blink clocks',()=>{
@@ -96,4 +96,35 @@ test('a desk user alternates input and reading with a smooth return across each 
     return active
   }
   assert(activity(true)<activity(false))
+})
+
+test('thinking and following a gesture leave room to make eye contact again',()=>{
+  let thinking=0,following=0,still=0
+  let last=speaker(-1,4)
+  for(let i=-59;i<9600;i++){
+    const now=speaker(i/60,4)
+    for(const key of ['recall','follow'] as const){
+      assert(now[key]>=0&&now[key]<=1)
+      assert(Math.abs(now[key]-last[key])<.14)
+    }
+    assert(!now.recall||!now.follow)
+    if(now.follow>.74){assert(now.gesture>.28);following++}
+    if(now.recall>.74){assert(now.voice>.5);thinking++}
+    if(now.recall===0&&now.follow===0)still++
+    last=now
+  }
+  assert(thinking>60&&following>40&&still>5700)
+})
+
+test('turns follow the next speaker without snapping across the bench',()=>{
+  for(const hz of [12,30,60]){
+    let yaw=-Math.PI/2
+    for(let i=0;i<1.3*hz;i++){
+      const before=yaw
+      yaw=turnToward(yaw,Math.PI/2,15,3.92,1/hz)
+      assert(yaw>=before&&yaw-before<=3.92/hz+1e-6)
+    }
+    assert(Math.abs(yaw-Math.PI/2)<.002)
+    assert.equal(turnToward(yaw,-.74,15,3.92,0),-.74)
+  }
 })

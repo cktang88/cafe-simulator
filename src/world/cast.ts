@@ -35,7 +35,7 @@ type Actor=Pose & {
   job?:CrewJob;held?:T.Group;holdUntil?:number
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
   appear:number; blocked:number; steps:number; stride:number; moving:boolean; seated:number
-  pastime?:Activity; clockOffset:number
+  pastime?:Activity; clockOffset:number; turningUntil?:number
   reply?:Reply; remedy?:Order['remedy']; issue?:boolean; engaged?:boolean; replyAge:number; replyLength:number
   patience:number; ready:boolean; served:boolean; pickup:boolean; main:boolean; incoming?:boolean
 }
@@ -617,6 +617,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.furniture=a.chair?g.decor.layout[a.chair.slot]:undefined
     data.oval=!!a.chair&&data.furniture==='bistro'&&(g.decor.pieces?.[a.chair.slot]?.table??design.table)==='oval'
     data.company=false
+    data.lookStep=undefined
     data.turn=undefined
     const group=tables.get(a.name)
     if(a.stage==='seated'&&a.chair&&group&&group.length>1){
@@ -628,6 +629,13 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       const partner=people.get(other?a.name+'#'+other:a.name)
       if(partner?.stage==='seated'&&partner.chair?.slot===a.chair.slot){
         data.company=true
+        // A new speaker was not there during the accumulated idle
+        // frames. Start this turn now, even on a lower-frequency rig.
+        if(group.length>2&&data.listeningTo!==undefined&&data.listeningTo!==other){
+          a.turningUntil=now+.91
+          data.lookStep=dt
+        }
+        data.listeningTo=other
         data.partner=partnerAngle(a.chair,partner.chair)
         // The mocap can place a face up to 25 cm ahead of its seat, or
         // behind it when someone leans back. Reuse the previous eye line
@@ -643,7 +651,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
         target.set(x*c-z*s,y,z*c+x*s)
       }
     }
-    if(!data.company)data.partnerEyes=undefined
+    if(!data.company)data.partnerEyes=data.listeningTo=undefined
     // Resume a table already in use, including after reloading or a
     // reduced-motion visit. Resolve only the current stage, never replay
     // a dozen gestures on the first frame after turning around.
@@ -667,7 +675,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.engaged=a.engaged
     data.replyStrength=answering?smooth(a.replyAge,0,.23)*(1-smooth(a.replyAge,a.replyLength-.28,a.replyLength)):0
     const settling=!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
-    const interval=!l.quality?.12:a.main?0:d>6?.14:d>3?.075:.035
+    const interval=!l.quality?.12:a.main?0:(a.turningUntil??0)>now?.035:d>6?.14:d>3?.075:.035
     a.steps+=dt
     const looking=refocus&&(data.atTill||talkingTo||interrupted)
     if(!dirty && !changed && !looking && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false

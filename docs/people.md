@@ -75,7 +75,7 @@ Each link leads to the source directory containing the facial FBX export and tex
 
 The [shared table clock](../src/world/guestMotion.ts) coordinates short replies, longer turns and pauses. In parties of three and four, someone can answer a friend who just spoke. A listener may glance toward the next speaker as a phrase ends, raise their brows or give a small nod. Guests favor the same hand as they do in line and rest the other along the near edge of the table. The speaking turn drives the mouth, the hand gesture and the local conversation volume. [House rules](guests.md) affect that volume.
 
-A companion looks at a moving face, using the other guest's eye positions, the height of the seat and the guest’s current lean. Each pupil converges independently. Along a bench the turn starts at the waist and the neck follows. Guests can rest their hands together, drape one across a knee or rest a wrist on a sofa arm. A seated guest lifts their preferred hand when making a point.
+A companion looks at a moving face, using the other guest's eye positions, the height of the seat and the guest’s current lean. Each pupil converges independently. When someone else speaks, the eyes start the turn and the head follows. A longer answer can begin with a brief glance away. A listener sometimes follows a hand gesture and then looks back up. Along a bench the turn starts at the waist and the neck follows. Guests can rest their hands together, drape one across a knee or rest a wrist on a sofa arm. A seated guest lifts their preferred hand when making a point.
 
 The following studies informed these animation choices. Durations, distances and gesture frequencies are game tuning.
 
@@ -150,7 +150,7 @@ node tools/people/face-study.mjs guest2 guest5 staff1
 FAST=1 node tools/people/face-study.mjs guest2 guest5 staff1
 ```
 
-The seat check covers 96 poses across the 16 models, including the distance from the fingers to each rounded sofa arm. The conversation check measures each eye against the other participant's moving face across a bistro table, diagonally or alongside a communal table, on a bench and on a sofa. It also repeats the same held pose to catch a neck or shoulder turn that accumulates while paused.
+The seat check covers 96 poses across the 16 models, including the distance from the fingers to each rounded sofa arm. The conversation check measures each eye against the other participant's moving face across a bistro table, diagonally or alongside a communal table, on a bench and on a sofa. For groups of three and four it measures how quickly the head and eyes change direction as the speaker changes. It excludes deliberate breaks in eye contact and the first second after changing speakers when measuring steady fixation. It also repeats the same held pose to catch a neck or shoulder turn that accumulates while paused.
 
 The extended dining check exercises 192 drink cycles across all 16 rigs. It also measures wrist movement relative to the phone through a call, a check-in and the switch to texting. It checks where the hands and sleeves settle on round, oval and square tables and at the bar. For visual review the first command below renders an isolated table. The second loads the café to show a pair of friends, a visit to their table, a caller and a pastry bite.
 

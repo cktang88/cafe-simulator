@@ -22,6 +22,7 @@ export type TableMoment={
   partySize?:number
   member?:number
   partner?:number
+  lookStep?:number
   eyeLine?:Vector3
   partnerEyes?:Vector3
   main?:boolean
@@ -80,8 +81,21 @@ export function speaker(time:number,size:number){
   // A listener may nod just after a point is made. Leave other phrases
   // unacknowledged and let the eyes lead the next speaker's first words.
   const nod=rest<.42?0:pulse(beat,Math.min(emphasis+.38,end-start-.25),.25)
+  // During a longer answer the speaker can look away briefly to think.
+  // On other turns the listener may follow an expressive hand downward.
+  const attention=variation(turn+187)
+  const recall=duration>1.52&&attention<.38?pulse(beat,.44,.396):0
+  const follow=attention>.61&&rest<.87?pulse(beat,emphasis+.098,Math.min(.428,duration-emphasis-.099)):0
   return {member:participant(turn,size),next:participant(turn+1,size),
-    voice,gesture,nod,anticipating:end-time<.19}
+    voice,gesture,nod,recall,follow,anticipating:end-time<.19}
+}
+
+// Head and shoulder turns should take longer when the next speaker is
+// across the room. Avoid wrapping through the back of a fixed chair.
+export function turnToward(prior:number,goal:number,rate:number,limit:number,dt:number){
+  if(!dt)return goal
+  const angle=MathUtils.damp(prior,goal,rate,dt)
+  return prior+MathUtils.clamp(angle-prior,-limit*dt,limit*dt)
 }
 
 export function speechAt(m:TableMoment,elapsed:number,seed:number){
