@@ -40,7 +40,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   let weight=0,height=0,reach=0,typing=false,reading=false,mobile=false
   let speaking=0,lap=false,tilt=0,emphasis=0,turn=0
   let visitor='',member=-1,dominant=1,across=0
-  let stool=false,oval=false
+  let stool=false,oval=false,folded=false
   const tall=rig==='m'
 
   function prepare(dt:number,time:number,seated:number,data:TableMoment){
@@ -78,6 +78,9 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       return look
     }
 
+    // A paused view may apply a shoulder turn numerous times without
+    // advancing the captured track. Restore before the next mixer pass.
+    inLine.capture()
     const busy=data.checking||data.interrupted
     // Advance key taps, wrist motion and texting with one clock. Hold
     // that clock while listening, taking a drink or reading the screen.
@@ -103,6 +106,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     data.tableVoice=speaking
     // Keep the same preferred side as in line. The other arm lies
     // diagonally along the near edge of the table while listening.
+    folded=lap&&!typing&&!reading&&!mobile
     const relaxed=!lap&&(pastime==='chat'||pastime==='break')
     const rest=relaxed?.91+.086*Math.sin(time*.61+phase):0
     across=dt?damp(across,rest,6,dt):rest
@@ -121,7 +125,11 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     const leanIn=(typing||reading)?sip.state.grip*(1-look.lift)*.044:0
     spine.rotateZ((posture+leanIn)*.61)
     spine1.rotateZ((posture+leanIn)*.39)
-    if(turn)spine1.rotateX(-.26*weight*turn*(1-look.sip))
+    if(turn){
+      const yaw=weight*turn*(1-look.sip)
+      spine.rotateX(.114*yaw)
+      spine1.rotateX(.179*yaw)
+    }
     if(mobile){
       const t=time*1.63
       const drop=paused*(1-look.sip)
@@ -186,6 +194,11 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         aiming.set(sign*(restX-.047*gesture-.024*reachAcross+side),height+(tall?.0342:.029)+.154*gesture,
           lap?.114:restZ+forwardBy+.032*gesture+.014*reachAcross)
         hand.slerpQuaternions(forward,resting,reachAcross).slerp(up,gesture)
+        if(lap){
+          const cuff=id===3?.049:0
+          aiming.set(sign*.112+turn*.013,height+.018+.129*gesture+cuff,.16+.063*gesture-.026*sign*turn)
+          hand.slerpQuaternions(angled,up,gesture)
+        }
         if(gesture>.3)pose='chat'
       }
       const hold=i?0:sip.state.grip
@@ -199,6 +212,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
       }
       if(!i)pole.set(.64+.25*look.lift,-1-.29*look.lift,-.2+.37*look.lift)
       if(i)pole.set(mobile?-.49+.32*look.call:-.64,-1,mobile?-.31+1.37*look.call:-.2)
+      const elbowX=folded?sign*(tall?.205:.186):undefined
       const pinch=meal.side===sign?meal.reach:0
       if(pinch){
         aiming.lerp(meal.at,pinch)
@@ -208,7 +222,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         hand.slerp(meal.hand,pinch)
         pole.set(sign*(.67+.23*meal.lift),-1-.24*meal.lift,-.14+.44*meal.lift)
       }
-      bend(weight,aiming,pole,hand)
+      bend(weight,aiming,pole,hand,elbowX)
       untwist(weight,!!i&&mobile)
       curl(weight,pose,typing||mobile?handClock:time,hold,pinch)
     }

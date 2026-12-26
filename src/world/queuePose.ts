@@ -55,10 +55,14 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   // long, still pose can accumulate a shoulder turn on every frame.
   const captured:{bone:T.Object3D;angle:T.Quaternion;waiting?:T.Quaternion}[]=[]
   actor.traverse(bone=>{
-    if(bone===spine||bone===shoulders||/^[LR](UpperArm|Forearm|Hand|Finger)/.test(bone.name))
+    if(bone===spine||bone===shoulders||bone.name==='Neck'||bone.name==='Head'||/^[LR](UpperArm|Forearm|Hand|Finger)/.test(bone.name))
       captured.push({bone,angle:bone.quaternion.clone()})
   })
   let applied=false
+  const capture=()=>{
+    for(const {bone,angle} of captured)angle.copy(bone.quaternion)
+    applied=true
+  }
   const restore=()=>{
     if(!applied)return
     const arriving=actor.parent?.userData.carry?.userData.collect
@@ -212,8 +216,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     if(data.carry){
       // Save the mixer pose just as for the line gestures. This also lets
       // a diner put the carrier down without retaining a locked wrist.
-      for(const {bone,angle} of captured)angle.copy(bone.quaternion)
-      applied=true
+      capture()
       if(device)device.visible=false
       if(watch)watch.visible=false
       weight=check=call=speak=fold=clasp=pocket=glance=speakingFor=issue=wait=0
@@ -251,8 +254,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       const twist=tone==='reserved'?.195:tone==='particular'?.129:tone==='chatty'?.156:.212
       turn=dominant*twist*(.81+.39*preferenceRoll(visitor,75))
     }
-    for(const {bone,angle} of captured)angle.copy(bone.quaternion)
-    applied=true
+    capture()
     const waiting=!data.main&&!data.ready&&!data.checking&&!data.reply
     wait=waiting&&waitingHere?wait+dt:0
     const hurry=tone==='brisk'||(data.patience??1)<.36
@@ -320,5 +322,5 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     arms[1-active](time)
     arms[active](time)
   }
-  return {pose,restore}
+  return {pose,restore,capture}
 }

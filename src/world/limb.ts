@@ -22,7 +22,7 @@ export function limb(actor:T.Group, base:string, hinge:string, tip:string) {
   const apply = (bone:T.Object3D,p:T.Quaternion,q:T.Quaternion,w:number) => {
     bone.quaternion.slerp(local.copy(p).invert().multiply(q),w)
   }
-  return (weight:number,goal:T.Vector3,pole:T.Vector3,orientation:T.Quaternion) => {
+  return (weight:number,goal:T.Vector3,pole:T.Vector3,orientation:T.Quaternion,elbowX?:number) => {
     if (weight < .001) return
     origin.set(0,0,0)
     parent.identity()
@@ -42,9 +42,21 @@ export function limb(actor:T.Group, base:string, hinge:string, tip:string) {
     // Intersect circles of radii a and b in the plane of the bend.
     const along = (a*a-b*b+span*span)/(2*span)
     const offset = Math.sqrt(Math.max(0,a*a-along*along))
-    bend.copy(pole).addScaledVector(axis,-axis.dot(pole))
-    if (bend.lengthSq()<.0001) bend.copy(currentUpper).addScaledVector(axis,-axis.dot(currentUpper))
-    bend.setLength(offset).addScaledVector(axis,along)
+    // For two people sitting shoulder to shoulder, fit the elbow in
+    // the space between one rib cage and the next sleeve. Intersect the
+    // elbow's rotation circle with this lateral plane. The lower of the
+    // two solutions keeps a diner’s forearm below the upper arm.
+    const yz=elbowX===undefined?0:Math.hypot(axis.y,axis.z)
+    if(elbowX!==undefined&&yz>.01){
+      const lateral=T.MathUtils.clamp((elbowX-origin.x-along*axis.x)/yz,-offset,offset)
+      const down=Math.sqrt(Math.max(0,offset*offset-lateral*lateral))
+      bend.set(yz*lateral,(-axis.x*axis.y*lateral-axis.z*down)/yz,
+        (-axis.x*axis.z*lateral+axis.y*down)/yz).addScaledVector(axis,along)
+    }else{
+      bend.copy(pole).addScaledVector(axis,-axis.dot(pole))
+      if (bend.lengthSq()<.0001) bend.copy(currentUpper).addScaledVector(axis,-axis.dot(currentUpper))
+      bend.setLength(offset).addScaledVector(axis,along)
+    }
     reach.copy(axis).multiplyScalar(span).sub(bend)
     rotate(currentUpper,bend,u)
     rotate(currentLower,reach,l)
