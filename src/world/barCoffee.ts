@@ -183,8 +183,7 @@ export function coffeeTools(k:Fixture) {
   glassJar(k,[1049,0,-161],3,'cocoa')
   glassJar(k,[1173,0,-190],4,'sugar')
   glassJar(k,[1297,0,-160],4,'sugar')
-  pitcher(k,[1036,0,85],-.62)
-  cloth(k,[1250,0,166],-.18,0x9ba799)
+  cloth(k,[1311,0,145],-.09,0x9ba799)
 }
 
 function syrupStation(k:Fixture) {

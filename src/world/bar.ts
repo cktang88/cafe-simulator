@@ -1,3 +1,4 @@
+import type { Group } from 'three'
 import { coffeeTools } from './barCoffee.ts'
 import { blendTools } from './barBlend.ts'
 import { teaTools } from './barTea.ts'
@@ -8,24 +9,26 @@ import { applyAO } from './backAO.ts'
 
 export { espressoSpout, espressoTrayY } from './barMachine.ts'
 
-function assemble(kit: Fixture, name:string, file:string) {
-  const group = kit.finish(name)
-  if (typeof window !== 'undefined' && import.meta.env?.BASE_URL)
-    void applyAO(group,'bar/'+file+'.ao').catch(()=>false)
-  return group
+// The play scene can be recreated when the player changes rooms. Build the
+// static tool meshes once. Clones share geometry, materials and the same
+// incoming AO update, but retain independent transforms. Offline bakes use
+// fresh geometry and keep all meshes available to the ray tracer.
+function station(name:string,file:string,...parts:Array<(kit:Fixture)=>void>) {
+  let template:Group | undefined
+  return ()=>{
+    if (!template) {
+      const kit = new Fixture()
+      for (const part of parts) part(kit)
+      const group = kit.finish(name)
+      if (typeof window === 'undefined' || !import.meta.env?.BASE_URL) return group
+      template = group
+      void applyAO(template,'bar/'+file+'.ao').catch(()=>false)
+    }
+    const copy = template.clone()
+    for (const mesh of copy.children) mesh.userData.shared = true
+    return copy
+  }
 }
 
-export function makeBar() {
-  const kit = new Fixture()
-  espressoMachine(kit)
-  coffeeTools(kit)
-  return assemble(kit,'Espresso bar','espresso')
-}
-
-export function makeTea() {
-  const kit = new Fixture()
-  matchaTools(kit)
-  teaTools(kit)
-  blendTools(kit)
-  return assemble(kit,'Tea station','tea')
-}
+export const makeBar = station('Espresso bar','espresso',espressoMachine,coffeeTools)
+export const makeTea = station('Tea station','tea',matchaTools,teaTools,blendTools)

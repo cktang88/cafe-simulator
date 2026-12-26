@@ -33,6 +33,11 @@ const inspection = /* glsl */`
   vec3 N = normalize(vBarNormal);
   vec3 E = normalize(vBarEye);
   vec3 R = reflect(-E, N);
+  float brushVariation = 0.;
+  #ifdef USE_ROUGHNESSMAP
+    brushVariation = roughnessFactor / roughness - .75;
+    R.x += brushVariation * .031;
+  #endif
   float blur = roughnessFactor*roughnessFactor;
   float strips = shopLight(P, R, blur*.42);
 `
@@ -43,8 +48,8 @@ const metalReflection = /* glsl */`
   // Dark vertical mullions break up a broad, nearly uniform ceiling in
   // the environment map. A narrow room accent survives on polished edges.
   float frame = ribbon(R.x + P.x*.44 + .05, .11 + blur);
-  outgoingLight *= vec3(.69,.53,.44) * (1.0 - .61*frame);
-  outgoingLight += F * vec3(1.,.76,.56) * (.037 + strips*1.65) * warmFalloff;
+  outgoingLight *= vec3(.49,.35,.265) * (1.0 - .66*frame);
+  outgoingLight += F * vec3(1.,.68,.42) * (.021 + strips*(.29+.7*strips)) * warmFalloff;
   if (abs(P.x)<.36 && P.z>-.01 && P.z<.3 && P.y>.027 && P.y<.32) {
     // The four warm LEDs in the brew chamber reflect in the rear wall
     // and drain cover. The brushed vertical face spreads their highlights.
@@ -57,27 +62,46 @@ const metalReflection = /* glsl */`
       float band = ribbon(P.y+R.y*.058-.105,.012);
       float edge = ribbon(abs(P.x)-.324,.015);
       float lamps = (.36 + 1.8*pow(P.y/.32,3.0))*(core+.26*glow);
-      outgoingLight *= .49;
+      float head = ribbon(hit-.127,.059) * smoothstep(.17,.30,P.y);
+      float wand = ribbon(hit-.279,.012) * smoothstep(.14,.20,P.y);
+      outgoingLight *= .59 - .27*head - .21*wand;
       outgoingLight += F * led * (lamps + .28*band + .14*edge + .07);
+      outgoingLight *= .48 - .11*head - .085*wand;
     } else if (P.y<.09 && P.y>.071 && N.y>.22) {
-      outgoingLight *= .52;
+      outgoingLight *= .49;
       outgoingLight += F * led * (.27*core + .41*glow) * (1.-P.z);
     } else {
       outgoingLight += F*led*(.06+.21*core)*warmFalloff;
     }
   }
+  outgoingLight *= 1.0 + brushVariation*.62;
 `
 
 const glassReflection = /* glsl */`
   float grazing = pow(clamp(1.0-abs(dot(N,E)),0.0,1.0),2.7);
   float glint = max(0.,strips-.14);
-  diffuseColor.a = min(.96,diffuseColor.a + .77*grazing + max3(outgoingLight)*.073 + .195*glint);
+  diffuseColor.a = min(.96,diffuseColor.a + .77*grazing + max3(outgoingLight)*.073 + .143*glint);
   outgoingLight += reflectedLight.indirectSpecular * (1.0 - diffuseColor.a) * 3.1;
-  outgoingLight += vec3(1.,.83,.65) * glint * .76;
+  outgoingLight += vec3(1.,.83,.65) * glint * .58;
 `
 
-export function localReflections<T extends MeshStandardMaterial>(material:T) {
-  const reflection = material.transparent ? glassReflection : metalReflection
+const syrupReflection = /* glsl */`
+  // Approximate colored absorption through a cylindrical bottle. The path
+  // through the liquid becomes shorter and brighter toward its silhouette.
+  float travel = pow(abs(dot(N,E)),.75);
+  vec3 tint = pow(max(diffuseColor.rgb,vec3(.001)),vec3(.49+.94*travel));
+  vec3 glow = tint * vec3(1.56,.96,.45) * (.34 + ribbon(N.x-.6,.32)*1.3);
+  outgoingLight = outgoingLight*.23 + glow + vec3(1.,.79,.53)*.12*strips;
+`
+
+const enamelReflection = /* glsl */`
+  float edge = 1.0-clamp(abs(dot(N,E)),0.,1.);
+  outgoingLight += vec3(1.,.82,.59) * strips*(.012 + .095*edge);
+`
+
+const reflections = {steel:metalReflection, glass:glassReflection, syrup:syrupReflection, enamel:enamelReflection}
+export function localReflections<T extends MeshStandardMaterial>(material:T,kind:keyof typeof reflections='steel') {
+  const reflection = reflections[kind]
   material.onBeforeCompile = shader => {
     shader.vertexShader = varyings + shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -89,6 +113,6 @@ export function localReflections<T extends MeshStandardMaterial>(material:T) {
       .replace('void main() {',windows+'\nvoid main() {')
       .replace('#include <opaque_fragment>',inspection + reflection + '\n#include <opaque_fragment>')
   }
-  material.customProgramCacheKey = () => material.transparent ? 'barGlass' : 'barMetal'
+  material.customProgramCacheKey = () => 'bar-'+kind
   return material
 }

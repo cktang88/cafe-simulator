@@ -57,10 +57,10 @@ export function syrups(k:Fixture,pos:XYZ,count=4) {
         k.ring('crystal',0xd8c4a0,[0,6,0],28,2,20)
         k.ring('glass',silver,[0,131,0],29,1,24)
         const liquid = 82 + 49*random()
-        k.lathe('glossy',colors[i%colors.length],origin,[
+        k.lathe('syrup',colors[i%colors.length],origin,[
           [0,7],[23,7],[27,10],[28,14],[28,liquid-1],[27,liquid],[0,liquid],
         ],22)
-        k.ring('glossy',colors[i%colors.length],[0,liquid,0],27.4,1,20)
+        k.ring('syrup',colors[i%colors.length],[0,liquid,0],27.4,1,20)
         k.cylinder('crystal',0xf3d590,[0,(liquid+182)/2,0],3.5,182-liquid,10)
         k.lathe('copper',brass,origin,[
           [12,174],[16,174],[16,177],[15,178],[15,201],[14,202],[8,202],[7,205],[5,207],

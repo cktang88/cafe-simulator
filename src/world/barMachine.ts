@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import {
-  bakelite, bone, brass, copper, Fixture, origin, plate, right, rubber, silver, spin,
+  bakelite, bone, brass, copper, Fixture, origin, patch, plate, right, rubber, silver, spin,
   steel, turn, vanilla, walnut, warm, type XYZ,
 } from './barGeometry.ts'
 
@@ -41,6 +41,24 @@ function drainTray() {
   return g
 }
 
+// Broad sheet faces are sampled more densely than a simple box so the
+// offline ray bake catches occlusion around switches, dials and fasteners.
+function panel(width:number,height:number,spacing:number) {
+  const n = Math.ceil((width-4)/spacing)
+  const m = Math.ceil((height-4)/spacing)
+  function component(t:number,size:number,count:number) {
+    const at = t*(count+6)-3
+    const flat = THREE.MathUtils.clamp(at,0,count)
+    const angle = (at-flat)*right/3
+    return [(flat/count-.5)*(size-4)+2*Math.sin(angle),2*(Math.cos(angle)-1)]
+  }
+  return patch(n+6,m+6,(u,v)=>{
+    const [x,dx]=component(u,width,n)
+    const [y,dy]=component(v,height,m)
+    return [x,y,dx+dy]
+  })
+}
+
 function chassis(k:Fixture) {
   k.shadow([0,.2,-4],835,664,true)
   for (const x of [-312,312]) for (const z of [-245,236]) {
@@ -60,7 +78,8 @@ function chassis(k:Fixture) {
   k.box('chrome',silver,[0,79,275],[696,5,5],2)
   // Squared lower water tank and the recessed splash panel.
   k.box('rubber',0x251e1a,[0,251,-151],[688,363,289],13)
-  k.box('steel',steel,[0,204,-7],[670,251,6],2)
+  k.box('steel',steel,[0,204,-8],[669,250,4],1.5)
+  k.put('steel',steel,panel(670,251,5.7),[0,204,-4])
   k.box('gloss',silver,[0,84,-1],[673,9,11],3)
   k.box('steel',steel,[0,247,-296],[662,311,6],2)
   for(let i=-9;i<=9;i++) k.box('rubber',rubber,[i*30,322,-299.5],[14,61,1])
@@ -92,7 +111,7 @@ function chassis(k:Fixture) {
     p.quadraticCurveTo(-7,314,-7,285)
     p.lineTo(-7,54)
     p.lineTo(292,48)
-    const panel = new THREE.ExtrudeGeometry(p,{depth:11,bevelSize:5,bevelThickness:5,bevelSegments:3,curveSegments:6})
+    const panel = new THREE.ExtrudeGeometry(p,{depth:11,bevelSize:5,bevelThickness:5,bevelSegments:5,curveSegments:9})
     const uv=panel.attributes.uv
     for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)/410,uv.getY(i)/274)
     k.put('copper',copper,panel,[side*343-5.5,0,0],[0,right,0])
@@ -126,7 +145,7 @@ function gauge(k:Fixture) {
   k.lathe('chrome',silver,origin,[[29,2],[29,6],[28,8],[27,9],[25,9],[24,8],[24,5]],48,[right,0,0])
   k.put('gauge',0xffffff,new THREE.CircleGeometry(24.6,48),[0,0,5.9])
   k.cylinder('copper',brass,[0,0,6.5],2,1.2,16,[right,0,0])
-  k.put('glass',silver,new THREE.CircleGeometry(24.5,40),[0,0,8])
+
 }
 
 function dial(k:Fixture) {
@@ -158,7 +177,8 @@ function keypad(k:Fixture) {
 function controls(k:Fixture) {
   k.at([0,373,182],[-.158,0,0],()=>{
     k.box('rubber',0x221d19,[0,0,0],[671,99,17],5)
-    k.box('steel',0xe5e1d9,[0,0,9],[668,91,5],2)
+    k.box('steel',steel,[0,0,8],[667,90,3],1.4)
+    k.put('steel',0xe5e1d9,panel(668,91,3.3),[0,0,11.5])
     k.box('chrome',silver,[0,-49,3],[671,6,22],2.5)
     k.box('gloss',silver,[0,48,3],[670,7,18],3)
     k.at([0,0,12],origin,()=>gauge(k))
@@ -182,11 +202,13 @@ function groupHead(k:Fixture,side:number) {
     ],36)
     k.lathe('chrome',steel,origin,[[0,236],[10,236],[12,239],[12,251],[18,253]],24)
     for(const dir of [-1,1]) {
-      const spout = pathSpout(dir)
-      k.put('chrome',silver,spout)
+      k.tube('chrome',silver,[
+        [0,225,5],[dir*10,224,5],[dir*20,218,5],[dir*23,213,5],
+      ],1.12,14,6)
       k.ring('nickel',steel,[dir*25,212,0],3.7,.7,12)
       k.cylinder('rubber',0x0f0b08,[dir*25,212.1,0],3.2,.3,12)
     }
+    k.put('gloss',silver,splitSpout())
     // Portafilter grip extends slightly outboard to leave both shots visible.
     k.at([side*2,265,33],[right+.195,side*.225,0],()=>{
       k.lathe('chrome',silver,origin,[[11,0],[12,9],[12,19],[14,20],[14,28],[12,31]],24)
@@ -200,12 +222,20 @@ function groupHead(k:Fixture,side:number) {
   })
 }
 
-function pathSpout(side:number) {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0,236,0),new THREE.Vector3(side*15,232,0),
-    new THREE.Vector3(side*23,225,0),new THREE.Vector3(side*25,212,0),
-  ])
-  return new THREE.TubeGeometry(curve,11,4.25,10)
+function splitSpout() {
+  const lip = new THREE.Shape()
+  lip.moveTo(0,238)
+  lip.bezierCurveTo(16,238,28,227,28,213)
+  lip.lineTo(23,213)
+  lip.bezierCurveTo(19,221,10,225,0,225)
+  lip.bezierCurveTo(-10,225,-19,221,-23,213)
+  lip.lineTo(-28,213)
+  lip.bezierCurveTo(-28,227,-16,238,0,238)
+  const g = new THREE.ExtrudeGeometry(lip,{depth:9,bevelSize:.9,bevelThickness:1,bevelSegments:2,curveSegments:14})
+  g.translate(0,0,-4.5)
+  const uv=g.attributes.uv
+  for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)/65,uv.getY(i)/30)
+  return g
 }
 
 function wands(k:Fixture) {

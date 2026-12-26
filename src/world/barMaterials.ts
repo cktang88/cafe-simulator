@@ -234,7 +234,7 @@ function glass(opacity:number) {
     color:0xeef7f5, transparent:true, opacity, roughness:.066, metalness:.13,
     reflectivity:.7, vertexColors:true, depthWrite:false, side:THREE.FrontSide,
   })
-  return localReflections(mat)
+  return localReflections(mat,'glass')
 }
 
 function makeFinishes() {
@@ -265,7 +265,8 @@ function makeFinishes() {
   gauge.emissiveIntensity = .68
   return {
     steel, gloss, copper:brushedCopper, nickel:localReflections(standard(.215,.975)), chrome:localReflections(standard(.125,1)),
-    enamel:standard(.26,.28), rubber:standard(.72,.04), ceramic:standard(.23,.025),
+    enamel:localReflections(standard(.26,.28),'enamel'), rubber:standard(.72,.04), ceramic:standard(.23,.025),
+    syrup:localReflections(standard(.17,.025),'syrup'),
     dry:standard(.865,.01), satin:standard(.43,.1), glossy:standard(.16,.09),
     wood:timber, glaze:speckle, powder, cloth,
     glass:glass(.12), crystal:glass(.28), ice:glass(.42),
