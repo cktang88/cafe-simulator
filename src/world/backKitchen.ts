@@ -1,4 +1,5 @@
 import type { Game } from '../sim'
+import {berryVase,pastryBench} from './backPastry'
 import { Shop, half, pi, type V, type Surface } from './backKit'
 import { bolt, bottle, bowl, canister, jar, pothos, shelf, spoon, toolPot, towel } from './backProps'
 
@@ -142,6 +143,7 @@ function sinkCounter(b:Shop) {
   bottle(b,[-.339,y,-2.35],.044,.216,['glaze',0x73310b],true)
   toolPot(b,[1.037,y,-2.274])
   pothos(b,[-1.399,y,-2.105],.927)
+  berryVase(b,[-1.803,y,-2.2],1.214)
   b.at([1.872,.978,-2.286],0,()=>{
     b.solid([0,-.152,0],[.58,.39,.434])
     b.box([0,-.103,0],[.568,.206,.435],'steel',.039)
@@ -202,6 +204,7 @@ function island(b:Shop) {
 }
 
 export function bakehouse(b:Shop, _game?:Game) {
+  pastryBench(b)
   spiceShelves(b)
   utensils(b)
   sinkCounter(b)
