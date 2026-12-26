@@ -308,36 +308,74 @@ function Traffic({plan,live=false}: {plan:Forecast,live?:boolean}) {
   </section>
 }
 
+function LastOrders({game,go}:PanelProps){
+  const shift=liveShift(game)
+  const {assignments,working}=shift
+  const overtime=assignments.filter(a=>a.overtime).map(a=>a.person)
+  const crew=working.map(a=>a.person)
+  const tickets=game.orders.length
+  return <div className="hour-book live-hours">
+    <section className="hours-now">
+      <div className="live-counter">
+        <div><h3>Closing up</h3>
+          <span>{formatTime(game.time)} · {tickets} {tickets===1?'ticket':'tickets'}</span>
+        </div>
+        <CounterLink shift={shift} go={go}/>
+      </div>
+      {assignments.length?<button type="button" className="hours-staff" onClick={()=>go('staff')}>
+        <span>
+          <strong>{crew.length?'With '+names(crew):'No more shifts'}</strong>
+          {overtime.length?names(overtime)+' in overtime.':'Review shifts'}
+        </span><ChevronRight size={17}/>
+      </button>:<p className="mg-copy">No more walk-ins. Finish the line to settle up.</p>}
+    </section>
+    <section className="last-call closing-list">
+      <h3>Last orders</h3>
+      {game.orders.map(o=>{
+        const worker=game.staff.find(s=>s.id===o.assigned)
+        const urgent=o.arrivedAt+o.patience-game.time<o.duration+3
+        return <button type="button" key={o.id} onClick={()=>go('visit:ticket/'+o.id)}>
+          <img alt="" src={import.meta.env.BASE_URL+'people/portrait'+o.portrait+'.webp'}/>
+          <span>{o.customer}<small>{o.preorder?'Pickup':o.takeaway?'To go':'For here'}{o.party>1?' × '+o.party:''}</small></span>
+          <b className={o.status==='waiting'&&urgent?'mg-warn':''}>
+            {o.status==='ready'?'Ready':o.status==='making'?worker?'With '+names([worker]):'In prep':urgent?'About to leave':'Waiting'}
+          </b>
+          <ChevronRight size={15}/>
+        </button>
+      })}
+    </section>
+    <div className="hours-summary mg-between">
+      <span>{cash(game.today.sales)} sales · {cash(game.today.tips)} tips</span>
+      <LinkButton onClick={()=>go('finance')}>Review bills</LinkButton>
+    </div>
+  </div>
+}
+
 function LiveHours({game,change,go}:PanelProps){
   const shift=liveShift(game)
   const {working,waiting,assignments}=shift
-  const closing=game.phase==='closing'
-  const plan=closing?null:hoursForecast(game,true)
-  const next=plan&&nextHandoff(plan)
+  const plan=hoursForecast(game,true)
+  const next=nextHandoff(plan)
   const offers=working.filter(a=>a.quote)
   const offer=offers.length===1 ? offers[0] : undefined
-  const overlap=offer&&plan?.values.find(row=>row.hour===offer.person.endHour)
+  const overlap=offer&&plan.values.find(row=>row.hour===offer.person.endHour)
   const count=tradingTarget(game).remaining
   const close=timeLabel(game.closeHour)
   const hasCrew=!!assignments.length
   const today=working.map(a=>a.person)
   const focus=useRef<HTMLButtonElement>(null)
-  const note=closing?'Finish the line to settle up.':
-    plan&&next?handoffNote(plan,today.length===1):
+  const note=next?handoffNote(plan,today.length===1):
     hasCrew?'No more shift changes today.':'Hire before opening tomorrow.'
-  const headline=closing?'Last orders':!today.length?next?'Working solo':'Solo until close':
+  const headline=!today.length?next?'Working solo':'Solo until close':
     today.length===1 ? names(today)+' until '+timeLabel(today[0].endHour) : 'With '+names(today)
   const person=today.length===1?today[0]:null
-  const tickets=game.orders.length
-  const lastCall=closing?
-    hasCrew?'Staff earn overtime for tickets past their shift.':'Head back to the counter for the last handoff.':
-    hasCrew?'You can wrap up early. Scheduled wages are still due.':'You can wrap up early.'
+  const lastCall=hasCrew?'Scheduled wages are still due.':game.orders.length?'Finish the line before settling up.':'You can wrap up early.'
   return <div className="hour-book live-hours">
     <section className="hours-now">
       <div className="live-counter">
         <div>
-          <h3>{closing?'Closing up':'Open till '+close}</h3>
-          <span>{formatTime(game.time)} · {closing?tickets+(tickets===1?' ticket':' tickets'):waiting.length+' waiting'}</span>
+          <h3>Open till {close}</h3>
+          <span>{formatTime(game.time)} · {waiting.length?waiting.length+' waiting':'No line'}</span>
         </div>
         <CounterLink shift={shift} go={go}/>
       </div>
@@ -361,16 +399,16 @@ function LiveHours({game,change,go}:PanelProps){
           names(overlap.staff)+' on shift':'You solo'}</p>
       </Relief>}
     </section>
-    {plan&&plan.total>0?plan.values.length>1?<Traffic plan={plan} live/>:
+    {plan.total>0?plan.values.length>1?<Traffic plan={plan} live/>:
       <section className="last-call"><h3>Last hour</h3><p>{partyCount(plan.total)} by {close}.</p></section>:
       <section className="last-call"><h3>No more walk-ins</h3>
         <p>{lastCall}</p>
-        {!closing&&<LinkButton onClick={()=>go('visit:close')}>Close early</LinkButton>}
+        <LinkButton onClick={()=>go('visit:close')}>Close early</LinkButton>
       </section>}
     <div className="hours-summary">
       <div className="mg-between">
         <span>{hasCrew&&cash(projectedWages(game)+game.today.wages)+' wages · '}
-          {Number.isFinite(count)?count===0?'Break-even met':'~'+count+(count===1?' item':' items')+' to break even':'No margin'}</span>
+          {!plan.total?cash(game.today.sales)+' sales':Number.isFinite(count)?count===0?'Break-even met':'~'+count+(count===1?' item':' items')+' to break even':'No margin'}</span>
         <LinkButton onClick={()=>go('finance')}>Review bills</LinkButton>
       </div>
       <p className="mg-copy">{timeLabel(game.openHour)} – {close} · {game.weather}. Change hours before opening tomorrow.</p>
@@ -379,7 +417,8 @@ function LiveHours({game,change,go}:PanelProps){
 }
 
 export function Hours(props:PanelProps){
-  return props.game.phase==='open'||props.game.phase==='closing'?<LiveHours {...props}/>:<PlanHours {...props}/>
+  if(props.game.phase==='closing')return <LastOrders {...props}/>
+  return props.game.phase==='open'?<LiveHours {...props}/>:<PlanHours {...props}/>
 }
 
 function PlanHours({game, change, go}: PanelProps) {
