@@ -54,10 +54,10 @@ export async function studio() {
       const face = root.getObjectByName('actor_head')
       const shape = face.morphTargetInfluences
       const m = face.morphTargetDictionary
-      shape[m.blink] = 0
-      shape[m.smile] = .59
-      shape[m.bigSmile] = .74 + .14 * Math.cos(.7 * id)
-      shape[m.ee] = .24
+      shape[m.blink] = modelRig === 'f' ? .078 : .045
+      shape[m.smile] = .52
+      shape[m.bigSmile] = .638 + .14 * Math.cos(.7 * id)
+      shape[m.ee] = .18
       shape[m.cheek] = .14
       shape[m.cheeks] = .36
       shape[m.squint] = .19
@@ -67,9 +67,10 @@ export async function studio() {
       root.updateMatrixWorld(true)
       const center = eye.getWorldPosition(new T.Vector3())
         .add(rightEye.getWorldPosition(new T.Vector3())).multiplyScalar(.5)
-      const distance = id === 2 || id === 7 ? .86 : .755
+      const hat = role === 'guest' && (id === 10 || id === 13)
+      const distance = hat ? .90 : id === 2 || id === 7 ? .86 : .755
       camera.position.set(center.x, center.y + .005, center.z + distance)
-      camera.lookAt(center.x, center.y - .064, center.z)
+      camera.lookAt(center.x, center.y - (hat ? .034 : .064), center.z)
       renderer.render(scene, camera)
       ctx.drawImage(renderer.domElement, 0, 0, 144, 144)
       mixer.stopAllAction()
