@@ -1,3 +1,4 @@
+import {hairLight,scalpWeight} from './hair'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -96,10 +97,10 @@ function cornea(mat: T.MeshStandardMaterial) {
 // texture. Keep the scalp matte, retaining the painted strands. Approximate
 // the wider red scattering lobe of skin with a wrapped direct-light term.
 // This reuses the shadowed incident lights and adds no screen-space pass.
-function complexion(mat: T.MeshStandardMaterial) {
+function complexion(mat: T.MeshStandardMaterial,key:string) {
   const face=mat.name==='head'
   mat.normalScale.multiplyScalar(face?.99:.77)
-  if(face)mat.customProgramCacheKey=()=>'complexion-3'
+  if(face)mat.customProgramCacheKey=()=>'complexion-4'
   mat.onBeforeCompile = shader => {
     const physical = T.ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
@@ -110,7 +111,16 @@ function complexion(mat: T.MeshStandardMaterial) {
         * diffuseBRDF * (1. - F);
       `
     )
-    if(face) shader.fragmentShader='#define FACE_PROFILE\n'+shader.fragmentShader
+    if(face){
+      // The source atlases vary in exposure. Scale the transition between
+      // the two materials by the contrast at each model's hairline.
+      shader.uniforms.rootContrast={value:key==='staff2'?.33:key==='guest7'?.69:1}
+      shader.vertexShader='in float scalp; varying float hairZone;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        hairZone=scalp;
+      `)
+      shader.fragmentShader='#define FACE_PROFILE\nuniform float rootContrast;\nvarying float hairZone;\n'+hairLight+shader.fragmentShader
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', 'float faceSkin;\n' + skinLight + physical)
       .replace('#include <roughnessmap_fragment>', `
@@ -122,9 +132,19 @@ function complexion(mat: T.MeshStandardMaterial) {
         #ifdef WOVEN_PANEL
           faceSkin*=1.-panel;
         #endif
+        #ifdef FACE_PROFILE
+          float density=dot(albedo,vec3(.30,.57,.13));
+          float growth=mix(1.-smoothstep(.026,.106,density/rootContrast),1.,smoothstep(.84,.997,hairZone));
+          float scalpMask=growth*smoothstep(.05,.52,hairZone);
+          faceSkin*=1.-scalpMask;
+        #endif
         // The color maps already include warm bounce. Leave room for the
         // actual timber, lamps and afternoon sun to tint the skin in-game.
-        diffuseColor.rgb *= mix(vec3(1.), vec3(.81, .965, 1.32), faceSkin);
+        float balance=faceSkin;
+        #ifdef FACE_PROFILE
+          balance+=scalpMask*.94;
+        #endif
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.81, .965, 1.32), balance);
         float skinRough = clamp(roughnessFactor, .456, .67);
         #ifdef FACE_PROFILE
           // The source atlas uses the same nose, lips, temples and ears
@@ -174,6 +194,10 @@ function complexion(mat: T.MeshStandardMaterial) {
           soft*=1.-lip*seam*.227;
         #endif
         outgoingLight = mix(outgoingLight, soft, faceSkin);
+        #ifdef FACE_PROFILE
+          vec3 hair=fiberLight(albedo,skin,totalSpecular,normal,normalize(vViewPosition),viewMatrix[1].xyz);
+          outgoingLight=mix(outgoingLight,hair,scalpMask);
+        #endif
         #include <opaque_fragment>
       `)
   }
@@ -236,16 +260,10 @@ function groom(scene:T.Group,key:string){
   strands.opacity=key==='staff0'?.39:key==='guest7'?.52:.74
   if(key==='staff0')strands.color.setRGB(.91,1,1.32)
   strands.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      // A broad reflection crossing several strips should read as one
-      // glint on the hair mass. Keep fully transparent gaps between curls.
-      vec3 pigment=diffuseColor.rgb;
+    shader.fragmentShader=hairLight+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 fibers=max(outgoingLight-totalSpecular,vec3(0.));
-      float pale=smoothstep(.02,.34,dot(pigment,vec3(.3,.57,.13)));
-      float gain=1.-.23*pale;
-      vec3 sheen=totalSpecular*(.22+.33*pale);
-      float sparkle=dot(fibers,vec3(.3,.57,.13));
-      outgoingLight=fibers*gain/(1.+.39*sparkle)+sheen/(1.+2.9*sheen);
+      outgoingLight=fiberLight(diffuseColor.rgb,fibers,totalSpecular,normal,
+                               normalize(vViewPosition),viewMatrix[1].xyz);
       #include <opaque_fragment>
     `)
   }
@@ -256,11 +274,12 @@ function groom(scene:T.Group,key:string){
 // Faces are lit as moving objects, outside the static room bake. Locate
 // the hollow under the jaw in the neutral mesh relative to the eye sockets.
 // The attenuation travels with the skin in both lighting paths.
-function jawShade(scene:T.Group) {
+function jawShade(scene:T.Group,key:string) {
   const head=scene.getObjectByName('actor_head') as T.SkinnedMesh
   const eyes=scene.getObjectByName('actor_eyes') as T.SkinnedMesh
   eyes.geometry.computeBoundingBox()
   const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
+  scalpWeight(head,center,key)
   const {position,normal}=head.geometry.attributes
   const shade=new T.Uint8BufferAttribute(new Uint8Array(position.count*3),3,true)
   const smooth=T.MathUtils.smoothstep
@@ -279,7 +298,7 @@ function jawShade(scene:T.Group) {
 }
 
 function prepare(scene: T.Group, key: string) {
-  jawShade(scene)
+  jawShade(scene,key)
   wardrobe(scene, key)
   scene.traverse(mesh => {
     if (!skinned(mesh)) return
@@ -289,7 +308,7 @@ function prepare(scene: T.Group, key: string) {
     mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 1.25)
     const mat = materialOf(mesh)
     if (mat.map) mat.map.anisotropy = 4
-    if (mat.name === 'head' || mat.name === 'body') complexion(mat)
+    if (mat.name === 'head' || mat.name === 'body') complexion(mat,key)
     if (mat.name === 'body') {
       knit(mat,key)
       if(mesh.geometry.hasAttribute('clothPanel'))wovenPanels(mat)
