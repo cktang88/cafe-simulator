@@ -33,6 +33,29 @@ const iron=0x272523, brass=0xd9a364
 const stock=[0x704237,0xc59862,0x735342,0x405a53,0xe1c39d,0xb35037,0x899279,0xcda670,0xd8b791]
 const tint=(c:number,n:number)=>hue(c).clone().multiplyScalar(n)
 
+// Fire up the display windows around dusk. Position is measured within
+// each bay so that lamps project their warm pools onto the actual goods.
+const displayLighting=/* glsl */ `
+  if(lampPoint.z!=0.){
+    float dim=1.-smoothstep(.09,1.33,keyLight);
+    vec3 warm=vec3(1.,.474,.153);
+    float side=abs(lampPoint.x);
+    if(lampPoint.z<0.){
+      float height=.33-lampPoint.y;
+      float across=abs(side-.26);
+      float under=1.-smoothstep(.007,.125,across*across+height*height*.31);
+      float fall=1.-smoothstep(.33,.58,side);
+      float pool=(.26+1.28*under)*fall*smoothstep(-.14,.005,height);
+      vec3 goods=.048+.64*sqrt(max(vec3(.0),diffuseColor.rgb));
+      outgoingLight+=-lampPoint.z*warm*(.19+1.36*dim)*pool*goods;
+    }else{
+      float edge=1.-smoothstep(.19,.51,side);
+      float shade=.36+.42*edge+.26*lampPoint.y;
+      outgoingLight+=warm*shade*lampPoint.z*dim*.85;
+    }
+  }
+`
+
 class Block {
   private brick=new StreetMesh(2.5)
   private stone=new StreetMesh(2)
@@ -147,10 +170,14 @@ class Block {
         b.face(tint(c,1.46),u+width/count*.5,foot*.47,.156,width/count-.09,foot*.66)
       }
       if(close){
-        if(s.display==='plants')this.florist(x,width)
-        else if(s.display==='prints')this.gallery(x,width)
-        else this.shelves(x,width)
-        this.lamps(x,width)
+        const light=s.display==='prints'?-.76:s.display==='plants'?-.94:-1.2
+        b.litWindow(x,width,1.24,1.96,light,()=>{
+          b.face(0x966545,x,1.397,-.45,width,2.225,.27,.18)
+          if(s.display==='plants')this.florist(x,width)
+          else if(s.display==='prints')this.gallery(x,width)
+          else this.shelves(x,width)
+          this.lamps(x,width)
+        })
       }
     }
     b.box(c,0,2.306,.104,w-.33,.076,.168)
@@ -190,7 +217,12 @@ class Block {
     b.face(s.frame,x,y,.034,width+.095,height+.053,1,.62)
     const pane=0x5b778a
     const shade=this.rng()
-    this.glass.face(pane,x,y,.05,width-.016,height-.046,.21+shade*.21,.95+.91*shade)
+    // Some apartments are unoccupied. Keep the same ones lit each time
+    // a camera or a studio preview returns to this corner.
+    const lit=shade>.72||shade<.147?.39+.91*shade:0
+    this.glass.litWindow(x,width,y,height,lit,()=>{
+      this.glass.face(pane,x,y,.05,width-.016,height-.046,.21+shade*.21,.95+.91*shade)
+    })
     if(shade<.51) {
       const len=height*(.94-shade)
       b.face(0xb0967d,x,y+(height-len)*.5,.059,width-.061,len-.08,.73,.17)
@@ -256,23 +288,32 @@ class Block {
     const awning=pbr('linen',0xffffff,1,1,.34,.97)
     awning.side=T.DoubleSide
     this.linen.draw(g,'awnings',awning)
-    this.light.draw(g,'window lights',lit(0xffb957,2.46))
+    this.light.draw(g,'window lights',lit(0xffac58,3.85))
     // The café HDR contains an interior. Add cool, diffuse skylight for
     // the shaded side of the street, following daylight and weather.
     for(const mesh of g.children.slice(base)) {
       if(!(mesh instanceof T.Mesh))continue
       const m=mesh.material
       if(!(m instanceof T.MeshStandardMaterial) || m.emissiveIntensity!==1)continue
+      const glow=!!mesh.geometry.getAttribute('displayCoord')
+      m.customProgramCacheKey=()=>glow?'lit shop':'shop'
       m.onBeforeCompile=shader=>{
+        if(glow){
+          shader.vertexShader='in vec3 displayCoord; varying vec3 lampPoint;\n'+shader.vertexShader
+            .replace('#include <begin_vertex>','lampPoint=displayCoord;\n#include <begin_vertex>')
+          shader.fragmentShader='varying vec3 lampPoint;\n'+shader.fragmentShader
+        }
         shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-          float daylight=.22;
-          #if NUM_DIR_LIGHTS > 0
-            daylight+=.78*clamp(directionalLights[0].color.g*.185,0.,1.);
+          float keyLight=.0;
+          #if defined(CAFE_SUN) || NUM_DIR_LIGHTS > 0
+            keyLight=directionalLights[0].color.g;
           #endif
+          float daylight=.17+.83*clamp(keyLight*.167,0.,1.);
           vec3 outsideNormal=inverseTransformDirection(normal,viewMatrix);
           float skyFactor=.75+.25*outsideNormal.y;
           outgoingLight+=daylight*(vec3(.013,.016,.021)+
             diffuseColor.rgb*vec3(.52,.67,.88)*skyFactor);
+          ${glow?displayLighting:''}
           #include <opaque_fragment>
         `)
       }

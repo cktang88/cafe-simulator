@@ -22,6 +22,7 @@ export class StreetMesh {
   private colors:number[] = []
   private normals:number[] = []
   private faces:number[] = []
+  private lighting?:number[]
   private x = 0
   private z = 0
   private c = 1
@@ -34,6 +35,21 @@ export class StreetMesh {
   frame(x:number,z:number,angle=0) {
     this.x=x;this.z=z
     this.c=Math.cos(angle);this.s=Math.sin(angle)
+  }
+
+  // Record a lamp coordinate only for objects in a display recess or a
+  // lit upper window. Each surface keeps one draw for the entire block.
+  litWindow(x:number,w:number,y:number,h:number,source:number,add:()=>void) {
+    const start=this.positions.length
+    add()
+    if(start===this.positions.length)return
+    this.lighting??=[]
+    while(this.lighting.length<start)this.lighting.push(0,0,0)
+    for(let i=start;i<this.positions.length;i+=3){
+      const px=this.positions[i]-this.x,pz=this.positions[i+2]-this.z
+      const localX=this.c*px-this.s*pz
+      this.lighting.push((localX-x)/w,(this.positions[i+1]-y)/h,source)
+    }
   }
 
   vertex(p:Point, n:T.Vector3, color:T.Color, light:number, u=0, v=0) {
@@ -157,9 +173,13 @@ export class StreetMesh {
     geo.setAttribute('normal',new T.Float32BufferAttribute(this.normals,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
     geo.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
+    if(this.lighting){
+      while(this.lighting.length<this.positions.length)this.lighting.push(0,0,0)
+      geo.setAttribute('displayCoord',new T.Float32BufferAttribute(this.lighting,3))
+    }
     geo.setIndex(this.faces)
     m.vertexColors = true
-    // Rain and night are already graded by distance in the room's lens.
+    // The lens grades outdoor surfaces separately from the room.
     // Keep exterior shadow colors visible through the second layer of glass.
     m.fog = false
     if (m instanceof T.MeshStandardMaterial) m.envMapIntensity = 2.05

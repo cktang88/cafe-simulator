@@ -68,6 +68,20 @@ test('neighborhood lines both streets with recessed shops and covered displays',
   const glass=group.getObjectByName('display glass') as T.Mesh
   assert.ok(glass.material instanceof T.MeshStandardMaterial && glass.material.transparent)
   assert.ok(group.getObjectByName('florist displays'))
+  for(const name of ['shops and window joinery','sash windows']){
+    const geo=(group.getObjectByName(name) as T.Mesh).geometry
+    const coord=geo.getAttribute('displayCoord')
+    assert.equal(coord.count,geo.getAttribute('position').count)
+    let lit=0
+    for(let i=0;i<coord.count;i++){
+      const power=coord.getZ(i)
+      if(!power)continue
+      assert.ok(Number.isFinite(coord.getX(i)+coord.getY(i)))
+      assert.equal(power>0,name==='sash windows')
+      lit++
+    }
+    assert(lit>100&&lit<coord.count)
+  }
   for(const mesh of group.children as T.Mesh[]) {
     assert.ok(mesh.userData.noBake && !mesh.castShadow)
     const p=mesh.geometry.getAttribute('position')

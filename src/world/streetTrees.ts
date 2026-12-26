@@ -148,7 +148,7 @@ function foliage() {
   // Thin leaves transmit the warm sunlight that strikes their reverse side.
   m.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
-      #if NUM_DIR_LIGHTS > 0
+      #if defined(CAFE_SUN) || NUM_DIR_LIGHTS > 0
         float through = max(0., -dot(normal,directionalLights[0].direction));
         outgoingLight += diffuseColor.rgb * (.15 + .15*through*directionalLights[0].color);
       #endif

@@ -144,6 +144,6 @@ export function streetProps(g:T.Group) {
     }
   }
   b.draw(g,'cycle, lanterns and ironwork',mat(0xffffff,.476,.329),true)
-  glow.draw(g,'street lamps',lit(0xffe8b4,.73))
+  glow.draw(g,'street lamps',lit(0xffdf9f,2.56))
   vines.draw(g,'pavement foliage',shrubs)
 }

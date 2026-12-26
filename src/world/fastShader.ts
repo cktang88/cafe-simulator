@@ -75,6 +75,7 @@ void main(){
 `
 
 export const fastFragment=/* glsl */`
+#define CAFE_SUN 1
 in vec2 vMapUv;
 in vec2 vNormalUv;
 in vec2 vSurfaceUv;
