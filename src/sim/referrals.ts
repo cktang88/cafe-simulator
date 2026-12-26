@@ -9,6 +9,7 @@ import type {Employee,Game,Order,Product,Result} from './types'
 export interface Referral {
   id:string
   product:string
+  declined?:true
   ticket?:string
   paid?:number // zero for an uncollected order
   rating?:number
@@ -91,8 +92,9 @@ export function referralOffer(g:Game){
 
 export function refer(g:Game,id:string,quote:string):Result{
   const offer=referralOffer(g)
-  if(!offer||offer.quote!==quote||!offer.choices.some(c=>c.p.id===id))return 'The menu changed. Review the pickup.'
-  g.today.referral={id:offer.person.id,product:id}
+  if(!offer||offer.quote!==quote||id!=='decline'&&!offer.choices.some(c=>c.p.id===id))return 'The menu changed. Review the pickup.'
+  g.today.referral=id==='decline'?{id:offer.person.id,product:offer.choices[0].p.id,declined:true}:
+    {id:offer.person.id,product:id}
   return null
 }
 export function cancelReferral(g:Game):Result{
@@ -103,15 +105,20 @@ export function cancelReferral(g:Game):Result{
 
 // A recommendation is tentative. Stock, recipe, team and service rules can
 // still change at planning time. Never hold opening hostage to an empty rack.
+export function plannedReferral(g:Game){
+  const q=g.today.referral
+  if(!q||q.declined)return
+  const person=g.staff.find(e=>e.id===q.id&&e.hired)
+  return person&&menu(g,person).find(c=>c.p.id===q.product)
+}
 export function queueReferral(g:Game){
   const q=g.today.referral
-  if(!q)return false
-  const person=g.staff.find(e=>e.id===q.id&&e.hired)
-  const item=person&&menu(g,person).find(c=>c.p.id===q.product)
+  if(!q||q.declined)return false
+  const item=plannedReferral(g)
   const group=circles[q.id]
   if(!item||!bookGroup(g,item.p,'Visitor',group.pickup)){
     log(g,group.name+' made other plans. The order was no longer available.')
-    delete g.today.referral
+    q.declined=true
     return false
   }
   q.ticket=g.orders.at(-1)!.id

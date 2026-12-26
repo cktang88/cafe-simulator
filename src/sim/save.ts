@@ -121,6 +121,7 @@ function validReferral(g:Game,l:Ledger){
   if(!plain(q)||!knownStaff(q.id)||!productId(g,q.product)||l.day<6||l.relief)return false
   const current=l.day===g.day
   if(current&&g.preorder)return false
+  if(q.declined!==undefined)return q.declined===true&&q.ticket===undefined&&q.paid===undefined&&q.rating===undefined
   if(current&&g.phase==='planning')return q.ticket===undefined&&q.paid===undefined&&q.rating===undefined
   if(!q.ticket||!sequenceId(q.ticket,'order-',g.sequence))return false
   if(q.paid===undefined)return q.rating===undefined&&current&&(g.phase==='open'||g.phase==='closing')
