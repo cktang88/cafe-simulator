@@ -86,11 +86,11 @@ export function flooring(d:D){
   const rough=polish(d)*.68+.13
   if(d.floor==='terrazzo')return terrazzo(d,d.tile,10,12.3,d.tileAngle)
   if(d.floor==='parquet'||d.floor==='planks'||d.floor==='concrete'){
-    // Scan roughness is ~23% on the waxed boards and 84% on the slab.
+    // The waxed parquet scan averages 10% roughness, planks 23%, slab 84%.
     // Normalize both to the chosen polish. Each board scan is 14 courses.
     const m=d.floor==='planks'?washed('planks',d.tile,1,1,.91,rough*4.12,.32)
       :d.floor==='concrete'?washed('concrete',d.tile,1,1,.31,rough*1.28,.52)
-      :washed('floor',d.tile,1,1,.49,rough*1.45,.34)
+      :washed('floor',d.tile,1,1,.59,rough*8.3,.42)
     const span=d.floor==='concrete'?2.08:d.tileWidth*(d.floor==='planks'?.014:.0138)
     for(const k of ['map','normalMap','roughnessMap'] as const){
       const t=m[k]!.clone()
@@ -103,7 +103,12 @@ export function flooring(d:D){
 export function counterMaterial(d:D,w=7.3,h=.94){
   const rough=polish(d)*.87
   switch(d.worktop){
-    case 'timber':return pbr('timber',d.counter,w*.283,h*.38,.49,rough*1.56)
+    case 'timber':{
+      // A laminated worktop is finer grained and lighter than a ceiling joist.
+      const surface=pbr('timber',d.counter,w*.41,h*.585,.72,rough*1.47)
+      surface.color.multiply(new T.Color(1.74,2.16,2.94))
+      return surface
+    }
     case 'oak':return washed('oak',d.counter,w*.34,h*.34,.325,rough*1.28,.49)
     case 'concrete':return washed('concrete',d.counter,w/.96,h/.96,.21,rough*1.26,.51)
     case 'marble':return washed('marble',d.counter,w*.35,h*.35,.116,rough,.61)

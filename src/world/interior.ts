@@ -111,14 +111,19 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  const g=new T.Group()
  grid(g,m.floor,0,0,-1.85,10,12.3,-Math.PI/2)
  const ceilingMat=overhead(m.design)
+ // Keep separate, identically batched beam profiles across every collection.
+ const timber=m.design.overhead==='timber'
+ const beam=timber?m.trim.clone():mat(m.design.ceiling,.87)
+ const soffit=timber?m.wood.clone():mat(m.design.ceiling,.73)
+ if(!timber)beam.color.lerp(new T.Color(m.design.wall),.22)
  grid(g,ceilingMat,0,ceiling,-1.85,10,12.3,Math.PI/2)
  for(let j=0;j<8;j++){
   const z=-7.94+j*1.72
-  box(g,m.trim,0,ceiling-.08,z,10,.18,.138)
-  box(g,m.wood,0,ceiling-.18,z,10,.032,.162)
+  box(g,beam,0,ceiling-.08,z,10,.18,.138)
+  box(g,soffit,0,ceiling-.18,z,10,.032,.162)
  }
  for(const sign of [-1,1]){
-  box(g,m.trim,sign*2.66,ceiling-.193,-1.85,.196,.25,12.3)
+  box(g,beam,sign*2.66,ceiling-.193,-1.85,.196,.25,12.3)
   for(let i=0;i<16;i++)box(g,m.brass,sign*2.66,ceiling-.321,-7.6+i*.736,.126,.015,.068)
  }
  const details=new T.Group()
