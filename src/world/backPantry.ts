@@ -1,3 +1,4 @@
+import {Matrix4} from 'three'
 import type { Game } from '../sim'
 import { Shop, half, pi, surfaceGrid, type Pair, type V, type Surface } from './backKit'
 import { bottle, canister, jar, pothos } from './backProps'
@@ -46,17 +47,29 @@ function dispenser(b:Shop,p:V,tint:number) {
   b.rod([p[0],p[1]+.382,p[2]],[p[0]+.014,p[1]+.393,p[2]+.029],.005,'chrome',.005,6)
 }
 
-function bulk(b:Shop,p:V,color:number,fraction:number) {
-  const height=.046+.327*Math.max(0,Math.min(1,fraction))
+function bulk(b:Shop,p:V,color:number,fraction:()=>number) {
+  const height=()=>{
+    const f=Math.max(0,Math.min(1,fraction()))
+    return Math.max(.001,.046*Math.min(1,f/.25)+.327*f)
+  }
   b.at(p,0,()=>{
     b.box([0,.221,0],[.289,.436,.363],'glass',.029)
-    b.box([0,height*.5+.008,0],[.272,height,.342],['crumb',color],.021)
-    // Sloped top as if the last scoop was taken from the front left.
-    const grain=surfaceGrid(10,11,(u,v)=>{
-      const rise=.016*(u+v)+.006*b.rand()-.009*Math.sin(u*5.54+1)
-      return [(u-.5)*.255,height+.002+rise,(.5-v)*.32]
+    b.motion(height,(start,now)=>{
+      const ratio=now/start
+      return new Matrix4().makeScale(1,ratio,1).setPosition(0,.008*(1-ratio),0)
+    },()=>{
+      // Define a canonical mound once, even when entering with an empty
+      // bin. Its rounded shoulders remain stable after the next purchase.
+      const h=.046+.327*.677
+      b.at([0,.008,0],0,()=>{
+        b.box([0,h*.5,0],[.272,h,.342],['crumb',color],.021)
+        const grain=surfaceGrid(10,11,(u,v)=>{
+          const rise=.016*(u+v)+.006*b.rand()-.009*Math.sin(u*5.54+1)
+          return [(u-.5)*.255,h-.006+rise,(.5-v)*.32]
+        })
+        b.add(grain,['crumb',color])
+      },[1,height()/h,1])
     })
-    b.add(grain,['crumb',color])
     b.box([0,.414,0],[.299,.032,.371],['pottery',0xe5ded4],.013)
     b.box([0,.434,0],[.307,.024,.382],['pottery',0xeeeae2],.011)
     b.box([0,.446,0],[.273,.015,.339],['pottery',0xe9e2da],.007)
@@ -111,7 +124,7 @@ function nearShelves(b:Shop,g?:Game) {
   ]
   for(let i=0;i<grains.length;i++) {
     const [key,color,capacity]=grains[i]
-    bulk(b,[-.785+.314*i,.655,.102],color,g?(g.inventory[key]?.qty??0)/capacity:.677)
+    bulk(b,[-.785+.314*i,.655,.102],color,()=>g?(g.inventory[key]?.qty??0)/capacity:.677)
   }
   for(let i=0;i<10;i++) {
     cups(b,[-.853+i*.114,1.203,.274],8+Math.floor(b.rand()*13))

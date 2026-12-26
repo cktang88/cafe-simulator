@@ -26,7 +26,7 @@ function convectionFan(b:Shop) {
   for(let i=0;i<5;i++) b.ring([0,0,.041],.039+i*.025,.003,'chrome',21,0,4)
 }
 
-function chamber(b:Shop,level:number,heating:boolean) {
+function chamber(b:Shop,game?:Game) {
   const inner:Surface=['steel',0xd6aa75]
   const metal:Surface=['chrome',0xdebea1]
   const base:Surface=['steel',0x857361]
@@ -70,16 +70,17 @@ function chamber(b:Shop,level:number,heating:boolean) {
   b.box([-.512,.303,.481],[.114,.113,.012],'rubber',.004)
   for(let i=0;i<3;i++) {
     const x=-.548+i*.034
-    const on=level>=i
-    b.box([x,.313,.489],[.021,.007,.006],on?'heat':['heat',0x371708])
-    b.box([x,.286,.489],[.016,.007,.006],on?0xe4814c:0x351c0e)
+    const on=()=>(game?.equipment.oven.level??2)>=i
+    b.indicator(()=>on()?0xffffff:0x371708,tint=>b.box([x,.313,.489],[.021,.007,.006],['heat',tint]))
+    b.indicator(()=>on()?0xe4814c:0x351c0e,tint=>b.box([x,.286,.489],[.016,.007,.006],tint))
   }
   for(const y of [.124,-.058]) {
     b.cyl([-.51,y,.485],.049,.014,'chrome',.049,16,[half,0,0])
     b.cyl([-.51,y,.504],.043,.035,'iron',.035,16,[half,0,0])
     b.box([-.504,y+.017,.522],[.006,.029,.003],0xe5d7bf,0,[0,0,-.29])
   }
-  b.cyl([-.503,-.208,.481],.019,.013,heating?'heat':['heat',0x501304],.019,10,[half,0,0])
+  b.indicator(()=>game?.batches.length?0xffffff:0x501304,tint=>
+    b.cyl([-.503,-.208,.481],.019,.013,['heat',tint],.019,10,[half,0,0]))
   for (let i=0;i<5;i++) b.box([-.491,-.433+i*.019,.469],[.153,.007,.008],'iron')
   for (const y of [-.314,.314]) {
     b.rod([-.354,y,.446],[-.354,y,.568],.024,'iron',.024,12)
@@ -92,8 +93,6 @@ function chamber(b:Shop,level:number,heating:boolean) {
 }
 
 export function ovens(b:Shop,game?:Game) {
-  const level=game?.equipment.oven.level??2
-  const heating=!!game?.batches.length
   b.at([2.058,0,-.143],-half,()=>{
     b.solid([0,1.175,.086],[1.275,2.35,1.018])
     wheels(b,1.064,.629)
@@ -101,12 +100,14 @@ export function ovens(b:Shop,game?:Game) {
     b.box([0,.186,.412],[1.111,.083,.012],'iron')
     for(let i=0;i<5;i++) b.box([0,.143+.018*i,.424],[1.103,.009,.027],'steel',0,[.411,0,0])
     for(let row=0;row<2;row++) {
-      b.at([0,.761+row*1.051,0],0,()=>chamber(b,level,heating))
+      b.at([0,.761+row*1.051,0],0,()=>chamber(b,game))
     }
     b.box([0,2.364,.016],[1.284,.083,.864],'steel',.008)
     b.box([0,2.401,.022],[1.23,.025,.825],'chrome',.005)
     pothos(b,[-.441,2.415,.187],.849,.593)
-    b.light([-.251,1.238,.124],0xff8226,heating?2.15:1.45,1.37)
+    const heat=()=>game?.batches.length?2.15:1.45
+    const lamp=b.light([-.251,1.238,.124],0xff8226,heat(),1.37)
+    b.watch(heat,value=>{lamp.intensity=value})
   })
 }
 

@@ -18,7 +18,8 @@ function matrix(p: V, rotation: Rotation, scale: V) {
 
 // Rectangular panels use an indexed grid where contact lighting needs extra
 // samples. Repeated primitives share a source until the final per-finish merge.
-type Piece = {geo:T.BufferGeometry; matrix:T.Matrix4; color:T.Color; uv:Pair}
+type Bind = (merged:T.BufferGeometry,start:number,count:number)=>void
+type Piece = {geo:T.BufferGeometry; matrix:T.Matrix4; color:T.Color; uv:Pair; bind?:Bind}
 type SurfaceBatch = {mat:T.Material; pieces:Piece[]; verts:number; indices:number}
 export class Shop {
   readonly root = new T.Group()
@@ -27,11 +28,78 @@ export class Shop {
   private batches = new Map<Finish, SurfaceBatch>()
   private cache = new Map<string,T.BufferGeometry>()
   private state: number
+  private bind?:Bind
+  private watchers:(()=>boolean)[]=[]
 
   constructor(readonly room: 'kitchen'|'stock') {
     this.state = 7412
     this.root.name = room
     this.root.userData.colliders = this.colliders
+    const observers=this.watchers
+    this.root.userData.syncBack=()=>{
+      let changed=false
+      for(const update of observers)if(update())changed=true
+      return changed
+    }
+  }
+
+  watch(read:()=>number,apply:(value:number,old:number)=>void) {
+    let old=read()
+    this.watchers.push(()=>{
+      const next=read()
+      if(next===old)return false
+      apply(next,old)
+      old=next
+      return true
+    })
+  }
+
+  // Remember only the moving ranges inside a material batch. A clock tick
+  // uploads two small sets of vertices without rebuilding the wall or bake.
+  motion(read:()=>number,move:(initial:number,value:number)=>T.Matrix4,draw:()=>void){
+    const space=this.pose.clone(),local=space.clone().invert(),initial=read()
+    const previous=this.bind
+    this.bind=(geo,start,count)=>{
+      const pos=geo.attributes.position as T.BufferAttribute
+      const normal=geo.attributes.normal as T.BufferAttribute
+      const first=pos.array.slice(start*3,(start+count)*3)
+      const axes=normal.array.slice(start*3,(start+count)*3)
+      const v=new T.Vector3()
+      this.watch(read,value=>{
+        const delta=space.clone().multiply(move(initial,value)).multiply(local)
+        const nm=new T.Matrix3().getNormalMatrix(delta)
+        for(let i=0;i<count;i++){
+          v.fromArray(first,i*3).applyMatrix4(delta)
+          pos.setXYZ(start+i,v.x,v.y,v.z)
+          v.fromArray(axes,i*3).applyNormalMatrix(nm)
+          normal.setXYZ(start+i,v.x,v.y,v.z)
+        }
+        for(const data of [pos,normal]){
+          data.addUpdateRange(start*3,count*3)
+          data.needsUpdate=true
+        }
+      })
+    }
+    draw()
+    this.bind=previous
+  }
+
+  indicator(read:()=>number,draw:(color:number)=>void){
+    const previous=this.bind
+    this.bind=(geo,start,count)=>{
+      this.watch(read,(value,old)=>{
+        // Preserve the current light multiplier if a bake arrived in between.
+        const rgb=geo.attributes.color as T.BufferAttribute
+        const a=new T.Color(old),b=new T.Color(value)
+        for(let i=start;i<start+count;i++){
+          rgb.setXYZ(i,rgb.getX(i)*b.r/a.r,rgb.getY(i)*b.g/a.g,rgb.getZ(i)*b.b/a.b)
+        }
+        rgb.addUpdateRange(start*3,count*3)
+        rgb.needsUpdate=true
+      })
+    }
+    draw(read())
+    this.bind=previous
   }
 
   rand() {
@@ -56,6 +124,7 @@ export class Shop {
     const lamp = new T.PointLight(color,intensity,distance,2)
     lamp.position.copy(v(p).applyMatrix4(this.pose))
     this.root.add(lamp)
+    return lamp
   }
 
   private shared(key: string, fn: () => T.BufferGeometry) {
@@ -74,7 +143,7 @@ export class Shop {
       batch = {mat:finish(kind,this.room),pieces:[],verts:0,indices:0}
       this.batches.set(kind,batch)
     }
-    batch.pieces.push({geo,matrix:this.pose.clone().multiply(matrix(p,rotation,scale)),color:new T.Color(tint),uv})
+    batch.pieces.push({geo,matrix:this.pose.clone().multiply(matrix(p,rotation,scale)),color:new T.Color(tint),uv,bind:this.bind})
     batch.verts += geo.attributes.position.count
     batch.indices += (geo.index ?? geo.attributes.position).count
   }
@@ -140,7 +209,10 @@ export class Shop {
       const rgb = new T.BufferAttribute(new Float32Array(verts*3),3)
       const ix = new T.BufferAttribute(verts>65534 ? new Uint32Array(indices) : new Uint16Array(indices),1)
       let v0=0, start=0
-      for (const {geo,matrix,color,uv:spread} of pieces) {
+      merged.setAttribute('position',pos)
+      merged.setAttribute('normal',norm)
+      merged.setAttribute('color',rgb)
+      for (const {geo,matrix,color,uv:spread,bind} of pieces) {
         const a = geo.attributes
         nm.getNormalMatrix(matrix)
         for (let i=0;i<a.position.count;i++) {
@@ -154,12 +226,10 @@ export class Shop {
           else rgb.setXYZ(v0+i,color.r,color.g,color.b)
         }
         for (let i=0;i<(geo.index ?? a.position).count;i++) ix.setX(start++,v0+(geo.index?.getX(i) ?? i))
+        bind?.(merged,v0,a.position.count)
         v0 += a.position.count
       }
-      merged.setAttribute('position',pos)
-      merged.setAttribute('normal',norm)
       merged.setAttribute('uv',uv)
-      merged.setAttribute('color',rgb)
       merged.setIndex(ix)
       const mesh = new T.Mesh(merged,mat)
       mesh.name = this.room + ' · ' + kind
