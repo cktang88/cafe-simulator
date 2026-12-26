@@ -1,12 +1,13 @@
 import { MINUTES_PER_SECOND, RENT } from './catalog'
-import { fixedCosts, makeStaff, seats } from './business'
-import { cents, ledger, log, money, pick, profit, spend, spending } from './common'
+import { fixedCosts, makeStaff } from './business'
+import { cashChange, cents, ledger, log, money, pick, spend, spending } from './common'
 import { arrive, nextArrival } from './customers'
 import { maintainEquipment, makeEquipment } from './equipment'
 import { scheduleIncident, triggerIncident } from './events'
-import { expireInventory, freeQty, makeInventory, restock } from './inventory'
-import { available, expireBakery, finishBatches, makeProducts, prepareMorning, unloadAt } from './products'
+import { expireInventory, makeInventory, restock } from './inventory'
+import { expireBakery, finishBatches, makeProducts, prepareMorning, unloadAt } from './products'
 import { pickupAt, processOrders } from './service'
+import { openingHelp, settleSupplier } from './recovery'
 import type { Game, Result, Weather } from './types'
 
 export function createGame(seed = 2026): Game {
@@ -28,10 +29,8 @@ export function createGame(seed = 2026): Game {
 
 export function openDay(g: Game): Result {
   if (g.phase !== 'planning') return 'This shift has already started.'
-  const ready = g.products.filter(p => p.enabled && available(g,p) > 0)
-  if (!ready.length) return 'List at least one item with stock before opening.'
-  if (!seats(g) && !freeQty(g,'cups') && ready.every(p => p.temp))
-    return 'Stock takeaway cups or add seating before opening.'
+  const help = openingHelp(g)
+  if (help) return help.message
   g.phase = 'open'
   g.time = g.openHour * 60
   g.nextIncident = scheduleIncident(g,true)
@@ -54,13 +53,14 @@ function settle(g: Game): void {
   spend(g,'rent',RENT)
   spend(g,'wages',wages)
   if (interest) spend(g,'other',interest)
+  settleSupplier(g)
   if (g.budget && spending(g.today) > g.budget) {
     log(g, `Spending exceeded today's target by ${money(spending(g.today) - g.budget)}.`, 'loss')
   }
   g.guests = []
   g.phase = 'report'
   g.history.push(g.today)
-  log(g, `Closed with ${g.today.served} sales. Cash flow ${money(profit(g.today))}.`)
+  log(g, `Closed with ${g.today.served} sales. Cash flow ${money(cashChange(g.today))}.`)
 }
 
 export function closeDay(g: Game): Result {

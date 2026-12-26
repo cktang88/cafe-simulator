@@ -1,0 +1,162 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  acceptSupplierCredit, addProduct, available, bake, borrow, buyStock, cashChange, chooseEvent,
+  createGame, editProduct, finishOrder, hire, margin, MAX_LOAN, nextDay, openDay, openingHelp,
+  placeFurniture, productionQuote, schedule, serveOrder, setAutoRestock, setHours, startOrder,
+  supplierPayment, tick, upgradeEquipment, validateGame, type Game,
+} from './index'
+import {cents} from './common'
+
+const ok=(error:string|null)=>assert.equal(error,null)
+function stranded(){
+  const g=createGame(121)
+  g.money=-1190.98
+  g.loan=MAX_LOAN
+  g.autoRestock=false
+  g.decor.layout.fill(null)
+  for(const p of g.products)p.stock=0
+  for(const s of Object.values(g.inventory)){s.qty=0;s.lots=[]}
+  assert(validateGame(g))
+  return g
+}
+
+function shift(g:Game,owner=false){
+  ok(openDay(g))
+  while(g.phase!=='report'){
+    if(g.event)ok(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)))
+    if(owner)for(const order of [...g.orders])if(!order.assigned){
+      ok(startOrder(g,order.id))
+      ok(finishOrder(g,order.id,1))
+      ok(serveOrder(g,order.id))
+    }
+    tick(g,owner ? 2 : 1200)
+  }
+  assert(validateGame(JSON.parse(JSON.stringify(g))))
+}
+
+test('seed 121 can trade again after exhausting supplies, wages, furniture and bank credit',()=>{
+  const g=createGame(121)
+  for(const id of ['jo','mei','ria'])ok(hire(g,id))
+  ok(setHours(g,5,15))
+  for(const e of g.staff.filter(e=>e.hired))ok(schedule(g,e.id,5,15,e.role))
+  ok(borrow(g,MAX_LOAN))
+  ok(setAutoRestock(g,false))
+  for(const id of ['espresso','prep','oven'] as const)
+    for(let i=0;i<2;i++)upgradeEquipment(g,id)
+  for(const p of g.products)if(p.temp)ok(editProduct(g,p.id,{enabled:true}))
+  const extras={flavor:'',topping:'',color:'#ffffff',price:3.25}
+  ok(addProduct(g,{...extras,base:'espresso',name:'Decaf espresso',temp:'hot',decaf:true}))
+  ok(addProduct(g,{...extras,base:'cookie',name:'Plain cookie',temp:null}))
+  const plain=g.products.at(-1)!
+  ok(addProduct(g,{...extras,base:'matcha',name:'Oat matcha',temp:'iced',price:6.5,milk:'oat'}))
+  for(let day=0;day<12;day++){
+    if(!productionQuote(g,plain,1).blocked)ok(bake(g,plain.id))
+    if(!g.products.some(p=>p.enabled&&available(g,p)>0))break
+    shift(g)
+    ok(nextDay(g))
+  }
+  for(let i=0;i<g.decor.layout.length;i++)ok(placeFurniture(g,i,null))
+  assert(g.money<0)
+  assert.equal(g.loan,MAX_LOAN)
+  assert(validateGame(g))
+  const saved=structuredClone(g)
+  assert.match(openDay(g)!,/Finance/)
+  const offer=openingHelp(g)!.offer!
+  assert(offer)
+  assert.deepEqual(g,saved)
+  ok(acceptSupplierCredit(g,offer.confirmation))
+  assert.equal(g.money,0)
+  assert.equal(g.supplierDebt,offer.balance)
+  for(const k of ['day','history','staff','equipment','decor','brand','visits'] as const)
+    assert.deepEqual(g[k],saved[k])
+  assert(validateGame(JSON.parse(JSON.stringify(g))))
+  // All three people stay on the roster. The owner covers the other hours.
+  for(const [i,e] of g.staff.filter(e=>e.hired).entries())ok(schedule(g,e.id,7+i,8+i,e.role))
+  shift(g,true)
+  assert(g.today.served>0)
+  assert(g.money>30.5)
+  assert.equal(g.money,cents(saved.money+cashChange(g.today)-cashChange(saved.today)))
+  ok(nextDay(g))
+  ok(buyStock(g,'beans',1))
+  ok(buyStock(g,'cups',1))
+  assert.equal(openingHelp(g),null)
+})
+
+test('unlisted products, viable plain recipes and affordable orders take priority over credit',()=>{
+  const g=stranded()
+  const quote=openingHelp(g)!.offer!
+  assert(quote)
+  const original=structuredClone(g)
+  assert(acceptSupplierCredit(g,'unconfirmed'))
+  assert.deepEqual(g,original)
+  g.products.find(p=>p.id==='mug')!.stock=1
+  ok(editProduct(g,'mug',{enabled:false}))
+  assert.match(openingHelp(g)!.message,/List Ceramic mug/)
+  assert(acceptSupplierCredit(g,quote.confirmation))
+  g.products=[]
+  for(const id of ['sugar','butter','egg','flour'])g.inventory[id]=createGame().inventory[id]
+  assert.match(openingHelp(g)!.message,/Bake and list Cookie/)
+  assert(!openingHelp(g)?.offer)
+  const decaf=stranded()
+  decaf.inventory.decaf=createGame().inventory.decaf
+  // No cups and no seats still blocks an otherwise usable drink.
+  assert(openingHelp(decaf)?.offer)
+  decaf.inventory.cups=createGame().inventory.cups
+  assert.match(openingHelp(decaf)!.message,/decaf/i)
+  assert(!openingHelp(decaf)?.offer)
+  const solvent=stranded()
+  solvent.money=0
+  solvent.loan=MAX_LOAN-6
+  assert.match(openingHelp(solvent)!.message,/Borrow \$6.00/)
+  assert(!openingHelp(solvent)?.offer)
+  assert(!openingHelp(createGame()))
+})
+
+test('terms are binding, the signed delivery adds no free cash and debt is repaid once per close',()=>{
+  const g=stranded()
+  const initial=openingHelp(g)!.offer!
+  g.loan-=20
+  assert(acceptSupplierCredit(g,initial.confirmation))
+  const offer=openingHelp(g)!.offer!
+  assert.equal(offer.bank,20)
+  assert.equal(offer.supplies,30.5)
+  assert.equal(offer.fee,36.04)
+  assert.equal(offer.balance,1237.52)
+  ok(acceptSupplierCredit(g,offer.confirmation))
+  assert.equal(g.money,0)
+  assert.equal(g.loan,MAX_LOAN)
+  assert.equal(g.today.sales,0)
+  assert.equal(g.today.tips,0)
+  assert.equal(g.today.supplies,30.5)
+  assert.equal(g.today.other,36.04)
+  assert.equal(margin(g.today),-36.04)
+  assert.equal(cashChange(g.today),1190.98)
+  const signed=structuredClone(g)
+  assert(acceptSupplierCredit(g,offer.confirmation))
+  assert.deepEqual(g,signed)
+  assert.equal(supplierPayment(g,-200),0)
+  assert.equal(supplierPayment(g,100),0)
+  assert.equal(supplierPayment(g,180),20)
+  assert.equal(supplierPayment(g,10000),1237.52)
+  shift(g,true)
+  assert(g.today.supplierPaid)
+  assert.equal(g.supplierDebt,cents(offer.balance-g.today.supplierPaid))
+  assert.equal(g.money,cents(cashChange(g.today)-1190.98))
+  assert(acceptSupplierCredit(g,offer.confirmation))
+})
+
+test('a deleted coffee board gets a fresh, uniquely named listing without discarding designs',()=>{
+  const g=stranded()
+  g.products=[]
+  ok(addProduct(g,{base:'mug',name:'House americano',price:18,topping:'',flavor:'',color:'#ffffff',temp:null}))
+  const offer=openingHelp(g)!.offer!
+  assert.equal(offer.name,'House americano 2')
+  ok(acceptSupplierCredit(g,offer.confirmation))
+  assert.equal(g.products.length,2)
+  assert.equal(g.products[0].base,'mug')
+  assert.equal(g.products[1].price,offer.price)
+  assert(validateGame(g))
+  ok(openDay(g))
+  assert(acceptSupplierCredit(g,offer.confirmation))
+})
