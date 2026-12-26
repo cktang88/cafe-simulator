@@ -120,3 +120,23 @@ test('wide shades clear seated shoulders, sills, outlets, trees and hanging vine
   }
   dispose(scene)
 }))
+
+test('copied finishes batch independently of rotation while studio selection remains local',()=>preview(async()=>{
+  const m=surfaces('oak')
+  const layout=Array(6).fill('bistro')
+  const pieces=layout.map((_,i)=>({turns:i%4,trim:'#336699'}))
+  const normal=await furnish(layout,m)
+  const same=await furnish(layout,m,pieces)
+  const edit=await furnish(layout,m,pieces,true)
+  const count=(a:T.Group)=>{
+    let n=0
+    a.traverse(o=>{if(o instanceof T.Mesh&&!o.material.transparent)n++})
+    return n
+  }
+  assert.equal(count(same.root),count(normal.root))
+  for(let i=0;i<layout.length;i++)assert.equal(edit.root.getObjectByName('slot-'+i)?.userData.slot,i)
+  pieces[0].trim='#9b6228'
+  const variant=await furnish(layout,m,pieces)
+  assert.ok(count(variant.root)>count(same.root))
+  for(const set of [normal,same,edit,variant])dispose(set.root)
+}))

@@ -58,11 +58,23 @@ export async function furnish(layout:Game['decor']['layout'],house:Palette,piece
  let print:ReturnType<typeof tableCards>|undefined
  root.add(shared)
  const fixtures=seating(layout,pieces)
+ // Finishes that repeat through a room should batch like the house finish.
+ // Scope this to one room so the renderer can release everything on exit.
+ const palettes=new Map<string,Palette>()
+ function palette(i:number){
+   const custom=pieces?.[i]
+   if(!custom||Object.keys(custom).length===1)return house
+   const d=designForPiece(house.design,custom)
+   const key=JSON.stringify(d)
+   const cached=palettes.get(key)
+   if(cached)return cached
+   const next={...house,...furnitureMaterials(d)}
+   palettes.set(key,next)
+   return next
+ }
  for(const fixture of fixtures){
    const {slot:i,item,x,z,yaw:face,seats:spots}=fixture
-   const custom=pieces?.[i]
-   const m=custom&&Object.keys(custom).length>1?
-     {...house,...furnitureMaterials(designForPiece(house.design,custom))}:house
+   const m=palette(i)
    if(m.design.arrangement==='card')print??=tableCards(house,brand)
    const f=group(shared,x,0,z,face)
    f.name='slot-'+i
