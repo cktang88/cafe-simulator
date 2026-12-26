@@ -103,7 +103,19 @@ export interface Campaign {
   reach: number // demand fraction e.g. .15 = +15%
 }
 export interface Promotion { id: string; untilDay: number } // inclusive
+export interface House {
+  service: 'both' | 'takeaway' | 'here'
+  laptops: 'always' | 'offPeak' | 'never'
+  tables: 0 | 45 | 90
+  calls: 'inside' | 'outside'
+  sound: 'social' | 'quiet'
+}
+export type Activity = 'laptop' | 'phone' | 'chat' | 'call' | 'read' | 'break'
+export type Reply = 'chat' | 'confirm' | 'quick'
 export interface Order {
+  reply?: Reply
+  activity?: Activity
+  wantsSeat?: boolean
   id: string
   customer: string
   persona: string
@@ -126,6 +138,9 @@ export interface Order {
   ingredients: Record<string, number>
 }
 export interface Guest {
+  activity?: Activity
+  since?: number
+  shortened?: boolean
   customer: string
   portrait: number
   party: number
@@ -138,6 +153,7 @@ export interface Incident {
   options: {label: string; detail: string; cost: number}[]
 }
 export interface Ledger {
+  dining?: {here:number;away:number;cups:number;ceramics:number}
   day: number
   sales: number
   tips: number
@@ -172,6 +188,7 @@ export interface EquipmentSpec {
   levels: {name:string; cost:number; speed:number}[]
 }
 export interface Game {
+  house?: House
   version: number
   seed: number
   sequence: number
@@ -211,6 +228,8 @@ export interface Game {
   supplierDebt?: number // balance of signed recovery agreements
 }
 export interface Visit {
+  wantsSeat?: boolean
+  reply?: Reply
   day: number
   favorite: string
   rating: number
