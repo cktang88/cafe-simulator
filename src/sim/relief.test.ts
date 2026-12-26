@@ -13,6 +13,7 @@ function reload(g:Game):Game{
   return save
 }
 function finish(g:Game){
+  g.nextIncident=1441 // Isolate scheduled shifts from illness and other disruptions.
   for(let i=0;i<100&&g.phase!=='report';i++){
     if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
     tick(g,1200)

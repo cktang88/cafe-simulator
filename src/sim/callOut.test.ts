@@ -1,7 +1,8 @@
+import {callOutFixture} from '../../tools/economy/callOutFixture'
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {
-  chooseEvent,closeDay,createGame,extensionQuote,hire,MINUTES_PER_SECOND,nextDay,
+  chooseEvent,closeDay,extensionQuote,hire,MINUTES_PER_SECOND,nextDay,
   onDuty,openDay,projectedWages,schedule,startOrder,tick,validateGame,type Game,
 } from './index'
 import {sickCall,shiftStart,shiftEnd} from './callOut'
@@ -21,21 +22,7 @@ function end(g:Game){
   assert.equal(g.phase,'report')
   reload(g)
 }
-function offer(){
-  // A real incident between tickets during the eighth morning.
-  const g=createGame(91)
-  assert.equal(hire(g,'jo'),null)
-  for(let day=1;day<=8;day++){
-    assert.equal(openDay(g),null)
-    while(g.phase!=='report'){
-      if(g.event?.id==='sick')return reload(g)
-      if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
-      tick(g,1200)
-    }
-    assert.equal(nextDay(g),null)
-  }
-  throw Error('The fixture did not produce a call-out.')
-}
+const offer=()=>reload(callOutFixture())
 
 test('A real person goes home between tickets. The stand-in clocks in after travelling and earns actual tips.',()=>{
   let g=offer()
@@ -64,8 +51,8 @@ test('A real person goes home between tickets. The stand-in clocks in after trav
   assert.ok(g.orders.some(o=>o.assigned===id))
   g=reload(g)
   end(g)
-  assert.equal(g.today.hours?.jo,2.25)
-  assert.ok(g.today.hours![id]>4)
+  assert.equal(g.today.hours?.jo,Math.floor((cover.at-420)/15)/4)
+  assert.equal(g.today.hours![id],Math.floor((cover.until-start)/15)/4)
   assert.ok(g.today.byEmployee![id]>10)
   assert.ok(g.today.staffTips![id]>0)
   assert.ok(g.today.wages>=paid+128)

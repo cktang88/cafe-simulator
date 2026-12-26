@@ -1,3 +1,4 @@
+import {callOutFixture} from './economy/callOutFixture.ts'
 // Set up a two-person training shift using the real roster controls,
 // finish the shifts in the simulator, then inspect the returned book.
 import {strict as assert} from 'node:assert'
@@ -52,7 +53,7 @@ try{
     const width=page.viewportSize().width
     const issue=await page.evaluate(()=>{
       const issues=[]
-      for(const e of document.querySelectorAll('.team-book,.crew,button,.practice-stamps,.crew-subjects,.crew-note,.cover-booked,.cover-request,.cover-actions,.crew-lesson,.crew-live-lesson,.mg,.mg-staff-card')){
+      for(const e of document.querySelectorAll('.working-week,.week-keys,.working-days,.team-book,.crew,button,.practice-stamps,.crew-subjects,.crew-note,.cover-booked,.cover-request,.cover-actions,.crew-lesson,.crew-live-lesson,.mg,.mg-staff-card')){
         if(!e.closest('.mg'))continue
         if(e.clientWidth<e.scrollWidth-2)issues.push('overflow '+e.className)
         if(e.matches('.club-menu button,.cover-actions button,.cover-booked button,.crew-subjects button,.crew-lesson button,.applicant .mg-primary')){
@@ -81,6 +82,19 @@ try{
   await tap(/^Hire/,portrait('Jo Silva'))
   await tap('View applicants')
   await button(/^Hire/,theo).press('Enter')
+  await tap(/^Every day/,theo)
+  const rota=theo.locator('.working-week')
+  await tap('Sat–Sun',rota)
+  assert.deepEqual((await read()).staff[2].daysOff,[0,1,2,3,4])
+  assert.match(await theo.innerText(),/No wages due/)
+  assert.equal(projectedWages(await read()),128)
+  await sweep('week',rota)
+  await tap('Monday',rota)
+  assert.deepEqual((await read()).staff[2].daysOff,[1,2,3,4])
+  assert.equal(projectedWages(await read()),232)
+  await tap('Daily',rota)
+  assert.equal((await read()).staff[2].daysOff,undefined)
+  await tap(/^Every day/,theo)
   await tap('Coach on shift No fee')
   await tap('Espresso',theo)
   await page.locator('.crew-target').waitFor()
@@ -130,10 +144,9 @@ try{
   assert.equal((await read()).staff[2].practice.coffee,12)
   const week=createGame(91)
   assert.equal(hire(week,'jo'),null)
-  let illness
   const close=()=>{
+    week.nextIncident=1441
     while(week.phase!=='report'){
-      if(week.event?.id==='sick')illness=structuredClone(week)
       if(week.event)assert.equal(chooseEvent(week,week.event.options.findIndex(o=>!o.cost)),null)
       tick(week,1200)
     }
@@ -143,7 +156,6 @@ try{
     close()
     assert.equal(nextDay(week),null)
   }
-  const noCover=structuredClone(week)
   await load(week,false)
   await tap(/Shift request/)
   const note=page.locator('.cover-request')
@@ -196,13 +208,7 @@ try{
   await tap(/^Hire/,portrait('Mei Chen'))
   assert.ok((await read()).staff[1].hired)
   console.log('Reviewed an optional request, back to original shifts, solo cover, trial wages and recovery')
-  Object.assign(week,noCover)
-  while(!illness&&week.day<15){
-    assert.equal(openDay(week),null)
-    close()
-    assert.equal(nextDay(week),null)
-  }
-  assert.ok(illness)
+  const illness=callOutFixture()
   await load(illness,false)
   await page.locator('.situation').waitFor()
   await sweep('unwell',page.locator('.situation'))
