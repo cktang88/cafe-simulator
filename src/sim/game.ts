@@ -6,7 +6,7 @@ import { maintainEquipment, makeEquipment } from './equipment'
 import { leaveTables } from './house'
 import { scheduleIncident, triggerIncident } from './events'
 import { expireInventory, makeInventory, restock } from './inventory'
-import { expireBakery, finishBatches, makeProducts, prepareMorning, repeatCandidates, setRefill, unloadAt } from './products'
+import { expireBakery, finishBatches, makeProducts, prepareMorning, repeatCandidates, restoreSpecial, setRefill, unloadAt } from './products'
 import { teamPickupAt, processOrders } from './service'
 import { openingHelp, settleSupplier } from './recovery'
 import type { Game, Result, Weather } from './types'
@@ -59,6 +59,7 @@ function settle(g: Game): void {
     log(g, `Spending exceeded today's target by ${money(spending(g.today) - g.budget)}.`, 'loss')
   }
   leaveTables(g,true)
+  for (const product of g.products) restoreSpecial(product)
   g.phase = 'report'
   g.history.push(g.today)
   log(g, `Closed with ${g.today.served} sales. Cash flow ${money(cashChange(g.today))}.`)

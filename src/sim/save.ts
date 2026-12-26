@@ -52,6 +52,8 @@ function validProduct(g: Game, p: Product): boolean {
   if (p.category === 'merch' && (p.flavor || p.topping)) return false
   if (starterIds.has(p.id) && p.id !== base.id + (p.temp ? '-' + p.temp : '')) return false
   if (typeof p.enabled !== 'boolean' || typeof p.special !== 'boolean' || (p.special && !p.enabled)) return false
+  if (p.daySpecial !== undefined && (g.phase === 'report' || !p.special || p.category === 'merch' ||
+      !['listed','off'].includes(p.daySpecial))) return false
   if (!integer(p.sold) || !integer(p.stock,0,p.temp ? 0 : MAX_AMOUNT) ||
       !integer(p.bakedDay,0,p.category === 'bakery' ? g.day : 0) ||
       !integer(p.refill,0,p.temp ? 0 : p.category === 'merch' ? 100 : 4)) return false

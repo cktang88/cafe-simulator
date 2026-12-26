@@ -102,7 +102,17 @@ export function editProduct(g: Game, id: string, patch: Patch): Result {
     product.pour = patch.pour
   }
   Object.assign(product, {name, price:cents(price), color, enabled, special})
+  // Manually taking the item off the menu or removing its star supersedes
+  // any pending restoration. A rename or price correction does not.
+  if (!special) delete product.daySpecial
   return null
+}
+
+export function restoreSpecial(product: Product) {
+  if (!product.daySpecial) return
+  product.enabled = product.daySpecial === 'listed'
+  product.special = false
+  delete product.daySpecial
 }
 
 export function removeProduct(g: Game, id: string): Result {
