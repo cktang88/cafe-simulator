@@ -1,3 +1,4 @@
+import { activities, validHouse } from './house'
 import { validPrint } from './print'
 import { validDesign, validPieces } from './design'
 import {
@@ -86,6 +87,9 @@ function validPantry(g: Game): boolean {
 
 function validLedger(g: Game, l: Ledger, day: number): boolean {
   return plain(l) && l.day === day && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+    (l.dining===undefined || plain(l.dining) && integer(l.dining.here,0,l.served) &&
+      integer(l.dining.away,0,l.served-l.dining.here) && integer(l.dining.cups,0,l.dining.away*3) &&
+      integer(l.dining.ceramics,0,l.dining.here*3)) &&
     [l.sales,l.tips,l.wages,l.rent,l.supplies,l.advertising,l.other,l.waste,l.costOfGoods].every(n => dollars(n)) &&
     (l.creditChange === undefined || dollars(l.creditChange,-MAX_LOAN,MAX_LOAN)) &&
     (l.supplierDrawn === undefined || dollars(l.supplierDrawn)) &&
@@ -144,7 +148,8 @@ function validBusiness(g: Game): boolean {
 }
 
 function validTicket(g: Game, o: Order): boolean {
-  if (!plain(o) || !sequenceId(o.id,'order-',g.sequence) || !integer(o.portrait,0,15) ||
+  if (!plain(o) || !validIntent(o) || (o.activity!==undefined&&!activities.includes(o.activity)) ||
+      (o.tableLimit!==undefined&&![0,45,90].includes(o.tableLimit)) || !sequenceId(o.id,'order-',g.sequence) || !integer(o.portrait,0,15) ||
       !knownCustomer(o.customer,o.portrait) || !knownPersona(o.persona) || !named(o.quote,256) ||
       typeof o.regular !== 'boolean' || typeof o.takeaway !== 'boolean' || !integer(o.party,1,3) ||
       !numeric(o.arrivedAt,g.openHour*60,g.time) || !numeric(o.patience,1,100) || !numeric(o.duration,.1,180) ||
@@ -182,8 +187,13 @@ function validTicket(g: Game, o: Order): boolean {
     o.readyAt >= g.time && (o.assigned === 'player' || g.staff.some(e => e.id === o.assigned && e.hired))
 }
 
+function validIntent(v:Order|Visit){
+  return (v.wantsSeat===undefined||typeof v.wantsSeat==='boolean') &&
+    (v.reply===undefined||['chat','confirm','quick'].includes(v.reply))
+}
+
 function validVisit(g:Game,v:Visit):boolean{
-  if(!plain(v)||!integer(v.day,1,g.day)||!productId(g,v.favorite)||!integer(v.rating,1,5))return false
+  if(!plain(v)||!validIntent(v)||!integer(v.day,1,g.day)||!productId(g,v.favorite)||!integer(v.rating,1,5))return false
   if(v.base===undefined)return [v.itemName,v.temp,v.persona,v.party,v.takeaway,v.modifier,v.oat,v.decaf]
     .every(field=>field===undefined)
   const base=bases.find(b=>b.id===v.base)
@@ -210,7 +220,9 @@ function validService(g: Game): boolean {
       !distinct(g.orders.map(o => o.id)) || !distinct(g.orders.map(o => o.customer)) ||
       !distinct(g.orders.filter(o => o.status === 'making').map(o => o.assigned))) return false
   if (!Array.isArray(g.guests) || g.guests.length > 48 || !g.guests.every(s =>
-    plain(s) && named(s.customer,32) && integer(s.portrait,0,15) && integer(s.party,1,4) && numeric(s.until,g.time,g.time+180)
+    plain(s) && (s.activity===undefined||activities.includes(s.activity)) &&
+    (s.since===undefined||numeric(s.since,g.openHour*60,g.time)) &&
+    (s.shortened===undefined||typeof s.shortened==='boolean') && named(s.customer,32) && integer(s.portrait,0,15) && integer(s.party,1,4) && numeric(s.until,g.time,g.time+180)
   ) || occupied(g) > seats(g)) return false
   if (!plain(g.regulars) || !plain(g.visits) || Object.keys(g.regulars).length !== Object.keys(g.visits).length ||
       !Object.entries(g.visits).every(([name, v]) => knownCustomer(name) && integer(g.regulars[name],1) &&
@@ -221,7 +233,7 @@ function validService(g: Game): boolean {
 export function validateGame(data: unknown): data is Game {
   if (!plain(data)) return false
   const g = data as unknown as Game
-  if (g.version !== 1 || !integer(g.seed,0,0xffffffff) || !integer(g.sequence) ||
+  if (g.version !== 1 || (g.house!==undefined && !validHouse(g.house)) || !integer(g.seed,0,0xffffffff) || !integer(g.sequence) ||
       !plain(g.brand) || !named(g.brand.name,22) || !color(g.brand.color) || !validPrint(g.brand) ||
       !['planning','open','closing','report'].includes(g.phase) || !integer(g.day,1,MAX_DAY) ||
       !integer(g.openHour,MIN_HOUR,MAX_HOUR-1) || !integer(g.closeHour,g.openHour+1,MAX_HOUR) ||

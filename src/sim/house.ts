@@ -1,0 +1,100 @@
+import {clamp,log} from './common'
+import type {Activity, Game, Guest, House, Result} from './types'
+
+export const defaultHouse: Readonly<House> = Object.freeze({
+  service:'both',laptops:'always',tables:0,calls:'inside',sound:'social',
+})
+const options: {[K in keyof House]: House[K][]} = {
+  service:['both','here','takeaway'],laptops:['always','offPeak','never'],
+  tables:[0,45,90],calls:['inside','outside'],sound:['social','quiet'],
+}
+export const activities:Activity[]=['laptop','phone','call','chat','read','break']
+export function validHouse(h:House):boolean{
+  return !!h && typeof h==='object' && Object.getPrototypeOf(h)===Object.prototype &&
+    Object.keys(h).length===Object.keys(options).length &&
+    (Object.keys(options) as (keyof House)[]).every(k=>
+      Object.hasOwn(h,k)&&(options[k] as unknown[]).includes(h[k]))
+}
+export function setHouse(g:Game,patch:Partial<House>):Result{
+  if(g.event||g.phase==='closing'||g.phase==='report')return 'Update your house rules between orders or before opening.'
+  const next={...defaultHouse,...g.house,...patch}
+  if(!validHouse(next))return 'Choose one of the posted house rules.'
+  g.house=next
+  return null
+}
+
+export function allowsLaptops(g:Game,minutes=g.time):boolean{
+  const rule=g.house?.laptops??'always'
+  return rule==='always'||(rule==='offPeak'&&(minutes<480||minutes>=600&&minutes<720||minutes>=840))
+}
+
+export function activityNow(g:Game,guest:Guest):Activity{
+  const activity=guest.activity??(guest.party>1?'chat':'break')
+  if(activity==='call'&&(g.house?.calls==='outside'||g.time-(guest.since??g.time)>6+(guest.portrait%5)))return 'phone'
+  return activity
+}
+
+export function atmosphere(g:Game){
+  const quiet=g.house?.sound==='quiet'
+  let conversations=0,calls=0,laptops=0,seated=0
+  for(const guest of g.guests){
+    const action=activityNow(g,guest)
+    seated+=guest.party
+    if(action==='chat')conversations+=Math.max(1,guest.party-1)
+    if(action==='call')calls++
+    if(action==='laptop')laptops++
+  }
+  const queue=g.orders.length
+  const prep=g.orders.filter(o=>o.status==='making').length
+  const voices=(conversations+.32*queue)*(quiet?.51:1)+calls*1.22
+  const noise=clamp((.16*seated+.44*queue+1.5*voices+1.34*prep+.23*laptops)/9,0,1)
+  const label=noise<.18?'Quiet':noise<.4?'Low hum':noise<.71?'Lively':'Loud'
+  return {seated,queue,voices,conversations,laptops,calls,prep,noise,label}
+}
+
+// Keep habits stable for a named guest while leaving the simulation RNG
+// untouched by frame rate, previews, dialogue and background animation.
+export function preferenceRoll(name:string,salt=0):number{
+  let n=11726813+salt
+  for(let i=0;i<name.length;i++)n=Math.imul(n^name.charCodeAt(i),16777619)
+  n=Math.imul(n^(n>>>16),0x21f0aaad)
+  return ((n^(n>>>15))>>>0)/4294967296
+}
+
+export function intention(g:Game,name:string,persona:string,party:number):Activity{
+  if(party>1)return 'chat'
+  const r=preferenceRoll(name,g.day*191)
+  if(persona==='Freelancer'&&r<.84||persona==='Student'&&r<.61)return 'laptop'
+  if(persona==='Student'&&r<.89)return 'read'
+  if(r<.135||persona==='Freelancer'&&r>.91)return 'call'
+  if(r<.45)return 'phone'
+  return r<.68?'read':'break'
+}
+
+// Guests who came to work care most about conversation volume. Friends
+// usually stay longer than the same people dropping in for a quick cup.
+export function seatingTime(persona:string,activity:Activity,variation:number,tableLimit=0){
+  const base=activity==='laptop'?(persona==='Freelancer'?98:78):
+    activity==='chat'?41:activity==='read'?48:activity==='phone'?23:
+    persona==='Commuter'||persona==='Shift worker'?14:31
+  const stay=base*(.65+variation*.75)
+  return Math.min(stay,tableLimit||180)
+}
+
+// Only react at events that change the state of the room. A background
+// frame, an opened menu or a change of clock speed must not end a visit.
+export function respondToNoise(g:Game){
+  const {noise}=atmosphere(g)
+  if(noise<.66)return
+  for(const guest of g.guests){
+    const activity=activityNow(g,guest)
+    if(guest.shortened||activity!=='laptop'&&activity!=='read')continue
+    const tolerance=.66+.26*preferenceRoll(guest.customer,52)
+    if(noise<tolerance)continue
+    const packUp=g.time+8+9*preferenceRoll(guest.customer,54)
+    if(guest.until<packUp+4)continue
+    guest.until=packUp
+    guest.shortened=true
+    log(g,guest.customer+(activity==='laptop'?' starts packing up. “I need a quieter place to work.”':' closes their book. “It’s hard to read in here.”'))
+  }
+}

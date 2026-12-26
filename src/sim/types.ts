@@ -113,6 +113,7 @@ export interface House {
 export type Activity = 'laptop' | 'phone' | 'chat' | 'call' | 'read' | 'break'
 export type Reply = 'chat' | 'confirm' | 'quick'
 export interface Order {
+  tableLimit?: House['tables']
   reply?: Reply
   activity?: Activity
   wantsSeat?: boolean
