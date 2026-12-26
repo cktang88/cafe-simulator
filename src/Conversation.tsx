@@ -1,3 +1,4 @@
+import {guestPhoto} from './guestPhoto'
 import {ArrowRight, CheckCheck, Clock3, Coffee, MessageCircle, MessagesSquare, ReceiptText} from 'lucide-react'
 import {money,type Game,type Order} from './sim'
 import {counterLine,prompts,replies,respond} from './sim/dialogue'
@@ -19,7 +20,7 @@ export function Conversation({game:g,order:o,change,close}:{
     o.remedy==='remake'?'Fresh cup · '+(o.status==='ready'?'Ready':'In prep'):o.persona
   return <div className="counter-talk">
     <div className="caller">
-      <img src={import.meta.env.BASE_URL+'people/portrait'+o.portrait+'.webp'} alt=""/>
+      <img loading="lazy" src={guestPhoto(o.portrait,o.customer)} alt=""/>
       <div><span className="eyebrow">{count?'Visit '+(count+1)+' · ':''}{label}</span>
         <h2 id="counter-speaker">{o.customer}</h2></div>
     </div>

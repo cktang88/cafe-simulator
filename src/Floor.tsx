@@ -1,3 +1,4 @@
+import {guestPhoto} from './guestPhoto'
 import {useState,useEffect,useRef,type ReactNode} from 'react'
 import {BookMarked,SwatchBook,Footprints,AlarmClock,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils, X, type LucideIcon} from 'lucide-react'
 import {Logo,ProductArt} from './Art'
@@ -33,8 +34,8 @@ const stations:Record<string,[number,number,string,string,LucideIcon][]>={
  tea:[[18,50,'menu','Matcha & tea',Leaf],[56,30,'stock','Ingredients',Boxes],[78,53,'bar','Espresso bar',Coffee]],
 
 }
-export function Face({id}:{id:number}){
- return <span className="portrait" style={{backgroundImage:'url('+import.meta.env.BASE_URL+'people/portrait'+id+'.webp'+')',backgroundSize:'cover'}}/>
+export function Face({id,name}:{id:number;name:string}){
+ return <span className="portrait"><img loading="lazy" src={guestPhoto(id,name)} alt="" style={{display:'block',width:'100%',height:'100%',objectFit:'cover'}}/></span>
 }
 function patience(g:Game,o:Order,speed:number){
  const left=Math.max(0,o.arrivedAt+o.patience-g.time)
@@ -236,7 +237,7 @@ export function Floor(props:Props){
  <Handoff {...props}/>
  <div className="queue-roll" ref={rail}>
  {g.orders.map(q=><button key={q.id} className="queue-item" data-owner={q===preferred||undefined} aria-label={q.customer+' · '+(q===preferred?'Yours':q.status==='making'?'In prep':q.status)} aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
- <Face id={q.portrait}/><span><b>{q.customer}</b><small>{q.status==='ready'?'Ready':q===preferred?'Yours':q.status==='waiting'?(q.passed&&hired.length?'Passed to team':'Waiting'):q.assigned==='player'?'In prep':g.staff.find(s=>s.id===q.assigned)?.name}</small></span>
+ <Face id={q.portrait} name={q.customer}/><span><b>{q.customer}</b><small>{q.status==='ready'?'Ready':q===preferred?'Yours':q.status==='waiting'?(q.passed&&hired.length?'Passed to team':'Waiting'):q.assigned==='player'?'In prep':g.staff.find(s=>s.id===q.assigned)?.name}</small></span>
  {q===preferred&&<Star className="your-star" size={15} fill="currentColor"/>}
  {q.status==='ready'&&<Check size={16}/>}</button>)}</div></div>
  <div className="dialogue" key={'line'+o.id}><span>{o.customer}</span>{!o.remedy&&(!o.reply||remedies(g,o))&&<button className="invite" onClick={()=>show('talk')}>Reply <small>T</small></button>}<p>“{guestLine(g,o)}”</p></div>

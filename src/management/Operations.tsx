@@ -1,3 +1,4 @@
+import {guestPhoto} from '../guestPhoto'
 import {
   Check, ChevronLeft, ChevronRight, Undo2, GraduationCap, UserPlus,
 } from 'lucide-react'
@@ -335,7 +336,7 @@ function LastOrders({game,go}:PanelProps){
         const worker=game.staff.find(s=>s.id===o.assigned)
         const urgent=o.arrivedAt+o.patience-game.time<o.duration+3
         return <button type="button" key={o.id} onClick={()=>go('visit:ticket/'+o.id)}>
-          <img alt="" src={import.meta.env.BASE_URL+'people/portrait'+o.portrait+'.webp'}/>
+          <img alt="" loading="lazy" src={guestPhoto(o.portrait,o.customer)}/>
           <span>{o.customer}<small>{o.preorder?'Pickup':o.takeaway?'To go':'For here'}{o.party>1?' × '+o.party:''}</small></span>
           <b className={o.status==='waiting'&&urgent?'mg-warn':''}>
             {o.status==='ready'?'Ready':o.status==='making'?worker?'With '+names([worker]):'In prep':urgent?'About to leave':'Waiting'}

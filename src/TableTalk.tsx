@@ -1,3 +1,4 @@
+import {guestPhoto} from './guestPhoto'
 import {ArrowRight,Clock3,Croissant,GlassWater,MessagesSquare,Volume1} from 'lucide-react'
 import {money,type Game} from './sim'
 import {attend,tableContext,tableOffer,type TableReply} from './sim/tableTalk'
@@ -24,7 +25,7 @@ export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Ga
  if(pastry)options.push('pastry')
  return <div className="counter-talk">
    <div className="caller">
-     <img src={import.meta.env.BASE_URL+'people/portrait'+guest.portrait+'.webp'} alt=""/>
+     <img loading="lazy" src={guestPhoto(guest.portrait,guest.customer)} alt=""/>
      <div><span className="eyebrow">{guest.shortened?'Packing up':captions[activity]}</span>
        <h2 id="counter-speaker">{name}{guest.party>1?' + '+(guest.party-1):''}</h2></div>
    </div>

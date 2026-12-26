@@ -1,3 +1,4 @@
+import {guestPhoto} from './guestPhoto'
 import {useMemo,useState,type ReactNode} from 'react'
 import {ChevronDown,ChevronLeft,ChevronRight,MessageCircle,ReceiptText,Search,Star,UserRoundX} from 'lucide-react'
 import {Logo} from './Art'
@@ -19,7 +20,7 @@ function GuestLine({guest}:{guest:GuestRecord}){
     }}>
       <summary>
         {portrait===undefined?<span className="guest-photo">{name[0]}</span>:
-          <img className="guest-photo" width={44} height={44} alt="" src={import.meta.env.BASE_URL+'people/portrait'+portrait+'.webp'}/>}
+          <img className="guest-photo" width={44} height={44} alt="" loading="lazy" src={guestPhoto(portrait,name)}/>}
         <span className="guest-caption">
           <span className="guest-signature"><b>{name}</b><small>{count} {count===1?'visit':'visits'}</small></span>
           <span className="guest-order">{order}</span>

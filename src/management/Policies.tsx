@@ -1,3 +1,4 @@
+import {guestPhoto} from '../guestPhoto'
 import {ArrowRight, Check, Clock3, Coffee, HandHeart, Laptop, MessagesSquare, Music, Phone, ScrollText, Timer, UsersRound,Utensils} from 'lucide-react'
 import type {LucideIcon} from 'lucide-react'
 import {useState} from 'react'
@@ -115,7 +116,7 @@ function InTheRoom({game:g,go,checkIn,change}:PanelProps){
               aria-label={(q.attention?'Review visit with ':'Check on ')+q.customer}
               aria-description={[where&&'Table '+where,q.party+' seated',detail].filter(Boolean).join(' · ')}
               onClick={e=>checkIn?.(q.customer,e.currentTarget)}>
-            <img src={import.meta.env.BASE_URL+'people/portrait'+q.portrait+'.webp'} alt=""/>
+            <img loading="lazy" src={guestPhoto(q.portrait,q.customer)} alt=""/>
             <span className="guest-name"><b>{q.customer}{q.party>1?' + '+(q.party-1):''}</b>{detail}</span>
             <span className="table-id">{where}</span><Mark size={16}/>
           </button>
