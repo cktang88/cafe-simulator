@@ -45,9 +45,10 @@ try{
     const simple=fast?(await import('/src/world/fast.ts')).fast(l.scene):null
     const g=createGame()
     g.decor.layout=[null,null,null,'bench',null,null,'bistro','bench',null,null,null,'bench']
-    window.dining=async(scheme,arrangement,views)=>{
-      const [theme,shade]=scheme.split(':')
-      g.decor.design={...collections[theme].design}
+    window.dining=async(scheme,arrangement,views,options)=>{
+      const [theme,shade,top]=scheme.split(':')
+      g.decor.design={...collections[theme].design,...options}
+      if(top)g.decor.design.tabletop=top
       if(arrangement)g.decor.design.arrangement=arrangement
       if(shade)g.decor.design.shade=shade
       const m=surfaces(theme,g.decor.design)
@@ -88,6 +89,8 @@ try{
       shoot('setting',[1.372,1.07,-4.057],[1.557,.899,-4.45],37)
       shoot('bistro',[.792,1.223,-3.48],[1.612,.744,-4.396],41)
       shoot('bench',[2.083,1.18,-3.635],[3.853,.614,-4.534],47)
+      shoot('edge',[.997,.947,-4.05],[1.53,.675,-4.493],40)
+      shoot('face',[1.467,1.613,-4.362],[1.51,.743,-4.47],53)
       shoot('run',[2.07,1.473,-.23],[3.856,.47,-4.559],48)
       dispose(root);dispose(frame);dispose(cup)
       return {shots,counts}
@@ -96,10 +99,10 @@ try{
     return l.software
   },{fast:!!FAST,hour:Number(HOUR)})
   for(const theme of themes){
-    const {shots,counts}=await page.evaluate(args=>window.dining(...args),[theme,ARRANGEMENT,VIEWS?.split(',')])
+    const {shots,counts}=await page.evaluate(args=>window.dining(...args),[theme,ARRANGEMENT,VIEWS?.split(','),JSON.parse(process.env.DESIGN||'{}')])
     assert.deepEqual(errors,[])
     for(const [key,value] of Object.entries(shots)){
-      const name=OUT+'/'+theme.replace(':','-')+'-'+key+'.jpg'
+      const name=OUT+'/'+theme.replaceAll(':','-')+'-'+key+'.jpg'
       await writeFile(name,Buffer.from(value.split(',')[1],'base64'))
     }
     console.log(theme,stats?'software':'hardware',counts)

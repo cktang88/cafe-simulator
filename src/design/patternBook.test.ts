@@ -98,3 +98,27 @@ test('old drawings keep a bare aisle until a complete inlay is specified',()=>{
   old.plan.design.aisleWidth=1040
   assert.equal(readDrawing(JSON.stringify(old))!.plan.design.aisle,'mosaic')
 })
+
+test('legacy tabletops stay timber and custom stone, tile and edging survive a drawing',()=>{
+  const g=createGame()
+  g.day=3
+  const plan=currentPlan(g.decor)
+  const old=JSON.parse(writeDrawing({title:'Bistro',plan}))
+  for(const k of ['tabletop','topTint','edging'])delete old.plan.design[k]
+  assert.deepEqual(readDrawing(JSON.stringify(old))!.plan,plan)
+  old.plan.design.edging='classic'
+  assert.equal(readDrawing(JSON.stringify(old)),null)
+  plan.design.topTint='#aabbcc'
+  assert.equal(renovationQuote(g,plan).total,0)
+  plan.pieces[7]={turns:0,topTint:'#cedefe'}
+  assert.equal(renovationQuote(g,plan).total,0)
+  plan.design.tabletop='marble'
+  plan.design.edging='trim'
+  assert.equal(renovationQuote(g,plan).total,56+8)
+  plan.pieces[7]={turns:0,tabletop:'petal',edging:'metal',topTint:'#fffede'}
+  const restored=readDrawing(writeDrawing({title:'Inlay',plan}))!
+  assert.deepEqual(restored.plan,plan)
+  assert.equal(renovationQuote(g,restored.plan).total,56+8)
+  assert.equal(renovate(g,restored.plan),null)
+  assert.equal(renovationQuote(g,restored.plan).total,0)
+})
