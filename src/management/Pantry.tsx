@@ -84,7 +84,7 @@ function IngredientCard({game, item, change}: Pick<PanelProps, 'game'|'change'> 
   </div>
 }
 
-export default function Pantry({game, change}: PanelProps) {
+export default function Pantry({game, change, go, setup}: PanelProps) {
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const quote = restockQuote(game)
@@ -98,7 +98,8 @@ export default function Pantry({game, change}: PanelProps) {
     <div className="mg-card mg-between mg-pantry-summary">
       <div className="mg-stack mg-tight">
         <h3>{low.length ? `${low.length} running low` : 'Pantry supplies'}</h3>
-        <p className="mg-copy">Refill orders whole packs to reach each target.</p>
+        <p className="mg-copy">Order whole packs to reach each target.</p>
+        {!setup&&<button className="visit-workroom" onClick={()=>go('visit:stock')}><Boxes size={16}/> Visit stockroom →</button>}
       </div>
       <div className="mg-stack mg-tight">
         <button type="button" className="mg-primary" disabled={!quote || quote > game.money}

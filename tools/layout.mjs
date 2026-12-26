@@ -25,7 +25,7 @@ async function snap(name,w,h){
  await page.waitForTimeout(320)
  await page.screenshot({path:'frames/hud-'+name+'.jpg',quality:94})
  const issue=await page.evaluate(()=>{
-   const buttons=[...document.querySelectorAll('.hud button,.dock button,.pin,.side-tools button,.prepare button,.ticket .wide,.ticket .decline')].filter(o=>o.getBoundingClientRect().width)
+   const buttons=[...document.querySelectorAll('.hud button,.dock button,.pin,.behind button,.render-notice button,.unpause,.side-tools button,.prepare button,.ticket .wide,.ticket .decline')].filter(o=>o.getBoundingClientRect().width)
    const issues=[]
    for(const b of buttons){
      const r=b.getBoundingClientRect()
@@ -65,9 +65,14 @@ try{
  await snap('day',1440,900)
  await snap('dayphone',390,844)
  await snap('dayland',844,390)
+ await snap('daytinyland',568,320)
  await snap('daytablet',820,1160)
  await snap('daysmall',320,620)
  await page.setViewportSize({width:1366,height:768})
+ assert.ok(await page.getByRole('button',{name:'Walk around'}).isDisabled())
+ await page.keyboard.press('w')
+ assert.equal(await page.locator('.walk-pad').count(),0)
+ await click('Dismiss 3D notice')
  await click('Open café')
  await snap('order',1366,768)
  await snap('phone',390,844)

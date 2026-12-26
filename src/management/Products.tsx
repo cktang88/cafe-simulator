@@ -260,6 +260,7 @@ function Production(props: ProductProps) {
       <div className="mg-stack mg-tight">
         <h3>{bakery ? 'From the oven' : 'Branded goods'}</h3>
         <p className="mg-copy">{bakery ? `Bake ${BATCH_SIZE} pieces per batch. Unsold pastries expire at close.` : 'Choose a style, add your logo and order stock for the shelf.'}</p>
+        {bakery&&!props.setup&&<button className="visit-workroom" onClick={()=>props.go('visit:kitchen')}><Flame size={16}/> Visit kitchen →</button>}
       </div>
       <button type="button" className="mg-primary" data-item="new" disabled={game.products.length >= MAX_PRODUCTS}
         onClick={() => screen('new')}><Plus size={17}/> {bakery ? 'New bake' : 'Design item'}</button>

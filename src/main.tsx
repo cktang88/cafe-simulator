@@ -18,6 +18,7 @@ import {BrandEditor} from './Brand'
 import {Desk,Journal,Report,Settings,Situation,tabs,Guide} from './menus'
 import {art} from './Art'
 import {Floor} from './Floor'
+import type {BackFocus} from './world/backView'
 import {Manual} from './Manual'
 import './opening.css'
 import './sheets.css'
@@ -39,7 +40,9 @@ function App(){
  const [edit,setEdit]=useState(false)
  const [selected,select]=useState('')
  const [manual,make]=useState('')
- const [room,visit]=useState('floor')
+ const [room,setRoom]=useState('floor')
+ const [back,setBack]=useState<BackFocus|null>(null)
+ const visit=(r:string)=>{setRoom(r);setBack(null)}
  const [editing,setEditing]=useState(false)
  const [dirty,setDirty]=useState(false)
  const [discard,ask]=useState<string|null>(null)
@@ -52,7 +55,8 @@ function App(){
  const setup=stage==='menu'
  const ticket=g.orders.find(o=>o.id===selected)??g.orders.find(o=>o.assigned==='player'&&o.status==='ready')??g.orders.find(o=>o.status==='waiting')??g.orders[0]
  const live=g.phase==='open'||g.phase==='closing'
- const locked=!!(popup||tab||g.event||discard!==null||manual||!playing||room!=='floor')
+ const watchOven=room==='kitchen'&&back?.bay==='oven'
+ const locked=!!(popup||tab||g.event||discard!==null||manual||!playing||(room!=='floor'&&!watchOven))
  const msg=(s:string)=>{flash(s);clearTimeout(timer.current);timer.current=window.setTimeout(()=>flash(''),2700)}
  const record=(data:Save,replace=false)=>{
    const result=store.write(data,replace)
@@ -69,7 +73,19 @@ function App(){
    const result=fn();if(typeof result==='string'&&result){msg(result);return false}
    persist();draw();return true
  }
- const move=(t:string)=>{if(t==='studio')studioBack.current=tab;setEditing(false);setDirty(false);if(t==='back'){save.stage='identity';persist();draw()}setTab(t==='back'?'':t)}
+ const move=(t:string)=>{
+   if(t==='studio')studioBack.current=tab
+   if(t&&back)setBack(null)
+   setEditing(false)
+   setDirty(false)
+   if(t==='back'){save.stage='identity';persist();draw();setTab('');return}
+   if(t==='visit:kitchen'||t==='visit:stock'){
+     visit(t.slice(6))
+     setTab('')
+     return
+   }
+   setTab(t)
+ }
  const go=(t:string)=>{if(editing&&t===(tab||'menu'))return;if(dirty)ask(t);else move(t)}
  const quick=()=>{
    if(!ticket)return
@@ -96,7 +112,7 @@ function App(){
    return ()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',page);window.removeEventListener('track',draw)}
  },[save,playing])
  useEffect(()=>{
-   if(locked||paused||!live){if(!manual)sound.stopPrep();return}
+   if(locked||paused||!live){if(!manual&&room==='floor')sound.stopPrep();return}
    let last=performance.now(),stored=last
    const t=window.setInterval(()=>{
      const now=performance.now()
@@ -130,8 +146,8 @@ function App(){
        return
      }
      if(e.repeat||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||locked||!live)return
-     if(e.code==='Space'){e.preventDefault();pause(!paused)}
-     if(e.key==='Enter'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();quick()}
+     if(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();pause(!paused)}
+     if(e.key==='Enter'&&room==='floor'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();quick()}
    }
    window.addEventListener('keydown',handle)
    return ()=>window.removeEventListener('keydown',handle)
@@ -170,7 +186,7 @@ function App(){
  </>}
  {setup&&<div className="still" style={{backgroundImage:'url('+art('oak')+')'}}/>}
  {playing&&<div className={"world"+(prep?" making-by-hand":"")} inert={!!tab||!!prep}>
- <Floor game={g} go={go} change={change} tab={tab} quality={quality} visit={visit} room={room} edit={()=>setEdit(true)} select={select} ticket={ticket} quick={quick} manual={()=>{
+ <Floor game={g} go={go} change={change} tab={tab} quality={quality} visit={visit} room={room} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} quick={quick} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{if(change(()=>openDay(g))){pause(false);sound.effect('door',1,'door');select('')}}} show={show} controls={controls}/>
@@ -185,7 +201,7 @@ function App(){
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
  {sheet?<section className="paper sheet" role="dialog" aria-modal="true">
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
- </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={holds=>{change(()=>nextDay(g,holds));setSpeed(1);pause(false);select('')}}/>}
+ </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={holds=>{change(()=>nextDay(g,holds));visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}
  {toast&&<div role="status" className="toast">{toast}</div>}
  </main>

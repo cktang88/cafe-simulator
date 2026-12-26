@@ -1,6 +1,7 @@
 import {useRef,useEffect,useState} from 'react'
 import {ChevronDown,ChevronLeft,ChevronRight,ChevronUp, X} from 'lucide-react'
 import {art} from './Art'
+import {focusBack,type BackFocus} from './world/backView'
 import type {Game,Order,Brand} from './sim'
 import type {View} from './world/room'
 import type {Lens} from './world/lens'
@@ -36,10 +37,10 @@ export function CupPreview({brand}:{brand:Brand}){
    {failed&&<small>Enable WebGL 2 for a live cup preview</small>}
  </div>
 }
-interface WorldProps {g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
+interface WorldProps {backFocus:BackFocus|null,setUnavailable:(v:boolean)=>void,g:Game,view:View,ticket?:Order,explore:boolean,paused:boolean,quality:boolean}
 export function World(props:WorldProps){
  const {g,view,explore,quality}=props
- const [error,fail]=useState(false)
+ const [restore,rebuild]=useState(0)
  const canvas=useRef<HTMLCanvasElement>(null)
  const current=useRef(props);current.current=props
  const signature=[view==='stock'||view==='kitchen'?view:'shop',JSON.stringify(g.decor),g.openHour,g.closeHour,JSON.stringify(g.brand),JSON.stringify(g.products.filter(p=>p.enabled).map(p=>[p.id,p.base,p.name,p.price,p.special,p.color,p.topping,p.flavor,p.temp,p.milk,p.decaf]))].join('|')
@@ -48,13 +49,26 @@ export function World(props:WorldProps){
    let cleanup=()=>{}
    const el=canvas.current!
    el.classList.remove('shown')
+   let lost=false
+   const loss=(event:Event)=>{
+     event.preventDefault()
+     lost=true
+     cancelAnimationFrame(raf)
+     el.classList.remove('shown')
+     current.current.setUnavailable(true)
+     cleanup()
+     cleanup=()=>{}
+   }
+   const retry=()=>{if(!dead)rebuild(n=>n+1)}
+   el.addEventListener('webglcontextlost',loss)
+   el.addEventListener('webglcontextrestored',retry)
    const world=async()=>{
     const [{Lens},{room,aim},{walk},{ready},{fast}]=await Promise.all([import('./world/lens'),import('./world/room'),import('./world/walk'),import('./world/readiness'),import('./world/fast')])
     if(dead)return
     const l=lens=new Lens(el,quality)
     const r=await room(l,g,current.current.view,l.software)
     await ready()
-    if(dead){r.dispose();void import('./world/build').then(({dispose})=>dispose(l.scene));return}
+    if(dead||lost){r.dispose();void import('./world/build').then(({dispose})=>dispose(l.scene));return}
     const simpler=l.software?fast(l.scene):null
     const gl=l.renderer.getContext() as WebGL2RenderingContext
     let fence:WebGLSync|null=null
@@ -73,7 +87,7 @@ export function World(props:WorldProps){
     }
     observer.observe(el)
     const tick=(ms:number)=>{
-      if(dead)return
+      if(dead||lost)return
       raf=requestAnimationFrame(tick)
       if(offer?.borrowed)return
       if(fence){
@@ -88,9 +102,10 @@ export function World(props:WorldProps){
         l.resize(w,h,l.software?.87:1)
         resized=false;lastView=''
       }
-      const newView=[v,!!o,free].join()
+      const newView=[v,!!o,free,JSON.stringify(current.current.backFocus)].join()
       if(lastView!==newView){
         aim(l,v,!!o)
+        focusBack(l,v,current.current.backFocus)
         lastView=newView;refresh=true
       }
       const bucket=Math.floor(g.time/30)
@@ -106,6 +121,7 @@ export function World(props:WorldProps){
       if(refresh||moving){
         l.render(refresh,shadows)
         if(l.software){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}
+        if(!el.classList.contains('shown'))current.current.setUnavailable(false)
         el.classList.add('shown');el.dataset.view=v
         offer??=offerRenderer(l,resume)
         refresh=shadows=false
@@ -121,11 +137,21 @@ export function World(props:WorldProps){
     }
     raf=requestAnimationFrame(tick)
    }
-   void world().catch(err=>{console.error('Could not initialize world',err);fail(true)})
-   return ()=>{dead=true;cancelAnimationFrame(raf);cleanup();if(lens)release(lens)}
- },[g,signature,quality])
+   void world().catch(err=>{
+     if(dead)return
+     console.warn('Could not initialize world',err)
+     current.current.setUnavailable(true)
+     if(lens){release(lens);lens=undefined}
+   })
+   return ()=>{
+     dead=true
+     el.removeEventListener('webglcontextlost',loss)
+     el.removeEventListener('webglcontextrestored',retry)
+     cancelAnimationFrame(raf);cleanup();if(lens)release(lens)
+   }
+ },[g,signature,quality,restore])
  const still=art(view==='floor'?g.decor.theme:view)
- return <div className={'viewport'+(explore?' exploring':'')} style={{backgroundImage:'url('+still+')'}}><canvas ref={canvas}/>{error&&<span className="world-error">3D unavailable · Check WebGL 2</span>}</div>
+ return <div className={'viewport'+(explore?' exploring':'')} style={{backgroundImage:'url('+still+')'}}><canvas ref={canvas}/></div>
 }
 export function WalkPad({close}:{close:()=>void}){
  const key=(key:string,held:boolean)=>window.dispatchEvent(new CustomEvent('walk-key',{detail:{key,held}}))

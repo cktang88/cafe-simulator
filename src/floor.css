@@ -141,7 +141,7 @@
 .ticket .outline:hover{background:#d6e3d1}
 .ticket .decline{margin:5px auto 0;font-weight:620;font-size:12px}
 .ticket .first-tip{margin-top:5px;color:#745940}
-.viewport,.hero-world{position:absolute;inset:0;background-position:center;background-size:cover;background-color:#1b1009;z-index:-5}.viewport canvas,.hero-world canvas{width:100%;height:100%;display:block;opacity:0;transition:opacity .25s}.viewport canvas.shown,.hero-world canvas.shown{opacity:1}.hero-world small,.world-error{position:absolute;bottom:12px;right:12px;color:#fff1d9}.viewport.exploring{cursor:grab;touch-action:none}.exploring:active{cursor:grabbing}
+.viewport,.hero-world{position:absolute;inset:0;background-position:center;background-size:cover;background-color:#1b1009;z-index:-5}.viewport canvas,.hero-world canvas{width:100%;height:100%;display:block;opacity:0;transition:opacity .25s}.viewport canvas.shown,.hero-world canvas.shown{opacity:1}.hero-world small{position:absolute;bottom:12px;right:12px;color:#fff1d9}.viewport.exploring{cursor:grab;touch-action:none}.exploring:active{cursor:grabbing}
 .walk-hint{display:flex;gap:15px;align-items:center;padding:8px 8px 8px 22px;border-radius:34px;position:absolute;top:22px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px}.walk-hint button{color:var(--ink)}.walk-pad{position:absolute;bottom:24px;left:24px;display:grid;gap:5px;grid-template-columns:repeat(3,49px)}.walk-pad button{height:49px;border-radius:15px;touch-action:none}.walk-pad button:first-of-type{grid-column:2}.walk-pad button:nth-child(2){grid-column:1}
 .making-by-hand .floor>:not(.viewport,.vignette){visibility:hidden}
 @media(max-height:820px) and (min-width:761px){
@@ -349,3 +349,41 @@
  .ticket[data-length="3"] .patience{margin-top:2px}
  .ticket[data-length="3"] button.wide{margin-top:5px}
 }
+/* Destinations behind the camera read as directions on the wall, distinct
+   from the two physical work surfaces in front of the player. */
+.behind{
+ position:absolute;top:calc(clamp(18px,3.3vh,44px) + 66px);left:var(--edge);
+ display:flex;align-items:center;gap:18px;text-shadow:0 1px 4px #120b05
+}
+.behind button,.visit-workroom{
+ display:flex;gap:7px;align-items:center;font:660 13px var(--sans);min-height:33px;text-shadow:inherit
+}
+.behind svg{color:var(--amber);filter:drop-shadow(0 1px 3px #0c08046b)}
+.behind button:hover{color:var(--amber)}
+.ledger .mg button.visit-workroom{font-size:14px;min-height:30px;color:#27543d;justify-content:flex-start;text-decoration:underline;text-underline-offset:4px;width:max-content}
+.render-notice{
+ position:absolute;left:50%;top:calc(clamp(18px,3.3vh,44px) + 120px);transform:translateX(-50%);
+ display:flex;gap:7px;align-items:center;padding:1px 2px 1px 10px;background:#170e08e8;font:520 12px var(--sans);
+ color:var(--light);z-index:1;white-space:nowrap;border-block:1px solid #f4d79f66
+}
+.render-notice button{width:32px;min-height:32px}
+@media(max-width:760px){
+ .behind{top:104px;gap:16px;left:50%;transform:translateX(-50%);white-space:nowrap}
+ .behind button{font-size:12px;gap:5px}
+ .behind svg{width:15px}
+ .render-notice{top:146px;font-size:11px}
+ .service .render-notice{top:calc(24% + 24px)}
+ .pins.on-floor .pin:nth-child(1){left:21%!important;top:54%!important}
+ .pins.on-floor .pin:nth-child(2){left:79%!important;top:49%!important}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .behind{top:44px;right:var(--edge);left:auto;transform:none;gap:12px}
+ .behind button{min-height:31px;font-size:11px}
+ .render-notice{top:79px;font-size:11px}
+ .service .render-notice{top:106px;left:calc(50% - 96px);font-size:10px;white-space:normal;max-width:36vw}
+ .pins.on-floor .pin:nth-child(2){left:77%!important;top:49%!important}
+ .service .unpause{left:calc(50% - 90px);top:83px;font-size:12px;padding:8px 14px}
+ .service .dialogue{left:calc(50% - 90px);max-width:calc(100vw - 378px)}
+}
+.clock-held{display:flex;align-items:center;gap:5px;color:var(--amber);font-size:12px;white-space:nowrap}
+@media(max-width:700px){.clock-held{font-size:10px}.clock-held svg{width:10px}}

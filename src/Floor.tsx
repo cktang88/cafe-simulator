@@ -4,23 +4,24 @@ import {Logo,ProductArt} from './Art'
 import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,MINUTES_PER_SECOND, type Game,type Order} from './sim'
 import {tabs} from './menus'
 import type {PanelProps} from './management/common'
+import {Backroom} from './Backroom'
+import type {BackFocus} from './world/backView'
 import {World,WalkPad} from './World'
 import type {View} from './world/room'
 import './floor.css'
 
 type Props=PanelProps&{
- room:string,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
+ room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
  pause:()=>void,paused:boolean,speed:number,setSpeed:(s:number)=>void,open:()=>void,show:(s:string)=>void,controls:ReactNode
 }
 const rooms=[
  ['floor','Counter',Store],['bar','Espresso bar',Coffee],['tea','Tea station',Leaf],['kitchen','Kitchen',Croissant],['stock','Stockroom',Boxes]
 ] as const
 const stations:Record<string,[number,number,string,string,LucideIcon][]>={
- floor:[[16,51,'bar','Espresso bar',Coffee],[31,37,'kitchen','Kitchen',Croissant],[14,24,'stock','Stockroom',Boxes],[73,53,'decor','Seating',Users],[85,29,'tea','Tea station',Leaf]],
+ floor:[[16,56,'bar','Espresso bar',Coffee],[74,54,'decor','Seating',Users]],
  bar:[[13,38,'stock','Coffee beans',Boxes],[55,33,'menu','Drink recipes',BookOpen],[85,61,'tea','Tea station',Leaf]],
  tea:[[18,50,'menu','Matcha & tea',Leaf],[56,30,'stock','Ingredients',Boxes],[78,53,'bar','Espresso bar',Coffee]],
- kitchen:[[23,49,'stock','Ingredients',Boxes],[60,35,'bakery','Bake a batch',Croissant],[77,58,'menu','Menu board',BookOpen]],
- stock:[[18,43,'stock','Dry goods',Boxes],[48,46,'finance','Accounts',ReceiptText],[83,42,'stock','Cold storage',Snowflake]]
+
 }
 export function Face({id}:{id:number}){
  return <span className="portrait" style={{backgroundImage:'url('+import.meta.env.BASE_URL+'people/portrait'+id+'.webp'+')',backgroundSize:'cover'}}/>
@@ -82,7 +83,10 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed}:Props & {ticket:O
 
 export function Floor(props:Props){
  const {game:g,ticket:o,select,controls,go,quality,edit,room,visit,show,paused,pause,speed,setSpeed,open}=props
+ const {back,setBack}=props
+ const workshop=room==='stock'||room==='kitchen'
  const planning=g.phase==='planning'
+ const held=!planning&&workshop&&back?.bay!=='oven'
  const floor=room==='floor'
  const Weather={Sunny:Sun,Overcast:Cloud,Rain:CloudRain,Heat:SunMedium,Cold:Snowflake}[g.weather]
  
@@ -91,25 +95,28 @@ export function Floor(props:Props){
  const work=room==='kitchen'?'bakery':room==='stock'?'stock':'menu'
  const sceneName=rooms.find(([key])=>key===room)![1]
  const [explore,walk]=useState(false)
+ const [unavailable,offline]=useState(false)
+ const [seen,acknowledge]=useState(false)
+ useEffect(()=>{if(unavailable)walk(false);else acknowledge(false)},[unavailable])
  const [hour,period]=formatTime(g.time).split(' ')
  useEffect(()=>{
    const key=(e:KeyboardEvent)=>{
-     if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.repeat||props.tab||document.querySelector('.overlay,.hands')||e.target instanceof HTMLInputElement)return
+     if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.repeat||props.tab||back||document.querySelector('.overlay,.hands')||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
      if(e.key==='Escape'&&explore){walk(false);e.stopImmediatePropagation();return}
      if(explore)return
      const n=Number(e.key)
      if(n>=1&&n<=6){
        go(n===6?'office':tabs[n-1][0])
-     }else if(e.code==='KeyW'&&planning)walk(true)
+     }else if(e.code==='KeyW'&&planning&&!unavailable)walk(true)
      else if(e.code==='KeyD'&&planning)go('studio')
      else if(e.code==='KeyJ')show('journal')
      else if(e.code==='KeyH')show('guide')
    }
    window.addEventListener('keydown',key,true)
    return ()=>window.removeEventListener('keydown',key,true)
- },[explore,planning,props.tab,go])
+ },[explore,planning,props.tab,go,back,unavailable])
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
- <World g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ <World backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  <div className="vignette"/>
  {explore?<WalkPad close={()=>walk(false)}/>:<>
  <header className="hud">
@@ -121,7 +128,7 @@ export function Floor(props:Props){
     <button className="dial" title={'Set hours · '+g.weather} onClick={()=>go('hours')}>
       <Weather size={21} strokeWidth={1.6}/><strong>{hour}</strong><small>{period}</small>
     </button>
-    {!planning&&<div className="pace">
+    {held?<div className="clock-held"><Pause size={13} fill="currentColor"/> Time held</div>:!planning&&<div className="pace">
      <button aria-label={paused?'Resume':'Pause'} title="Pause or resume (Space)" onClick={pause}>{paused?<Play size={13} fill="currentColor"/>:<Pause size={13} fill="currentColor"/>}</button>
      <button title="Change game speed" aria-label="Change speed" onClick={()=>setSpeed(speed===1?2:speed===2?4:speed===4?.5:1)}>{speed}×</button>
     </div>}
@@ -132,22 +139,33 @@ export function Floor(props:Props){
    </div>
    {controls}
  </header>
- <div className="side-tools">
+ {!back&&<div className="side-tools">
  {planning&&<button className="open-studio" aria-label="Design studio" title="Design studio (D)" onClick={()=>go('studio')}><SwatchBook size={20}/><span>Design</span></button>}
- {planning&&<button aria-label="Walk around" title="Walk around (W)" onClick={()=>walk(true)}><Footprints size={19}/><span>Walk</span></button>}
+ {planning&&<button aria-label="Walk around" title={unavailable?"Walking requires WebGL 2":"Walk around (W)"} disabled={unavailable} onClick={()=>walk(true)}><Footprints size={19}/><span>Walk</span></button>}
  <button title="How to play (H)" aria-label="How to play" onClick={()=>show('guide')}><CircleHelp size={19}/></button>
  <button title="Shift journal (J)" aria-label="Shift journal" onClick={()=>show('journal')}><NotebookTabs size={19}/></button>
  {!planning&&g.phase==='open'&&<button title="Close early" aria-label="Close early" onClick={()=>show('closing')}><DoorOpen size={19}/></button>}
- </div>
+ </div>}
+ {unavailable&&!seen&&!back&&<div className="render-notice" role="status">
+   Enable WebGL 2 for 3D and walking
+   <button aria-label="Dismiss 3D notice" onClick={()=>acknowledge(true)}><X size={14}/></button>
+ </div>}
  {(planning||!floor)?<>
- <div className="pins">{stations[room].map(([x,y,id,label,Icon])=><button key={label} style={{left:x+'%',top:y+'%'}} onClick={()=>station(id)} className="pin"><span><Icon size={18} strokeWidth={1.65}/></span><b>{label}</b></button>)}</div>
+ {workshop?<Backroom game={g} room={room} focus={back} onFocus={setBack} change={props.change} go={go} paused={paused}/>:<>
+ <div className={'pins'+(floor?' on-floor':'')}>{stations[room].map(([x,y,id,label,Icon])=><button key={label} style={{left:x+'%',top:y+'%'}} onClick={()=>station(id)} className="pin"><span><Icon size={18} strokeWidth={1.65}/></span><b>{label}</b></button>)}</div>
+ {floor&&<nav aria-label="At the back" className="behind">
+   <button onClick={()=>visit('tea')}><Leaf size={17}/>Tea station</button>
+   <button onClick={()=>visit('kitchen')}><Croissant size={17}/>Kitchen</button>
+   <button onClick={()=>visit('stock')}><Boxes size={17}/>Stockroom</button>
+ </nav>}</>}
+ {!back&&<>
  <div className="prepare">
  {floor?<><button className="hours-link" onClick={()=>go('hours')}><AlarmClock size={15}/>{formatTime(g.openHour*60)} – {formatTime(g.closeHour*60)}<ChevronRight size={13}/></button>
  <button className="engraved" onClick={open}><DoorOpen size={19}/> Open café</button></>:<>
  <button className="hours-link" onClick={()=>visit('floor')}><ArrowLeft size={15}/>Back to counter</button>
  <button className="engraved" onClick={()=>go(work)}>{work==='menu'?'Edit menu':work==='stock'?'Manage stock':'Open bakery'}<ArrowRight size={17}/></button></>}
  </div>
- {floor?<div className="preopen"><span className="eyebrow">{g.weather}</span><h2>Before opening</h2></div>:<div className="preopen"><span className="eyebrow">Behind the counter</span><h2>{sceneName}</h2></div>}
+ {floor?<div className="preopen"><span className="eyebrow">{g.weather}</span><h2>Before opening</h2></div>:<div className="preopen"><span className="eyebrow">Behind the counter</span><h2>{sceneName}</h2></div>}</>}
  </>:<>
  <div className="shift-status"><span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span> <button title="Team on duty" onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button><button title="Occupied seats" onClick={()=>go('decor')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button><span>{g.today.served} served</span></div>
  {o?<><div className="queue">
@@ -159,7 +177,7 @@ export function Floor(props:Props){
  </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/MINUTES_PER_SECOND/speed))+'s'}</div>}
  {paused&&<button className="unpause" onClick={pause}><Play size={18}/>Resume</button>}
  </>}
- <nav className="dock" aria-label="Manage café">
+ {!back&&<nav className="dock" aria-label="Manage café">
  {tabs.slice(0,6).map(([id,label,Icon],i)=>{
    const office=i===5
    const Symbol=office?BookMarked:Icon
@@ -168,7 +186,7 @@ export function Floor(props:Props){
     {id==='bakery'&&g.batches.length>0&&<i/>}
    </button>
  })}
- </nav>
+ </nav>}
  </>}
  </div>
 }
