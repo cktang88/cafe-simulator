@@ -91,7 +91,7 @@ export const pour:PrepStep=(r,step)=>{
   const levels=hot?undefined:coldLevels(p,r.order)
   const mix=hot?undefined:coldLayers(cup,p,step)
   const color=water?0xb8d6dc:concentrate?p.base==='chai'?0x80431e:0x451d09:step.liquid==='matcha'?hex(drinkBlend(p,true).high)
-    :r.order.modifier==='Oat milk'||p.milk==='oat'?0xf4ddbc:0xfff6dd
+    :p.milk==='oat'?0xf4ddbc:0xfff6dd
   const tip=vec(x,.2,z),impact=vec(x,0,z)
   const tool=pourTool(s,water,color)
   const run=stream(s.live,color,water?.0037:.0046,water)

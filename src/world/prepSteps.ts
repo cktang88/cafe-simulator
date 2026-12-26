@@ -9,6 +9,11 @@ import type {PrepRecipe,PrepShot} from './prepStage'
 
 /** One live setup for each preparation technique in the simulation. */
 export async function prepStep(r:PrepRecipe,step:Step):Promise<PrepShot> {
+  // Carry a guest's substitution across every station, from steaming
+  // and blending to the last ice cube, leaving the house recipe intact.
+  if(r.order.modifier==='Oat milk'&&r.product.milk!=='oat'){
+    r={...r,product:{...r.product,milk:'oat'}}
+  }
   const s=await station(r,step)
   if(r.order.takeaway&&r.product.temp&&preparation(r.product,r.order).at(-1)?.label===step.label){
     finishTakeaway(s,r)

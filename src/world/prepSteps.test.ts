@@ -71,3 +71,27 @@ test('loose leaf infusions darken gradually and receive ice only after removing 
     assert(Math.abs(last-.54)<.0001)
   }
 })
+
+test('house oat recipes and guest substitutions steam and pour the same without changing the menu',async()=>{
+  const {products,brand}=createGame()
+  const latte=products.find(p=>p.id==='latte-hot')!
+  const sample=async(oat:boolean,modifier:string)=>{
+    const order={takeaway:false,modifier}
+    const product=oat?{...latte,milk:'oat' as const}:latte
+    const steps=preparation(product,order)
+    const steam=await prepStep({product,brand,order,detail:false},steps.at(-2)!)
+    const finish=await prepStep({product,brand,order,detail:false},steps.at(-1)!)
+    const foam=steam.live.getObjectByName('microfoam')!.children[0] as T.Mesh
+    const flow=finish.live.getObjectByName('pour-stream') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    const result=[foam.geometry.attributes.color.getZ(0),flow.material.color.getHex()]
+    clearShot(steam)
+    clearShot(finish)
+    return result
+  }
+  const house=await sample(true,'')
+  assert.deepEqual(await sample(false,'Oat milk'),house)
+  const regular=await sample(false,'')
+  assert.notEqual(regular[0],house[0])
+  assert.notEqual(regular[1],house[1])
+  assert.equal(latte.milk,'whole')
+})

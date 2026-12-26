@@ -54,8 +54,7 @@ export function motion(time:number,progress:number,finish:number):Motion {
 
 export function serving(r:PrepRecipe,base?:string,separateIce=false) {
   const p=r.product
-  const product=base?{...p,temp:'hot' as const,base,flavor:'',topping:''}
-    :r.order.modifier==='Oat milk'?{...p,milk:'oat' as const}:p
+  const product=base?{...p,temp:'hot' as const,base,flavor:'',topping:''}:p
   // A demitasse or carafe used to transfer espresso or filter coffee
   // stays on the bar. Print only the vessel that leaves with the guest.
   const takeaway=r.order.takeaway&&(!base||base===p.base&&p.temp==='hot')

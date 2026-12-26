@@ -68,7 +68,7 @@ export const steamMilk:PrepStep=r=>{
   s.carried='pitcher'
   const jug=place(s.live,instrument('pitcher'),x,.087,z,-.78)
   hold(jug,'handle',.061,.066,0,1.47)
-  const swirl=vortex(s.live,.036,r.order.modifier==='Oat milk'?0xe5c399:0xf1dfc5,0xfffaf3,144)
+  const swirl=vortex(s.live,.036,r.product.milk==='oat'?0xe5c399:0xf1dfc5,0xfffaf3,144)
   const haze=steam(s.live,.045),surface=vec(0,0,0)
   const up=vec(0,1,0),axis=up.clone()
   s.pose=({time,fill,finish})=>{
