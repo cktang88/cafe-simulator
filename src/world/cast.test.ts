@@ -1141,3 +1141,35 @@ test('a guest with a called cup can reach it before the next drink in progress m
     cast.dispose()
   }
 })
+
+test('a long walk with a tray does not empty the cups, and an occupied table keeps its progress on reload',async()=>{
+  const {cast,g,run,find}=fixture(createGame(42))
+  openDay(g)
+  const [o]=g.orders
+  Object.assign(o,{party:2,companions:[8],takeaway:false,chairs:['4-0','4-1']})
+  await run(.3,o)
+  g.orders=[]
+  const since=g.time
+  g.visits[o.customer]={day:g.day,rating:5,favorite:'latte-hot'}
+  g.guests=[{customer:o.customer,portrait:o.portrait,party:o.party,companions:o.companions,chairs:o.chairs,
+    pastry:'cookie',portions:2,since,until:since+21}]
+  const progress=new Map<number,number>()
+  for(let i=0;i<205;i++){
+    g.time=since+(i+1)*.075
+    await run(.05)
+    for(let j=0;j<2;j++){
+      const a=find(o.customer,j)
+      if(!a?.userData.drink||progress.has(j))continue
+      progress.set(j,a.userData.visitProgress)
+      assert(i>55,'the tray crossed the room')
+    }
+  }
+  assert.deepEqual([...progress.values()],[0,0])
+  const lead=find(o.customer)
+  assert(lead.userData.visitProgress>.12&&lead.userData.visitProgress<1)
+  const restored=fixture(structuredClone(g))
+  await restored.run(.1)
+  assert(restored.find(o.customer).userData.visitProgress>.5)
+  restored.cast.dispose()
+  cast.dispose()
+})

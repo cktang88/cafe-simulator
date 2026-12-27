@@ -37,7 +37,7 @@ type Stage='entering'|'moving'|'waiting'|'lowering'|'seated'|'rising'|'outside'|
 type Goal={kind:'line'|'pickup'|'seat'|'leave'|'work'|'off';at:Pose;seat?:Seat}
 type Actor=Pose & {
   key:string; name:string; portrait:number; member:number; staff:boolean; person?:Person; shadow?:ReturnType<typeof footContact>; setting?:T.Group
-  service?:ReturnType<typeof placeSetting>
+  service?:ReturnType<typeof placeSetting>; atTable?:number
   order?:Order; priorVisit?:Game['visits'][string]; parcel?:Parcel
   job?:CrewJob;held?:T.Group;holdUntil?:number
   stage:Stage; goal:Goal; route:Point[]; chair?:Seat; elapsed:number
@@ -330,6 +330,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       a.incoming=o.pickupAt!==undefined&&g.time<o.pickupAt&&a.stage==='entering'
       if(a.order!==o){
         a.order=o
+        a.atTable=undefined
         a.priorVisit=g.visits[a.name]
         a.served=false
       }
@@ -675,6 +676,9 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const arriving=lead?.order&&lead.stage!=='seated'&&lead.stage!=='lowering'
     const guest=a.stage==='seated'&&a.served&&!arriving&&a.chair&&g.guests.find(q=>q.customer===a.name)
     if(guest&&a.chair){
+      // In a live handoff the drink is still full when the tray reaches
+      // the chair. A restored table has no preceding walk on this clock.
+      if(a.order||lead?.order)a.atTable??=g.time
       const plate=a.member<(guest.portions??0)?guest.pastry:undefined
       const water=guest.attention?.kind==='water'
       if(!a.setting||a.setting.userData.pastry!==plate||a.setting.userData.water!==water){
@@ -768,7 +772,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     }
     if(guest&&guest.since!==undefined){
       const span=Math.max(3,guest.until-guest.since)
-      const grace=Math.min(7,span*.24)
+      const walked=(a.atTable??guest.since)-guest.since
+      const grace=Math.min(span-.1,Math.max(walked,Math.min(7,span*.24)))
       const pace=1+.132*(preferenceRoll(a.name,62+a.member)-.5)
       data.visitProgress=T.MathUtils.clamp((g.time-guest.since-grace)/(span-grace)*pace,0,1)
       data.visitRate=minutesPerSecond(g)*pace/(span-grace)
