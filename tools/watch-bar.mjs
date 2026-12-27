@@ -95,6 +95,13 @@ try{
         return tools.left<shift.right&&shift.left<tools.right&&shift.top<tools.bottom&&tools.top<shift.bottom
       })
       assert(!collision,'The clock and camera controls must stay separate')
+      const conversation=page.locator('.dialogue .invite')
+      if(await conversation.isVisible()){
+        assert(await conversation.evaluate(el=>{
+          const r=el.getBoundingClientRect()
+          return el.contains(document.elementFromPoint(r.left+.5*r.width,r.top+.5*r.height))
+        }),'Preserve the direct conversation shortcut over the worktop')
+      }
       const save=decodeSave(await page.evaluate(k=>localStorage.getItem(k),key))
       assert.equal(save.game.time,game.time)
       assert.deepEqual(save.game.orders,game.orders)
