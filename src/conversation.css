@@ -110,8 +110,10 @@
  .service .dialogue p{font-size:13px}
 }
 @media(max-height:560px) and (orientation:landscape){
- .service .dialogue{left:calc(50% - 90px);max-width:calc(100vw - 384px);padding-inline:8px}
- .service .dialogue p{font-size:13px}
+ /* The portrait rail ends at 60px. Leave room for a full greeting
+    between that edge and the ticket, including on a 568px phone. */
+ .service .dialogue{left:calc(50% - 104px);max-width:calc(100vw - 344px);padding-inline:8px}
+ .service .dialogue p{font:560 13px/1.35 var(--sans);-webkit-line-clamp:3}
 }
 @media(max-height:590px) and (orientation:portrait){
  .ticket h2 .speaker svg{width:15px;height:15px;flex-shrink:0;fill:#c990453b}

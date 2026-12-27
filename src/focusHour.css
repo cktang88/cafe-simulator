@@ -51,7 +51,7 @@
 }
 @media(max-height:560px) and (orientation:landscape){
  .service .shift-status:has(.hour-progress){
-   display:flex;left:calc(var(--edge) + 135px);top:45px;height:25px;font-size:11px
+   display:flex;left:calc(var(--edge) + 135px);top:49px;height:25px;font-size:11px
  }
  .service .shift-status:has(.hour-progress)>:not(.hour-progress){display:none}
  .service:has(.unpause) .shift-status:has(.hour-progress){
@@ -153,6 +153,16 @@
 }
 @media(max-width:920px){
  .service .shift-status:has(.hour-progress) .served-count{display:none}
+}
+/* Use the existing line on compact checks. Extra copy under the buttons
+   would cover the counter or push the controls off the paper. */
+.ticket .first-payment>span:last-child{display:none}
+@media(max-width:760px),(max-height:615px){
+ .ticket .first-payment>span:first-child{display:none}
+ .ticket .first-payment>span:last-child{display:inline;color:#225036;font-weight:680}
+}
+@media(max-height:590px) and (orientation:portrait) and (min-height:555px){
+ .ticket[data-length="1"]:not(:has(.modifier)) .remaining:has(.first-payment){display:flex;margin-top:3px}
 }
 /* The prepayment line is printed where the patience meter used to be. */
 .ticket .remaining{

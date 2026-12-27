@@ -293,20 +293,22 @@
 }
 @media(max-height:560px) and (orientation:landscape){
  .floor{--edge:14px}
- .hud{top:8px;min-height:36px;gap:8px}.brand-tag .seal svg{width:30px;height:30px}
+ .hud{top:4px;min-height:40px;gap:8px}.brand-tag .seal svg{width:30px;height:30px}
  .store-details b{font-size:20px}.store-details small{font-size:8px}
  .hud .brand-tag{max-width:27%}
- .hud .clock{position:absolute;left:44%;top:auto;transform:translateX(-50%)}
+ .hud .clock{position:absolute;left:44%;top:auto;gap:5px;transform:translateX(-50%)}
  .clock .dial strong{font-size:21px}.clock .dial small{font-size:9px}.clock .dial svg{width:15px}
- .clock .pace button{min-width:25px}
+ .hud .clock .pace button{min-width:36px;height:36px}
  .hud .tools{position:static}.hud .tools::before{display:none}
- .hud .tools button{width:26px;height:28px}
+ .hud .tools button{width:34px;height:36px}
  .stats button{font-size:14px}.stats button:first-child{font-size:12px}
- .side-tools,.service .side-tools{top:46px;left:var(--edge);right:auto}.side-tools button{height:27px;min-width:30px}.side-tools button span{display:none}
+ .side-tools,.service .side-tools{top:45px;left:var(--edge);right:auto}.side-tools button{height:34px;min-width:32px}.side-tools button span{display:none}
  .shift-status,.preopen{display:none}
  .queue{top:80px;bottom:67px;left:12px}
  .queue-item .portrait{width:32px;height:33px}.queue-item span+span{display:none}
  .order-slip{top:58px;left:auto;right:14px;bottom:auto;width:249px;transform:rotate(.6deg)}
+ /* Keep the brass loop below the till balance, clear of its tap target. */
+ .order-slip .check-clip{top:-5px;transform:translateX(-50%) scale(.72)}
  .ticket{padding:12px;max-height:calc(100dvh - 72px)}
  .ticket .order-id,.ticket .first-tip{display:none}
  .ticket h2{font-size:26px}.ticket .method{font-size:10px}
@@ -314,7 +316,7 @@
  .ticket .ordered .product-art{width:30px!important;height:30px!important}
  .ticket .total{padding-block:3px;font-size:12px}
  .ticket .total b{font-size:14px}
- .ticket button.wide{width:49%;padding:7px 4px;min-height:35px;gap:2px;font-size:11px}
+ .ticket button.wide{width:49%;padding:7px 4px;min-height:38px;gap:2px;font-size:12px}
  .ticket button.wide svg{display:none}
  .ticket .outline{margin-left:2%}
  .ticket .wide.serve,.ticket .problem+.wide{width:100%}
@@ -324,7 +326,7 @@
  .dock button{min-width:0;flex-direction:column;gap:2px;font-size:10px}.dock button svg{width:18px;height:18px}
  .dialogue{bottom:65px;left:36%;max-width:40vw;padding:5px 12px}
  .dialogue p{font-size:13px;margin:0}.dialogue span{display:none}
- .prepare{bottom:12px;gap:1px}.prepare .engraved{min-height:38px;min-width:147px;padding:8px 16px;font-size:13px}
+ .prepare{bottom:12px;gap:1px}.prepare .engraved{min-height:42px;min-width:147px;padding:8px 16px;font-size:13px}
  .pin{font-size:11px}.pin span{width:24px;height:24px}
 }
 .ticket{display:flex;flex-direction:column}
@@ -443,7 +445,7 @@
  .planning:has(.behind) .vignette::after{height:110px;background:linear-gradient(transparent,#150d0787 65%,transparent)}
  .behind{top:48px;right:var(--edge);left:auto;gap:12px}
  .behind button{min-height:31px;font-size:11px}
- .clock .schedule{min-height:30px;gap:6px}
+ .clock .schedule{min-height:36px;gap:6px}
  .render-notice{top:90px;font-size:11px}
  .service .render-notice{top:106px;left:calc(50% - 96px);font-size:10px;white-space:normal;max-width:36vw}
  .service .unpause{left:calc(50% - 90px);top:83px;font-size:12px;padding:8px 14px}
@@ -465,6 +467,23 @@
 @media (max-width:760px){.identity .no-gl small{inset:auto 0 8%;text-align:center}}
 @media(max-width:380px){
  .shift-status>span:last-child{display:none}
+}
+
+/* Bright windows and pendant bulbs sit behind the service controls.
+   Fade the shade out before it reaches the guest at the register. */
+@media(max-width:760px),(max-height:560px){
+ .service .vignette::after{
+   content:'';position:absolute;inset:0 0 auto;height:164px;
+   background:linear-gradient(transparent 10%,#10080680 60%,#10080694 76%,transparent)
+ }
+}
+@media(max-height:560px) and (orientation:landscape){
+ .service .vignette::after{height:101px}
+ .service .hud .dial{min-height:36px}
+ .service .hud .dial small{align-self:center;margin-block:5px 0}
+}
+@media(max-height:560px) and (orientation:landscape) and (max-width:610px){
+ .service .hud .dial svg{display:none}
 }
 
 /* Keep the station switch beside Walk, with room for the clock and the

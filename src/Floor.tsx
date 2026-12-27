@@ -97,7 +97,7 @@ function freshness(g:Game,o:Order){
  if(o.calledBackAt!==undefined)return 'On the way'
  if(o.missedCall)return 'No answer yet'
  const minutes=Math.max(0,Math.floor(g.time-o.readyAt))
- if(!minutes)return 'Just ready'
+ if(!minutes)return o.assigned==='player'&&o.paid!==undefined?'Name called':'Just ready'
  const p=g.products.find(p=>p.id===o.items[0].productId)
  if(!p?.temp)return 'At pickup'
  if(minutes>=4)return p.temp==='hot'?'Cooling':'Ice melting'
@@ -241,7 +241,7 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  const progress=Math.min(100,(g.time-o.startedAt)/o.duration*100)
  const preparationTime=secondsToFinish(g,o,speed)
  const tuned=choosing&&ownerMinutes(g,o)<o.duration
- const first=g.day===1&&!g.today.served&&!g.today.lost
+ const firstPrep=g.day===1&&!g.today.served&&!g.today.lost&&choosing&&!behind&&!blocker&&!until
  const number=o.id.slice(o.id.lastIndexOf('-')+1).padStart(3,'0')
  return <div className="order-slip">
  <div className="check-clip" aria-hidden="true"/>
@@ -253,7 +253,9 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  <div className="remaining" data-paid={paid||undefined} data-late={late||undefined}>
    <span>{phone?'Due '+formatTime(o.pickupAt!):checking?'Checking out':paid?<><Check size={13} strokeWidth={3}/>Paid</>:
      until?<><Star size={12} fill="currentColor"/> Yours{paused?'':' for '+handover+'s'}</>:
-     queued?'Passed to team':choosing?queueLabel(place):'Pay at pickup'}{incoming&&' '+money(amountDue(o))}</span>
+     queued?'Passed to team':firstPrep&&!confirm&&!multiple&&!late?
+       <span className="first-payment"><span>{queueLabel(place)}</span><span>Prep takes payment</span></span>:
+     choosing?queueLabel(place):'Pay at pickup'}{incoming&&' '+money(amountDue(o))}</span>
    <b>{scheduled??(o.status==='making'?'Ready ~'+formatTime(Math.ceil(o.readyAt)):
      o.status==='ready'?issue?'Check the cup':freshness(g,o):
      checking?'In line · '+Math.max(1,Math.ceil((o.checkoutAt!-g.time)/minutesPerSecond(g)/speed))+'s':
@@ -349,7 +351,7 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
      <BellRing size={16}/>Call again
    </button>
  </div>}
- {first&&choosing&&!behind&&!blocker&&!until&&<p className="first-tip">Prep takes payment. Guests collect when called.</p>}
+ {firstPrep&&<p className="first-tip">Prep takes payment. Guests collect when called.</p>}
  </>}
  </div>
  </section></div>

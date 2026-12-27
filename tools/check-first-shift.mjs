@@ -90,12 +90,37 @@ try{
   }
   await page.setViewportSize({width:390,height:844})
   await tap('Open café')
+  await tap('Pause')
+  for(const [width,height] of [[320,568],[568,320],[667,375],[844,390],[390,844]]){
+    await page.setViewportSize({width,height})
+    await shot('first-order-'+width)
+    assert.match(await page.locator('.ticket .remaining').innerText(),/Prep takes payment/)
+    const issues=await page.evaluate(()=>{
+      const faults=[]
+      const controls=document.querySelectorAll('.hud .pace button,.hud .tools button,.ticket button.wide,.side-tools button')
+      for(const el of controls){
+        const r=el.getBoundingClientRect()
+        const label=el.getAttribute('aria-label')
+        if(Math.min(r.width,r.height)<30)faults.push('small '+label)
+        if(!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))faults.push('blocked '+label)
+      }
+      const slip=document.querySelector('.ticket')
+      if(slip.scrollHeight>slip.clientHeight+1)faults.push('receipt cut')
+      const clip=document.querySelector('.check-clip').getBoundingClientRect()
+      const money=document.querySelector('.stats').getBoundingClientRect()
+      if(clip.top<money.bottom)faults.push('clip touches balance')
+      return faults
+    })
+    assert.deepEqual(issues,[],width+'x'+height+' '+issues)
+  }
+  await tap('Resume')
   await page.keyboard.press('h')
   await dialog.getByText('Meet your guest').waitFor()
   await shot('service-open')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Enter')
   await page.locator('.ticket button.serve').waitFor()
+  assert.match(await page.locator('.ticket .remaining').innerText(),/Name called/)
   await page.keyboard.press('Enter')
   const played=await read()
   assert.equal(played.today.served,1)
