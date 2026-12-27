@@ -143,7 +143,7 @@ test('a previous shift, a rest day and short opening hours change the offer',()=
 test('expired quotes cannot hire someone, move the rota or duplicate wages',()=>{
   const g=createGame(42)
   const offer=hiringPlan(g)!.offers.get('jo')![1]
-  for(const spoiled of [{start:4},{end:23},{wages:0},{over:9999},{id:'unknown'}]){
+  for(const spoiled of [{start:4},{end:23},{wages:0},{items:1},{breakEven:1},{over:9999},{id:'unknown'}]){
     const before=structuredClone(g)
     assert(hireForShift(g,{...offer,...spoiled}))
     assert.deepEqual(g,before)
@@ -168,13 +168,15 @@ test('expired quotes cannot hire someone, move the rota or duplicate wages',()=>
 test('an empty or loss-making menu never promises that sales can fund wages',()=>{
   const g=createGame()
   g.budget=0
-  for(const p of g.products)p.enabled=false
+  for(const p of g.products){p.enabled=false;p.special=false}
+  assert(validateGame(g))
   const empty=hiringPlan(g)!
   assert(!empty.available)
   assert.equal(empty.offers.get('jo')![0].items,Infinity)
   const latte=g.products.find(p=>p.id==='latte-hot')!
   latte.enabled=true
-  latte.price=.05
+  latte.price=.5
+  assert(validateGame(g))
   const loss=hiringPlan(g)!
   assert(loss.available&&loss.average<0)
   const [standard,rush]=loss.offers.get('jo')!

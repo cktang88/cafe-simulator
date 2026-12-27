@@ -44,11 +44,13 @@ type Recruit=(offer:ShiftOffer)=>void
 
 type HiringPlan=NonNullable<ReturnType<typeof hiringPlan>>
 
+const itemCount=(n:number)=>n.toLocaleString('en-US')+(n===1?' item':' items')
+
 function ShiftChoice({offer:q,person,recruit,shop}:{offer:ShiftOffer;person:Employee;recruit:Recruit;shop:boolean}){
   const title=q.rush?'Rush hire':'Hire'
   const hours=timeLabel(q.start)+' – '+timeLabel(q.end)
   const n=shop?q.breakEven:q.items
-  const count=n.toLocaleString('en-US')+(n===1?' item':' items')
+  const count=itemCount(n)
   const cover=Number.isFinite(n)?'~'+count+(shop?' total':' to cover'):'No margin'
   const note=shop?' to break even today.':' to cover wages.'
   return <button type="button" className="mg-primary" data-purchase data-rush={q.rush||undefined}
@@ -69,7 +71,7 @@ function ApplicantHeading({plan,shop,setShop}:{plan?:HiringPlan;shop:boolean;set
     <h3>Applicants</h3>
     {plan&&(Number.isFinite(plan.items)?
       <div className="quote-match">
-        <span className="mg-copy">{shop?'Before hiring · ~'+plan.items.toLocaleString('en-US')+' items to break even':
+        <span className="mg-copy">{shop?'Before hiring · ~'+itemCount(plan.items)+' to break even':
           'About '+mix+' per item after supplies'}</span>
         <div role="group" aria-label="Compare items needed" className="quote-switch">
           <button type="button" aria-pressed={!shop} onClick={()=>setShop(false)}>Wages only</button>

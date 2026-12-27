@@ -170,8 +170,23 @@ try{
   assert.match(await option(jo,false).innerText(),/32[\s\S]*9 pm[\s\S]*11 pm/)
   await option(jo,false).tap()
   assert.equal(projectedWages(await read()),32)
-  assert.deepEqual(errors,[])
   console.log('Low-budget offers, Finance reconciliation and two-hour close across',views.length,'layouts')
+  const empty=createGame(42)
+  for(const p of empty.products){p.enabled=false;p.special=false}
+  await load(empty)
+  const alert=page.locator('.applicant-heading .mg-warn')
+  assert.match(await alert.innerText(),/No items available/)
+  assert.equal(await button('Whole café').count(),0)
+  const latte=empty.products.find(p=>p.id==='latte-hot')
+  latte.enabled=true
+  latte.price=.5
+  await load(empty)
+  assert.match(await alert.innerText(),/no margin/)
+  assert.equal(await button('Wages only').count(),0)
+  assert.match(await option(jo).innerText(),/No margin/)
+  await sweep('loss',option(jo),[views[0],views.at(-1)])
+  assert.deepEqual(errors,[])
+  console.log('An empty menu and a loss-making latte correctly disable item estimates')
 }finally{
   await browser.close()
   await server.close()
