@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {
-  addAndPrepare,bake,createGame,MINUTES_PER_SECOND,openDay,prepareStock,
-  productionQuote,setHours,tick,upgradeEquipment,validateGame,type Game,
+  addAndPrepare,addProduct,bake,closeDay,createGame,dismissOrder,MINUTES_PER_SECOND,nextDay,openDay,prepareStock,
+  productionQuote,setHours,setPar,setRefill,tick,upgradeEquipment,validateGame,type Game,
 } from './index'
+import {openingPlan} from './opening'
 
 test('dawn timers survive a change of hours, move into service and guard against damaged saves',()=>{
   const g=createGame()
@@ -92,4 +93,62 @@ test('larger ovens admit parallel bakes, worn ovens require care and prep time i
   const saved=structuredClone(larger)
   assert.match(bake(larger,'cake')!,/Service/)
   assert.deepEqual(larger,saved)
+})
+
+test('standing bakes stagger proofing, report late trays and recompute one-day holds without billing twice',()=>{
+  const g=createGame()
+  const names=['Honey croissant','Nougat croissant']
+  for(const name of names)assert.equal(addProduct(g,{...pastry(g,'croissant'),name}),null)
+  const [a,b]=g.products.slice(-2)
+  for(const id of ['croissant',a.id,b.id])assert.equal(setRefill(g,id,4),null)
+  assert.equal(setPar(g,'flour',5000),null)
+  assert.equal(setPar(g,'butter',3000),null)
+  assert.equal(openDay(g),null)
+  for(const o of [...g.orders])assert.equal(dismissOrder(g,o.id),null)
+  assert.equal(closeDay(g),null)
+  const saved=structuredClone(g)
+  const preview=openingPlan(g)
+  assert.equal(preview.bench,52)
+  const line=preview.lines.find(l=>l.id===a.id)!
+  assert.equal(line.skipped,false)
+  assert.deepEqual(line.bake,{pieces:24,readyAt:436})
+  assert.equal(preview.lines.find(l=>l.id===b.id)?.skipped,true)
+  assert.match(preview.issues.join(' '),/Nougat croissant/)
+  const holds=new Set(['croissant'])
+  const held=openingPlan(g,holds)
+  assert.equal(held.lines.find(l=>l.id===a.id)!.bake?.readyAt,undefined)
+  assert.equal(held.lines.find(l=>l.id===b.id)!.bake?.readyAt,436)
+  assert.equal(held.issues.length,0)
+  assert.deepEqual(g,saved)
+  assert.equal(nextDay(g,holds),null)
+  assert.equal(g.money,held.balance)
+  assert.equal(g.today.supplies,held.total)
+  assert.equal(a.stock,24)
+  assert.equal(b.stock,0)
+  assert.equal(pastry(g,'croissant').refill,4)
+  assert.equal(g.batches[0].readyAt,436)
+  assert.ok(validateGame(g))
+})
+
+test('automatic prep makes the smaller load that fits and remembers the full target',()=>{
+  const g=createGame()
+  for(const id of ['croissant','bun','bread']){
+    const p=pastry(g,id)
+    p.enabled=true
+    assert.equal(setRefill(g,id,id==='bun'?2:4),null)
+  }
+  assert.equal(setPar(g,'breadMix',5000),null)
+  assert.equal(setPar(g,'butter',3000),null)
+  assert.equal(setPar(g,'flour',5000),null)
+  assert.equal(openDay(g),null)
+  for(const o of [...g.orders])assert.equal(dismissOrder(g,o.id),null)
+  assert.equal(closeDay(g),null)
+  const preview=openingPlan(g)
+  assert.equal(nextDay(g),null)
+  assert.equal(g.dawnBake?.bench,preview.bench)
+  assert.equal(pastry(g,'bread').refill,4)
+  assert.ok(validateGame(g))
+  assert.match(preview.issues.join(' '),/Only 2 of 4/)
+  assert.deepEqual(preview.lines.find(l=>l.id==='bread')!.bake,{pieces:12,readyAt:444})
+  assert.equal(g.batches.find(b=>b.productId==='bread')?.qty,12)
 })

@@ -4,8 +4,8 @@ import {onRota} from './sim/week'
 import {groupName} from './sim/referrals'
 import {useMemo,useState} from 'react'
 import {ArrowRight,Star} from 'lucide-react'
-import {cashChange,margin,money,profit,teamTips,weekday,type Game} from './sim'
-import {openingPlan,wasteNote} from './sim/opening'
+import {cashChange,DAWN_MINUTES,formatTime,margin,money,profit,teamTips,weekday,type Game} from './sim'
+import {openingPlan,wasteNote,type MorningLine} from './sim/opening'
 import {repeatCandidates} from './sim/products'
 import {WeekTape} from './WeekTape'
 import {Logo} from './Art'
@@ -15,6 +15,14 @@ function toggle(set:ReadonlySet<string>,id:string){
  if(next.has(id))next.delete(id)
  else next.add(id)
  return next
+}
+
+function bakeStatus(line?:MorningLine){
+ const bake=line?.bake
+ if(!line||!bake)return 'Pantry'
+ if(!bake.pieces)return 'Skipped'
+ const timing=bake.readyAt?formatTime(Math.ceil(bake.readyAt)):'At open'
+ return bake.pieces<line.quantity?bake.pieces+' · '+timing:timing
 }
 
 export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<string>,repeats:ReadonlySet<string>,pickup:boolean,pack?:string)=>void}){
@@ -110,7 +118,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     {scheduled.map(line=><label key={line.id} className={'delivery'+(line.held?' held':'')}>
        <input type="checkbox" checked={!line.held} onChange={()=>{include(false);hold(toggle(held,line.id))}} aria-label={line.label+' tomorrow'}/>
        <span>{line.quantity?line.quantity+' × ':''}{line.label}</span>
-       <strong>{line.held?'On hold':line.skipped&&!line.cost?'Skipped':line.quote?money(line.cost):'Bake'}</strong>
+       <strong>{line.held?'On hold':line.bake?bakeStatus(line):line.skipped&&!line.cost?'Skipped':line.quote?money(line.cost):'Bake'}</strong>
     </label>)}
     {offer&&<label className="delivery extra-pack">
       <input type="checkbox" aria-label={'Extra '+offer.item.name.toLowerCase()+' tomorrow only'}
@@ -128,9 +136,10 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
      {offers.map(line=><label key={line.id} className="delivery">
        <input type="checkbox" checked={daily.has(line.id)} onChange={()=>{include(false);repeat(toggle(daily,line.id))}} aria-label={line.label+' each morning'}/>
        <span>{line.quote?'Stock to ':'Bake '}{line.quantity} × {line.label}</span>
-       <strong>{line.quote?money(line.quote):'Pantry'}</strong>
+       <strong>{line.quote?money(line.quote):bakeStatus(morning.lines.find(l=>l.id===line.id))}</strong>
      </label>)}
     </fieldset>}
+    {!!morning.bench&&<p>Bakery prep · {morning.bench} of {DAWN_MINUTES} min</p>}
     {morning.issues.map((note,i)=><p key={i} className="issue">{note}</p>)}
     <div className="opening-total" aria-live="polite">
      <div className="row">Morning spend<b>{money(morning.total)}</b></div>

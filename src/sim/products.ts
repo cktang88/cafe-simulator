@@ -1,4 +1,4 @@
-import { dawnWindow } from './dawnBake'
+import { dawnWindow, restMinutes } from './dawnBake'
 import { inbound, printGoods, printLocked } from './deliveries'
 import { validEdition } from './merchPrint'
 import { validPour } from './pours'
@@ -279,14 +279,25 @@ export function repeatCandidates(g: Game) {
 }
 
 export function prepareMorning(g: Game, holds?: ReadonlySet<string>): void {
-  for (const product of g.products) {
-    if (!product.enabled || !product.refill || holds?.has(product.id)) continue
-    const order = product.refill - product.stock
-    const error = product.category === 'bakery' ? bake(g, product.id, product.refill)
-      : order > 0 ? orderMerch(g, product.id, order) : null
-    if (error) log(g, `Refill skipped for ${product.name}. ${error}`, 'loss')
-    else if (product.category === 'merch' && order > 0) {
-      log(g, `Refilled ${order} × ${product.name} for ${money(order * product.cost)}.`)
+  // Shape slow dough first. Cakes and cookies can use the bench and the
+  // oven while those trays rise. Keep equal-priority jobs in menu order.
+  const tasks = g.products.filter(p=>p.enabled && p.refill && !holds?.has(p.id))
+  const bakes = tasks.filter(p=>p.category==='bakery').sort((a,b)=>restMinutes(b)-restMinutes(a))
+  for (const p of bakes) {
+    const {limit} = bakingWindow(g,p,p.refill)
+    const count = Math.min(p.refill,limit) || p.refill
+    const error = bake(g,p.id,count)
+    if (error) log(g, `Refill skipped for ${p.name}. ${error}`, 'loss')
+    else if (count < p.refill) {
+      log(g, `${p.name} · Only ${count} of ${p.refill} trays fit before opening.`, 'loss')
     }
+  }
+  for (const p of tasks) {
+    if (p.category !== 'merch') continue
+    const order = p.refill - p.stock
+    if (order <= 0) continue
+    const error = orderMerch(g,p.id,order)
+    if (error) log(g, `Refill skipped for ${p.name}. ${error}`, 'loss')
+    else log(g, `Refilled ${order} × ${p.name} for ${money(order * p.cost)}.`)
   }
 }

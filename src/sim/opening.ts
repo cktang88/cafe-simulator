@@ -11,7 +11,7 @@ import {equipmentCatalog} from './equipment'
 import {neighborhoodOffer,preorderPlan} from './preorder'
 import type {Game,Ledger,Result} from './types'
 
-export type MorningLine={id:string;label:string;quantity:number;quote:number;cost:number;held:boolean;skipped:boolean}
+export type MorningLine={id:string;label:string;quantity:number;quote:number;cost:number;held:boolean;skipped:boolean;bake?:{pieces:number;readyAt?:number}}
 
 // Forecast by running the same transition on a private copy. Supply lots,
 // cash, capacity, the PRNG and standing refills in the real game stay intact.
@@ -20,9 +20,9 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:
   const copy:Game=forecastCopy(g,'morning')
   nextDay(copy,holds,repeats,pickup)
   const lines:MorningLine[]=[]
-  const add=(id:string,label:string,quantity:number,quote:number,cost:number,fulfilled:boolean)=>{
+  const add=(id:string,label:string,quantity:number,quote:number,cost:number,fulfilled:boolean,bake?:MorningLine['bake'])=>{
     const held=holds.has(id)
-    lines.push({id,label,quantity,quote:cents(quote),cost:cents(cost),held,skipped:!held&&!fulfilled})
+    lines.push({id,label,quantity,quote:cents(quote),cost:cents(cost),held,skipped:!held&&!fulfilled,...(bake?{bake}:{})})
   }
   const restock=g.autoRestock?restockQuote(g):0
   const due=g.autoService?equipmentCatalog.filter(eq=>g.equipment[eq.id].condition<=35):[]
@@ -34,10 +34,12 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:
     const paid=p.stock+inbound(g,p.id,'merch')
     const quantity=baked?refill*BATCH_SIZE:Math.max(0,refill-paid)
     if(!quantity)continue
-    const done=copy.products[i].stock-paid
+    const batch=baked?copy.batches.find(b=>b.productId===p.id):undefined
+    const done=copy.products[i].stock-paid+(batch?.qty??0)
     const cost=baked?0:done*p.cost
     wholesale+=cents(cost)
-    add(p.id,p.name,quantity,baked?0:p.cost*quantity,cost,done===quantity)
+    add(p.id,p.name,quantity,baked?0:p.cost*quantity,cost,done===quantity,
+      baked?{pieces:done,readyAt:batch?.readyAt}:undefined)
   }
   if(due.length){
     const quote=due.reduce((total,e)=>total+e.serviceCost,0)
@@ -57,7 +59,7 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:
   // The request stays visible while the box is unchecked. Price prep
   // against tomorrow's equipment, stock and speed, even before booking.
   const invitation=preorderPlan(copy,copy.preorder??g.preorder??neighborhoodOffer(g))
-  return {lines,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy),invitation,offer,accepted}
+  return {lines,bench:copy.dawnBake?.bench,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy),invitation,offer,accepted}
 }
 
 // Recheck the whole opening before charging for a one-time extra. Keep
