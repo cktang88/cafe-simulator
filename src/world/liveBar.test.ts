@@ -3,7 +3,7 @@ import test from 'node:test'
 import {Group,Mesh} from 'three'
 import {createGame,openDay,startBatch,defaultHouse} from '../sim'
 import {arrive} from '../sim/customers'
-import {espressoHeads,pouring} from '../sim/barFlow'
+import {barPlan,espressoHeads,pouring} from '../sim/barFlow'
 import {liveBar} from './liveBar'
 import {barLayout} from './barLayout'
 
@@ -90,4 +90,33 @@ test('a ticket change at a frozen time only releases the affected head',()=>{
   assert(service.sync())
   assert(heads.every(h=>h.visible))
   service.dispose()
+})
+
+test('an extra shot and a red eye pull a separate 18 ml single for the correct guest',()=>{
+  for(const productId of ['latte-hot','filter-hot']){
+    const g=orders(2,'latte-hot')
+    const order=g.orders[0]
+    g.orders=[order]
+    order.modifier=''
+    const line=order.items[0]
+    order.items=[{...line,qty:1},{...line,qty:1,productId,modifier:'Extra shot'}]
+    order.bar=barPlan(g,order,'player',5).bar
+    const actors=new Group(),bar=liveBar(actors,g,0,0)
+    const groups=order.bar.filter(j=>j.tool==='group')
+    assert.equal(groups.length,productId==='filter-hot'?2:3)
+    for(const j of groups){
+      g.time=j.to-.0001
+      assert(bar.sync())
+      const head=actors.children[0].children.filter(c=>c.name==='Extraction')[j.lane]
+      const cup=head.children.find(c=>c.visible&&c.getObjectByName('Crema'))!
+      const single=j===groups.at(-1)
+      const crema=cup.getObjectByName('Crema')!
+      assert.equal(cup.name,single?'Transfer cup':'Branded takeaway')
+      const base=single?.0138:.029,h=crema.position.y-(single?.013:.007)
+      const r=crema.scale.x
+      const ml=1e6*Math.PI*h*(base**2+base*r+r**2)/3
+      assert(Math.abs(ml-(single?18:36))<.1)
+    }
+    bar.dispose()
+  }
 })

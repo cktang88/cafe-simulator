@@ -52,8 +52,8 @@ function ribbons(parent:T.Group){
 // A small service mesh per vessel shape. Keep this out of the frozen
 // counter pass so the floor view never needs a new shadow or room bake
 // for each pump stroke. Liquid rises to the shot line before milk goes in.
-function receivingCup(parent:T.Group,g:Game,p:Product,toGo:boolean,seal?:T.MeshStandardMaterial){
-  const transfer=p.temp==='iced'||p.base==='americano'
+function receivingCup(parent:T.Group,g:Game,p:Product,toGo:boolean,single:boolean,seal?:T.MeshStandardMaterial){
+  const transfer=single||p.temp==='iced'||p.base==='americano'
   const shot=transfer||p.base==='espresso'
   const paper=toGo&&!transfer
   const profile=vessel(transfer?{...p,base:'espresso',temp:'hot'}:p,paper)
@@ -91,15 +91,24 @@ function receivingCup(parent:T.Group,g:Game,p:Product,toGo:boolean,seal?:T.MeshS
   root.name=paper?'Branded takeaway':transfer?'Transfer cup':'Porcelain'
   const crema=mat(0xb05b26,.32)
   const disk=cyl(root,crema,0,floor,0,1,.002,1,24)
-  const depth=shot?.033:.016
+  disk.name='Crema'
+  // A 9 g basket produces an 18 ml single in a separate transfer cup.
+  // The simplified inner wall tapers linearly up to the rim.
+  const slope=(rim-base)/(lip-floor)
   function fill(amount:number){
-    const h=floor+.001+depth*amount
-    const r=base+(rim-base)*(h-floor)/(lip-floor)
+    const ml=(single?18:36)*amount
+    const r=Math.cbrt(base**3+3*slope*ml*1e-6/Math.PI)
+    const h=floor+.001+(r-base)/slope
     disk.position.y=h
     disk.scale.x=disk.scale.z=r
     return h+.001
   }
   return {root,fill,shot,seal}
+}
+
+function extraShot(order:Order,job:BarJob){
+  // A red eye has no first group booking but it does have a filter job.
+  return !!order.bar?.some(k=>k.cup===job.cup&&k.to<=job.from&&(k.tool==='group'||k.tool==='filter'))
 }
 
 function pump(root:T.Group,g:Game,x:number){
@@ -122,10 +131,11 @@ function pump(root:T.Group,g:Game,x:number){
     head.visible=true
     head.userData.order=o.id
     head.userData.cup=j.cup
-    const key=p.base+'/'+p.temp+'/'+o.takeaway
+    const single=extraShot(o,j)
+    const key=single?'single':p.base+'/'+p.temp+'/'+o.takeaway
     let next=cups.get(key)
     if(!next){
-      next=receivingCup(head,g,p,o.takeaway,seal)
+      next=receivingCup(head,g,p,o.takeaway,single,seal)
       seal=next.seal
       cups.set(key,next)
     }
@@ -170,11 +180,11 @@ function mill(parent:T.Group,x:number){
   const source=vec(0,.036,-.024)
   const fall=grains(root,0x532411,68,.0011,.006)
   const mound=cyl(root,mat(0x451907,.96),0,.005,0,.029,.008,.005,20)
-  return (progress:number)=>{
+  return (progress:number,single:boolean)=>{
     root.visible=progress>=0
     if(!root.visible)return
-    mound.position.y=.005+.01*progress
-    fall(source,mound.position.y,progress*1.7)
+    mound.position.y=.005+(single?.005:.01)*progress
+    fall(source,mound.position.y,progress*1.7,single?.79:1)
   }
 }
 
@@ -197,20 +207,20 @@ export function liveBar(actors:T.Group,g:Game,x:number,y:number){
     previous=g.time
     previousTickets=tickets
     const lanes=pouring(g)
-    let dose=-1
+    let dose=-1,single=false
     milk.fill(-1)
     for(const o of g.orders)if(o.status==='making'&&o.bar){
       for(const j of o.bar){
         if(g.time<j.from||g.time>=j.to)continue
         if(j.tool==='steam')milk[j.lane]=fraction(j,g.time)
-        if(j.tool==='grind')dose=fraction(j,g.time)
+        if(j.tool==='grind'){dose=fraction(j,g.time);single=extraShot(o,j)}
       }
     }
     const running=dose>=0||lanes.some(Boolean)||milk.some(p=>p>=0)
     if(!running&&!busy)return false
     heads.forEach((draw,i)=>draw(lanes[i],i,g.time))
     steamers.forEach((draw,i)=>draw(milk[i]))
-    grind(dose)
+    grind(dose,single)
     busy=running
     return true
   }
