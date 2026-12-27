@@ -192,10 +192,10 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
 
 // Sample service time before posing, then attach only the prop the
 // hands are ready to hold. The isolated rig study uses the same path.
-export function beginDuty(root:T.Group,job:CrewJob|undefined,time:number){
+export function beginDuty(root:T.Group,job:CrewJob|undefined,time:number,sample=time){
   const data=root.userData
   data.work=job?.work??'idle'
-  data.workTime=time
+  data.workTime=sample
   data.frontBowl=job?.work==='mix'&&job.at.z<2
   const task=job?.task
   data.handTask=job&&task&&(task.pack||time>=task.from&&time<task.to)&&

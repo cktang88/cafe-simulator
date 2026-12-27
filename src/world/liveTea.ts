@@ -405,14 +405,15 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
   const root=group(actors,x,y,z,PI)
   root.name='Running drink station'
   const cache=new Map<string,{tool:T.Group;update:Animate}>()
-  let last='',previous=-1,busy=false
-  function sync(){
+  let last='',previous=-1,sample=-1,busy=false
+  function sync(time=g.time){
     let tickets=''
     for(const o of g.orders)if(o.status==='making'&&o.bar){
       tickets+=o.id+(o.assigned!=='player'&&stirring(o.id)?'+/':'/')
     }
-    if(!tickets&&!busy||tickets===last&&g.time===previous)return false
+    if(!tickets&&!busy||tickets===last&&g.time===previous&&(sample===time||!busy))return false
     last=tickets
+    sample=time
     previous=g.time
     let hot:boolean=false,cold:boolean=false
     const changed=busy
@@ -460,7 +461,7 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
         booking.tool.visible=true
         booking.tool.userData.order=o.id
         booking.tool.userData.cup=j.cup
-        booking.update((g.time-j.from)/(j.to-j.from),p,cupRequest(o,j.cup),stage,!!o.assigned&&o.assigned!=='player')
+        booking.update(T.MathUtils.clamp((time-j.from)/(j.to-j.from),0,1),p,cupRequest(o,j.cup),stage,!!o.assigned&&o.assigned!=='player')
       }
     }
     return changed||busy

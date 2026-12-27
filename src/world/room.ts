@@ -26,6 +26,8 @@ import {stocked} from '../sim/merchandising'
 import {fixtures,props,barX,barY,teaX,teaY,teaZ} from './shop'
 import {passers} from './passers'
 import {createCast} from './cast'
+import {minutesPerSecond} from '../sim/hourClock'
+import {toolClock} from './toolClock'
 import type {Game,Order} from '../sim'
 import type {Lens,Stage} from './lens'
 
@@ -147,10 +149,12 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  }
  setSun()
  const outside=back?null:passers(l,g)
+ const sample=toolClock()
  function animate(dt:number,playing=true,speed?:number,visitor?:string,refresh=false){
-   const active=service?.sync()
-   const changed=cast.animate(dt,playing,speed,visitor)||!!active
-   const cold=infusions?.sync()
+   const time=sample(g.time,dt,playing,l.quality?speed:undefined,minutesPerSecond(g))
+   const active=service?.sync(time)
+   const changed=cast.animate(dt,playing,speed,visitor,time)||!!active
+   const cold=infusions?.sync(time)
    return outside?.animate(dt,playing,speed,refresh)||changed||!!cold
  }
  function dispose(){

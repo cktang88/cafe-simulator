@@ -185,7 +185,7 @@ function pump(root:T.Group,g:Game,x:number){
   led.rotation.x=-.158
   led.castShadow=false
   return (o:Order|null,lane:number,time:number)=>{
-    const j=o?.bar?.find(j=>j.tool==='group'&&j.lane===lane&&j.from<=time&&j.to>time)
+    const j=o?.bar?.find(j=>j.tool==='group'&&j.lane===lane&&j.from<=g.time&&j.to>g.time)
     const p=o&&j?cupRecipe(g,o,j.cup):undefined
     if(!p||!j||!o){head.visible=false;return}
     head.visible=true
@@ -258,14 +258,15 @@ export function liveBar(actors:T.Group,g:Game,x:number,y:number){
   const steamers=level?[milkWand(root,jug),milkWand(root,-jug)]:[milkWand(root,jug)]
   const grind=mill(root,grinder)
   const milk=[-1,-1]
-  let busy=false,previous=-1,previousTickets=''
-  function sync(){
+  let busy=false,previous=-1,sample=-1,previousTickets=''
+  function sync(time=g.time){
     // Another ticket can be started, refunded or abandoned while paused.
     let tickets=''
     for(const o of g.orders)if(o.status==='making'&&o.bar)tickets+=o.id+'/'
     if(!tickets&&!busy)return false
-    if(previous===g.time&&previousTickets===tickets)return false
+    if(previous===g.time&&previousTickets===tickets&&(sample===time||!busy))return false
     previous=g.time
+    sample=time
     previousTickets=tickets
     const lanes=pouring(g)
     let dose=-1,single=false
@@ -273,13 +274,13 @@ export function liveBar(actors:T.Group,g:Game,x:number,y:number){
     for(const o of g.orders)if(o.status==='making'&&o.bar){
       for(const j of o.bar){
         if(g.time<j.from||g.time>=j.to)continue
-        if(j.tool==='steam')milk[j.lane]=fraction(j,g.time)
-        if(j.tool==='grind'){dose=fraction(j,g.time);single=extraShot(o,j)}
+        if(j.tool==='steam')milk[j.lane]=fraction(j,time)
+        if(j.tool==='grind'){dose=fraction(j,time);single=extraShot(o,j)}
       }
     }
     const running=dose>=0||lanes.some(Boolean)||milk.some(p=>p>=0)
     if(!running&&!busy)return false
-    heads.forEach((draw,i)=>reflect(i,draw(lanes[i],i,g.time)))
+    heads.forEach((draw,i)=>reflect(i,draw(lanes[i],i,time)))
     steamers.forEach((draw,i)=>draw(milk[i]))
     grind(dose,single)
     busy=running

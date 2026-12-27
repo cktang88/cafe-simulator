@@ -541,7 +541,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     return T.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-1.24,1.24)
   }
 
-  function display(a:Actor,dt:number,playing:boolean,refocus:boolean,interrupted:boolean) {
+  function display(a:Actor,dt:number,playing:boolean,refocus:boolean,interrupted:boolean,sample:number) {
     const person=a.person
     if(!person || a.appear>now)return false
     // A companion can sit down before the lead has picked up the tray.
@@ -714,7 +714,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       if(far&&data.drink&&finishDrink(data.drink,data.visitProgress))dirty=true
     }
     data.seatHeight=a.chair?.height??.48
-    if(a.staff)beginDuty(root,a.stage==='waiting'?a.job:undefined,g.time)
+    if(a.staff)beginDuty(root,a.stage==='waiting'?a.job:undefined,g.time,sample)
     if(!visible)return changed
     // A response can also play after closing the slip quickly.
     const answering=!!a.reply&&a.main&&a.stage==='waiting'&&a.replyAge<a.replyLength
@@ -728,7 +728,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     // Keep the reduced-power hand samples in step with a moving prop.
     const settling=!!data.packing?.collect||!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76||
       !!data.handTask&&g.time<data.handTask.to
-    const interval=!l.quality?.12:a.main?0:(a.turningUntil??0)>now?.035:d>6?.14:d>3?.075:.035
+    const interval=!l.quality?.12:a.main?0:data.handTask&&settling&&d<3?.015:(a.turningUntil??0)>now?.035:d>6?.14:d>3?.075:.035
     a.steps+=dt
     const looking=refocus&&(data.atTill||talkingTo||interrupted)
     if(!dirty && !changed && !looking && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false
@@ -744,7 +744,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     return true
   }
 
-  function animate(dt:number,playing=true,speed?:number,visitor?:string) {
+  function animate(dt:number,playing=true,speed?:number,visitor?:string,sample=g.time) {
     if(!alive)return false
     const faceTime=l.quality&&visitor?dt:0
     if(visitor){
@@ -798,7 +798,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       const interrupted=interruptedAtTable(a)
       const reacting=visiting&&interrupted&&(dialogueAge<1.19||!!a.person?.root.userData.drinking)
       const active=answering||reacting
-      if(display(a,active?faceTime:dt,playing||active,refocus,interrupted))changed=true
+      if(display(a,active?faceTime:dt,playing||active,refocus,interrupted,sample))changed=true
     }
     for(const door of leaves){
       if(!door.leaf)continue

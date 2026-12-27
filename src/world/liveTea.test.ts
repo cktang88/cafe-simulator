@@ -275,3 +275,24 @@ test('the scoop and drink share the booked number of cubes during transfer',()=>
   }
   tea.dispose()
 })
+
+test('a visual sample cannot start a new scooping phase or put extra ice in the glass',()=>{
+  const {g,o,actors,tea}=setup(['lemonade-iced'],0)
+  const [first,last]=o.bar!.filter(j=>j.tool==='assemble')
+  g.time=first.to-.006
+  const ice=()=>{
+    const group=actors.getObjectByName('assemble-0-jug')!.getObjectByName('Ice')!
+    return group.visible?(group.children[0] as T.InstancedMesh).count:0
+  }
+  tea.sync(last.from+.088)
+  assert.equal(ice(),0)
+  g.time=last.from+.001
+  assert(tea.sync(g.time))
+  const before=ice()
+  assert(tea.sync(last.from+.088))
+  const after=ice()
+  assert(after>before)
+  assert(!tea.sync(last.from+.088))
+  assert.equal(ice(),after)
+  tea.dispose()
+})

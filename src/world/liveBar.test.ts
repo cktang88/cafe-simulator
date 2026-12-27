@@ -170,3 +170,28 @@ test('the split starts and ends in independent beads, with continuous narrowing 
   assert(!panel.visible)
   bar.dispose()
 })
+
+test('render samples advance an active stream without starting a waiting head or mutating bookings',()=>{
+  const g=orders(2)
+  const actors=new Group()
+  const bar=liveBar(actors,g,0,0)
+  const first=g.orders[0].bar!.find(j=>j.tool==='group')!
+  const second=g.orders[1].bar!.find(j=>j.tool==='group')!
+  const heads=actors.children[0].children.filter(o=>o.name==='Extraction')
+  g.time=first.from+.078
+  const saved=JSON.stringify(g)
+  bar.sync()
+  const stream=heads[0].getObjectByName('Split extraction') as Mesh
+  const points=stream.geometry.attributes.position
+  const before=points.array.slice()
+  assert(bar.sync(g.time+.02))
+  assert.notDeepEqual(before,points.array)
+  assert(!bar.sync(g.time+.02))
+  assert(bar.sync(second.from+.003))
+  assert(heads[0].visible&&!heads[1].visible)
+  assert.equal(JSON.stringify(g),saved)
+  g.time=second.from+.003
+  assert(bar.sync(g.time))
+  assert(heads[0].visible&&heads[1].visible)
+  bar.dispose()
+})
