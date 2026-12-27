@@ -31,6 +31,9 @@ console.log('Queue',...names)
 if(live)await mkdir(dir,{recursive:true})
 const app=await createServer({logLevel:'error',cacheDir:'node_modules/.vite-check-till',server:{host:'127.0.0.1',port:0,watch:null,hmr:false},
  plugins:[{name:'till-study',enforce:'pre',transform(source,id){
+   // The headless venue below replaces WebGL, so skip the document's
+   // context probe in this mode only. Live checks still require WebGL.
+   if(!live&&id.endsWith('/World.tsx'))return source.replace('useState(graphicsEnabled)','useState(true)')
    if(!id.endsWith('/world/venue.ts'))return
    if(live)return source.replace('const lens=new Lens(canvas,quality)','const lens=window.__lens=new Lens(canvas,quality)')
    // Keep the real reservation, body rigs, poses, camera, UI and game.
@@ -40,11 +43,11 @@ const app=await createServer({logLevel:'error',cacheDir:'node_modules/.vite-chec
     import {createCast} from './cast'
     export function venue(canvas,quality,g){
       const gl={isContextLost:()=>false,flush:()=>{},fenceSync:()=>null}
-      const config={clip:{value:new T.Vector2()},focus:{},aperture:{},quality:{}}
+      const config={clip:{value:new T.Vector2()},focus:{},aperture:{},quality:{},weatherTime:{value:0}}
       const actors=new T.Group(),camera=new T.PerspectiveCamera()
-      const stage={staticRoot:new T.Group(),actors}
+      const stage={scene:new T.Scene(),staticRoot:new T.Group(),actors}
       const lens=window.__lens={...stage,camera,quality,config,software:false,renderer:{getContext:()=>gl},
-        resize(w,h){camera.aspect=w/h},render(){camera.updateMatrixWorld()},select(){}}
+        resize(w,h){camera.aspect=w/h},render(){camera.updateMatrixWorld()},select(){},forgetRoom(){},present(){}}
       const room={...createCast(lens,g,[]),colliders:[],syncDisplays:()=>false,setSun(){}}
       return {lens,visit:async()=>({stage,room}),close:room.dispose}
     }`
