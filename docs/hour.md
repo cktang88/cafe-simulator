@@ -16,11 +16,21 @@ Trading profit counts what you use or waste today, plus operating expenses such 
 
 Suppose you serve six customers and a seventh is waiting on three teas. The six sales are final. The teas are already reserved or in prep. They bring in one sale at handoff. Later customers can still order something else when the tea runs out. If they came specifically for that tea they may leave. Ordering extra stock, booking another worker or changing the hours affects this result.
 
+## Who takes over after the rush?
+
+Suppose Jo and Mei work 7–9 AM and you stay open until 3 PM. If they handled the opening hour, check **I’ll cover the till · 9 am–3 pm** to take the line once they clock out. The forecast updates immediately. You still pay their scheduled wages. The owner works without a wage.
+
+![The owner covering 9 AM to 3 PM after the team’s short shift](studies/handover.webp)
+
+If you took no orders, the box starts unchecked. If you worked alongside the team, check which option is selected. The choice survives deliveries and reloading the break. It applies to **Simulate to close** for today only. **Keep playing** returns control to you.
+
+The box appears after a staffed hour with enough orders to judge the pace and a gap in the schedule. If visitors timed out or you turned someone away, choose **Keep playing** to take the remaining orders yourself.
+
 ## How later service works
 
 1. Estimate traffic for each open hour from day of week, street activity, reputation, weather, promotions and the board. Give the live hour the daily average. Adjust the remaining hours proportionally so a 5 AM opening does not add a second morning rush. A little jitter and some closely spaced pairs preserve lulls and simultaneous orders.
 2. Observe how often and how quickly the owner takes orders, how long drinks wait on the pass, which paid checks you sent to the team, which cups were made by hand and with what accuracy. A shopper who passed on the menu has no bearing on how quickly you answered someone else. A customer in line at the break still has a chance to order.
-3. An unattended counter stays unattended unless a shift starts or the owner covers sick leave. An hour with one accepted order and an empty board does not support a full day's output. A tiny sample limits how many later orders and hand-finished cups the owner can handle.
+3. If you took no orders and leave coverage off, only staff will take orders. If someone calls in sick, the forecast shows when you’ll need to cover for them. An hour with one accepted order and an empty board does not support a full day's output. A tiny sample limits how many later orders and hand-finished cups the owner can handle.
 4. Run the same customers, equipment, employee schedules, pickup calls, tables, baking, deliveries, wages and restocking as live service. Decline optional paid interventions. Carry accepted phone orders through to collection. Book the sales, tips, wages, rent, utilities, waste and outstanding debts once.
 5. Use the same underlying draws for each afternoon arrival, the guest’s initial choices and their service experience when comparing deliveries. A sold-out drink still changes what someone buys, how busy the queue gets, who is at the tables and the reputation that attracts more customers. A skipped sale alone cannot reroll the weather or the next gap between arrivals.
 6. Keep the forecast separate from the live save. A change in the shop invalidates the estimate. Confirming an unchanged forecast uses the prepared result.
