@@ -5,7 +5,7 @@ import {arrive} from '../sim/customers'
 import {liveShift} from '../management/liveShift'
 import {barPlan,type BarJob} from '../sim/barFlow'
 import * as T from 'three'
-import {beginDuty,crewJobs,equipDuty} from './crew'
+import {beginDuty,crewJobs,crewVessel,equipDuty} from './crew'
 import {carryOrder} from './carryOrder'
 import {dispose} from './build'
 import {barY} from './servicePoints'
@@ -347,6 +347,33 @@ test('bottle clears the counter and the stream enters the pitcher through the op
     previous=level
   }
   assert(poured>40)
+})
+
+test('the worker tray seats each cup at its own footprint without moving the grip',()=>{
+  const g=createGame(3)
+  for(const id of ['latte-hot','cortado-hot','espresso-hot','matcha-iced'])for(const takeaway of [false,true]){
+    const held=crewVessel(g.products.find(p=>p.id===id)!,{shop:g,request:{takeaway},modifier:'',side:1})
+    const tray=held.getObjectByName('Bentwood serving tray') as T.Mesh
+    const cup=held.getObjectByName((takeaway?'takeaway-':'ceramic-')+id)!
+    const foot=cup.userData.foot
+    const {position:p,color,uv}=tray.geometry.attributes
+    const shade=(r:number)=>{
+      for(let i=0;i<p.count;i++)if(!p.getY(i)&&Math.abs(p.getZ(i)-r)<.00001)return color.getX(i)
+      assert.fail('missing contact band at '+r)
+    }
+    assert(shade(foot)<.2)
+    assert(shade(foot+.007)>shade(foot)&&shade(foot+.007)<.7)
+    assert(shade(foot+.028)>.95)
+    const bounds=new T.Box3().setFromObject(tray,true)
+    assert(Math.abs(bounds.min.y-held.position.y+.008)<1e-5)
+    assert(Math.abs(bounds.max.y-held.position.y-.008)<1e-5)
+    assert(Math.abs(bounds.max.x-held.position.x-.099)<1e-5)
+    assert(uv.count===p.count&&p.count<700)
+    let draws=0
+    held.traverse(o=>{if(o instanceof T.Mesh)draws++})
+    assert(draws<=8,`${id} used ${draws} draws`)
+    dispose(held)
+  }
 })
 
 test('a barista finishes the same glazed or lidded drink the guest carries away',()=>{

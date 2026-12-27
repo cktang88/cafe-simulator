@@ -4,6 +4,7 @@ import {drinkStation} from '../sim/equipment'
 import {planStaff,ringing} from '../sim/service'
 import {activeCup,cupRecipe,cupRequest} from './activeCup'
 import {finishCup,type FinishingCup} from './carryOrder'
+import {serviceTray} from './serviceTray'
 import {assembleAtBar,bakeSlot,needsWand,usesBlender,toolTask,type ToolTask} from './servicePoints'
 import {batch,cyl,dispose,lathe,line,mat} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
@@ -171,7 +172,7 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>,posi
       shop:{brand:g.brand,decor:g.decor},
       request:{takeaway:order.takeaway,chairs:order.chairs},
       modifier:cupRequest(order,job?.cup??last?.cup??0),
-      side:at.z<2||at.x<-.4?1:-1,
+      side:at.z<2||at.x<-.4?-1:1,
     }:undefined
     const duty={at,work,product,ticket:order.id,task,finish}
     // A coworker already at the rear bench can finish the short prep
@@ -299,8 +300,8 @@ export function crewVessel(p:Product,finish?:FinishingCup){
   root.name=(finish?'brew-':'mix-')+p.id
   if(finish){
     root.position.copy(tray)
-    lathe(root,mat(0x805033,.39),[[0,-.008],[.08,-.008],[.099,.002],[.097,.008],[.076,0],[0,0]],24)
-    finishCup(root,p,finish)
+    const {foot,wood}=finishCup(root,p,finish)
+    serviceTray(root,foot,wood)
   }else{
     const glaze=mat(0xe8ddc3,.19),liquid=mat(hex(drinkBlend(p).top),.3)
     root.position.copy(bowl)

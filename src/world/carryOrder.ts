@@ -71,14 +71,14 @@ export type FinishingCup={shop:Shop;request:Request;modifier:string;side:1|-1}
 export function finishCup(parent:T.Group,p:Product,{shop,request,modifier,side}:FinishingCup){
   // Leave the printed face visible across the working side of the bar.
   const tray=request.takeaway?group(parent,0,0,0,.26+side*2.145):parent
-  cups(tray,shop,request,[{p,modifier,qty:1}],1,false)
+  return cups(tray,shop,request,[{p,modifier,qty:1}],1,false)
 }
 
 function cups(parent:T.Group,g:Shop,order:Request,lines:DrinkLine[],count:number,snack:boolean){
   const toGo=order.takeaway
   const style=designForPiece(resolveDesign(g.decor.theme,g.decor.design),g.decor.pieces?.[Number(order.chairs?.[0]?.split('-')[0])])
   let seal:T.MeshStandardMaterial|undefined
-  let i=0,radius=0,grip=0
+  let i=0,radius=0,grip=0,foot=0
   // Share the glass, porcelain, paper and lids across different recipes.
   // The tinted liquid and ice belong to just one line of the order.
   const materials=(cold:boolean)=>({
@@ -103,6 +103,7 @@ function cups(parent:T.Group,g:Shop,order:Request,lines:DrinkLine[],count:number
     const r=toGo?profile.radius(1)*.001:cold?.039:p.base==='espresso'?.031:.046
     const h=toGo?profile.rim*.001:cold?.149:p.base==='espresso'?.055:.075
     if(!i){
+      foot=a
       radius=toGo?(r+a)*.5:cold?.036:r
       grip=cold?.065:h*.414
     }
@@ -196,7 +197,7 @@ function cups(parent:T.Group,g:Shop,order:Request,lines:DrinkLine[],count:number
     base.castShadow=false
     base.name=toGo?'carrier-contact':'serving-mat'
   }
-  return {radius,grip}
+  return {radius,grip,foot,wood:style.wood}
 }
 
 function print(g:Game){
@@ -336,7 +337,8 @@ export function carryOrder(g:Game,o:Order):Parcel|undefined{
   root.userData={kind:bag?'bag':tray?'tray':'cup',grip:0,radius:0,gifts:gift}
   if(bag)parcel(root,g,gift)
   else{
-    Object.assign(root.userData,cups(root,g,o,drinks,count,extra))
+    const {radius,grip}=cups(root,g,o,drinks,count,extra)
+    Object.assign(root.userData,{radius,grip})
     if(tray){
       const d=resolveDesign(g.decor.theme,g.decor.design)
       if(o.takeaway)pressedCarrier(root)
