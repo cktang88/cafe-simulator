@@ -30,31 +30,40 @@ try {
       const body=guest.root.getObjectByName('actor_body')
       const pos=body.geometry.getAttribute('position')
       const point=guest.root.position.clone()
-      let sole=0,plate=1,legs=1,tip=0
-      // Check real deformed vertices on sofas and chairs, including heels.
-      for(const height of [.465,.48]) {
-        let low=1
-        guest.root.userData.seatHeight=height
+      let sole=0,plate=1,legs=1,tip=0,samples=0
+      // Check each sole independently. A planted heel on one side can
+      // conceal the other shoe lifting when a guest leans over a desk.
+      for(const [height,furniture] of [[.465,'sofa'],[.48,'bistro']]) {
+        Object.assign(guest.root.userData,{seatHeight:height,furniture,ready:true})
         const rise=height-.48+(guest.root.userData.rig==='f'?.018:.007)
-        guest.update(.1,false,false)
-        guest.root.updateMatrixWorld(true)
-        for(let v=0;v<pos.count;v++){
-          if(pos.getY(v)>.21)continue
-          body.getVertexPosition(v,point)
-          const y=point.y+rise
-          low=Math.min(low,y)
-          tip=Math.max(tip,point.z)
-          if(y<.05)plate=Math.min(plate,Math.hypot(point.x,point.z-.603))
-          legs=Math.min(legs,Math.hypot(Math.abs(point.x)-.17,point.z-.16))
+        for(const pastime of ['break','chat','read','laptop','phone','call']){
+          guest.root.userData.pastime=pastime
+          for(const dt of [.1,.31,.39]){
+            guest.update(dt,false,false)
+            guest.root.updateMatrixWorld(true)
+            const low=[1,1]
+            for(let v=0;v<pos.count;v++){
+              if(pos.getY(v)>.21)continue
+              body.getVertexPosition(v,point)
+              const side=pos.getX(v)<0?0:1
+              const y=point.y+rise
+              low[side]=Math.min(low[side],y)
+              tip=Math.max(tip,point.z)
+              if(y<.05)plate=Math.min(plate,Math.hypot(point.x,point.z-.603))
+              legs=Math.min(legs,Math.hypot(Math.abs(point.x)-.17,point.z-.16))
+            }
+            sole=Math.max(sole,Math.abs(low[0]),Math.abs(low[1]))
+            samples+=2
+          }
         }
-        sole=Math.max(sole,Math.abs(low))
       }
-      delete guest.root.userData.seatHeight
+      for(const key of ['seatHeight','pastime','furniture'])delete guest.root.userData[key]
+      guest.root.userData.ready=false
       for(let step=24;step>=0;step--)pose(step/24)
       const again=pelvis.position.y
       const portrait=await makePerson(id,'seated')
       const fixed=portrait.root.getObjectByName('Pelvis').position.y
-      results.push({id,standing,sitting,again,maxStep,fixed,sole,plate,legs,tip})
+      results.push({id,standing,sitting,again,maxStep,fixed,sole,plate,legs,tip,samples})
       portrait.dispose()
       guest.dispose()
     }
@@ -69,7 +78,9 @@ try {
     assert(legs>.02,'shoe hits a chair leg '+id)
     assert(tip<.44,'shoe extends into the opposite seat '+id)
   }
-  console.log('Checked 16 sit/stand transitions and 32 seated shoe clearances.')
+  const drift=Math.max(...measurements.map(r=>r.sole))
+  const samples=measurements.reduce((n,r)=>n+r.samples,0)
+  console.log('Checked '+measurements.length+' sit/stand transitions and '+samples+' seated shoe clearances. Maximum drift '+(drift*1000).toFixed(3)+' mm.')
 } finally {
   await browser?.close()
   await server.close()
