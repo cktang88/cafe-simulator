@@ -152,3 +152,28 @@ test('automatic prep makes the smaller load that fits and remembers the full tar
   assert.deepEqual(preview.lines.find(l=>l.id==='bread')!.bake,{pieces:12,readyAt:444})
   assert.equal(g.batches.find(b=>b.productId==='bread')?.qty,12)
 })
+
+test('early closing wastes only started trays and prepaid flour reaches tomorrow’s bench once',()=>{
+  const g=createGame()
+  const p=pastry(g,'muffin')
+  g.inventory.flour={qty:0,par:0,lots:[]}
+  assert.equal(openDay(g),null)
+  const before=g.money
+  const quote=prepare(g,p.id,2)
+  assert.equal(quote.supplierAt,450)
+  assert.equal(g.money,before-1.8)
+  for(const o of [...g.orders])assert.equal(dismissOrder(g,o.id),null)
+  const unsold=g.products.filter(item=>item.category==='bakery').reduce((sum,item)=>sum+item.cost*item.stock,0)
+  assert.equal(closeDay(g),null)
+  assert.equal(g.today.wasteAtClose?.bakery,Math.round(unsold*100)/100)
+  assert.equal(g.deliveries?.[0].due,null)
+  const money=g.money
+  const plan=openingPlan(g)
+  assert.equal(nextDay(g),null)
+  assert.equal(g.money,plan.balance)
+  assert.equal(g.money,money)
+  assert.equal(g.inventory.flour.qty,1000)
+  assert.equal(g.equipment.oven.condition,100)
+  assert.equal(g.batches.length,0)
+  assert.ok(validateGame(g))
+})

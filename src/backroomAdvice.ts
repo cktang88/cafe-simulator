@@ -23,7 +23,7 @@ function agingLot(g:Game,id:string,days:number) {
 function readyTray(g:Game,recipe:Product){
   if(available(g,recipe)>2||g.batches.some(b=>b.productId===recipe.id))return
   const quote=productionQuote(g,recipe)
-  if(quote.blocked||quote.charge||quote.readyAt!==null&&quote.readyAt+60>g.closeHour*60)return
+  if(quote.blocked||quote.charge||quote.supplierAt!==undefined||quote.readyAt!==null&&quote.readyAt+60>g.closeHour*60)return
   return quote
 }
 

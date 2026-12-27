@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createGame, addProduct, closeDay, dismissOrder, editProduct, hire, openDay, setHouse, validateGame, type Game } from './sim'
+import { createGame, addProduct, buyStock, closeDay, dismissOrder, editProduct, hire, openDay, setHouse, validateGame, type Game } from './sim'
 import { loadOven } from './sim/oven'
 import { endPantrySpecial, openingAction, pantrySpecial, pantryTray, startPantrySpecial } from './backroomAdvice'
 
@@ -196,4 +196,16 @@ test('opening hint prioritizes blockers and critical wages, then routes to a use
   assert.equal(openingAction(g),undefined)
   assert.equal(openDay(g),null)
   assert.equal(openingAction(g),undefined)
+})
+
+test('prepaid flour still on the truck cannot be used for a pantry special',()=>{
+  const {g}=testKitchen()
+  g.inventory.flour={qty:0,par:2000,lots:[]}
+  assert.equal(openDay(g),null)
+  assert.equal(buyStock(g,'flour',1),null)
+  const saved=structuredClone(g)
+  assert.equal(pantryTray(g,'butter'),undefined)
+  assert.equal(pantrySpecial(g,'butter'),undefined)
+  assert.ok(startPantrySpecial(g,'butter','croissant'))
+  assert.deepEqual(g,saved)
 })
