@@ -54,7 +54,9 @@
    display:flex;left:calc(var(--edge) + 135px);top:45px;height:25px;font-size:11px
  }
  .service .shift-status:has(.hour-progress)>:not(.hour-progress){display:none}
- .service:has(.unpause) .shift-status .hour-progress{display:none}
+ .service:has(.unpause) .shift-status:has(.hour-progress){
+   top:41px;height:21px;left:calc(50% - 117px)
+ }
 }
 
 /* The hour ends with a short paper forecast. The closing receipt uses

@@ -91,6 +91,8 @@
 .queue-item[aria-pressed=true] .portrait{border-color:#ffe0a8}
 .next,.unpause{gap:10px;color:var(--light);font-weight:630;font-size:15px}
 .next{right:var(--edge);bottom:calc(3.7vh + 12px);color:var(--amber)}
+.next button{font-size:13px;min-height:40px;padding:0 10px;gap:6px;display:flex;align-items:center;border-block:1px solid #f7d7a678;background:#1c100a88;color:var(--light)}
+.next button:hover{color:var(--amber);background:#1c100acc}
 .unpause{top:16%;left:50%;transform:translate(-50%,-50%);z-index:2;background:#160d09bc;padding:10px 20px;border-block:1px solid #eed1a2ba}
 .unpause:active:not(:disabled){transform:translate(-50%,-50%)}
 .dialogue{

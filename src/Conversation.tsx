@@ -37,7 +37,7 @@ export function Conversation({game:g,order:o,change,close}:{
         })}
       </ReplyList>
       <div className="talk-pause"><Clock3 size={14}/> Time held <i/>
-        <button onClick={close}>Just take the order</button>
+        <button onClick={close}>Back to the counter</button>
       </div>
     </>}
   </div>

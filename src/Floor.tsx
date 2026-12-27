@@ -1,5 +1,5 @@
 import {HourProgress,PlayLength} from './FocusHour'
-import {minutesPerSecond} from './sim/featured'
+import {lull,minutesPerSecond,skipLull} from './sim/featured'
 import {collectAt} from './sim/checkout'
 import {onRota} from './sim/week'
 import type {Receipt} from './farewell'
@@ -9,7 +9,7 @@ import {barBatch,barBlocker,barStage,takeLine} from './sim/barFlow'
 import {ownerMinutes} from './sim/tasting'
 import {guestPhoto} from './guestPhoto'
 import {useState,useEffect,useLayoutEffect,useRef,type ReactNode} from 'react'
-import {Layers,BookMarked,MessageCircleWarning,SwatchBook,Footprints,Armchair,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandPlatter,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils,Wrench,X} from 'lucide-react'
+import {FastForward,Layers,BookMarked,MessageCircleWarning,SwatchBook,Footprints,Armchair,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandPlatter,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils,Wrench,X} from 'lucide-react'
 import {Logo,ProductArt} from './Art'
 import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,ownerUntil,type Game,type Order} from './sim'
 import {tabs} from './menus'
@@ -302,6 +302,22 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  </section></div>
 }
 
+function NextArrival({game:g,paused,speed,change}:Props){
+ if(g.phase==='closing')return <div className="next">Closing up</div>
+ const quiet=lull(g)
+ if(!quiet||paused)return <div className="next">{g.nextArrival>=g.closeHour*60?'No more walk-ins':'Service paused'}</div>
+ const rate=minutesPerSecond(g)*speed
+ const time=Math.max(1,Math.ceil((quiet.until-g.time)/rate))
+ const label=quiet.walkIn?'Next guest in '+time+'s':quiet.until<g.closeHour*60?'Hour ends in '+time+'s':'No more walk-ins'
+ const skip=quiet.stop-g.time>2.5*rate
+ return <div className="next">
+   <BellRing size={16}/>{label}
+   {skip&&<button aria-label="Skip quiet time" title="Skip quiet time" onClick={()=>change(()=>skipLull(g))}>
+     <FastForward size={16}/>Skip
+   </button>}
+ </div>
+}
+
 export function Floor(props:Props){
  const {game:g,ticket:o,select,controls,go,quality,edit,room,visit,show,paused,pause,speed,setSpeed,open}=props
  const {back,setBack}=props
@@ -512,7 +528,7 @@ export function Floor(props:Props){
  })}</div></div>
  <CounterCaption key={'caption-'+o.id} game={g} order={o} open={()=>show('talk')}/>
  <Ticket key={o.id} {...props} ticket={o} tray={tray} line={line}/>
- </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':g.nextArrival>=g.closeHour*60?'No more walk-ins':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/minutesPerSecond(g)/speed))+'s'}</div>}
+ </>:<NextArrival {...props}/>}
  {paused&&<button className="unpause" onClick={pause}><Play size={18}/>Resume</button>}
  </>}
  {!back&&<nav className="dock" aria-label="Manage café">

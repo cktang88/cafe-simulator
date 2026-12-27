@@ -1,4 +1,4 @@
-.ticket h2 .speaker{display:flex;align-items:center;text-align:left;gap:9px;min-height:34px;max-width:100%;line-height:1;color:#243e31;font:inherit;letter-spacing:inherit}
+.ticket h2 .speaker{display:flex;align-items:center;text-align:left;gap:9px;min-height:34px;max-width:100%;color:#243e31;font:inherit;line-height:1;letter-spacing:inherit;padding-block:1px 4px}
 .speaker span{overflow-wrap:anywhere}
 .speaker small,.speech b{display:none}
 @media(max-width:760px),(max-height:560px){
