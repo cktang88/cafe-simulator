@@ -195,6 +195,15 @@ export function simulate(g:Game):Result{
   return null
 }
 
+function shortages(g:Game,closing:Game){
+  const short:Record<string,number>={}
+  for(const [id,count] of Object.entries(closing.today.stockMisses??{})){
+    const missed=count-(g.today.stockMisses?.[id]??0)
+    if(missed>0)short[id]=missed
+  }
+  return short
+}
+
 // Compare usable servings immediately before evening disposal. An almost
 // empty jug can block seven recipes, while a full one expiring overnight
 // never interrupted dinner service. Show the biggest menu impacts first.
@@ -209,9 +218,7 @@ export function stockRisk(g:Game,closing:Game){
     }
   }
   if(g.house?.service!=='here'&&freeQty(g,'cups')>0&&!closing.inventory.cups.qty)impact.set('cups',100)
-  for(const [id,n] of Object.entries(closing.today.stockMisses??{})){
-    if(n>(g.today.stockMisses?.[id]??0))impact.set(id,(impact.get(id)??0)+n)
-  }
+  for(const [id,n] of Object.entries(shortages(g,closing)))impact.set(id,(impact.get(id)??0)+n)
   return ingredients.filter(i=>impact.has(i.id)).sort((a,b)=>impact.get(b.id)!-impact.get(a.id)!).map(i=>i.name)
 }
 
@@ -225,7 +232,8 @@ export function projection(g:Game){
     const more=n-(g.today.lostByReason[reason]??0)
     return more>0?[{reason,more}]:[]
   }).sort((a,b)=>b.more-a.more)
-  return {served,lost,sales,stock,profit:margin(copy.today),cash:copy.money,reasons,extra:Math.max(0,g.closeHour*60-g.time),error,...coverage}
+  const short=shortages(g,copy)
+  return {served,lost,sales,stock,short,profit:margin(copy.today),cash:copy.money,reasons,extra:Math.max(0,g.closeHour*60-g.time),error,...coverage}
 }
 
 // Try one supplier order in a separate copy. Using the real delivery
