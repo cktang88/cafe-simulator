@@ -1,6 +1,6 @@
 import {asset} from '../paint'
 import {hairLight,scalpWeight} from './hair'
-import {featureTargets} from './features'
+import {featureTargets,reactionTargets} from './features'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -297,6 +297,7 @@ function faceProfile(scene:T.Group,key:string) {
   const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
   scalpWeight(head,center,key)
   if(key.startsWith('guest'))featureTargets(head,center,Number(key.slice(5)))
+  reactionTargets(head,center)
   const {position,normal,uv}=head.geometry.attributes
   const shade=new T.Uint8BufferAttribute(new Uint8Array(position.count*3),3,true)
   const smooth=T.MathUtils.smoothstep

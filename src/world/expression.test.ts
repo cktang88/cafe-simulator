@@ -16,18 +16,34 @@ function sitter(customer:string,member=0,holdPose=false){
     head.add(eye)
     return eye
   })
-  const keys=['blink','smile','bigSmile','squint','cheeks','brow','cheek','aa','ee','oh']
+  const keys=['blink','smile','bigSmile','squint','cheeks','brow','cheek','aa','ee','oh','arch','cornerBias','cornerLift']
   face.morphTargetDictionary=Object.fromEntries(keys.map((name,i)=>[name,i]))
   face.morphTargetInfluences=keys.map(()=>0)
   const run=expression(actor,'guest','f',.39,'guest0')
   const mood={customer,member,holdPose,main:true,checking:true,ownerPoint:new T.Vector3(.04,.03,1.7)}
-  return (time:number,concern=0)=>{
-    run(1/60,time,0,0,1,{...mood,ready:true,cupConcern:concern})
+  return (time:number,concern=0,reply?:boolean)=>{
+    run(1/60,time,0,0,1,{...mood,ready:reply===undefined,cupConcern:concern,
+      reply:reply===undefined?undefined:'chat',engaged:reply,replyStrength:reply===undefined?0:1,replyAge:time})
     const amount=(name:string)=>face.morphTargetInfluences![face.morphTargetDictionary![name]]
     return {blink:amount('blink'),squint:amount('squint'),brow:amount('brow'),grin:amount('bigSmile'),
-      cheek:amount('cheeks'),eye:eyes[0].quaternion.y}
+      cheek:amount('cheeks'),eye:eyes[0].quaternion.y,arch:amount('arch'),
+      tilt:amount('cornerBias'),lift:amount('cornerLift')}
   }
 }
+
+test('a greeting settles into a different expression for a warm reply, refusal or problem',()=>{
+  const warm=sitter('Jane'),declined=sitter('Jane'),issue=sitter('Jane')
+  const frames=Array.from({length:90},(_,i)=>[warm(i/60,0,true),declined(i/60,0,false),issue(i/60,1)])
+  const [pleased,quiet,worried]=frames.at(-1)!
+  assert(frames[15][0].brow>pleased.brow+.24)
+  assert(pleased.lift>.5&&quiet.lift<0&&worried.lift<-.2)
+  assert(pleased.tilt*quiet.tilt<0)
+  assert(Math.abs(quiet.arch)>Math.abs(pleased.arch)+.27)
+  for(const frame of frames)for(const weights of frame){
+    assert(Object.values(weights).every(Number.isFinite))
+    assert(Math.abs(weights.arch)<1&&Math.abs(weights.tilt)<.48)
+  }
+})
 
 test('named visitors and companions on one rig blink and refocus independently across visits',()=>{
   const trace=(name:string,member:number)=>{

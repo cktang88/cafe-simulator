@@ -2,6 +2,48 @@ import * as T from 'three'
 import {localMaterial,tintStrands} from './localPaint'
 import {preferenceRoll} from '../sim/common'
 
+function relativeShape(face:T.SkinnedMesh,name:string){
+  const g=face.geometry,targets=g.morphAttributes.position!
+  const delta=new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count*3),3)
+  delta.name=name
+  face.morphTargetDictionary![name]=targets.length
+  face.morphTargetInfluences!.push(0)
+  targets.push(delta)
+  return delta
+}
+
+// The captured brow acts mostly on the inner ends of both brows, and
+// the broad smile opens the jaw. Add independent control of the outer
+// arch and the pull of the lip corners. The paired upper and lower lip
+// vertices move together, so these shapes can also act on a closed mouth.
+export function reactionTargets(face:T.SkinnedMesh,eyes:T.Vector3){
+  const g=face.geometry,p=g.attributes.position,uv=g.attributes.uv
+  if(!uv||!g.morphAttributes.position||!g.morphTargetsRelative)return
+  const lift=relativeShape(face,'cornerLift'),slant=relativeShape(face,'cornerBias')
+  const arch=relativeShape(face,'arch')
+  const smooth=T.MathUtils.smoothstep
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i)-eyes.x,y=p.getY(i)-eyes.y,z=p.getZ(i)-eyes.z
+    const u=Math.abs(uv.getX(i)-.5),v=uv.getY(i)
+    if(u>.13||z<-.02)continue
+    const sign=Math.sign(x)
+    if(y>.007&&y<.055){
+      const weight=smooth(y,.007,.016)*(1-smooth(y,.025,.055))*
+        smooth(u,.012,.059)*(1-smooth(u,.078,.117))
+      arch.setXYZ(i,0,.0043*sign*weight,.0006*sign*weight)
+    }else if(y<-.029&&v<.47&&v>.328){
+      const width=smooth(u,.008,.046)*(1-smooth(u,.05,.111))
+      const height=smooth(v,.328,.399)*(1-smooth(v,.416,.469))
+      const pull=width*height
+      const cheek=smooth(u,.037,.077)*(1-smooth(u,.083,.129))*
+        smooth(v,.328,.36)*(1-smooth(v,.36,.415))
+      const dx=.00168*sign*pull,dy=.0042*pull+.0017*cheek,dz=.00166*(cheek-pull)
+      lift.setXYZ(i,dx,dy,dz)
+      slant.setXYZ(i,sign*dx,sign*dy,sign*dz)
+    }
+  }
+}
+
 // Measure in millimetres from the sockets, independently of actor scale.
 // All visitors on the same rig share these neutral-pose deltas. Motion,
 // speech, lash and blink targets stay on their original indices.
@@ -9,15 +51,8 @@ export function featureTargets(face:T.SkinnedMesh,eyes:T.Vector3,id:number){
   const g=face.geometry,p=g.getAttribute('position')
   const targets=g.morphAttributes.position
   if(!targets||!g.morphTargetsRelative)return
-  const make=(name:string)=>{
-    const delta=new T.Float32BufferAttribute(new Float32Array(p.count*3),3)
-    delta.name=name
-    face.morphTargetDictionary![name]=targets.length
-    face.morphTargetInfluences!.push(0)
-    targets.push(delta)
-    return delta
-  }
-  const cheek=make('breadth'),chin=make('chin'),jaw=make('jaw'),nose=make('nose')
+  const cheek=relativeShape(face,'breadth'),chin=relativeShape(face,'chin')
+  const jaw=relativeShape(face,'jaw'),nose=relativeShape(face,'nose')
   const smooth=T.MathUtils.smoothstep
   const large=eyes.z>.08
   const fit=id===3?.38:1 // Keep the headscarf clear of the chin.

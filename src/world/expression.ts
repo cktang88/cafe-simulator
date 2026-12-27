@@ -57,6 +57,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
   let bearing=0,slope=0,fixationYaw=0,following=false
   let lidInterval = 3.15 + 1.66 * seed
   let lidPhase=0,gazePhase=0
+  let side=1,expressive=.5,addressed=false,exchange=0
   const restingLids = relaxedLids(rig,key,seed)
   // A register guest's eyes are ~1.7 m from the barista. The two eyes
   // converge separately by about one degree at that distance.
@@ -110,6 +111,9 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       const group=(mood.member??0)*313
       lidPhase=visitor?4*preferenceRoll(visitor,712+group):0
       gazePhase=visitor?5*preferenceRoll(visitor,840+group):0
+      side=(visitor?preferenceRoll(visitor,149+group):seed)<.5?-1:1
+      expressive=visitor?preferenceRoll(visitor,234+group):seed
+      addressed=false
       lidInterval=3.15+1.66*seed+(visitor ? .96*(preferenceRoll(visitor,608+group)-.5) : 0)
     }
     const phase = (time + lidPhase + .18 * Math.sin(time * .91) + .09 * Math.cos(time * 1.39)) % lidInterval - 1.5
@@ -127,6 +131,17 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const relief=mood.reply==='confirm'?(tone==='particular'?.84:.44):
       mood.reply==='quick'?(tone==='brisk'||tone==='reserved'?.76:.32):0
     const pleased=(mood.engaged?response:relief*response)*(1-concern)
+    // People acknowledge a greeting with a short brow flash before
+    // settling into listening. Timing belongs to the exchange, so an
+    // arrival late in the idle capture still meets the barista's eyes.
+    const greeting=!!mood.checking||!!mood.atTill
+    if(greeting&&!addressed)exchange=0
+    addressed=greeting
+    exchange+=dt
+    const interest=parting?0:contact*(1-(desk?.down??0))
+    const notice=interest*smooth(exchange,0,.184)*(1-smooth(exchange,.258,.74+.18*expressive))
+    const answer=smooth(responseTime,0,.163)*(1-smooth(responseTime,.26,.724))*response
+    const engaging=interest*(1-concern)*(1-reluctant)
     const ease = parting?1-.84*issue:mood.ready?1:smooth(mood.patience ?? 1, .07, .73)
     welcome = T.MathUtils.damp(welcome, ease, 5, dt)
     // A warm greeting can settle into a closed-mouth listening pose. Keep
@@ -153,11 +168,26 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     // closed until a syllable or a broad grin actually needs it open.
     const grin=warmth*smooth(warmth,.18,.52)
     shape[morph.bigSmile] = grin
-    shape[morph.cheeks] = warmth * .63 + .126*replyNod
+    const attentive=welcome*engaging*(.081+.174*sociable+.11*notice)
+    shape[morph.cheeks] = warmth * .63 + .126*replyNod+.38*attentive
     shape[morph.cheek] = .09 + .052 * Math.cos(time * .8)
-    shape[morph.squint] = (.184 + warmth * .19 + .12 * (1 - welcome) + .18*concern) * (1 - blink)
+    shape[morph.squint] = (.153 + warmth * .26 + .12 * (1 - welcome) + .18*concern
+      + .074*pleased + .101*reluctant - .108*notice) * (1 - blink)
     shape[morph.brow] = .032 + .18*reluctant + .401*concern + (1 - welcome) * .18
       + speech * (.098 + .081 * Math.sin(time * 4)) + .073*contact*(1-concern) + .131*replyNod
+      + notice*(.16+.115*expressive) + .22*answer
+    if(morph.cornerLift!==undefined){
+      // The corners lift before the jaw opens, with a smaller response
+      // on one side. A disappointed guest knits the inner brows and
+      // pulls the mouth down, without producing a reversed open smile.
+      const lift=attentive+.43*warmth+.173*grin+.158*pleased+.134*replyNod
+      const mouth=(1-sip)*(1-(bite?.chew??0))*(1-(bite?.reach??0))
+      shape[morph.cornerLift]=mouth*(lift*(1-.33*speech)-.341*concern-.114*reluctant)
+      shape[morph.cornerBias]=mouth*side*(.19*lift+.093*pleased-.123*reluctant
+        +.064*interest*Math.sin(time*1.84+gazePhase))
+      shape[morph.arch]=side*(.142*interest+.18*notice+.35*reluctant+.28*concern
+        +.12*answer+.057*company+.083*speech*Math.sin(3.7*time+gazePhase))
+    }
 
     // Vary syllable length and leave short gaps with closed lips between
     // phrases. These gestures accompany orders without a voice recording.
@@ -256,10 +286,14 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       const assent=(mood.reply==='confirm'?.106:mood.reply==='quick'?.078:.04)
         *Math.max(0,Math.sin(responseTime*7.92))*response
       const goodbye=parting?parting.nod*(1-smooth(Math.abs(finishing-.922),0,.185)):0
-      const nod = speech * .032 * Math.sin(time * 4.66)+assent+goodbye
+      const acknowledge=notice*(.047+.038*expressive)*Math.sin(6.72*exchange-.63)
+      const listen=interest*(1-speech)*(1-response)
+      const nod = speech * .032 * Math.sin(time * 4.66)+assent+goodbye+acknowledge
+        + .037*listen-.05*reluctant
       target.set(.8 * elevation + .014 * Math.sin(time * 1.6) + nod,
         .065 * Math.sin(.79 * time) + (.72+.22*talking) * aside,
-        .067 * pleased + .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time)
+        side*(.081*pleased-.066*reluctant+.064*listen+.032*notice)
+          + .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time)
           + contact*(.032+.021*sociable+.057*concern)*Math.cos(.61*time+4.3*seed), 'YXZ')
       look.setFromEuler(target).multiply(restHead).premultiply(neckInverse)
       head.quaternion.slerp(look, (.793 + .067 * speech + .127*(company+call+sip)) * focus)
