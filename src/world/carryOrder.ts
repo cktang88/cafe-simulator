@@ -5,7 +5,7 @@ import type {Game,Order,Product} from '../sim'
 import {designForPiece,resolveDesign} from '../sim/design'
 import {lineRequest} from '../sim/round'
 import {stamp} from './brand'
-import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,rod,shape,shade} from './build'
+import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,random,rod,shape,shade} from './build'
 import {labelCup} from './cupSeal'
 import {vessel} from './drinkware'
 import {drinkBlend,hex} from './drinkLiquid'
@@ -112,7 +112,7 @@ function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,s
       }
       for(const cup of parent.children){
         const x=128+cup.position.x*921,y=112+cup.position.z*956
-        const radius=cup.userData.foot*926
+        const radius=(cup.userData.foot+(toGo?.011:0))*926
         const gradient=c.createRadialGradient(x,y,0,x,y,radius+22)
         const shade=toGo?'#fff':'#100'
         gradient.addColorStop(0,shade)
@@ -194,9 +194,28 @@ function parcel(root:T.Group,g:Game,gift:boolean){
   }
 }
 
-// A pressed paper ring locates each cup on a takeaway carrier. The
-// opening follows the cup foot, including the smaller single shots.
-function cupCollars(root:T.Group,pulp:T.Material){
+// The pulp carrier is pressed in one piece with rounded corners, a
+// tapered wall and a low rolled edge. The sides pinch in for a grip.
+function pressedCarrier(root:T.Group){
+  const pulp=mat(0xb39a7f,.94)
+  if(canPaint()){
+    pulp.map=canvasTex(128,128,c=>{
+      const grain=random(419)
+      const fleck=c.createImageData(128,128)
+      for(let i=0;i<fleck.data.length;i+=4){
+        const v=192+grain()*63
+        fleck.data[i]=fleck.data[i+1]=fleck.data[i+2]=v
+        fleck.data[i+3]=255
+      }
+      c.putImageData(fleck,0,0)
+      c.fillStyle='#582a0a51'
+      for(let i=0;i<186;i++)c.fillRect(grain()*128,grain()*128,1+grain()*2,.85)
+    })
+    pulp.map.wrapS=pulp.map.wrapT=T.RepeatWrapping
+    pulp.map.repeat.set(2,2)
+  }
+  // The opening of each raised collar follows the cup foot,
+  // including the smaller single shots.
   for(const cup of root.children.slice()){
     const r=cup.userData.foot
     if(!r)continue
@@ -204,6 +223,25 @@ function cupCollars(root:T.Group,pulp:T.Material){
       [r+.006,.016],[r+.004,.016],[r+.0025,.013],[r+.001,.001]],14)
     collar.position.set(cup.position.x,0,cup.position.z)
   }
+  const section=[[0,-.018],[.83,-.018],[.934,-.017],[.963,-.014],
+    [1,.006],[.991,.009],[.977,.009],[.957,.007],[.925,0],[.83,0],[0,0]]
+  const pan=lathe(root,pulp,section,32)
+  const {position:p,uv}=pan.geometry.attributes
+  for(let i=0;i<=32;i++){
+    const side=Math.floor(i/8)%4,k=i%8
+    const a=side*Math.PI/2+Math.min(k/4,1)*Math.PI/2
+    const sx=side<2?1:-1,sz=side===0||side===3?1:-1
+    const grip=k===6?.009:k===5||k===7?.002:0
+    const radius=.019-grip
+    const x=sx*.128*(side%2&&k>4?(6-k)*.5:1)+radius*Math.sin(a)
+    const z=sz*.106*(side%2===0&&k>4?(6-k)*.5:1)+radius*Math.cos(a)
+    section.forEach(([r,y],j)=>{
+      const v=i*section.length+j
+      p.setXYZ(v,r*x,y,r*z)
+      uv.setXY(v,.5+r*x/.294,.5+r*z/.25)
+    })
+  }
+  pan.geometry.computeVertexNormals()
 }
 
 // The lead carries the order from pickup. Additional pastries and gifts
@@ -230,12 +268,14 @@ export function carryOrder(g:Game,o:Order):Parcel|undefined{
     Object.assign(root.userData,cups(root,g,o,drinks,count,extra))
     if(tray){
       const d=resolveDesign(g.decor.theme,g.decor.design)
-      const pulp=mat(o.takeaway?0xc09761:d.wood,.72)
-      if(o.takeaway)cupCollars(root,pulp)
-      box(root,pulp,0,-.009,0,.294,.018,.251,.008)
-      for(const side of [-1,1]){
-        box(root,pulp,0,.003,side*.12,.291,.017,.009,.003)
-        box(root,pulp,side*.142,.003,0,.009,.017,.239,.003)
+      if(o.takeaway)pressedCarrier(root)
+      else{
+        const timber=mat(d.wood,.72)
+        box(root,timber,0,-.009,0,.294,.018,.251,.008)
+        for(const side of [-1,1]){
+          box(root,timber,0,.003,side*.12,.291,.017,.009,.003)
+          box(root,timber,side*.142,.003,0,.009,.017,.239,.003)
+        }
       }
       if(extra){
         const sleeve=group(root,count===1?-.053:count<4?-.068:0,0,count===1?0:count===2?-.091:count===3?-.056:0,.021)
