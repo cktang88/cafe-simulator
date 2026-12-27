@@ -1,6 +1,8 @@
 // Reuse one fully loaded shop to compare camera angles and light paths.
 // Examples: node tools/light-study.mjs 7 9 12 16 20 10:Rain 7:Sunny:entrance
 // SHOTS allows controlled comparisons of sun positions and brightness.
+// doors is [arrivals, departures] in the same 0..1 range as the walking cast.
+// Example SHOTS='[{"name":"crossing","camera":[0,1.5,-4.8],"look":[0,1.4,-8],"doors":[1,0.5]}]'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {mkdirSync,writeFileSync} from 'node:fs'
@@ -40,6 +42,7 @@ try{
  await page.goto(app.resolvedUrls.local[0]+'study')
  await page.evaluate(async({theme,fast,design,png})=>{
    const {Lens}=await import('/src/world/lens.ts')
+   const {swingDoor}=await import('/src/world/doorMotion.ts')
    const {room,aim}=await import('/src/world/room.ts')
    const {ready}=await import('/src/world/readiness.ts')
    const {fresh}=await import('/src/state.ts')
@@ -74,7 +77,7 @@ try{
      await ready()
      prev=''
    }
-   window.run=async({hour=7,day=1,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false,steel,sunBounce=1,air=1,sample})=>{
+   window.run=async({hour=7,day=1,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false,steel,sunBounce=1,air=1,sample,doors,focus})=>{
      if(scale!==density){l.resize(innerWidth,innerHeight,scale,Infinity);density=scale}
      if(plan)await refit(plan)
      g.time=hour*60;g.weather=weather;g.day=day
@@ -96,13 +99,13 @@ try{
        foliage.castShadow=tree
        foliage.visible=!hideLeaves&&foliage.parent.userData.season!=='Winter'
      }
-     const key=[day,...light.position.toArray(),tree,hideLeaves,shadow].join(':')
      quick?.update()
      aim(l,'floor')
      if(angle)l.config.focus.value=designView(l.camera,angle,currentPlan(g.decor),0,yaw,pitch,zoom)
      if(camera)l.camera.position.set(...camera)
      if(look)l.camera.lookAt(...look)
      if(fov){l.camera.fov=fov;l.camera.updateProjectionMatrix()}
+     if(focus!=null)l.config.focus.value=focus
      l.config.weatherTime.value=seconds
      l.config.exposure.value=exposure
      if(walk!=null){
@@ -123,6 +126,13 @@ try{
        g.phase='closed'
        r.animate(0,false,1,undefined,true)
      }
+     const leaves=['arrivals','departures'].map(name=>l.actors.getObjectByName(name))
+     const before=leaves.map(o=>o.rotation.y)
+     if(doors){
+       if(doors.length!==2||doors.some(t=>!Number.isFinite(t)||t<0||t>1))throw Error('Invalid door fractions')
+       leaves.forEach((leaf,i)=>swingDoor(leaf,i?1:-1,doors[i]))
+     }
+     const key=[day,...light.position.toArray(),tree,hideLeaves,shadow,...leaves.map(o=>o.rotation.y)].join(':')
      l.config.edgeMix.value=edge
      if(steel!=null){
        if(!r.steel)throw Error('Missing bar reflections')
@@ -137,6 +147,7 @@ try{
        l.render(false,false)
      }else l.render(true,key!==prev)
      for(const mesh of casters)mesh.castShadow=true
+     if(doors)leaves.forEach((leaf,i)=>leaf.rotation.y=before[i])
      prev=key
      let scan
      if(sample){
