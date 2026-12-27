@@ -1,3 +1,5 @@
+import {committedThrough,distribute,openingLift} from '../sim/footfall'
+import {oneHour} from '../sim/hourClock'
 import {scheduled} from '../sim/callOut'
 import {fixedCosts,forecast,MAX_HOUR,MIN_HOUR,spending,type Campaign,type Game} from '../sim'
 import {remainingArrivals} from '../sim/customers'
@@ -17,6 +19,10 @@ export function hoursForecast(game: Game, fromNow = false) {
     }
   })
   const open = values.filter(v => v.open)
+  if(game.phase==='planning'&&oneHour(game)){
+    const {expected,scale}=distribute(open.map(v=>v.expected))
+    for(const v of open)v.expected=v.hour===game.openHour?expected:v.expected*scale
+  }
   const peak = (rows: typeof open) => rows.reduce((a,b) => a.expected >= b.expected ? a : b)
   const start=game.today.sick?.relief?.start
   const arrival=live&&start&&start>game.time?{
@@ -72,9 +78,10 @@ export function campaignEstimate(game: Game, offer: Campaign) {
   const baseline = active ? {...game, campaigns:game.campaigns.filter(c => c.id !== offer.id)} : game
   const promoted = active ? game : {...game, campaigns:[...game.campaigns, {id:offer.id, untilDay}]}
   const start = game.phase === 'planning' ? game.openHour : game.phase === 'open' ?
-    Math.max(game.nextArrival,game.time)/60 : game.closeHour
-  let extra=0
-  for(let h=Math.max(Math.floor(start),game.openHour);h<game.closeHour;h++){
+    Math.max(committedThrough(game),game.time)/60 : game.closeHour
+  const sample=game.phase==='open'&&oneHour(game)&&start<game.openHour+1
+  let extra=sample?(openingLift(baseline,offer)?.extra??0):0
+  for(let h=Math.max(Math.floor(start),game.openHour+Number(sample));h<game.closeHour;h++){
     extra += (forecast(promoted,h)-forecast(baseline,h))*Math.min(1,h+1-start)
   }
   return {

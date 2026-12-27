@@ -146,3 +146,49 @@ test('The next handoff can be a relief worker arriving between normal hour ticks
   assert.equal(hoursForecast(g,true).values[0].staff[0].id,'sam')
   assert.equal(nextHandoff(hoursForecast(g,true)),undefined)
 })
+
+test('a representative hour preserves the posted daily total at dawn, rush and closing',async()=>{
+  const {startShift,hourPlan}=await import('../sim/featured')
+  for(const [start,end] of [[5,10],[8,12],[7,15],[9,11],[18,23]]){
+    const g=createGame(4)
+    setHours(g,start,end)
+    launchCampaign(g,'office')
+    const book=hoursForecast(g)
+    const raw=hoursForecast({...g,pace:'day'})
+    const plan=hourPlan(g)
+    assert(Math.abs(book.total-raw.total)<1e-7)
+    assert.equal(book.values.find(v=>v.hour===start)!.expected,plan.expected)
+    assert.equal(startShift(g),null)
+    assert.equal(g.today.featured!.expected,plan.expected)
+    for(const value of book.values.filter(v=>v.open)){
+      assert(Math.abs(forecast(g,value.hour)-value.expected)<1e-7)
+    }
+  }
+})
+
+test('a campaign launched while open adds only the quoted uncommitted walk-ins',async()=>{
+  const {startShift,minutesPerSecond}=await import('../sim/featured')
+  const {tick,validateGame}=await import('../sim')
+  const g=createGame(14)
+  setHours(g,8,9)
+  g.pace='day'
+  assert.equal(startShift(g),null)
+  assert.equal(minutesPerSecond(g),.5)
+  g.nextIncident=1441
+  tick(g,.5)
+  const booked=structuredClone([g.nextArrival,g.approaching,g.walkIns])
+  let expected=hoursForecast(g,true).total+1
+  assert.equal(expected,13)
+  for(const offer of campaigns){
+    expected+=campaignEstimate(g,offer).extra
+    assert.equal(launchCampaign(g,offer.id),null)
+    assert.deepEqual([g.nextArrival,g.approaching,g.walkIns],booked)
+    assert.equal(hoursForecast(g,true).total,expected-1)
+    assert(validateGame(g))
+  }
+  assert(expected>=20)
+  tick(g,150)
+  assert.equal(g.today.served+g.today.lost,expected)
+  assert.equal(g.phase,'report')
+  assert(validateGame(g))
+})

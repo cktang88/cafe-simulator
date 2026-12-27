@@ -74,8 +74,10 @@ test('the second person already on the pavement keeps walking through cash, menu
   const see=approaches()
   g.nextIncident=g.closeHour*60+1
   const first=g.orders[0]
-  const at=g.nextArrival
-  tick(g,(at-g.time-walkIn+g.walkIns![0].after+.1)/MINUTES_PER_SECOND)
+  // Two customers on the same bus, both within a walk of the door.
+  const at=g.nextArrival=g.time+10
+  g.walkIns![0].after=2
+  tick(g,.1)
   const line=see(g)
   assert(line.length>=2)
   assert.equal(startOrder(g,first.id),null)

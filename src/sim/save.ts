@@ -188,6 +188,9 @@ function validHour(g:Game,l:Ledger){
   const h=l.featured
   if(h===undefined)return true
   if(!plain(h)||h.slot!==undefined&&!integer(h.slot,1,501)||!integer(h.start/60,MIN_HOUR,MAX_HOUR-1)||h.end!==h.start+60||
+    h.scale!==undefined&&!numeric(h.scale,.05,8)||
+    (h.wave?(!plain(h.wave)||!numeric(h.wave.from,h.start,h.end)||!integer(h.wave.slot,1,501)||
+      !numeric(h.wave.rate,0,500)||!numeric(h.boost!,0,500)):h.wave!==undefined||h.boost!==undefined)||
     !numeric(h.expected,1,500)||!integer(h.served,0,l.served)||!integer(h.lost,0,l.lost)||
     !dollars(h.sales,0,l.sales)||!integer(h.taken,0,10000)||!integer(h.owner,0,h.taken)||
     !numeric(h.wait,0,h.owner*160)||!integer(h.handoffs,0,h.owner)||
@@ -195,7 +198,7 @@ function validHour(g:Game,l:Ledger){
     h.simulated!==undefined&&(h.simulated!==true||h.extended!==undefined)||
     h.extended!==undefined&&h.extended!==true)return false
   if(l.day!==g.day)return true
-  if(g.phase==='planning'||g.pace==='day'||h.start!==g.openHour*60||h.end>g.closeHour*60)return false
+  if(g.phase==='planning'||g.pace==='day'&&g.closeHour!==g.openHour+1||h.start!==g.openHour*60||h.end>g.closeHour*60)return false
   if(h.simulated)return g.phase==='report'&&g.time>=g.closeHour*60
   if(h.extended)return g.time>=h.end
   return g.phase!=='open'||g.time<=h.end

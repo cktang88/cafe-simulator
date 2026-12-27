@@ -1,5 +1,6 @@
 import {ingredients,MINUTES_PER_SECOND} from './catalog'
-import {cents,clamp,log,preferenceRoll} from './common'
+import {distribute} from './footfall'
+import {clamp,log,preferenceRoll} from './common'
 import {atRegister,collectAt} from './checkout'
 import {scheduled} from './callOut'
 import {freeQty} from './inventory'
@@ -20,19 +21,23 @@ export function setPace(g:Game,pace:'day'|'hour'):Result{
   return null
 }
 
+function traffic(g:Game){
+  return distribute(Array.from({length:g.closeHour-g.openHour},(_,i)=>forecast(g,g.openHour+i)))
+}
+
 export function hourPlan(g:Game){
   const saved=g.today.featured
   if(saved)return {start:saved.start,end:saved.end,expected:saved.expected}
   const start=g.openHour*60
-  let daily=0
-  for(let h=g.openHour;h<g.closeHour;h++)daily+=forecast(g,h)
-  return {start,end:start+60,expected:cents(Math.max(1,daily/(g.closeHour-g.openHour)))}
+  return {start,end:start+60,expected:traffic(g).expected}
 }
 
 export function startShift(g:Game):Result{
   const short=oneHour(g)
-  const plan=short&&hourPlan(g)
-  const error=openDay(g)
+  const plan=short&&{...traffic(g),start:g.openHour*60,end:g.openHour*60+60}
+  // After choosing a full day, don't erase the first half-hour of the
+  // morning rush. The first ticket retains its longer patience either way.
+  const error=openDay(g,short?30:10)
   if(error)return error
   g.walkIns=[]
   if(!plan){stageWalkIns(g);return null}
@@ -99,7 +104,7 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   // for ordinary variation but don't turn that into an all-day rush.
   const hours=(g.closeHour*60-h.end)/60
   const left=g.orders.filter(o=>atRegister(o)&&g.time-o.arrivedAt>2).length
-  const opportunities=Math.max(1,h.taken+unserved+left,Math.floor(h.expected))
+  const opportunities=Math.max(1,h.taken+unserved+left,Math.floor(h.expected+(h.boost??0)))
   const share=h.owner/opportunities
   const limit={orders:Math.ceil(hours*h.owner*1.2),handmade:Math.ceil(hours*h.handmade*1.2)}
   const eligible=new Set<string>(),observed=new Set<string>(),learned=new Set<string>(g.orders.map(o=>o.id))

@@ -10,7 +10,9 @@ import { waitingSeats } from './clearing'
 import { assignSeats, hasOutlet, sharesSmallTable, wouldShare } from './tables'
 import { greeting } from './dialogue'
 import { allowsLaptops, defaultHouse, intention, preferenceRoll, respondToNoise } from './house'
-import { bases, campaigns, ingredients } from './catalog'
+import {businessDay,officeHour,streetRate} from './footfall'
+import {hourCount,oneHour} from './hourClock'
+import { bases, ingredients } from './catalog'
 import { comfort, occupied, onDuty, seats } from './business'
 import { cents, clamp, pick, random, recordLoss, weighted, type LossReason } from './common'
 import { drinkStation, timeFactor } from './equipment'
@@ -107,15 +109,6 @@ const profiles: Persona[] = [
     quotes:['That last hill was a real climb.', 'I’ve still got a few miles to go.', 'The trail entrance is just down the road.']},
 ]
 
-// Weekdays concentrate a similar day's trade around commuting and lunch.
-// Weekend visitors arrive later and linger through the afternoon.
-const weekdayTraffic = [2.2, 4, 7, 11.8, 8.6, 3.7, 3.5, 6.7, 5.1, 3.9, 5.2, 4.7, 3.8, 3.4, 3, 2.7, 2, 1.4]
-const weekendTraffic = [1.5, 2.6, 4.2, 5.7, 9.2, 6.3, 5.9, 9, 8.1, 5.3, 5.7, 5.2, 4.2, 3.7, 3.3, 3, 2.2, 1.5]
-const businessDay=(g:Game)=>(g.day-1)%7<5
-function officeHour(hour:number){
-  return hour>=7&&hour<10||hour>=12&&hour<13
-}
-
 // A visitor notices the price of a usual order, not the sum of all
 // listed products. Compare each item with the suggested price for its
 // actual recipe. Category weights keep a rack of shirts from drowning out
@@ -153,19 +146,15 @@ function prices(menu:Product[]) {
 
 export function forecast(g: Game, hour: number): number {
   const weather = {Sunny:1, Overcast:.99, Heat:1.06, Rain:.86, Cold:.96}[g.weather]
-  const hourlyTraffic = businessDay(g) ? weekdayTraffic : weekendTraffic
-  const reach = g.campaigns.reduce((boost,p) => {
-    const office = p.id==='office' && businessDay(g)
-    const timing = office ? (officeHour(hour) ? 1.43 : .49) : 1
-    return boost + campaigns.find(c => c.id === p.id)!.reach * timing
-  }, 1)
   const {menu,stocked}=board(g)
   const selection = .84 + Math.min(menu.length, 12) * .01 +
     Math.min(menu.filter(p => p.special).length, 3) * .035
   const {traffic}=prices(menu.length?menu:stocked)
   const reputation = 1 + (g.reputation - 4) * .22
   const room = .86 + comfort(g) / 350
-  return cents((hourlyTraffic[Math.floor(hour) - 5] ?? 0) * weather * reach * selection * reputation * room * traffic * g.demand)
+  const rate=cents(streetRate(g,hour) * weather * selection * reputation * room * traffic * g.demand)
+  const h=g.today.featured
+  return !h?rate:hour===g.openHour?h.expected+(h.boost??0):rate*(h.scale??1)
 }
 
 // Each wave puts part of a half hour's traffic into its first eight minutes
@@ -184,6 +173,7 @@ function arrivalBand(g:Game,time:number) {
 export function remainingArrivals(g:Game,hour:number) {
   const end=(hour+1)*60
   if(g.phase!=='open'||hour<g.openHour||hour>=g.closeHour||g.nextArrival>=end)return 0
+  if(oneHour(g)&&hour===g.openHour)return Math.max(0,hourCount(g)-(g.today.featured!.slot??2)+1)
   const rate=Math.max(.25,forecast(g,hour))
   if(g.nextArrival<hour*60)return rate
   let time=g.nextArrival, count=1

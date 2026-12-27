@@ -4,7 +4,7 @@ import type {Game} from './types'
 
 // Old saved shifts predate the hour option. Let them finish uninterrupted.
 export function oneHour(g:Game){
-  if(g.phase==='planning')return g.pace!=='day'
+  if(g.phase==='planning')return g.pace!=='day'||g.closeHour===g.openHour+1
   const h=g.today.featured
   return !!h&&!h.extended&&!h.simulated
 }
@@ -23,6 +23,11 @@ export function rememberHour(g:Game){
   }
 }
 
+export function hourCount(g:Game,extra=0){
+  const h=g.today.featured!
+  return Math.max(1,Math.floor(h.expected+(h.boost??0)+extra+preferenceRoll(g.brand.name,47419*g.day+1)))
+}
+
 // Distribute the day's average hour over one visit to the counter. Stratify
 // the walk-ins with some bunching and lulls, including a short second wave.
 // The first guest (or promised pickup) is already there when the door opens.
@@ -30,11 +35,16 @@ export function hourArrival(g:Game,offset=0){
   if(g.phase!=='open'||!oneHour(g))return
   const h=g.today.featured!
   const salt=47419*g.day
-  const count=Math.max(1,Math.floor(h.expected+preferenceRoll(g.brand.name,salt+1)))
+  const count=hourCount(g)
   const i=(h.slot??1)+offset
   if(i>=count)return h.end
-  const spacing=60/count
   const jitter=preferenceRoll(g.brand.name,salt+132*i)-.5
+  if(h.wave&&i>=h.wave.slot){
+    const {from,slot}=h.wave
+    const space=(h.end-from)/(count-slot+1)
+    return from+space*(i-slot+1+.6*jitter)
+  }
+  const spacing=60/count
   // Commuters can walk in from the same bus. Keep one pair close
   // together, or two pairs in a busy shift, without inventing extra sales.
   if(count>=4){

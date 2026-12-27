@@ -1,3 +1,4 @@
+import {postAds} from './footfall'
 import {onRota,resting,weekdays} from './week'
 import {calledIn,scheduled} from './callOut'
 import {coverLocked,trialShift} from './relief'
@@ -277,6 +278,7 @@ export function launchCampaign(g: Game, id: string): Result {
   if (error) return error
   if (g.phase === 'closing') return 'Launch the campaign tomorrow.'
   spend(g, 'advertising', campaign.cost)
+  postAds(g,campaign)
   g.campaigns.push({id, untilDay:g.day + campaign.days - 1})
   log(g, `${campaign.name} active for ${campaign.days} days.`)
   return null

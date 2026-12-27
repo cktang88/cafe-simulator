@@ -36,7 +36,7 @@ export function createGame(seed = 2026): Game {
   }
 }
 
-export function openDay(g: Game): Result {
+export function openDay(g: Game, lessonTime=30): Result {
   if (g.phase !== 'planning') return 'This shift has already started.'
   const help = openingHelp(g)
   if (help) return help.message
@@ -55,7 +55,7 @@ export function openDay(g: Game): Result {
     return null
   }
   arrive(g,g.day === 1)
-  setWalkIn(g, Math.max(nextArrival(g), g.time + (g.day === 1 && g.orders.length ? 30 : 0)))
+  setWalkIn(g, Math.max(nextArrival(g), g.time + (g.day === 1 && g.orders.length ? lessonTime : 0)))
   return null
 }
 
@@ -70,7 +70,7 @@ export function stageWalkIns(g:Game){
   while(line.length<6&&at<g.nextArrival+(live?4.6:14)){
     if(live&&at>=g.today.featured!.end)break
     const slot=live?hourArrival(g,line.length):undefined
-    if(slot!==undefined&&slot>=g.today.featured!.end)break
+    if(slot!==undefined&&(slot>=g.today.featured!.end||slot>g.nextArrival+4.6))break
     const next=slot===undefined?nextArrival(g,at):Math.max(at+.25,slot)
     if(next>=g.closeHour*60)break
     followWalkIn(g,next,next-at)
