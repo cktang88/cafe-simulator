@@ -107,6 +107,7 @@ void main(){
 const show=common+projection+windowRain+`
 uniform bool outsideActors;
 #ifdef LIVE_PEOPLE
+ ${edgeLight}
  ${liveOptics}
 #endif
 void main(){

@@ -1,5 +1,5 @@
 import {PointLight} from 'three'
-export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows,field}){
+export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows,field,backdrop,edge,frames}){
   const {Lens}=await import('../../src/world/lens.ts')
   const {makePerson}=await import('../../src/world/people.ts')
   const {light}=await import('../../src/world/light.ts')
@@ -18,7 +18,8 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
   const counter=new PointLight(0xfff2e8,.86,3,1.65)
   counter.position.set(.68,1.87,.257)
   scene.add(counter)
-  scene.background.set(0x75594c)
+  scene.background.set(backdrop||0x75594c)
+  if(edge!=null)l.config.edgeMix.value=edge
   const software=fast?(await import('../../src/world/fast.ts')).fast(scene):null
   let grid
   if(field){
@@ -42,23 +43,35 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
     const head=root.getObjectByName('actor_head')
     const blink=head.morphTargetDictionary.blink
     for(let j=0;j<7&&head.morphTargetInfluences[blink]>.35;j++)actor.update(.05,false,talk)
-    root.updateMatrixWorld(true)
-    const eye=name=>root.getObjectByName(name+'Eye').getWorldPosition(root.position.clone())
-    const center=eye('L').add(eye('R')).multiplyScalar(.5)
-    center.y-=Math.min(.074,width*.1)
-    camera.position.copy(center)
-    camera.position.z+=.91
-    camera.position.x-=.082
-    camera.position.y+=.024
-    camera.lookAt(center)
-    camera.fov=360*Math.atan(.5*width/.91)/Math.PI
-    l.config.focus.value=.91
-    l.resize(size,size)
-    l.render(true,shadows)
-    const data=l.renderer.domElement.toDataURL('image/png').split(',')[1]
-    const lids=head.morphTargetInfluences[blink]
+    const results=[]
+    for(let frame=0;frame<frames;frame++){
+      if(frame){
+        root.rotation.y+=.028
+        actor.update(.05,false,talk)
+      }
+      results.push(capture())
+    }
     actor.dispose()
-    return {data,lids}
+    return results
+
+    function capture(){
+      root.updateMatrixWorld(true)
+      const eye=name=>root.getObjectByName(name+'Eye').getWorldPosition(root.position.clone())
+      const center=eye('L').add(eye('R')).multiplyScalar(.5)
+      center.y-=Math.min(.074,width*.1)
+      camera.position.copy(center)
+      camera.position.z+=.91
+      camera.position.x-=.082
+      camera.position.y+=.024
+      camera.lookAt(center)
+      camera.fov=360*Math.atan(.5*width/.91)/Math.PI
+      l.config.focus.value=.91
+      l.resize(size,size)
+      l.render(true,shadows)
+      const data=l.renderer.domElement.toDataURL('image/png').split(',')[1]
+      const lids=head.morphTargetInfluences[blink]
+      return {data,lids}
+    }
   }
   window.done=()=>{grid?.dispose();software?.dispose();l.dispose()}
 }

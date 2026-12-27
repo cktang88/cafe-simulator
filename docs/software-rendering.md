@@ -103,3 +103,19 @@ PROFILE=1 FLOW=1 REPEAT=1 MODE=fast W=728 H=416 node tools/check-fast.mjs floor
 The comparison prints RMS error, mean absolute error and relative gradient magnitude for the whole frame and for high-contrast edges. The reference is a 3× render integrated in approximately linear light. Both small images use the same HDR buffer. In the seven-view morning study, edge RMS error fell from 25.41 to 22.17 at the till, 28.58 to 22.96 on the floor, 21.49 to 18.72 at the sidewalk menu and 23.60 to 20.28 in rain. The three other views improved by 9–14%. Edge contrast retained 94–98% of the reference. Keep planting, weather and time identical between runs.
 
 On the shared CPU machine the two filtered optical passes took 530 and 655 ms on average, versus 628 and 789 ms unfiltered. This variance is too large to infer a speed change. These measurements include readback and the final tone curve. The cached draw used 357 ms of GPU-process CPU time compared with 8,010 ms for a full redraw. Measure on the target device before setting a frame-rate budget.
+
+### Moving edges
+
+The room is already filtered before it enters the cache. On single-sample software WebGL, use the live depth comparison and the closest contact-shadow tap to pick out silhouettes and steep changes in depth. Apply the same directional filter at those pixels in the existing display shader. Multisampled targets keep their own resolve.
+
+To repeat the backlit turn, render a short speaking pose with a pale background and the actual room daylight grid. The last render supersamples the same pose with filtering off.
+
+```sh
+export ANGLE=-.45 TALK=1 TURN=6 FAST=1 SHADOWS=1 SUN=.41 FIELD=1 WIDTH=.32 BACKDROP='#f2eedc'
+OUT=frames/raw SIZE=256 EDGE=0 node tools/people/face-study.mjs guest5 guest11 staff1 guest9
+OUT=frames/trial SIZE=256 node tools/people/face-study.mjs guest5 guest11 staff1 guest9
+OUT=frames/large SIZE=512 EDGE=0 node tools/people/face-study.mjs guest5 guest11 staff1 guest9
+node tools/compare-edges.mjs frames/trial frames/large frames/raw
+```
+
+On Chromium SwiftShader the filtered edge RMS was lower on all 24 frames. The mean per-frame reduction was 15.7%. Edge gradient strength relative to the downsampled reference decreased by 2.4 percentage points. This small loss of sharpness is easiest to see at hair against a bright window. The measurement compares individual frames to an antialiased target. It does not measure motion smoothness or frame rate.

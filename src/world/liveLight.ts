@@ -169,6 +169,11 @@ vec3 finishCast(vec3 col,vec2 uv){
  float d=texture2D(peopleDepth,uv).r;
  float room=texture2D(depth,uv).r;
  bool moving=d<room-.00000015;
+ // The room has already passed through resolveEdge. Only follow a moving
+ // contour into the adjacent pixel on targets without multisampling.
+ #ifdef SOFTWARE_OPTICS
+ float rim=min(1.,fwidth(float(moving)));
+ #endif
  float z=linearDepth(d);
  float bias=clamp(.0018*z,.0037,.016);
  float radius=clamp(.035/(pixel.y*z),2.,12.);
@@ -209,6 +214,9 @@ vec3 finishCast(vec3 col,vec2 uv){
    float nearD=texture2D(peopleDepth,p).r;
    if(moving||nearD<texture2D(depth,p).r-.00000015){
      float dz=linearDepth(nearD)-z;
+     #ifdef SOFTWARE_OPTICS
+     if(t<.25)rim=max(rim,smoothstep(.041,.12,abs(dz)));
+     #endif
      float delta=-dz+clamp(dot(stepPx,grad),-.026,.026);
      ao+=smoothstep(bias,bias*4.,delta-.004*t)*(1.-smoothstep(.034,.158,delta));
      if(moving&&lit){
@@ -227,6 +235,9 @@ vec3 finishCast(vec3 col,vec2 uv){
      w+=k;
    }
  }
+ #ifdef SOFTWARE_OPTICS
+ if(rim>.01)col=mix(col,resolveEdge(col,uv,pixel,blur*float(moving)),rim);
+ #endif
  if(moving){
    col=mix(col,sum/max(w,.001),.42+.48*smoothstep(.63,2.1,blur));
    if(lit){

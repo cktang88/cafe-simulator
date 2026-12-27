@@ -3,6 +3,8 @@
 // then FAST=1 ... to exercise the software materials. Set WIDTH in metres
 // to compare the counter (.7), conversation (.36) and detail (.24) views.
 // SHADOWS=1 SUN=.4 includes the production dynamic shadow/AO pass.
+// Compare a turn in front of a bright window with ANGLE=-.5 TURN=8
+// BACKDROP='#f2eedc' and repeat with EDGE=0 to disable edge filtering.
 import {strict as assert} from 'node:assert'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -14,6 +16,8 @@ const fast=!!process.env.FAST,shadows=!!process.env.SHADOWS
 const dir=process.env.OUT||('frames/faces-'+(fast?'fast':'native'))
 const width=+(process.env.WIDTH||.36)
 const size=+(process.env.SIZE||320)
+const frames=+(process.env.TURN||1)
+assert(Number.isInteger(frames)&&frames>0)
 const ids=process.argv.slice(2)
 if(!ids.length)ids.push('guest2','guest0','guest5','staff1','guest7','staff2')
 assert(ids.every(id=>/^(guest([0-9]|1[0-5])|staff[0-4])$/.test(id)))
@@ -34,18 +38,23 @@ try{
     const {headshot}=await import('/tools/people/headshot.mjs')
     await headshot(options)
   },{fast,width,size,shadows,field:!!process.env.FIELD,sun:+(process.env.SUN||0),angle:+(process.env.ANGLE||0),hour:+(process.env.HOUR||7),
-    weather:process.env.WEATHER||'Sunny',talk:!!process.env.TALK})
+    weather:process.env.WEATHER||'Sunny',talk:!!process.env.TALK,frames,backdrop:process.env.BACKDROP,
+    edge:process.env.EDGE==null?null:+process.env.EDGE})
   const layers=[]
-  const cols=Math.min(ids.length,+(process.env.COLS||3))
-  for(const [i,id] of ids.entries()){
-    const {data,lids}=await page.evaluate(id=>window.person(id),id)
+  const cols=Math.min(ids.length*frames,+(process.env.COLS||(frames>1?frames:3)))
+  for(const id of ids){
+    const results=await page.evaluate(id=>window.person(id),id)
     assert.deepEqual(errors,[])
-    const bytes=Buffer.from(data,'base64')
-    await writeFile(join(dir,id+'.png'),bytes)
-    console.log(id,'blink',lids.toFixed(3))
-    layers.push({input:bytes,left:i%cols*size,top:Math.floor(i/cols)*size})
+    for(const [frame,{data,lids}] of results.entries()){
+      const i=layers.length
+      const key=frames>1?id+'-'+frame:id
+      const bytes=Buffer.from(data,'base64')
+      await writeFile(join(dir,key+'.png'),bytes)
+      console.log(key,'blink',lids.toFixed(3))
+      layers.push({input:bytes,left:i%cols*size,top:Math.floor(i/cols)*size})
+    }
   }
-  await sharp({create:{width:cols*size,height:Math.ceil(ids.length/cols)*size,channels:3,background:'#111'}})
+  await sharp({create:{width:cols*size,height:Math.ceil(layers.length/cols)*size,channels:3,background:'#111'}})
     .composite(layers).png().toFile(join(dir,'all.png'))
   await page.evaluate(()=>window.done())
 }finally{
