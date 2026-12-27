@@ -1,11 +1,11 @@
 import {committedThrough,distribute,openingLift} from '../sim/footfall'
 import {oneHour} from '../sim/hourClock'
-import {scheduled} from '../sim/callOut'
+import {scheduled,sickCall} from '../sim/callOut'
 import {fixedCosts,forecast,hire,MAX_HOUR,MAX_STAFF,MIN_HOUR,schedule,spending,type Campaign,type Game,type Role} from '../sim'
 import {remainingArrivals} from '../sim/customers'
 import {tradingTarget} from '../sim/business'
 import {cents} from '../sim/common'
-import {shiftWage} from '../sim/payroll'
+import {payroll,shiftWage} from '../sim/payroll'
 
 export function hoursForecast(game: Game, fromNow = false) {
   const live = fromNow && game.phase === 'open'
@@ -62,6 +62,20 @@ export function budgetLeft(g: Game, cost = 0) {
 // already spent and opt-out as Finance. Free work and refunds need no warning.
 export function overBudget(g: Game, cost: number) {
   return cost > 0 ? Math.max(0,-(budgetLeft(g,cost) ?? 0)) : 0
+}
+
+// The short-notice guarantee is due immediately. A returning worker
+// can also earn weekly overtime. The absent employee keeps their base
+// pay, but stops accruing hours at the handoff.
+export function callOutBudget(g:Game){
+  if(g.event?.id!=='sick')return
+  const quote=sickCall(g)
+  if(!quote)return
+  const {cover,free}=quote
+  const booked={...g,today:{...g.today,sick:cover}}
+  const solo={...g,today:{...g.today,sick:free}}
+  const extra=cents(payroll(booked).premium-payroll(solo).premium)
+  return {extra,over:overBudget(booked,cover.relief!.paid)}
 }
 
 export function extraItems(g: Game, cost: number) {

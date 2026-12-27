@@ -7,6 +7,7 @@ import {
 } from './index'
 import {sickCall,shiftStart,shiftEnd} from './callOut'
 import {cents} from './common'
+import {budgetLeft,callOutBudget} from '../management/shiftPlan'
 import {planStaff} from './service'
 
 function reload(g:Game):Game{
@@ -139,4 +140,23 @@ test('An offer cannot vanish, change workers, leak a sick worker onto the floor,
   for(let i=0;i<90&&!active.orders.some(o=>o.assigned===sub.id);i++)tick(active,1/MINUTES_PER_SECOND)
   active.orders.find(o=>o.assigned===sub.id)!.assigned=sick.id
   assert.equal(validateGame(active),false)
+})
+
+test('a returning stand-in earns weekly overtime only for actual work and the incident budget previews it',()=>{
+  const g=reload(callOutFixture(true))
+  const {id,start,paid}=sickCall(g)!.cover.relief!
+  assert.equal(id,'mei')
+  assert.equal(paid,90)
+  const before=structuredClone(g)
+  assert.deepEqual(callOutBudget(g),{extra:39.38,over:24.38})
+  assert.deepEqual(g,before)
+  assert.equal(chooseEvent(g,0),null)
+  assert.equal(g.today.wages,paid)
+  assert.equal(budgetLeft(g),-24.38)
+  tick(g,(start-g.time+16)/MINUTES_PER_SECOND)
+  assert.equal(closeDay(g),null)
+  end(g)
+  assert.equal(g.today.hours?.mei,.25)
+  assert.equal(g.today.weekPremium,1.88)
+  assert.equal(g.today.wages,128+paid+1.88)
 })

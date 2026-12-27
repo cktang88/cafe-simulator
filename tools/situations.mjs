@@ -11,7 +11,7 @@ import {key} from '../src/state.ts'
 
 function example(id,funds=39){
   if(id==='sick'){
-    const g=callOutFixture()
+    const g=callOutFixture(funds===105)
     g.money=g.event.options[0].cost+15
     return g
   }
@@ -75,14 +75,14 @@ try{
   }
   await page.addInitScript(()=>localStorage.setItem('cd.sound','off'))
   await page.goto(app.resolvedUrls.local[0])
-  for(const [id,funds,option] of [['sick',39,0],['cooler',0,1],['tea-run',110,0],['creator',26,1],['oat-drop',52,0],['oat-drop',99,1]]){
+  for(const [id,funds,option] of [['sick',39,0],['sick',105,0],['cooler',0,1],['tea-run',110,0],['creator',26,1],['oat-drop',52,0],['oat-drop',99,1]]){
     const g=example(id,funds)
     await page.evaluate(({key,g})=>localStorage.setItem(key,JSON.stringify({game:g,stage:'play'})),{key,g})
     await page.reload()
     await dialog.waitFor()
     assert(await dialog.evaluate(el=>el===document.activeElement))
     await page.keyboard.press('Enter')
-    await review(id+(funds===99?'-prepaid':''))
+    await review(id+(funds===105?'-returning':funds===99?'-prepaid':''))
     const choices=dialog.getByRole('button')
     assert.equal(await choices.count(),2)
     assert.equal((await state()).time,g.time)
@@ -95,6 +95,10 @@ try{
       assert.match(await choices.last().innerText(),funds===99?/Already paid · 1 L due 7:30 AM/:/Order in Stock.*Due 7:30 AM/)
     }
     if(id==='sick')assert.match(await bill.innerText(),/\$15 left/)
+    if(funds===105){
+      assert.match(await bill.innerText(),/\$39.38 overtime at close/)
+      assert.match(await bill.innerText(),/\$24.38 over budget/)
+    }
     if(id==='creator')assert.match(await bill.innerText(),/\$4 over budget/)
     if(id==='tea-run')assert.equal(await bill.count(),0)
     await page.keyboard.press('ArrowDown')
