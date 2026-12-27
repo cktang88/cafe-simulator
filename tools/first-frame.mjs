@@ -27,7 +27,7 @@ const marks={
     ['if(software)stage.visibility=softwareVisibility(stage.staticRoot)','culling'],
   ],
   'world/room.ts':[
-    ['const lighting=await light(l.scene,back,softwareShaders)','ibl'],
+    ['const lighting=await lightReady','ibl'],
     ['const baking=applyAO','fixtures',true],
     ['const machine=place','street',true],
     ['const [decor,small','stations',true],

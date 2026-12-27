@@ -36,3 +36,28 @@ test('static batches copy a shared procedural mesh without rebuilding or moving 
   }
   dispose(root)
 })
+
+test('the early GLTF request and a later placement share a load and allow another try after failure',async t=>{
+  const {imageRoot}=await import('../paint')
+  imageRoot('https://example.org/')
+  t.after(()=>imageRoot(''))
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
+  const {warmModel,model}=await import('./build')
+  const template=new T.Group()
+  const source=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial())
+  template.add(source)
+  let requests=0
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async ()=>{
+    if(++requests===1)throw Error('Offline')
+    return {scene:template}
+  })
+  warmModel('fern-test')
+  await assert.rejects(model('fern-test'),/Offline/)
+  warmModel('fern-test')
+  const [a,b]=await Promise.all([model('fern-test'),model('fern-test')])
+  assert.equal(requests,2)
+  assert.notEqual(a,b)
+  assert.notEqual(a.children[0],source)
+  assert.equal((b.children[0] as T.Mesh).geometry,source.geometry)
+  assert.equal(a.children[0].userData.shared,true)
+})

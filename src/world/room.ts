@@ -20,7 +20,9 @@ import {liveBar} from './liveBar'
 import {liveTea} from './liveTea'
 import {applyAO} from './backAO'
 import {furnish,type Seat} from './furnish'
-import {place,vec,group} from './build'
+import {place,vec,group,warmModel} from './build'
+import {chairBank} from './seatShade'
+import {stocked} from '../sim/merchandising'
 import {fixtures,props,barX,barY,teaX,teaY,teaZ} from './shop'
 import {passers} from './passers'
 import {createCast} from './cast'
@@ -71,20 +73,34 @@ type RoomView=Stage & Pick<Lens,'camera'|'quality'|'software'>
 export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  const root=l.staticRoot,back=backroom(mode)
  l.config.exterior.value=back?2:1
- const lighting=await light(l.scene,back,softwareShaders)
+ // GLTF scans require one request for the manifest, then another
+ // round trip for its buffers and images. Let those run while the
+ // environment loads and before building the fixtures blocks the worker.
+ const lightReady=light(l.scene,back,softwareShaders)
+ const windowData=back?null:readWindows()
+ const palette=back?null:surfaces(g.decor.theme,g.decor.design)
+ if(palette){
+   void chairBank()
+   const {foliage}=palette.design
+   if(foliage!=='none')warmModel('potted_plant_04')
+   if(foliage==='garden')warmModel('fern_02')
+   if(stocked(g,'bakery').slice(0,6).some(item=>item.product.base==='croissant'))
+     warmModel('croissant')
+ }
+ const lighting=await lightReady
  let field:RoomDaylight|undefined,steel:Steel|undefined
  let block:T.Group|undefined
  let selected:string|undefined
  let syncDisplays:()=>boolean=()=>false
  let seats:Seat[]=[],colliders:T.Box3[]=[]
- if(back){
+ if(!palette){
    const {makeStock,makeKitchen}=await import('./back')
    const r=mode==='kitchen'?makeKitchen(g):makeStock(g)
    colliders=r.userData.colliders
    syncDisplays=r.userData.syncBack??syncDisplays
    root.add(r)
  }else{
-   const m=surfaces(g.decor.theme,g.decor.design)
+   const m=palette
    hangLamps(l,lighting.bounce,m.design)
    const building=group(root),signs=liveSigns(g)
    building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch,l.actors,()=>selected))
@@ -93,7 +109,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    root.add(waterStand(m,g,signs.watch),block,storefront(m,g,signs.watch),dressedShelves(m,g.brand))
    const machine=place(root,enamel(stationLOD(l,makeBar(g.equipment.espresso.level),'espresso'),m.design),barX,barY,0)
    const tea=place(root,stationLOD(l,makeTea(g.equipment.prep.level),'tea'),teaX,teaY,teaZ,Math.PI)
-   const [decor,small,display,windows,finish]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),readWindows(),polish(machine,l.config),baking])
+   const [decor,small,display,windows,finish]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),windowData,polish(machine,l.config),baking])
    steel=finish
    const coffeeWear=barWear(machine,g.equipment.espresso.condition)
    const teaWear=barWear(tea,g.equipment.prep.condition)

@@ -1,4 +1,4 @@
-import {printingSurface,asset} from '../paint'
+import {printingSurface,asset,liveAssets} from '../paint'
 import {scan} from './readiness'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -88,7 +88,7 @@ export function canvasTex(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>v
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  return tex
 }
-export function model(name:string){
+function modelSource(name:string){
  if(!models.has(name)){
   models.set(name,new GLTFLoader().loadAsync(url(name+'.gltf')).then(({scene})=>{
    scene.traverse(o=>{if(o instanceof T.Mesh){
@@ -98,8 +98,17 @@ export function model(name:string){
    }})
    return scene
   }))
+  // Node geometry tools without fetchable URLs keep their offline
+  // fallback. A browser can retry a failed model on its next visit.
+  models.get(name)!.catch(()=>{if(liveAssets())models.delete(name)})
  }
- return models.get(name)!.then(s=>s.clone(true))
+ return models.get(name)!
+}
+export function warmModel(name:string){
+ void modelSource(name)
+}
+export function model(name:string){
+ return modelSource(name).then(s=>s.clone(true))
 }
 
 const ao=new Map<number,T.Texture>()
