@@ -350,3 +350,34 @@ test('a fast owner beats an idle employee to the till during both halves of serv
   assert((g.today.byEmployee?.jo??0)<4)
   assert(validateGame(g))
 })
+
+test('a guest who could not get a seat does not train a diligent owner to ignore the register',()=>{
+  const g=createGame(123)
+  workHour(g)
+  const hour=g.today.featured!
+  assert.equal(hour.owner,hour.taken)
+  // One more party saw the full room. The people who reached the
+  // register were all acknowledged in the same amount of time.
+  hour.expected=hour.taken+1
+  g.today.lost++
+  g.today.lostByReason['No seating']=(g.today.lostByReason['No seating']??0)+1
+  assert.equal(simulate(g),null)
+  assert.equal(g.today.lostByReason['Timed out']??0,0)
+  assert(validateGame(g))
+})
+
+test('a change to real stock after preview invalidates the cached afternoon',()=>{
+  const g=createGame(123)
+  g.house={...defaultHouse,service:'takeaway'}
+  workHour(g)
+  const before=projection(g)
+  const stock=g.inventory.cups
+  stock.qty=0
+  stock.lots=[]
+  const after=projection(structuredClone(g))
+  assert(before.sales>after.sales)
+  assert.equal(simulate(g),null)
+  assert.equal(g.today.sales,after.sales)
+  assert.equal(g.today.lost,after.lost)
+  assert(validateGame(g))
+})

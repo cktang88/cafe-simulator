@@ -104,9 +104,15 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   // for ordinary variation but don't turn that into an all-day rush.
   const hours=(g.closeHour*60-h.end)/60
   const left=g.orders.filter(o=>atRegister(o)&&g.time-o.arrivedAt>2).length
-  const opportunities=Math.max(1,h.taken+unserved+left,Math.floor(h.expected+(h.boost??0)))
-  const share=h.owner/opportunities
-  const limit={orders:Math.ceil(hours*h.owner*1.2),handmade:Math.ceil(hours*h.handmade*1.2)}
+  // A shopper who left before joining the line (e.g. a full dining
+  // room) tells us nothing about how often the owner answers the till.
+  // Don't abandon a share of paying guests because of those visits.
+  const opportunities=Math.max(1,h.taken+unserved+left)
+  const audience=h.expected+(h.boost??0)
+  const representative=h.taken>=.7*audience
+  const share=h.owner/Math.max(opportunities,representative?1:audience)
+  const limit={orders:representative?Infinity:Math.ceil(hours*h.owner*1.2),
+    handmade:Math.ceil(hours*h.handmade*1.2)}
   const eligible=new Set<string>(),observed=new Set<string>(),learned=new Set<string>(g.orders.map(o=>o.id))
   let fraction=preferenceRoll(g.brand.name,g.day+4901)
   const through=g.closeHour*60+100
@@ -155,9 +161,16 @@ function ahead(g:Game,beforeClose?:(shop:Game)=>void){
   return {copy,error}
 }
 
+// The decision is shown with the clock held. Reuse that exact shift if
+// the player accepts it. A change to stock, hours, team or any other
+// input invalidates it. Prior days are append-only during service.
+const previews=new WeakMap<Game,{input:string;copy:Game}>()
+const inputs=(g:Game)=>JSON.stringify({...g,history:g.history.slice(-27)})
 export function simulate(g:Game):Result{
   if(!atBreak(g))return 'Finish the live hour first.'
-  const {copy,error}=ahead(g)
+  const preview=previews.get(g)
+  previews.delete(g)
+  const {copy,error}=preview&&preview.input===inputs(g)?{copy:preview.copy,error:null}:ahead(g)
   if(error)return error
   // Replace deleted optional fields too (e.g. the next walk-in, departed
   // parties, and a preorder that ended during the afternoon).
@@ -189,6 +202,7 @@ export function stockRisk(g:Game,closing:Game){
 export function projection(g:Game){
   let stock:string[]=[]
   const {copy,error}=atBreak(g)?ahead(g,shop=>{stock=stockRisk(g,shop)}):{copy:g,error:null}
+  if(copy!==g&&!error)previews.set(g,{input:inputs(g),copy})
   const {served,lost,sales}=copy.today
   const coverage=coverageForecast(g,copy)
   return {served,lost,sales,stock,extra:Math.max(0,g.closeHour*60-g.time),error,...coverage}
