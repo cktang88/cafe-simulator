@@ -1,5 +1,5 @@
 import {startTopic,story} from './stories'
-import {missed,waitPressure} from './checkout'
+import {awaitingPickup,missed,waitPressure} from './checkout'
 import {acknowledgment,brief,familiarVoice,firstVoice,inPassing,particularRequest,pickupVoice,waitingVoice} from './voice'
 import {lineRequest} from './round'
 import {recognitionLine,remembers} from './familiar'
@@ -98,11 +98,13 @@ export function guestLine(g:Game,o:Order):string{
   if(o.remedy==='remake')return o.status==='ready'?'That looks much better. Thanks for making a fresh one.':
     hurry(o)?'All right. I’ve got a few minutes.':'Thanks. I’ll wait here for the new one.'
   if(o.remedy==='credit')return hurry(o)?'Thanks. I need to get going.':'All right. Thanks for taking something off.'
-  if(o.calledBackAt!==undefined)return o.activity==='call'||o.activity==='phone'?
-    'Sorry, I was on my phone. Thanks for calling again.':
-    o.party>1?'We both thought the other one had it. Thanks!':'That’s me. Sorry, I missed it the first time.'
-  if(missed(g,o))return o.party>1?'Did you hear them call our name?':'Was that my name?'
-  if(o.missedCall)return o.activity==='phone'||o.activity==='call'?'Hang on, I’m still at the café.':'I can barely hear over here.'
+  if(awaitingPickup(g,o)){
+    if(o.calledBackAt!==undefined)return o.activity==='call'||o.activity==='phone'?
+      'Sorry, I was on my phone. Thanks for calling again.':
+      o.party>1?'We thought someone else had it. Coming now!':'That’s me. Sorry, I missed it the first time.'
+    if(missed(g,o))return o.party>1?'Did you hear them call our name?':'Was that my name?'
+    return o.activity==='phone'||o.activity==='call'?'Hang on, I’m still at the café.':'I can barely hear over here.'
+  }
   const concern=cupProblem(g,o,character(o)==='particular')
   if(concern)return spoken(concern)
   const elapsed=waitPressure(g,o)
@@ -122,11 +124,10 @@ export function guestLine(g:Game,o:Order):string{
   return o.regular&&o.status==='waiting'?familiarVoice(g,o):o.quote
 }
 
-// The spoken response survives a second tap on the same ticket. A new
-// question or a thank-you at pickup replaces that earlier response.
-export function counterLine(g:Game,o:Order){
-  if(onTheWay(g,o))return guestLine(g,o)
-  if(o.answer&&!o.missedCall&&!o.remedy&&!cupProblem(g,o,character(o)==='particular'))return o.answer
+// The immediate answer stays visible for the current exchange. If the
+// owner comes back later, the same line as the floor caption takes over.
+export function counterLine(g:Game,o:Order,justAnswered=false){
+  if(justAnswered&&o.answer&&!o.remedy&&!awaitingPickup(g,o)&&!cupProblem(g,o,character(o)==='particular'))return o.answer
   return guestLine(g,o)
 }
 
@@ -144,6 +145,7 @@ export function satisfaction(o:Order):number{
 export function respond(g:Game,id:string,reply:Reply):Result{
   const o=g.orders.find(p=>p.id===id)
   if(!o||o.reply||o.remedy||onTheWay(g,o)||g.event||!replies.includes(reply))return 'This conversation has ended.'
+  if(awaitingPickup(g,o))return o.calledBackAt===undefined?'Call their name again first.':'They’re on their way to the counter.'
   const trait=character(o)
   if(cupProblem(g,o,trait==='particular'))return 'The guest has a question about their drink.'
   const urgent=waitPressure(g,o)>.59

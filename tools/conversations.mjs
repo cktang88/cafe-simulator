@@ -3,9 +3,10 @@ import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {createGame,openDay,validateGame,setHouse} from '../src/sim/index.ts'
+import {createGame,openDay,validateGame,setHouse,startOrder,tick,MINUTES_PER_SECOND} from '../src/sim/index.ts'
 import {arrive} from '../src/sim/customers.ts'
-const dir='frames/talk'
+import {missed,collectAt} from '../src/sim/checkout.ts'
+const dir=process.env.FRAMES??'frames/talk'
 mkdirSync(dir,{recursive:true})
 const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null,hmr:false},cacheDir:'node_modules/.vite-guest-lines'})
 await server.listen()
@@ -133,6 +134,52 @@ try{
   await click(/^Talk to /)
   await click('Read it back')
   assert.equal((await state()).orders[0].reply,'confirm')
+  // A guest who didn't hear their name isn't standing at the register.
+  // This is a real missed call at drink completion, not a forced flag.
+  const rush=createGame(18)
+  setHouse(rush,{service:'takeaway'})
+  openDay(rush)
+  rush.orders=[]
+  delete rush.approaching
+  arrive(rush)
+  const order=rush.orders[0]
+  order.activity='call'
+  assert.equal(startOrder(rush,order.id),null)
+  tick(rush,(order.readyAt-rush.time+3.2)/MINUTES_PER_SECOND)
+  assert(missed(rush,order)&&validateGame(rush))
+  await page.evaluate(game=>localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'})),rush)
+  await page.reload()
+  await click('Dismiss 3D notice')
+  await click('Talk to '+order.customer)
+  const modal=page.locator('.counter-talk')
+  const call=modal.getByRole('button',{name:'Call '+order.customer+' again'})
+  assert.equal(await button('Small talk').count(),0)
+  await call.waitFor()
+  for(const [width,height] of [[1200,750],[390,844],[568,320]]){
+    await page.setViewportSize({width,height})
+    await capture('recall-'+width)
+  }
+  await page.keyboard.press('ArrowDown')
+  assert(await call.evaluate(b=>b===document.activeElement))
+  await page.keyboard.press('Enter')
+  await modal.getByText('Coming to the counter',{exact:false}).waitFor()
+  await capture('coming')
+  const onWay=await state()
+  const called=onWay.orders[0]
+  assert.equal(called.calledBackAt,rush.time)
+  assert.equal(called.reply,undefined)
+  assert(collectAt(called)<collectAt(order))
+  assert.equal(onWay.today.served,0)
+  await click('Back to the counter')
+  await page.reload()
+  await click('Talk to '+order.customer)
+  assert.equal(await call.count(),0)
+  assert.equal(await button('Small talk').count(),0)
+  const returning=await state()
+  tick(returning,(collectAt(called)-returning.time+.1)/MINUTES_PER_SECOND)
+  assert.equal(returning.today.served,1)
+  assert.equal(returning.today.sales,order.total)
+  assert.ok(validateGame(returning))
   assert.deepEqual(errors,[])
-  console.log('Seven sizes, a long three-item readback, small talk, reload, serving, keyboard and touch-sized actions passed.')
+  console.log('Seven sizes, a long three-item readback, small talk, missed name, recall, reload, serving, keyboard and touch-sized actions passed.')
 }finally{console.log(JSON.stringify(errors));await browser.close();await server.close()}

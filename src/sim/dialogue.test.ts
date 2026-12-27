@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createGame,openDay,validateGame,startOrder,finishOrder,serveOrder,type Game,type Order} from './index'
-import {character,greeting,prompts,respond,guestLine,replies,satisfaction} from './dialogue'
+import {character,counterLine,greeting,prompts,respond,guestLine,replies,satisfaction} from './dialogue'
+import {callAgain,collectAt} from './checkout'
 import {threads,story} from './stories'
 import {guestRecords} from '../guestbook'
 import {pickupAt} from './service'
@@ -92,6 +93,42 @@ test('invalid answers and forged callbacks cannot enter the game',()=>{
     Object.assign(copy.orders[0],update)
     assert.equal(validateGame(copy),false)
   }
+})
+
+test('an earlier answer gives way to the paid wait and pickup, even after a reload',()=>{
+  const {g,o}=fixture()
+  assert.equal(respond(g,o.id,'chat'),null)
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(counterLine(g,o),o.answer)
+  assert.equal(finishOrder(g,o.id,.95),null)
+  const next=JSON.parse(JSON.stringify(g))
+  assert.ok(validateGame(next))
+  assert.notEqual(counterLine(next,next.orders[0]),o.answer)
+  assert.equal(counterLine(next,next.orders[0]),guestLine(g,o))
+  const slow={...o,status:'waiting' as const,paidAt:g.time-23,arrivedAt:g.time-24,patience:15}
+  assert.notEqual(counterLine(g,slow),o.answer)
+  assert.equal(counterLine(g,slow),guestLine(g,slow))
+  assert.equal(counterLine(g,slow,true),o.answer)
+})
+
+test('a call across the room cannot give a small talk or readback bonus until the guest returns',()=>{
+  const {g,o}=fixture()
+  o.patience=20
+  o.activity='phone'
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(finishOrder(g,o.id,.93),null)
+  o.missedCall=true
+  assert.ok(validateGame(g))
+  for(const returning of [false,true]){
+    if(returning)callAgain(g,o)
+    const before=structuredClone(g)
+    for(const r of replies)assert.match(respond(g,o.id,r)!,returning?/on their way/:/name again/)
+    assert.deepEqual(before,g)
+  }
+  g.time=collectAt(o)
+  assert.doesNotMatch(counterLine(g,o),/on my phone/)
+  assert.equal(respond(g,o.id,'quick'),null)
+  assert.equal(counterLine(g,o,true),o.answer)
 })
 test('the service choice follows all items when the barista reads back a mixed order',()=>{
   const {g,o}=fixture()

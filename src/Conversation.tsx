@@ -1,8 +1,11 @@
+import {useState} from 'react'
 import {guestPhoto} from './guestPhoto'
 import {ReplyList} from './ReplyList'
-import {ArrowRight, CheckCheck, Clock3, Coffee, MessageCircle, MessagesSquare, ReceiptText} from 'lucide-react'
+import {ArrowRight, BellRing, CheckCheck, Clock3, Coffee, MessageCircle, MessagesSquare, ReceiptText} from 'lucide-react'
+import {sound} from './audio'
 import {money,type Game,type Order} from './sim'
 import {counterLine,guestLine,prompts,replies,respond} from './sim/dialogue'
+import {awaitingPickup,callAgain} from './sim/checkout'
 import {onTheWay} from './sim/phone'
 import {makeRight,remedies} from './sim/remake'
 import {amountDue} from './sim/cupCheck'
@@ -14,11 +17,15 @@ const icons={chat:MessagesSquare,confirm:CheckCheck,quick:Clock3}
 export function Conversation({game:g,order:o,change,close}:{
   game:Game;order:Order;change:(fn:()=>unknown)=>void;close:()=>void
 }){
+  const [spoken,answered]=useState('')
   const options=prompts(g,o)
   const count=g.regulars[o.customer]??0
   const issue=remedies(g,o)
-  const line=counterLine(g,o)
-  const label=onTheWay(g,o)?'Phone order':issue?'Check one drink':o.remedy==='credit'?'New total · '+money(amountDue(o)):
+  const line=counterLine(g,o,spoken===o.id)
+  const away=awaitingPickup(g,o)
+  const recall=away&&o.calledBackAt===undefined
+  const label=away?(recall?'No answer yet':'Coming to the counter'):
+    onTheWay(g,o)?'Phone order':issue?'Check one drink':o.remedy==='credit'?'New total · '+money(amountDue(o)):
     o.remedy==='remake'?'Fresh cup · '+(o.status==='ready'?'Ready':'In prep'):o.persona
   return <div className="counter-talk">
     <div className="caller">
@@ -28,11 +35,21 @@ export function Conversation({game:g,order:o,change,close}:{
     </div>
     <blockquote aria-live="polite">“{line}”</blockquote>
     {issue?<Remedy game={g} order={o} issue={issue} change={change} close={close}/>:
-    o.reply||o.remedy||onTheWay(g,o)?<button className="solid wide" onClick={close} autoFocus>Back to the counter <ArrowRight size={18}/></button>:<>
+    !recall&&(away||o.reply||o.remedy||onTheWay(g,o))?<button className="solid wide" onClick={close} autoFocus>Back to the counter <ArrowRight size={18}/></button>:<>
       <ReplyList>
-        {replies.map(r=>{
+        {recall?<button aria-label={'Call '+o.customer+' again'} onClick={()=>change(()=>{
+          if(!awaitingPickup(g,o)||o.calledBackAt!==undefined||!g.orders.includes(o))return
+          callAgain(g,o)
+          sound.call(o,()=>g.orders.includes(o))
+        })}>
+          <BellRing size={19} strokeWidth={1.6}/><span><b>Call again</b>{o.customer}, your order’s ready!</span><ArrowRight size={15}/>
+        </button>:replies.map(r=>{
           const Icon=icons[r]
-          return <button key={r} aria-label={captions[r]} aria-description={options[r]} onClick={()=>change(()=>respond(g,o.id,r))}>
+          return <button key={r} aria-label={captions[r]} aria-description={options[r]} onClick={()=>change(()=>{
+            const error=respond(g,o.id,r)
+            if(!error)answered(o.id)
+            return error
+          })}>
             <Icon size={19} strokeWidth={1.6}/><span><b>{captions[r]}</b>{options[r]}</span><ArrowRight size={15}/>
           </button>
         })}
@@ -70,7 +87,7 @@ function Remedy({game,order,issue,change,close}:{
 }
 
 export function CounterCaption({game:g,order:o,open}:{game:Game;order:Order;open:()=>void}){
-  const reply=!onTheWay(g,o)&&!o.remedy&&(!o.reply||remedies(g,o))
+  const reply=awaitingPickup(g,o)?o.calledBackAt===undefined:!onTheWay(g,o)&&!o.remedy&&(!o.reply||remedies(g,o))
   const text=guestLine(g,o)
   return <div className="dialogue">
     <span>{o.customer}</span>
