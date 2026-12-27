@@ -27,6 +27,16 @@ In the bottom left view the first cappuccino is sealed. The second shot is on th
 
 The owner’s hands and staged row appear only while watching that order at its current bench. Reloading midway recovers them from the scheduled steps. The hand poses use the same jug volumes, wand position, tongs and ice counts as staff. The controller lets machines run while the owner works on a different cup.
 
+### Starting a shot and pouring milk
+
+![Watch bar in Three.js, showing the espresso key, steam valve, takeaway latte and ceramic latte](studies/owner-pour.webp)
+
+The first frame catches the owner steadying a locked portafilter while pressing the illuminated key. The machine can finish the extraction unattended. In the second frame the owner holds a pitcher under the wand with one hand and turns the valve with the other. The final two frames show separate takeaway and sit-in orders. The milk surface stays level as the pitcher tips. The spout follows the selected pattern as the foam rises.
+
+For multi-drink orders the owner leaves each finished cup on the worktop while preparing the others. Only the last handoff lifts a tray toward the pass. The pass uses its own model for the whole order. A short camera movement connects nearby workstations. Longer moves cut to the destination. Pausing, enabling reduced motion or using software rendering keeps the view fixed at the selected station.
+
+The hand positions draw on [Daniel Case’s steam wand photograph](https://commons.wikimedia.org/wiki/File:Barista_frothing_milk_for_cappuccino_at_Tabak_shop_in_Esino_Lario.jpg). [Christopher Michel’s bar view](https://commons.wikimedia.org/wiki/File:The_Interval_at_Long_Now_%2814936332988%29.jpg) shows the clear work area needed for a pour. [Kim Sammons’s training photograph](https://commons.wikimedia.org/wiki/File:Woman_training_baristas_to_froth_milk.jpg) shows the relative scale of the pitchers and cup.
+
 ## What the animation represents
 
 The live room compresses many real seconds of work into a few display frames. Staff move through a shared aisle. A worker too far from a control may arrive after a short step has ended, and an automatic machine can run unattended. Adjacent steps can reuse the same station. Inventory, payment and completion come from the simulation clock. A pose cannot start a machine or consume another portion.
@@ -38,7 +48,7 @@ Hand and eye targets use the actual counter coordinates. An arm solver turns the
 Install the repository dependencies. Set `CHROME` to your Chromium executable if it is elsewhere than `/usr/bin/chromium`.
 
 ```sh
-node --import tsx --test src/world/{crew,cast,liveTea,liveBar,toolClock,castClock,carryOrder,pickup,serviceView,ownerTools}.test.ts
+node --import tsx --test src/world/{crew,cast,liveTea,liveBar,toolClock,castClock,carryOrder,pickup,serviceView,serviceMove,ownerTools,ownerHand,pourMotion}.test.ts
 HOURS=72 node --import tsx tools/people/check-owner.mjs
 node --import tsx tools/people/check-contact.mjs
 node --import tsx tools/people/check-tools.mjs
@@ -56,6 +66,9 @@ SHADOWS=1 OUT=frames/room node --import tsx tools/people/work-floor.mjs \
   stage:55:bar:jo:latte-hot:1:Oat_milk grind:37 group:17 steam:43:valve \
   pack:21 blend:58 ice:58 finish:86:handoff:jo:latte-iced:1:Light_ice
 
+OWNER=1 WIDTH=918 HEIGHT=555 SHADOWS=1 OUT=frames/pour node --import tsx tools/people/work-floor.mjs \
+  group:3 steam:51 finish:84 finish:107:::latte-hot:0
+
 OWNER=1 LEVEL=2 WIDTH=780 HEIGHT=470 SHADOWS=1 OUT=frames/owner node --import tsx tools/people/work-floor.mjs \
   stage:60::2:latte-hot+cortado-hot+cappuccino-hot:0 \
   group:50::1:latte-hot+cortado-hot+cappuccino-hot:0 \
@@ -64,7 +77,7 @@ OWNER=1 LEVEL=2 WIDTH=780 HEIGHT=470 SHADOWS=1 OUT=frames/owner node --import ts
   stage:40::2:smoothie-iced+smoothie-iced+smoothie-iced:1
 ```
 
-In the owner example the first two fields specify the tool and percentage through the step. Leave the third field empty to use the game camera. The fourth field selects a cup starting from zero. Join product IDs with `+`. The final field selects takeaway with `1` or dine-in with `0`.
+In the owner examples the first two fields specify the tool and percentage through the step. A final finish can run into the callout interval. For example, `finish:107` shows the same cup just after its timed bench step ends. Leave the third field empty to use the game camera. The fourth field selects a cup starting from zero. Join product IDs with `+`. The final field selects takeaway with `1` or dine-in with `0`.
 
 The bench tool loads the relevant equipment and one actor. The room tool loads the complete café and supports `LOW=1` for the reduced-power path. Both hold a selected point in a scheduled step to let movements settle. Use a running shift to assess the timing between steps.
 
