@@ -220,7 +220,9 @@ export function coffeeTools(k:Fixture,level=1) {
   glassJar(k,[1049,0,-161],3,'cocoa')
   glassJar(k,[1173,0,-190],4,'sugar')
   glassJar(k,[1297,0,-160],4,'sugar')
-  cloth(k,[1311,0,145],-.09,0x9ba799)
+  // Reserve the towel next to the resting milk jug, clear of the wand,
+  // drain, active pitcher and warm cups. Its long fold faces the operator.
+  cloth(k,[564+offset,0,300],-right+.051,0xcebea3)
 }
 
 function syrupStation(k:Fixture) {

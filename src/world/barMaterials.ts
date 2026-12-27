@@ -57,53 +57,87 @@ function grain(kind:'steel'|'wood'|'glaze'|'linen'|'powder') {
 }
 
 function dialFace() {
-  return canvas(512,512, c => {
-    const shade = c.createRadialGradient(264,266,52,256,256,256)
-    shade.addColorStop(0,'#fdf5e4')
-    shade.addColorStop(.9,'#ece2cf')
-    shade.addColorStop(1,'#847464')
-    c.fillStyle = shade
-    c.fillRect(0,0,512,512)
-    c.translate(256,256)
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.font = 'bold 36px sans-serif'
-    for (let i=0;i<=60;i++) {
-      const theta = Math.PI * (-.75 + 1.5*i/60)
+  return canvas(1024,512, c => {
+    // The narrow gauge on the right reads boiler pressure from 0–3 bar.
+    // Separate scales share a texture and draw call.
+    for(const steam of [false,true]){
       c.save()
-      c.rotate(theta)
-      c.fillStyle = i>=50 ? '#a03c21' : '#231b18'
-      const major = !(i%10)
-      c.fillRect(major ? -3 : -1.6,-219,major ? 6 : 3,major ? 30 : 14)
-      if (major) {
-        c.translate(0,-164)
-        c.rotate(-theta)
-        c.fillText(String(i/5),0,0)
+      if(steam)c.translate(512,0)
+      const shade = c.createRadialGradient(264,266,52,256,256,256)
+      shade.addColorStop(0,'#fdf5e4')
+      shade.addColorStop(.9,'#ece2cf')
+      shade.addColorStop(1,'#847464')
+      c.fillStyle = shade
+      c.fillRect(0,0,512,512)
+      c.translate(256,256)
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.font = 'bold 36px sans-serif'
+      for (let i=0;i<=60;i++) {
+        const theta = Math.PI * (-.75 + 1.5*i/60)
+        c.save()
+        c.rotate(theta)
+        c.fillStyle = i>=50 ? '#a03c21' : '#231b18'
+        const major = !(i%10)
+        c.fillRect(major ? -3 : -1.6,-219,major ? 6 : 3,major ? 30 : 14)
+        if (major) {
+          c.translate(0,-164)
+          c.rotate(-theta)
+          c.fillText(String(steam?i/20:i/5),0,0)
+        }
+        c.restore()
       }
+      c.lineWidth = 7
+      c.strokeStyle = '#41816b'
+      c.beginPath()
+      c.arc(0,0,226,steam?4.1:5.73,steam?4.71:6.05)
+      c.stroke()
+      c.fillStyle = '#3d3430'
+      c.font = 'bold 22px sans-serif'
+      c.fillText('B A R',0,88)
+      c.font = '19px sans-serif'
+      c.fillText(steam?'BOILER':'BREW',0,125)
+      c.rotate(Math.PI*(steam?-.122:.354))
+      c.beginPath()
+      c.moveTo(-6,82)
+      c.lineTo(-8,-3)
+      c.lineTo(0,-201)
+      c.lineTo(9,10)
+      c.lineTo(7,82)
+      c.closePath()
+      c.fillStyle = '#281a14'
+      c.fill()
+      c.fillStyle = '#8e331f'
+      c.fillRect(-5,47,10,34)
       c.restore()
     }
-    c.lineWidth = 7
-    c.strokeStyle = '#41816b'
-    c.beginPath()
-    c.arc(0,0,226,0,.314)
-    c.stroke()
-    c.fillStyle = '#3d3430'
-    c.font = 'bold 22px sans-serif'
-    c.fillText('B A R',0,88)
-    c.font = '19px sans-serif'
-    c.fillText('PRESSURE',0,125)
-    c.rotate(Math.PI*.224)
-    c.beginPath()
-    c.moveTo(-6,82)
-    c.lineTo(-8,-3)
-    c.lineTo(0,-201)
-    c.lineTo(9,10)
-    c.lineTo(7,82)
-    c.closePath()
-    c.fillStyle = '#281a14'
-    c.fill()
-    c.fillStyle = '#8e331f'
-    c.fillRect(-5,47,10,34)
+  })
+}
+
+function syrupLabels(){
+  const titles=['Vanilla','Caramel','Hazelnut','Rose','Cinnamon','Citrus']
+  const inks=['#5b542d','#7a401c','#693f29','#87383c','#7b3821','#676019']
+  return canvas(768,512,c=>{
+    for(const [i,title] of titles.entries()){
+      c.save()
+      c.translate(256*(i%3),256*Math.floor(i/3))
+      c.fillStyle='#f4ead5'
+      c.fillRect(0,0,256,256)
+      c.fillStyle=c.strokeStyle=inks[i]
+      c.lineWidth=4
+      c.strokeRect(10,10,236,236)
+      c.lineWidth=1.5
+      c.strokeRect(16,16,224,224)
+      c.textAlign='center'
+      c.font='bold 24px serif'
+      c.fillText('Nº 0'+(i+1),128,68)
+      c.font='bold 41px serif'
+      c.fillText(title,128,142,205)
+      c.fillRect(82,164,92,2)
+      c.font='bold 17px sans-serif'
+      c.fillText('H O U S E   S Y R U P',128,204)
+      c.restore()
+    }
   })
 }
 
@@ -289,7 +323,7 @@ function makeFinishes() {
     glass:glass(.12), crystal:glass(.28), ice:glass(.42),
     controls:printed(blenderControls(),.36), graduation:jugScale(),
     chiller, gauge, sack:printed(coffeeBag(),.82), display,
-    markings:printed(millMarkings(),.42),
+    markings:printed(millMarkings(),.42), labels:printed(syrupLabels(),.72),
     light:new THREE.MeshBasicMaterial({vertexColors:true}),
     contact:contact(false), footprint:contact(true),
   }

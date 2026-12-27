@@ -11,6 +11,8 @@ import {stations} from './stations.ts'
 for(const {id:name,level,kind,halfWidth,halfDepth,station:group} of stations(process.argv[2])){
   const outlets=barLayout(level).groups.map(x=>x*.001)
   const ports=new Set<string>()
+  const labels=new Set<number>()
+  let boiler=false
   const bounds = new Box3().setFromObject(group)
   assert(bounds.min.x>=-halfWidth && bounds.max.x<=halfWidth, name+' width')
   assert(bounds.min.z>=-halfDepth && bounds.max.z<=halfDepth, name+' depth')
@@ -30,6 +32,11 @@ for(const {id:name,level,kind,halfWidth,halfDepth,station:group} of stations(pro
       assert(buffer.array.every(Number.isFinite), mesh.name+' has a nonfinite attribute')
     for (let i=0;i<position.count;i++) {
       point.fromBufferAttribute(position,i)
+      if(mesh.name.endsWith('/ labels')){
+        const cell=Math.floor(uv.getX(i)*3)+Math.floor((1-uv.getY(i))*2)*3
+        labels.add(cell)
+      }
+      if(mesh.name.endsWith('/ gauge')&&uv.getX(i)>.5)boiler=true
       if (kind==='espresso') {
         // Leave a 92mm diameter service cup below the split outlet.
         for(const x of outlets){
@@ -43,6 +50,8 @@ for(const {id:name,level,kind,halfWidth,halfDepth,station:group} of stations(pro
       }
     }
   }
+  assert.equal(labels.size,kind==='tea'?6:4,'each syrup needs its own print area')
+  assert.equal(boiler,kind==='espresso'&&level===2,'independent boiler scale on dual boiler')
   if(kind==='espresso')assert.equal(ports.size,(level+1)*2,'missing split spout')
   assert(triangles<=200000 && group.children.length<=40,name+' geometry budget')
   console.log(name,triangles,'triangles,',group.children.length,'batches')

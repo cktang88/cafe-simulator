@@ -142,12 +142,15 @@ function screw(k:Fixture,pos:XYZ,r:number) {
   })
 }
 
-function gauge(k:Fixture) {
+function gauge(k:Fixture,steam:boolean) {
   k.cylinder('rubber',rubber,origin,30,5,44,[right,0,0])
   k.lathe('chrome',silver,origin,[[29,2],[29,6],[28,8],[27,9],[25,9],[24,8],[24,5]],48,[right,0,0])
-  k.put('gauge',0xffffff,new THREE.CircleGeometry(24.6,48),[0,0,5.9])
-  k.cylinder('copper',brass,[0,0,6.5],2,1.2,16,[right,0,0])
-
+  const face=new THREE.CircleGeometry(24.6,48)
+  const uv=face.attributes.uv
+  for(let i=0;i<uv.count;i++)uv.setX(i,(uv.getX(i)+Number(steam))*.5)
+  k.put('gauge',0xffffff,face,[0,0,5.9])
+  k.cylinder('gloss',brass,[0,0,6.5],2,1.2,16,[right,0,0])
+  k.lathe('glass',0xccd6cf,origin,[[24,7.2],[19,7.92],[10,8.26],[0,8.32]],36,[right,0,0])
 }
 
 function dial(k:Fixture) {
@@ -184,7 +187,7 @@ function controls(k:Fixture,level:number) {
     k.put('steel',0xe5e1d9,panel(668+span,91,offset>0?4.25:3.3),[0,0,11.5])
     k.box('chrome',silver,[0,-49,3],[671+span,6,22],2.5)
     k.box('gloss',silver,[0,48,3],[670+span,7,18],3)
-    for(const x of level===2?[-124,124]:[level?0:-99]) k.at([x,0,12],origin,()=>gauge(k))
+    for(const x of level===2?[-124,124]:[level?0:-99]) k.at([x,0,12],origin,()=>gauge(k,x>0))
     for(const x of groups) k.at([x,0,11],origin,()=>keypad(k))
     for(const side of [-1,1]) k.at([side*(271+offset),0,12],origin,()=>dial(k))
     if(level===0){
@@ -301,8 +304,12 @@ function warmer(k:Fixture,level:number) {
         [21,46],[19,46],[18,44],[0,44],
       ],24)
       k.tube('ceramic',vanilla,[[34,8,0],[51,8,0],[57,14,0],[56,23,0],[48,31,0],[33,31,0]],3.8,12)
+      k.lathe('ceramic',row?0x8c6d47:0x536551,origin,[[38.65,4],[38.89,5.7]],24)
+      k.lathe('ceramic',0xc9bea7,origin,[[20.3,46.1],[19.1,46.1]],24)
     })
-    tumbler(k,[-252-offset+col*84,y,z+4*col],row===1?92:62,34)
+    const xGlass=-252-offset+col*84
+    const jitter=Math.sin(col*4.1+row*2.8)*3
+    tumbler(k,[xGlass+jitter,y,z+3*col-jitter],row?92:62+(col%2)*10,34)
   }
 }
 

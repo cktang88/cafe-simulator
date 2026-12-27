@@ -56,6 +56,16 @@ export function syrups(k:Fixture,pos:XYZ,count=4) {
         ],22)
         k.ring('crystal',0xd8c4a0,[0,6,0],28,2,20)
         k.ring('glass',silver,[0,131,0],29,1,24)
+        // A paper band wraps the bottle, its side edges following the
+        // cylinder. Each flavour uses one cell of the same printed sheet.
+        const label=patch(10,2,(u,v)=>{
+          const a=(u-.5)*1.7
+          return [30.24*Math.sin(a),54+v*43,30.24*Math.cos(a)]
+        })
+        const uv=label.attributes.uv
+        for(let j=0;j<uv.count;j++)uv.setXY(j,(i%3+.002+uv.getX(j)*.996)/3,
+          (1-Math.floor(i/3)+.002+uv.getY(j)*.996)/2)
+        k.put('labels',0xffffff,label)
         const liquid = 82 + 49*random()
         k.lathe('syrup',colors[i%colors.length],origin,[
           [0,7],[23,7],[27,10],[28,14],[28,liquid-1],[27,liquid],[0,liquid],
