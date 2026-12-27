@@ -1,6 +1,6 @@
 # Your first hire
 
-Before opening, go to **Office → Team**. If you already have staff, choose **View applicants**. Compare the two offers on each application. Either button hires that person immediately for the hours shown.
+Before opening, go to **Office → Team**. If you already have staff, choose **View applicants**. Compare the two offers on each application. Either button hires that person immediately for the hours shown. The top price covers today. The weekly total assumes they work that shift every day. You can change the days before opening.
 
 ![The Team book showing Jo's full and rush shifts, with whole-café break-even estimates on each offer](studies/hiring.webp)
 
@@ -28,6 +28,8 @@ A stock delivery uses cash today. Its ingredients count toward the cost of each 
 
 ### After hiring
 
-Adjust start, finish, role or [working days](trading.md#getting-to-know-your-team) on the shift card. The schedule repeats until you change it. Employees keep their tips. Payroll settles at close, with overtime if a ticket runs past the scheduled finish. Playing [one representative hour](hour.md) still runs payroll for the actual shifts across the day.
+Adjust start, finish, role or [working days](trading.md#getting-to-know-your-team) on the shift card. The schedule repeats until you change it. Employees keep their tips. Finishing a late ticket adds paid minutes through the last call. Regular pay and weekly overtime settle at close. Playing [one representative hour](hour.md) still runs payroll for the actual shifts across the day.
+
+In the game, a teammate earns time and a half after 40 hours worked from Monday through Sunday. Jo costs $128 for an eight-hour Monday and $640 for five of those shifts. Seven such shifts cost $1,024, including $128 in weekly overtime. A weekend rota can spread the hours across the team. The [team trial](trading.md#what-the-owner-does-when-staff-need-a-break) shows the cost and how many orders the owner handled.
 
 To replay the comparison, run `FRAMES=frames/hiring node --import tsx tools/hiring.mjs`. It checks eight screen sizes and compares payroll from live and simulated service on the same saved day.

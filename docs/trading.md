@@ -49,7 +49,9 @@ While the café is open, **Office** shows the number of staff currently on duty 
 
 Open **Team** before service to read applications. Jo teaches espresso, Mei teaches the register, Sam teaches the tea and cold bar, and Ria can demonstrate any station. Theo has the lowest hourly rate and earns one extra practice stamp on the first qualifying order of each shift. Their initial roles are suggestions. You can assign a specialist to the register, to drinks or to both.
 
-Open **Every day** on the shift card to set recurring workdays. Shaded days are paid. Choose **Mon–Fri** or **Sat–Sun** to split coverage, then tap any weekday to change it. The weekly estimate uses regular hours and wages. Temporary cover, extra hours and overtime appear in that day’s payroll. Turning every day off keeps the person employed without scheduled wages. Workdays and skills survive saves, and a returning employee keeps earlier training.
+Open **Every day** on the shift card to set recurring workdays. Shaded days are paid. Choose **Mon–Fri** or **Sat–Sun** to split coverage, then tap any weekday to change it. The weekly estimate includes overtime on that repeating schedule. Today’s quote uses each person’s actual week so far. Turning every day off keeps the person employed without scheduled wages. Workdays and skills survive saves, and a returning employee keeps earlier training.
+
+The café counts hours from Monday through Sunday. The first 40 pay the usual rate, then each additional hour pays time and a half. The timesheet counts completed quarter hours, plus the minutes spent finishing late tickets. A booking guarantees base pay even if you close early. Future hours paid through that guarantee do not earn overtime. Rehiring someone in the same week keeps their hours. The threshold and rate draw on the [U.S. Department of Labor overtime overview](https://www.dol.gov/agencies/whd/fact-sheets/23-flsa-overtime-pay). The schedule and simplified pay rules are specific to the game.
 
 Choose **Coach on shift** for free practice. A learner gets first pick on quieter tickets when there is time to practice. Allow roughly half a minute extra per order. Each clean handoff rated four stars or better earns a stamp, up to four per day. A free learner can watch another trained teammate, or watch you finish a drink by hand at 80% precision or better. The learner has to serve a matching order successfully to collect that bonus, up to two demonstrations per shift. Training stops automatically at twelve stamps. You can then learn another station or teach the one just completed.
 
@@ -69,7 +71,7 @@ A teammate can ask for a later start or an early finish. **Keep shifts** or open
 
 A covered teammate returns with a longer stretch of steady service. A trial worker goes back to the applicant book, with their actual handoffs and tips available for review. Occasionally, someone you helped or a long-serving employee introduces a group from outside the shop. Choose an item from your stocked menu, check the cost and take the pickup at opening. A run club might order iced coffees. A pottery studio might buy three of your mugs. The group pays at handoff. Passing is always available.
 
-An employee who feels ill leaves between tickets on full pay. Either cover with the remaining team or call an applicant. The quote covers the rest of the scheduled shift, rounded up to a quarter hour plus a half hour for short notice. The replacement arrives roughly 15 to 20 simulated minutes later. Pay is committed when you call, including if you close before they arrive. **Team** and **Hours** show the actual arrival time and who is on the floor.
+An employee who feels ill leaves between tickets on full pay. Either cover with the remaining team or call an applicant. The quote covers the rest of the scheduled shift, rounded up to a quarter hour plus a half hour for short notice. If a returning substitute would earn overtime, the call shows the extra due at close. The replacement arrives roughly 15 to 20 simulated minutes later. Pay is committed when you call, including if you close before they arrive. **Team** and **Hours** show the actual arrival time and who is on the floor.
 
 The [staffing research](research.md#crowding-service-capacity-and-staffing) informed the different roles and the value of overlapping shifts. The specific training, fatigue, leave and relief terms above are game rules.
 
@@ -103,6 +105,8 @@ At Tuesday close, a regular who visited that day and gave at least four stars ma
 A call for pastries, matcha or gifts can come in during the day. Accepting reserves three portions and quotes a pickup time. The caller doesn't stand in the walk-in line. Shelf goods can be packed as soon as there's room. The bar holds off on matcha until closer to pickup. A packed order leaves the work surface free. Payment is due on collection. These calls are separate from a regular's series of morning pickups.
 
 ## Reproducible review
+
+The representative-hour and staffing trials below include weekly overtime. The older pickup, special, multi-week and annual examples predate this change. Their commands replay the current rules and can produce different totals.
 
 Run `node --import tsx tools/shift-audit.mjs` to replay 560 shifts in the simulator without a renderer. Each group uses seeds 23, 42, …, 194, 14 full days, the default shop, Jo Silva scheduled for all hours, automatic ingredient delivery and the first free choice at incidents. The owner leaves the queue to staff even when someone goes home sick. Each trial validates its save at every close. The following values are means per shop over two weeks.
 
@@ -156,28 +160,50 @@ These are daily means over three weeks. Each row starts with Jo serving all day 
 
 **By week nine**, most visitors in the ordinary café had been there before. Office tastings still reached office parties after the neighborhood roster filled. The busy café with one-off deliveries served 80.50 orders per day and lost 9.29 to stockouts in that week. The same plan with ordinary refills served 73.07 per day and lost 12.64 to stockouts. Each week covers two shops, so these are examples of how demand can evolve in play.
 
+### Refill choices after a representative hour
+
+These paired runs use the same four starting seeds, 23, 42, 61 and 80. Each day the opening hour plays, then the game simulates the remainder. The tool checks the forecast against actual closing profit and cash, reruns from a saved hour and checks a weekly reload. The first run keeps the initial stock targets. The second accepts all [refill suggestions](back.md#running-the-rooms) after each morning delivery, without buying any extra packs on the spot.
+
+```sh
+for targets in '' 1
+do
+  LOCAL=1 HOUR=1 TARGETS="$targets" WEEKLY=1 DAYS=21 SEEDS=4 KEYS=served,shortage,trading,pantry,premium,targets \
+    node --import tsx tools/economy/seasons.mts jo busy buffer
+done
+```
+
+These are daily means in week two. Each pair goes from unchanged targets to accepting suggestions. Shortages count orders lost to unavailable goods or cups.
+
+| Shop | Served | Shortages | Trading profit |
+|---|---:|---:|---:|
+| Jo alone | 58.64 → 58.71 | 0.43 → 0.25 | $86.32 → $89.87 |
+| All campaigns and morning help | 69.82 → 97.43 | 31.96 → 3.57 | $202.51 → $352.52 |
+| Same, accepting the extra morning pack too | 83.00 → 98.29 | 15.11 → 2.36 | $280.17 → $360.50 |
+
+The two busier plans add Mei from 7 to 10 AM, renew every campaign they can afford, repeat cookie, croissant and mug restocks and accept group pickups. The benefit of more stock depends on demand. Jo’s ordinary shop lost less than one order per day to shortages before any adjustments. Results include downstream changes in traffic, incidents and reputation after the shops diverge. Use these numbers to compare in-game choices. Actual cafés have different costs and traffic.
+
 ### What the owner does when staff need a break
 
 Run `DAYS=28 SEEDS=4 node --import tsx tools/economy/team.mts` for 1,120 shifts across ten staffing plans and the same four seeds. Here the owner works the counter when alone, checks every second during solo service and finishes any order already started. The owner lets staff take the line when someone is on duty. These shops keep the opening menu, hire before the first shift and take the first free incident choice unless the plan calls a replacement. None of these trials pays the owner a salary.
 
 Each row gives daily means. **Owner orders** counts tickets completed by the player. **Queue losses** counts people turned away by a long line or leaving before handoff.
 
-| Schedule and choices | Owner orders | Queue losses | Wages | Trading profit | Rating |
-|---|---:|---:|---:|---:|---:|
-| Jo daily | 1.10 | 0.13 | $128.18 | $105.23 | 4.43 |
-| Cover Jo’s shift requests personally | 2.75 | 0.13 | $123.04 | $113.73 | 4.43 |
-| Cover personally and accept group introductions | 2.69 | 0.13 | $123.07 | $104.81 | 4.45 |
-| Book paid trials for Jo’s requests and accept introductions | 0.79 | 0.10 | $127.30 | $110.27 | 4.42 |
-| Jo daily, call a replacement for illness | 0.19 | 0.17 | $130.89 | $99.98 | 4.42 |
-| Jo weekdays, owner weekends | 18.61 | 0.16 | $91.55 | $147.10 | 4.44 |
-| Jo weekdays, Theo weekends | 1.29 | 0.77 | $121.39 | $101.35 | 4.30 |
-| Theo daily | 0.79 | 2.09 | $104.41 | $101.13 | 4.14 |
-| Theo daily with free coaching | 0.81 | 1.20 | $104.38 | $116.51 | 4.34 |
-| Coach Theo with Jo from 7 to 10 AM | 1.29 | 0.45 | $152.32 | $75.73 | 4.37 |
+| Schedule and choices | Owner orders | Queue losses | Wages | Overtime included | Trading profit | Rating |
+|---|---:|---:|---:|---:|---:|---:|
+| Jo daily | 0.53 | 0.00 | $145.67 | $17.51 | $93.08 | 4.66 |
+| Cover Jo’s shift requests personally | 3.50 | 0.00 | $136.70 | $14.29 | $102.38 | 4.66 |
+| Cover personally and accept group introductions | 3.21 | 0.00 | $137.44 | $14.73 | $103.19 | 4.64 |
+| Book paid trials for Jo’s requests and accept introductions | 0.58 | 0.00 | $141.89 | $14.75 | $100.86 | 4.65 |
+| Jo daily, call a replacement for illness | 0.06 | 0.00 | $147.52 | $17.51 | $92.93 | 4.66 |
+| Jo weekdays, owner weekends | 18.52 | 0.00 | $91.50 | $0.02 | $158.50 | 4.66 |
+| Jo weekdays, Theo weekends | 1.10 | 0.00 | $121.35 | $0.05 | $115.37 | 4.62 |
+| Theo daily | 0.67 | 0.01 | $118.14 | $14.01 | $123.82 | 4.64 |
+| Theo daily with free coaching | 1.00 | 0.00 | $118.06 | $13.93 | $120.74 | 4.72 |
+| Coach Theo with Jo from 7 to 10 AM | 0.71 | 0.00 | $166.13 | $14.02 | $68.77 | 4.68 |
 
-Jo’s weekday schedule shifted about 17½ additional orders per day to the owner, averaged across the whole week. Hiring Theo for weekends returned most of that time. With daily coaching, Theo completed all three stations in every run. The extra morning mentor cut queue losses further. On this opening menu those extra orders did not cover the additional wages.
+Jo’s weekday schedule shifted about 18 additional orders per day to the owner, averaged across the whole week. Hiring Theo for weekends returned most of that time and left only a few cents of daily overtime for late tickets. With daily coaching, Theo completed all three stations in every run. Coaching improved average ratings. Extra morning help on the opening menu brought few additional sales.
 
-The two plans accepting group introductions each brought in an average of $18.75 in group receipts over four weeks. This is a small opportunity to sell stocked goods. Total profit also moved with other orders, incidents and waste. A replacement for illness cost an average of $74.44 per shop over four weeks and freed the owner to leave the counter.
+Personal cover plus introductions brought in $26.25 in group receipts per shop over four weeks. With trial cover, introductions brought in $22.50. A replacement for illness cost an average of $51.88 per shop over four weeks and freed the owner to leave the counter.
 
 ### What changes with a seasonal drink
 

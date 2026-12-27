@@ -33,6 +33,10 @@ The regular truck takes orders until 7:20 for a 7:30 stop. An order at 7:21 goes
 
 Each ingredient has room for twelve packs, counting open stock and incoming orders. A target can cover up to ten. Ten full packs and a partially used pack leave one space for an emergency top-up. The morning order and **Refill all** account for everything already paid. Setting a target to zero keeps purchased stock, including any outstanding deliveries.
 
+After three recorded shifts, check **Stock**, the **Receiving desk** or the individual shelf for refill suggestions. The game checks up to seven completed days. It can suggest one more pack after repeated shortages or a smaller order when dated lots keep expiring. Changing your target gives the café time to try the new amount before it offers another adjustment. A manual target of zero stays off.
+
+The note shows how much more or less a refill would cost now. **Set target** changes future orders for that ingredient. **Stop refill** keeps the stock you already own. To buy immediately, order packs or use **Refill all**. See the [three-week comparison](trading.md#refill-choices-after-a-representative-hour) for examples in busy and quiet shops.
+
 The game uses whole packs, earlier expiries first and a target level, informed by the BC Cook Articulation Committee’s [inventory procedures](https://opentextbc.ca/basickitchenandfoodservicemanagement/chapter/basic-inventory-procedures/). Prices, lead times and capacities are gameplay assumptions for a café with a local supplier. The [operations study](research.md) explains the distinction between paying for stock and consuming it.
 
 ## Morning bake
@@ -108,7 +112,7 @@ ROOM=stock DELIVERIES=1 EYE=-.59,1.222,-1.788 TARGET=-.595,.962,-1.916 node --im
 
 ## Interaction checks and visual studies
 
-Run these commands from the repository root. The first check covers the physical models, stock advice, keyboard and pointer work, and narrow layouts. The browser smoke test uses a production build, a real supply order, a custom recipe and an open shift. Set `RESTORE=1` to include a WebGL loss and recovery.
+Run `FRAMES=frames/refills node --import tsx tools/refill-review.mjs` to replay a busy second week, change targets from all three views and reload. Run these commands from the repository root. The first check covers the physical models, stock advice, keyboard and pointer work, and narrow layouts. The browser smoke test uses a production build, a real supply order, a custom recipe and an open shift. Set `RESTORE=1` to include a WebGL loss and recovery.
 
 ~~~sh
 node --import tsx --test --test-concurrency=2 src/world/back*.test.ts src/world/places.test.ts src/backroomAdvice.test.ts src/backroom.test.mjs
