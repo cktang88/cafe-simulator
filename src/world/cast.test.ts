@@ -291,6 +291,38 @@ test('eight consecutive pickups can clear the counter and exit in a full cafe',a
   cast.dispose()
 })
 
+test('a server can walk directly from the case to the bar and pass behind a busy cashier',async()=>{
+  for(const quality of [true,false])for(const cashier of [true,false]){
+    const {cast,g,run,find}=fixture(createGame(4),quality)
+    const employee=g.staff.find(e=>e.id==='jo')!
+    const helper=g.staff.find(e=>e.id==='mei')!
+    hire(g,employee.id)
+    if(cashier)hire(g,helper.id)
+    openDay(g)
+    const o=g.orders[0]
+    Object.assign(o,{assigned:employee.id,status:'making',startedAt:g.time,readyAt:g.time+9})
+    o.items=[{...o.items[0],productId:'cookie',qty:1}]
+    o.bar=[{tool:'pack',from:g.time,to:g.time+.68,lane:0,cup:0}]
+    await run(.6)
+    const actor=find(employee.name)
+    assert(actor.position.x>1.3)
+    o.items[0].productId='espresso-hot'
+    o.bar=[{tool:'grind',from:g.time,to:g.time+.21,lane:0,cup:0}]
+    let away=0,atBar=Infinity
+    for(let i=0;i<82;i++){
+      await run(.05)
+      const p=actor.position
+      if(p.x< -1.58)atBar=Math.min(atBar,(i+1)*.05)
+      assert(p.z>=.82&&p.z<3.23)
+      if(cashier)assert(p.distanceTo(find(helper.name).position)>.48)
+      away=Math.max(away,p.z)
+    }
+    assert(atBar<=(cashier?3.9:2.91),'arrived after '+atBar)
+    assert(cashier?away>1.32:away<.95)
+    cast.dispose()
+  }
+})
+
 test('three employees rotate stations, hold the right drink and clear their tools after a rush',async()=>{
   const {cast,g,camera,run,find}=fixture()
   camera.position.set(0,1.54,-2.5)

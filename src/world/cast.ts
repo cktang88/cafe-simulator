@@ -100,8 +100,13 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const {goal}=a
     const at=goal.seat?floor.beside(goal.seat):goal.at
     if(a.staff) {
-      a.route=Math.abs(a.x-at.x)>.99 && Math.abs(a.z-at.z)<.68
-        ?[{x:(a.x+at.x)/2,z:2.04},at]:[at]
+      // Carry on along the clear side of the bench. Only swing into
+      // the aisle if a colleague is working across the intended walk.
+      const behind=(p:Point)=>Math.abs(p.z-at.z)<.62&&
+        p.x>Math.min(at.x,a.x)-.15&&p.x<Math.max(at.x,a.x)+.15
+      const pass=Math.abs(a.x-at.x)>.99&&Math.abs(a.z-at.z)<.68&&
+        [...people.values()].some(b=>b!==a&&b.staff&&b.appear<=now&&(behind(b)||behind(b.goal.at)))
+      a.route=pass?[{x:(a.x+at.x)/2,z:2.04},at]:[at]
     } else if(goal.kind==='leave' && a.x<.09 && a.z> -1.25) {
       const yieldToLine={x:.38,z:-1.08}
       a.route=[yieldToLine,...floor.route(yieldToLine,at)]
@@ -448,7 +453,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     }
     const desired=Math.atan2(next.x-a.x,next.z-a.z)
     const speed=(a.person?.root.userData.rig==='f'?1.29:1.4)
-    a.stride=a.main?1.26:a.staff?.91:a.incoming?1.10:.963+(a.portrait%5)*.03
+    a.stride=a.main?1.26:a.staff?1:a.incoming?1.10:.963+(a.portrait%5)*.03
     const step=Math.min(d,dt*speed*a.stride)
     const inside=!a.staff && a.stage==='moving'
     const neighbors=[...people.values()].filter(b=>b!==a && b.appear<=now && distance(a,b)<.91)
