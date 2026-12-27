@@ -1,5 +1,7 @@
 # Running a shift
 
+Choose **One hour** for a representative hour and a forecast to close, or **Full day** for the entire street schedule. See [the live hour and the forecast](hour.md) for the differences, timing, stock, coverage and example receipts.
+
 ## Opening and prep
 
 If the shop cannot open, choose the prompt beside **Open café**. The notebook goes to the relevant page with the item, sale price and required purchases. You can still pick a different item or make your own order.
@@ -77,7 +79,7 @@ After the last expected walk-in, **Hours → Close early** shows the remaining t
 
 Trading profit counts the cost of everything sold or wasted during the shift, alongside wages, rent, interest, advertising and other operating expenses. Cash flow counts the money actually received and paid, including capital purchases, stock deliveries and loan transactions. Expand **How the numbers add up** for the day's payments. On a busy day, selling yesterday’s wholesale order can leave the till fuller even while trading at a loss.
 
-Staff keep the tips on their own tickets. The owner’s tips stay in the till. **Team** shows each worker’s tips during service. See **Finance → Daily ledger → Cash & costs** for the breakdown on a past shift. Older saves keep their original balances, including any tips already booked. This simplified direct tipping model draws on the [US Department of Labor guidance for tipped employees](https://www.dol.gov/agencies/whd/fact-sheets/15-tipped-employees-flsa). The game omits tip pools, payroll taxes and an owner’s salary.
+Staff keep the tips on their own tickets. When two employees share checkout and bar service, they split the tip. The owner keeps tips on solo work in the till. **Team** shows each worker’s tips during service. See **Finance → Daily ledger → Cash & costs** for the breakdown on a past shift. Older saves keep their original balances, including any tips already booked. This simplified direct tipping model draws on the [US Department of Labor guidance for tipped employees](https://www.dol.gov/agencies/whd/fact-sheets/15-tipped-employees-flsa). The game omits shop-wide pooling, payroll taxes and an owner’s salary.
 
 Choose **Finance → Daily ledger** for any past receipt. From day 29, pick a four-week range and then a day. **Recent** always includes today. For a portable copy of the entire café, use **Settings → Export save**. Keep this JSON file if your browser runs out of storage or another tab has changed the café.
 
@@ -93,8 +95,12 @@ At Tuesday close, a regular who visited that day and gave at least four stars ma
 
 - Check **Book 3 pickups at opening** to accept. The café promises the current price and the guest’s usual adjustments. Other customers will see any later changes to the menu. There is no upfront sale or delivery charge for booking.
 - Check **Menu** before opening. The order shows missing supplies, the pack price and any conflict with house rules or hours. You can buy missing packs, adjust your hours or cancel the series. Uncheck **Keep** at closing to cancel the remaining mornings.
-- Opening creates a single ticket with a short lead over the first walk-in. It reserves three cups and their ingredients. Start the batch by hand, use quick prep or let staff take it. Prep uses inventory and equipment time. Payment arrives at handoff.
+- Opening creates a single ticket with a short lead over the first walk-in. It reserves three cups and their ingredients. Start the batch by hand, use quick prep or let staff take it. The guest pays at the counter. Inventory and equipment are used for prep and the sale posts when they collect.
 - A declined, timed-out or poorly rated pickup ends the series. Conversation and drink feedback carry forward. The guest’s own group size and seating preference stay the same on later personal visits.
+
+### Phone orders during a shift
+
+A call for pastries, matcha or gifts can come in during the day. Accepting reserves three portions and quotes a pickup time. The caller doesn't stand in the walk-in line. Shelf goods can be packed as soon as there's room. The bar holds off on matcha until closer to pickup. A packed order leaves the work surface free. Payment is due on collection. These calls are separate from a regular's series of morning pickups.
 
 ## Reproducible review
 

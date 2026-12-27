@@ -28,13 +28,17 @@ Sources checked on 26 December 2026. Reviews are useful evidence about the exper
 
 ## Working a line
 
-Tap a portrait or press **↑** or **↓** to change tickets. On a phone, tap the ticket count beside the clock to step through the line. The red countdown on a portrait warns that someone may leave soon. A star marks an order the crew is holding for you. Choose **Pass to team** if you want the next available employee to handle it.
+Tap a portrait or press **↑** or **↓** to change tickets. On a phone, tap the ticket count beside the clock to step through the line. A **Wait** tag means the person has been in the unpaid line a long time. After checkout, a guest can be disappointed by a long wait or a cold cup. They stay for their order. A star marks an order the crew is holding for you. Choose **Pass to team** if you want the next available employee to handle it.
 
 Tap a guest’s name or their words, or press **T**. Service pauses while you talk. Use the arrows to choose a reply, then **Enter** to say it. **Escape** goes back without answering. To check on a seated party, tap the seat count and choose their name.
 
 If you switch tickets during prep, tap the button marked **In prep** or **Prep paused** to return to your order. **Resume** restarts the clock. When several drinks are ready, the slip above the portraits keeps the most urgent other handoff in reach. You can serve it without losing the order you were reading.
 
+**A** takes the line in order while your current drink stays selected. **B** starts the named tickets together after their payments clear. An espresso machine with several groups pulls simultaneous shots, while grinding and steaming still need their own equipment. You can come back to a finished cup with **Shift + Enter**.
+
 ## At pickup
+
+Drinks are called by name when they're ready. A distracted guest can miss a call. **R** repeats it and the guest walks back over. A staff member can start the next ticket and make another call while the guest is on their way. You can serve a guest directly or let them collect on their own.
 
 An exacting guest can notice an overlong shot, clumps of matcha or too much ice. Even a good cup can cool or melt on the counter. When **Check drink** appears on a ready ticket, tap it or press **T** to hear the guest. The clock stops while you talk. The handoff shortcut also opens that conversation. Only **Serve anyway** on the guest’s receipt bypasses it. Doing so can cost you tips and hurt the review.
 

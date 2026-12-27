@@ -1,0 +1,49 @@
+# One hour behind the bar
+
+**One hour** gives you a typical hour's traffic when you unlock the door. In the starting shop, 7 AM to 3 PM, plan on six to eight orders before the break. A family ordering three drinks counts as one order. At normal speed the live hour takes two minutes. Reading the book, talking to customers and taking a pause all stop the clock. **Skip** advances a quiet stretch until the next arrival, decision or break.
+
+**Full day** follows the street's actual morning, lunch and afternoon peaks. At normal speed an eight-hour shift in this mode takes 5 minutes 20 seconds before pauses. For a shop that only opens for one hour, either choice plays that hour through to closing.
+
+## What happens at 8 AM
+
+If you opened at 7 AM, the game pauses at 8. The slip compares sales so far with the forecast through closing. It also flags threatened recipes and gaps in staffing. An order being prepared at the break stays on the bar. An unpaid guest keeps their place. You can close the game and come back to this decision.
+
+- **Keep playing** lets you take over for the remaining hours. The street gets busier and quieter throughout the day. You can stop early in **Office → Hours**.
+- **Simulate to close** finishes the same shift at your observed pace. The receipt splits the live hour from the rest of the day. Tips and expenses are separate from sales.
+
+Suppose you serve six customers and a seventh is waiting on three teas. The six sales are final. The teas are already reserved or in prep. They bring in one sale at handoff. Later customers can still order something else when the tea runs out. If they came specifically for that tea they may leave. Ordering extra stock, booking another worker or changing the hours affects this result.
+
+## How later service works
+
+1. Estimate traffic for each open hour from day of week, street activity, reputation, weather, promotions and the board. Give the live hour the daily average. Adjust the remaining hours proportionally so a 5 AM opening does not add a second morning rush. A little jitter and some closely spaced pairs preserve lulls and simultaneous orders.
+2. Observe how often and how quickly the owner takes orders, how long drinks wait on the pass, which cups were made by hand and with what accuracy. A shopper who passed on the menu has no bearing on how quickly you answered someone else. A customer in line at the break still has a chance to order.
+3. An unattended counter stays unattended unless a shift starts or the owner covers sick leave. An hour with one accepted order and an empty board does not support a full day's output. A tiny sample limits how many later orders and hand-finished cups the owner can handle.
+4. Run the same customers, equipment, employee schedules, pickup calls, tables, baking, deliveries, wages and restocking as live service. Decline optional paid interventions. Carry accepted phone orders through to collection. Book the sales, tips, wages, rent, utilities, waste and outstanding debts once.
+5. Keep the forecast separate from the live save. A change in the shop invalidates the estimate. Confirming an unchanged forecast uses the prepared result.
+
+## Costs and limits
+
+Time compressed for the player is still time worked by the staff. At the original lease, eight hours of utilities are included. Additional time with the doors open costs $2.75 per hour in quarter-hour increments. A closing backlog can lead to overtime. Owner labor is unpaid. A late shift can slow tomorrow's drink assembly. A teammate provides cover for rest, and two provide more. Espresso extraction and brewing keep their physical duration.
+
+The traffic curve, two-minute round, pricing, shift thresholds and slowdown are design choices. They are not industry averages or a payroll model. Owner effort is estimated from time and overlap with the team. The game does not track individual meal and rest breaks. These sources informed the direction of the effects.
+
+- [NIOSH on fatigue and work](https://www.cdc.gov/niosh/fatigue/about/index.html) covers attention, reaction time and work schedules.
+- [OSHA on long hours](https://www.osha.gov/worker-fatigue) and [managing fatigue](https://www.osha.gov/worker-fatigue/prevention) discuss scheduling, rest and adequate staffing.
+- [NIOSH training on recovery between shifts](https://www.cdc.gov/niosh/work-hour-training-for-nurses/longhours/mod5/08.html) provided a reference for a short turnaround after a long shift. The guidance was written for nursing.
+- [ENERGY STAR for restaurants](https://www.energystar.gov/buildings/resources-audience/small-biz/restaurants) describes the energy used by cooking equipment, refrigeration, lighting and hot water.
+
+## Replay the comparison
+
+Run `node --import tsx tools/economy/hour.mts`. To save each observation, set `JSON=/tmp/cafe-hour.json`. Set `SEEDS=3 DAYS=2` for a shorter run or `ONLY=phone` for the phone-order path. No WebGL context is needed. The standard run checks 588 receipts. It compares the full saved state after accepting a preview to a separate settlement from a reload. It also tests a shop where the owner never takes a single order.
+
+The following run used twelve starting seeds for four consecutive days per schedule. Each owner took the line after about 1½ simulated minutes and handed over each ready order. All other conditions, including inventory carryover, followed the game. Results show mean orders, with more than one cup possible per order.
+
+| Opening hours | Owner took in the live hour | Served by simulated close | Served playing a full day |
+| --- | ---: | ---: | ---: |
+| 7 AM – 3 PM | 6.83 | 55.69 | 55.88 |
+| 5 AM – 10 AM | 7.21 | 37.44 | 38.06 |
+| 8 AM – noon | 7.42 | 29.81 | 30.73 |
+| 8 AM – 10 AM | 10.88 | 21.48 | 22.06 |
+| 7 AM – 3 PM with Jo | 6.79 | 55.77 | 57.23 |
+
+These are seed-specific checks of the model. A changed menu, rush-hour campaign, staff sickness, ignored queue or different timing changes the receipt. The two modes preserve much of the same demand but produce different individual visits. For focused failure cases, run `node --import tsx --test src/sim/featured.test.ts`.

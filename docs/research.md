@@ -5,7 +5,7 @@
 The most useful test of a café simulation is whether the owner can explain a bad Thursday and make a better decision on Friday. If a special sold out, was the bottleneck milk, time at the bar, seats, or an underpriced item? Three questions organize the design.
 
 1. **Before opening, what can I afford to promise?** Pick a recognizable identity, a small profitable menu, enough stock, a bake plan and staffed hours. Offer defaults the player can immediately change.
-2. **During service, what deserves my attention?** Show the next guest's order and patience, the work already assigned, stock constraints and a reason to intervene. Automate repeat work. Leave room for craft.
+2. **During service, what deserves my attention?** Show the next guest's order, how long they have waited, the work already assigned, stock constraints and a reason to intervene. Automate repeat work. Leave room for craft.
 3. **After close, what will I change?** Reconcile cash and consumption separately. Compare popular items, waste, missed guests, reviews and staffing. Make tomorrow's decisions reversible where possible.
 
 This is a design and tuning reference. The commercial examples, operating benchmarks, proposed tests and illustrative scenarios are separate from the game's feature list. Game prices, recipes, incident rates, wages and elapsed time are abstractions for a fictional business. Real operators need their own local safety, accessibility, employment and accounting guidance.
