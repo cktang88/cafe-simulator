@@ -98,3 +98,23 @@ test('dine-in drinks keep their poured design and a lined tray through handoff',
   assert.equal(carrier.getObjectByName('serving-mat'),undefined)
   assert.ok(carrier.getObjectByName('carrier-contact'))
 })
+
+test('iced drinks share the requested milk blend with individual swirls in each glass',t=>{
+  const g=createGame()
+  openDay(g)
+  const product=g.products.find(p=>p.id==='matcha-iced')!
+  function show(modifier:string){
+    const order={...g.orders[0],modifier,takeaway:true,
+      items:[{productId:product.id,name:product.name,price:product.price,qty:2}]}
+    const tray=carryOrder(g,order)!
+    t.after(()=>dispose(tray))
+    const columns=tray.getObjectsByProperty('name','cold-blend') as T.Mesh[]
+    assert.equal(columns.length,2)
+    assert.equal(columns[0].material,columns[1].material)
+    const [first,second]=columns.map(o=>o.geometry.attributes.color)
+    assert.notDeepEqual(first.array,second.array)
+    assert.ok(first.getY(0)<first.getY(85),'green tea over milk')
+    return first.array
+  }
+  assert.notDeepEqual(show(''),show('Oat milk'))
+})

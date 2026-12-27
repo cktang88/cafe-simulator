@@ -114,6 +114,7 @@ try{
       shop.orders.push(show('Sam','matcha-iced','Iced matcha',2))
       stand.sync()
       photograph('pass-three',[-.03,1.658,.91],[.17,1.147,-.172],43)
+      photograph('pass-iced',[.187,1.299,.529],[.21,1.13,.107],39)
       stand.dispose()
     }
     quick?.dispose()

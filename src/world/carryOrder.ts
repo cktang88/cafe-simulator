@@ -8,16 +8,44 @@ import {stamp} from './brand'
 import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,random,rod,shape,shade} from './build'
 import {labelCup} from './cupSeal'
 import {vessel} from './drinkware'
-import {drinkBlend,hex} from './drinkLiquid'
+import {drinkBlend,hex,type Blend} from './drinkLiquid'
 import {surfaceMap} from './drinkFoam'
 
 export type CarryKind='cup'|'bag'|'tray'
 export type Parcel=T.Group&{userData:{kind:CarryKind;radius:number;grip:number;gifts:boolean;collect?:import('./collection').Collection}}
 const lid=0x302823
 
+// Keep the workstation's milk, syrup and tea colors through pickup.
+// Warp five rings instead of baking another liquid map for each order.
+function icedColumn(cup:T.Group,lower:T.MeshStandardMaterial,blend:Blend,base:number,rim:number,copy:number){
+  const slices=16,steps=5
+  const geo=new T.CylinderGeometry(rim,base,.127,slices,steps)
+  const {position:p,uv}=geo.attributes
+  const tint=new T.BufferAttribute(new Float32Array(p.count*3),3)
+  const low=new T.Color(hex(blend.low)),middle=new T.Color(hex(blend.middle)),high=new T.Color(hex(blend.high))
+  const color=new T.Color()
+  for(let i=0;i<p.count;i++){
+    const side=i<(slices+1)*(steps+1)
+    const t=side?uv.getY(i):Number(p.getY(i)>0)
+    const a=uv.getX(i)*2*Math.PI+copy*1.96
+    const curl=Math.sin(3*a+6*t)+.42*Math.sin(7*a-4*t)
+    const offset=(blend.ice&&t>0&&t<1?.066:0)*curl
+    const height=t+offset
+    if(side){
+      const r=base+(rim-base)*height
+      p.setXYZ(i,r*Math.sin(uv.getX(i)*2*Math.PI),.127*(height-.5),r*Math.cos(uv.getX(i)*2*Math.PI))
+    }
+    color.copy(low).lerp(middle,T.MathUtils.smoothstep(t-offset,.1,.51))
+    color.lerp(high,T.MathUtils.smoothstep(t-offset,.5,.93))
+    tint.setXYZ(i,color.r,color.g,color.b)
+  }
+  geo.setAttribute('color',tint)
+  shape(cup,geo,lower,0,.068,0).name='cold-blend'
+}
+
 // Use a single imprint for all copies in an order and keep the counter's
-// cup dimensions. From the aisle, two smooth liquid layers are enough to
-// distinguish iced matcha from the coffee in the next guest's hands.
+// cup dimensions. From the aisle, the swirls of milk distinguish iced
+// matcha from the coffee in the next guest's hands.
 type DrinkLine={p:Product;modifier:string;qty:number}
 function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,snack:boolean){
   const toGo=order.takeaway
@@ -37,7 +65,8 @@ function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,s
     const cold=p.temp==='iced'
     const color=drinkBlend(p,true,modifier)
     const {shell,edge}=cold?(coldCup??=materials(true)):(hotCup??=materials(false))
-    const lower=mat(hex(color.middle),.35),top=mat(hex(color.top),.32)
+    const lower=mat(0xffffff,.35),top=mat(hex(color.top),.32)
+    lower.vertexColors=true
     if(!toGo&&!cold){
       top.map=surfaceMap(p,color,false,true)
       if(top.map)top.color.setHex(0xffffff)
@@ -60,17 +89,20 @@ function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,s
       cup.userData.foot=espresso?.038:a
       cup.name=(toGo?'takeaway-':'ceramic-')+p.id
       if(toGo||cold){
-        lathe(cup,shell,[[0,0],[a,0],[a+.0006,.005],[r+.0007,h-.003],[r+.002,h],[r-.001,h]],22)
+        const wall=[[0,0],[a,0],[a+.0006,.005],[r+.0007,h-.003],[r+.002,h]]
+        // Spin a clear press-on lid with its shell. Separate transparent
+        // meshes would sort against the other drinks on the same tray.
+        if(toGo&&cold)wall.push([r+.003,h],[r+.003,h+.003],[r-.007,h+.008],[0,h+.008])
+        else wall.push([r-.001,h])
+        lathe(cup,shell,wall,22)
         if(cold){
-          cyl(cup,lower,0,.064,0,a-.0005,.119,r-.0017,19)
-          cyl(cup,top,0,.129,0,r-.0017,.011,r-.0015,19)
+          icedColumn(cup,lower,color,a-.0005,r-.0017,i)
+          cyl(cup,top,0,.133,0,r-.0017,.003,r-.0015,19)
           if(color.ice)for(const k of modifier==='Light ice'?[0]:[-1,0,1])box(cup,edge,.018*k,.135,k?.009:-.014,.017,.012,.016).rotation.set(.39*k,k*.91,.24)
         }
         if(toGo){
           seal=labelCup(cup,profile,g.brand,seal)
           if(cold){
-            // Clear press-on lid with rolled lip and a paper straw.
-            lathe(cup,shell,[[r+.003,h-.002],[r+.003,h+.003],[r-.007,h+.008],[0,h+.008]],22)
             rod(cup,edge,[0,h-.019,0],[-.014,h+.073,.014],.0037,.0037,9)
           }else{
             // Snap rim, raised drinking edge and recessed lid center.
@@ -292,5 +324,7 @@ export function carryOrder(g:Game,o:Order):Parcel|undefined{
       }
     }
   }
+  // The four individual curved seals and the tinted liquid columns
+  // keep their own UVs. Opaque cups, handles and lids share a draw.
   return batch(root) as Parcel
 }
