@@ -90,7 +90,7 @@ function pullPaid(g:Game){
   for(const o of g.orders){
     if(o.status!=='waiting'||o.batchAt!==undefined||stockIssue(g,o))continue
     if(o.pickupAt!==undefined?g.time<prepAt(o):o.paid===undefined)continue
-    if(o.till&&g.staff.some(e=>onDuty(g,e)&&!leavingEarly(g,e)))continue
+    if((o.till||o.pickupAt!==undefined)&&g.staff.some(e=>onDuty(g,e)&&!leavingEarly(g,e)))continue
     if(barBlocker(g,o))break
     start(g,o)
   }

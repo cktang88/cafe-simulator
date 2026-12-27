@@ -64,7 +64,7 @@ test('one preferred ticket leaves the crew available for routine work and a seco
   // picked up the other unclaimed order. It cannot be double-assigned.
   assert.equal(second.assigned,'jo')
   assert.equal(ownerUntil(g,second),null)
-  assert(g.time>430.5)
+  assert(second.startedAt>=o.startedAt&&second.startedAt<g.time)
   assert(validateGame(g))
 })
 

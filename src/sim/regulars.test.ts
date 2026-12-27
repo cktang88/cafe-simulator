@@ -4,7 +4,7 @@ import {arrive,bookPickup} from './customers'
 import {atRegister} from './checkout'
 import {prompts} from './dialogue'
 import {ledger} from './common'
-import {chooseEvent,closeDay,nextDay,tick,createGame,finishOrder,openDay,serveOrder,startOrder,validateGame} from './index'
+import {chooseEvent,closeDay,nextDay,MINUTES_PER_SECOND,tick,createGame,finishOrder,openDay,serveOrder,startOrder,validateGame} from './index'
 
 test('guest book keeps the latest order while accepting older product-only saves',()=>{
   const g=createGame(813)
@@ -194,6 +194,7 @@ test('group contacts collect quoted items without changing personal usuals',()=>
       assert.equal(o.party,3)
       assert.equal(o.modifier,'')
       assert.equal(startOrder(g,o.id),null)
+      if(o.checkoutAt)tick(g,(o.checkoutAt-g.time)/MINUTES_PER_SECOND)
       assert.equal(finishOrder(g,o.id,1),null)
       assert.equal(serveOrder(g,o.id),null)
       assert.equal(g.visits[o.customer].favorite,o.items[0].productId)

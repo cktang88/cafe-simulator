@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,openDay,closeDay,nextDay,dismissOrder,setRefill,setPar,validateGame,setHouse,startOrder,finishOrder,serveOrder,type Game} from './index'
+import {createGame,openDay,closeDay,nextDay,dismissOrder,setRefill,setPar,validateGame,setHouse,startOrder,finishOrder,serveOrder,tick,MINUTES_PER_SECOND,type Game} from './index'
 import {arrive} from './customers'
 import {openingPlan} from './opening'
 import {repeatCandidates} from './products'
@@ -78,6 +78,7 @@ function sellOut(){
     const o=g.orders[0]
     if(!o)continue
     assert.equal(startOrder(g,o.id),null)
+    if(o.checkoutAt)tick(g,(o.checkoutAt-g.time)/MINUTES_PER_SECOND)
     assert.equal(finishOrder(g,o.id,1),null)
     assert.equal(serveOrder(g,o.id),null)
   }

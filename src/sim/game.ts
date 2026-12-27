@@ -193,7 +193,7 @@ export function nextChange(g: Game, target: number): number {
   for (const employee of g.staff) {
     // If a barista clocks out with a paid ticket still waiting, the
     // owner or an available coworker must take over at that instant.
-    if(employee.endHour*60>g.time&&g.orders.some(o=>o.till&&o.status==='waiting'))
+    if(employee.endHour*60>g.time&&g.orders.some(o=>(o.till||o.pickupAt!==undefined)&&o.status==='waiting'))
       at=Math.min(at,employee.endHour*60)
     if (onRota(g,employee) && employee.startHour * 60 > g.time) at = Math.min(at, employee.startHour*60)
   }

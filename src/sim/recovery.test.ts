@@ -4,8 +4,9 @@ import {
   acceptSupplierCredit, addProduct, available, bake, borrow, buyStock, cashChange, chooseEvent,
   createGame, editProduct, finishOrder, hire, margin, MAX_LOAN, nextDay, openDay, openingHelp,
   placeFurniture, productionQuote, schedule, serveOrder, setAutoRestock, setHours, startOrder,
-  supplierPayment, tick, upgradeEquipment, validateGame, type Game,
+  supplierPayment, MINUTES_PER_SECOND, tick, upgradeEquipment, validateGame, type Game,
 } from './index'
+import {atRegister} from './checkout'
 import {cents} from './common'
 import {prepareToOpen,supplierOffer} from './recovery'
 
@@ -29,10 +30,11 @@ function shift(g:Game,owner=false){
     if(owner)for(const order of [...g.orders]){
       if(g.event)break
       if(!g.orders.includes(order))continue
-      if(!order.assigned){
+      if(atRegister(order)){
         ok(startOrder(g,order.id))
-        ok(finishOrder(g,order.id,1))
+        if(order.checkoutAt)tick(g,(order.checkoutAt-g.time)/MINUTES_PER_SECOND)
       }
+      if(!g.event&&order.assigned==='player'&&order.status==='making'&&order.precision===null)ok(finishOrder(g,order.id,1))
       if(order.assigned==='player'&&order.status==='ready'&&g.orders.includes(order))ok(serveOrder(g,order.id))
     }
     tick(g,owner ? 1 : 1200)
