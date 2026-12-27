@@ -296,8 +296,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     }
     previousLine=waiting
     receipted=waitingForTap
-    if(paying&&paying.order?.id!==receipted[0]?.id)paying=undefined
     atTill=receipted[0]??waiting[0]
+    if(paying&&paying.order!==atTill)paying=undefined
     const counter=[...receipted,...waiting]
     registerQueue=counter.map(o=>o.customer)
     for(const o of settled){
@@ -625,11 +625,16 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     if(a.parcel?.userData.collect&&stepToPickup(a,a.parcel,dt))return
     if(a.stage==='seated')return
     if(a.stage==='lowering' || a.stage==='rising'){sit(a,dt);return}
-    if(!paying&&a.order===atTill&&atTill&&receipted[0]===atTill&&
-       !a.member&&distance(a,lane(0))<.025&&Math.cos(a.yaw)>.93){
-      paying=a
-      tap=0
-      dirty=true
+    if(!paying&&atTill&&a.order===atTill&&!a.member&&
+       distance(a,lane(0))<.025&&Math.cos(a.yaw)>.93){
+      // A guest can raise a card while the cashier rings the sale.
+      // Do not ask them to hold it out while the owner finishes a pour.
+      const due=atTill.checkoutAt
+      if(receipted[0]===atTill||due!==undefined&&due-g.time<=tapTime.arrive*minutesPerSecond(g)){
+        paying=a
+        tap=0
+        dirty=true
+      }
     }
     if(a.stage==='waiting'){
       a.yaw=turned(a.yaw,a.goal.at.yaw,dt)
@@ -922,7 +927,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
         // extra half-second of dead time to each person in a batch.
         const next=previousLine.length+receipted.length>1
         tap+=step*(receipted.length>1?1.34:1)
-        if(tap>=(next?tapTime.release:tapTime.end)){
+        // A card at the reader is still waiting for the actual charge.
+        // Neither the approval light nor the next guest can go early.
+        if(!receipted.length)tap=Math.min(tap,tapTime.arrive)
+        else if(tap>=(next?tapTime.release:tapTime.end)){
           receipted.shift()
           paying.pickup=false
           paying=undefined

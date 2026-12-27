@@ -74,7 +74,7 @@ export function paymentReader(parent:T.Group){
   return {
     sync(order?:Order,time?:number){
       const total=order?.paid??order?.total
-      const approved=time!==undefined&&time>=tapTime.approve
+      const approved=order?.paid!==undefined&&time!==undefined&&time>=tapTime.approve
       if(total===shown&&approved===accepted)return false
       shown=total
       accepted=approved

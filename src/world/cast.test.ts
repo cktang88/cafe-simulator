@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import * as T from 'three'
-import {createGame,hire,openDay,startOrder,type Game,type Order} from '../sim'
+import {createGame,hire,openDay,startOrder,MINUTES_PER_SECOND,type Game,type Order} from '../sim'
 import {bookPickup} from '../sim/customers'
 import {barPlan} from '../sim/barFlow'
 import {tick} from '../sim/game'
@@ -9,6 +9,7 @@ import {resolveDesign} from '../sim/design'
 import {createCast} from './cast'
 import {ready} from './readiness'
 import {passEyeX,passLens,pickupMark,pickupSide} from './orderView'
+import {tapTime} from './contactless'
 import {distance,lane} from './castPath'
 import type {Role} from './people'
 import {seating} from './seating'
@@ -1172,4 +1173,38 @@ test('a long walk with a tray does not empty the cups, and an occupied table kee
   assert(restored.find(o.customer).userData.visitProgress>.5)
   restored.cast.dispose()
   cast.dispose()
+})
+
+test('a waiting guest can present a card during checkout but only clears the reader after payment',async()=>{
+  for(const quality of [true,false]){
+    const {cast,g,find,run}=fixture(createGame(42),quality)
+    openDay(g)
+    const first=g.orders[0]
+    const next={...first,id:'second',customer:'Tina',portrait:(first.portrait+2)%16}
+    g.orders.push(next)
+    await run(.3,first)
+    g.tillFreeAt=g.time+1.75
+    assert.equal(startOrder(g,first.id),null)
+    assert.equal(first.checkoutAt,g.time+1.75)
+    await run(.5,next)
+    const front=find(first.customer),other=find(next.customer)
+    assert.equal(front.userData.paymentTime,undefined)
+    tick(g,1)
+    assert.equal(first.paid,undefined)
+    await run(.4,next)
+    assert(Number(front.userData.paymentTime)>0)
+    const before=structuredClone(g)
+    await run(2.15,next)
+    assert.equal(front.userData.paymentTime,tapTime.arrive)
+    assert.equal(other.userData.paymentTime,undefined)
+    assert.deepEqual(g,before)
+    tick(g,(first.checkoutAt!-g.time)/MINUTES_PER_SECOND+.0001)
+    assert.equal(first.paid,first.total)
+    await run(.05,next)
+    assert(Number(front.userData.paymentTime)>=tapTime.approve)
+    await run(1.6,next)
+    assert.equal(front.userData.paymentTime,undefined)
+    assert(distance(other.position,lane(0))<.025)
+    cast.dispose()
+  }
 })
