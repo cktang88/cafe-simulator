@@ -2,10 +2,15 @@ import type {Game,Order} from '../sim'
 import type {CrewJob} from './crew'
 import type {Lens} from './lens'
 import {activeCup,cupRecipe} from './activeCup'
-import {barX,teaX,teaZ,assembleAtBar,needsWand,usesBlender} from './servicePoints'
+import {barX,teaX,teaZ,bakeSlot,assembleAtBar,needsWand,usesBlender} from './servicePoints'
 
 type Point=[number,number,number]
 type Angle={eye:Point;target:Point;fov:number}
+
+// Move the operator behind the active display tray. The two rows share
+// a camera so the entire transfer from a top shelf to a carton stays in view.
+const display=(x:number):Angle=>({eye:[x-.056,1.624,1.268],target:[x,1.349,.346],fov:56})
+export const atCase=(station:ServiceView|'')=>station==='case'||station==='middle'||station==='far'
 
 // Keep the same lens for dose, extraction and milk. A fixed angle also
 // lets the renderer reuse the depth of the stationary counter and glass.
@@ -14,7 +19,7 @@ const angles={
   groups:{eye:[barX-.208,1.608,1.313],target:[barX-.028,1.272,.177],fov:48},
   bench:{eye:[teaX+.081,1.581,teaZ-.962],target:[teaX+.052,1.174,teaZ-.142],fov:54},
   motor:{eye:[teaX-.84,1.587,teaZ-1.036],target:[teaX-.852,1.194,teaZ-.145],fov:52},
-  case:{eye:[1.759,1.642,1.149],target:[1.758,1.358,.333],fov:51},
+  case:display(1.448),middle:display(1.798),far:display(1.953),
   tea:{eye:[teaX-1.222,1.784,teaZ-1.18],target:[teaX+.036,1.203,teaZ-.273],fov:47},
   blender:{eye:[teaX+.33,1.84,teaZ-1.315],target:[teaX-.903,1.242,teaZ-.312],fov:47},
   till:{eye:[1.903,1.762,1.799],target:[.803,1.302,.332],fov:48},
@@ -68,7 +73,11 @@ export function serviceView(g:Game,selected:Order|undefined,duty:Duty):ServiceVi
     const step=watchedStep(order,g.time)
     const cup=step?.cup??order.bar?.find(j=>j.from>g.time)?.cup??0
     const p=cupRecipe(g,order,cup)
-    if(step?.tool==='pack'||p&&!p.temp)return owner?'case':'pastry'
+    if(step?.tool==='pack'||p&&!p.temp){
+      if(!owner)return 'pastry'
+      const column=p?.category==='bakery'?bakeSlot(g,p)%3:0
+      return column===1?'middle':column===2?'far':'case'
+    }
     if(step&&(step.tool==='grind'||step.tool==='group'||step.tool==='steam'))return 'groups'
     if(owner&&p){
       if(usesBlender(p))return 'motor'
@@ -85,12 +94,13 @@ export function serviceView(g:Game,selected:Order|undefined,duty:Duty):ServiceVi
 
 type CameraRig=Pick<Lens,'camera'|'config'>
 export function watchService(l:CameraRig,station:ServiceView,w:number,h:number){
-  const c=l.camera,{eye,target,fov}=angles[station]
+  const c=l.camera
+  const {eye,target,fov}:Angle=angles[station]
   const slipBelow=w<=760&&(h>560||w<h)
   // On phones both the caption and the ticket sit below the work.
   // Widen vertically to preserve both hands in the narrower crop.
   const x=slipBelow?-.024:w<=760?.188:w<=920?.126:.058
-  const y=slipBelow?Math.min(.192,Math.max(.118,.386-154/h)):w<=760&&(station==='bench'||station==='motor')?-.061:0
+  const y=slipBelow?Math.min(.192,Math.max(atCase(station)?.15:.118,.386-154/h)):w<=760&&(station==='bench'||station==='motor')?-.061:0
   c.position.set(...eye)
   c.lookAt(...target)
   const vertical=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.22/c.aspect))*180/Math.PI

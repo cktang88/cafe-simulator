@@ -12,7 +12,7 @@ import {carryOrder} from './carryOrder'
 import {StationMotion} from './stationMotion'
 import {OwnerHand} from './ownerHand'
 import {barX,teaX,toolTask} from './servicePoints'
-import {watchedStep,watchTicket,type ServiceView} from './serviceView'
+import {atCase,watchedStep,watchTicket,type ServiceView} from './serviceView'
 
 const {smoothstep:s,clamp}=T.MathUtils
 const front=Math.PI
@@ -23,7 +23,7 @@ const front=Math.PI
 function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:ServiceView){
   const task=toolTask(g,o,j,p)
   const camera=station==='groups'?{x:barX,z:.833,yaw:front}:
-    station==='case'?pastryPlace(task):
+    atCase(station)?pastryPlace(task):
     {x:station==='motor'?teaX-.906:teaX+.025,z:3.215,yaw:0}
   root.position.set(camera.x,0,camera.z)
   root.rotation.y=camera.yaw
@@ -179,7 +179,7 @@ export function ownerTools(actors:T.Group,g:Game){
     return visible
   }
   function sync(time:number,station:ServiceView|'',selected?:Order){
-    if(station!=='groups'&&station!=='case'&&station!=='bench'&&station!=='motor')return clear()
+    if(station!=='groups'&&!atCase(station)&&station!=='bench'&&station!=='motor')return clear()
     const o=watchTicket(g,selected)
     if(!o||o.assigned!=='player'||!o.bar)return clear()
     if(!hasServiceGrips()){
