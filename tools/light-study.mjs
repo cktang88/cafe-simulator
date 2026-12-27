@@ -65,13 +65,14 @@ try{
      await ready()
      prev=''
    }
-   window.run=async({hour=7,day=1,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false,steel,sunBounce=1})=>{
+   window.run=async({hour=7,day=1,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false,steel,sunBounce=1,air=1})=>{
      if(scale!==density){l.resize(innerWidth,innerHeight,scale,Infinity);density=scale}
      if(plan)await refit(plan)
      g.time=hour*60;g.weather=weather;g.day=day
      if(clearing){(g.house??={}).clearing=clearing;r.syncDisplays()}
      r.setSun()
      l.config.solarTint.value.multiplyScalar(sunBounce)
+     l.config.airDensity.value=air
      if(lamps){
        const {hangLamps}=await import('/src/world/pendantLight.ts')
        hangLamps(l,bounce,{...g.decor.design,...lamps})

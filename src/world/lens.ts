@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {visibleGeometry} from './visibility'
+import {sunAir,sunlightInAir,airSlices} from './sunAir'
 import {solarResponse} from './sunBounce'
 import {edgeLight} from './edgeLight'
 import {roomFrames} from './roomFrames'
@@ -38,7 +39,7 @@ vec3 tone(vec3 v){
  return c;
 }
 `
-const optics=common+projection+streetWeather+pendantLight+edgeLight+solarResponse+`
+const optics=common+projection+streetWeather+pendantLight+edgeLight+solarResponse+sunAir+`
 void main(){
  vec2 uv=vUv;
  float z=dist(uv);
@@ -106,6 +107,7 @@ void main(){
      color+=receiver*incoming;
    }
    color=streetLight(color,p);
+   if(exterior<1.5)color=throughAir(color,p,uv);
    if(exterior<1.5&&lampSettings.z>.0)color=localLighting(color,p,n);
  }
  float vig=dot(uv-.5,uv-.5);
@@ -194,13 +196,18 @@ export class Lens {
  private output:T.ShaderMaterial
  private castOutput:T.ShaderMaterial
  private castSun:MovingSun
+ private air=sunlightInAir()
+ private sunPaths:T.ShaderMaterial
+ private directional(){
+   return this.scene.children.find((o):o is T.DirectionalLight=>(o as T.DirectionalLight).isDirectionalLight&&o.castShadow)
+ }
  readonly config={
    src:{value:null as null|T.Texture},depth:{value:null as null|T.Texture},
    pixel:{value:new T.Vector2(1,1)},clip:{value:new T.Vector2(.014,70)},
    edgeMix:{value:1},focus:{value:2},aperture:{value:1.6},exposure:{value:.82},quality:{value:1},
    outsideActors:{value:false},visibleDepth:{value:null as null|T.Texture},weatherTime:{value:0},
    toWorld:{value:new T.Matrix4()},eye:{value:new T.Vector3()},toScreen:{value:new T.Matrix4()},
-   ...this.stage.config
+   ...this.air.uniforms,...this.stage.config
  }
  private readonly borrowed:boolean
  constructor(canvas:HTMLCanvasElement,quality=true,existing?:T.WebGLRenderer){
@@ -224,6 +231,8 @@ export class Lens {
   this.screen.frustumCulled=false
   const make=(code:string,depthWrite=false)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:code,uniforms:this.config,depthWrite,depthTest:depthWrite})
   this.post=make(optics);this.blit=make(composite,true);this.output=make(show)
+  this.sunPaths=make(common+projection+airSlices)
+  if(this.software)this.sunPaths.defines.SOFTWARE_OPTICS=1
   this.castSun=new MovingSun(this.software)
   this.castOutput=make(show)
   this.castOutput.uniforms={...this.config,...this.castSun.uniforms,peopleDepth:{value:this.composed.depthTexture}}
@@ -298,6 +307,10 @@ export class Lens {
       }finally{visible.restore()}
     }else r.render(this.scene,this.camera)
     this.projection()
+    const scatter=this.config.exterior.value===1&&this.config.quality.value>.1
+    if(this.air.update(this.raw.width,this.raw.height,scatter?this.directional():undefined)){
+      this.pass(this.sunPaths,this.raw,this.air.target)
+    }
     this.pass(this.post,this.raw,this.cached)
    }
    const live=this.actors.children.length>0
@@ -310,8 +323,8 @@ export class Lens {
      try{
        const people=this.config.quality.value>.1&&this.actors.children.some(a=>a.visible&&a.userData.customer)
        if(people){
-         const sun=this.scene.children.find(o=>(o as T.DirectionalLight).isDirectionalLight&&o.castShadow)
-         if(sun&&this.castSun.capture(r,this.scene,this.actors,this.camera,sun as T.DirectionalLight)){
+         const sun=this.directional()
+         if(sun&&this.castSun.capture(r,this.scene,this.actors,this.camera,sun)){
            Object.assign(this.castOutput.uniforms,this.stage.config)
            finish=this.castOutput
          }
@@ -350,6 +363,7 @@ export class Lens {
   this.frames.clear()
   this.raw.dispose();this.cached.dispose();this.composed.dispose()
   this.castSun.dispose();this.castOutput.dispose()
+  this.air.target.dispose();this.sunPaths.dispose()
   this.screen.geometry.dispose();this.blit.dispose();this.post.dispose();this.output.dispose()
   if(!this.borrowed){
     // The same canvas can be used again after changing graphics mode.
