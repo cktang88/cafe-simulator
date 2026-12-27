@@ -45,8 +45,17 @@ export function drinkStation(p: Pick<Product,'base'|'category'>): Exclude<Statio
   return p.category === 'coffee' && p.base !== 'cold-brew' ? 'espresso' : 'prep'
 }
 
+// The catalogue, active bookings and physical machines all use the
+// same limits. Level zero is the equipment supplied with the lease.
+export const capacity={
+  groups:(level:number)=>1+level,
+  wands:(level:number)=>Math.min(2,1+level),
+  infusions:(level:number)=>3+level,
+  mixing:(level:number)=>1+level,
+  trays:(level:number)=>4+level*2,
+}
 export function ovenCapacity(g: Game): number {
-  return 4 + g.equipment.oven.level*2
+  return capacity.trays(g.equipment.oven.level)
 }
 
 export function timeFactor(g: Game, id: Station): number {

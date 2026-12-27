@@ -1,3 +1,4 @@
+import {capacity} from './equipment'
 import {merge,shortage} from './inventory'
 import {lineRequest} from './round'
 import type {Game,Order,Product,Result} from './types'
@@ -5,7 +6,7 @@ import type {Game,Order,Product,Result} from './types'
 // One person can have up to three live checks on the bar. Physical work
 // still needs free hands and a free tool. A finished tray frees both.
 export const barLimit=3
-export function espressoHeads(g:Game){return 1+g.equipment.espresso.level}
+export function espressoHeads(g:Game){return capacity.groups(g.equipment.espresso.level)}
 export function barBlocker(g:Game,o:Order):Order|null{
   const live=g.orders.filter(q=>q!==o&&q.assigned==='player'&&q.status==='making')
   return live.length<barLimit?null:live.reduce((a,b)=>a.readyAt<=b.readyAt?a:b)
@@ -50,9 +51,9 @@ const hands=(tool:Tool)=>tool!=='group'&&tool!=='tea'&&tool!=='filter'&&tool!=='
 function lanes(g:Game,tool:Tool){
   switch(tool){
     case 'group':return espressoHeads(g)
-    case 'steam':return Math.min(2,espressoHeads(g))
-    case 'tea':return 3+g.equipment.prep.level
-    case 'whisk':case 'assemble':return 1+g.equipment.prep.level
+    case 'steam':return capacity.wands(g.equipment.espresso.level)
+    case 'tea':return capacity.infusions(g.equipment.prep.level)
+    case 'whisk':case 'assemble':return capacity.mixing(g.equipment.prep.level)
     case 'pack':case 'finish':return 4
     default:return 1
   }
