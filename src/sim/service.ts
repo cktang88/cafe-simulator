@@ -5,7 +5,7 @@ import {onTheWay,prepAt} from './phone'
 import {acknowledged,atRegister,callAgain,repeatAt,charge,checkOut,terminalAt,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
 import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
-import {shiftStart,shiftEnd} from './callOut'
+import {scheduled,shiftStart,shiftEnd} from './callOut'
 import {steadyHours} from './relief'
 import { ownerMinutes } from './tasting'
 import { handoffLesson, practicing, trained, workStation } from './coaching'
@@ -396,7 +396,14 @@ export function serveOrder(g: Game, id: string): Result {
 
 // Give the owner first pick before a free employee takes the oldest ticket.
 // Even a shift ending mid-order finishes the ticket, with overtime in wages.
-export const pickupAt = (order: Order) => order.arrivedAt + 2.25
+const soloWait=2.25
+export const pickupAt = (order: Order) => order.arrivedAt + soloWait
+
+export function registerWait(g:Game,at=g.time){
+  const split=g.staff.some(e=>e.role==='cashier'&&scheduled(g,e,at))&&
+    g.staff.some(e=>e.role!=='cashier'&&scheduled(g,e,at))
+  return split?.45:soloWait
+}
 // A preferred ticket stays unclaimed just long enough to check the
 // request. All deadlines use shift time and the original arrival. Opening
 // the book, changing the speed or reloading never restarts the window.
@@ -441,13 +448,13 @@ export function teamPickupAt(g:Game,o:Order){
   // A person stationed on the till can greet arrivals while a second
   // worker handles the bar. Keep the first lesson and solo service open
   // for a moment so the player can choose to make the drink.
-  if(o.patience!==60&&g.staff.some(e=>e.role==='cashier'&&onDuty(g,e))&&
-    g.staff.some(e=>e.role!=='cashier'&&onDuty(g,e))){
+  const wait=registerWait(g)
+  if(o.patience!==60&&wait<soloWait){
     // An arrival during the lesson waits their turn. Switching which
     // ticket the owner is looking at has no effect on the queue.
     const first=g.orders.find(atRegister)
     const lesson=first?.patience===60&&!first.passed?pickupAt(first):0
-    return Math.max(lesson,o.arrivedAt+.45)
+    return Math.max(lesson,o.arrivedAt+wait)
   }
   return pickupAt(o)
 }

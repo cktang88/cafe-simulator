@@ -4,14 +4,14 @@ import {clamp,log,margin,preferenceRoll} from './common'
 import {buyStock,stockQuote,type Dispatch} from './deliveries'
 import {callTime} from './phone'
 import {atRegister,awaitingPickup,callAgain,collectAt} from './checkout'
-import {scheduled} from './callOut'
+import {scheduled,shiftEnd} from './callOut'
 import {freeQty} from './inventory'
 import {forecast} from './customers'
 import {chooseEvent} from './events'
 import {nextChange,openDay,planNextWalkIn,stageWalkIns,tick} from './game'
 import {atBreak,minutesPerSecond,oneHour,rememberHour} from './hourClock'
 import {remedies} from './remake'
-import {ringUp,scorePrep,serveOrder} from './service'
+import {registerWait,ringUp,scorePrep,serveOrder} from './service'
 import type {Game,Order,Result} from './types'
 
 export {atBreak,oneHour,minutesPerSecond} from './hourClock'
@@ -56,6 +56,7 @@ export function startShift(g:Game):Result{
 export function keepPlaying(g:Game):Result{
   if(!atBreak(g))return 'Finish the first hour before extending your shift.'
   rememberHour(g)
+  delete g.today.featured!.soloCover
   g.today.featured!.extended=true
   g.afternoon={seed:g.seed,entered:0}
   return null
@@ -104,18 +105,9 @@ function work(g:Game,eligible:Set<string>,learned:Set<string>,covering:boolean,l
   return due
 }
 
-// Simulate with the same scheduler and RNG used by live service. Resolve
-// later incidents conservatively without committing extra cash or borrowing.
-function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
-  rememberHour(g)
+function participation(g:Game){
   const h=g.today.featured!
-  h.simulated=true
-  g.afternoon={seed:g.seed,entered:0}
   const unserved=(g.today.lostByReason['Timed out']??0)+(g.today.lostByReason.Declined??0)
-  // Treat the hour as a sample of actual work. A temporarily empty menu
-  // can make one acceptance look like 100% participation. Keep some room
-  // for ordinary variation but don't turn that into an all-day rush.
-  const hours=(g.closeHour*60-h.end)/60
   // A ticket waiting at the break is a chance to take the next order.
   // Don't count it once as ignored and again when it reaches the till.
   // People who didn't want anything on a working menu don't measure
@@ -127,6 +119,47 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   // proprietor could handle a rush after changing the board at the break.
   const representative=h.taken>=.7*sample&&h.taken>=.5*audience
   const share=h.owner/Math.max(opportunities,representative?1:audience)
+  return {unserved,representative,share}
+}
+
+// When the team gets there first we did not observe what the proprietor
+// would do alone. Offer a handover only after a genuine hour of trade.
+// An ignored queue or an unavailable menu still limits the projection.
+export function ownerCover(g:Game){
+  if(!atBreak(g))return
+  const h=g.today.featured!
+  if(h.taken<2||h.taken<=h.owner||!Object.values(g.today.byEmployee??{}).some(n=>n>0))return
+  const {unserved,representative}=participation(g)
+  if(unserved||!representative)return
+  const solo:number[]=[]
+  for(let at=g.time;at<g.closeHour*60;at+=60){
+    if(!g.staff.some(e=>scheduled(g,e,at))&&!(g.today.sick&&at<g.today.sick.until))solo.push(at)
+  }
+  if(!solo.length)return
+  // One order, especially the lesson, may be all the proprietor meant
+  // to do today. A staffed register can beat a normal response on every
+  // subsequent party, even when the owner is actively playing.
+  const active=h.owner>=2||h.owner===1&&h.wait>=registerWait(g,h.start)
+  return {from:solo[0],until:solo.at(-1)!+60,continuous:solo.at(-1)!-solo[0]===(solo.length-1)*60,
+    taking:h.soloCover??active}
+}
+
+export function setOwnerCover(g:Game,taking:boolean):Result{
+  if(!ownerCover(g)||typeof taking!=='boolean')return 'No open shift to cover.'
+  g.today.featured!.soloCover=taking
+  return null
+}
+
+// Simulate with the same scheduler and RNG used by live service. Resolve
+// later incidents conservatively without committing extra cash or borrowing.
+function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
+  rememberHour(g)
+  const h=g.today.featured!
+  const {representative,share}=participation(g)
+  const solo=ownerCover(g)?.taking===true
+  h.simulated=true
+  g.afternoon={seed:g.seed,entered:0}
+  const hours=(g.closeHour*60-h.end)/60
   const limit={orders:representative?Infinity:Math.ceil(hours*h.owner*1.2),
     handmade:Math.ceil(hours*h.handmade*1.2)}
   const eligible=new Set<string>(),observed=new Set<string>(),learned=new Set<string>(g.orders.map(o=>o.id))
@@ -139,10 +172,10 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
       // Prefer to decline optional commitments where both choices are free.
       if(!free.reverse().some(i=>!chooseEvent(g,i)))return 'A decision needs you at the counter.'
     }
-    // A free sick-leave response explicitly promises to cover. This is
-    // an exception to the observed pace, not a full-day replacement.
+    // Take every ticket in a promised solo interval. While a teammate
+    // is on the clock the owner still works their share of the line.
     const leave=g.today.sick
-    const covering=!!leave&&g.time<leave.until&&!g.staff.some(e=>scheduled(g,e))
+    const covering=(solo||!!leave&&g.time<leave.until)&&!g.staff.some(e=>scheduled(g,e))
     for(const o of g.orders){
       if(!atRegister(o))continue
       if(covering){eligible.add(o.id);continue}
@@ -156,10 +189,12 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
     }
     const due=work(g,eligible,learned,covering,limit)
     const now=g.time
-    // Stop on service events, including the exact observed owner delay.
-    // Polling every 45 seconds used to let an idle employee take over
-    // even when the owner consistently beat them to the register.
-    const until=leave&&leave.until>now?leave.until:through
+    // Stop at a clock-out even when the owner had no turn on the till.
+    // A long tick would otherwise skip the entire unstaffed interval.
+    let until=leave&&leave.until>now?leave.until:through
+    if(solo||leave)for(const e of g.staff){
+      if(scheduled(g,e))until=Math.min(until,shiftEnd(g,e))
+    }
     const next=h.owner||covering?nextChange(g,Math.min(until,due)):until
     tick(g,Math.max(1e-8,(next-now)/MINUTES_PER_SECOND),beforeClose)
     if(!g.event&&(g.phase as string)!=='report'&&(g.time<=now||g.time>through))return 'Keep playing to finish the open orders.'
@@ -259,22 +294,22 @@ function coverageForecast(g:Game,copy:Game){
   const live={...g,today:{...g.today,sick}}
   let cover: {name:string;from:number;until:number}|undefined
   let empty:number|undefined
-  if(sick&&!sick.relief&&from<sick.until){
+  const back=sick?.relief?.start??sick?.until??0
+  if(sick&&from<back){
     const name=g.staff.find(e=>e.id===sick.id)?.name.split(' ')[0]??'staff'
-    for(let at=from;at<sick.until;at=Math.min(sick.until,Math.floor(at/60)*60+60)){
-      if(!g.staff.some(e=>scheduled(live,e,at))){
-        cover={name,from:at,until:sick.until}
-        break
-      }
+    for(let at=from;at<back;at=Math.min(back,Math.floor(at/60)*60+60)){
+      if(!g.staff.some(e=>scheduled(live,e,at)))cover??={name,from:at,until:back}
+      else if(cover){cover.until=at;break}
     }
   }
-  if(!g.today.featured?.owner){
+  const solo=ownerCover(g)
+  if(!g.today.featured?.owner&&!solo?.taking){
     for(let at=g.time;at<g.closeHour*60;at+=60){
       if(cover&&at>=cover.from&&at<cover.until)continue
       if(!g.staff.some(e=>scheduled(live,e,at))){empty=at;break}
     }
   }
-  return {cover,empty}
+  return {cover,empty,solo}
 }
 
 // Leave time to see the next person cross the room at normal speed.

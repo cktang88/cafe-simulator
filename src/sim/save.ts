@@ -202,6 +202,7 @@ function validHour(g:Game,l:Ledger){
       !numeric(h.wave.rate,0,500)||!numeric(h.boost!,0,500)):h.wave!==undefined||h.boost!==undefined)||
     !numeric(h.expected,1,500)||!integer(h.served,0,l.served)||!integer(h.lost,0,l.lost)||
     !dollars(h.sales,0,l.sales)||!integer(h.taken,0,10000)||!integer(h.owner,0,h.taken)||
+    h.soloCover!==undefined&&(typeof h.soloCover!=='boolean'||h.taken<=h.owner||h.taken<2)||
     h.personal!==undefined&&!integer(h.personal,0,h.owner)||
     !numeric(h.wait,0,h.owner*160)||!integer(h.handoffs,0,h.owner)||
     !numeric(h.hold,0,h.handoffs*160)||!integer(h.handmade,0,h.handoffs)||!numeric(h.skill,0,h.handmade)||
@@ -209,6 +210,7 @@ function validHour(g:Game,l:Ledger){
     h.extended!==undefined&&h.extended!==true)return false
   if(l.day!==g.day)return true
   if(g.phase==='planning'||g.pace==='day'&&g.closeHour!==g.openHour+1||h.start!==g.openHour*60||h.end>g.closeHour*60)return false
+  if(h.soloCover!==undefined&&(h.extended||g.time<h.end))return false
   if(h.simulated)return g.phase==='report'&&g.time>=g.closeHour*60
   if(h.extended)return g.time>=h.end
   return g.phase!=='open'||g.time<=h.end

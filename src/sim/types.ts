@@ -240,6 +240,7 @@ export interface FeaturedHour {
   owner: number
   personal?: number // owner also chose to prepare this many checks
   wait: number
+  soloCover?: boolean // cover the register during gaps in the team rota
   taken: number
   handoffs: number
   hold: number
