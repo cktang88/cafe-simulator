@@ -334,6 +334,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
         if(!started)nextEntrance-=walked
         const missed=started?Math.min(jump,walked):walked
         for(let t=0;t<missed&&a.stage!=='waiting';t+=.05)tick(a,Math.min(.05,missed-t))
+        // The visual clock just skipped part of this walk. Reconstruct
+        // its sensor too, before showing the first paused frame.
+        if(a.z< -7.51&&a.z> -10.02&&a.x<0){
+          const openFor=Math.min(missed,Math.max(.05,(a.z+10.02)/1.25))
+          leaves[0].advance(openFor,true,false)
+        }
       }
       wanted.add(a.key)
     }

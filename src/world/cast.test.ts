@@ -1012,6 +1012,26 @@ test('each member of a rapid three-ticket checkout takes a distinct turn at the 
   }
 })
 
+test('a mid-walk load restores the door before the first paused frame',async()=>{
+  const {startShift,minutesPerSecond}=await import('../sim/featured')
+  for(const pace of ['day','hour'] as const)for(let i=0;i<34;i++){
+    const {cast,g,find,arrivals,departures}=fixture(createGame(1))
+    g.pace=pace
+    assert.equal(startShift(g),null)
+    g.orders=[]
+    g.nextArrival=g.time+minutesPerSecond(g)*(8.75-i*.1)
+    const before=structuredClone(g)
+    cast.sync()
+    await Promise.resolve()
+    cast.animate(.1,false)
+    assert.deepEqual(g,before)
+    const a=find(g.approaching!)
+    assert(a)
+    doorClearance(a.position,arrivals,departures)
+    cast.dispose()
+  }
+})
+
 test('skip and reload include the time walk-ins spent crossing the room',async()=>{
   const {startShift,minutesPerSecond,skipLull}=await import('../sim/featured')
   const {MINUTES_PER_SECOND}=await import('../sim')
