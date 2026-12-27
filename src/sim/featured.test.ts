@@ -4,7 +4,7 @@ import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace
 import {atRegister} from './checkout'
 import {bookPickup} from './customers'
 import {cashChange,chooseEvent,closeDay,createGame,defaultHouse,finishLead,forecast,hire,launchCampaign,
-  MINUTES_PER_SECOND,nextDay,openDay,serveOrder,setHours,startOrder,takeOrders,tick,validateGame,type Game} from './index'
+  MINUTES_PER_SECOND,nextDay,openDay,schedule,serveOrder,setHours,startOrder,takeOrders,tick,validateGame,type Game} from './index'
 import {cents} from './common'
 
 function workHour(g:Game,delay=1,manual=false){
@@ -188,5 +188,25 @@ test('a trading month carries rota, daily decisions, training, ads, tips and sto
     assert.equal(g.history.length,i)
     assert(validateGame(JSON.parse(JSON.stringify(g))),'day '+i)
     assert.equal(nextDay(g),null)
+  }
+})
+
+test('working a single ticket never becomes a full-time afternoon behind a short shift',()=>{
+  for(const staffed of [true,false]){
+    const g=createGame(89)
+    if(staffed){
+      assert.equal(hire(g,'jo'),null)
+      assert.equal(schedule(g,'jo',7,8,'barista'),null)
+    }
+    assert.equal(startShift(g),null)
+    assert.equal(startOrder(g,g.orders[0].id),null)
+    tick(g,120)
+    assert(atBreak(g))
+    assert.equal(g.today.featured?.owner,1)
+    assert.equal(simulate(g),null)
+    const owner=g.today.served-(g.today.byEmployee?.jo??0)
+    assert.ok(owner>=3&&owner<=13,String(owner))
+    assert.ok(g.today.lost>20)
+    assert(validateGame(g))
   }
 })

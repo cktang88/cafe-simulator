@@ -6,7 +6,7 @@ import {chooseEvent} from './events'
 import {openDay,planNextWalkIn,tick} from './game'
 import {atBreak,oneHour,rememberHour} from './hourClock'
 import {remedies} from './remake'
-import {scorePrep,serveOrder,takeOrders} from './service'
+import {scorePrep,serveOrder,startOrder} from './service'
 import type {Game,Order,Result} from './types'
 
 export {atBreak,oneHour,minutesPerSecond} from './hourClock'
@@ -53,23 +53,22 @@ export function keepPlaying(g:Game):Result{
 // which the owner did no service stays staff-only. No sales are invented if
 // nobody worked. The projected handoffs still consume real ingredients,
 // tie up the fitted machines, occupy tables and earn tips at the usual rates.
-function work(g:Game,untouched:Set<string>,learned:Set<string>,miss:number){
+function work(g:Game,eligible:Set<string>,learned:Set<string>){
   const h=g.today.featured!
   if(!h.owner)return
   const wait=h.wait/h.owner
   const hold=h.handoffs?h.hold/h.handoffs:Infinity
   const pick=(o:Order,salt:number)=>preferenceRoll(o.id+' '+o.customer,salt+g.day)
-  let next:Order|undefined
   for(const o of [...g.orders]){
     if(o.status==='ready'&&o.assigned==='player'&&g.time>=o.readyAt+hold&&
       g.time<collectAt(o)&&!remedies(g,o)){
       serveOrder(g,o.id)
-    }else if(atRegister(o)&&!o.passed&&g.time>=o.arrivedAt+wait*(.6+.8*pick(o,125))){
-      if(pick(o,502)<miss)untouched.add(o.id)
-      if(!untouched.has(o.id))next??=o
+    }else if(atRegister(o)&&eligible.has(o.id)&&!o.passed&&g.time>=o.arrivedAt+wait*(.6+.8*pick(o,125))){
+      // Other tickets may have been deliberately left to the team.
+      // Never charge the entire line as a side effect of one acceptance.
+      startOrder(g,o.id)
     }
   }
-  if(next)takeOrders(g,next.id)
   if(!h.handmade)return
   for(const o of g.orders){
     if(o.assigned!=='player'||o.status!=='making'||o.remedy||learned.has(o.id))continue
@@ -87,8 +86,13 @@ function run(g:Game):Result{
   const h=g.today.featured!
   h.simulated=true
   const unserved=(g.today.lostByReason['Timed out']??0)+(g.today.lostByReason.Declined??0)
-  const miss=unserved/Math.max(1,h.taken+unserved)
-  const untouched=new Set<string>(),learned=new Set<string>(g.orders.map(o=>o.id))
+  // A quiet owner behind a busy cashier stays an occasional helper even
+  // after the cashier clocks out. Count real requests at the register,
+  // excluding passers-by who disliked the menu or couldn't find a seat.
+  const left=g.orders.filter(o=>atRegister(o)&&g.time-o.arrivedAt>2).length
+  const share=h.owner/Math.max(1,h.taken+unserved+left)
+  const eligible=new Set<string>(),observed=new Set<string>(),learned=new Set<string>(g.orders.map(o=>o.id))
+  let fraction=preferenceRoll(g.brand.name,g.day+4901)
   const through=g.closeHour*60+100
   while(g.phase!=='report'){
     if(g.event){
@@ -97,7 +101,16 @@ function run(g:Game):Result{
       // Prefer to decline optional commitments where both choices are free.
       if(!free.reverse().some(i=>!chooseEvent(g,i)))return 'A decision needs you at the counter.'
     }
-    work(g,untouched,learned,miss)
+    for(const o of g.orders){
+      if(!atRegister(o)||observed.has(o.id))continue
+      observed.add(o.id)
+      fraction+=share
+      if(fraction>=1){
+        fraction--
+        eligible.add(o.id)
+      }
+    }
+    work(g,eligible,learned)
     const now=g.time
     tick(g,(h.owner?.75:through-now)/MINUTES_PER_SECOND)
     if(!g.event&&(g.phase as string)!=='report'&&(g.time<=now||g.time>through))return 'Keep playing to finish the open orders.'
