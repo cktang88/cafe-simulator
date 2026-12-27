@@ -9,7 +9,7 @@ import {freeQty} from './inventory'
 import {forecast} from './customers'
 import {chooseEvent} from './events'
 import {nextChange,openDay,planNextWalkIn,stageWalkIns,tick} from './game'
-import {atBreak,minutesPerSecond,oneHour,rememberHour} from './hourClock'
+import {atBreak,hourCount,minutesPerSecond,oneHour,rememberHour} from './hourClock'
 import {remedies} from './remake'
 import {ownerUntil,passToTeam,registerWait,ringUp,scorePrep,serveOrder} from './service'
 import type {Game,Order,Result} from './types'
@@ -118,17 +118,26 @@ function work(g:Game,plan:WorkPlan,covering:boolean){
 
 function participation(g:Game){
   const h=g.today.featured!
-  const unserved=(g.today.lostByReason['Timed out']??0)+(g.today.lostByReason.Declined??0)
+  const lost=g.today.lostByReason
+  const unserved=(lost['Timed out']??0)+(lost.Declined??0)
   // A ticket waiting at the break is a chance to take the next order.
   // Don't count it once as ignored and again when it reaches the till.
   // People who didn't want anything on a working menu don't measure
   // attentiveness either. A shuttered menu leaves no evidence of pace.
   const opportunities=Math.max(1,h.taken+unserved)
   const audience=h.expected+(h.boost??0)
-  const sample=audience-Math.max(0,g.today.lost-unserved-(h.unavailable??0))
+  // The street forecast includes people the posted rules turn away.
+  // Count whole parties when removing them. If the sign changes at the
+  // break, a quiet sit-in morning cannot promise a full takeaway rush.
+  let blocked=0
+  if(g.house?.service==='here')blocked+=lost['Dine-in only']??0
+  if(g.house?.service==='takeaway')blocked+=lost['To go only']??0
+  if(g.house&&g.house.laptops!=='always')blocked+=lost['Laptop policy']??0
+  const visitors=blocked?hourCount(g):audience
+  const sample=visitors-Math.max(0,g.today.lost-unserved-(h.unavailable??0))
   // One or two sales alongside many menu refusals don't tell us the
   // proprietor could handle a rush after changing the board at the break.
-  const representative=h.taken>=.7*sample&&h.taken>=.5*audience
+  const representative=h.taken>=.7*sample&&h.taken>=.5*Math.max(1,visitors-blocked)
   const share=h.owner/Math.max(opportunities,representative?1:audience)
   return {unserved,representative,share}
 }

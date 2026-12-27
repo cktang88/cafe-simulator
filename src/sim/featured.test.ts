@@ -5,7 +5,7 @@ import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace
 import {atRegister} from './checkout'
 import {bookPickup} from './customers'
 import {buyStock,campaigns,margin,cashChange,chooseEvent,closeDay,createGame,defaultHouse,editProduct,finishLead,forecast,hire,launchCampaign,
-  MINUTES_PER_SECOND,nextDay,openDay,schedule,serveOrder,setHours,startOrder,takeOrders,tick,validateGame,type Game} from './index'
+  MINUTES_PER_SECOND,nextDay,openDay,schedule,serveOrder,setHours,setHouse,startOrder,takeOrders,tick,validateGame,type Game} from './index'
 import {cents} from './common'
 
 function workHour(g:Game,delay=1,manual=false){
@@ -455,6 +455,47 @@ test('several early shoppers passing on an affordable menu never count as ignore
   g.today.lostByReason['High prices']=(g.today.lostByReason['High prices']??0)+2
   assert.equal(simulate(g),null)
   assert.equal(g.today.lostByReason['Timed out']??0,0)
+  assert(validateGame(g))
+})
+
+test('the afternoon reflects who could order under the posted house rules',()=>{
+  for(const [seed,service,reason] of [
+    [1,'here','Dine-in only'],[3,'takeaway','To go only'],[155,'both','Laptop policy'],
+    [41,'here','Dine-in only'], // one other party could not get a seat
+  ] as const){
+    const g=createGame(seed)
+    g.brand.name='Monday '+seed
+    assert.equal(setHouse(g,{service,laptops:service==='both'?'never':'always'}),null)
+    workHour(g)
+    const h=g.today.featured!
+    assert((g.today.lostByReason[reason]??0)>=2)
+    assert(h.taken>0&&h.taken<h.expected/2)
+    assert.equal(h.owner,h.taken)
+    assert.equal(g.orders.length,0)
+    const estimate=projection(g)
+    const restored=JSON.parse(JSON.stringify(g))
+    assert.deepEqual(projection(restored),estimate)
+    assert.equal(simulate(restored),null)
+    assert.equal(restored.today.served,estimate.served)
+    assert(restored.today.served>h.taken)
+    assert.equal(restored.today.lostByReason['Timed out']??0,0,reason)
+    assert(validateGame(restored))
+  }
+})
+
+test('a lone sale can represent a sit-in shop but cannot cover a rush after the sign changes',()=>{
+  const g=createGame(56)
+  g.brand.name='Monday 56'
+  assert.equal(setHouse(g,{service:'here'}),null)
+  workHour(g)
+  assert.equal(g.today.featured!.taken,1)
+  assert.equal(g.today.lostByReason['Dine-in only'],5)
+  const unchanged=projection(g)
+  assert(!unchanged.reasons.some(r=>r.reason==='Timed out'))
+  assert.equal(setHouse(g,{service:'both'}),null)
+  assert.equal(simulate(g),null)
+  assert(g.today.served<=10)
+  assert((g.today.lostByReason['Timed out']??0)>0)
   assert(validateGame(g))
 })
 
