@@ -994,3 +994,41 @@ test('each member of a rapid three-ticket checkout takes a distinct turn at the 
     cast.dispose()
   }
 })
+
+test('skip and reload include the time walk-ins spent crossing the room',async()=>{
+  const {startShift,minutesPerSecond,skipLull}=await import('../sim/featured')
+  const {MINUTES_PER_SECOND}=await import('../sim')
+  for(const quality of [true,false])for(const advance of [0,5,9])for(const restore of [false,true]){
+    const {cast,g,find}=fixture(createGame(42),quality)
+    startShift(g)
+    const rate=minutesPerSecond(g)
+    g.orders=[]
+    g.nextArrival=g.time+rate*(advance+6)
+    g.nextIncident=g.time+60
+    const names=['Ed','Jordan','Alma']
+    const {customerPortrait}=await import('../sim/customers')
+    g.approaching=names[0]
+    g.walkIns=names.slice(1).map(customer=>({customer,after:.33,portrait:customerPortrait(customer)!}))
+    const run=async(seconds:number)=>{
+      for(let i=0;i<Math.round(seconds*20);i++){
+        cast.sync()
+        await Promise.resolve()
+        cast.animate(.05,true,1)
+        tick(g,.05*rate/MINUTES_PER_SECOND)
+      }
+    }
+    if(!restore)await run(1)
+    assert.equal(skipLull(g),null)
+    const saved=structuredClone(g)
+    cast.sync()
+    assert.deepEqual(g,saved)
+    await run(3)
+    for(const [i,name] of names.entries()){
+      const guest=find(name)
+      assert(guest,name)
+      const d=distance(guest.position,lane(i))
+      assert(d<.15,JSON.stringify({quality,advance,restore,name,d}))
+    }
+    cast.dispose()
+  }
+})

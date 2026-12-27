@@ -19,7 +19,7 @@ import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
 import {loading} from './readiness'
 import {castClock} from './castClock'
-import {approaches,approachingPickup} from './entrances'
+import {approaches,approachingPickup,walkSeconds} from './entrances'
 import {crewJobs,beginDuty,equipDuty,type CrewJob} from './crew'
 import {staffStep} from './activeCup'
 import {dirtyTables} from './usedDishes'
@@ -95,7 +95,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
   const elapsed=castClock()
   const forecast=approaches()
   let now=0,nextEntrance=0,nextShift=0,retryAt=Infinity,alive=true,dirty=true,initial=true,signature=''
-  let reducedClock=0
+  let reducedClock=0,lastMinute=g.time
   const terminal=paymentReader(l.actors)
   let atTill:Order|undefined, paying:Actor|undefined, tap=0
   let previousLine:string[]=[], receipted:string[]=[]
@@ -220,6 +220,13 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     // here. Start their actual walk from the street near collection.
     const line=g.orders.some(o=>o.pickupAt!==undefined)?g.orders.filter(o=>approachingPickup(g,o)):g.orders
     const coming=forecast(g)
+    // A skip crosses minutes while the display clock is stationary. A
+    // reload can also open partway through an approach. Reconstruct only
+    // that walk, never a second order or a second simulation tick.
+    const rate=minutesPerSecond(g)
+    const jump=(g.time-lastMinute)/rate
+    lastMinute=g.time
+    const resume=initial||jump>2.4
     const concern=(o:Order)=>o.status==='ready'&&!!cupProblem(g,o,character(o)==='particular')
     for(const o of line){
       const a=people.get(o.customer)
@@ -232,7 +239,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const current=[g.day,g.phase,selected?.id,...g.orders.map(o=>o.id+o.status+Number(approachingPickup(g,o))+o.paid+o.checkoutAt+o.calledBackAt+o.assigned+(o.reply??'')+(o.remedy??'')+staffStep(o,g.time)),
       ...coming.map(o=>'next:'+o.customer),
       ...g.guests.map(q=>q.customer+activityNow(g,q)+(q.shortened?'!':'')),...staff.map(e=>e.id+e.role)].join('|')
-    if(!initial && current===signature && now<retryAt)return
+    if(!resume && current===signature && now<retryAt)return
     retryAt=Infinity
     signature=current
     const wanted=new Set<string>()
@@ -306,11 +313,16 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       a.pastime=undefined
       a.pickup=distance(a,lane(0))<.58||distance(a,pickup.at)<.38
     }
+    let previousWalk=Infinity
     for(const q of coming){
       if(back>=8)break
+      const started=people.has(q.customer)
+      const walked=resume?Math.min(previousWalk-.61,walkSeconds-(q.arrivedAt-g.time)/rate):0
+      previousWalk=walked
+      if(!started&&walked>0)nextEntrance=Math.min(nextEntrance,now)
       // Stagger groups at the door. They keep their place while the
       // previous customer steps through.
-      if(!people.has(q.customer)&&now<nextEntrance){
+      if(!started&&now<nextEntrance){
         retryAt=nextEntrance
         continue
       }
@@ -319,6 +331,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       if(!a)continue
       a.incoming=true
       a.main=false
+      if(walked>0){
+        if(!started)nextEntrance-=walked
+        const missed=started?Math.min(jump,walked):walked
+        for(let t=0;t<missed&&a.stage!=='waiting';t+=.05)tick(a,Math.min(.05,missed-t))
+      }
       wanted.add(a.key)
     }
     for(const q of party) {
