@@ -92,6 +92,8 @@ test('restore custom paint even when matching made it identical to a preset',()=
   const palette=houseStyles(after,color,[plan,custom])
   assert.equal(palette.active?.name,'Oak & linen')
   assert.deepEqual(palette.original,custom.design)
+  const turned=detail({...plan,design:after},6,{turns:2,corner:35})
+  assert.deepEqual(houseStyles(after,color,[plan,custom,{...plan,design:after},turned]).original,custom.design)
   assert.deepEqual(houseStyles({...after,corner:14},color,[plan,custom,{...plan,design:after}]).original,
     {...custom.design,corner:14})
   assert.equal(houseStyles({...after,ink:'#32effe'},color,[plan,custom]).matched,false)

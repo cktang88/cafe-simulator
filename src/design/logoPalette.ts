@@ -72,9 +72,12 @@ export function houseStyles(d:InteriorDesign,color:string,before:Plan[]){
     let current=d
     for(let i=before.length-1;i>=-1;i--){
       const prior=before[i]?.design
+      // Layout and per-piece edits can leave many copies of the same
+      // palette in the book. Keep looking for the actual color change.
+      if(prior&&same(current,prior))continue
       // A previously customized swatch can become indistinguishable from
       // a collection after matching. Prefer the player's actual swatch.
-      if(prior&&same(current,logoPalette(prior,color))&&!same(current,prior)){
+      if(prior&&same(current,logoPalette(prior,color))){
         source=prior
         break
       }
