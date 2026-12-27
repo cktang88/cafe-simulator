@@ -128,17 +128,21 @@ export function cloth(k:Fixture,pos:XYZ,angle=0,tint=0xd9c6a6) {
 
 export function glassJar(k:Fixture,pos:XYZ,kind:number,contents:'leaves'|'cocoa'|'sugar') {
   k.at(pos,origin,()=>{
-    const rand = seeded(kind*838+44)
+    // The two sugar canisters have independent fill levels. Preserve
+    // their identities when a different size espresso machine is fitted.
+    const rand = seeded(kind*838+44+(contents==='sugar'?pos[0]*11:0))
     const color = [0x7d7934,0x973038,0xe3b655,0x753619,0xfbead1][kind%5]
     const level = 72+rand()*39
     k.lathe('glass',silver,origin,[
-      [40,1],[44,2],[47,8],[47,112],[46,119],[42,126],[37,129],[36,139],
+      [40,0],[44,.6],[47,8],[47,112],[46,119],[42,126],[37,129],[36,139],
     ],25)
     k.ring('crystal',silver,[0,6,0],44,2.7)
     k.ring('crystal',silver,[0,130,0],38,2.2)
     k.lathe('steel',brass,origin,[[35,133],[38,133],[40,135],[40,147],[39,149],[35,150],[0,150]],24)
     k.ring('gloss',brass,[0,146,0],40,.9,24)
-    k.shadow([0,.25,0],121,121)
+    // Let daylight fall off beyond the 47 mm glass rim, including the
+    // shadow seen through the heavy transparent foot.
+    k.shadow([0,.45,0],158,158)
     const radius = contents==='leaves'?39:43.5
     k.lathe('dry',color,origin,[[0,6],[37,6],[radius,9],[radius,level],[0,level]],24)
     if (contents==='leaves') {

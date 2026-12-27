@@ -10,7 +10,7 @@ import {washup} from './washup'
 import {casework,menuTexture} from './casework'
 import {unwrapWorktop,worktop} from './worktop'
 import * as T from 'three'
-import {ball,batch,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,shade,shape,vec,type Point} from './build'
+import {ball,batch,batchContacts,box,cyl,glass,group,lathe,line,mat,model,pbr,place,plane,random,shade,shape,vec,type Point} from './build'
 import {grid,type Palette} from './interior'
 import {bookshelf} from './furnish'
 import {smallVase} from './posy'
@@ -28,13 +28,26 @@ function bell(parent:T.Group,m:Palette,x:number,z:number){
 }
 export function saucer(parent:T.Group,m:T.Material,x:number,y:number,z:number,scale=1){
  const t=group(parent,x,y,z);t.scale.setScalar(scale)
- lathe(t,m,[[0,.001],[.043,.001],[.045,.004],[.059,.006],[.081,.016],[.084,.019],[.084,.021],[.082,.023],[.079,.022],[.059,.014],[.044,.01],[0,.008]],40)
+ lathe(t,m,[[0,.003],[.037,0],[.041,0],[.046,.004],[.059,.006],[.081,.016],[.084,.019],[.084,.022],[.081,.023],[.059,.015],[.041,.012],[0,.012]],40)
 }
 export function mug(parent:T.Group,m:T.Material,x:number,y:number,z:number,angle=0){
  const t=group(parent,x,y,z,angle)
- lathe(t,m,[[0,.002],[.027,.002],[.03,.001],[.032,.002],[.035,.005],[.04,.013],[.044,.034],[.045,.073],[.044,.074],[.041,.074],[.04,.072],[.039,.03],[.036,.018],[.03,.011],[0,.009]],28)
+ lathe(t,m,[[0,.002],[.027,.002],[.03,0],[.032,.001],[.035,.005],[.04,.013],[.044,.034],[.045,.073],[.044,.074],[.041,.074],[.04,.072],[.039,.03],[.036,.018],[.03,.011],[0,.009]],28)
  line(t,m,[[.043,.06,0],[.061,.062,0],[.071,.051,0],[.067,.034,0],[.042,.02,0]],.005,7,11)
  return t
+}
+// Each foot seats on the 12 mm high flat well below it. Keep the
+// cup's contact on the top plate and both bottom shadows on the counter.
+export function barCupSet(g:T.Group,ceramic:T.Material){
+ const count=6,well=.012
+ for(let i=0;i<count;i++)saucer(g,ceramic,-.407,barY+well*i,.194)
+ mug(g,ceramic,-.406,barY+count*well,.197,.53)
+ mug(g,ceramic,-.509,barY,.067,-1.5)
+ const contacts=group(g,0,barY,0)
+ shade(contacts,-.407,0,.194,.18,.18,.91,.55)
+ shade(contacts,-.509,0,.067,.128,.128,.91,.55)
+ shade(contacts,-.406,well*count,.197,.103,.103,.91,.55)
+ batchContacts(contacts)
 }
 function brassCase(g:T.Group,m:Palette){
  const frame=group(g,1.755,barY,-.022)
@@ -91,10 +104,7 @@ export function fixtures(m:Palette,state:Game,watch?:OnPrint,live?:T.Group,selec
  box(g,m.brass,-1.26,.957,.484,7.285,.012,.012)
  brassCase(g,m)
  bell(g,m,.942,.203)
- for(let i=0;i<6;i++)saucer(g,m.ceramic,-.407,barY+.016*i,.194)
- mug(g,m.ceramic,-.406,barY+.088,.197,.53)
- mug(g,m.ceramic,-.509,barY+.002,.067,-1.5)
- shade(g,-.4,barY,.195,.277,.254,.73)
+ barCupSet(g,m.ceramic)
  const pos=group(g,...registerPosition,-.42)
  box(pos,m.iron,0,.016,0,.156,.028,.139,.008)
  box(pos,m.iron,0,.093,-.015,.06,.156,.038)
