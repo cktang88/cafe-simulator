@@ -19,9 +19,12 @@ export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>v
   if(costs.interest)bills.push('interest')
   if(costs.power)bills.push('utilities')
   const due=new Intl.ListFormat('en').format(bills)
+  const shift=g.closeHour-g.openHour===1?'Your shop closes after one hour.':
+    oneHour(g)?'After one hour, simulate to close or keep playing.':
+    'Play until close. Pick One hour for a shorter shift.'
   const notes:Record<typeof page,[LucideIcon,string,string][]>={
     Service:[
-      planning?[DoorOpen,'Open café',oneHour(g)?'Try a test pour first. Play one hour, then simulate to close or keep playing.':'Try a test pour first. You’ll play until close. Pick One hour for a shorter shift.']:
+      planning?[DoorOpen,'Open café','Try a test pour at Espresso or Tea. '+shift]:
         [MessageCircle,'Meet your guest','Pick a portrait or use ↑ ↓. Tap the name on the ticket to chat. Time pauses.'],
       [Coffee,'Prepare the order','Quick prep takes payment and starts the order. Time each step in Make by hand for tips.'],
       [HandPlatter,'Serve while it’s fresh','Tap Serve when ready. Guests can also collect on their own. Enter starts or serves one order.'],

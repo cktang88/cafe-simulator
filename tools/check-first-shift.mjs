@@ -52,7 +52,7 @@ try{
     await shot('entry-'+width)
     await tap(width>height&&height<560?'How to play':/First shift guide/)
     await dialog.waitFor()
-    assert.match(await dialog.innerText(),/test pour/i)
+    assert.match(await dialog.innerText(),/test pour at Espresso or Tea/i)
     assert.match(await dialog.innerText(),/one hour/i)
     await dialog.getByRole('img',{name:'Matcha tonic',exact:true,includeHidden:true}).waitFor({state:'attached'})
     for(const label of ['Service','Rush','Floor','Office']){
@@ -89,6 +89,20 @@ try{
     await dialog.waitFor({state:'hidden'})
   }
   await page.setViewportSize({width:390,height:844})
+  // A shop open for exactly one hour reaches closing directly.
+  const hours=async value=>{
+    await tap(/^Set hours/)
+    await page.getByRole('combobox',{name:'Close',exact:true}).selectOption(String(value))
+    await tap('Close panel')
+  }
+  await hours(game.openHour+1)
+  assert.equal(await button('Full day').count(),0)
+  await tap(/First shift guide/)
+  await dialog.waitFor()
+  assert.match(await dialog.innerText(),/closes after one hour/i)
+  assert.doesNotMatch(await dialog.innerText(),/simulate to close/i)
+  await tap('Back to café')
+  await hours(game.closeHour)
   await tap('Open café')
   await tap('Pause')
   for(const [width,height] of [[320,568],[568,320],[667,375],[844,390],[390,844]]){
