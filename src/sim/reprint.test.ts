@@ -7,6 +7,7 @@ import {
 } from './index'
 import {inbound,retailRoom} from './deliveries'
 import {bookPickup} from './customers'
+import {repeatCandidates,removeProduct} from './products'
 import {reprintQuote,reprint} from './reprint'
 import {displayGoods,setSpotlight} from './merchandising'
 import {setBranding} from './merchRuns'
@@ -51,8 +52,10 @@ test('a new paid print joins the original on the shelf and takes the refill only
   assert.equal(g.money,cash-p.cost*2)
   assert.equal(g.today.supplies,p.cost*2)
   assert.equal(g.today.waste,0)
+  const refill=reprintQuote(g,original,4)
   const more=run(g,4)
   assert.equal(more,p)
+  assert(reprint(g,original.id,4,false,refill.confirmation),'a stale refill cannot be charged twice')
   assert.equal(p.stock,6)
   assert.equal(g.products.length,count+1)
   assert.equal(g.money,cash-p.cost*6)
@@ -167,11 +170,43 @@ test('a standing order survives selling the final piece and can move without rec
   assert.equal(mug(rollover).stock,8)
   assert(previousPrint(mug(rollover),rollover.brand))
   const p=run(g,2,true)
-  assert(!mug(g).printed)
+  assert(previousPrint(mug(g),g.brand))
+  assert.equal(reprintQuote(g,mug(g),1).target.id,p.id)
   closeDay(g)
+  assert(!repeatCandidates(g).some(row=>row.id==='mug'))
   nextDay(g)
   assert.equal(p.stock,8)
   assert(!previousPrint(p,g.brand))
   assert.equal(mug(g).stock,0)
+  assert(previousPrint(mug(g),g.brand))
+  assert.equal(removeProduct(g,'mug'),null)
+  assert(g.products.includes(p))
+  assert(validateGame(g))
+})
+
+test('a sold-out edition remains distinct until its companion plate is retired',()=>{
+  const g=start()
+  mug(g).stock=3
+  const p=run(g,3,true)
+  assert.equal(openDay(g),null)
+  assert.equal(dismissOrder(g,g.orders[0].id),null)
+  const sell=()=>{
+    assert(bookPickup(g,'merch'))
+    const id=g.orders.at(-1)!.id
+    assert.equal(startOrder(g,id),null)
+    assert.equal(finishOrder(g,id,1),null)
+    assert.equal(serveOrder(g,id),null)
+  }
+  sell()
+  assert.equal(mug(g).stock,0)
+  assert(previousPrint(mug(g),g.brand))
+  assert.equal(reprintQuote(g,mug(g),2).target,p)
+  sell()
+  assert.equal(p.stock,0)
+  assert.equal(setRefill(g,p.id,0),null)
+  assert.equal(removeProduct(g,p.id),null)
+  assert(!mug(g).printed)
+  assert.equal(orderMerch(g,'mug',1),null)
+  assert.deepEqual(mug(g).printed,g.brand)
   assert(validateGame(g))
 })

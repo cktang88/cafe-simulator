@@ -60,3 +60,12 @@ function artwork(b:Brand,e?:Edition){
 export function previousPrint(p:Product,shop:Brand){
   return !!p.printed&&artwork(p.printed,p.edition)!==artwork(shop,p.edition)
 }
+
+// A different impression is a new item for the till, the shelf and the
+// sales history. If the same current edition already exists, refill it.
+export function sameBlank(p:Product,q:Product){
+  const a=p.edition,b=q.edition
+  return p.base===q.base&&p.color.toLowerCase()===q.color.toLowerCase()&&
+    (a?.style??'house')===(b?.style??'house')&&a?.size===b?.size&&
+    a?.lettering===b?.lettering&&a?.motif===b?.motif&&a?.ink?.toLowerCase()===b?.ink?.toLowerCase()
+}

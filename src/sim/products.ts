@@ -1,6 +1,6 @@
 import { dawnWindow, restMinutes } from './dawnBake'
 import { inbound, printGoods, printLocked } from './deliveries'
-import { validEdition } from './merchPrint'
+import { previousPrint, sameBlank, validEdition } from './merchPrint'
 import { validPour } from './pours'
 import { bakeryToppings, bases, BATCH_SIZE, DAWN_MINUTES, flavors, MAX_PRODUCTS, MAX_SPECIALS, toppings } from './catalog'
 import { canSpend, cents, formatTime, log, money } from './common'
@@ -151,6 +151,11 @@ export function removeProduct(g: Game, id: string): Result {
     return 'Sell remaining stock before removing this design.'
   if (g.orders.some(o => o.items.some(i => i.productId === id))) return 'Finish existing orders first.'
   g.products = g.products.filter(p => p.id !== id)
+  if(product.category==='merch'){
+    for(const p of g.products){
+      if(p.printed&&sameBlank(product,p)&&!printLocked(g,p))delete p.printed
+    }
+  }
   return null
 }
 
@@ -271,6 +276,10 @@ export function repeatCandidates(g: Game) {
     const sold = g.today.byProduct[p.id] ?? 0
     if (!sold || p.temp || p.refill || !p.enabled || p.stock || inbound(g,p.id,'merch') || p.price <= p.cost || !withinReach(p)) return []
     const baked = p.category === 'bakery'
+    // A standing refill moved to the current edition already covers
+    // this line. Don't offer to reopen the earlier run at closing.
+    if (!baked && previousPrint(p,g.brand) && g.products.some(q=>
+      q!==p && q.enabled && q.refill && sameBlank(q,p) && !previousPrint(q,g.brand))) return []
     if (baked && sold < BATCH_SIZE * 2/3) return []
     const target = baked ? Math.max(1, Math.min(4, Math.floor(sold/BATCH_SIZE))) : Math.min(4, sold)
     const quantity = baked ? target * BATCH_SIZE : target

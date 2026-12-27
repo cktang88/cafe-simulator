@@ -1,5 +1,5 @@
 import {ingredients} from './catalog'
-import {previousPrint,printProof} from './merchPrint'
+import {previousPrint,printProof,sameBlank} from './merchPrint'
 import {canSpend,cents,formatTime,log,money,spend} from './common'
 import type {Game,Ingredient,Order,Product,Result} from './types'
 
@@ -46,12 +46,18 @@ export function packsShort(g:Game,i:Ingredient){
   return Math.max(0,Math.ceil((s.par-s.qty)/i.pack)-inbound(g,i.id))
 }
 
-export function printLocked(g:Game,p:Product){
-  // A standing order for an older design keeps that exact ink even
-  // when the last piece sells the evening before replenishment.
+export function printCommitted(g:Game,p:Product){
   return p.category==='merch'&&!!(p.stock||inbound(g,p.id,'merch')||
-    p.refill&&previousPrint(p,g.brand)||
     g.orders.some(o=>o.items.some(line=>line.productId===p.id)))
+}
+
+export function printLocked(g:Game,p:Product){
+  if(printCommitted(g,p))return true
+  if(p.category!=='merch'||!p.printed)return false
+  // A standing order keeps its own ink after the final piece sells.
+  // When two editions coexist, keep both plates distinct even once one
+  // sells out. Either empty design can still be retired in the editor.
+  return !!p.refill||previousPrint(p,g.brand)&&g.products.some(q=>q!==p&&sameBlank(p,q))
 }
 
 // Packing removes pieces from the sales floor. Keep their storage

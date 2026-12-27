@@ -18,7 +18,7 @@ import {clearRecipe,keepRecipe,recoverRecipe} from './recipeDraft'
 import {printColors} from '../design/contrast'
 import { ArrowLeft, BookOpen, Check, ChevronRight, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
 import {resolveDesign} from '../sim/design'
-import {inbound,printLocked,retailRoom,retailSpace} from '../sim/deliveries'
+import {inbound,printCommitted,printLocked,retailRoom,retailSpace} from '../sim/deliveries'
 import {pullTray} from '../sim/oven'
 import {unloadAt} from '../sim/products'
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
@@ -647,7 +647,8 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
               <Picker name="Topping" value={item.topping} options={baking ? bakeryToppings : toppings} onChange={topping => setRecipe({...recipe, topping})}/>
             </div>}
           </>}
-          {locked&&<p className="mg-copy">This print run is committed. Create a variation to change the color or artwork.</p>}
+          {locked&&<p className="mg-copy">{printCommitted(game,existing)?'This print run is committed.':
+            existing.refill?'Turn off the morning refill to retire this print.':'This design keeps its previous print.'} Create a variation to change the color or artwork.</p>}
           {merchandising && !locked && <div className="mg-stack mg-tight">
             <span className="mg-field">Color</span>
             <div className="mg-row mg-wrap mg-swatches" role="group" aria-label="Merchandise color">
@@ -674,7 +675,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
           {editing && !setup && !isDrink(item.category) && tab === 'menu' && <LinkButton onClick={() => go(item.category)}>
             {baking ? 'Bake a batch' : 'Order more goods'}
           </LinkButton>}
-          {editing && !locked && <div className="mg-between">
+          {editing && (!locked||!existing.refill&&!printCommitted(game,existing)) && <div className="mg-between">
             {confirm ? <>
               <span className="mg-copy">Delete this item?</span>
               <div className="mg-row">
