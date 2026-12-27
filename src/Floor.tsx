@@ -28,8 +28,10 @@ import './focusHour.css'
 import {CounterCaption,Speaker} from './Conversation'
 import {amountDue,discount} from './sim/cupCheck'
 import {remedies} from './sim/remake'
+import {nextSeconds} from './quietPace'
 
 type Props=PanelProps&{
+ playback:number,stopFast:()=>void,exploring:(walking:boolean)=>void,
  setup?:boolean
  opening?:string,entered:()=>void,
  speaker?:string,notice?:{text:string;receipt?:Receipt},
@@ -346,17 +348,19 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  </section></div>
 }
 
-function NextArrival({game:g,paused,speed,change}:Props){
+function NextArrival({game:g,paused,speed,playback,stopFast,change}:Props){
  if(g.phase==='closing')return <div className="next">Closing up</div>
  const quiet=lull(g)
  if(!quiet||paused)return <div className="next">{g.nextArrival>=g.closeHour*60?'No more walk-ins':'Service paused'}</div>
  const rate=minutesPerSecond(g)*speed
- const time=Math.max(1,Math.ceil((quiet.until-g.time)/rate))
+ const time=nextSeconds(g,speed,playback)
  const label=quiet.walkIn?'Next guest in '+time+'s':quiet.until<g.closeHour*60?'Hour ends in '+time+'s':'No more walk-ins'
  const skip=quiet.stop-g.time>2.5*rate
  return <div className="next">
    <BellRing size={16}/>{label}
-   {skip&&<button aria-label="Skip quiet time" title="Skip quiet time" onClick={()=>change(()=>skipLull(g))}>
+   {speed!==playback?<button aria-label="Turn off quiet time speedup" title="Back to normal speed" onClick={stopFast}>
+     <FastForward size={16}/>Auto {playback}×
+   </button>:skip&&<button aria-label="Skip quiet time" title="Skip quiet time" onClick={()=>change(()=>skipLull(g))}>
      <FastForward size={16}/>Skip
    </button>}
  </div>
@@ -392,6 +396,7 @@ export function Floor(props:Props){
  const [watch,setWatch]=useState(false)
  const service=floor&&(g.phase==='open'||g.phase==='closing')
  const [explore,walk]=useState(false)
+ useEffect(()=>props.exploring(explore),[explore,props.exploring])
  const [spot,aimAt]=useState<Spot|null>(null)
  const [unavailable,offline]=useState(false)
  const [seen,acknowledge]=useState(false)
@@ -478,7 +483,7 @@ export function Floor(props:Props){
  },[watch,service,explore,planning,props.tab,props.call,props.batch,props.handoff,props.take,tray,line,go,back,unavailable,floor,o,position,g.orders.length])
  // Mount the shop as soon as the owner signs the lease. The setup
  // book obscures controls and the simulation stays in planning.
- const world=<World watch={watch&&service&&!props.opening} onGuest={props.opening?id=>{if(id===props.opening)props.entered()}:undefined} speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ const world=<World watch={watch&&service&&!props.opening} onGuest={props.opening?id=>{if(id===props.opening)props.entered()}:undefined} speaker={props.speaker} onSpot={aimAt} speed={props.playback} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  if(props.setup)return <div className="floor setup-view">{world}</div>
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
  {world}

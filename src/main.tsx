@@ -14,6 +14,7 @@ import './game.css'
 import { ArrowRight,Check,Coffee,Settings2,Volume2,VolumeX,X, CircleHelp, DoorClosed } from 'lucide-react'
 import {openStore,type Save,type WriteState} from './state'
 import {preference,setPreference} from './preferences'
+import {quietPace} from './quietPace'
 import {sound,prepCue} from './audio'
 import {advanceMorning} from './sim/opening'
 import {remedies} from './sim/remake'
@@ -73,6 +74,9 @@ function App(){
    returnAfterSheet.current=null
  },[popup])
  const [speed,setSpeed]=useState(1)
+ const [quickLulls,chooseLulls]=useState(()=>preference('quiet')==='fast')
+ const setQuickLulls=(fast:boolean)=>{chooseLulls(fast);setPreference('quiet',fast?'fast':'normal')}
+ const [exploring,explore]=useState(false)
  const [paused,pause]=useState(g.phase==='open'||g.phase==='closing')
  const [edit,setEdit]=useState(false)
  const cancelBrand=()=>{clearSketch();setEdit(false)}
@@ -132,6 +136,8 @@ function App(){
    if(manual&&reserved?.status!=='waiting'&&reserved?.status!=='making')make('')
  },[manual,reserved?.status])
  const locked=!!(popup||tab||g.event||hourBreak||discard!==null||prep||!playing||(room!=='floor'&&!watchOven))
+ const auto=quickLulls&&room==='floor'&&!exploring&&!paused&&!locked&&!opening&&!toast?.service
+ const playback=quietPace(g,speed,auto)
  const msg=(text:string,service=false)=>{
    flash({text,service})
  }
@@ -287,7 +293,7 @@ function App(){
      const seq=g.sequence,served=g.today.served,lost=g.today.lost,away=g.today.dining?.away??0
      const working=g.orders.filter(o=>o.status==='making'||o.status==='packed')
      const listening=g.orders.filter(o=>o.assigned!=='player'&&o.missedCall&&o.calledBackAt===undefined)
-     tick(g,Math.min(.5,(now-last)/1000)*speed*minutesPerSecond(g)/MINUTES_PER_SECOND);last=now
+     tick(g,Math.min(.5,(now-last)/1000)*playback*minutesPerSecond(g)/MINUTES_PER_SECOND);last=now
      if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.arrival()
      if(speed<=2)for(const o of listening){
        if(o.calledBackAt!==undefined)sound.call(o,()=>g.orders.includes(o))
@@ -306,7 +312,7 @@ function App(){
      draw()
    },100)
    return ()=>clearInterval(t)
- },[g,locked,paused,live,speed,prep,opening])
+ },[g,locked,paused,live,speed,prep,opening,playback])
  useEffect(()=>{
    const handle=(e:KeyboardEvent)=>{
      if(e.key==='Tab'||e.key.startsWith('Arrow'))pointerControl.current=null
@@ -339,7 +345,7 @@ function App(){
    flash(null)
    setSave(s);restart();setTab(s.stage==='menu'?'menu':'');show('');setEdit(false);visit('floor')
    make('');ask(null);select('');pause(s.game.phase==='open'||s.game.phase==='closing')
-   setSpeed(1);setEditing(false);setDirty(false)
+   setSpeed(1);explore(false);setEditing(false);setDirty(false)
  }
  const controls=<div className="tools">
  <button className="glass circle" aria-label={sound.enabled?'Mute sound':'Enable sound'} title={sound.enabled?'Mute sound':'Enable sound'} onClick={()=>{sound.enabled=!sound.enabled;sound.save();draw()}}>{sound.enabled?<Volume2 size={20}/>:<VolumeX size={20}/>}</button>
@@ -357,7 +363,7 @@ function App(){
  }} close={cancel}/>
  else if(tableTalk)sheet=<TableTalk fromBook={tab==='policies'} g={g} name={popup.slice(6)} change={change} close={cancel}/>
  else if(popup==='settings')sheet=<Settings save={save} notify={msg} render={draw} close={cancel} replace={replace} state={saveState.current} recovery={store.recovery} quality={quality} setQuality={setQuality}
-   inside={playing} speakers={playing&&!manual&&!tab&&!g.event&&(g.phase==='open'||g.phase==='planning')?()=>{cancel();go('policies')}:undefined}/>
+   quickLulls={quickLulls} setQuickLulls={setQuickLulls} inside={playing} speakers={playing&&!manual&&!tab&&!g.event&&(g.phase==='open'||g.phase==='planning')?()=>{cancel();go('policies')}:undefined}/>
  else if(popup==='journal'||popup==='reviews')sheet=<Journal g={g} reviews={popup==='reviews'}/>
  else if(popup==='guide')sheet=<Guide game={g} ticket={ticket} close={cancel}/>
  else if(popup==='closing'){
@@ -413,7 +419,7 @@ function App(){
    select(ticket.id);make(ticket.id)
    if(ticket.checkoutAt!==undefined)msg(ticket.customer+' · Hand prep after payment',true)
  }
- }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
+ }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed} playback={playback} stopFast={()=>setQuickLulls(false)} exploring={explore}
  open={()=>{
    const help=openingHelp(g)
    if(help){go(help.tab);return}

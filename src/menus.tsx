@@ -35,8 +35,9 @@ export {Situation} from './Situation'
 
 export {Journal} from './Journal'
 
-export function Settings({close,render,quality,setQuality,inside,speakers,...files}:SaveProps&{
+export function Settings({close,render,quality,setQuality,inside,speakers,quickLulls,setQuickLulls,...files}:SaveProps&{
  close:()=>void,render:()=>void,quality:boolean,setQuality:(b:boolean)=>void,inside:boolean,speakers?:()=>void,
+ quickLulls:boolean,setQuickLulls:(enabled:boolean)=>void,
 }){
  const update=()=>{sound.save();render()}
  const room=inside?files.save.game.house?.music??'soft':null
@@ -71,6 +72,9 @@ export function Settings({close,render,quality,setQuality,inside,speakers,...fil
  </section>
  <div className="row"><Lightbulb size={17}/> Animated lighting & guests<button className="mini" aria-label="Animated lighting and guests"
     aria-pressed={quality} onClick={()=>setQuality(!quality)}>{quality?'On':'Off'}</button></div>
+ <div className="row"><SkipForward size={17}/> Speed up quiet time
+   <button className="mini" aria-label="Speed up quiet time" aria-pressed={quickLulls}
+     onClick={()=>setQuickLulls(!quickLulls)}>{quickLulls?'4×':'Off'}</button></div>
  {files.recovery===null&&<SaveFiles {...files}/>}
  <button className="solid wide" onClick={close}><Check size={18}/> Done</button></>
 }
