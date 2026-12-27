@@ -478,7 +478,10 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     if (done) return
     age += dt
     step = T.MathUtils.damp(step, walking && role !== 'seated' ? 1 : 0, 14, dt)
-    speech = T.MathUtils.damp(speech, talking ? 1 : 0, 10, dt)
+    // A paused refocus can land in the middle of a syllable and show it
+    // for several seconds. Settle the lips and arm together for listening.
+    speech = !dt && !talking && root.userData.holdPose ? 0 :
+      T.MathUtils.damp(speech, talking ? 1 : 0, 10, dt)
     const time = age + 9 * seed
     // The recorded talk clip includes an expansive two-handed gesture.
     // Mix the resting posture back in for a small exchange at a counter.

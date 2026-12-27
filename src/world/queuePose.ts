@@ -14,7 +14,7 @@ const {sin,cos}=Math
 const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 type Waiting=TableMoment & {
   customer?:string; activity?:string; task?:string; patience?:number; ready?:boolean; checking?:boolean; speech?:number
-  cupGlance?:number
+  cupGlance?:number; holdPose?:boolean; atTill?:boolean
 }
 
 function wristwatch(bone:T.Object3D,rig:string){
@@ -47,7 +47,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   const offset=v(-.042,-.105,tall?.055:.0505)
   let visitor='',tone:ReturnType<typeof character>='easygoing',phase=0
   let weight=0,check=0,call=0,speak=0,fold=0,turn=0,dominant=1,habit=0,shift=0,glance=0
-  let speakingFor=0,issue=0,wait=0,pace=0,clasp=0,pocket=0
+  let speakingFor=0,issue=0,wait=0,pace=0,clasp=0,pocket=0,listen=0
+  let inflection=0,emphatic=false
   const sleevePoint=v(0,0,0),joint=new T.Quaternion(),local=v(0,0,0)
   let device:T.Group|undefined,watch:T.Group|undefined
   // Three skips writing a captured track if consecutive samples match.
@@ -82,8 +83,9 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const wrist=actor.getObjectByName(side+'Hand')!
     const goal=v(0,0,0),target=v(0,0,0),pole=v(0,0,0),hand=new T.Quaternion()
     const across=handAxes(v(-s,-.23,-.17),v(-s*.21,-.22,-1))
-    const open=handAxes(v(-s*.32,.29,1),v(-s*.67,.69,-.27))
-    const close=handAxes(v(-s*.83,.52,.52),v(-s*.24,.6,-1))
+    const open=handAxes(v(-s*.61,.39,.73),v(-s*.86,.21,-.65))
+    const close=handAxes(v(-s*.93,.37,.53),v(-s*.48,.28,-1))
+    const accent=handAxes(v(-s*.65,.27,.86),v(-s*.31,.87,-.47))
     const offer=handAxes(v(-s*.19,.29,1),v(-s*.31,1,-.16))
     const relaxed=handAxes(v(-s*.135,-.95,.18),v(-s,0,-.26))
     const under=handAxes(v(-s*.783,-.632,.091),v(-s*.14,.23,-1))
@@ -93,7 +95,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const hip=handAxes(v(-.903,.231,-s*.329),v(.068,-.729,-s*.73))
     const read=handAxes(v(-.74,.13,.64),v(-.16,-.84,.41))
     const angle=new T.Quaternion()
-    const gesturingElbow=v(.445*s,-.62,-1)
+    const gesturingElbow=v(.398*s,-.69,-1)
+    const along=v(1,0,0),align=new T.Quaternion()
     const forearm=actor.getObjectByName(side+'Forearm')!
     const chain:T.Object3D[]=[]
     for(let b:T.Object3D|null=forearm;b&&b!==actor;b=b.parent)chain.unshift(b)
@@ -106,10 +109,10 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       let shape:'chat'|'phone'|'rest'='rest'
       // The inactive wrist hangs below the jacket pocket with a soft
       // elbow. Only one forearm lifts for a short conversational beat.
-      const emphasis=speak*(forward?1:.034)
-      const lateral=(tall?.252:.224)+pocket*Math.max(0,ease)
-      const height=(forward?.909:.831)+lift+.009*sin(1.32*t+s)
-      const reach=(forward?.133:.074)+.014*cos(t)-s*.154*turn
+      const emphasis=forward?speak:0
+      const lateral=(tall?.245:.218)+pocket*Math.max(0,ease)
+      const height=(forward?.9:.875)+(tall?.031:0)+breath+.007*sin(1.32*t+s)
+      const reach=(forward?.11:.055)+.012*cos(t)-s*.123*turn
       goal.set(s*lateral+shift,height,reach)
       hand.copy(relaxed)
       // A self-supporting gesture. Set the lower arm first and find a
@@ -175,27 +178,44 @@ export function queuePose(actor:T.Group,rig:string,id:number){
         shape='phone'
       }
       if(device)device.visible=call*weight>.28
-      if(speak>.001){
-        const beat=.5+.5*sin(t*4.71)
+      if(emphasis>.001){
         const inward=tone==='reserved'||tone==='particular'
-        const width=tone==='chatty'?.086:.048
-        target.set(s*(.163+width*sin(t*2.93)),1.125+lift+.095*beat,.261+.052*beat)
-        if(inward){
-          target.y+=.062
-          target.z-=.041
-        }
+        const width=emphatic?.052:.024
+        const lateral=(inward?.101:.126)+.031*habit+width*sin(t*2.37)
+        // Raise the forearm in an arc, then bring the fingers in across
+        // the torso. Sliding on a straight line to a supinated palm left
+        // the guest with a limp wrist at every pause between syllables.
+        const height=1.167+.028*habit+.037*sin(t*4.37)+.042*inflection
+        const reach=(inward?.205:.234)+.031*inflection+.023*pace
+        target.set(s*lateral+.6*shift,height+lift,reach)
         // The order is still on the bar. Leave room for a wide tray
         // while opening the palm toward the item under discussion.
         target.lerp(local.set(.13*s,1.204+lift,.247),issue)
         pole.lerp(gesturingElbow,emphasis)
         goal.lerp(target,emphasis)
-        hand.slerp(angle.copy(inward?close:open).slerp(offer,issue),emphasis)
-        if(emphasis>.23)shape='chat'
+        goal.z+=.183*emphasis*(1-emphasis)*(1-issue)
+        angle.copy(inward?close:open).slerp(accent,inflection).slerp(offer,issue)
+        hand.slerp(angle,emphasis+.54*emphasis*(1-emphasis))
+        shape='chat'
       }
       bend(weight,goal,pole,hand)
+      // The shoulder can be several centimetres ahead of the hip in
+      // the talk capture. Keep the wrist near the forearm's actual axis
+      // as the elbow bends. Preserve the roll and all fitted grips.
+      const free=smoothstep(weight,.76,1)*(1-smoothstep(Math.max(fold,clasp,pocket,call,check,issue),.01,.5))
+      if(free>0){
+        local.copy(along).applyQuaternion(wrist.quaternion)
+        const limit=.31+.13*emphasis
+        if(local.x<cos(limit)){
+          align.setFromUnitVectors(local,along).rotateTowards(joint.identity(),limit)
+          if(free<1)align.slerp(joint,1-free)
+          wrist.quaternion.premultiply(align)
+        }
+      }
       untwist(weight,i===1&&call>.02)
       const hold=shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold+(forward?.101:0)*pocket
-        :shape==='chat'&&tone==='reserved'?.54*(1-issue):0
+        :shape==='chat'?(.45+.18*habit)*(1-emphasis)
+          +emphasis*(tone==='reserved'?.66:.39)*(1-issue)*(1-.91*inflection):0
       curl(weight,shape,time,hold,0,forward?pocket:0,thumb)
       if(!forward&&fold>.001){
         sleevePoint.set(0,0,0)
@@ -219,7 +239,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       capture()
       if(device)device.visible=false
       if(watch)watch.visible=false
-      weight=check=call=speak=fold=clasp=pocket=glance=speakingFor=issue=wait=0
+      weight=check=call=speak=fold=clasp=pocket=glance=speakingFor=issue=wait=listen=inflection=0
       carry??=carryPose(actor,rig)
       const handoff=data.carry.userData.collect
       if(handoff){
@@ -240,12 +260,12 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     if(!data.customer||weight<.012||data.activity==='lowering'||data.activity==='seated'){
       if(device)device.visible=false
       if(watch)watch.visible=false
-      weight=check=call=speak=fold=clasp=pocket=glance=speakingFor=issue=wait=0
+      weight=check=call=speak=fold=clasp=pocket=glance=speakingFor=issue=wait=listen=inflection=0
       return
     }
     if(visitor!==data.customer){
       visitor=data.customer
-      speakingFor=wait=0
+      speakingFor=wait=listen=0
       tone=character({customer:visitor})
       phase=preferenceRoll(visitor,54)*Math.PI*2
       habit=preferenceRoll(visitor,88)
@@ -266,15 +286,19 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const talk=data.replyStrength??0
     const engaged=data.reply==='chat'&&data.engaged
     const present=data.main&&!data.ready
-    const beats=.627+.31*sin(time*2.53+phase)+.092*sin(time*.931+phase)
-    const emphasis=tone==='chatty'?1:tone==='easygoing'?.872:tone==='brisk'?.667:.62
-    // Give a short greeting its own beat, independent of the capture
-    // phase at arrival. Quiet guests keep that motion closer to the body.
+    // Give the order a single primary gesture. A longer conversation
+    // can have a second point, separated by an actual rest. A quick
+    // acknowledgement or declined invitation gets a nod instead.
     const voice=present?(data.speech??1):0
     speakingFor=voice>.15?speakingFor+dt:0
-    const start=speakingFor-.171*(1-habit)
-    const accent=smoothstep(start,0,.244)*(1-smoothstep(start,.443,.928))
-    const speaking=voice*Math.max(beats*emphasis,(.67+.28*emphasis)*accent)
+    const start=speakingFor-.124*(1-habit)
+    const accent=smoothstep(start,0,.316)*(1-smoothstep(start,.683+.16*pace,.99+.21*pace))
+    const second=start-1.59-.61*pace
+    const point=smoothstep(second,0,.36)*(1-smoothstep(second,.51,.855))
+    const outgoing=tone==='chatty'||tone==='easygoing'&&habit>.44
+    const speaking=voice*Math.max(accent,outgoing?point:0)
+    emphatic=!!engaged||tone==='chatty'
+    inflection=step(inflection,Math.max(point,emphatic?.56:.24)*smoothstep(speak,.33,.93))
     issue=step(issue,data.checking?(data.cupGlance??0):0)
     check=step(check,checkTime)
     call=step(call,mobile?1:0)
@@ -286,8 +310,11 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     // top. Separate it from their level of impatience and phone use.
     fold=step(fold,together&&pace>=.36&&pace<.81?1-released:0)
     clasp=step(clasp,together&&pace<.36?1-released:0)
-    pocket=step(pocket,quiet&&pace>=.81?1-released:0)
-    speak=step(speak,(1-check)*Math.max(issue,data.reply?talk*(engaged?1:.54):speaking))
+    speak=step(speak,(1-check)*Math.max(issue,data.reply?engaged?talk:0:speaking))
+    const listening=present&&data.atTill&&voice<.024&&!talk&&check<.01
+    listen=listening?listen+dt:0
+    const atRest=listening&&pace>.53&&(data.holdPose||listen>2.1+habit)
+    pocket=step(pocket,atRest?1:quiet&&pace>=.81?1-released:0)
 
     const t=time+phase
     // Sway above planted feet and let the recorded hips keep their own
