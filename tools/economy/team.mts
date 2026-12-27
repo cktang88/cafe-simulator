@@ -103,7 +103,7 @@ function play(p:Plan,seed:number,days:number){
     const skill=Number(!!l.lessons?.theo?.finished)
     const referral=l.referral?.paid??0
     result.push({served:l.served,lost:l.lost,line:missed,owner:handoffs,welcomed,
-      crewHours:Object.values(l.hours??{}).reduce((a,b)=>a+b,0),wages:l.wages,
+      crewHours:Object.values(l.hours??{}).reduce((a,b)=>a+b,0),wages:l.wages,premium:l.weekPremium??0,
       trading:margin(l),rating:g.reputation,
       dayOff,skill,referral,sick:Number(!!l.sick),
       trial:Number(!!l.relief?.cover?.trial),call:l.sick?.relief?.paid??0})
@@ -125,7 +125,7 @@ const summaries=Object.entries(plans).map(([plan,p])=>{
   const total=(key:keyof Day)=>cents(sample.reduce((n,d)=>n+d[key],0)/seeds)
   return {plan,served:mean('served'),lost:mean('lost'),line:mean('line'),
     owner:mean('owner'),welcomed:mean('welcomed'),hours:mean('crewHours'),
-    wages:mean('wages'),trading:mean('trading'),rating:mean('rating'),
+    wages:mean('wages'),premium:mean('premium'),trading:mean('trading'),rating:mean('rating'),
     covers:total('dayOff'),trials:total('trial'),referred:total('referral'),
     signed:total('skill'),sick:total('sick'),calls:total('call')}
 })

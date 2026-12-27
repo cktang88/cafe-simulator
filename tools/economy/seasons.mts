@@ -1,6 +1,8 @@
 // Compare staffing, menu and investment decisions without mounting the shop.
 // node --import tsx tools/economy/seasons.mts
 // SEEDS=4 DAYS=70 node --import tsx tools/economy/seasons.mts jo office busy
+// HOUR=1 trades a representative hour, then checks projected profit and cash against closing.
+// TARGETS=1 accepts each eligible refill target after the morning delivery.
 // LOCAL=1 also verifies browser autosaves against the portable JSON file at each weekly reload.
 // WEEKLY=1 JSON=1 ... emits a mean per strategy per week, including partial weeks.
 import assert from 'node:assert/strict'
@@ -16,6 +18,8 @@ import {
   type Game, type House, type Role, type Station,
 } from '../../src/sim/index.ts'
 import {advanceMorning,openingPlan} from '../../src/sim/opening.ts'
+import {atBreak,projection,simulate,startShift} from '../../src/sim/featured.ts'
+import {setSuggestedPar,stockAdvice} from '../../src/sim/parAdvice.ts'
 import {atRegister} from '../../src/sim/checkout.ts'
 import {cents} from '../../src/sim/common.ts'
 import {customerPortrait, neighborhoodIndex} from '../../src/sim/customers.ts'
@@ -90,7 +94,7 @@ function decisions(g:Game,p:Strategy) {
     assert.equal(repay(g,Math.min(g.loan,g.money-fixedCosts(g).total-200)),null)
 }
 function trade(g:Game,p:Strategy){
-  assert.equal(openDay(g),null)
+  assert.equal(process.env.HOUR?startShift(g):openDay(g),null)
   let steps=0,incidents=0
   while(g.phase!=='report'){
     if(++steps>2000)throw Error('Unfinished day '+g.day)
@@ -99,6 +103,19 @@ function trade(g:Game,p:Strategy){
       const option=g.event.options.findIndex(c=>!c.cost)
       assert.equal(chooseEvent(g,option),null)
       incidents++
+    }
+    if(process.env.HOUR&&atBreak(g)){
+      const frozen=JSON.stringify(g)
+      const forecast=projection(g)
+      assert.equal(forecast.error,null)
+      assert.equal(JSON.stringify(g),frozen)
+      const loaded=JSON.parse(frozen)
+      assert.equal(simulate(loaded),null)
+      assert.equal(simulate(g),null)
+      assert.deepEqual(JSON.parse(JSON.stringify(g)),JSON.parse(JSON.stringify(loaded)))
+      assert.equal(margin(g.today),forecast.profit)
+      assert.equal(g.money,forecast.cash)
+      break
     }
     if(p.owner){
       for(const o of [...g.orders]){
@@ -127,8 +144,18 @@ function run(name:string,seed:number,days:number) {
       if(plan.accepted)extra=plan.offer!.item.cost
       assert.equal(advanceMorning(g,none,none,!!p.pickups,plan.accepted),null)
       assert.equal(g.money,plan.balance)
+      assert.equal(fixedCosts(g).wages,plan.fixed.wages)
     }else if(day!==1)assert.equal(nextDay(g,undefined,undefined,p.pickups),null)
     decisions(g,p)
+    let targets=0
+    if(process.env.TARGETS){
+      const before=g.money
+      for(const a of stockAdvice(g)){
+        assert.equal(setSuggestedPar(g,a.item.id,a.key),null)
+        targets++
+      }
+      assert.equal(before,g.money)
+    }
     if(process.env.CHECKPOINTS && (day===1||day===63||day===365||day===days)){
       mkdirSync(process.env.CHECKPOINTS,{recursive:true})
       writeFileSync(join(process.env.CHECKPOINTS,`${name}-${seed}-${day}.json`),JSON.stringify({game:g,stage:'play'}))
@@ -148,7 +175,7 @@ function run(name:string,seed:number,days:number) {
     assert.ok(visit.every(([name])=>customerPortrait(name)!=null))
     const liabilities=cents(g.loan+(g.supplierDebt??0))
     data.push({
-      day,extra,cash:g.money,liabilities,netCash:cents(g.money-liabilities),trading:margin(l),
+      day,extra,targets,premium:l.weekPremium??0,cash:g.money,liabilities,netCash:cents(g.money-liabilities),trading:margin(l),
       served:l.served,lost:l.lost,here:l.dining?.here??0,away:l.dining?.away??0,
       lines:(reasons['Long line']??0)+(reasons['Timed out']??0),
       shortage:(reasons['Sold out']??0)+(reasons['No cups']??0),
