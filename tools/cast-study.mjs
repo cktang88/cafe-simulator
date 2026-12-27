@@ -92,6 +92,20 @@ try {
  l.resize(innerWidth,innerHeight)
  window.world=l
  const r=await room(l,g,'floor',fast)
+ window.solarCompare=()=>{
+   const tint=l.config.solarTint.value
+   const on=tint.clone()
+   if(!l.config.solarMap.value || !on.r)throw Error('Sun field unavailable')
+   try{
+     tint.set(0)
+     l.pass(l.post,l.raw,l.cached)
+     l.render(false,false)
+     return l.renderer.domElement.toDataURL('image/jpeg',.97)
+   }finally{
+     tint.copy(on)
+     l.pass(l.post,l.raw,l.cached)
+   }
+ }
  window.windowCompare=()=>{
    if(!r.field)throw Error('No light field loaded')
    r.field.mix.value=0
@@ -236,6 +250,10 @@ try {
    else console.log(v,n,actors.at(-1))
    const path=dir+'/'+v[0]+'-'+String(n++).padStart(2,'0')
    writeFileSync(path+'.jpg',Buffer.from(image.split(',')[1],'base64'))
+   if(process.env.SOLAR){
+     const image=await page.evaluate(()=>window.solarCompare())
+     writeFileSync(path+'-sky.jpg',Buffer.from(image.split(',')[1],'base64'))
+   }
    if(process.env.FIELD){
      const base=await page.evaluate(()=>window.windowCompare())
      writeFileSync(path+'-base.jpg',Buffer.from(base.split(',')[1],'base64'))

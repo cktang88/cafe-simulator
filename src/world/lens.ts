@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {visibleGeometry} from './visibility'
+import {solarResponse} from './sunBounce'
 import {edgeLight} from './edgeLight'
 import {roomFrames} from './roomFrames'
 import {pendantLight} from './pendantLight'
@@ -37,7 +38,7 @@ vec3 tone(vec3 v){
  return c;
 }
 `
-const optics=common+projection+streetWeather+pendantLight+edgeLight+`
+const optics=common+projection+streetWeather+pendantLight+edgeLight+solarResponse+`
 void main(){
  vec2 uv=vUv;
  float z=dist(uv);
@@ -96,6 +97,14 @@ void main(){
    vec3 p=worldAt(uv,texture2D(depth,uv).r);
    vec3 n=cross(dFdx(p),dFdy(p));
    n*=inversesqrt(max(1e-24,dot(n,n)));
+   // Shade the cached surfaces in scene-linear units. The indirect
+   // term is diffuse. Reduce it on a sun patch, on exterior objects
+   // seen through glass, and on the bright core of an opal globe.
+   if(exterior<1.5&&p.z> -8.01&&p.x<5.01&&solarTint.r>.0){
+     vec3 incoming=sunlightBounce(p,n);
+     vec3 receiver=color/(.67+max(.0,max(color.r,max(color.g,color.b))));
+     color+=receiver*incoming;
+   }
    color=streetLight(color,p);
    if(exterior<1.5&&lampSettings.z>.0)color=localLighting(color,p,n);
  }
@@ -148,6 +157,7 @@ export class Stage {
  readonly actors=new T.Group()
  readonly detail:((camera:T.PerspectiveCamera,travel?:boolean)=>void)[]=[]
  readonly config={night:{value:0},rain:{value:0},cloud:{value:0},exterior:{value:0},
+   solarMap:{value:null as T.Data3DTexture|null},solarTint:{value:new T.Color(0)},
    lampSettings:{value:new T.Vector4(0,1,0,1)},lampTint:{value:new T.Color()},taskLight:{value:0},
  }
  constructor(){

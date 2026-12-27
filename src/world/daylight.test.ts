@@ -64,3 +64,18 @@ test('longer summer service, early winter dusk and an identical first morning th
     assert.ok(high>=0&&high<=1.12&&level>=0&&level<=1)
   }
 })
+test('solar light replaces general fill in sun and leaves the night and fallback unchanged',()=>{
+  const room=new Stage()
+  const lamps={sun:new T.DirectionalLight(),sky:new T.HemisphereLight(),bounce:new T.DirectionalLight()}
+  function light(hour:number,weather:'Sunny'|'Overcast',map:T.Data3DTexture|null){
+    room.config.solarMap.value=map
+    relight(room,lamps,hour,weather)
+    return [lamps.sky.intensity,room.scene.environmentIntensity]
+  }
+  const volume=new T.Data3DTexture()
+  assert.deepEqual(light(22,'Sunny',null),light(22,'Sunny',volume))
+  assert.deepEqual(light(12,'Overcast',null),light(12,'Overcast',volume))
+  const fallback=light(12,'Sunny',null)
+  assert(light(12,'Sunny',volume).every((value,i)=>value<fallback[i]))
+  volume.dispose()
+})

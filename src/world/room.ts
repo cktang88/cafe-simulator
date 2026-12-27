@@ -2,6 +2,7 @@ import {barWear} from './barWear'
 import {waterStand} from './waterStand'
 import {planters} from './planting'
 import {relight} from './daylight'
+import {readSunlight} from './sunBounce'
 import {streetSeason} from './streetSeason'
 import {liveSigns} from './liveSigns'
 import {dressedShelves} from './larder'
@@ -81,6 +82,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  // synchronous fixture build occupies the rendering thread.
  const lightReady=light(l.scene,back,softwareShaders)
  const windowData=back?null:readWindows()
+ const bounced=back?undefined:readSunlight()
  const palette=back?null:surfaces(g.decor.theme,g.decor.design)
  if(palette){
    void chairBank()
@@ -91,6 +93,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
      warmModel('croissant')
  }
  const lighting=await lightReady
+ let sunlight:Awaited<ReturnType<typeof readSunlight>>
  let field:RoomDaylight|undefined,steel:Steel|undefined
  let block:T.Group|undefined
  let selected:string|undefined,terminal:string|undefined
@@ -112,7 +115,9 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    root.add(waterStand(m,g,signs.watch),block,storefront(m,g,signs.watch),dressedShelves(m,g.brand))
    const machine=place(root,enamel(stationLOD(l,makeBar(g.equipment.espresso.level),'espresso'),m.design),barX,barY,0)
    const tea=place(root,stationLOD(l,makeTea(g.equipment.prep.level),'tea'),teaX,teaY,teaZ,Math.PI)
-   const [decor,small,display,windows,finish]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),windowData,polish(machine,l.config),baking])
+   const [decor,small,display,windows,finish,sun]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),windowData,polish(machine,l.config),bounced,baking])
+   sunlight=sun
+   l.config.solarMap.value=sun?.map??null
    steel=finish
    const coffeeWear=barWear(machine,g.equipment.espresso.condition)
    const teaWear=barWear(tea,g.equipment.prep.condition)
@@ -150,6 +155,11 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  function setSun(hour=g.time/60){
    if(block)streetSeason(block,g.day)
    relight(l,lighting,hour,g.weather,back,g.day)
+   if(sunlight){
+     const key=lighting.sun
+     sunlight.set(hour)
+     l.config.solarTint.value.copy(key.color).multiplyScalar(key.intensity/12.7)
+   }
  }
  setSun()
  const outside=back?null:passers(l,g)
@@ -171,6 +181,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    outside?.dispose()
    cast.dispose()
    field?.dispose()
+   sunlight?.dispose()
  }
  function sync(order?:Order){
    selected=order?.id

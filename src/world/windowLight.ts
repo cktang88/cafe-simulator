@@ -2,6 +2,7 @@ import {liveAssets,asset} from '../paint'
 import * as T from 'three'
 import {axes,fieldBytes,roomGrid} from './roomGrid'
 import type {Stage} from './lens'
+import {solarResponse} from './sunBounce'
 
 const {width,height,depth,from,step}=roomGrid
 // Lay out the six directional grids side by side. RGB8 is linear light,
@@ -61,17 +62,21 @@ vec3 windowDiffuse(vec3 indirect,vec3 pigment,vec3 n,vec3 world) {
   vec3 transmitted=energy*(255./128.)*air;
   // Replace part of the uniform ambient contribution. The direct sun,
   // moving shadows, specular lobes and lamps are treated separately.
+  #ifdef CAFE_BOUNCE
+    transmitted+=sunlightBounce(world,n);
+  #endif
   return indirect*(1.-day*.452)+pigment*transmitted*(day*.79);
 }
 `
 
-export function roomDaylight(map:T.Data3DTexture,config:Pick<Stage['config'],'night'|'cloud'>){
+export function roomDaylight(map:T.Data3DTexture,config:Pick<Stage['config'],'night'|'cloud'>&Partial<Pick<Stage['config'],'solarTint'|'solarMap'>>){
   const mix={value:1}
+  const volume=config.solarMap?.value&&config.solarTint?{solarMap:config.solarMap,solarTint:config.solarTint}:null
   function layer(source:T.Material,local:boolean){
     if(!(source instanceof T.MeshStandardMaterial))return local?source:source.clone()
     const material=local?source:source.clone()
     const paint=source.onBeforeCompile,key=source.customProgramCacheKey()
-    material.customProgramCacheKey=()=>key+'-window'
+    material.customProgramCacheKey=()=>key+(volume?'-window-sun':'-window')
     material.onBeforeCompile=(shader,renderer)=>{
       paint.call(material,shader,renderer)
       Object.assign(shader.uniforms,{windowVolume:{value:map},windowMix:mix,windowNight:config.night,windowCloud:config.cloud})
@@ -88,7 +93,8 @@ export function roomDaylight(map:T.Data3DTexture,config:Pick<Stage['config'],'ni
           #include <aomap_fragment>
         `)
       }
-      shader.fragmentShader=response+shader.fragmentShader
+      if(volume)Object.assign(shader.uniforms,volume)
+      shader.fragmentShader=(volume?'#define CAFE_BOUNCE\n'+solarResponse:'')+response+shader.fragmentShader
     }
     return material
   }

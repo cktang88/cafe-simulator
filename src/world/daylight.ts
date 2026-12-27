@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Weather} from '../sim'
 import {season} from '../sim/seasons'
+import {sunPosition} from './solarGrid'
 import type {light} from './light'
 import type {Stage} from './lens'
 
@@ -36,15 +37,18 @@ export function relight(l:Pick<Stage,'scene'|'config'>,lamps:Lamps,hour:number,w
   sun.intensity=(back?9.21:12.7)*day*clouds
   sun.color.copy(warm).lerp(noon,Math.min(1,high)).lerp(shower,clouded?.86:0)
   if(!back){
-    sun.position.set(5,1.38+high*1.32,-3.48+(hour-7)*.638).multiplyScalar(3.8)
+    sun.position.set(...sunPosition(hour,high)).multiplyScalar(3.8)
   }
   sky.color.copy(daylight).lerp(overcast,clouded?.94:weather==='Cold'?.53:.14).lerp(blueHour,1-day)
-  sky.intensity=(back?.34:clouded?.77:.565)*(.39+.61*day)
   const {scene,config}=l
+  // The non-directional fill already approximates reflection. Remove
+  // that share only while a loaded field can put the energy back.
+  const reflected=config.solarMap?.value?day:0
+  sky.intensity=(back?.34:clouded?.77:.565-.139*reflected)*(.39+.61*day)
   config.cloud.value=clouded?1:0
   config.night.value=1-day
   config.rain.value=rain?1:0
-  scene.environmentIntensity=(back?.48:clouded?.61:.662)*(.55+.45*day)
+  scene.environmentIntensity=(back?.48:clouded?.61:.662-.112*reflected)*(.55+.45*day)
   const fog=scene.fog instanceof T.FogExp2?scene.fog:new T.FogExp2(0xffffff)
   fog.color.copy(clouded?overcast:daylight).lerp(blueHour,1-day)
   fog.density=back?.021:clouded?.018:.016
