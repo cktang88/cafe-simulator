@@ -517,3 +517,41 @@ test('previewing a delivery at the break is free and the accepted receipt reprod
   assert.equal(g.money,baseline.cash)
   assert.equal(withDelivery(g,'milk',1,'route'),undefined)
 })
+
+test('a supplier decision changes what can be sold without rolling a different afternoon',()=>{
+  const shop=createGame(88)
+  workHour(shop,.5)
+  assert.equal(keepPlaying(shop),null)
+  const opened=structuredClone(shop)
+  assert(validateGame(opened))
+  for(const bad of [{entered:-1,seed:1},{entered:.5,seed:1},{entered:0,seed:2**32}]){
+    assert(!validateGame({...shop,afternoon:bad}))
+  }
+  const quiet=structuredClone(shop)
+  // Close the menu just for the next walk-in. They still count toward
+  // foot traffic and the next gap uses the same random factor at either shop.
+  for(const p of quiet.products)p.enabled=false
+  const before=shop.today.lost
+  const interval=(shop.nextArrival-shop.time+.0001)/MINUTES_PER_SECOND
+  assert(shop.nextArrival<shop.nextIncident)
+  for(const g of [quiet,shop])tick(g,interval)
+  assert.equal(quiet.today.lost,before+1)
+  assert.equal(shop.today.lost,before)
+  assert.equal(shop.afternoon?.entered,1)
+  assert.equal(shop.seed,quiet.seed)
+  assert.equal(shop.seed,opened.seed)
+  const waiting=shop.orders.find(atRegister)!
+  assert.equal(takeOrders(shop,waiting.id),null)
+  const saved=JSON.parse(JSON.stringify(shop))
+  assert(validateGame(saved))
+  for(const g of [shop,saved])tick(g,6/MINUTES_PER_SECOND)
+  assert.deepEqual(JSON.parse(JSON.stringify(shop)),JSON.parse(JSON.stringify(saved)))
+  assert.equal(shop.seed,opened.seed)
+  assert(shop.today.served>opened.today.served)
+  assert.equal(closeDay(shop),null)
+  tick(shop,5000)
+  assert.equal(shop.phase,'report')
+  assert(!shop.afternoon)
+  assert(validateGame(shop))
+  assert(!validateGame({...shop,afternoon:opened.afternoon}))
+})

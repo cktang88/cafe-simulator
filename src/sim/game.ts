@@ -120,6 +120,7 @@ export function planNextWalkIn(g:Game){
 }
 
 function settle(g: Game): void {
+  delete g.afternoon
   delete g.tillFreeAt
   rememberHour(g)
   carryDeliveries(g)

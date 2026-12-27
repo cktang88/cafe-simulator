@@ -19,16 +19,24 @@ export function log(g: Game, text: string, kind: Entry['kind'] = 'info'): void {
   if (g.log.length > 100) g.log.length = 100
 }
 
-// One deterministic stream for all game choices. The UI can render at any frame
-// rate or reload mid-shift without changing the next arrival.
-export function random(g: Game): number {
+// Replaying a supplier quote should not roll a different afternoon because
+// one more customer could afford a latte. Give each walk-in and handoff a
+// private stream after the break. The main stream stays with store events.
+// Familiarity, reputation, stock and the line still affect actual choices.
+export type Draws=Pick<Game,'seed'>
+export function afternoonDraws(g:Game,source:string):Draws{
+  if(!g.afternoon)return g
+  return {seed:preferenceRoll(source,g.afternoon.seed)*4294967296}
+}
+
+export function random(g: Draws): number {
   g.seed = (Math.imul(g.seed, 1664525) + 1013904223) >>> 0
   return g.seed / 4294967296
 }
-export function pick<T>(g: Game, values: readonly T[]): T {
+export function pick<T>(g: Draws, values: readonly T[]): T {
   return values[Math.floor(random(g) * values.length)]
 }
-export function weighted<T>(g: Game, values: T[], weight: (value: T) => number): T | undefined {
+export function weighted<T>(g: Draws, values: T[], weight: (value: T) => number): T | undefined {
   const weights = values.map(weight)
   let target = random(g) * weights.reduce((a,b) => a+b, 0)
   return values.find((_, i) => (target -= weights[i]) < 0)

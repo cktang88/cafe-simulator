@@ -57,6 +57,7 @@ export function keepPlaying(g:Game):Result{
   if(!atBreak(g))return 'Finish the first hour before extending your shift.'
   rememberHour(g)
   g.today.featured!.extended=true
+  g.afternoon={seed:g.seed,entered:0}
   return null
 }
 
@@ -109,6 +110,7 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   rememberHour(g)
   const h=g.today.featured!
   h.simulated=true
+  g.afternoon={seed:g.seed,entered:0}
   const unserved=(g.today.lostByReason['Timed out']??0)+(g.today.lostByReason.Declined??0)
   // Treat the hour as a sample of actual work. A temporarily empty menu
   // can make one acceptance look like 100% participation. Keep some room

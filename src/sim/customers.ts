@@ -14,7 +14,7 @@ import {businessDay,officeHour,streetRate} from './footfall'
 import {hourCount,oneHour} from './hourClock'
 import { bases, ingredients } from './catalog'
 import { comfort, occupied, onDuty, seats } from './business'
-import { cents, clamp, pick, random, recordLoss, weighted, type LossReason } from './common'
+import { afternoonDraws, type Draws, cents, clamp, pick, random, recordLoss, weighted, type LossReason } from './common'
 import { drinkStation, timeFactor } from './equipment'
 import { freeQty, merge } from './inventory'
 import { available } from './products'
@@ -188,7 +188,9 @@ export function remainingArrivals(g:Game,hour:number) {
 export function nextArrival(g: Game, after=g.time): number {
   // Integrate a random headway across rate changes. A lull at 6:58 can't
   // push the first commuter past the next half-hour rush.
-  let left=.18+.82*(random(g)+random(g))
+  const index=(g.afternoon?.entered??0)+(g.walkIns?.length??0)+(g.approaching?1:0)
+  const rng=afternoonDraws(g,'gap '+index)
+  let left=.18+.82*(random(rng)+random(rng))
   let time=after
   let lastHour=-1, hourlyRate=0
   while(time<g.closeHour*60){
@@ -207,7 +209,7 @@ export function nextArrival(g: Game, after=g.time): number {
   return g.closeHour*60+1
 }
 
-function persona(g: Game): Persona {
+function persona(g: Game,rng:Draws): Persona {
   const hour = g.time / 60
   const office = g.campaigns.some(c => c.id === 'office')
   const morning = hour < 10
@@ -226,10 +228,12 @@ function persona(g: Game): Persona {
       default: return 1
     }
   }
-  return weighted(g,profiles,p=>weight(p.name)*(kiosk?1-.9*p.dineIn:1))!
+  return weighted(rng,profiles,p=>weight(p.name)*(kiosk?1-.9*p.dineIn:1))!
 }
 
 function customer(g: Game, at=g.time) {
+  const index=(g.afternoon?.entered??0)+(g.walkIns?.length??0)+(g.approaching?1:0)
+  const rng=afternoonDraws(g,'roster '+index)
   const busy=new Set([...g.orders,...g.guests].map(o=>o.customer))
   if(g.preorder)busy.add(g.preorder.customer)
   const rank=facePriority(g)
@@ -256,13 +260,13 @@ function customer(g: Game, at=g.time) {
   }
   const loyalty=g.campaigns.some(c=>c.id==='loyalty')
   const chance=(loyalty?.56:.28)+Math.min(.12,satisfied*.0004)
-  const lookForRegular=satisfied&&random(g)<chance
+  const lookForRegular=satisfied&&random(rng)<chance
   // When the only eligible regular is at a table under another name,
   // let somebody else visit first. Never spend an extra random draw.
   if(seen<known.size&&(!lookForRegular||!returning.length)){
     for(const block of rosters){
       const available=block.filter(p=>!busy.has(p.name)&&!g.visits[p.name]&&rank[p.portrait]===best)
-      if(available.length)return {...pick(g,available),previous:undefined}
+      if(available.length)return {...pick(rng,available),previous:undefined}
     }
   }
   // A full guest book must not turn repeat business into a uniform draw
@@ -270,7 +274,7 @@ function customer(g: Game, at=g.time) {
   const pool=returning.length?returning:distinctFaces(rank,familiar.length?familiar:people.filter(p=>!busy.has(p.name)))
   const office=g.campaigns.some(c=>c.id==='office')
   const officeWeight=office?(officeHour(at/60)?4:1.7):1
-  const chosen=weighted(g,pool,p=>{
+  const chosen=weighted(rng,pool,p=>{
     const v=g.visits[p.name]
     if(!v)return 1
     const routine=v.persona==='Visitor'?.15:v.persona==='Commuter'?(g.time<600?1.95:.43):
@@ -335,8 +339,8 @@ function preference(g: Game, profile: Persona, product: Product, favorite?: stri
     (product.rotation ? seasonalTaste(g.day,product) : 1)
 }
 
-function customize(g:Game,order:Order,drink:Product,needsCaffeine:boolean):string {
-  const a=drink.ingredients,roll=random(g)
+function customize(g:Game,order:Order,drink:Product,needsCaffeine:boolean,rng:Draws):string {
+  const a=drink.ingredients,roll=random(rng)
   const left=(id:string)=>freeQty(g,id)-(order.ingredients[id]??0)
   if(a.milk&&!a.cream&&roll<.16&&left('oat')>=a.milk)return 'Oat milk'
   if(a.beans&&!needsCaffeine&&!caffeinated(drink)&&roll<.24&&left('decaf')>=a.beans)return 'Decaf'
@@ -457,10 +461,12 @@ export function arrive(g: Game, tutorial = false): void {
   const onWay=g.approaching&&known.get(g.approaching)
   delete g.approaching
   const visitor=onWay ? {...onWay,previous:g.visits[onWay.name]} : customer(g)
+  const rng=afternoonDraws(g,'guest '+(g.afternoon?.entered??0))
+  if(g.afternoon)g.afternoon.entered++
   const {name,previous:last}=visitor
   const previous=last?recall(last):undefined
   const trip=previous&&last?outing(g,name,last,previous):undefined
-  const profile=profiles.find(p=>p.name===(trip?.role??previous?.persona))??persona(g)
+  const profile=profiles.find(p=>p.name===(trip?.role??previous?.persona))??persona(g,rng)
   const queue=g.orders.filter(inLine).length
   // An extra person on the register makes the visible queue less
   // daunting. A lone cashier is still handling all of the preparation.
@@ -481,7 +487,7 @@ export function arrive(g: Game, tutorial = false): void {
   }
   // This visitor's reason for stopping and spending limit are independent
   // of stock. Selling out of coffee won't turn the whole line into tea drinkers.
-  const tolerance=Math.max(tutorial?1.16:0,priceTolerance(profile.budget,random(g)))
+  const tolerance=Math.max(tutorial?1.16:0,priceTolerance(profile.budget,random(rng)))
   const intent=drinkIntent(g,name,profile.name,tolerance)
   const limit=tutorial?Infinity:intent.drink
   const affordable=(p:Product)=>{
@@ -515,7 +521,7 @@ export function arrive(g: Game, tutorial = false): void {
   }
   if(!menu.some(affordable))return leave('High prices','found the menu too expensive.')
 
-  const partyRoll = random(g)
+  const partyRoll = random(rng)
   const group = tutorial ? 1 : partyRoll < profile.group ? (partyRoll < profile.group*.25 ? 3 : 2) : 1
   // A window display can be the reason for a visit. Decide the purpose
   // before choosing a product so a long drink menu doesn't crowd out
@@ -526,19 +532,19 @@ export function arrive(g: Game, tutorial = false): void {
     beverages.find(p=>p.base===previous.base&&p.temp!==previous.temp&&p.milk===favorite?.milk&&
       p.decaf===favorite?.decaf&&p.flavor===favorite?.flavor&&p.topping===favorite?.topping):undefined
   const rack=giftDisplay(g,gifts)
-  const choose = (options: Product[]) => weighted(g,options,p=>
+  const choose = (options: Product[]) => weighted(rng,options,p=>
     preference(g,profile,p,previous?.favorite)*(p.category==='merch'?rack.attention(p):interest(p)))
   function purpose() {
     if(tutorial)return beverages.find(p=>p.id==='latte-hot')??choose(beverages)??choose(food)??choose(gifts)
     if(seasonal)return seasonal
-    if(favorite&&random(g)<(favorite.temp?(trip?.switched?.48:.71):favorite.category==='bakery'?.52:.16))return favorite
+    if(favorite&&random(rng)<(favorite.temp?(trip?.switched?.48:.71):favorite.category==='bakery'?.52:.16))return favorite
     if(!food.length&&!gifts.length)return choose(beverages)
     // A shopper looking for breakfast will not buy a shirt in its place.
     // Keep these choices separate even when there is no coffee on offer.
     const gift=rack.interest*(profile.shop*(drinks.length?.34:.53)+(gifts.some(p=>p.special)?.024:0))
     const breakfast=g.time<10*60?1.28:1
     const snack=food.length?profile.pastry*.22*breakfast+(food.some(p=>p.special)?.041:0):0
-    const roll=random(g)
+    const roll=random(rng)
     if(roll<gift)return choose(gifts)
     if(roll<gift+snack)return choose(food)
     if(drinks.length)return choose(beverages)
@@ -570,7 +576,7 @@ export function arrive(g: Game, tutorial = false): void {
   }
   const party=main.category==='merch'?1:count
   const wantsSeat=main.category!=='merch'&&(trip?.seat??(familiar&&previous.takeaway!==undefined?
-    previous.wantsSeat??!previous.takeaway:random(g)<profile.dineIn))
+    previous.wantsSeat??!previous.takeaway:random(rng)<profile.dineIn))
   const rule=g.house??defaultHouse
   const inAHurry=profile.name==='Commuter'||profile.name==='Office run'||profile.name==='Shift worker'
   let seat=wantsSeat
@@ -608,19 +614,19 @@ export function arrive(g: Game, tutorial = false): void {
       context='I’ll keep my laptop packed. Just a quick break today.'
     }
     if(rule.service==='takeaway'&&seat){
-      if(!tutorial&&random(g)<(action==='laptop'?.89:party>1?.64:.46))
+      if(!tutorial&&random(rng)<(action==='laptop'?.89:party>1?.64:.46))
         return walkAway(g,name,'To go only',party>1?'wanted a table for the group.':'wanted to stay for a while.')
       context='Oh, just to go? I can take it with me.'
       seat=false
     }
     if(rule.service==='here'){
-      if(!wantsSeat&&!tutorial&&random(g)<(inAHurry?.94:.55))
+      if(!wantsSeat&&!tutorial&&random(rng)<(inAHurry?.94:.55))
         return walkAway(g,name,'Dine-in only','needed an order to go.')
       if(!wantsSeat)context='I guess I can stay for a few minutes.'
       seat=true
     }
     if(seat&&action==='laptop'&&!allowsLaptops(g)){
-      if(!tutorial&&random(g)<.68)return walkAway(g,name,'Laptop policy','needed a table to work at.')
+      if(!tutorial&&random(rng)<.68)return walkAway(g,name,'Laptop policy','needed a table to work at.')
       if(rule.service!=='here'&&freeQty(g,'cups')>=party){
         seat=false
         context='I’ll set up my laptop at home, then. To go, please.'
@@ -639,7 +645,7 @@ export function arrive(g: Game, tutorial = false): void {
       // Keep sharing rules and group size in this check. Clearing an
       // unrelated stool will never open up a table for three.
       const waiting=dirty>0&&places({...g,clearing:undefined}).length>0
-      if(rule.service==='here'||!tutorial&&random(g)<.58)
+      if(rule.service==='here'||!tutorial&&random(rng)<.58)
         return walkAway(g,name,'No seating',waiting?'decided not to wait for a table to be cleared.':
           freeSeats<party?'couldn’t find a seat.':
           party>1?'couldn’t sit together.':'wanted an empty table.')
@@ -651,7 +657,7 @@ export function arrive(g: Game, tutorial = false): void {
     if(action==='laptop'&&!allowsLaptops(g))action='read'
     if(action==='call'&&rule.calls==='outside')action='phone'
     chairs=places()
-    if(tablesClosed||!chairs.length||rule.service==='takeaway'||!tutorial&&random(g)<(inAHurry?.93:.54)){
+    if(tablesClosed||!chairs.length||rule.service==='takeaway'||!tutorial&&random(rng)<(inAHurry?.93:.54)){
       missedStock(g,'cups')
       return walkAway(g,name,'No cups','needed a takeaway cup.')
     }
@@ -682,14 +688,14 @@ export function arrive(g: Game, tutorial = false): void {
       familiar&&last?.habit&&last.favorite!==main.id?'Glad you’ve got the '+main.name+' again.':
       familiar&&last?.habit?'Back to my regular order today.':
       familiar&&modifier===previous.modifier?'The usual, please!':
-      regular?pick(g,['Good to see you again!','I’ll try something different today.','Back for another visit!']):
-      main.category==='merch' ? pick(g,['This is a gift for a friend.', 'Could you leave the price off the gift?',
+      regular?pick(rng,['Good to see you again!','I’ll try something different today.','Back for another visit!']):
+      main.category==='merch' ? pick(rng,['This is a gift for a friend.', 'Could you leave the price off the gift?',
         !rack.visible.has(main)?'Do you have one in the back?':main.spotlight?'Your featured design caught my eye.':'I saw this on your display.']) :
-      main.base==='bagel' ? pick(g,['One bagel, please.', 'Those bagels look fresh.', 'Can I get one from that tray?']) :
-      main.base==='bread' ? pick(g,['One of those little loaves, please.', 'I could smell the bread from outside.', 'I like a good dark crust.']) :
-      main.category==='bakery' ? pick(g,['Just something sweet today.', 'I could smell the baking outside.', 'That one looks delicious!']) :
-      pick(g,profile.quotes)
-  const patience=tutorial ? 60 : cents((profile.patience + (regular ? 3 : 0)) * (.87 + random(g)*.35))
+      main.base==='bagel' ? pick(rng,['One bagel, please.', 'Those bagels look fresh.', 'Can I get one from that tray?']) :
+      main.base==='bread' ? pick(rng,['One of those little loaves, please.', 'I could smell the bread from outside.', 'I like a good dark crust.']) :
+      main.category==='bakery' ? pick(rng,['Just something sweet today.', 'I could smell the baking outside.', 'That one looks delicious!']) :
+      pick(rng,profile.quotes)
+  const patience=tutorial ? 60 : cents((profile.patience + (regular ? 3 : 0)) * (.87 + random(rng)*.35))
   const order=beginTicket(g,visitor,profile.name,main,party,takeaway,quote,patience,round?.[0].qty)
   if(changing||changedRound&&!trip?.switched)order.substitute=true
   if(round)for(const line of round.slice(1))addLine(order,line.product,line.qty,line.modifier)
@@ -722,14 +728,14 @@ export function arrive(g: Game, tutorial = false): void {
   }
   if (!tutorial) {
     if (main.temp) {
-      const picked=previous?.base||modifier?modifier:customize(g,order,main,intent.aim==='Caffeine')
+      const picked=previous?.base||modifier?modifier:customize(g,order,main,intent.aim==='Caffeine',rng)
       // Keep this round distinct if a companion has already requested
       // this exact variation. Remembered drinks were grouped earlier.
       const duplicate=order.items.slice(1).some(i=>i.productId===main.id&&i.modifier===picked)
       const personal=picked!==modifier&&!duplicate&&cents(main.price+upcharge(picked))<=limit
       request(order,main,personal?picked:modifier,personal)
       const pastry = choose(food)
-      if (pastry && random(g) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
+      if (pastry && random(rng) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
         const share=party>1&&!takeaway&&preferenceRoll(name,g.day+330)<(profile.name==='Family'?.55:.39)
         const affordable=Math.floor((party*intent.meal-order.total+1e-7)/pastry.price)
         const count=Math.min(affordable,available(g,pastry),share?1:party)
@@ -738,7 +744,7 @@ export function arrive(g: Game, tutorial = false): void {
     }
     const souvenir = choose(gifts)
     if (main.category !== 'merch' && souvenir &&
-        random(g) < rack.attention(souvenir)*(profile.shop + (regular ? .03 : 0) + (cashier ? .025 : 0) + (souvenir.special ? .06 : 0)))
+        random(rng) < rack.attention(souvenir)*(profile.shop + (regular ? .03 : 0) + (cashier ? .025 : 0) + (souvenir.special ? .06 : 0)))
       addLine(order, souvenir, 1)
   }
   if(!tutorial&&!context)order.quote=greeting(g,order)

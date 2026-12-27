@@ -17,7 +17,7 @@ import { amountDue, complaint, cupProblem, quickConcern, taste } from './cupChec
 import { crewCheck, makeRight } from './remake'
 import { atmosphere, respondToNoise, seatUntil, seatingTime } from './house'
 import { comfort, onDuty } from './business'
-import { adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
+import { afternoonDraws, type Draws, adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
 import { drinkStation, useEquipment } from './equipment'
 import { consume, ingredientCost } from './inventory'
 import { settlePickup } from './preorder'
@@ -190,7 +190,7 @@ export function dismissOrder(g: Game, id: string): Result {
   return null
 }
 
-function rate(g: Game, order: Order, employee?: Employee): number {
+function rate(g: Game, order: Order, rng:Draws, employee?: Employee): number {
   const elapsed = waitPressure(g,order)
   const hospitality = employee ? employee.hospitality+(trained(employee,'counter')?10:0) : 76
   const room = order.takeaway ? 0 : (comfort(g) - 50)/90
@@ -211,7 +211,7 @@ function rate(g: Game, order: Order, employee?: Employee): number {
     order.party>1&&conversation>.2&&conversation<.8?.1:0
   const exacting=character(order)==='particular'
   const attention=satisfaction(order)+(exacting?(order.precision??.66)*.61-.58:0)
-  const variation = (random(g) - .5)*1.18
+  const variation = (random(rng) - .5)*1.18
   const familiar=employee&&!order.concern&&remembers(g,order,employee)
   const recognition=familiar==='check'?.18:familiar?.1:0
   const score=4.6 + recognition + room + ambience + attention + value + care - elapsed*elapsed*2.55 + variation
@@ -223,7 +223,7 @@ function rate(g: Game, order: Order, employee?: Employee): number {
   return clamp(Math.round(score-(exacting?1.42:1.02)),1,3)
 }
 
-function review(g: Game, order: Order, rating: number): string {
+function review(g: Game, order: Order, rating: number,rng:Draws): string {
   if(order.concern){
     if(order.remedy==='remake')return rating>=4?
       'They made a fresh one without a fuss. The second cup was just right.':
@@ -246,7 +246,7 @@ function review(g: Game, order: Order, rating: number): string {
     waitPressure(g,order)>.52 ?
       ['The wait was a little long.', 'I was hoping for faster service.', 'Too slow for my lunch break.'] :
       ['A bit expensive for what I got.', 'I expected a little more for the price.']
-  return pick(g, rating >= 5 ? good : rating >= 4 ? fair : bad)
+  return pick(rng, rating >= 5 ? good : rating >= 4 ? fair : bad)
 }
 
 export function serveOrder(g: Game, id: string): Result {
@@ -259,10 +259,11 @@ export function serveOrder(g: Game, id: string): Result {
   const cashier=order.till&&g.staff.find(e=>e.id===order.till!.id)
   const host=cashier??employee
   const partner=cashier&&cashier!==employee?cashier:undefined
-  const rating = rate(g, order, host)
+  const rng=afternoonDraws(g,'service '+order.customer)
+  const rating = rate(g, order, rng, host)
   const care = order.concern&&!order.remedy ? 0 : order.precision===null?1:clamp(order.precision/.5,0,1)
   const tipChance = ((rating - 2) * .21 + (order.regular ? .08 : 0))*care
-  const gratuity = random(g) < tipChance ? (.07 + random(g)*.13) : 0
+  const gratuity = random(rng) < tipChance ? (.07 + random(rng)*.13) : 0
   const technique = order.concern?0:clamp(((order.precision ?? 0)-.3)/.7,0,1)
   const price=amountDue(order)
   // The posted dish return sign changes the ordinary service tip,
@@ -372,7 +373,7 @@ export function serveOrder(g: Game, id: string): Result {
   settlePickup(g,order,rating)
   if (!order.takeaway) {
     let activity=order.activity??(order.party>1?'chat':'break')
-    const base=seatingTime(order.persona,activity,random(g))
+    const base=seatingTime(order.persona,activity,random(rng))
     const until=seatUntil(g,order.customer,Math.min(order.tableLimit||180,base*focusSpot(g,order,0).stay))
     if(activity==='laptop'&&until-g.time<20||activity==='read'&&until-g.time<12)activity='break'
     const side=product.temp?order.items.slice(1).find(item=>g.products.some(p=>p.id===item.productId&&p.category==='bakery')):undefined
@@ -382,9 +383,9 @@ export function serveOrder(g: Game, id: string): Result {
     })
   }else departing(g,order)
   removeTicket(g, order)
-  if(random(g)<(order.concern?(order.remedy?.44:.78):.18)){
+  if(random(rng)<(order.concern?(order.remedy?.44:.78):.18)){
     const guest=order.takeaway?undefined:g.guests.at(-1)
-    const line=review(g,guest?.activity&&guest.activity!==order.activity?{...order,activity:guest.activity}:order,rating)
+    const line=review(g,guest?.activity&&guest.activity!==order.activity?{...order,activity:guest.activity}:order,rating,rng)
     if(order.takeaway)log(g,`${order.customer} · ${rating}★ “${line}”`,'review')
     else g.guests.at(-1)!.feedback=line
   }

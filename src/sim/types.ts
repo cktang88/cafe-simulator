@@ -341,6 +341,7 @@ export interface Game {
   log: Entry[] // newest first
   regulars: Record<string, number> // customer -> completed visits
   visits: Record<string, Visit>
+  afternoon?: {seed:number; entered:number} // after choosing to continue or simulate at the hour break
   nextArrival: number
   departures?: {portrait:number; at:number}[] // recent walk-outs, at most one per face
   approaching?: string // next walk-in, before the ticket exists

@@ -546,6 +546,8 @@ export function validateGame(data: unknown): data is Game {
       !integer(g.openHour,MIN_HOUR,MAX_HOUR-1) || !integer(g.closeHour,g.openHour+1,MAX_HOUR) ||
       !numeric(g.time,g.openHour*60,g.closeHour*60+100) ||
       !['Sunny','Overcast','Rain','Heat','Cold'].includes(g.weather)) return false
+  if(g.afternoon!==undefined&&(!plain(g.afternoon)||!integer(g.afternoon.seed,0,0xffffffff)||
+    !integer(g.afternoon.entered)||!g.today?.featured?.extended||!['open','closing'].includes(g.phase)))return false
   if (!Array.isArray(g.products) || g.products.length > MAX_PRODUCTS || !g.products.every(p => validProduct(g,p)) ||
       !distinct(g.products.map(p => p.id)) || !distinct(g.products.map(p => p.name.toLowerCase())) ||
       g.products.filter(p=>p.rotation).length>1 || g.products.filter(p=>p.spotlight).length>1 ||
