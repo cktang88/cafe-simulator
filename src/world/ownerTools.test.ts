@@ -250,3 +250,75 @@ test('three measured jugs become three separate drinks, even when the room opens
     assert.equal(actors.children.length,0)
   }
 })
+
+test('a staged pitcher stays planted under the milk stream and survives the change of hands',()=>{
+  const {g,o,actors,order,draw,dispose}=fixture()
+  const jobs=order('latte-hot','cortado-hot','cappuccino-hot')
+  for(const step of jobs.filter(j=>j.tool==='stage')){
+    const center=new T.Vector3(),position=new T.Vector3()
+    for(const t of [.337,.62,.998]){
+      g.time=step.from+t*(step.to-step.from)
+      const held=draw()!
+      const jug=held.getObjectByName('prep-pitcher')!
+      jug.getWorldPosition(position)
+      if(t===.337)center.copy(position)
+      assert(center.distanceTo(position)<.0001)
+      const bottle=held.getObjectByName('Chilled milk')!.children[0]
+      bottle.getWorldPosition(position)
+      if(t===.62)assert(Math.hypot(position.x-center.x,position.z-center.z)<.027)
+    }
+    g.time=step.to+.000001
+    draw()
+    const ready=actors.children.find(n=>n.name==='Counter jug'&&n.userData.cup===step.cup)!
+    assert(ready)
+    assert(ready.position.distanceTo(center)<.0001)
+  }
+  dispose()
+})
+
+test('the owner can set out a cold round, whisk matcha or blend without using another cup’s spot',()=>{
+  for(const items of [
+    ['lemonade-iced','matcha-iced','cold-brew-iced'],
+    ['latte-hot','matcha-hot','cappuccino-hot'],
+    ['smoothie-iced','smoothie-iced','smoothie-iced'],
+    ['filter-hot','matcha-iced','lemonade-iced'],
+  ])for(const level of [0,2]){
+    const {g,actors,order,draw,dispose}=fixture()
+    g.equipment.espresso.level=g.equipment.prep.level=level
+    const jobs=order(...items)
+    const row=()=>actors.children.filter(n=>n.name.startsWith('Counter '))
+    for(const j of jobs){
+      if(j.tool==='stage'){
+        for(const t of [.07,.68,.997]){
+          g.time=j.from+(j.to-j.from)*t
+          const held=draw()!
+          for(const hand of held.children.filter(n=>n.name.endsWith('glove'))){
+            const cuff=hand.getObjectByName('knit')!
+            const wrist=p.set(45,-3,125).applyMatrix4(hand.matrixWorld)
+            assert(wrist.distanceTo(cuff.getWorldPosition(q))<1e-6)
+            assert(p.copy(up).applyQuaternion(cuff.quaternion).z>.57,'wrist bent over 56 degrees for '+items[j.cup])
+          }
+          if(t===.997&&held.getObjectByName('Rolled rim')){
+            const base=held.getObjectByName('Rolled rim')!.parent!.getWorldPosition(p)
+            assert(Math.abs(base.y-teaY)<.001)
+            for(const other of row())assert(other.position.distanceTo(base)>.083)
+          }
+        }
+      }
+      if(j.tool==='whisk'||j.tool==='blend'){
+        g.time=(j.from+j.to)/2
+        draw()
+        assert(row().length>=2,items+' '+j.tool+' '+j.cup+' '+level+' '+row().map(n=>n.name))
+        if(j.tool==='whisk'){
+          const bowl=actors.getObjectByName('whisk-'+j.lane+'-matcha')!.getWorldPosition(p)
+          for(const glass of row()){
+            assert(glass.position.distanceTo(bowl)>.12,items+' '+glass.name+' and bowl')
+          }
+        }else{
+          for(const glass of row())assert(glass.position.z-teaZ>=-.33)
+        }
+      }
+    }
+    dispose()
+  }
+})

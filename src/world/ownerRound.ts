@@ -54,9 +54,11 @@ function positions(g:Game,o:Order){
     // Front ledge is 194 mm deep. The 160 mm pitch clears a 152 mm
     // saucer, or a handled jug plus the adjacent worker's fingers.
     const i=row.indexOf(p)
-    if(p.bench==='groups')p.point.set(barX-.04-(row.length-i-1)*.16,barY,.389)
-    else if(p.bench==='bench')p.point.set(teaX+(i-(row.length-1)/2)*.148,teaY,teaZ-.153)
-    else p.point.set(teaX-.719+i*.105,teaY,teaZ-.251)
+    if(p.bench==='groups')p.point.set(barX-.04-(row.length-i-1)*.16,barY,.395)
+    // Keep the chawan's 146 mm rim and the blender's citrus board
+    // clear. Cold drinks use narrower glasses, without saucers.
+    else if(p.bench==='bench')p.point.set(teaX-.212+.14*i,teaY,teaZ-(i?.157:.226))
+    else p.point.set(teaX-.525+i*.108,teaY,teaZ-.312)
   }
   return result
 }
@@ -68,6 +70,9 @@ function current(item:Place,now:number,held?:BarJob):State{
   if(now>=finish.to)return 'finished'
   if(now>=finish.from)return ''
   if(steam&&stage&&now>=stage.to&&now<steam.from)return 'jug'
+  // Once the measured fruit is in the blender, the glass is free
+  // again for the finished smoothie. Another cup may already be mixing.
+  if(item.bench==='motor'&&use&&use.tool==='assemble'&&now>=use.to)return 'glass'
   if(use&&now>=use.from)return ''
   if(group&&now>=group.to&&steam&&now>=steam.from)return 'shot'
   if(!steam&&stage&&now>=stage.to)return 'glass'

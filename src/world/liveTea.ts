@@ -404,7 +404,10 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
           const front=!!o.assigned&&needsWand(p)&&!j.lane
           if(front){
             const right=g.equipment.espresso.level===2&&o.bar.some(k=>k.tool==='steam'&&k.cup===j.cup&&!k.lane)
-            const center=right?.305:g.equipment.espresso.level===2?-.222:.008
+            // A solo round occupies the near ledge to the left of the
+            // wand. Keep the bowl clear of the measured pitchers.
+            const row=o.assigned==='player'&&o.bar.some(k=>k.tool==='finish'&&k.cup!==j.cup)
+            const center=row?.126:right?.305:g.equipment.espresso.level===2?-.222:.008
             booking.tool.position.set(teaX-(barX+center),barY-teaY,teaZ-.388)
           }else booking.tool.position.set([0,-.187,.187][j.lane],0,.275)
         }

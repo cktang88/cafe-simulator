@@ -80,9 +80,12 @@ export class StationMotion{
       if(milk){
         this.setup.pour(t,milk)
         if(target){
-          // Only move a measured pitcher after the stream stops. Keep
-          // the palm on the handle during the short slide into the row.
-          cup.lerp(this.local(target.x,target.y,target.z),smoothstep(t,.802,1))
+          // Set out the row where the jugs will be measured. Keep the
+          // bottle, its spout and the pouring hand over this pitcher.
+          const shift=this.local(target.x,target.y,target.z).sub(cup)
+          cup.add(shift)
+          pivot.add(shift)
+          grip.add(shift)
         }
         this.lean=.32
         const size=this.setup.size
