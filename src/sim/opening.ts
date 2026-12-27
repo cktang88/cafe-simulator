@@ -1,6 +1,11 @@
 import {forecastCopy} from './forecastCopy'
 import {nextDay} from './game'
-import {cents,money} from './common'
+import {cents,margin,money} from './common'
+import {onRota,weekdays} from './week'
+import {shiftWage} from './payroll'
+import {forecast} from './customers'
+import {distribute} from './footfall'
+import {oneHour} from './hourClock'
 import {fixedCosts} from './business'
 import {openingHelp} from './recovery'
 import {BATCH_SIZE} from './catalog'
@@ -12,6 +17,32 @@ import {neighborhoodOffer,preorderPlan} from './preorder'
 import type {Game,Ledger,Result} from './types'
 
 export type MorningLine={id:string;label:string;quantity:number;quote:number;cost:number;held:boolean;skipped:boolean;bake?:{pieces:number;readyAt?:number}}
+
+// Team edits recur. Keep a second person on the shortened edge on
+// every day this shift runs, even if tomorrow happens to be well staffed.
+// Weigh the quieter edges first, then compare the actual payroll changes.
+function shorterShift(shop:Game){
+  const team=shop.staff.filter(e=>onRota(shop,e))
+  if(team.length<2)return
+  const rates=Array.from({length:shop.closeHour-shop.openHour},(_,i)=>forecast(shop,shop.openHour+i))
+  if(oneHour(shop)){
+    const {expected,scale}=distribute(rates)
+    rates.forEach((v,i)=>rates[i]=i?v*scale:expected)
+  }
+  const options=team.flatMap(e=>{
+    const hours=e.endHour-e.startHour
+    if(hours<2)return []
+    const savings=cents(shiftWage(shop,e)-shiftWage(shop,e,hours-1))
+    return [e.startHour,e.endHour-1].flatMap(hour=>{
+      const peers=shop.staff.filter(p=>p!==e&&p.hired&&p.startHour<=hour&&p.endHour>hour)
+      if(!weekdays.every(day=>e.daysOff?.includes(day)||peers.some(p=>!p.daysOff?.includes(day))))return []
+      const pressure=rates[hour-shop.openHour]/peers.filter(p=>onRota(shop,p)).length
+      const start=hour===e.startHour
+      return [{id:e.id,name:e.name.split(' ')[0],start,hour:start?hour+1:hour,savings,pressure}]
+    })
+  })
+  return options.sort((a,b)=>a.pressure-b.pressure||b.savings-a.savings)[0]
+}
 
 // Forecast by running the same transition on a private copy. Supply lots,
 // cash, capacity, the PRNG and standing refills in the real game stay intact.
@@ -59,7 +90,8 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:
   // The request stays visible while the box is unchecked. Price prep
   // against tomorrow's equipment, stock and speed, even before booking.
   const invitation=preorderPlan(copy,copy.preorder??g.preorder??neighborhoodOffer(g))
-  return {lines,bench:copy.dawnBake?.bench,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy),invitation,offer,accepted}
+  const shorter=margin(g.today)<0?shorterShift(copy):undefined
+  return {lines,shorter,bench:copy.dawnBake?.bench,issues,total,balance:copy.money,fixed,committed,overBudget,help:openingHelp(copy),invitation,offer,accepted}
 }
 
 // Recheck the whole opening before charging for a one-time extra. Keep

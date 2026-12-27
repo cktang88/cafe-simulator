@@ -141,3 +141,56 @@ test('the relief worker’s paid guarantee does not enter the absent person’s 
   assert.equal(payroll(g).premium,16)
   assert.equal(payroll(g).wages,144)
 })
+
+test('the receipt quotes one change to the recurring shift at tomorrow’s actual pay rate',()=>{
+  const g=saturday()
+  assert.equal(hire(g,'mei'),null)
+  for(const expected of [24,16]){
+    assert.equal(openDay(g),null)
+    assert.equal(dismissOrder(g,g.orders[0].id),null)
+    assert.equal(closeDay(g),null)
+    const before=structuredClone(g)
+    const {shorter,fixed}=openingPlan(g)
+    assert.deepEqual(g,before)
+    assert.equal(shorter!.id,'jo')
+    assert.equal(shorter!.savings,expected)
+    assert.equal(nextDay(g),null)
+    const copy=structuredClone(g)
+    const {id,start,hour}=shorter!
+    const p=copy.staff.find(e=>e.id===id)!
+    assert.equal(schedule(copy,id,start?hour:p.startHour,start?p.endHour:hour,p.role),null)
+    assert.equal(cents(fixed.wages-projectedWages(copy)),expected)
+    assert.ok(validateGame(copy))
+  }
+})
+
+test('a receipt never recommends uncovered hours on the next day or later in the week',()=>{
+  for(const daysOff of [[6],[0]]){
+    const g=saturday()
+    assert.equal(hire(g,'mei'),null)
+    // Only Jo can trim an hour. Mei covers that edge tomorrow in
+    // the second case, but she will be off every Monday.
+    assert.equal(schedule(g,'mei',7,8,'cashier'),null)
+    assert.equal(setDaysOff(g,'mei',daysOff),null)
+    assert.equal(openDay(g),null)
+    assert.equal(dismissOrder(g,g.orders[0].id),null)
+    assert.equal(closeDay(g),null)
+    assert.equal(openingPlan(g).shorter,undefined)
+  }
+})
+
+test('a shortened recurring shift that crosses forty hours quotes only the earned half-rate premium',()=>{
+  const g=saturday(6.5)
+  assert.equal(hire(g,'mei'),null)
+  assert.equal(schedule(g,'mei',7,8,'cashier'),null)
+  assert.equal(openDay(g),null)
+  assert.equal(dismissOrder(g,g.orders[0].id),null)
+  assert.equal(closeDay(g),null)
+  const {shorter,fixed}=openingPlan(g)
+  assert.equal(shorter!.start,true)
+  assert.equal(shorter!.hour,8)
+  assert.equal(shorter!.savings,20)
+  assert.equal(nextDay(g),null)
+  assert.equal(schedule(g,'jo',8,15,'barista'),null)
+  assert.equal(cents(fixed.wages-projectedWages(g)),20)
+})

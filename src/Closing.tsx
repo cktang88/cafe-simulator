@@ -1,6 +1,6 @@
 import {HourSplit} from './FocusHour'
 import {lossLabel} from './sim/market'
-import {onRota} from './sim/week'
+import {timeLabel} from './management/common'
 import {groupName} from './sim/referrals'
 import {useMemo,useState} from 'react'
 import {ArrowRight,Star} from 'lucide-react'
@@ -45,14 +45,12 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  const earnings=margin(l)
  const hours=l.ownerShift&&(l.ownerShift.until-l.ownerShift.from)/60
  const direct=teamTips(l)
- const team=g.staff.filter(e=>onRota(g,e))
  const referral=l.referral
  const sick=l.sick
  const cover=sick?.relief&&g.staff.find(e=>e.id===sick.relief!.id)
  const relief=l.relief
  const trial=relief?.cover?.trial&&g.staff.find(e=>e.id===relief.cover!.id)
- const shorter=team.length>1&&team.find(e=>e.endHour-e.startHour>1&&
-   team.some(other=>other!==e&&other.startHour<=e.startHour&&other.endHour>=e.endHour))
+ const shorter=morning.shorter
  const adjustments:[string,number][]=[
    ['Sales',l.sales],[direct?'Tips kept':'Tips',l.tips],['Wages',-l.wages],['Rent',-l.rent],
    ['Stock purchases',-l.supplies],['Advertising',-l.advertising],
@@ -95,7 +93,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
      {trial&&<>Paid trial · {trial.name} served {l.byEmployee?.[trial.id]??0}. </>}
      Usual shifts resume tomorrow.
    </p>}
-   {earnings<0&&shorter&&<p className="issue">Shifts overlap. Shortening {shorter.name.split(' ')[0]}’s shift in Team saves {money(shorter.wage)} per hour.</p>}
+   {shorter&&<p className="issue">Shifts overlap. Set {shorter.name}’s regular {shorter.start?'start':'finish'} to {timeLabel(shorter.hour)} in Team to save {money(shorter.savings)} on tomorrow’s wages.</p>}
    {!!g.supplierDebt&&<p>Supplier balance · {money(g.supplierDebt)}</p>}
    {l.lost>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>lossLabel(g,reason)+' '+n).join(' · ')}</p>}
    {best&&<p>Best seller · {l.productNames[best[0]]??g.products.find(p=>p.id===best[0])?.name} × {best[1]}</p>}

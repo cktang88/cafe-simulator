@@ -4,7 +4,10 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {createGame,openDay,closeDay,dismissOrder,setRefill,validateGame,hire,tick,chooseEvent,money,margin,cashChange,nextDay} from '../src/sim/index.ts'
+import {repeatCandidates} from '../src/sim/products.ts'
 import {key} from '../src/state.ts'
+import {openingPlan} from '../src/sim/opening.ts'
+import {timeLabel} from '../src/management/common.tsx'
 
 const server=await createServer({cacheDir:'node_modules/.vite-closing',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'}})
 await server.listen()
@@ -16,7 +19,8 @@ for(const id of ['mug','cookie','croissant'])assert.equal(setRefill(game,sku(gam
 assert.equal(openDay(game),null)
 assert.equal(dismissOrder(game,game.orders[0].id),null)
 assert.equal(closeDay(game),null)
-mkdirSync('frames',{recursive:true})
+const frames=process.env.FRAMES||'frames'
+mkdirSync(frames,{recursive:true})
 try{
  for(const [width,height] of [[1280,800],[393,810],[320,568],[667,375]]){
    const page=await browser.newPage({viewport:{width,height}})
@@ -29,7 +33,7 @@ try{
    const receipt=await forecast.innerText()
    for(const line of ['$672.00','$426.00','butter','Skipped'])assert.ok(receipt.includes(line),receipt)
    assert.equal(await page.locator('.report').evaluate(el=>el.scrollWidth-el.clientWidth),0)
-   await page.screenshot({path:'frames/close-'+width+'.jpg',quality:94})
+   await page.screenshot({path:frames+'/close-'+width+'.jpg',quality:94})
    for(const name of ['Ceramic mug tomorrow','Croissant tomorrow'])await page.getByRole('checkbox',{name}).uncheck()
    const update=await forecast.innerText()
    for(const line of ['$0.00','$1,098.00','On hold'])assert.ok(update.includes(line),update)
@@ -57,7 +61,14 @@ try{
    return staffed
  }
  // Paying for supplies on another day can mask an operating loss.
- const staffed=runShift(5,'jo','sam','mei')
+ function example(ids,match) {
+   for(let seed=1;seed<=60;seed++){
+     const shop=runShift(seed,...ids)
+     if(match(shop))return shop
+   }
+   throw Error('Missing closing scenario for '+ids.join(', '))
+ }
+ const staffed=example(['jo','sam','mei'],g=>margin(g.today)<0&&cashChange(g.today)>0)
  const day=staffed.today
  assert.ok(margin(day)<0&&cashChange(day)>0)
  const page=await browser.newPage({viewport:{width:390,height:844}})
@@ -66,13 +77,17 @@ try{
  await page.goto(server.resolvedUrls.local[0])
  const receipt=page.locator('.day-tape')
  for(const line of [money(day.wages),money(margin(day)),money(cashChange(day)),'Shifts overlap'])assert.ok((await receipt.innerText()).includes(line))
+ const {shorter}=openingPlan(staffed)
+ const details=await receipt.innerText()
+ assert.ok(details.includes(shorter.name+'’s regular '+(shorter.start?'start':'finish')+' to '+timeLabel(shorter.hour)))
+ assert.ok(details.includes(money(shorter.savings)+' on tomorrow’s wages.'))
  await receipt.locator('summary').click()
  assert.ok((await receipt.innerText()).includes(money(day.costOfGoods)))
  await receipt.locator('summary').click()
- await page.screenshot({path:'frames/close-payroll.jpg',quality:94})
+ await page.screenshot({path:frames+'/close-payroll.jpg',quality:94})
  await page.close()
  console.log('Wages, trading loss and positive cash flow reconciled')
- const sold=runShift(23,'jo')
+ const sold=example(['jo'],g=>['mug','croissant','cookie'].every(id=>repeatCandidates(g).some(p=>p.id===id)))
  const expected=structuredClone(sold)
  assert.equal(nextDay(expected,undefined,new Set(['mug','croissant'])),null)
  for(const width of [1440,320]){
@@ -89,7 +104,7 @@ try{
    for(const name of ['Croissant each morning','Ceramic mug each morning'])await choices.getByRole('checkbox',{name}).check()
    assert.ok((await page.locator('.opening-total').innerText()).includes(money(expected.money)))
    assert.equal(await page.locator('.report').evaluate(el=>el.scrollWidth-el.clientWidth),0)
-   await page.screenshot({path:'frames/close-repeat-'+width+'.jpg',quality:94})
+   await page.screenshot({path:frames+'/close-repeat-'+width+'.jpg',quality:94})
    await page.getByRole('button',{name:'Start day 2'}).click()
    await choices.waitFor({state:'detached'})
    const state=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
