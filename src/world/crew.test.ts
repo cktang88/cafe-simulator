@@ -5,7 +5,9 @@ import {arrive} from '../sim/customers'
 import {liveShift} from '../management/liveShift'
 import {barPlan} from '../sim/barFlow'
 import * as T from 'three'
-import {crewJobs} from './crew'
+import {beginDuty,crewJobs} from './crew'
+import {barY} from './servicePoints'
+import {SetupMotion} from './setupMotion'
 import {counterPlan} from './counterPlan'
 import {planDisplay} from './retailPlan'
 import {StationMotion} from './stationMotion'
@@ -76,7 +78,10 @@ test('a fresh smoothie is blended at the rear and then carried, and a whisked bo
       assert.equal(job.work,j.tool==='whisk'?'mix':j.tool==='finish'?'brew':'tend')
       if(j.tool==='blend')assert(job.at.x<-.7&&job.at.z>2.9)
       if(j.tool==='whisk'&&id==='matcha-iced')assert.equal(job.at.x,.165)
-      if(j.tool==='stage')assert(!job.task)
+      if(j.tool==='stage'){
+        assert.equal(job.task?.tool,'stage')
+        assert(job.task.setup&&!job.task.cup&&!job.task.pack)
+      }
       if(id==='matcha-hot'||id==='chai-hot')assert(job.at.z<1.2,'stage near the wand')
       if(j.tool==='filter')assert(job.at.z>2.9)
       if(j.tool==='grind'||j.tool==='steam')assert(job.at.z<1.2)
@@ -278,4 +283,62 @@ test('a lone barista picks the bake first, then uses the entire walk to set up t
     assert.equal(job().work,'brew')
     assert.deepEqual(job().at,setup)
   }
+})
+
+test('set out the ordered milk before steaming or put the empty transfer glass on its mark',()=>{
+  const g=createGame(1)
+  openDay(g)
+  const o=g.orders[0],employee=g.staff[0]
+  o.status='making'
+  o.assigned=employee.id
+  o.modifier='Oat milk'
+  o.items=['latte-hot','cortado-hot','lemonade-iced'].map(productId=>({...o.items[0],productId,qty:1,modifier:''}))
+  const start=g.time
+  o.bar=barPlan(g,o,employee.id,10).bar
+  const job=()=>crewJobs(g,[employee],new Map()).get(employee.id)!
+  const stage=o.bar.filter(j=>j.tool==='stage')
+  assert.equal(stage.length,3)
+  const root=new T.Group()
+  for(const [i,j] of stage.entries()){
+    g.time=(j.from+j.to)/2
+    const work=job()
+    const setup=work.task?.setup
+    assert(setup&&!work.task?.cup)
+    assert.equal(setup.oat,i===0)
+    assert.equal(setup.milk,[210,55,0][i])
+    if(i!==2)continue
+    root.position.set(work.at.x,0,work.at.z)
+    root.rotation.y=work.at.yaw
+    beginDuty(root,work,start)
+    assert(!root.userData.handTask)
+    beginDuty(root,work,g.time)
+    assert.equal(root.userData.handTask?.tool,'stage')
+    const motion=new StationMotion()
+    motion.at(root,work.task!,1,0)
+    g.time=j.to
+    const measure=job().task!.cup!
+    const pass=root.localToWorld(motion.setup.cup)
+    assert(pass.distanceTo(new T.Vector3(measure.x,measure.y,measure.z))<.00001)
+  }
+})
+
+test('bottle clears the counter and the stream enters the pitcher through the open rim',()=>{
+  const setup=new SetupMotion(),point=new T.Vector3()
+  let poured=0,previous=0
+  for(let i=0;i<=100;i++){
+    setup.pour(i/100,210)
+    const {pivot,cup,rotation,level,flow}=setup
+    for(const side of [-1,1]){
+      point.set(-.026+side*.049, -.297,0).applyQuaternion(rotation).add(pivot)
+      assert(point.y>=barY+.005)
+    }
+    if(flow>.002){
+      assert(Math.hypot(pivot.x-cup.x,pivot.z-cup.z)<.028)
+      assert(pivot.y>cup.y+.139)
+      poured++
+    }
+    assert(level>=previous&&level<.07)
+    previous=level
+  }
+  assert(poured>40)
 })

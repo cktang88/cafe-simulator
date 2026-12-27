@@ -112,6 +112,7 @@ export function stationPose(root:T.Group,actor:T.Group){
     travel=snap?1:Math.min(1,travel+dt*(task?.cup?5.52:4.01))
     const force=smoothstep(weight*planted,0,.91)
     data.handBlend=force
+    data.setup=active&&task.setup&&travel>.86?motion.setup:undefined
     data.pastry=active&&task.pack?motion.pastry:undefined
     data.measure=active&&task.cup&&travel>.86?motion.cold:undefined
     if(active)data.workAim=motion.gaze

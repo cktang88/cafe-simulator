@@ -3,6 +3,7 @@ import {coffeeAnchors} from './barLayout'
 import {registerPosition} from './places'
 import {packingHeight,PackingMotion} from './packingMotion'
 import {ColdMotion} from './coldMotion'
+import {SetupMotion,jugAngle} from './setupMotion'
 import {barX,barY,teaX,teaY,teaZ,type ToolTask} from './servicePoints'
 
 // Pitcher motion in the machine's frame. The same small rocking motion
@@ -45,6 +46,7 @@ export class StationMotion{
   readonly gaze=new T.Vector3()
   readonly pastry=new PackingMotion()
   readonly cold=new ColdMotion()
+  readonly setup=new SetupMotion()
   private origin=new T.Vector3()
   private inverse=new T.Quaternion()
   private point=new T.Vector3()
@@ -71,7 +73,26 @@ export class StationMotion{
     this.rest(left,time)
     this.rest(right,time+2)
     const {tool,level,lane}=task
-    if(tool==='pack'&&task.pack){
+    if(tool==='stage'&&task.setup){
+      const {milk,target}=task.setup
+      const {grip,cup,axis,pivot}=this.setup
+      if(milk){
+        this.setup.pour(t,milk)
+        this.lean=.32
+        left.place('handle',cup.x+.061*cos(jugAngle),cup.y+.064,cup.z-.061*sin(jugAngle))
+          .shaft(-.28,-.22,1,0,-1,0)
+        right.place('shot',grip.x,grip.y,grip.z).shaft(.24,.25,1,axis.x,axis.y,axis.z)
+        gaze.set(cup.x,cup.y+.12,cup.z)
+      }else{
+        this.setup.check(t,root.position.z<2,target?this.local(target.x,target.y,target.z):undefined)
+        const set=smoothstep(t,.37,.867)
+        this.lean=.165+.266*set
+        left.place('cup',cup.x,cup.y+.079,cup.z).axes(-.24,-.26,1,-1,-.29,-.24)
+        right.place('carry',grip.x,grip.y,grip.z).axes(.24,-axis.z,axis.y,axis.x,axis.y,axis.z)
+        gaze.copy(pivot).lerp(cup,set)
+        gaze.y+=set*.112
+      }
+    }else if(tool==='pack'&&task.pack){
       this.pastry.at(t,packingHeight(task.pack.base),task.pack.slot>=3)
       const {tray,food,jaws,shaft}=this.pastry
       this.lean=.321-.17*smoothstep(t,.22,.57)
@@ -87,7 +108,7 @@ export class StationMotion{
       // The fork bears the weight. Hold the wood behind the metal
       // ferrule and look at the mound forming under the chute.
       const p=this.local(x+.094,barY+.1166,.19)
-      this.lean=level===1?.69:.621
+      this.lean=level===1?.735:.654
       this.lateral=level===1?.32:.151
       left.place('wood',p.x,p.y,p.z).shaft(-.66,-.11,.75,.754,.008,.657)
       gaze.copy(this.local(x,barY+.14,.065))

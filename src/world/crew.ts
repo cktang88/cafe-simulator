@@ -10,6 +10,7 @@ import type {Work} from './people'
 import {tray,bowl,frontBowl,whiskTip,whiskAxis} from './workPose'
 import {packingTools} from './packingTools'
 import {coldTools} from './coldTools'
+import {setupTools} from './setupTools'
 import type {Pose} from './seating'
 
 export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product;task?:ToolTask}
@@ -100,7 +101,8 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     }
     // Move into position during setup or while the next tool is busy.
     // Never show a prepared drink or start a machine ahead of its slot.
-    const setup=!job||job.tool==='stage'
+    const stage=job?.tool==='stage'?job:undefined
+    const setup=!job||!!stage
     if(setup&&order.bar){
       let next
       for(const step of order.bar){
@@ -119,7 +121,7 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
         if(p?.category==='bakery'){forecast=p;break}
       }
     }
-    const last=order.bar?.reduce((a,b)=>a.to>b.to?a:b)
+    const last=order.bar?.length?order.bar.reduce((a,b)=>a.to>b.to?a:b):undefined
     const product=forecast??cupRecipe(g,order,job?.cup??last?.cup??0)
     const packing=job?.tool==='pack'?toolTask(g,order,job,product):undefined
     if(packing&&solo)packing.to=job!.to
@@ -157,7 +159,8 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     else if(!order.assigned)work='idle'
     else if(mixing)work='mix'
     else work=job&&job.tool!=='finish'?'tend':'brew'
-    const task=!staging&&work==='tend'&&job&&at===places[0]?packing??toolTask(g,order,job,product):undefined
+    const step=stage??(!staging?job:undefined)
+    const task=work==='tend'&&step&&at===places[0]?packing??toolTask(g,order,step,product):undefined
     jobs.set(employee.id,{at,work,product,ticket:order.id,task})
     taken.add(at)
   }
@@ -200,14 +203,25 @@ export function beginDuty(root:T.Group,job:CrewJob|undefined,time:number,sample=
   // own worktop height as the other hand reaches for the wand.
   if(job?.work==='mix')data.frontBowl=job.at.z<2
   const task=job?.task
-  data.handTask=job&&task&&(task.pack||time>=task.from&&time<task.to)&&
+  data.handTask=job&&task&&(task.pack?time>=task.from-.11:time>=task.from&&time<task.to)&&
     Math.cos(root.rotation.y-job.at.yaw)>.961?task:undefined
 }
 
 export function equipDuty(root:T.Group,job?:CrewJob,held?:T.Group){
   const {work,workBlend,whiskOffset}=root.userData
   const p=job?.product
-  const {handBlend,pastry,measure}=root.userData
+  const {handBlend,pastry,measure,setup}=root.userData
+  if(setup&&job?.task?.setup&&handBlend>=.99){
+    const prep=job.task.setup
+    const key=prep.milk?(prep.oat?'Oat milk':'Whole milk'):'Check '+prep.order.id
+    if(held?.name!==key){
+      if(held)dispose(held)
+      held=setupTools(prep,key)
+      root.add(held)
+    }
+    held.userData.follow(setup)
+    return held
+  }
   if(measure&&job?.task?.cup&&p&&handBlend>=.99){
     const {ice}=job.task,key=ice?'scoop-'+ice:'pitcher-'+p.id
     if(held?.name!==key){

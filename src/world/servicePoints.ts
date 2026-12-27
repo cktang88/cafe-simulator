@@ -62,6 +62,7 @@ export interface ToolTask{
   level:number
   lane:number
   cup?:{x:number;y:number;z:number}
+  setup?:{order:Order;milk:number;oat:boolean;target?:ToolTask['cup']}
   pack?:{brand:Brand;toGo:boolean;base:string;slot:number}
   ice?:number
   water?:boolean
@@ -70,8 +71,19 @@ export interface ToolTask{
 
 export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
   const {tool,from,to,lane}=j
-  if(tool==='stage'||tool==='filter'||tool==='whisk'||tool==='tea'||tool==='finish')return
+  if(tool==='filter'||tool==='whisk'||tool==='tea'||tool==='finish')return
   const task:ToolTask={tool,from,to,lane,level:g.equipment.espresso.level}
+  if(tool==='stage'){
+    if(!p?.temp)return
+    const milk=needsWand(p)?p.ingredients.milk||p.ingredients.oat||0:0
+    const oat=p.milk==='oat'||cupRequest(o,j.cup)==='Oat milk'
+    // Set the transfer glass exactly where the next dose starts if it
+    // is a free-standing beaker. Only the booked step can run the tap.
+    const next=o.bar?.find(k=>k.cup===j.cup&&k.from>=to)
+    const target=!milk&&next?.tool==='assemble'&&doseStage(g,o,next,p).tap==='jug'?
+      assemblyPoint(o,next,p):undefined
+    task.setup={order:o,milk,oat,target}
+  }
   if(tool==='assemble'&&p){
     let hot=false,cold=false
     // Walk the same booking order as the running bench when a second
