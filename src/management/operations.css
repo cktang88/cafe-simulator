@@ -15,7 +15,6 @@
 .crew{margin-top:17px;gap:clamp(18px,3.2cqi,34px)}
 .crew.staffed{grid-template-columns:minmax(0,1fr) minmax(315px,.94fr)}
 .applicants .candidate-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.crew.staffed .candidate-list{grid-template-columns:1fr}
 .mg .mg-staff-card{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:11px 4px;min-width:0}
 .mg .mg-staff-card>:nth-child(n+3){grid-column:1/-1}
 .mg .applicant{padding:12px 15px;border:1px solid var(--rule);background:linear-gradient(143deg,#fffaf09a,#fffaf02b);box-shadow:0 1px 3px #77563414}
@@ -69,7 +68,6 @@
 }
 @container desk (max-width:659px){
   .crew.staffed{grid-template-columns:1fr}
-  .crew.staffed .candidate-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container desk (max-width:519px) {
   .mg .applicant-heading{display:grid;grid-template-columns:auto auto;align-items:center;gap:5px}
@@ -77,9 +75,7 @@
   .mg .applicant-heading .mg-copy{grid-column:1/-1;grid-row:2}
   .mg .quote-switch{justify-self:end}
   .mg .quote-switch button{padding-inline:4px}
-}
-@container desk (max-width:519px){
-  .applicants .candidate-list,.crew.staffed .candidate-list{grid-template-columns:1fr;gap:0}
+  .applicants .candidate-list{grid-template-columns:1fr;gap:0}
   .mg .applicant{border:0;border-bottom:1px solid var(--rule);box-shadow:none;background:none;padding:12px 2px;gap:7px}
   .mg .applicant:first-child{border-top:1px solid var(--rule)}
   .ledger .mg .mg-staff-card.applicant .mg-monogram{height:57px;width:49px;border-width:3px;margin-right:3px}

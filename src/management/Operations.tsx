@@ -246,6 +246,7 @@ export function Staff({game, change, go}: PanelProps) {
   const current = hired.find(p=>p.id===selected) ?? hired[0]
   const remaining = budgetLeft(game)
   const viewing = !current||browse
+  const editing = current&&!browse
   const plan = viewing ? hiringPlan(game) : undefined
   const cover = !current&&plan&&Array.from(plan.offers.values()).some(shifts=>shifts.length>1)?plan.rush:undefined
   const pending = useRef<string | null>(null)
@@ -285,9 +286,9 @@ export function Staff({game, change, go}: PanelProps) {
     </button>}
     <ReliefNote game={game} change={change}/>
     <Introduction game={game} change={change}/>
-    <div className={'crew'+(current?' staffed':'')}>
-      {current && <OwnerPlan game={game} change={change} go={go}/>}
-      {current && <div className="crew-slip">
+    <div className={'crew'+(editing?' staffed':'')}>
+      {editing && <OwnerPlan game={game} change={change} go={go}/>}
+      {editing && <div className="crew-slip">
         {hired.length>1&&<div className="shift-switch" role="group" aria-label="Choose an employee">
           {hired.map(p=><button type="button" key={p.id} aria-pressed={p===current} onClick={()=>select(p.id)}>
             <b>{p.name.split(' ')[0]}</b>
@@ -297,11 +298,11 @@ export function Staff({game, change, go}: PanelProps) {
         <StaffCard key={current.id} game={game} change={change} person={current} recruit={recruit}/>
       </div>}
       <div className="applicants" ref={candidates}>
-        {current && !browse && <><Coverage game={game}/><ShiftNote game={game} person={current}/></>}
+        {editing && <><Coverage game={game}/><ShiftNote game={game} person={current}/></>}
         {current ? <button type="button" className="mg-button" aria-expanded={browse}
           onClick={()=>{
             showApplicants(!browse)
-            requestAnimationFrame(()=>candidates.current?.scrollIntoView({block:'nearest'}))
+            requestAnimationFrame(()=>(browse?list:candidates).current?.scrollIntoView({block:'start'}))
           }}>{browse?'Back to shift cover':trial?'Review '+trial.name.split(' ')[0]+'’s trial & applicants':'View applicants'}</button> : null}
         {viewing&&<ApplicantHeading plan={plan} shop={shop} setShop={setShop}/>}
         {viewing&&<div className="candidate-list">
