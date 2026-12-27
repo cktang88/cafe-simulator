@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,skipLull,startShift} from './featured'
+import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,skipLull,startShift,stockRisk} from './featured'
 import {atRegister} from './checkout'
 import {bookPickup} from './customers'
 import {cashChange,chooseEvent,closeDay,createGame,defaultHouse,finishLead,forecast,hire,launchCampaign,
@@ -250,4 +250,18 @@ test('a shared bus brings a pair of arrivals without inflating the forecast',()=
     assert(times.every((t,i)=>!i||t>times[i-1]))
     assert(Math.abs(times.length-hourPlan(g).expected)<1)
   }
+})
+
+test('a partly filled jug can block the board, while overnight expiry alone is not a stockout',()=>{
+  const g=createGame(520)
+  workHour(g)
+  const closing=structuredClone(g)
+  closing.inventory.milk.qty=closing.inventory.milk.lots[0].qty=80
+  assert(stockRisk(g,closing).includes('Whole milk'))
+  assert.deepEqual(stockRisk(g,g),[])
+  g.inventory.milk.qty=g.inventory.milk.lots[0].qty=50000
+  g.inventory.milk.lots[0].expires=g.day+1
+  assert(!projection(g).stock.includes('Whole milk'))
+  assert.equal(simulate(g),null)
+  assert.equal(g.inventory.milk.qty,0)
 })

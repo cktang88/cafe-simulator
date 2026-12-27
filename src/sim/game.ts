@@ -160,7 +160,7 @@ function nextChange(g: Game, target: number): number {
   return at
 }
 
-export function tick(g: Game, seconds: number): void {
+export function tick(g: Game, seconds: number, beforeClose?: (shop:Game)=>void): void {
   if (!Number.isFinite(seconds) || seconds <= 0 || g.phase === 'planning' || g.phase === 'report' || g.event) return
   const boundary=g.phase==='open'&&oneHour(g)&&g.closeHour*60>g.today.featured!.end?
     g.today.featured!.end:Infinity
@@ -176,6 +176,7 @@ export function tick(g: Game, seconds: number): void {
     }
     if (g.phase === 'closing') {
       if (!g.orders.length) {
+        beforeClose?.(g)
         settle(g)
         return
       }

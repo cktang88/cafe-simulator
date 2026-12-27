@@ -1,6 +1,7 @@
 import {ingredients,MINUTES_PER_SECOND} from './catalog'
 import {cents,clamp,log,preferenceRoll} from './common'
 import {atRegister,collectAt} from './checkout'
+import {freeQty} from './inventory'
 import {forecast} from './customers'
 import {chooseEvent} from './events'
 import {openDay,planNextWalkIn,tick} from './game'
@@ -81,7 +82,7 @@ function work(g:Game,eligible:Set<string>,learned:Set<string>){
 
 // Simulate with the same scheduler and RNG used by live service. Resolve
 // later incidents conservatively without committing extra cash or borrowing.
-function run(g:Game):Result{
+function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   rememberHour(g)
   const h=g.today.featured!
   h.simulated=true
@@ -112,7 +113,7 @@ function run(g:Game):Result{
     }
     work(g,eligible,learned)
     const now=g.time
-    tick(g,(h.owner?.75:through-now)/MINUTES_PER_SECOND)
+    tick(g,(h.owner?.75:through-now)/MINUTES_PER_SECOND,beforeClose)
     if(!g.event&&(g.phase as string)!=='report'&&(g.time<=now||g.time>through))return 'Keep playing to finish the open orders.'
   }
   log(g,'Simulated to close · '+(g.today.served-h.served)+' more orders. No optional purchases.')
@@ -121,10 +122,10 @@ function run(g:Game):Result{
 
 // History is append-only during service. Copy its spine so a long running
 // save is no more expensive to preview than a first week in business.
-function ahead(g:Game){
+function ahead(g:Game,beforeClose?:(shop:Game)=>void){
   const copy=structuredClone({...g,history:[] as Game['history']})
   copy.history=g.history.slice()
-  const error=run(copy)
+  const error=run(copy,beforeClose)
   return {copy,error}
 }
 
@@ -139,11 +140,30 @@ export function simulate(g:Game):Result{
   return null
 }
 
+// Compare usable servings immediately before evening disposal. An almost
+// empty jug can block seven recipes, while a full one expiring overnight
+// never interrupted dinner service. Show the biggest menu impacts first.
+export function stockRisk(g:Game,closing:Game){
+  const impact=new Map<string,number>()
+  for(const p of g.products){
+    if(!p.temp||!p.enabled)continue
+    const recipe=Object.entries(p.ingredients)
+    if(recipe.some(([id,qty])=>freeQty(g,id)<qty))continue
+    for(const [id,qty] of recipe)if(closing.inventory[id].qty<qty){
+      impact.set(id,(impact.get(id)??0)+1)
+    }
+  }
+  if(g.house?.service!=='here'&&freeQty(g,'cups')>0&&!closing.inventory.cups.qty)impact.set('cups',100)
+  for(const [id,n] of Object.entries(closing.today.stockMisses??{})){
+    if(n>(g.today.stockMisses?.[id]??0))impact.set(id,(impact.get(id)??0)+n)
+  }
+  return ingredients.filter(i=>impact.has(i.id)).sort((a,b)=>impact.get(b.id)!-impact.get(a.id)!).map(i=>i.name)
+}
+
 export function projection(g:Game){
-  const {copy,error}=atBreak(g)?ahead(g):{copy:g,error:null}
+  let stock:string[]=[]
+  const {copy,error}=atBreak(g)?ahead(g,shop=>{stock=stockRisk(g,shop)}):{copy:g,error:null}
   const {served,lost,sales}=copy.today
-  const stock=ingredients.filter(i=>(copy.today.stockMisses?.[i.id]??0)>(g.today.stockMisses?.[i.id]??0)||
-    g.inventory[i.id].qty>0&&copy.inventory[i.id].qty===0&&i.shelfLife===0).map(i=>i.name)
   return {served,lost,sales,stock,extra:Math.max(0,g.closeHour*60-g.time),error}
 }
 
