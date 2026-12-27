@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Game,Order,Product} from '../sim'
-import type {BarJob} from '../sim/barFlow'
+import {registerMinutes,type BarJob} from '../sim/barFlow'
 import {group,dispose} from './build'
 import {cupRecipe,cupRequest} from './activeCup'
 import {crewVessel,pastryPlace} from './crew'
@@ -17,7 +17,28 @@ import {atCase,watchedStep,watchTicket,type ServiceView} from './serviceView'
 
 const {smoothstep:s,clamp}=T.MathUtils
 const front=Math.PI
-const ownerView=(view:ServiceView|'')=>view==='groups'||atCase(view)||view==='bench'||view==='motor'
+const ownerView=(view:ServiceView|'')=>view==='groups'||atCase(view)||view==='bench'||view==='motor'||view==='payment'
+
+// Follow the actual angled display during the short gap between
+// reading the current party and moving on to the next paid drink.
+function confirm(root:T.Group,o:Order){
+  root.position.set(.802,0,.716)
+  root.rotation.y=front-.37
+  const hand=new OwnerHand(root,'point',-1)
+  const motion=new StationMotion()
+  const to=o.checkoutAt!
+  const task={tool:'till' as const,from:to-registerMinutes(o),to,lane:0,level:0}
+  return (t:number)=>{
+    // One brief confirming touch, even when the clock reserved less
+    // time than a full staffed readback. Keep the fingertip above
+    // the display until the final fraction of the payment.
+    const tap=.525+.475*s(t,.685,1)
+    motion.at(root,task,tap,t)
+    const point=motion.right.target
+    point.z-=.085*(1-s(t,.065,.754))
+    hand.point(point,-.076)
+  }
+}
 
 // Work in the same local frame as staff IK. The moving props and each
 // order's dated machine bookings stay in charge of contact, including
@@ -195,7 +216,7 @@ export function awaitGloves(load=loadServiceGrips,ready=hasServiceGrips){
 // The fixed bar cameras are the only viewpoints in which the operator's
 // sleeves can be seen. Release on dialogue, walking, staff work or leave.
 export function ownerTools(actors:T.Group,g:Game){
-  let held:T.Group|undefined,previous='',sample=-1,end=0
+  let held:T.Group|undefined,previous='',sample=-1,start=0,end=0
   let run:ReturnType<typeof operator>
   const round=ownerRound(actors,g)
   function release(){
@@ -213,6 +234,23 @@ export function ownerTools(actors:T.Group,g:Game){
   function sync(time:number,station:ServiceView|'',selected?:Order){
     if(!station||!ownerView(station)||!hasServiceGrips())return clear()
     const o=watchTicket(g,selected)
+    if(o&&station==='payment'&&o.checkoutAt!==undefined&&!o.till){
+      const key='pay/'+o.id+'/'+o.checkoutAt
+      if(previous===key&&time===sample)return false
+      if(previous!==key){
+        clear()
+        previous=key
+        held=group(actors)
+        held.name='Owner hands'
+        held.userData.order=o.id
+        run=confirm(held,o)
+        end=o.checkoutAt
+        start=Math.max(o.arrivedAt,end-.56)
+      }
+      sample=time
+      run?.(clamp((time-start)/Math.max(end-start,.001),0,1))
+      return true
+    }
     if(!o||o.status!=='making'||o.assigned!=='player'||!o.bar)return clear()
     const j=watchedStep(o,g.time)
     const staged=round.sync(o,station,j)

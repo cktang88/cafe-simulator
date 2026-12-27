@@ -35,6 +35,11 @@ function owner([seed,tool,phase,station,cup]){
   assert.equal(startShift(g),null)
   if(seed)arrive(g)
   const o=g.orders.at(-1)
+  if(station==='payment'){
+    assert.equal(startBatch(g,g.orders[0].id),null)
+    tick(g,(o.checkoutAt-g.time)*phase/MINUTES_PER_SECOND)
+    return g
+  }
   assert.equal(startOrder(g,o.id),null)
   assert.equal(o.assigned,'player')
   if(cup!==undefined)assert.equal(o.party,3)
@@ -69,6 +74,7 @@ try{
   for(const name of SCENE?SCENE.split(','):['steamed','rush']){
     const mode=MODE||(name==='rush'?'local':'worker')
     const firstPerson={
+      pay:[2,'till',.79,'payment'],
       croissant:[44,'pack',.54,'case'],cookie:[9,'pack',.64,'middle'],
       milk:[0,'stage',.61,'groups'],ice:[5,'assemble',.49,'bench'],
       round:[80,'steam',.43,'groups',1],smoothie:[88,'stage',.4,'motor',2],

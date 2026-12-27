@@ -19,7 +19,7 @@ import {makeBar,makeTea} from './bar'
 import {liveBar} from './liveBar'
 import {liveTea} from './liveTea'
 import {ownerTools} from './ownerTools'
-import type {ServiceView} from './serviceView'
+import {ownerCheckout,type ServiceView} from './serviceView'
 import {applyAO} from './backAO'
 import {furnish,type Seat} from './furnish'
 import {place,vec,group,warmModel} from './build'
@@ -93,7 +93,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  const lighting=await lightReady
  let field:RoomDaylight|undefined,steel:Steel|undefined
  let block:T.Group|undefined
- let selected:string|undefined
+ let selected:string|undefined,terminal:string|undefined
  let syncDisplays:()=>boolean=()=>false
  let seats:Seat[]=[],colliders:T.Box3[]=[]
  if(!palette){
@@ -106,7 +106,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    const m=palette
    hangLamps(l,lighting.bounce,m.design)
    const building=group(root),signs=liveSigns(g)
-   building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch,l.actors,()=>selected))
+   building.add(architecture(m,l.actors,g.brand),fixtures(m,g,signs.watch,l.actors,()=>terminal??selected))
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
    block=street(g.day)
    root.add(waterStand(m,g,signs.watch),block,storefront(m,g,signs.watch),dressedShelves(m,g.brand))
@@ -160,6 +160,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    const active=service?.sync(time)
    const changed=cast.animate(dt,playing,speed,visitor,time)||!!active
    const cold=infusions?.sync(time)
+   terminal=station==='payment'?ownerCheckout(g)?.id:undefined
    const hands=owner?.sync(time,station,station?g.orders.find(o=>o.id===selected):undefined)
    return outside?.animate(dt,playing,speed,refresh)||changed||!!cold||!!hands
  }

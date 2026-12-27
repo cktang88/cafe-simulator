@@ -55,7 +55,11 @@ for(let i=0;i<hours;i++){
       const match=n=>n.visible&&n.userData.order===ticket.id&&n.userData.cup===j?.cup
       // A timer can control the pump or steeping basket. All other
       // steps need at least one of the owner's hands at the station.
-      if(j?.tool==='group'){
+      if(station==='payment'){
+        assert(ticket.checkoutAt>g.time&&!ticket.till,context)
+        assert.equal(held?.userData.order,ticket.id,context)
+        assert(held?.getObjectByName('Right glove'),context)
+      }else if(j?.tool==='group'){
         assert.equal(station,'groups',context)
         assert(coffee.children.some(match),context)
       }else if(j?.tool==='filter'||j?.tool==='tea'){
@@ -64,7 +68,8 @@ for(let i=0;i<hours;i++){
       }else{
         assert(held?.children.some(c=>c.name.endsWith('glove')),context)
       }
-      tasks[j.tool]=(tasks[j.tool]??0)+1
+      const task=j?.tool??station
+      tasks[task]=(tasks[task]??0)+1
       samples++
     }
     tick(g,step)

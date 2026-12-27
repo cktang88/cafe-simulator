@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
-import {createGame,openDay} from '../sim'
+import {createGame,openDay,startBatch,tick,MINUTES_PER_SECOND} from '../sim'
+import {startShift} from '../sim/featured'
+import {arrive} from '../sim/customers'
+import {registerPosition} from './places'
 import {barPlan} from '../sim/barFlow'
 import {liveTea} from './liveTea'
 import {awaitGloves,ownerTools} from './ownerTools'
@@ -194,6 +197,54 @@ test('the same gloved wrists seat on moving props from measure to pass without c
     }
   }
   dispose()
+})
+
+test('a two-person checkout follows the terminal, then returns to the selected order',()=>{
+  const g=createGame(2),actors=new T.Group()
+  startShift(g)
+  arrive(g)
+  const [first,second]=g.orders
+  assert.equal(startBatch(g,first.id),null)
+  const hands=ownerTools(actors,g)
+  const camera=()=>serviceView(g,first,()=>undefined)
+  const start=g.time,end=second.checkoutAt!
+  const terminal=new T.Group(),face=new T.Group()
+  terminal.position.set(...registerPosition)
+  terminal.rotation.y=-.42
+  face.position.set(0,.211,.011)
+  face.rotation.x=-.32
+  terminal.add(face)
+  terminal.updateMatrixWorld()
+  const inverse=face.matrixWorld.clone().invert()
+  const tip=new T.Vector3()
+  for(const t of [.18,.79,.94]){
+    tick(g,(start+(end-start)*t-g.time)/MINUTES_PER_SECOND)
+    assert.equal(camera(),'payment')
+    const before=JSON.stringify(g.orders)
+    hands.sync(g.time,camera(),first)
+    assert.equal(hands.sync(g.time,camera(),first),false)
+    assert.equal(JSON.stringify(g.orders),before)
+    const held=actors.getObjectByName('Owner hands')!
+    assert.equal(held.userData.order,second.id)
+    const glove=held.getObjectByName('Right glove')!
+    const skin=(glove.children[0] as T.Mesh).geometry.attributes.position
+    actors.updateMatrixWorld()
+    const basis=inverse.clone().multiply(glove.matrixWorld)
+    let gap=Infinity
+    for(let i=0;i<skin.count;i++){
+      tip.fromBufferAttribute(skin,i).applyMatrix4(basis).multiplyScalar(1000)
+      const d=Math.max(Math.abs(tip.x)-135.5,Math.abs(tip.y)-84.5,tip.z)
+      gap=Math.min(gap,d)
+    }
+    if(t===.79)assert(gap>=-2&&gap<1,'touch at '+gap+' mm')
+    else assert(gap>32,'withdraw from the glass, '+gap+' mm')
+  }
+  tick(g,(end+.0001-g.time)/MINUTES_PER_SECOND)
+  assert.equal(camera(),'groups')
+  hands.sync(g.time,camera(),first)
+  assert.equal(actors.getObjectByName('Owner hands')?.userData.order,undefined)
+  hands.dispose()
+  assert.equal(actors.children.length,0)
 })
 
 test('three measured jugs become three separate drinks, even when the room opens mid-order',()=>{

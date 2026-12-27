@@ -22,11 +22,23 @@ const angles={
   case:display(1.448),middle:display(1.798),far:display(1.953),
   tea:{eye:[teaX-1.222,1.784,teaZ-1.18],target:[teaX+.036,1.203,teaZ-.273],fov:47},
   blender:{eye:[teaX+.33,1.84,teaZ-1.315],target:[teaX-.903,1.242,teaZ-.312],fov:47},
+  payment:{eye:[.625,1.576,1.012],target:[.929,1.254,.108],fov:46},
   till:{eye:[1.903,1.762,1.799],target:[.803,1.302,.332],fov:48},
   pastry:{eye:[2.868,1.735,1.565],target:[1.679,1.319,.54],fov:47},
 } satisfies Record<string,Angle>
 export type ServiceView=keyof typeof angles
 type Duty=(o:Order)=>CrewJob|undefined
+
+// A cluster of arrivals can reserve the register until the next tap.
+// The order on the terminal may differ from the pinned receipt.
+export function ownerCheckout(g:Game){
+  let first
+  for(const o of g.orders){
+    if(o.checkoutAt===undefined||o.till||g.time>=o.checkoutAt)continue
+    if(!first||o.checkoutAt<first.checkoutAt!)first=o
+  }
+  return first
+}
 
 // The selected ticket takes priority. A customer who has not yet paid
 // shouldn't pull the camera away from another cup already in production.
@@ -38,8 +50,9 @@ export function watchTicket(g:Game,selected?:Order){
   // A ticket can wait for the owner's hands while they work on the
   // previous cup. Follow the active equipment until this one starts.
   if(order?.assigned==='player'&&order.bar&&!activeCup(order,g.time)&&order.bar.some(j=>j.from>g.time)){
-    return g.orders.find(o=>o.assigned==='player'&&activeCup(o,g.time))??order
+    return g.orders.find(o=>o.assigned==='player'&&activeCup(o,g.time))??ownerCheckout(g)??order
   }
+  if(!order||order.status==='waiting'&&!ringing(order))return ownerCheckout(g)??order
   return order
 }
 
@@ -64,6 +77,7 @@ export function ownerBench(order:Order,cup:number,p:Product){
 
 export function serviceView(g:Game,selected:Order|undefined,duty:Duty):ServiceView{
   const order=watchTicket(g,selected)
+  if(order&&!order.till&&order.checkoutAt!==undefined)return 'payment'
   const counter=order&&duty(order)
   if(counter){
     const {x,z}=counter.at
@@ -127,6 +141,9 @@ export function watchService(l:CameraRig,station:ServiceView,w:number,h:number,l
     x=(rail-guests)/(2*w)+(motor?-.032:level===2?.02:-.006)
     y=motor?(slipBelow?Math.max(.158,y):h<=560?-.022:.029):
       slipBelow?Math.max(.153,y-.022):h<=560?.047:.055
+  }else if(station==='payment'){
+    zoom=1.07
+    y=slipBelow?Math.max(.152,y):h>560?.043:0
   }else if(atCase(station)&&!slipBelow){
     zoom=1.134
     y=h>560?.069:.047
