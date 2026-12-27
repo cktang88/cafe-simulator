@@ -22,19 +22,19 @@ export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>v
   const notes:Record<typeof page,[LucideIcon,string,string][]>={
     Service:[
       planning?[DoorOpen,'Open café',oneHour(g)?'Try a test pour first. Play one hour, then simulate to close or keep playing.':'Try a test pour first. You’ll play until close. Pick One hour for a shorter shift.']:
-        [MessageCircle,'Meet your guest','Pick a portrait or use ↑ ↓. Tap the name to chat. The clock pauses.'],
-      [Coffee,'Prepare the order','Quick prep takes payment and starts the drink. Good timing by hand earns tips.'],
-      [HandPlatter,'Serve while it’s fresh','Enter starts or serves one order. Guests can also collect when you call their name.'],
+        [MessageCircle,'Meet your guest','Pick a portrait or use ↑ ↓. Tap the name on the ticket to chat. Time pauses.'],
+      [Coffee,'Prepare the order','Quick prep takes payment and starts the order. Time each step in Make by hand for tips.'],
+      [HandPlatter,'Serve while it’s fresh','Tap Serve when ready. Guests can also collect on their own. Enter starts or serves one order.'],
     ],
     Rush:[
-      [Layers,'Start a few together','Press B to start the named tickets. More groups let several espressos pull at once.'],
-      [Coffee,'Take the line','Press A even while pulling shots. The till takes payments in order as the bar catches up.'],
-      [BellRing,'Call for pickup','Names are called when ready. R repeats a call. Shift + Enter serves the pinned ticket.'],
+      [Coffee,'Take all (A)','Take the line while shots pull. Each guest pays in turn and prep starts as space opens.'],
+      [Layers,'Start 2 or 3 (B)','Start the named orders together. More group heads let you pull several shots at once.'],
+      [BellRing,'Call for pickup','Names are called when ready. Tap Call again (R) if needed. Shift + Enter serves the pinned ticket.'],
     ],
     Floor:[
       [Footprints,'Step inside','Tap the footprints. Move with the pad or WASD. Drag or use the arrows to look.'],
-      [MousePointer2,'Look for the dot','Aim at a guest or station. Tap a prompt or press E or F. Return to the counter with C.'],
-      [Pause,'Take a breath','Space pauses service. Press V to watch the bar or switch back to the counter.'],
+      [MousePointer2,'Look for the dot','Aim at a guest or station. Tap a prompt or press E or F. Tap Counter (C) to return.'],
+      [Pause,'Take a breath','Pause by the clock (Space). Tap the eye to watch the bar or switch back (V).'],
     ],
     Office:[
       [Users,'Share the rush','Hire in Team for automatic service. When a ticket says Yours, keep it or pass it on.'],

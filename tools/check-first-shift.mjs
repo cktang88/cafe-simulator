@@ -57,7 +57,17 @@ try{
     await dialog.getByRole('img',{name:'Matcha tonic',exact:true,includeHidden:true}).waitFor({state:'attached'})
     for(const label of ['Service','Rush','Floor','Office']){
       await dialog.getByRole('button',{name:label,exact:true}).tap()
-      if(label==='Rush')assert.match(await dialog.innerText(),/Take all \(A\)/)
+      const lesson=await dialog.innerText()
+      if(label==='Service'){
+        assert.match(lesson,/Quick prep/)
+        assert.match(lesson,/Make by hand/)
+        assert.match(lesson,/Tap Serve/)
+      }
+      if(label==='Rush'){
+        assert.match(lesson,/Take all \(A\)/)
+        assert.match(lesson,/Start 2/)
+        assert.match(lesson,/Call again/)
+      }
       await shot(label+'-'+width)
       const issues=await dialog.evaluate(el=>{
         const list=[]
