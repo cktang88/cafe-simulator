@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {atRegister} from './checkout'
 import test from 'node:test'
 import {
   addProduct, bake, buyStock, chooseEvent, closeDay, createGame, editProduct, finishOrder, hire,
@@ -128,7 +129,7 @@ test('a month of mixed service round trips with consistent cash, stock and histo
         profiles.add(o.persona)
         people.add(o.customer)
         if (o.regular) regulars++
-        if (o.status === 'waiting' && !g.orders.some(p => p.assigned==='player' && p.status==='making'))
+        if (atRegister(o) && !g.orders.some(p => p.assigned==='player' && p.status==='making'))
           assert.equal(startOrder(g,o.id),null)
         if (o.status === 'ready') assert.equal(serveOrder(g,o.id),null)
       }

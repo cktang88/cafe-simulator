@@ -40,7 +40,7 @@ export function sickCall(g:Game){
     g.history.slice(-27).some(l=>l.sick))return
   const availability=(e:Employee)=>preferenceRoll(e.id,781+g.day)
   const person=g.staff.filter(e=>scheduled(g,e)&&e.endHour*60-g.time>=90&&
-    !g.orders.some(o=>o.assigned===e.id)).sort((a,b)=>availability(a)-availability(b))[0]
+    !g.orders.some(o=>o.assigned===e.id||o.till?.id===e.id&&o.checkoutAt!==undefined)).sort((a,b)=>availability(a)-availability(b))[0]
   if(!person)return
   const at=g.time,until=person.endHour*60
   const start=travel(at)

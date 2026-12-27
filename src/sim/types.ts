@@ -175,6 +175,7 @@ export interface Order {
   paidAt?: number
   missedCall?: true // guest didn't hear the initial call
   calledBackAt?: number
+  till?: {id:string;start:number} // a dedicated cashier accepts a bar ticket
   checkoutAt?: number // cashier has acknowledged this guest and will ring them next
   batchAt?: number // synchronize prep once all the guests in this batch have paid
   precision: number | null // optional manual finish score 0..1
@@ -250,6 +251,7 @@ export interface Ledger {
   hours?: Record<string,number> // actual time on shift by employee
   lessons?: Record<string,WorkLesson>
   welcomes?: Record<string,import('./familiar').ReturnNote>
+  checkouts?: Record<string,number> // cashier's contribution to another teammate’s handoffs
   byEmployee?: Record<string,number> // completed handoffs by staff, absent on older shifts
   staffTips?: Record<string,number> // direct gratuities by employee, outside shop cash flow
   dining?: {here:number;away:number;cups:number;ceramics:number}

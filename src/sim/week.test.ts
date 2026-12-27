@@ -113,7 +113,7 @@ test('A worker on a day off cannot appear on a ticket or be called in for a plan
   for(let i=0;i<4;i++){
     openDay(g)
     if(!i){
-      tick(g,7)
+      tick(g,1.5)
       assert.ok(g.orders.some(o=>o.assigned==='jo'))
       const invalid=structuredClone(g)
       invalid.orders.find(o=>o.assigned==='jo')!.assigned='ria'

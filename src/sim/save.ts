@@ -212,6 +212,9 @@ function validLedger(g: Game, l: Ledger, day: number): boolean {
     (l.byEmployee===undefined||plain(l.byEmployee)&&
       Object.entries(l.byEmployee).every(([id,n])=>employees.some(e=>e.id===id)&&integer(n,1,l.served))&&
       Object.values(l.byEmployee).reduce((a,b)=>a+b,0)<=l.served)&&
+    (l.checkouts===undefined||plain(l.checkouts)&&
+      Object.entries(l.checkouts).every(([id,n])=>knownStaff(id)&&integer(n,1,l.served))&&
+      Object.values(l.checkouts).reduce((a,b)=>a+b,0)<=l.served)&&
     (l.lessons===undefined||plain(l.lessons)&&
       Object.entries(l.lessons).every(([id,n])=>knownStaff(id)&&plain(n)&&skills.includes(n.skill)&&
         integer(n.served,0,Math.min(practiceLimit,l.byEmployee?l.byEmployee[id]??0:l.served))&&
@@ -225,7 +228,7 @@ function validLedger(g: Game, l: Ledger, day: number): boolean {
     (l.welcomes===undefined||plain(l.welcomes)&&
       Object.entries(l.welcomes).every(([id,n])=>knownStaff(id)&&plain(n)&&knownCustomer(n.customer)&&
         ['usual','switch','check'].includes(n.kind)&&named(n.drink,32)&&request(n.modifier)&&
-        integer(n.count,1,l.byEmployee?l.byEmployee[id]??0:l.served))&&
+        integer(n.count,1,l.byEmployee?(l.byEmployee[id]??0)+(l.checkouts?.[id]??0):l.served))&&
       Object.values(l.welcomes).reduce((a,n)=>a+n.count,0)<=l.served)&&
     (l.dining===undefined || plain(l.dining) && integer(l.dining.here,0,l.served) &&
       integer(l.dining.away,0,l.served-l.dining.here) && integer(l.dining.cups,0,l.dining.away*3) &&
@@ -233,7 +236,7 @@ function validLedger(g: Game, l: Ledger, day: number): boolean {
     [l.sales,l.tips,l.wages,l.rent,l.supplies,l.advertising,l.other,l.waste,l.costOfGoods].every(n => dollars(n)) &&
     (l.staffTips===undefined||plain(l.staffTips)&&
       Object.entries(l.staffTips).every(([id,n])=>l.served>0&&employees.some(e=>e.id===id)&&dollars(n,.01)&&
-        (l.byEmployee===undefined||!!l.byEmployee[id]))&&
+        (l.byEmployee===undefined||!!l.byEmployee[id]||!!l.checkouts?.[id]))&&
       // Staff earn up to 20%, rounded separately for each sale.
       teamTips(l)<=cents(.2*l.sales+.005*l.served))&&
     (l.creditChange === undefined || dollars(l.creditChange,-MAX_LOAN,MAX_LOAN)) &&
@@ -288,7 +291,7 @@ function validBusiness(g: Game): boolean {
     const applicant = employees.find(a => a.id === e.id)
     if(e.daysOff!==undefined&&(!e.hired||!Array.isArray(e.daysOff)||e.daysOff.length>7||
       !e.daysOff.every((day,i,days)=>integer(day,0,6)&&(!i||days[i-1]<day))))return false
-    if(resting(g,e)&&(e.extended||g.today?.lessons?.[e.id]||g.today?.byEmployee?.[e.id]||g.today?.hours?.[e.id]))return false
+    if(resting(g,e)&&(e.extended||g.today?.lessons?.[e.id]||g.today?.byEmployee?.[e.id]||g.today?.checkouts?.[e.id]||g.today?.hours?.[e.id]))return false
     if(e.practice!==undefined&&(!plain(e.practice)||
       !Object.entries(e.practice).every(([key,n])=>skills.includes(key as Skill)&&integer(n,1,signOff))))return false
     if(e.learning!==undefined&&(!skills.includes(e.learning)||!e.hired||e.practice?.[e.learning]===signOff))return false
@@ -367,6 +370,12 @@ function validTicket(g: Game, o: Order): boolean {
   if(o.missedCall!==undefined&&(o.missedCall!==true||o.status!=='ready'||o.remedy||o.concern||
     !drinks||o.preorder||o.patience===60))return false
   if(o.calledBackAt!==undefined&&(!o.missedCall||!numeric(o.calledBackAt,o.readyAt,g.time)))return false
+  if(o.till!==undefined){
+    const pay=o.checkoutAt??o.paidAt
+    if(!plain(o.till)||!drinks||o.preorder||o.batchAt!==undefined||!pay||
+      !numeric(o.till.start,o.arrivedAt,g.time)||!numeric(pay,o.till.start+.1,o.till.start+2)||
+      !g.staff.some(e=>e.id===o.till!.id&&e.role==='cashier'&&scheduled(g,e,o.till!.start)&&scheduled(g,e,pay-1e-6)))return false
+  }
   if(o.checkoutAt!==undefined&&(o.status!=='waiting'||o.paid!==undefined||o.passed||
     !numeric(o.checkoutAt,g.time,g.time+22)))return false
   if(o.batchAt!==undefined&&(o.status!=='waiting'||(o.paid===undefined&&o.checkoutAt===undefined)||
@@ -447,7 +456,9 @@ function validPreorder(g:Game){
 function validService(g: Game): boolean {
   if (!Array.isArray(g.orders) || g.orders.length > 8 || !g.orders.every(o => validTicket(g,o)) ||
       !distinct(g.orders.map(o => o.id)) || !distinct(g.orders.map(o => o.customer)) ||
-      !distinct(g.orders.filter(o => o.status === 'making' && o.assigned!=='player').map(o => o.assigned)) || !validBar(g)) return false
+      g.orders.filter(o=>o.till&&o.checkoutAt!==undefined).length>1||
+      !distinct(g.orders.flatMap(o=>o.status==='making'&&o.assigned!=='player'?[o.assigned]:
+        o.till&&o.checkoutAt!==undefined?[o.till.id]:[])) || !validBar(g)) return false
   if (!Array.isArray(g.guests) || g.guests.length > 48 || !g.guests.every(s =>
     plain(s) && validCheckIn(s) && validCompanions(s) && (s.lowVoices===undefined||s.lowVoices===true&&s.attention?.kind==='volume'&&s.activity==='chat') &&
     (s.activity===undefined||activities.includes(s.activity)) &&

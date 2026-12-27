@@ -21,7 +21,7 @@ export function leaveDishes(g:Game,q:Guest){
   if(!plates&&!cups&&!water)return
   const crew=g.staff.filter(e=>scheduled(g,e))
   const waiting=g.orders.filter(o=>o.status==='waiting').length
-  const spare=crew.filter(e=>!g.orders.some(o=>o.assigned===e.id))
+  const spare=crew.filter(e=>!g.orders.some(o=>o.assigned===e.id||o.till?.id===e.id&&o.checkoutAt!==undefined))
   const generalist=spare.some(e=>e.role==='all-rounder')
   const returned=g.house?.clearing==='return'&&preferenceRoll(q.customer,891+g.day)<.87-(q.party-1)*.046
   const rush=Math.min(2.75,waiting*.51+Math.max(0,(g.clearing?.length??0)-spare.length)*.84)

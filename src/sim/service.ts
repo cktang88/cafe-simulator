@@ -1,5 +1,5 @@
 import {rememberUsual} from './usual'
-import {atRegister,charge,checkOut,missesCall,handedOff,collectAt,waitPressure} from './checkout'
+import {acknowledged,atRegister,charge,checkOut,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
 import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
 import {shiftStart,shiftEnd} from './callOut'
@@ -43,9 +43,9 @@ function staffMinutes(g: Game, order: Order, employee: Employee, at = g.time): n
   const readback=recognition==='usual'?-.18:recognition?.14:0
   const station=employee.practice&&workStation(g,order)
   const making=station&&trained(employee,station)?prep*.88:prep
-  const till=trained(employee,'counter')?handling*checkout*.76:handling*checkout
+  const till=order.till?.24+.1*(order.items.length-1):trained(employee,'counter')?handling*checkout*.76:handling*checkout
   const rehearsal=practicing(g,order,employee)?.55:0
-  return cents((making+till+readback+rehearsal)*fatigue)
+  return cents((making+till+(order.till?0:readback)+rehearsal)*fatigue)
 }
 
 function start(g: Game, order: Order, employee?: Employee): void {
@@ -79,6 +79,7 @@ export function startOrder(g: Game, id: string): Result {
 function pullPaid(g:Game){
   for(const o of g.orders){
     if(o.status!=='waiting'||o.paid===undefined||o.batchAt!==undefined||stockIssue(g,o))continue
+    if(o.till&&g.staff.some(e=>onDuty(g,e)&&!leavingEarly(g,e)))continue
     if(barBlocker(g,o))break
     start(g,o)
   }
@@ -231,7 +232,10 @@ export function serveOrder(g: Game, id: string): Result {
   const concern=cupProblem(g,order,character(order)==='particular')
   if(concern)order.concern=concern
   handedOff(g,order)
-  const rating = rate(g, order, employee)
+  const cashier=order.till&&g.staff.find(e=>e.id===order.till!.id)
+  const host=cashier??employee
+  const partner=cashier&&cashier!==employee?cashier:undefined
+  const rating = rate(g, order, host)
   const care = order.concern&&!order.remedy ? 0 : order.precision===null?1:clamp(order.precision/.5,0,1)
   const tipChance = ((rating - 2) * .21 + (order.regular ? .08 : 0))*care
   const gratuity = random(g) < tipChance ? (.07 + random(g)*.13) : 0
@@ -249,10 +253,18 @@ export function serveOrder(g: Game, id: string): Result {
   const daily = g.today
   // Staff take their own tips at the counter. Older ledgers keep the
   // amounts already booked in the till, including on a mid-shift load.
-  const retained = employee ? 0 : tips
-  if (employee && tips) {
+  // Count one finished ticket. A second employee gets credit for
+  // their own register work and half the gratuity down to the cent.
+  if(partner){
+    const checkouts=daily.checkouts??={}
+    checkouts[partner.id]=(checkouts[partner.id]??0)+1
+  }
+  const retained = host ? 0 : tips
+  if (host && tips) {
     const paid = daily.staffTips ??= {}
-    paid[employee.id] = cents((paid[employee.id] ?? 0) + tips)
+    const share=partner&&employee?cents(tips/2):tips
+    paid[host.id]=cents((paid[host.id]??0)+share)
+    if(employee&&employee!==host&&tips>share)paid[employee.id]=cents((paid[employee.id]??0)+tips-share)
   }
   g.money = cents(g.money + price + retained)
   daily.sales = cents(daily.sales + price)
@@ -298,7 +310,7 @@ export function serveOrder(g: Game, id: string): Result {
   // A team order is still a personal visit. Carry a chat or drink concern
   // forward, but keep the guest’s own seating and group preferences.
   handoffLesson(g,order,rating,employee)
-  const hosts=oldPickup?undefined:meet(g,order,employee)
+  const hosts=oldPickup?undefined:meet(g,order,host)
   const round=order.preorder?prior.round:recordRound(g,order)
   const own=product.temp?portionsFor(product,order.modifier):{}
 
@@ -337,7 +349,7 @@ export function serveOrder(g: Game, id: string): Result {
     else g.guests.at(-1)!.feedback=line
   }
   respondToNoise(g)
-  const tipLine = tips ? ' + ' + money(tips) + ' tip' + (employee ? ' for ' + employee.name.split(' ')[0] : '') : ''
+  const tipLine = tips ? ' + ' + money(tips) + ' tip' + (partner&&employee?' for the team':host?' for '+host.name.split(' ')[0]:'') : ''
   log(g, `${order.customer} paid ${money(price)}${tipLine}.`, 'sale')
   return null
 }
@@ -392,19 +404,49 @@ export function passToTeam(g:Game,id:string):Result {
   order.passed=true
   // A busy crew will get the passed ticket at the next opening. Only
   // start() consumes its reserved stock, no matter who takes it first.
-  for(const {employee,order} of planStaff(g))start(g,order,employee)
+  workLine(g)
   return null
 }
 
-interface Assignment {employee:Employee;order:Order}
+interface Assignment {employee:Employee;order:Order;register?:boolean}
+export const ringing=(o:Order,id:string)=>o.till?.id===id&&o.checkoutAt!==undefined
+
+// A cashier hears the next order while the bar is still brewing. They
+// need both hands free and a real second worker who can cover drinks.
+// A booking or a simple bakery/retail sale can be handed over directly.
+function splitCounter(g:Game,waiting:Order[],idle:Employee[]):Assignment|undefined{
+  const order=waiting.find(atRegister)
+  if(!order||order.preorder||order.patience===48||!Object.keys(order.ingredients).length||
+    g.orders.some(q=>q.checkoutAt!==undefined))return
+  const employee=idle.find(e=>e.role==='cashier'&&shiftEnd(g,e)>g.time+transaction(g,order,e))
+  if(!employee||!g.staff.some(e=>e!==employee&&onDuty(g,e)))return
+  return {employee,order,register:true}
+}
+
+function transaction(g:Game,o:Order,e:Employee){
+  const recall=remembers(g,o,e)
+  const readback=recall==='usual'?-.11:recall?.12:0
+  return cents((tillStep(o)+readback)*(trained(e,'counter')?.81:1))
+}
+
+function workLine(g:Game){
+  for(const {employee,order,register} of planStaff(g)){
+    if(register){
+      order.till={id:employee.id,start:g.time}
+      order.checkoutAt=g.time+transaction(g,order,employee)
+      delete order.passed
+      acknowledged(g,order,false)
+    }else start(g,order,employee)
+  }
+}
 
 // Select the oldest tickets unless a guest is close to walking out. Group
 // assignment lets a fast generalist leave the grinder to a barista while
 // taking the register. With at most three staff there are six arrangements.
 export function planStaff(g:Game,preview=false):Assignment[] {
-  const idle=g.staff.filter(e=>onDuty(g,e)&&!g.orders.some(o=>o.assigned===e.id))
+  let idle=g.staff.filter(e=>onDuty(g,e)&&!g.orders.some(o=>o.assigned===e.id||ringing(o,e.id)))
   if(!idle.length)return []
-  const waiting=g.orders.filter(o=>o.status==='waiting'&&o.checkoutAt===undefined&&o.batchAt===undefined&&
+  let waiting=g.orders.filter(o=>o.status==='waiting'&&o.checkoutAt===undefined&&o.batchAt===undefined&&
     (preview?ownerUntil(g,o)===null:teamPickupAt(g,o)<=g.time)&&!stockIssue(g,o))
   if(!waiting.length)return []
   const slack=(o:Order)=>o.paid===undefined?o.arrivedAt+o.patience-g.time:Infinity
@@ -414,6 +456,23 @@ export function planStaff(g:Game,preview=false):Assignment[] {
     if(Math.min(slack(a),slack(b))<=3.5)return slack(a)-slack(b)
     return a.arrivedAt-b.arrivedAt
   })
+  const counter=splitCounter(g,waiting,idle)
+  const atTill=counter?[counter]:[]
+  if(counter)idle=idle.filter(e=>e!==counter.employee)
+  // A single terminal only serves one party at a time. Continue to
+  // work through the already paid queue and any telephone pickups.
+  if(counter||g.orders.some(q=>q.checkoutAt!==undefined)){
+    waiting=waiting.filter(q=>q.paid!==undefined||q.preorder||q.patience===48)
+  }
+  if(!waiting.length||!idle.length)return atTill
+  // The barista will take a lone drink. When more tickets pile up a
+  // free cashier can help make them between payments.
+  if(waiting.length===1&&waiting[0].till&&g.time-waiting[0].paidAt!<1.5){
+    const backup=idle.filter(e=>e.role!=='cashier')
+    if(backup.length||g.staff.some(e=>onDuty(g,e)&&e.role!=='cashier'&&
+      g.orders.some(o=>o.assigned===e.id&&o.readyAt<=g.time+1.5)))idle=backup
+    if(!idle.length)return atTill
+  }
   let n=Math.min(waiting.length,idle.length)
   const costs=waiting.slice(0,n).map(order=>idle.map(employee=>{
     const prep=staffMinutes(g,order,employee)
@@ -444,12 +503,12 @@ export function planStaff(g:Game,preview=false):Assignment[] {
     n--
     match(0,0,0)
   }
-  return team.map((j,i)=>({employee:idle[j],order:waiting[i]}))
+  return [...atTill,...team.map((j,i)=>({employee:idle[j],order:waiting[i]}))]
 }
 
 export function processOrders(g: Game): void {
   for (const order of [...g.orders]) {
-    if(order.checkoutAt!==undefined&&g.time>=order.checkoutAt)charge(g,order,true)
+    if(order.checkoutAt!==undefined&&g.time>=order.checkoutAt)charge(g,order,!order.till)
     if(order.batchAt!==undefined&&g.time>=order.batchAt)delete order.batchAt
     if (order.status === 'making' && g.time >= order.readyAt) {
       delete order.bar
@@ -472,6 +531,6 @@ export function processOrders(g: Game): void {
       if(order.status==='ready')serveOrder(g,order.id)
     }
   }
-  for(const {employee,order} of planStaff(g))start(g,order,employee)
+  workLine(g)
   pullPaid(g)
 }

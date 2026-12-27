@@ -159,7 +159,7 @@ export function guestLine(g:Game,o:Order):string{
   if(o.status==='making'&&elapsed>.38)return o.takeaway?'I’ll wait by the pickup counter.':'I’ll just check on my table.'
   if(o.reply)return o.answer??o.quote
   if(o.status==='making'&&o.regular){
-    const e=g.staff.find(p=>p.id===o.assigned)
+    const e=g.staff.find(p=>p.id===(o.till?.id??o.assigned))
     const kind=e&&remembers(g,o,e)
     if(e&&kind)return recognitionLine(e,kind,o)
   }

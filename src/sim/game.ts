@@ -182,6 +182,10 @@ export function nextChange(g: Game, target: number): number {
   const arrival=g.today.sick?.relief?.start
   if(arrival&&arrival>g.time)at=Math.min(at,arrival)
   for (const employee of g.staff) {
+    // If a barista clocks out with a paid ticket still waiting, the
+    // owner or an available coworker must take over at that instant.
+    if(employee.endHour*60>g.time&&g.orders.some(o=>o.till&&o.status==='waiting'))
+      at=Math.min(at,employee.endHour*60)
     if (onRota(g,employee) && employee.startHour * 60 > g.time) at = Math.min(at, employee.startHour*60)
   }
   for (const order of g.orders) {

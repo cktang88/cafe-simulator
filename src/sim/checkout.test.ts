@@ -6,11 +6,12 @@ import {counterLine} from './dialogue'
 import {arrive} from './customers'
 import {cents} from './common'
 import {takeLine} from './barFlow'
-import {closeDay,createGame,defaultHouse,dismissOrder,MINUTES_PER_SECOND,openDay,
+import {hire,closeDay,createGame,defaultHouse,dismissOrder,MINUTES_PER_SECOND,openDay,
   serveOrder,startBatch,startOrder,takeOrders,tick,validateGame} from './index'
 
-function line(){
+function line(crew=false){
   const g=createGame(164)
+  if(crew){hire(g,'jo');hire(g,'mei')}
   openDay(g)
   g.orders=[]
   g.house={...defaultHouse,service:'takeaway'}
@@ -149,4 +150,54 @@ test('a second call gets the right visitor off the phone before a short espresso
   assert.equal(later.today.sales,g.today.sales)
   assert.equal(later.today.served,1)
   assert(later.today.waste>0)
+})
+
+test('a cashier can greet the next party while the barista pulls the first shot',()=>{
+  const g=line(true)
+  const [first,second,third]=g.orders
+  const cups=g.inventory.cups.qty,base=g.money
+  tick(g,1.5)
+  assert.equal(first.till?.id,'mei')
+  assert.equal(first.paid,undefined)
+  assert.equal(first.assigned,null)
+  assert.equal(g.inventory.cups.qty,cups)
+  assert(validateGame(g))
+  for(const patch of [{id:'jo'},{start:g.time+1},{id:'nobody'},{start:g.time-12}]){
+    const bad=structuredClone(g)
+    Object.assign(bad.orders[0].till!,patch)
+    assert(!validateGame(bad))
+  }
+  const copy=JSON.parse(JSON.stringify(g))
+  tick(g,(first.checkoutAt!-g.time+.24)/MINUTES_PER_SECOND)
+  assert.equal(first.paid,first.total)
+  assert.equal(first.assigned,'jo')
+  assert.equal(second.till?.id,'mei')
+  assert.equal(second.till?.start,first.paidAt)
+  assert.equal(second.paid,undefined)
+  assert.equal(g.inventory.cups.qty,cups-1)
+  assert.equal(g.today.served,0)
+  assert(validateGame(g))
+  const bad=structuredClone(g)
+  bad.orders[2].checkoutAt=second.checkoutAt
+  bad.orders[2].till=second.till
+  assert(!validateGame(bad))
+  tick(g,(second.checkoutAt!-g.time+.02)/MINUTES_PER_SECOND)
+  assert.equal(second.status,'waiting')
+  assert.equal(second.paid,second.total)
+  assert.equal(third.till?.id,'mei')
+  assert.equal(g.inventory.cups.qty,cups-1)
+  assert(validateGame(g))
+  for(const shop of [g,copy])tick(shop,(440-shop.time)/MINUTES_PER_SECOND)
+  assert.deepEqual(JSON.parse(JSON.stringify(g)),JSON.parse(JSON.stringify(copy)))
+  assert.equal(g.today.served,4)
+  assert.equal(g.inventory.cups.qty,cups-4)
+  assert.equal(g.today.sales,12)
+  assert.equal(g.money,base+12)
+  assert.equal(g.today.tips,0)
+  assert.equal((g.today.byEmployee!.jo??0)+(g.today.byEmployee!.mei??0),4)
+  assert.equal(g.today.checkouts?.mei,g.today.byEmployee!.jo)
+  assert(g.today.staffTips!.mei>0&&g.today.staffTips!.jo>0)
+  assert(g.visits[first.customer].hosts?.mei)
+  assert(validateGame(g))
+  assert(!validateGame({...g,today:{...g.today,checkouts:{mei:5}}}))
 })

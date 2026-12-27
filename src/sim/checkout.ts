@@ -56,7 +56,7 @@ export function charge(g:Game,o:Order,owner:boolean){
   o.paidAt=g.time
 }
 
-function acknowledged(g:Game,o:Order,owner:boolean){
+export function acknowledged(g:Game,o:Order,owner:boolean){
   const h=g.today.featured
   if(!h||h.extended||h.simulated)return
   h.taken++
@@ -68,7 +68,7 @@ function acknowledged(g:Game,o:Order,owner:boolean){
 
 export function handedOff(g:Game,o:Order){
   const h=g.today.featured
-  if(!h||h.extended||h.simulated||o.assigned!=='player')return
+  if(!h||h.extended||h.simulated||o.till||o.assigned!=='player')return
   h.handoffs++
   h.hold+=Math.max(0,g.time-o.readyAt)
   if(o.precision!==null){

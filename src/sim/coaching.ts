@@ -86,7 +86,7 @@ export function handoffLesson(g:Game,o:Order,rating:number,worker?:Employee){
   for(const e of g.staff){
     if(e===worker||!attendance(g,e,o)||!e.learning)continue
     if(worker&&!canTeach(worker,e.learning))continue
-    if(g.orders.some(q=>q.assigned===e.id)||!practicing(g,o,e))continue
+    if(g.orders.some(q=>q.assigned===e.id||q.till?.id===e.id&&q.checkoutAt!==undefined)||!practicing(g,o,e))continue
     const lessons=g.today.lessons??={}
     const row=lessons[e.id]??={skill:e.learning,served:0,demonstrations:0}
     if(row.demonstrations>=demoLimit||row.observed)continue
