@@ -1,6 +1,7 @@
 import {useLayoutEffect,useRef} from 'react'
 import {ArrowRight,Banknote,Pause} from 'lucide-react'
-import {chooseEvent,formatTime} from './sim'
+import {deliveryTime,eta,manifest} from './sim/deliveries'
+import {chooseEvent,formatTime,ingredients} from './sim'
 import {cash,type PanelProps} from './management/common'
 import {overBudget} from './management/shiftPlan'
 import {ReplyList} from './ReplyList'
@@ -8,6 +9,10 @@ import {ReplyList} from './ReplyList'
 export function Situation({game:g,change}:Pick<PanelProps,'game'|'change'>){
   const event=g.event!
   const paper=useRef<HTMLElement>(null)
+  const oat=event.id==='oat-drop'
+  const booked=oat&&manifest(g,'oat')[0]
+  const usual=!oat?null:booked?'Already paid · '+booked.count+' L due '+deliveryTime(booked.due):
+    'Order in Stock for '+cash(ingredients.find(i=>i.id==='oat')!.cost)+' per liter · Due '+deliveryTime(eta(g))
   // A shift can pause mid-keystroke. Focus the question, never a purchase.
   useLayoutEffect(()=>{paper.current?.focus({preventScroll:true})},[event])
   return <section ref={paper} tabIndex={-1} className="paper sheet situation" role="dialog"
@@ -25,8 +30,8 @@ export function Situation({game:g,change}:Pick<PanelProps,'game'|'change'>){
         const blocked=cost>0&&cost>g.money
         const excess=overBudget(g,cost)
         return <button className="choice" key={i} disabled={blocked} onClick={()=>change(()=>chooseEvent(g,i))}>
-          <strong>{label} {!blocked&&<ArrowRight size={17}/>}</strong>
-          <small>{detail}</small>
+          <strong>{oat&&!cost?'Pass on express':label} {!blocked&&<ArrowRight size={17}/>}</strong>
+          <small>{oat&&!cost?usual:detail}</small>
           {cost>0&&<span className="incident-charge">
             <b>{cash(cost)}</b>
             {blocked?<em>{cash(cost-g.money)} short</em>:<>

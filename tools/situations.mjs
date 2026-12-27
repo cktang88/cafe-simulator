@@ -4,16 +4,25 @@ import {strict as assert} from 'node:assert'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
-import {createGame,openDay,hire,chooseEvent,validateGame} from '../src/sim/index.ts'
+import {buyStock,createGame,openDay,chooseEvent,validateGame} from '../src/sim/index.ts'
 import {triggerIncident} from '../src/sim/events.ts'
+import {callOutFixture} from './economy/callOutFixture.ts'
 import {key} from '../src/state.ts'
 
 function example(id,funds=39){
+  if(id==='sick'){
+    const g=callOutFixture()
+    g.money=g.event.options[0].cost+15
+    return g
+  }
   const g=createGame(482)
-  if(id==='staff')assert.equal(hire(g,'jo'),null)
   assert.equal(openDay(g),null)
   g.money=funds
   if(id==='creator')g.budget=62
+  if(id==='oat-drop'){
+    g.inventory.oat.qty=g.inventory.oat.lots[0].qty=370
+    if(funds===99)assert.equal(buyStock(g,'oat',1),null)
+  }
   if(id==='cooler')g.inventory.milk.qty=g.inventory.milk.lots[0].qty=1210
   for(let i=0;i<200;i++){
     g.recentIncidents=[]
@@ -30,7 +39,7 @@ const {FRAMES}=process.env
 if(FRAMES)await mkdir(FRAMES,{recursive:true})
 const app=await createServer({logLevel:'silent',cacheDir:'node_modules/.vite-situations',
   server:{host:'127.0.0.1',port:0,watch:null,hmr:false},plugins:[{name:'events-only',enforce:'pre',load(id){
-    if(id.endsWith('/src/World.tsx'))return 'export function World(){return null} export { World as CupPreview }'
+    if(id.endsWith('/src/World.tsx'))return 'export function World(){return null} export { World as WalkPad, World as CupPreview }'
   }}]})
 let browser
 try{
@@ -66,14 +75,14 @@ try{
   }
   await page.addInitScript(()=>localStorage.setItem('cd.sound','off'))
   await page.goto(app.resolvedUrls.local[0])
-  for(const [id,funds,option] of [['staff',39,0],['cooler',0,1],['tea-run',110,0],['creator',26,1]]){
+  for(const [id,funds,option] of [['sick',39,0],['cooler',0,1],['tea-run',110,0],['creator',26,1],['oat-drop',52,0],['oat-drop',99,1]]){
     const g=example(id,funds)
     await page.evaluate(({key,g})=>localStorage.setItem(key,JSON.stringify({game:g,stage:'play'})),{key,g})
     await page.reload()
     await dialog.waitFor()
     assert(await dialog.evaluate(el=>el===document.activeElement))
     await page.keyboard.press('Enter')
-    await review(id)
+    await review(id+(funds===99?'-prepaid':''))
     const choices=dialog.getByRole('button')
     assert.equal(await choices.count(),2)
     assert.equal((await state()).time,g.time)
@@ -82,18 +91,21 @@ try{
       assert(await choices.first().isDisabled())
       assert.match(await bill.innerText(),/\$6 short/)
     }
-    if(id==='staff')assert.match(await bill.innerText(),/\$15 left/)
+    if(id==='oat-drop'){
+      assert.match(await choices.last().innerText(),funds===99?/Already paid · 1 L due 7:30 AM/:/Order in Stock.*Due 7:30 AM/)
+    }
+    if(id==='sick')assert.match(await bill.innerText(),/\$15 left/)
     if(id==='creator')assert.match(await bill.innerText(),/\$4 over budget/)
     if(id==='tea-run')assert.equal(await bill.count(),0)
     await page.keyboard.press('ArrowDown')
     assert(await choices.nth(id==='cooler'?1:0).evaluate(b=>b===document.activeElement))
     assert.deepEqual((await state()).event,g.event)
-    if(id==='staff'||id==='creator')await choices.nth(option).tap()
+    if(id==='sick'||id==='creator'||id==='oat-drop')await choices.nth(option).tap()
     else await page.keyboard.press('Enter')
     const expected=structuredClone(g)
     assert.equal(chooseEvent(expected,option),null)
     const actual=await state()
-    assert.deepEqual(actual,expected)
+    assert.deepEqual(actual,JSON.parse(JSON.stringify(expected)))
     assert(validateGame(actual))
     assert.equal(await dialog.count(),0)
     console.log(id,'ok')

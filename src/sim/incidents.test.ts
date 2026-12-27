@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {triggerIncident} from './events'
 import {bookPickup,customerPortrait} from './customers'
-import {available,chooseEvent,createGame,finishOrder,freeQty,openDay,serveOrder,startOrder,tick,
+import {available,buyStock,chooseEvent,createGame,finishOrder,freeQty,openDay,serveOrder,startOrder,tick,
   validateGame,type Game} from './index'
 
 function incident(id:string,setup?:(g:Game)=>void) {
@@ -105,6 +105,25 @@ test('emergency oat delivery adds the dated stock first and separates the courie
   assert.equal(g.today.supplies,3.4)
   assert.equal(g.today.other,4.6)
   assert(validateGame(g))
+})
+
+test('declining the emergency carton keeps the standard wait even if Stock is opened immediately',()=>{
+  const g=incident('oat-drop',g=>{
+    g.inventory.oat.qty=g.inventory.oat.lots[0].qty=370
+  })
+  const original=structuredClone(g)
+  assert.ok(buyStock(g,'oat',1))
+  assert.deepEqual(g,original)
+  assert.equal(chooseEvent(g,1),null)
+  assert.equal(buyStock(g,'oat',1),null)
+  assert.equal(g.today.supplies,3.4)
+  assert.equal(g.today.other,0)
+  assert.equal(g.inventory.oat.qty,370)
+  assert.equal(g.deliveries?.[0].due,450)
+  assert.ok(validateGame(g))
+  tick(g,20)
+  assert.equal(g.inventory.oat.qty,1370)
+  assert.ok(validateGame(g))
 })
 
 test('event promises respect existing reservations, posted rules and room geometry before charging',()=>{
