@@ -10,6 +10,7 @@ import {key} from '../src/state.ts'
 const server=await createServer({
   cacheDir:'node_modules/.vite-deliveries',logLevel:'error',
   plugins:[{name:'skip-room-renderer',enforce:'pre',load(id){
+    if(id.endsWith('/src/Turntable.tsx'))return 'export function Turntable(){return null}'
     if(id.endsWith('/src/World.tsx'))return 'export function World(){return null} export {World as WalkPad,World as CupPreview}'
   }}],
   server:{host:'127.0.0.1',port:0,watch:null,hmr:false},
@@ -84,6 +85,34 @@ try{
     assert.ok(validateGame(paid))
     console.log(width+'px · receiving desk, express and route receipts agree.')
   }
+  await page.setViewportSize({width:390,height:844})
+  await load(g)
+  await click('Merch')
+  await words('Due next opening · 96 max')
+  await click('Increase Ceramic mug units')
+  await click('Order · $14.00')
+  const printed=await state()
+  assert.ok(validateGame(printed))
+  assert.equal(printed.money,g.money-14)
+  assert.equal(printed.products.find(p=>p.id==='mug').stock,4)
+  assert.equal(printed.deliveries[0].count,2)
+  await words('2 in print · Paid · Due next opening')
+  await shot('merch')
+  await click('Edit Ceramic mug')
+  await page.getByText(/Create a variation to change/).waitFor()
+  assert.equal(await page.locator('.merch-print').count(),0)
+  await shot('locked')
+  await click('Create variation')
+  await role('textbox','Menu name').fill('Summer mug')
+  await click('Clay')
+  await words('Print for next opening')
+  await click('Add & order 1 · $7.00')
+  const copy=await state()
+  assert.ok(validateGame(copy))
+  assert.equal(copy.products.at(-1).stock,0)
+  assert.notEqual(copy.products.at(-1).color,copy.products.find(p=>p.id==='mug').color)
+  assert.equal(copy.deliveries[1].count,1)
+  await shot('variation')
   assert.deepEqual(issues,[])
 }finally{
   await browser.close()

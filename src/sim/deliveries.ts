@@ -50,10 +50,14 @@ export function printLocked(g:Game,p:Product){
     g.orders.some(o=>o.items.some(line=>line.productId===p.id)))
 }
 
-export function merchSpace(g:Game,p:Product){
+export function retailRoom(g:Game){
   let left=retailSpace
   for(const item of g.products)if(item.category==='merch')left-=item.stock+inbound(g,item.id,'merch')
-  return Math.max(0,Math.min(left,100-p.stock-inbound(g,p.id,'merch')))
+  return Math.max(0,left)
+}
+
+export function merchSpace(g:Game,p:Product){
+  return Math.max(0,Math.min(retailRoom(g),100-p.stock-inbound(g,p.id,'merch')))
 }
 
 // The route takes orders until 10 minutes before each half-hour stop.

@@ -14,6 +14,7 @@ import {clearRecipe,keepRecipe,recoverRecipe} from './recipeDraft'
 import {printColors} from '../design/contrast'
 import { ArrowLeft, BookOpen, Check, ChevronRight, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
 import {resolveDesign} from '../sim/design'
+import {inbound,printLocked,retailRoom,retailSpace} from '../sim/deliveries'
 import {pullTray} from '../sim/oven'
 import {unloadAt} from '../sim/products'
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
@@ -257,15 +258,17 @@ function OrderSlip(props: ItemProps) {
   const quote = requested === quantity ? first : productionQuote(game,product,quantity)
   const {units, readyAt, charge} = quote
   const waiting = game.batches.filter(b => b.productId === product.id)
-  const nextTray = !quote.limit && Math.min(...game.batches.map(b => unloadAt(game,b)))
-  const canSchedule = !baking || !quote.blocked || charge > 0
+  const nextTray = baking && !quote.limit && game.batches.length>0 && Math.min(...game.batches.map(b => unloadAt(game,b)))
+  const canSchedule = baking ? !quote.blocked || charge > 0 : quote.limit>0
+  const printing = inbound(game,product.id,'merch')
+  const overnight = game.phase !== 'planning'
   const stock=available(game,product)
   const contribution=cents(product.price-product.cost)
   const excess=overBudget(game,charge)
   const buy=useQuote(units+'/'+charge,()=>change(()=>{
     const problem=prepareStock(game,product.id,quantity,charge)
     if(!problem){
-      const result=readyAt?'in the oven':baking?'baked':'delivered'
+      const result=readyAt?'in the oven':baking?'baked':overnight?'ordered':'delivered'
       receipt(units+' '+result+(charge?' · '+money(charge)+' paid':''))
       setQuantity(1)
     }
@@ -291,6 +294,7 @@ function OrderSlip(props: ItemProps) {
       <strong>{stock} ready · {product.sold} sold</strong>
       <small className={contribution<=0?'mg-warn':''}>{money(product.cost)} cost · {money(contribution)} per sale</small>
     </div>
+    {printing>0&&<small className="mg-green">{printing} in print · Paid · Due next opening</small>}
     {!product.enabled && <div className="mg-between slip-list">
       <small className="mg-warn">Off menu</small>
       <button type="button" className="mg-link" onClick={()=>change(()=>editProduct(game,product.id,{enabled:true}))}>
@@ -305,7 +309,7 @@ function OrderSlip(props: ItemProps) {
     {canSchedule && <div className="mg-between slip-quantity">
       <div className="mg-stack mg-tight">
         <strong>{baking ? `${quantity} batch${quantity > 1 ? 'es' : ''} · ${units} pieces` : `${quantity} unit${quantity > 1 ? 's' : ''}`}</strong>
-        <small>{!baking ? 'Delivered immediately' : readyAt ? 'Ready at ' + formatTime(readyAt) : 'Ready before opening'}</small>
+        <small>{!baking ? (overnight?'Due next opening':'Before opening')+' · '+quote.limit+' max' : readyAt ? 'Ready at ' + formatTime(readyAt) : 'Ready before opening'}</small>
       </div>
       <Stepper name={product.name + (baking ? ' batches' : ' units')} min={1} max={maximum} value={quantity}
         onChange={n=>{receipt('');setQuantity(n)}}/>
@@ -370,7 +374,7 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
       <div className="mg-stack mg-tight">
         <h3>{baking?'From the oven':'Branded goods'}</h3>
         <p className="mg-copy">{baking?`${BATCH_SIZE} per tray · Unsold bakes expire at closing`:
-          'Custom prints · Restock at wholesale'}</p>
+          'Custom prints · '+retailRoom(game)+' of '+retailSpace+' stock spaces free'}</p>
       </div>
       <button type="button" className="mg-primary" data-item="new" disabled={game.products.length>=MAX_PRODUCTS}
         onClick={()=>screen('new')}><Plus size={17}/> {baking?'New bake':'Design item'}</button>
@@ -384,6 +388,7 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
         const open=product===active
         const count=available(game,product)
         const tray=game.batches.find(b=>b.productId===product.id)
+        const printing=inbound(game,product.id,'merch')
         const morning=product.refill*(baking?BATCH_SIZE:1)
         return <Fragment key={product.id}>
           <div className="mg-menu-row shelf-row" data-open={open}>
@@ -396,6 +401,7 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
                 <small className={product.enabled&&!count&&!tray?'mg-warn':''}>
                   {!product.enabled?'Off menu':tray?tray.readyAt<=game.time?'Pull tray':'Ready at '+formatTime(tray.readyAt):
                     count?count+' ready':'Sold out'}
+                  {printing>0&&' · '+printing+' in print'}
                   {product.spotlight&&' · House pick'}
                   {product.enabled&&!tray&&morning>0&&(baking?' · '+morning+' every morning':' · Refill to '+morning)}
                 </small>
@@ -509,6 +515,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
     return () => document.removeEventListener('keydown',back)
   })
   const merchandising = item.category === 'merch'
+  const locked = editing && printLocked(game,existing)
   const baking = item.category === 'bakery'
   const base = bases.find(b => b.id === item.base)!
   const options = [
@@ -529,6 +536,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   const excess = overBudget(game,firstOrder?.charge ?? 0)
   const invalid = duplicate || !item.name.trim()
   const warn = !invalid && !firstOrder?.blocked && excess>0
+  const deliveryNote = !invalid && firstOrder && merchandising && game.phase!=='planning'
   const save = (prepare = false) => change(() => {
     const result = seasonal ? postSeasonalDesign(game,item,through) : editing
       ? editProduct(game, existing.id, {name: item.name, price: item.price, color: item.color, special, pour:item.pour, edition:item.edition})
@@ -601,7 +609,8 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
               <Picker name="Topping" value={item.topping} options={baking ? bakeryToppings : toppings} onChange={topping => setRecipe({...recipe, topping})}/>
             </div>}
           </>}
-          {merchandising && <div className="mg-stack mg-tight">
+          {locked&&<p className="mg-copy">This print run is committed. Create a variation to change the color or artwork.</p>}
+          {merchandising && !locked && <div className="mg-stack mg-tight">
             <span className="mg-field">Color</span>
             <div className="mg-row mg-wrap mg-swatches" role="group" aria-label="Merchandise color">
               {colorways.map(([title, color]) => <button type="button" style={{backgroundColor:color}}
@@ -627,7 +636,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
           {editing && !setup && !isDrink(item.category) && tab === 'menu' && <LinkButton onClick={() => go(item.category)}>
             {baking ? 'Bake a batch' : 'Order more goods'}
           </LinkButton>}
-          {editing && <div className="mg-between">
+          {editing && !locked && <div className="mg-between">
             {confirm ? <>
               <span className="mg-copy">Delete this item?</span>
               <div className="mg-row">
@@ -653,7 +662,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
               </div>}
             </div>
           </div>
-          {merchandising&&<MerchPrint game={game} recipe={recipe}
+          {merchandising&&!locked&&<MerchPrint game={game} recipe={recipe}
             onChange={edition=>setRecipe({...recipe,edition})}/>}
           {pattern&&<div className="recipe-art">
             <span className="mg-eyebrow">Milk art</span>
@@ -686,11 +695,11 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
         </div>
       </div>
     </div>
-    <div className="recipe-save" data-stock={!!firstOrder} data-warning={warn||undefined}>
+    <div className="recipe-save" data-stock={!!firstOrder} data-warning={warn||deliveryNote||undefined}>
       {firstOrder ? <div className="recipe-note" role="status">
         {invalid ? <span className="mg-warn">{duplicate ? 'Name in use' : 'Name your item'}</span> :
-          warn ? <span className="mg-warn">Order puts you {money(excess)} over budget</span> :
-          <span>{firstOrder.blocked ? 'List now, stock later' : merchandising ? 'Stock one now or order later' :
+          warn ? <span className="mg-warn">{deliveryNote?'Next opening · ':'Order puts you '}{money(excess)} over budget</span> :
+          <span>{firstOrder.blocked ? 'List now, stock later' : merchandising ? (game.phase==='planning'?'Stock one before opening':'Print for next opening') :
             firstOrder.readyAt ? 'Ready at '+formatTime(firstOrder.readyAt) : firstOrder.charge ? 'Extra stock goes to the pantry' :
             'Bake now or stock later'}</span>}
       </div> : priceField}
