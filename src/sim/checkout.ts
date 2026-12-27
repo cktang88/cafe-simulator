@@ -6,6 +6,15 @@ import type {Game,Order} from './types'
 export const inLine=(o:Order)=>o.status==='waiting'&&o.paid===undefined
 export const atRegister=(o:Order)=>inLine(o)&&o.checkoutAt===undefined
 
+// Selecting a later ticket is for inspection. The person stepping up
+// to pay keeps their place even when the owner looks down the line.
+export function registerLine(g:Game){
+  return g.orders.filter(inLine).sort((a,b)=>(a.checkoutAt??Infinity)-(b.checkoutAt??Infinity))
+}
+export function queueLabel(position:number){
+  return position===0?'At the till':(position+1)+(['st','nd','rd'][position]??'th')+' in line'
+}
+
 // One click can handle the whole line. Only one payment can be in the
 // terminal at a time. The next party needs room to step up, read back
 // substitutions and tap a card. Longer rounds take a little longer.

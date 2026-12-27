@@ -1,6 +1,6 @@
 import {HourProgress,PlayLength} from './FocusHour'
 import {lull,minutesPerSecond,skipLull} from './sim/featured'
-import {atRegister,collectAt,missed} from './sim/checkout'
+import {atRegister,collectAt,missed,queueLabel,registerLine} from './sim/checkout'
 import {onRota} from './sim/week'
 import type {Receipt} from './farewell'
 import {StationPractice} from './StationPractice'
@@ -166,6 +166,9 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  const paid=o.paid!==undefined
  const checking=o.checkoutAt!==undefined
  const choosing=atRegister(o)
+ const waiting=registerLine(g)
+ const place=waiting.indexOf(o)
+ const behind=choosing&&place>0
  const confirm=decline&&choosing
  useLayoutEffect(()=>{
    if(!confirm){
@@ -202,10 +205,10 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  const elapsed=Math.max(0,Math.floor(g.time-o.arrivedAt))
  const late=waitingLong(g,o)
  const blocker=orderBlocker(g,o)
- const multiple=tray.length>1
+ const multiple=tray.length>1&&!behind
  const names=multiple?tray.map(q=>q.customer).join(', '):''
  const full=choosing&&barBlocker(g,o)
- const all=choosing&&line.length>tray.length
+ const all=choosing&&!behind&&line.length>tray.length
  const takeTitle='Charge '+line.map(q=>q.customer).join(', ')+'. Start each order as space opens. (A)'
  const making=g.orders.filter(q=>q.assigned==='player'&&q.status==='making')
  const next=making.reduce<Order|undefined>((a,b)=>!a||b.readyAt<a.readyAt?b:a,undefined)
@@ -229,7 +232,7 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  <div className="remaining" data-paid={paid||undefined} data-late={late||undefined}>
    <span>{checking?'Checking out':paid?<><Check size={13} strokeWidth={3}/>Paid</>:
      until?<><Star size={12} fill="currentColor"/> Yours{paused?'':' for '+handover+'s'}</>:
-     queued?'Passed to team':choosing?late?'Long wait':'At the till':'Pay at pickup'}</span>
+     queued?'Passed to team':choosing?queueLabel(place):'Pay at pickup'}</span>
    <b>{o.status==='making'?'Ready ~'+formatTime(Math.ceil(o.readyAt)):
      o.status==='ready'?issue?'Check the cup':freshness(g,o):
      checking?'In line · '+Math.max(1,Math.ceil((o.checkoutAt!-g.time)/minutesPerSecond(g)/speed))+'s':
@@ -262,13 +265,21 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  {choosing&&!decline&&<button className="decline" ref={declineAction} onClick={()=>set(true)}>Decline order</button>}
  <b>{money(amountDue(o))}</b></div>
  <div className="ticket-buttons">
- {confirm?<div className="refusal" role="group" aria-labelledby="turn-away">
+ {confirm?<div key="confirm-refusal" className="refusal" role="group" aria-labelledby="turn-away">
    <button className="outline" autoFocus onClick={()=>set(false)}>Keep order</button>
    <button onClick={()=>change(()=>dismissOrder(g,o.id))}>Decline</button>
  </div>:<>
  {o.status==='waiting'?paid?
  <div className="accepted"><Coffee size={17}/>Prep starts automatically</div>:
  checking?<div className="accepted"><Layers size={17}/>Taking the line in order</div>:
+ behind?<div className="prep-options queue-options">
+   <button className="solid wide" onClick={()=>select(waiting[0].id)} title={waiting[0].customer}>
+     <ArrowRight size={15}/>Go to till
+   </button>
+   {!!line.length&&<button className="outline wide" onClick={take} title={takeTitle} aria-keyshortcuts="A">
+     <Layers size={15}/>{line.length===1?'Take order':'Take all '+line.length}
+   </button>}
+ </div>:
  full&&all?<button className="solid wide take-orders" onClick={take} title={takeTitle} aria-keyshortcuts="A">
    <Layers size={17}/>{line.length===1?'Take order':'Take orders · '+line.length}
  </button>:blocker?<><p className="problem">{blocker}</p><button className="solid wide" onClick={()=>go('stock')}>Check stock</button></>:<>
@@ -301,7 +312,7 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
      <BellRing size={16}/>Call again
    </button>
  </div>}
- {first&&choosing&&!blocker&&!until&&<p className="first-tip">Prep takes payment. Guests collect when called.</p>}
+ {first&&choosing&&!behind&&!blocker&&!until&&<p className="first-tip">Prep takes payment. Guests collect when called.</p>}
  </>}
  </div>
  </section></div>
@@ -337,7 +348,7 @@ export function Floor(props:Props){
  const hired=g.staff.filter(s=>planning?onRota(g,s):onDuty(g,s))
  const preferred=g.orders.find(order=>ownerUntil(g,order)!==null)
  const choosing=floor&&o&&atRegister(o)
- const tray=choosing?barBatch(g,o):[]
+ const tray=choosing&&registerLine(g)[0]===o?barBatch(g,o):[]
  const line=choosing?takeLine(g,o):[]
  const rail=useRef<HTMLDivElement>(null)
  const position=o?g.orders.indexOf(o):-1

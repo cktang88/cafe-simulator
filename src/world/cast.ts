@@ -1,4 +1,4 @@
-import {inLine,waitPressure} from '../sim/checkout'
+import {inLine,registerLine,waitPressure} from '../sim/checkout'
 import {onRota} from '../sim/week'
 import {collectAt,stepToPickup} from './collection'
 import {parting} from './goodbye'
@@ -238,7 +238,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
 
     // People who have ordered wait to the side when another person needs
     // the register. Picking a ticket changes attention, never queue order.
-    const waiting=line.filter(inLine).sort((a,b)=>(a.checkoutAt??Infinity)-(b.checkoutAt??Infinity))
+    const waiting=registerLine(g)
     const priority=(o:Order)=>o.status==='ready'?0:o.status==='making'?1:2
     const preparing=line.filter(o=>!inLine(o)).sort((a,b)=>priority(a)-priority(b))
     const aside=waiting.length>0||coming.length>0||preparing.length>1

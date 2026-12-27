@@ -19,7 +19,7 @@ import {advanceMorning} from './sim/opening'
 import {remedies} from './sim/remake'
 import {HourBreak} from './FocusHour'
 import {atBreak,keepPlaying,minutesPerSecond,simulate,startShift} from './sim/featured'
-import {atRegister,callAgain,heldPayments} from './sim/checkout'
+import {atRegister,callAgain,heldPayments,registerLine} from './sim/checkout'
 import {startBatch,takeOrders,tick,MINUTES_PER_SECOND,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishLead,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {clearSketch} from './identity/sketch'
@@ -225,6 +225,7 @@ function App(){
  const quick=(batch=false)=>{
    if(!ticket)return
    if(ticket.status==='ready')handoff(ticket)
+   else if(atRegister(ticket)&&registerLine(g)[0]!==ticket)select(registerLine(g)[0].id)
    else if(atRegister(ticket)&&change(()=>batch?startBatch(g,ticket.id):startOrder(g,ticket.id))){
       const next=g.orders.find(q=>atRegister(q)&&!q.passed)
       select(next?.id??ticket.id)

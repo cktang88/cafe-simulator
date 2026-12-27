@@ -32,7 +32,7 @@ test('one, two and three groups have real, stable limits including while paused 
     const g=counter(heads),[a,b,c,d]=g.orders
     assert.equal(espressoHeads(g),heads)
     const before=saved(g)
-    assert.deepEqual(barBatch(g,b),[b,a,c])
+    assert.deepEqual(barBatch(g,b),[a,b,c])
     assert.deepEqual(saved(g),before)
     assert.equal(startBatch(g,a.id),null)
     assert(a.batchAt&&a.batchAt>g.time)

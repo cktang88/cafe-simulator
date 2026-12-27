@@ -31,7 +31,8 @@ export function barBatch(g:Game,o:Order):Order[]{
 export function takeLine(g:Game,o:Order):Order[]{
   if(o.checkoutAt!==undefined||o.paid!==undefined||o.status!=='waiting'||stockIssue(g,o))return []
   const tray:Order[]=[],needs:Order['ingredients']={},shelf:Record<string,number>={}
-  for(const q of [o,...g.orders.filter(a=>a!==o&&!a.passed)]){
+  for(const q of g.orders){
+    if(q.passed&&q!==o)continue
     if(q.checkoutAt!==undefined||q.paid!==undefined||q.status!=='waiting'||stockIssue(g,q))continue
     const combined=merge({...needs},q.ingredients)
     if(shortage(g,combined,false))continue
