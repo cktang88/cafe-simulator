@@ -81,6 +81,9 @@ export function headwear(body:T.SkinnedMesh,knit:boolean) {
   geo.setAttribute('color',new T.Float32BufferAttribute(color,3))
   geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(bone,4))
   geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weight,4))
+  // Rest the peak just above the brow. Raise it by about a centimetre
+  // so the eyes are still readable when he turns at the pickup counter.
+  if(!knit)geo.translate(0,-1.695,-.02).rotateX(-.061).translate(0,1.695,.02)
   geo.computeVertexNormals()
   const fabric=cotton()
   const m=new T.MeshStandardMaterial({vertexColors:true,map:fabric,bumpMap:fabric,bumpScale:.00041,roughness:.91,side:T.DoubleSide})
