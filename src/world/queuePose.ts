@@ -51,7 +51,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   let weight=0,check=0,call=0,speak=0,fold=0,turn=0,dominant=1,habit=0,shift=0,glance=0
   let speakingFor=0,issue=0,wait=0,pace=0,clasp=0,pocket=0,listen=0
   let inflection=0,emphatic=false,called=0,glanceUp=0
-  const arrive=settle(8.8),readPhone=settle(9.6),checkWatch=settle(11)
+  const arrive=settle(8.8),readPhone=settle(7.5),checkWatch=settle(11)
   const grasp=settle(9),join=settle(9),restThumb=settle(10)
   const sleevePoint=v(0,0,0),joint=new T.Quaternion(),local=v(0,0,0)
   let device:T.Group|undefined,watch:T.Group|undefined
@@ -110,7 +110,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       const lift=breath+(tall?.048:0)
       const forward=s===dominant
       pole.set((forward?.295:.151)*s,-.39,-1)
-      let shape:'chat'|'phone'|'rest'='rest'
+      let shape:'chat'|'rest'='rest'
+      const phoneHold=i?Math.min(1,Math.sqrt(4*call)):0
       // The inactive wrist hangs below the jacket pocket with a soft
       // elbow. Only one forearm lifts for a short conversational beat.
       const emphasis=forward?speak:0
@@ -176,11 +177,16 @@ export function queuePose(actor:T.Group,rig:string,id:number){
         }
         target.copy(offset).applyQuaternion(rotation).add(screen)
         goal.lerp(target,call)
+        // Arc past the belt as the phone comes out or goes away.
+        // Close the fingers around it while still low beside the hip.
+        const tuck=smoothstep(call,0,.209)*(1-smoothstep(call,.235,.72))
+        goal.x-=.056*tuck
+        goal.y-=.036*tuck
+        goal.z-=.026*tuck
         hand.slerp(angle.multiplyQuaternions(rotation,grip),call)
         pole.lerp(target.set(-.32,-1,-.16),call)
-        shape='phone'
       }
-      if(device)device.visible=call*weight>.13
+      if(device)device.visible=call*weight>.212
       if(emphasis>.001){
         const inward=tone==='reserved'||tone==='particular'
         const width=emphatic?.052:.024
@@ -216,10 +222,12 @@ export function queuePose(actor:T.Group,rig:string,id:number){
         }
       }
       untwist(weight,i===1&&call>.02)
-      const hold=shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold+(forward?.101:0)*pocket+(forward?.48:.64)*clasp
-        :shape==='chat'?(.45+.18*habit)*(1-emphasis)
-          +emphasis*(tone==='reserved'?.66:.39)*(1-issue)*(1-.91*inflection):0
-      curl(weight,shape,time,hold,0,forward?pocket:0,thumb)
+      if(phoneHold<1){
+        const hold=shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold+(forward?.101:0)*pocket+(forward?.48:.64)*clasp
+          :(.45+.18*habit)*(1-emphasis)+emphasis*(tone==='reserved'?.66:.39)*(1-issue)*(1-.91*inflection)
+        curl(weight,shape,time,hold,0,forward?pocket:0,thumb)
+      }
+      if(phoneHold>0)curl(weight*phoneHold,'phone',time)
       if(!forward&&fold>.001){
         sleevePoint.set(0,0,0)
         joint.identity()
@@ -318,9 +326,9 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     listen=listening?listen+dt:0
     const atRest=listening&&(data.holdPose||listen>1.63+habit)
     fold=grasp(fold,atRest&&pace<.24?1:together&&pace>=.36&&pace<.81?1-released:0,dt)
-    // A quieter customer often keeps the same low clasp until they
-    // reach for the drink. Offset one elbow from the counter edge.
-    const collecting=data.atPass&&data.ready&&!data.checking&&pace>.53&&pace<.82&&habit>.25
+    // Return the phone to the hip before reaching for the other hand.
+    // A quieter guest can hold this low clasp until collecting the drink.
+    const collecting=data.atPass&&data.ready&&!data.checking&&call<.13&&pace>.53&&pace<.82&&habit>.25
     clasp=join(clasp,collecting||atRest&&pace>.53?1:together&&pace<.36?1-released:0,dt)
     pocket=restThumb(pocket,quiet&&pace>=.81?1-released:0,dt)
     speak=step(speak,(1-check)*Math.max(issue,data.reply?engaged?talk:0:speaking))

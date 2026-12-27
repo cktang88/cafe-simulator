@@ -275,6 +275,23 @@ try{
       person.update(0,false,false)
       row.voicing=weight('aa')+weight('oh')
       row.hands=point(arm[0][3]).distanceTo(point(arm[1][3]))
+      // Draw a phone, then listen for the name at pickup. The phone
+      // must go back by the hip before the hands come together again.
+      Object.assign(root.userData,{checking:false,holdPose:false,atPass:false,waitingPhone:false})
+      person.update(0,false,false)
+      const thumb=root.getObjectByName('RFinger0').quaternion
+      const previous=thumb.clone()
+      row.thumbStep=0
+      for(let i=0;i<105;i++){
+        if(!i)root.userData.waitingPhone=true
+        if(i===50)Object.assign(root.userData,{atPass:true,waitingPhone:false,ready:true})
+        person.update(1/30,false,false)
+        row.thumbStep=Math.max(row.thumbStep,thumb.angleTo(previous)*180/Math.PI)
+        previous.copy(thumb)
+        const phone=root.getObjectByName('line-phone')
+        if(phone?.visible)row.last=point(phone)
+      }
+      row.collected=point(arm[0][3]).distanceTo(point(arm[1][3]))
       rows.push(row)
       person.dispose()
     }
@@ -302,6 +319,8 @@ try{
       assert(row.readingPaid>68&&row.heard,reason)
       assert(row.phoneBend<35&&row.taps>6&&row.raised>12,reason)
       assert(row.grip<.003&&row.screen>-.0025,reason)
+      assert(row.thumbStep<23&&row.last?.x<-.05&&row.last.y<.95&&row.last.z<.208,reason)
+      assert(row.collected>.034&&row.collected<.052,reason)
       assert(row.voicing<.001&&row.hands<.052&&row.hands>.034,reason)
       assert(row.heldBend<30&&row.reply>1.09&&row.back<.99,reason)
       continue
