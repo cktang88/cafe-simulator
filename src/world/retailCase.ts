@@ -10,6 +10,7 @@ import {barY} from './shop'
 import {counterPlan} from './counterPlan'
 import {cakeStands} from './cakeStand'
 import {specials} from './specialBoard'
+import {caseService} from './caseService'
 
 // These centers are the six marble trays inside brassCase, not a second case.
 const tray=(i:number)=>({
@@ -19,6 +20,8 @@ const tray=(i:number)=>({
 export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:Game){
   const root=group(parent)
   const tags:T.Group[]=[]
+  const spare=caseService(m,g.brand)
+  const supplies:T.Group[]=[]
   const randomize=random(137)
   const map=canvasTex(384,512,c=>{
     c.fillStyle=m.design.paper
@@ -42,6 +45,7 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
   }
   for(let i=0;i<6;i++){
     const {x,y,z}=tray(i)
+    supplies.push(spare(parent,i,x,y,z))
     const sheet=new T.PlaneGeometry(.311,.41,14,18)
     const p=sheet.attributes.position
     for(let j=0;j<p.count;j++){
@@ -79,6 +83,7 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
     fillStands(stands)
     trays.forEach((line,i)=>{
       tags[i].visible=!!tickets[i]
+      supplies[i].visible=!line
       if(!line || !line.count)return
       const {x,y,z}=tray(i)
       const {product:p,count}=line
