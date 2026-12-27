@@ -1,4 +1,5 @@
 import {faceCurve} from './faceCurve'
+import {expressionLight,expressionLighting} from './expressionLight'
 import {asset} from '../paint'
 import {hairLight,scalpWeight} from './hair'
 import {flyaways} from './flyaways'
@@ -128,7 +129,7 @@ function cornea(mat: T.MeshStandardMaterial) {
 function complexion(mat: T.MeshStandardMaterial,key:string) {
   const face=mat.name==='head'
   mat.normalScale.multiplyScalar(face?.99:.77)
-  if(face)mat.customProgramCacheKey=()=>'complexion-6'
+  if(face)mat.customProgramCacheKey=()=>'complexion-7'
   mat.onBeforeCompile = shader => {
     const physical = T.ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
@@ -144,7 +145,8 @@ function complexion(mat: T.MeshStandardMaterial,key:string) {
       // the two materials by the contrast at each model's hairline.
       shader.uniforms.rootContrast={value:key==='staff2'?.33:key==='guest7'?.69:1}
       shader.uniforms.hairTone={value:new T.Color()}
-      shader.vertexShader='in float scalp; in float oral; varying float hairZone; varying vec2 mouthDetail;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader=shader.vertexShader.replace('#include <morphnormal_vertex>',expressionLighting)
+      shader.vertexShader='in vec3 lidTurn; in vec3 grinTurn; in float scalp; in float oral; varying float hairZone; varying vec2 mouthDetail;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         hairZone=scalp;
         mouthDetail=vec2(0.);
@@ -384,6 +386,7 @@ function faceProfile(scene:T.Group,key:string) {
     if(seal && Math.abs(u-.5)<.056)position.setY(i,position.getY(i)+(wide?.00062:.00056)*normal.getY(i)*seal)
     shade.setXYZ(i,1-shadow*.91,1-shadow,1-shadow)
   }
+  expressionLight(head.geometry)
   head.geometry.setAttribute('oral',oral)
   head.geometry.setAttribute('color',shade)
   materialOf(head).vertexColors=true

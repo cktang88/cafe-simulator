@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {faceCurve} from './faceCurve'
+import {expressionLight} from './expressionLight'
 import {wrapPanel} from './headscarf'
 
 // Retain the real skin and sparse morph targets. Omit image decoding so
@@ -76,5 +77,51 @@ test('capture refinement keeps the geometry sealed and the joint and expression 
       }
     }
     assert([...pairs.values()].every(n=>n===0),id+' unmatched edges')
+  }
+})
+
+test('blinking and smiling rotate authored normals toward the measured change on all 21 heads',async()=>{
+  const ids=[...Array.from({length:16},(_,i)=>'guest'+i),...Array.from({length:5},(_,i)=>'staff'+i)]
+  for(const id of ids){
+    const {g,eyes}=await readHead(id)
+    faceCurve(g,eyes)
+    const {position,normal,uv}=g.attributes
+    const source=normal.array.slice()
+    expressionLight(g)
+    assert.equal(g.morphAttributes.normal,undefined)
+    assert.deepEqual(normal.array,source)
+    const base=new T.BufferGeometry().setIndex(g.index).setAttribute('position',position)
+    base.computeVertexNormals()
+    for(const [attribute,index,weight] of [['lidTurn',0,.55],['grinTurn',2,.65]] as const){
+      const delta=g.getAttribute(attribute)
+      assert(delta.normalized&&delta.array instanceof Int8Array)
+      const target=g.morphAttributes.position![index]
+      const posed=position.clone()
+      for(let i=0;i<posed.array.length;i++)posed.array[i]+=target.array[i]*weight
+      const changed=new T.BufferGeometry().setIndex(g.index).setAttribute('position',posed)
+      changed.computeVertexNormals()
+      let before=0,after=0,samples=0
+      const a=new T.Vector3(),b=a.clone(),n=a.clone(),desired=a.clone(),d=a.clone()
+      const rotation=new T.Quaternion()
+      for(let i=0;i<normal.count;i++){
+        d.fromBufferAttribute(delta,i)
+        assert(d.length()<.75)
+        const v=uv.getY(i),u=Math.abs(uv.getX(i)-.5)
+        if(v>.51||v<.177||u>.175)assert.equal(d.lengthSq(),0)
+        const check=index===0?u>.028&&u<.106&&v>.258&&v<.32:u<.13&&u>.05&&v>.308&&v<.429
+        if(!check)continue
+        a.fromBufferAttribute(base.attributes.normal,i)
+        b.fromBufferAttribute(changed.attributes.normal,i)
+        if(a.dot(b)<.4)continue
+        n.fromBufferAttribute(normal,i).normalize()
+        desired.copy(n).applyQuaternion(rotation.setFromUnitVectors(a,b))
+        const angle=n.angleTo(desired)
+        if(angle<Math.PI/180)continue
+        samples++
+        before+=angle
+        after+=n.addScaledVector(d,weight).angleTo(desired)
+      }
+      assert(samples>45&&after<before*.25,id+' '+attribute+' angle error '+after+'/'+before)
+    }
   }
 })
