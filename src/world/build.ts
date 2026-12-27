@@ -1,7 +1,7 @@
 import {printingSurface,asset,liveAssets} from '../paint'
 import {scan} from './readiness'
 import * as T from 'three'
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {rounded} from './rounded'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
@@ -54,7 +54,7 @@ export function shape(g:T.Object3D,geom:T.BufferGeometry,m:T.Material,x=0,y=0,z=
  return place(g,obj,x,y,z)
 }
 export function box(g:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,r=0){
- return shape(g,r>0?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d),m,x,y,z)
+ return shape(g,r>0?rounded(w,h,d,r):new T.BoxGeometry(w,h,d),m,x,y,z)
 }
 export function plane(g:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h:number,rx=0,ry=0){
  const o=shape(g,new T.PlaneGeometry(w,h),m,x,y,z)

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {rounded} from './rounded'
 import { barFinishes, type Surface } from './barMaterials.ts'
 
 export type XYZ = [number,number,number]
@@ -137,7 +137,7 @@ export class Fixture {
   }
 
   box(surface:Surface,tint:Paint,pos:XYZ,size:XYZ,fillet=0, angles:XYZ=origin) {
-    const geo = fillet ? new RoundedBoxGeometry(...size,fillet<4 ? 1 : 2,fillet) : new THREE.BoxGeometry(...size)
+    const geo = fillet ? rounded(...size,fillet,fillet<4 ? 1 : 2) : new THREE.BoxGeometry(...size)
     this.put(surface,tint,geo,pos,angles)
   }
 
