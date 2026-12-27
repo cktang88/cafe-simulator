@@ -1,3 +1,4 @@
+import {barWear} from './barWear'
 import * as T from 'three'
 import {resolveDesign} from '../sim/design'
 import type {Game} from '../sim'
@@ -147,7 +148,11 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     const name=next.station
     if(name!=='wrap'&&!stations.has(name)){
       const bar=name==='bar'?enamel(makeBar(equipment?.espresso.level),resolveDesign(decor.theme,decor.design)):makeTea(equipment?.prep.level)
-      if(name==='bar')mirror=polish(bar,l.config)
+      if(name==='bar')mirror=polish(bar,l.config).then(steel=>{
+        if(!disposed)barWear(bar,equipment?.espresso.condition)
+        return steel
+      })
+      else barWear(bar,equipment?.prep.condition)
       stations.set(name,bar)
       closeups.set(name,trimStation(bar,!l.software))
       l.staticRoot.add(bar)

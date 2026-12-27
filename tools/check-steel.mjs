@@ -20,7 +20,7 @@ try{
   page.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_OPERATION'))errors.push(m.text().slice(0,850))})
   await page.route('**/steel',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="/bean.svg"><canvas></canvas>'}))
   await page.goto(server.resolvedUrls.local[0]+'steel')
-  await page.evaluate(async({fast,fill,flow,time,lift,level})=>{
+  await page.evaluate(async({fast,fill,flow,time,lift,level,condition})=>{
     const T=await import('/node_modules/three/build/three.module.js')
     const {Lens}=await import('/src/world/lens.ts')
     const {light}=await import('/src/world/light.ts')
@@ -61,6 +61,8 @@ try{
     l.staticRoot.add(bar)
     const mirrors=await polish(bar,l.config)
     if(!mirrors)throw Error('Missing steel finish')
+    const {barWear}=await import('/src/world/barWear.ts')
+    barWear(bar,condition)
     await ready()
     const optimized=fast?(await import('/src/world/fast.ts')).fast(scene):null
     const gl=renderer.getContext()
@@ -114,7 +116,7 @@ try{
       return renderer.domElement.toDataURL('image/png').split(',')[1]
     }
     window.quit=()=>{service.dispose();optimized?.dispose();l.dispose()}
-  },{level:+(process.env.LEVEL??1),fast:!!process.env.FAST,fill:+(process.env.FILL??.82),flow:+(process.env.FLOW??.96),
+  },{condition:+(process.env.CONDITION??100),level:+(process.env.LEVEL??1),fast:!!process.env.FAST,fill:+(process.env.FILL??.82),flow:+(process.env.FLOW??.96),
      time:+(process.env.SEC??1.09),lift:+process.env.LIFT||0})
   const names=process.argv.slice(2)
   for(const name of names.length?names:['full','side','latte','small','paper','splash']){

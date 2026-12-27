@@ -1,3 +1,4 @@
+import {barWear} from './barWear'
 import {waterStand} from './waterStand'
 import {relight} from './daylight'
 import {dressedShelves} from './larder'
@@ -56,7 +57,8 @@ export function fitOut(lens:Lens,g:Game){
   const shell=group(building),bar=group(building)
   const pantry=group(root),seats=group(root),plants=group(root),display=group(root),facade=group(root)
   const machine=place(root,stationLOD(lens,makeBar(g.equipment.espresso.level),'espresso'),barX,barY,0)
-  place(root,stationLOD(lens,makeTea(g.equipment.prep.level),'tea'),teaX,teaY,teaZ,Math.PI)
+  const tea=place(root,stationLOD(lens,makeTea(g.equipment.prep.level),'tea'),teaX,teaY,teaZ,Math.PI)
+  barWear(tea,g.equipment.prep.condition)
   let mirror:ReturnType<typeof polish>|undefined
   root.add(street(g.day))
   const fill=new T.PointLight(0xfff2e8,.86,3,1.65)
@@ -87,7 +89,10 @@ export function fitOut(lens:Lens,g:Game){
     if(changed(cabinetry))replace(bar,fixtures(m,g).add(waterStand(m,g)))
     if(changed([...printing,'walls','foliage','board','bulb','brightness','wall','awning','windowArc']))replace(facade,storefront(m,g))
     if(changed(['enamel','sheen']))enamel(machine,d)
-    mirror??=polish(machine,lens.config)
+    mirror??=polish(machine,lens.config).then(steel=>{
+      if(!closed)barWear(machine,g.equipment.espresso.condition)
+      return steel
+    })
     jobs.push(mirror)
     if(!sameSeats||changed(furnishings))
       jobs.push(furnish(plan.layout,m,plan.pieces,true,g.brand).then(f=>replace(seats,f.root)))
