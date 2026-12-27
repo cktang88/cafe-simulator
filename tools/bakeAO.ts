@@ -23,7 +23,7 @@ function baker(indirect: boolean) {
 // Positions and full emitter spans in metres. A globe uses radius instead
 // of the two spanning vectors of a rectangular area source.
 type XYZ = [number,number,number]
-export type BakeLight = {at:XYZ; power:number; color?:number} & ({u:XYZ; v:XYZ}|{radius:number})
+export type BakeLight = {at:XYZ; power:number; color?:number} & ({u:XYZ; v:XYZ}|{radius:number}|{sun:true})
 export interface BounceOptions {
   lights:BakeLight[]
   base?:number
@@ -66,8 +66,9 @@ export function bakeAO(root: T.Object3D, path: string, options: {
     const data = new Float32Array(source,lightStart+16)
     lights.forEach((light,i)=>{
       const tint=new T.Color(light.color??0xffffff).multiplyScalar(light.power)
-      const span='radius' in light ? [0,0,0,0,0,0] : [...light.u,...light.v]
-      data.set([...light.at,...span,tint.r,tint.g,tint.b,'radius' in light?light.radius:-1],i*13)
+      const span='u' in light ? [...light.u,...light.v] : [0,0,0,0,0,0]
+      if('sun' in light&&!Math.hypot(...light.at))throw Error('Supply a nonzero sun direction')
+      data.set([...light.at,...span,tint.r,tint.g,tint.b,'radius' in light?light.radius:'sun' in light?-2:-1],i*13)
     })
   }
   const colors = indirect ? new Float32Array(source,colorStart,3*n) : null

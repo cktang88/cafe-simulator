@@ -25,7 +25,7 @@ struct V {
 struct Vertex { V point, normal; };
 struct Triangle { uint32_t a,b,c; };
 struct Lamp {V center, u, v, energy; float radius;};
-struct Sample { V dir, source, energy, normal; bool window; };
+struct Sample { V dir, source, energy, normal; bool window; bool sun=false; };
 constexpr float pi=3.141592654f;
 const V white{1,1,1};
 
@@ -38,6 +38,15 @@ static RTCRay ray(V p,V d,float limit) {
 }
 
 static V irradiance(RTCScene scene,V p,V n,const Sample& s) {
+  // A directional source subtends the same solid angle at every
+  // point. Its energy already integrates the solar disk.
+  if(s.sun) {
+    const float c=n.dot(s.source);
+    if(c<=0)return {};
+    auto shadow=ray(p,s.source,50.f);
+    rtcOccluded1(scene,&shadow);
+    return shadow.tfar<0 ? V{} : s.energy*(c/pi);
+  }
   const V q=s.source-p;
   const float d2=q.dot(q), length=std::sqrt(d2);
   const V dir=q*(1.f/std::max(length,1.e-6f));
@@ -62,7 +71,9 @@ static std::vector<Sample> sequences(int count,const std::vector<Lamp>& lights) 
     const float v=std::fmod(.736f+(i/n)*.56984029f,1.f);
     const auto& light=lights[slot];
     const float weight=float(count)/((count-1-slot)/n+1);
-    if(light.radius<0) {
+    if(light.radius==-2) {
+      samples.push_back({dir,light.center.unit(),light.energy*weight,{},false,true});
+    } else if(light.radius<0) {
       const V source=light.center + light.u*(u-.5f) + light.v*(v-.5f);
       const V normal=light.u.cross(light.v);
       const float area=std::sqrt(normal.dot(normal));
@@ -121,7 +132,7 @@ int main(int argc,char** argv) {
     float contact=0;
     for(int j=0;j<count;j++) {
       const auto& s=samples[j];
-      sky=sky+irradiance(scene,p,normal,s);
+      if(direct!=0)sky=sky+irradiance(scene,p,normal,s);
       V origin=p,d=x*s.dir.x+y*s.dir.y+normal*s.dir.z,throughput=white;
       int k=j;
       for(int level=0;level<std::max(1,depth);level++) {
