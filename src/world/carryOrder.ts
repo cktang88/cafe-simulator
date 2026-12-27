@@ -317,8 +317,10 @@ export function carryOrder(g:Game,o:Order):Parcel|undefined{
   const count=Math.min(4,drinks.reduce((n,d)=>n+d.qty,0))
   const extra=o.items.length>drinks.length
   const gift=o.items.some(item=>g.products.some(z=>z.id===item.productId&&z.category==='merch'))
-  const tray=!!p.temp&&(count>1||extra)
-  const bag=!p.temp
+  // A cashier can ring the pastry first. Choose the carrier from
+  // the entire order so adding a drink never hides it inside a bag.
+  const bag=count===0
+  const tray=!bag&&(count>1||extra)
   root.userData={kind:bag?'bag':tray?'tray':'cup',grip:0,radius:0,gifts:gift}
   if(bag)parcel(root,g,gift)
   else{

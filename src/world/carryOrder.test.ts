@@ -71,6 +71,21 @@ test('a tray holds the ordered drinks in ticket order without an imaginary food 
   }
 })
 
+test('mixed trays retain drinks and bakery packets even when the pastry is rung first',()=>{
+  const g=createGame()
+  openDay(g)
+  const line=(productId:string)=>({productId,name:productId,price:4,qty:1})
+  for(const takeaway of [true,false]){
+    const items=[line('croissant'),line('latte-hot')]
+    const tray=carryOrder(g,{...g.orders[0],takeaway,items})!
+    assert.equal(tray.userData.kind,'tray')
+    assert(tray.getObjectByName('folded-packet'))
+    assert(tray.getObjectByName((takeaway?'takeaway-':'ceramic-')+'latte-hot'))
+    assert(!tray.getObjectByName('bakery-bag'))
+    dispose(tray)
+  }
+})
+
 test('dine-in drinks keep their poured design and a lined tray through handoff',t=>{
   Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Path2D})
   t.after(()=>{Reflect.deleteProperty(globalThis,'document');Reflect.deleteProperty(globalThis,'Path2D')})
