@@ -1,5 +1,6 @@
 import {rememberUsual} from './usual'
-import {barBatch,barBlocker,barPlan,stockIssue} from './barFlow'
+import {atRegister,charge,handedOff,collectAt,waitPressure} from './checkout'
+import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
 import {shiftStart,shiftEnd} from './callOut'
 import {steadyHours} from './relief'
@@ -10,7 +11,7 @@ import { departing } from './party'
 import { focusSpot } from './tables'
 import { character, satisfaction } from './dialogue'
 import { amountDue, complaint, cupProblem, taste } from './cupCheck'
-import { crewCheck } from './remake'
+import { crewCheck, makeRight } from './remake'
 import { atmosphere, respondToNoise, seatingTime } from './house'
 import { comfort, onDuty } from './business'
 import { adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
@@ -20,7 +21,7 @@ import { settlePickup } from './preorder'
 import type { Employee, Game, Order, Result } from './types'
 
 export function orderBlocker(g: Game, order: Order): Result {
-  if (order.status !== 'waiting') return 'Already in progress.'
+  if (!atRegister(order)) return order.status==='waiting'?'Paid. Prep starts as soon as there’s room.':'Already in progress.'
   if (barBlocker(g,order)) return 'Three tickets in prep. Finish one to start another.'
   return stockIssue(g, order)
 }
@@ -47,6 +48,7 @@ function staffMinutes(g: Game, order: Order, employee: Employee, at = g.time): n
 }
 
 function start(g: Game, order: Order, employee?: Employee): void {
+  charge(g,order,!employee)
   consume(g, order.ingredients)
   for (const item of order.items) {
     const product = g.products.find(p => p.id === item.productId)!
@@ -69,6 +71,31 @@ export function startOrder(g: Game, id: string): Result {
   const error = orderBlocker(g, order)
   if (error) return error
   start(g, order)
+  return null
+}
+
+function pullPaid(g:Game){
+  for(const o of g.orders){
+    if(o.status!=='waiting'||o.paid===undefined||stockIssue(g,o))continue
+    if(barBlocker(g,o))break
+    start(g,o)
+  }
+}
+
+// One register action per line. The paid rail may be longer than the
+// three tickets in active prep. Already paid tickets keep their priority.
+export function takeOrders(g:Game,id:string):Result{
+  const first=g.orders.find(q=>q.id===id)
+  if(!first)return 'This ticket is no longer open.'
+  const line=takeLine(g,first)
+  if(!line.length)return stockIssue(g,first)??'Already checked out.'
+  for(const o of line){
+    delete o.passed
+    charge(g,o,true)
+  }
+  // Use the selected ticket first when the rail is empty.
+  if(!g.orders.some(q=>q.paid!==undefined&&q.status==='waiting'&&!line.includes(q))&&!barBlocker(g,first))start(g,first)
+  pullPaid(g)
   return null
 }
 
@@ -118,7 +145,8 @@ function lose(g: Game, order: Order, declined: boolean): void {
   removeTicket(g, order)
   adjustReputation(g, declined ? -.028 : -.047)
   recordLoss(g, declined ? 'Declined' : 'Timed out',
-    declined ? `Turned away ${order.customer}.` : `${order.customer} left after waiting too long.`)
+    order.paid!==undefined ? `Refunded ${money(amountDue(order))} to ${order.customer}.` :
+    declined ? `Turned away ${order.customer}.` : `${order.customer} left before ordering.`)
 }
 
 export function dismissOrder(g: Game, id: string): Result {
@@ -129,7 +157,7 @@ export function dismissOrder(g: Game, id: string): Result {
 }
 
 function rate(g: Game, order: Order, employee?: Employee): number {
-  const elapsed = (g.time - order.arrivedAt) / order.patience
+  const elapsed = waitPressure(g,order)
   const hospitality = employee ? employee.hospitality+(trained(employee,'counter')?10:0) : 76
   const room = order.takeaway ? 0 : (comfort(g) - 50)/90
   const price=order.items[0].qty===order.party?
@@ -181,7 +209,7 @@ function review(g: Game, order: Order, rating: number): string {
     ['A little noisy for me.', 'Beautiful spot, but I couldn’t concentrate.'] :
     order.precision!==null && order.precision<.36 ?
     [character(order)==='particular'&&order.modifier?'I’d asked for '+order.modifier.toLowerCase()+'. The result wasn’t quite right.':'The order felt rushed.', 'I was hoping for more care with my order.'] :
-    g.time-order.arrivedAt > .52*order.patience ?
+    waitPressure(g,order)>.52 ?
       ['The wait was a little long.', 'I was hoping for faster service.', 'Too slow for my lunch break.'] :
       ['A bit expensive for what I got.', 'I expected a little more for the price.']
   return pick(g, rating >= 5 ? good : rating >= 4 ? fair : bad)
@@ -193,6 +221,7 @@ export function serveOrder(g: Game, id: string): Result {
   const employee = employeeOn(g, order)
   const concern=cupProblem(g,order,character(order)==='particular')
   if(concern)order.concern=concern
+  handedOff(g,order)
   const rating = rate(g, order, employee)
   const care = order.concern&&!order.remedy ? 0 : order.precision===null?1:clamp(order.precision/.5,0,1)
   const tipChance = ((rating - 2) * .21 + (order.regular ? .08 : 0))*care
@@ -323,11 +352,11 @@ function leavingEarly(g:Game,e:Employee){
 }
 
 export function ownerUntil(g:Game,o:Order):number|null {
-  if(o.status!=='waiting'||o.passed||!matchesOwner(g,o)||g.phase!=='open')return null
+  if(!atRegister(o)||o.passed||!matchesOwner(g,o)||g.phase!=='open')return null
   // Hold at most one ticket. Help with the rest of the line while the
   // owner works the bar or has a finished order on the pass.
   if(g.orders.some(q=>q.assigned==='player')||
-    g.orders.find(q=>q.status==='waiting'&&!q.passed&&matchesOwner(g,q))!==o)return null
+    g.orders.find(q=>atRegister(q)&&!q.passed&&matchesOwner(g,q))!==o)return null
   const limit=o.arrivedAt+Math.min(10.5,.42*o.patience)
   let until=0
   for(const e of g.staff){
@@ -343,7 +372,7 @@ export function ownerUntil(g:Game,o:Order):number|null {
 }
 
 export function teamPickupAt(g:Game,o:Order){
-  if(o.passed)return o.arrivedAt
+  if(o.passed||o.paid!==undefined)return o.arrivedAt
   return ownerUntil(g,o)??pickupAt(o)
 }
 
@@ -368,11 +397,11 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   const waiting=g.orders.filter(o=>o.status==='waiting'&&
     (preview?ownerUntil(g,o)===null:teamPickupAt(g,o)<=g.time)&&!stockIssue(g,o))
   if(!waiting.length)return []
-  const slack=(o:Order)=>o.arrivedAt+o.patience-g.time-o.duration
+  const slack=(o:Order)=>o.paid===undefined?o.arrivedAt+o.patience-g.time:Infinity
   waiting.sort((a,b)=>{
     const eligible=Number(teamPickupAt(g,a)>g.time)-Number(teamPickupAt(g,b)>g.time)
     if(eligible)return eligible
-    if(Math.min(slack(a),slack(b))<2.5)return slack(a)-slack(b)
+    if(Math.min(slack(a),slack(b))<=3.5)return slack(a)-slack(b)
     return a.arrivedAt-b.arrivedAt
   })
   let n=Math.min(waiting.length,idle.length)
@@ -418,7 +447,15 @@ export function processOrders(g: Game): void {
         continue
       }
     }
-    if (g.time >= order.arrivedAt + order.patience) lose(g, order, false)
+    if (atRegister(order) && g.time >= order.arrivedAt + order.patience) lose(g, order, false)
+    if(order.status==='ready'&&g.time>=collectAt(order)){
+      if(!order.remedy&&cupProblem(g,order,character(order)==='particular')){
+        const remedy=g.house?.complaints??'remake'
+        if(makeRight(g,order.id,remedy))makeRight(g,order.id,'credit')
+      }
+      if(order.status==='ready')serveOrder(g,order.id)
+    }
   }
   for(const {employee,order} of planStaff(g))start(g,order,employee)
+  pullPaid(g)
 }

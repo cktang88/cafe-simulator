@@ -59,7 +59,7 @@ test('one, two and three groups have real, stable limits including while paused 
     assert.equal(g.inventory.decaf.qty,before.inventory.decaf.qty-18)
     assert.equal(g.inventory.beans.qty,before.inventory.beans.qty-54)
     assert.equal(closeDay(g),null)
-    tick(g,3)
+    tick(g,(Math.max(...g.orders.map(o=>o.readyAt))-g.time+.001)/MINUTES_PER_SECOND)
     saved(g)
     for(const order of [d,b,a,c])assert.equal(serveOrder(g,order.id),null)
     assert.equal(g.today.served,4)
@@ -89,7 +89,7 @@ test('the grinder, group, purge interval and service team are shared across all 
     assert.ok(j.to<=g.orders[i].readyAt)
   }
   const loaded=saved(g)
-  tick(loaded,5)
+  tick(loaded,(Math.max(...loaded.orders.map(o=>o.readyAt))-loaded.time+.001)/MINUTES_PER_SECOND)
   assert.equal(loaded.today.served,2)
   assert.equal(loaded.orders.length,2)
   assert.equal(loaded.orders[0].status,'ready')

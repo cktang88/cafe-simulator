@@ -62,7 +62,9 @@ function compare(busy:boolean){
 
 test('a two-hour morning cashier can pay for the shift when office demand is high',()=>{
   const busy=compare(true)
-  assert(busy.gain>20&&busy.extraSales>5)
+  // A second person should more than cover the cost of their shift.
+  // Guests already checked out will wait for the solo barista too.
+  assert(busy.gain>0&&busy.extraSales>5)
   assert(busy.saved>2&&busy.cashier>8)
   assert(busy.labor>=29&&busy.labor<36)
 })

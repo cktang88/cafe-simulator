@@ -285,7 +285,7 @@ export function chooseEvent(g: Game, index: number): Result {
     if(worker.feedback)worker.feedback='I went to the library when the Wi-Fi went down.'
   }
   if (response.patience) {
-    for (const order of g.orders) order.patience = Math.max(1, order.patience + response.patience)
+    for (const order of g.orders) if(order.status==='waiting'&&order.paid===undefined)order.patience = Math.max(1, order.patience + response.patience)
   }
   log(g, `${incident.title} · ${response.label}. ${response.detail}`)
   g.event = null

@@ -333,6 +333,8 @@ function validTicket(g: Game, o: Order): boolean {
       item.productId!==plan.productId||item.name!==plan.name||item.price!==plan.price||o.modifier!==plan.modifier)return false
   }
   if (cents(total) !== o.total || !sameAmounts(o.ingredients,recipe)) return false
+  if(o.paid===undefined?o.paidAt!==undefined:
+    o.paid!==o.total||o.paidAt===undefined||!numeric(o.paidAt,o.arrivedAt,o.status==='waiting'?g.time:o.startedAt)||o.passed)return false
   if(o.concern&&(!Object.keys(recipe).length||o.status==='waiting'||
       o.status==='making'&&o.remedy!=='remake'&&o.precision===null||o.remedy==='remake'&&o.precision!==null))return false
   if (o.status === 'waiting') return o.assigned === null && o.precision === null && o.startedAt === 0 && o.readyAt === 0

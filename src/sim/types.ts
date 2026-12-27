@@ -166,7 +166,9 @@ export interface Order {
   party: number
   regular: boolean
   arrivedAt: number
-  patience: number // minutes total
+  patience: number // minutes willing to wait for someone to take the order
+  paid?: number // tender captured at the register, refundable until collection
+  paidAt?: number
   precision: number | null // optional manual finish score 0..1
   status: 'waiting' | 'making' | 'ready'
   assigned: string | null // null, 'player', or employee id
@@ -210,7 +212,26 @@ export interface Incident {
   description: string
   options: {label: string; detail: string; cost: number}[]
 }
+export interface FeaturedHour {
+  start: number
+  end: number
+  expected: number
+  served: number
+  lost: number
+  sales: number
+  owner: number
+  wait: number
+  taken: number
+  handoffs: number
+  hold: number
+  handmade: number
+  skill: number
+  simulated?: true
+  extended?: true
+}
+
 export interface Ledger {
+  featured?: FeaturedHour
   referral?: import('./referrals').Referral
   sick?: import('./callOut').SickLeave
   relief?: import('./relief').Request // one day's change to the regular rota
@@ -266,6 +287,7 @@ export interface Game {
   sequence: number
   brand: Brand
   phase: Phase
+  pace?: 'hour' | 'day'
   day: number
   time: number
   openHour: number

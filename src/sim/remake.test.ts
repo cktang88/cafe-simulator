@@ -118,7 +118,7 @@ test('a credit adjusts one cup, including its surcharge, while keeping food, gif
   assert(validateGame(replay))
 })
 
-test('remakes share the bar and still honor reservations and deadlines',()=>{
+test('remakes share the bar and still honor reservations after checkout',()=>{
   const {g,o}=missedCup()
   assert(bookPickup(g,'matcha'))
   const reserved=g.orders[1]
@@ -143,8 +143,7 @@ test('remakes share the bar and still honor reservations and deadlines',()=>{
   assert.ok(validateGame(alongside))
   assert.equal(finishOrder(g,reserved.id,1),null)
   o.patience=4
-  assert.match(remedies(g,o)!.blocked!,/leave/)
-  unavailable()
+  assert.equal(remedies(g,o)!.blocked,null)
   assert.equal(makeRight(g,o.id,'credit'),null)
   assert.equal(g.inventory.milk.qty,1000-reserved.ingredients.milk)
   assert(validateGame(g))
@@ -204,14 +203,14 @@ test('trained staff handle a complaint under the active rule and finish on sched
     assert.deepEqual(jump.inventory,g.inventory)
   }
 })
-test('a timed-out replacement writes off both cups, with no sale or double disposal',()=>{
+test('a paid customer collects a replacement with a single write-off and sale',()=>{
   const {g,o}=missedCup()
   assert.equal(closeDay(g),null)
   assert.equal(makeRight(g,o.id,'remake'),null)
   tick(g,100)
-  assert.equal(g.today.waste,cents(2*ingredientCost(o.ingredients)+g.today.wasteAtClose!.bakery))
-  assert.equal(g.today.lost,1)
-  assert.equal(g.today.served,0)
-  assert.equal(g.today.sales,0)
+  assert.equal(g.today.waste,cents(ingredientCost(o.ingredients)+g.today.wasteAtClose!.bakery))
+  assert.equal(g.today.lost,0)
+  assert.equal(g.today.served,1)
+  assert.equal(g.today.sales,o.total)
   assert(validateGame(g))
 })

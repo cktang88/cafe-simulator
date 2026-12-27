@@ -21,12 +21,17 @@ export function stockIssue(g:Game,o:Order):Result{
 // Preview and execution use the same list. A voluntary pass stays with
 // the crew. No tapping a batch to silently dismiss an unavailable order.
 export function barBatch(g:Game,o:Order):Order[]{
-  if(o.status!=='waiting'||stockIssue(g,o))return []
   const room=barLimit-g.orders.filter(q=>q.assigned==='player'&&q.status==='making').length
+  return takeLine(g,o).slice(0,Math.max(0,room))
+}
+
+// The register is independent of the number of free machines and hands.
+// Only promise what the kitchen can actually supply, including shared bins.
+export function takeLine(g:Game,o:Order):Order[]{
+  if(o.paid!==undefined||o.status!=='waiting'||stockIssue(g,o))return []
   const tray:Order[]=[],needs:Order['ingredients']={},shelf:Record<string,number>={}
   for(const q of [o,...g.orders.filter(a=>a!==o&&!a.passed)]){
-    if(tray.length>=room)break
-    if(q.status!=='waiting'||stockIssue(g,q))continue
+    if(q.paid!==undefined||q.status!=='waiting'||stockIssue(g,q))continue
     const combined=merge({...needs},q.ingredients)
     if(shortage(g,combined,false))continue
     const pieces=q.items.filter(i=>!g.products.find(p=>p.id===i.productId)!.temp)

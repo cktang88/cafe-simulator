@@ -1,3 +1,4 @@
+import {atRegister,collectAt} from './checkout'
 import {onRota} from './week'
 import {queueReferral} from './referrals'
 import {recordAttendance,restoreRota,openRota} from './relief'
@@ -129,7 +130,8 @@ function nextChange(g: Game, target: number): number {
     if (onRota(g,employee) && employee.startHour * 60 > g.time) at = Math.min(at, employee.startHour*60)
   }
   for (const order of g.orders) {
-    at = Math.min(at, order.arrivedAt + order.patience)
+    if(atRegister(order))at = Math.min(at, order.arrivedAt + order.patience)
+    if(order.status==='ready')at=Math.min(at,collectAt(order))
     if (order.status === 'making') at = Math.min(at,order.readyAt)
     if (order.status === 'waiting') {
       const pickup = teamPickupAt(g,order)

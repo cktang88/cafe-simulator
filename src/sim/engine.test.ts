@@ -149,9 +149,10 @@ test('timed prep lets the owner work another ticket and finish in either order',
   reject(g,() => startOrder(g,b.id))
   success(serveOrder(g,a.id))
   stop(g)
-  assert.equal(g.today.served,1)
-  assert.equal(g.today.lost,1)
-  assert.ok(g.today.waste > 0)
+  assert.equal(g.today.served,2)
+  assert.equal(g.today.lost,0)
+  assert.equal(g.today.sales,a.total+b.total)
+  reject(g,()=>serveOrder(g,b.id))
 })
 
 test('canceling before prep releases stock, canceling after prep records waste', () => {

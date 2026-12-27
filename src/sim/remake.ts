@@ -23,9 +23,7 @@ function replacement(g:Game,o:Order,p:Product,employee?:Employee){
   if(o.takeaway)amounts.cups=1
   const cost=ingredientCost(amounts)
   const blocked=(!employee&&barBlocker(g,o))?
-    'Finish the drink in progress first.':
-    g.time+duration+(employee?.5:2)>=o.arrivedAt+o.patience?
-      'They need to leave before another cup would be ready.':shortage(g,amounts)
+    'Finish the drink in progress first.':shortage(g,amounts)
   return {bar,duration,amounts,cost,blocked,station}
 }
 
@@ -46,7 +44,7 @@ function resolve(g:Game,o:Order,p:Product,concern:Concern,choice:Remedy,employee
     const {bar,duration,amounts,cost,station,blocked}=replacement(g,o,p,employee)
     if(blocked){
       if(!employee)return blocked
-      // The customer is in a hurry or the last serving is already held.
+      // The last serving may already be held for a different customer.
       // Staff can still make an immediate adjustment to the price.
       choice='credit'
     }else{

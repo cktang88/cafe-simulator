@@ -1,3 +1,4 @@
+import {waitPressure} from './checkout'
 import {acknowledgment,brief,familiarVoice,firstVoice,particularRequest} from './voice'
 import {lineRequest} from './round'
 import {recognitionLine,remembers} from './familiar'
@@ -147,7 +148,7 @@ export function guestLine(g:Game,o:Order):string{
   if(o.remedy==='credit')return hurry(o)?'Thanks. I need to get going.':'All right. Thanks for taking something off.'
   const concern=cupProblem(g,o,character(o)==='particular')
   if(concern)return spoken(concern)
-  const elapsed=(g.time-o.arrivedAt)/o.patience
+  const elapsed=waitPressure(g,o)
   if(elapsed>.86&&o.status==='ready')return 'Is that mine? I really need to get going.'
   if(elapsed>.77)return o.takeaway?'Any idea how much longer?':'I’ve been waiting a while. Did my order go through?'
   if(o.status==='ready')return o.party>1?'Is that everything for us?':'That’s me!'
@@ -184,7 +185,7 @@ export function respond(g:Game,id:string,reply:Reply):Result{
   if(!o||o.reply||o.remedy||g.event||!replies.includes(reply))return 'This conversation has ended.'
   const trait=character(o)
   if(cupProblem(g,o,trait==='particular'))return 'The guest has a question about their drink.'
-  const urgent=(g.time-o.arrivedAt)/o.patience>.59
+  const urgent=waitPressure(g,o)>.59
   let answer=''
   if(reply==='chat'){
     if(urgent)answer='Sorry, I’m running out of time.'

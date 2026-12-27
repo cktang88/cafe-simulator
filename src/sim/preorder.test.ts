@@ -103,7 +103,7 @@ test('the crew takes normal paid prep time for three consecutive openings and pr
 test('a pickup conversation carries over to the next morning without replacing table preferences',()=>{
   // The returning staffer can be welcoming a colleague or moving offices.
   // Verify continuity for the actual thread even if earlier parties change.
-  const g=tuesday(4)
+  const g=tuesday(1)
   const guest=neighborhoodOffer(g)!.customer
   const usual=g.visits[guest]
   Object.assign(usual,{takeaway:false,wantsSeat:true})
@@ -135,10 +135,12 @@ test('a rushed, late handoff earns the sale but loses tomorrow’s reservation',
   ok(nextDay(g,undefined,undefined,true))
   ok(openDay(g))
   const ticket=g.orders[0]
+  // A late acknowledgement still matters. Once paid, they will collect.
+  for(const person of g.staff)person.hired=false
   ok(closeDay(g))
+  tick(g,(ticket.arrivedAt+ticket.patience-1-g.time)/1.5)
   ok(startOrder(g,ticket.id))
   ok(finishOrder(g,ticket.id,0))
-  tick(g,(ticket.arrivedAt+ticket.patience-1-g.time)/1.5)
   ok(serveOrder(g,ticket.id))
   assert.equal(g.today.sales,ticket.total)
   assert.ok(g.visits[ticket.customer].rating<3)
@@ -225,7 +227,7 @@ test('the promised price and modifiers survive policy, hours and menu changes',(
   assert.equal(g.today.sales,0)
   ok(startOrder(g,order.id))
   ok(closeDay(g))
-  tick(g,8)
+  tick(g,(order.duration+.001)/1.5)
   assert.equal(order.status,'ready')
   ok(serveOrder(g,order.id))
   tick(g,.1)
