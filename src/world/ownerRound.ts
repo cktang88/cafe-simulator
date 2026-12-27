@@ -8,7 +8,7 @@ import {cupRecipe,cupRequest} from './activeCup'
 import {dispose,group,lathe,mat,place,shade} from './build'
 import {finishCup} from './carryOrder'
 import {jugSize,milkDose,milkLevel} from './milkLevel'
-import {receivingCup} from './liveBar'
+import {ownerBase} from './ownerMilk'
 import {instrument} from './prepTools'
 import {barX,barY,needsWand,ownerMark,teaX,teaY,teaZ} from './servicePoints'
 import {ownerBench,type ServiceView} from './serviceView'
@@ -67,7 +67,7 @@ function positions(g:Game,o:Order){
 }
 
 function current(item:Place,now:number,held?:BarJob):State{
-  const {stage,steam,group,use,finish}=item
+  const {stage,steam,use,finish}=item
   // The last close-up remains in the owner's hands during callout.
   if(held?.tool==='finish'&&held.cup===item.cup)return ''
   if(now>=finish.to)return 'finished'
@@ -76,8 +76,8 @@ function current(item:Place,now:number,held?:BarJob):State{
   // Once the measured fruit is in the blender, the glass is free
   // again for the finished smoothie. Another cup may already be mixing.
   if(item.bench==='motor'&&use&&use.tool==='assemble'&&now>=use.to)return 'glass'
+  if(steam&&now>=steam.from)return 'shot'
   if(use&&now>=use.from)return ''
-  if(group&&now>=group.to&&steam&&now>=steam.from)return 'shot'
   if(!steam&&stage&&now>=stage.to)return 'glass'
   return ''
 }
@@ -105,7 +105,7 @@ function vessel(parent:T.Group,g:Game,o:Order,p:Place,state:State){
     transferGlass(node,.131,cup)
     return node
   }else if(state==='shot'){
-    receivingCup(node,g,product,o.takeaway,false).fill(1)
+    ownerBase(node,g,o,product,modifier)
     return node
   }else if(state==='finished'){
     const side=p.bench==='groups'?1:-1
@@ -174,5 +174,6 @@ export function ownerRound(actors:T.Group,g:Game){
     if(rows.length===1||!row||row.use?.from===j.to&&!needsWand(row.product))return
     return row.point
   }
-  return {sync,target,clear}
+  function place(cup:number){return rows.find(p=>p.cup===cup)?.point}
+  return {sync,target,place,clear}
 }

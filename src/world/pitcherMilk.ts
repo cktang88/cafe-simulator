@@ -53,10 +53,10 @@ export function pitcherMilk(jug:T.Group,color:number){
   const write=(index:number,x:number,z:number,base:number,slope:number)=>{
     position.setXYZ(index,x,base-x*slope,z)
   }
-  return (tilt:number,amount:number)=>{
+  return (tilt:number,amount:number,measured=Infinity)=>{
     const slope=Math.tan(tilt)
     const drop=.0014+.073*(1-amount)**3
-    const base=-jug.position.y-jug.position.x*slope-drop
+    const base=Math.min(measured,-jug.position.y-jug.position.x*slope-drop)
     write(0,0,0,base,slope)
     for(let i=0;i<=segments;i++){
       const start=i*rings

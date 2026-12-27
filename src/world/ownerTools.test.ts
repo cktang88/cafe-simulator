@@ -7,11 +7,13 @@ import {startShift} from '../sim/featured'
 import {arrive} from '../sim/customers'
 import {registerPosition} from './places'
 import {barPlan} from '../sim/barFlow'
+import {vessel} from './drinkware'
+import {coffeeAnchors} from './barLayout'
 import {liveTea} from './liveTea'
 import {awaitGloves,ownerTools} from './ownerTools'
 import {decodeGrips,decodeServiceGrips} from './prepGrip'
 import {serviceView} from './serviceView'
-import {teaX,teaY,teaZ,toolTask} from './servicePoints'
+import {barX,barY,teaX,teaY,teaZ,toolTask} from './servicePoints'
 import {StationMotion} from './stationMotion'
 import {jugSize} from './milkLevel'
 import {packingHeight} from './packingMotion'
@@ -142,7 +144,11 @@ test('the same gloved wrists seat on moving props from measure to pass without c
         assert(p.copy(up).applyQuaternion(cuff.quaternion).z>.57,'wrist bent more than 56 degrees')
         const left=hand.name==='Left glove'
         const grip=left?motion.left:motion.right
-        if(j.tool==='finish'){
+        const pivot=root.getObjectByName('Pouring pitcher')
+        if(j.tool==='finish'&&pivot){
+          const target=new T.Vector3(.113,-.0477,0).applyMatrix4(pivot.matrix)
+          contact(hand,target,cylinder(up.clone().applyQuaternion(pivot.quaternion),6*pivot.scale.x,32*pivot.scale.y))
+        }else if(j.tool==='finish'){
           contact(hand,root.children[0].position,tray)
         }else if(task?.pack&&!left){
           const rotation=motion.pastry.rotation.clone().invert()
@@ -354,12 +360,85 @@ test('a single milk jug or transfer glass waits where the owner set it down',()=
     g.time=(use.from+use.to)*.5
     draw()
     assert(!actors.getObjectByName(name))
-    if(id==='latte-hot'){
-      assert(actors.getObjectByName('Counter shot')?.getObjectByName('Crema'))
+    if(milk){
+      const base=actors.getObjectByName('Counter shot')?.getObjectByName('Crema') as T.Mesh
+      assert(base)
+      if(id==='matcha-hot')assert.equal((base.material as T.MeshStandardMaterial).color.getHex(),0x4c7024)
       assert(hands.sync(g.time,'',o))
       assert(!actors.getObjectByName('Counter shot'))
       draw()
       assert(actors.getObjectByName('Counter shot')?.getObjectByName('Crema'))
+    }
+    dispose()
+    assert.equal(actors.children.length,0)
+  }
+})
+
+test('the owner pours from the assigned wand, clears neighboring drinks and fills the same cup before service',()=>{
+  const v=new T.Vector3(),w=new T.Vector3(),start=new T.Vector3()
+  for(const side of [-1,1])for(const takeaway of [false,true]){
+    const {g,o,actors,order,draw,dispose}=fixture()
+    g.equipment.espresso.level=2
+    const jobs=order('latte-hot','cortado-hot','cappuccino-hot')
+    o.takeaway=takeaway
+    for(const j of jobs.filter(j=>j.tool==='finish')){
+      const steam=jobs.find(k=>k.tool==='steam'&&k.cup===j.cup)!
+      steam.lane=side===1?0:1
+      const wand=barX+side*(coffeeAnchors(2).jug+.01)
+      const id=o.items[j.cup].productId
+      const profile=vessel(g.products.find(p=>p.id===id)!,takeaway)
+      const end=Math.min(o.readyAt!,j.to+.22,...jobs.filter(k=>k.from>=j.to).map(k=>k.from))
+      g.time=steam.to-.00001
+      draw()
+      const counter=actors.children.find(n=>n.name==='Counter shot'&&n.userData.cup===j.cup)!
+      const point=counter.getWorldPosition(new T.Vector3())
+      const neighbors=actors.children.filter(n=>n.name.startsWith('Counter ')&&n!==counter).map(n=>n.position.clone())
+      let depth=0,jets=0
+      for(let i=0;i<=50;i++){
+        g.time=j.from+(end-j.from)*i/50*.62
+        const held=draw()!
+        const hand=held.getObjectByName(side>0?'Right glove':'Left glove')!
+        const cuff=hand.getObjectByName('knit')!
+        assert(w.copy(up).applyQuaternion(cuff.quaternion).z>.57)
+        const fill=held.getObjectByName('Crema')!.getWorldPosition(v)
+        assert(Math.hypot(fill.x-point.x,fill.z-point.z)<1e-6)
+        assert(fill.y>=depth)
+        depth=fill.y
+        const jet=held.getObjectByName('pour-stream') as T.Mesh
+        if(jet.visible){
+          jets++
+          const p=jet.geometry.attributes.position
+          for(let k=0;k<p.count;k+=5){
+            w.fromBufferAttribute(p,k).applyMatrix4(jet.matrixWorld).sub(point)
+            if(w.y>profile.rim*.001)continue
+            const t=(w.y*1000-profile.floor)/(profile.rim-profile.floor)
+            assert(Math.hypot(w.x,w.z)<profile.radius(t)*.001)
+          }
+        }
+        const jug=held.getObjectByName('prep-pitcher / gloss') as T.Mesh
+        const milk=held.getObjectByName('pitcher-milk') as T.Mesh
+        const liquid=milk.geometry.attributes.position
+        const height=start.fromBufferAttribute(liquid,0).applyMatrix4(milk.matrixWorld).y
+        for(let k=0;k<liquid.count;k++){
+          w.fromBufferAttribute(liquid,k)
+          assert(w.y>=.00199&&w.y<=.11171)
+          assert(Math.abs(w.applyMatrix4(milk.matrixWorld).y-height)<1e-7)
+        }
+        const p=jug.geometry.attributes.position
+        for(let k=0;k<p.count;k+=5){
+          w.fromBufferAttribute(p,k).applyMatrix4(jug.matrixWorld)
+          assert(w.y>barY)
+          if(w.y<barY+.196)assert(Math.hypot(w.x-wand,w.z-.201)>.008)
+          if(w.y<barY+profile.rim*.001)assert(Math.hypot(w.x-point.x,w.z-point.z)>profile.radius(1)*.001)
+          if(w.y<barY+.112)for(const n of neighbors)assert(Math.hypot(w.x-n.x,w.z-n.z)>.047)
+        }
+      }
+      assert(jets>20)
+      assert(Math.abs(depth-barY-profile.level*.001+.001)<1e-5)
+      g.time=end-.00001
+      const tray=draw()!
+      assert(tray.getObjectByName((takeaway?'takeaway-':'ceramic-')+id))
+      assert(!tray.getObjectByName('Pouring pitcher'))
     }
     dispose()
     assert.equal(actors.children.length,0)

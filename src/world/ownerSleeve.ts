@@ -132,6 +132,10 @@ export class OwnerSleeve{
     axis.x+=.25*side
     axis.y+=-.31+T.MathUtils.clamp((1.115-wrist.y)*1.5,0,.152)
     axis.addScaledVector(forward,.377).normalize()
+    const wristCos=axis.dot(forward)
+    // Reaching across a three-drink row while drawing the final stem can
+    // otherwise flex the wrist too far. Follow the wrist with the elbow.
+    if(wristCos<.65)axis.addScaledVector(forward,(.65-wristCos)*1.48).normalize()
     elbow.copy(wrist).addScaledVector(axis,forearm)
     behind.set(.277*side,1.073,-.44).sub(elbow).normalize()
     inverse.copy(hand.quaternion).invert()

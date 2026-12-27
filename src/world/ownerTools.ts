@@ -11,6 +11,7 @@ import {packingTools} from './packingTools'
 import {carryOrder} from './carryOrder'
 import {StationMotion} from './stationMotion'
 import {OwnerHand} from './ownerHand'
+import {ownerMilk} from './ownerMilk'
 import {ownerRound} from './ownerRound'
 import {barX,teaX,toolTask} from './servicePoints'
 import {operatorView} from './serviceMove'
@@ -43,7 +44,7 @@ function confirm(root:T.Group,o:Order){
 // Work in the same local frame as staff IK. The moving props and each
 // order's dated machine bookings stay in charge of contact, including
 // on a frozen frame. There is no extra employee or simulated labour.
-function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:ServiceView,place?:T.Vector3){
+function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:ServiceView,place?:T.Vector3,steam?:BarJob){
   const task=toolTask(g,o,j,p)
   const camera=station==='groups'?{x:barX,z:.833,yaw:front}:
     atCase(station)?pastryPlace(task):
@@ -95,13 +96,19 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
     }
   }
   if(tool==='finish'){
+    if(steam&&place)return ownerMilk(root,g,o,p,steam,place)
     const tray=crewVessel(p,{shop:g,request:o,modifier:cupRequest(o,j.cup),side:1})
     root.add(tray)
     const a=new OwnerHand(root,'tray',1)
     const b=new OwnerHand(root,'tray',-1)
+    const counter=place&&root.worldToLocal(place.clone())
     return (t:number)=>{
       const lift=s(t,0,.63),offer=s(t,.33,1)
       tray.position.set(.042-.062*offer,1.14+.078*lift,.307+.062*offer)
+      if(counter){
+        tray.position.lerp(counter,1-lift)
+        tray.position.y+=.012*(1-lift)
+      }
       tray.rotation.y=o.takeaway?.79-.19*offer:-.38+.47*offer
       for(const hand of [a,b]){
         point.copy(tray.position)
@@ -255,7 +262,16 @@ export function ownerTools(actors:T.Group,g:Game){
     const j=watchedStep(o,g.time)
     const staged=round.sync(o,station,j)
     if(!j||j.tool==='group'||j.tool==='tea'||j.tool==='filter')return release()||staged
-    const key=[o.id,j.from,j.tool,j.lane,j.cup,station].join('/')
+    const steam=j.tool==='finish'&&station==='groups'?
+      o.bar.find(k=>k.cup===j.cup&&k.tool==='steam'&&k.to<=j.from):undefined
+    let until=j.to
+    if(j.tool==='finish'||j.tool==='pack'){
+      until=Math.min(o.readyAt||j.to,j.to+.22)
+      for(const next of o.bar)if(next.from>=j.to)until=Math.min(until,next.from)
+    }
+    const transfer=steam?j.from+.623*(until-j.from):j.from
+    const pouring=time<transfer
+    const key=[o.id,j.from,j.tool,j.lane,j.cup,station,pouring].join('/')
     if(previous===key&&sample===time)return staged
     if(key!==previous){
       const p=cupRecipe(g,o,j.cup)
@@ -264,15 +280,13 @@ export function ownerTools(actors:T.Group,g:Game){
       previous=key
       held=group(actors)
       held.name='Owner hands'
-      run=operator(held,g,o,j,p,station,j.tool==='stage'?round.target(j):undefined)
-      end=j.to
-      if(j.tool==='finish'||j.tool==='pack'){
-        end=Math.min(o.readyAt||j.to,j.to+.22)
-        for(const next of o.bar)if(next.from>=j.to)end=Math.min(end,next.from)
-      }
+      const place=j.tool==='stage'?round.target(j):steam?round.place(j.cup):undefined
+      run=operator(held,g,o,j,p,station,place,pouring?steam:undefined)
+      start=pouring?j.from:transfer
+      end=pouring?transfer:until
     }
     sample=time
-    run?.(clamp((time-j.from)/(end-j.from),0,1))
+    run?.(clamp((time-start)/(end-start),0,1))
     return true
   }
   return {sync,dispose:clear}
