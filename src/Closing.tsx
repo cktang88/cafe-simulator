@@ -28,6 +28,10 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  const offer=morning.offer
  const invite=morning.invitation
  const scheduled=morning.lines.filter(line=>!daily.has(line.id))
+ const packs=g.deliveries?.reduce((n,d)=>n+(d.kind==='print'?0:d.count),0)??0
+ const prints=g.deliveries?.reduce((n,d)=>n+(d.kind==='print'?d.count:0),0)??0
+ const paid=[packs&&packs+(packs===1?' ingredient pack':' ingredient packs'),
+   prints&&prints+(prints===1?' printed item':' printed items')].filter(Boolean).join(' · ')
  const best=Object.entries(l.byProduct).sort((a,b)=>b[1]-a[1])[0]
  const review=g.log.find(x=>x.day===g.day&&x.kind==='review')
  const earnings=margin(l)
@@ -101,7 +105,8 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
   <div className="morning">
     <span className="eyebrow">Day {g.day+1} · {weekday(g.day+1)}</span>
     <h2>Tomorrow morning</h2>
-    {scheduled.length?<p>Uncheck a task to skip it just this once.</p>:!offers.length&&<p>No deliveries or maintenance due.</p>}
+    {paid&&<p>Already paid · {paid}</p>}
+    {scheduled.length?<p>Uncheck a task to skip it just this once.</p>:!offers.length&&!paid&&<p>No deliveries or maintenance due.</p>}
     {scheduled.map(line=><label key={line.id} className={'delivery'+(line.held?' held':'')}>
        <input type="checkbox" checked={!line.held} onChange={()=>{include(false);hold(toggle(held,line.id))}} aria-label={line.label+' tomorrow'}/>
        <span>{line.quantity?line.quantity+' × ':''}{line.label}</span>

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
-import {createGame,openDay,tick,validateGame} from '../src/sim/index.ts'
+import {buyStock,closeDay,createGame,dismissOrder,nextDay,openDay,tick,validateGame} from '../src/sim/index.ts'
 import {key} from '../src/state.ts'
 const server=await createServer({
   cacheDir:'node_modules/.vite-deliveries',logLevel:'error',
@@ -113,6 +113,25 @@ try{
   assert.notEqual(copy.products.at(-1).color,copy.products.find(p=>p.id==='mug').color)
   assert.equal(copy.deliveries[1].count,1)
   await shot('variation')
+  assert.equal(buyStock(copy,'oat',1),null)
+  for(const o of [...copy.orders])assert.equal(dismissOrder(copy,o.id),null)
+  assert.equal(closeDay(copy),null)
+  assert.equal(copy.phase,'report')
+  await load(copy)
+  await words('Already paid · 1 ingredient pack · 3 printed items')
+  await shot('closed')
+  await click('Start day 2')
+  await page.locator('.report').waitFor({state:'detached'})
+  assert.equal(nextDay(copy),null)
+  const dawn=await state()
+  assert.ok(validateGame(dawn))
+  assert.equal(dawn.deliveries,undefined)
+  assert.equal(dawn.products.at(-1).stock,1)
+  assert.equal(dawn.products.find(p=>p.id==='mug').stock,6)
+  assert.equal(dawn.inventory.oat.qty,2000)
+  assert.equal(copy.money,dawn.money)
+  assert.equal(dawn.today.supplies,3.4)
+  console.log('Print runs, design lock, prepaid delivery and overnight refill reconciled.')
   assert.deepEqual(issues,[])
 }finally{
   await browser.close()
