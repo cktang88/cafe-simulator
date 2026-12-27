@@ -3,21 +3,23 @@ import type {Employee,Game,Product} from '../sim'
 import {drinkStation} from '../sim/equipment'
 import {planStaff,ringing} from '../sim/service'
 import {activeCup,cupRecipe} from './activeCup'
-import {iceAtBar,usesBlender} from './servicePoints'
+import {iceAtBar,usesBlender,toolTask,type ToolTask} from './servicePoints'
 import {batch,cyl,dispose,lathe,line,mat,rod} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
 import type {Work} from './people'
 import {tray,bowl,whiskTip,whiskAxis} from './workPose'
 import type {Pose} from './seating'
 
-export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product}
+export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product;task?:ToolTask}
 const front=(x:number,yaw=0):Pose=>({x,z:.994,yaw:Math.PI+yaw})
-const till=front(.805,.48),pastry=front(1.36,-.26)
+const near=(p:Pose)=>({...p,z:.833})
+const till=near(front(.814,-.11)),pastry=near(front(1.472,-.116))
 // On the single and double machines the grinder and wand are only
 // 594 and 810 mm apart. Dose, pull and steam from one stance. On the
 // triple, take half a step over to the far wand.
-const compact=[front(-1.646),front(-2.20,-.31),front(-1.09,.32)]
-const wide=[front(-1.79),front(-2.35,-.31),front(-1.22,.23)]
+const compact=[front(-1.587),front(-2.14,-.31),front(-1.033,.32)]
+const wide=[front(-1.817),front(-2.37,-.31),front(-1.272,.04)]
+const bar=[compact.map(near),wide.map(near)]
 // The bowl rests on the 94 cm bench, clear of its front edge by 24 mm.
 const tea=[{x:.165,z:3.215,yaw:0},{x:.876,z:2.99,yaw:0},{x:-.739,z:2.99,yaw:-.16}]
 const blending=[{x:-.765,z:3.215,yaw:-.06},tea[0],tea[1]]
@@ -33,7 +35,7 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     return true
   }
   const triple=g.equipment.espresso.level===2
-  const coffee=triple?wide:compact
+  const coffee=bar[Number(triple)]
   const preview=planStaff(g,true)
   const active=staff.map(employee=>{
     const next=preview.find(p=>p.employee===employee)
@@ -51,18 +53,21 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   const pack=mixed?.bar?.find(j=>j.tool==='pack')
   if(free&&mixed&&pack){
     const product=cupRecipe(g,mixed,pack.cup)
-    jobs.set(free.employee.id,{at:pastry,work:'tend',product,ticket:mixed.id})
+    jobs.set(free.employee.id,{at:pastry,work:'tend',product,ticket:mixed.id,task:toolTask(g,mixed,pack,product)})
     taken.add(pastry)
   }
   for(const {employee,order,register} of active){
     if(!order)continue
     if(register){
-      jobs.set(employee.id,{at:till,work:'cash',ticket:order.id})
+      const task:ToolTask|undefined=order.till&&order.checkoutAt?
+        {tool:'till',from:order.till.start,to:order.checkoutAt,lane:0,level:0}:undefined
+      jobs.set(employee.id,{at:till,work:'cash',ticket:order.id,task})
       taken.add(till)
       continue
     }
     let job=activeCup(order,g.time)
     const bag=order.bar?.find(j=>j.tool==='pack')
+    if(!job&&bag&&order.bar?.every(j=>j.tool==='pack'))job=order.bar.at(-1)
     if(bag&&order.bar?.some(j=>j.tool!=='pack')){
       // The bag can be picked up after the drinks if no colleague can
       // help. Avoid a metre-long dash away from a running machine.
@@ -89,13 +94,15 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
         places=product&&usesBlender(product)?blending:rear?tea:product?.temp?pouring:[pastry,till,coffee[1]]
       }
     }
+    if(places===coffee&&order.assigned&&!order.bar)places=triple?wide:compact
     const at=places.find(clear)!
     // A running machine already has its own vessel. Only a finishing
     // gesture carries a tray. Legacy jobs retain their original poses.
     const mixing=at===tea[0]&&(job?.tool==='whisk'&&!job.lane||!order.bar)
     const work:Work=job?.tool==='pack'&&at===pastry?'tend':!product?.temp?'cash':!order.assigned?'idle':mixing?'mix':
       job&&job.tool!=='finish'?'tend':'brew'
-    jobs.set(employee.id,{at,work,product,ticket:order.id})
+    const task=work==='tend'&&job&&at===places[0]?toolTask(g,order,job,product):undefined
+    jobs.set(employee.id,{at,work,product,ticket:order.id,task})
     taken.add(at)
   }
   // A cashier reads the next ticket aloud. A free barista can move
@@ -133,6 +140,7 @@ export function beginDuty(root:T.Group,job:CrewJob|undefined,time:number){
   const data=root.userData
   data.work=job?.work??'idle'
   data.workTime=time
+  data.handTask=job&&Math.cos(root.rotation.y-job.at.yaw)>.961?job.task:undefined
 }
 
 export function equipDuty(root:T.Group,job?:CrewJob,held?:T.Group){

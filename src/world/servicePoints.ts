@@ -36,3 +36,28 @@ export function doseStage(g:Game,o:Order,j:BarJob,p:Product,hot=false,cold=false
   const tap=server&&tea&&!hot?'hot':server&&water&&!cold&&p.temp==='iced'&&!iceAtBar(o,j.cup,p)?'cold':'jug'
   return {stage,tap} as const
 }
+
+export interface ToolTask{
+  tool:BarJob['tool']|'till'
+  from:number
+  to:number
+  level:number
+  lane:number
+  cup?:{x:number;y:number;z:number}
+}
+
+export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
+  const {tool,from,to,lane}=j
+  const task:ToolTask={tool,from,to,lane,level:g.equipment.espresso.level}
+  if(tool==='assemble'&&p){
+    if(doseStage(g,o,j,p).tap==='jug')task.cup=assemblyPoint(o,j,p)
+  }
+  if(tool==='pack'){
+    if(!p||p.category!=='bakery')return
+    // Use the finishing margin for the paper fold and handoff. Never
+    // extend one product's gesture into a second active packing step.
+    const next=o.bar?.find(k=>k.tool==='pack'&&k.from>=to)
+    task.to=Math.min(next?.from??Infinity,o.readyAt??to,from+1.04)
+  }
+  return task
+}
