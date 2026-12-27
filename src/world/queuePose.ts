@@ -14,7 +14,7 @@ const {sin,cos}=Math
 const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 type Waiting=TableMoment & {
   customer?:string; activity?:string; task?:string; patience?:number; ready?:boolean; checking?:boolean; speech?:number
-  cupGlance?:number; holdPose?:boolean; atTill?:boolean; waitingPhone?:boolean
+  shoulderRise?:number; cupGlance?:number; holdPose?:boolean; atTill?:boolean; waitingPhone?:boolean
 }
 
 function wristwatch(bone:T.Object3D,rig:string){
@@ -253,15 +253,17 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       weight=check=call=speak=fold=clasp=pocket=glance=speakingFor=issue=wait=listen=inflection=called=0
       carry??=carryPose(actor,rig)
       const handoff=data.carry.userData.collect
+      const rise=data.shoulderRise??0
       if(handoff){
         const t=handoff.age
         const lean=smoothstep(t,0,.33)*(1-smoothstep(t,.487,.826))
-        spine.rotateZ(lean*.191)
-        shoulders.rotateZ(lean*.127)
+        const bend=lean*(.318+(data.carry.userData.kind==='tray'?Math.max(0,rise)*2.56:0))
+        spine.rotateZ(bend*.6)
+        shoulders.rotateZ(bend*.4)
         look.target.copy(handoff.local)
         look.down=lean*.9
       }
-      carry(data.carry,time)
+      carry(data.carry,time,rise)
       if(handoff&&handoff.age<.356){
         const amount=1-smoothstep(handoff.age,0,.35)
         for(const {bone,waiting} of captured)if(waiting)bone.quaternion.slerp(waiting,amount)
