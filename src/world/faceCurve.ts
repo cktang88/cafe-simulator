@@ -39,12 +39,16 @@ function midpoints(g:T.BufferGeometry,eyes:T.Vector3,cap:boolean){
     if(down>.039&&down<.084&&x<.032)continue
     d.subVectors(p,q)
     const l=d.lengthSq()
-    if(crown?l<.0195**2||l>.057**2:l<.007**2||l>.033**2)continue
+    // Short, tightly curved edges on the front of a high quiff show
+    // up in profile even though the longer crown edges dominate elsewhere.
+    const fringe=crown&&x<.045&&z>-.009&&down<-.101
+    const shortest=fringe?.009:crown?.0195:.007
+    if(l<shortest**2||l>(crown?.057:.033)**2)continue
     na.fromBufferAttribute(normal,a)
     nb.fromBufferAttribute(normal,b)
-    if(na.dot(nb)<.58)continue
+    if(na.dot(nb)<(fringe?.42:.58))continue
     const u=d.dot(na),v=-d.dot(nb)
-    if(u<0||v<0||u+v<(crown?.0048:.0024))continue
+    if(u<0||v<0||u+v<(crown&&!fringe?.0048:.0024))continue
     // Halfway to the average of both tangent-plane projections fits a
     // circular edge. A narrow cap protects collars, glasses and props.
     const offset=na.clone().multiplyScalar(u).addScaledVector(nb,v).multiplyScalar(.125)
