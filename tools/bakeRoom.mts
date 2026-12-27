@@ -3,6 +3,7 @@
 // those out of the bake so moving a chair cannot leave a permanent shadow.
 import * as T from 'three'
 import {Path2D} from '@napi-rs/canvas'
+import {scannedAlbedo} from './bakeReflectance'
 import {bakeAO,type BakeLight} from './bakeAO'
 import {architecture,surfaces,pendants} from '../src/world/interior'
 import {fixtures} from '../src/world/shop'
@@ -18,7 +19,7 @@ export const lights:BakeLight[]=[
    at:[x,y,z],radius,power:radius*7.9,color:0xffdda8
  })),
 ]
-export function roomShell(){
+export async function roomShell(){
  if(!globalThis.Path2D)Object.assign(globalThis,{Path2D})
  const g=createGame(),m=surfaces('oak')
  const group=new T.Group()
@@ -29,14 +30,15 @@ export function roomShell(){
   'wall-d':.24,'oak-d':.45,'walnut-d':.23,'floor-d':.306,
   'timber-d':.212,'marble-d':.74,'board-d':.10,
  }
- return {group,albedo:(material:T.MeshStandardMaterial)=>{
+ const albedo=await scannedAlbedo(group,material=>{
    const strength=material.map?(reflect[material.map.name]??.55):1
    return material.color.clone().multiplyScalar(strength*(1-.72*material.metalness))
- }}
+ })
+ return {group,albedo}
 }
 
 export default async function(){
- const {group,albedo}=roomShell()
+ const {group,albedo}=await roomShell()
  const scene=new T.Scene(),camera=new T.PerspectiveCamera()
  bakeAO(group,'public/mat/house.ao',{samples:144,radius:.69,strength:.89,indirect:{
    lights,bounces:2,base:.53,direct:.60,bounce:.874,

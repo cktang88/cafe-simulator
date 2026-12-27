@@ -7,7 +7,7 @@ import {bakeAO} from './bakeAO'
 import {axes,roomGrid} from '../src/world/roomGrid'
 
 export default async function(){
- const {group,albedo}=roomShell()
+ const {group,albedo}=await roomShell()
  const {width,height,depth,from,step}=roomGrid
  const points:number[]=[],normals:number[]=[]
  for(let z=0;z<depth;z++)for(let y=0;y<height;y++)for(let x=0;x<width;x++){

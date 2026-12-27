@@ -4,15 +4,13 @@ import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {roomShell} from './bakeRoom.mts'
-import {scannedAlbedo} from './bakeReflectance'
 import {bakeAO} from './bakeAO'
 import {axes} from '../src/world/roomGrid'
 import {solarGrid,solarKeys,sunPosition} from '../src/world/solarGrid'
 import {sunlight} from '../src/world/daylight'
 
 export default async function(){
-  const {group,albedo:estimate}=roomShell()
-  const albedo=await scannedAlbedo(group,estimate)
+  const {group,albedo}=await roomShell()
   const {width,height,depth,from,step}=solarGrid
   const points:number[]=[],normals:number[]=[]
   for(let z=0;z<depth;z++)for(let y=0;y<height;y++)for(let x=0;x<width;x++){
