@@ -31,10 +31,21 @@ export function hourArrival(g:Game){
   const h=g.today.featured!
   const salt=47419*g.day
   const count=Math.max(1,Math.floor(h.expected+preferenceRoll(g.brand.name,salt+1)))
-  for(let i=1;i<count;i++){
-    const offset=preferenceRoll(g.brand.name,salt+132*i)-.5
-    const at=h.start+60*(i+.82*offset)/count
-    if(at>g.time+.001)return at
+  const i=h.slot??1
+  if(i>=count)return h.end
+  const spacing=60/count
+  const jitter=preferenceRoll(g.brand.name,salt+132*i)-.5
+  // Commuters can walk in from the same bus. Keep one pair close
+  // together, or two pairs in a busy shift, without inventing extra sales.
+  if(count>=4){
+    const first=1+Math.floor(preferenceRoll(g.brand.name,salt+72)*Math.max(1,Math.floor(count/2)-1))
+    const second=count>=9?Math.ceil(count*.7):0
+    for(const pair of [first,second]){
+      if(!pair||i<pair||i>pair+1)continue
+      const center=spacing*(pair+.25+.5*preferenceRoll(g.brand.name,salt+pair+313))
+      const offset=Math.min(spacing*.29,.36+.31*preferenceRoll(g.brand.name,salt+pair+176))
+      return h.start+center+(i===pair?-offset:offset)
+    }
   }
-  return h.end
+  return h.start+spacing*(i+.64*jitter)
 }

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,startShift} from './featured'
+import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,skipLull,startShift} from './featured'
 import {atRegister} from './checkout'
 import {bookPickup} from './customers'
 import {cashChange,chooseEvent,closeDay,createGame,defaultHouse,finishLead,forecast,hire,launchCampaign,
@@ -208,5 +208,46 @@ test('working a single ticket never becomes a full-time afternoon behind a short
     assert.ok(owner>=3&&owner<=13,String(owner))
     assert.ok(g.today.lost>20)
     assert(validateGame(g))
+  }
+})
+
+test('lulls can be skipped to the door, a decision or an hour, never past a ticket',()=>{
+  const g=createGame()
+  startShift(g)
+  const o=g.orders[0]
+  assert(skipLull(g))
+  takeOrders(g,o.id)
+  assert(skipLull(g))
+  tick(g,(o.duration+.001)/MINUTES_PER_SECOND)
+  assert.equal(serveOrder(g,o.id),null)
+  assert.equal(g.orders.length,0)
+  g.nextIncident=g.time+1
+  assert.equal(skipLull(g),null)
+  assert(g.event)
+  assert(skipLull(g))
+  assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
+  assert.equal(skipLull(g),null)
+  assert.equal(g.time,g.nextArrival-1.5)
+  tick(g,1)
+  assert(g.orders.length)
+  assert(skipLull(g))
+  assert(validateGame(g))
+})
+
+test('a shared bus brings a pair of arrivals without inflating the forecast',()=>{
+  for(let day=1;day<=10;day++){
+    const g=createGame(300+day)
+    g.day=day
+    startShift(g)
+    g.nextIncident=1441
+    const times=[g.time]
+    while(g.nextArrival<g.today.featured!.end){
+      const next=g.nextArrival
+      times.push(next)
+      tick(g,(next-g.time+.0001)/MINUTES_PER_SECOND)
+    }
+    assert(times.some((t,i)=>i&&t-times[i-1]<1.5))
+    assert(times.every((t,i)=>!i||t>times[i-1]))
+    assert(Math.abs(times.length-hourPlan(g).expected)<1)
   }
 })

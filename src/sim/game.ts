@@ -58,7 +58,17 @@ export function openDay(g: Game): Result {
 }
 
 export function planNextWalkIn(g:Game){
-  const at=hourArrival(g)
+  const h=g.today.featured
+  let at=hourArrival(g)
+  // A decision can bring a guest forward or hold them up. Advance by
+  // visitor, so a shifted timestamp never admits the same party twice.
+  if(h&&at!==undefined){
+    while(at!==undefined&&at<=g.time&&at<h.end){
+      h.slot=(h.slot??1)+1
+      at=hourArrival(g)
+    }
+    if(at!==undefined&&at<h.end)h.slot=(h.slot??1)+1
+  }
   if(at===undefined)setWalkIn(g,nextArrival(g))
   else if(at===g.today.featured!.end)setWalkIn(g,nextArrival(g,at))
   else setWalkIn(g,at)

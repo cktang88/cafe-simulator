@@ -213,6 +213,7 @@ export interface Incident {
   options: {label: string; detail: string; cost: number}[]
 }
 export interface FeaturedHour {
+  slot?: number
   start: number
   end: number
   expected: number

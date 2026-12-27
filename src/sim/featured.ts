@@ -4,7 +4,7 @@ import {atRegister,collectAt} from './checkout'
 import {forecast} from './customers'
 import {chooseEvent} from './events'
 import {openDay,planNextWalkIn,tick} from './game'
-import {atBreak,oneHour,rememberHour} from './hourClock'
+import {atBreak,minutesPerSecond,oneHour,rememberHour} from './hourClock'
 import {remedies} from './remake'
 import {scorePrep,serveOrder,startOrder} from './service'
 import type {Game,Order,Result} from './types'
@@ -145,4 +145,21 @@ export function projection(g:Game){
   const stock=ingredients.filter(i=>(copy.today.stockMisses?.[i.id]??0)>(g.today.stockMisses?.[i.id]??0)||
     g.inventory[i.id].qty>0&&copy.inventory[i.id].qty===0&&i.shelfLife===0).map(i=>i.name)
   return {served,lost,sales,stock,extra:Math.max(0,g.closeHour*60-g.time),error}
+}
+
+// Leave time to see the next person cross the room at normal speed.
+// A live decision or the hour ending takes priority over that arrival.
+export function lull(g:Game){
+  if(g.phase!=='open'||g.orders.length||g.event||atBreak(g))return null
+  const end=Math.min(g.closeHour*60,oneHour(g)?g.today.featured!.end:Infinity)
+  const walkIn=g.nextArrival<end
+  const stop=Math.min(end,g.nextIncident,walkIn?g.nextArrival-3*minutesPerSecond(g):Infinity)
+  return {walkIn,stop,until:walkIn?g.nextArrival:end}
+}
+
+export function skipLull(g:Game):Result{
+  const quiet=lull(g)
+  if(!quiet||quiet.stop<=g.time)return 'Stay at the counter.'
+  tick(g,(quiet.stop-g.time)/MINUTES_PER_SECOND)
+  return null
 }
