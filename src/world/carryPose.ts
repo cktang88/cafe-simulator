@@ -48,7 +48,7 @@ export function carryPose(actor:T.Group,rig:string){
       bend(1,kind==='bag'?'handle':kind==='cup'?(height<.03?'shot':'cup'):'support',time)
     }
   })
-  return (parcel:Parcel,time:number)=>{
+  return (parcel:Parcel,time:number,rise=0)=>{
     const {kind}=parcel.userData
     const step=time*6.74, bob=.011*sin(step*2)
     if(kind==='tray'){
@@ -61,6 +61,9 @@ export function carryPose(actor:T.Group,rig:string){
       parcel.position.set(.323+.012*cos(step),(tall?.837:.889)+bob,.061+.062*sin(step))
       parcel.rotation.set(-.152*sin(step-.29),.024*cos(step),.034)
     }
+    // Track each guest’s shoulders on the walk. The shelf still fixes the starting
+    // height during collection, before the guest has lifted the order.
+    parcel.position.y+=rise
     if(parcel.userData.collect)receive(parcel,parcel.userData.collect)
     for(const pose of arms)pose(parcel,time)
   }

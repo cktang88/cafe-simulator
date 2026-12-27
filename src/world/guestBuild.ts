@@ -34,7 +34,9 @@ export function fitGuestBuild(root:Group,actor:Group){
     // Seat movement already has a smooth weight. Each seated rig fits a
     // specific chair, keyboard, phone and cup, including their reach.
     weight=standing
-    const factor=1+height*.88*standing/trunk
+    const rise=height*.88*standing
+    root.userData.shoulderRise=rise
+    const factor=1+rise/trunk
     lower.x=lengths[0]*factor
     upper.x=lengths[1]*factor
     neck.x=lengths[2]*factor
