@@ -5,12 +5,13 @@ import {
   LampCeiling,Palette,Redo2,RotateCcw,Store,SwatchBook,Undo2,Wallpaper,X,
 } from 'lucide-react'
 import {money,type Game} from '../sim'
-import {collections,type Detail} from '../sim/design'
+import type {Detail} from '../sim/design'
 import {currentPlan,renovationQuote,renovate,type Plan} from '../sim/renovation'
 import {type Angle} from '../world/designViews'
 import {book,history,same,detail} from './history'
 import {Controls,fields,type FieldPage} from './Controls'
-import {Library} from './Library'
+import {Library,LogoPaint} from './Library'
+import {houseStyles} from './logoPalette'
 import {FloorPlans} from './FloorPlans'
 import {PlanGrid} from './PlanGrid'
 import {Viewfinder} from './Viewfinder'
@@ -44,7 +45,8 @@ export default function Studio({game,quality,exit,save}:Props){
   const content=useRef<HTMLDivElement>(null)
   const index=pages.findIndex(([key])=>key===section)
   const active=pages[index]
-  const scheme=Object.values(collections).find(c=>same(c.design,p.design))
+  const palette=houseStyles(p.design,game.brand.color,store.before)
+  const scheme=palette.active
   const editing=!same(p,start)
   const {lines,total}=renovationQuote(game,p)
   const included=lines.filter(line=>!line.cost)
@@ -129,7 +131,7 @@ export default function Studio({game,quality,exit,save}:Props){
         <div className="folio"><span>{String(index+1).padStart(2,'0')} / 08</span><i/><span>{scheme?.name??'Custom'}</span></div>
         <div className="design-heading"><h2>{active[2]}</h2>
         {editing&&<button aria-label="Revert room" title="Undo all edits" onClick={()=>edit(start)}><RotateCcw size={15}/>Revert</button>}</div>
-        {section==='library'?<Library plan={p} edit={edit} plans={()=>{navigate('plan');showPlans(true)}}/>:section==='plan'?<>
+        {section==='library'?<Library brand={game.brand} plan={p} edit={edit} palette={palette} plans={()=>{navigate('plan');showPlans(true)}}/>:section==='plan'?<>
           <FloorPlans game={game} plan={p} show={plans} toggle={()=>showPlans(!plans)}
             tryPlan={next=>{edit(next);choose('floor')}}/>
           <PlanGrid key={slot+'-'+plans} g={game} plan={p} select={select} edit={edit} slot={slot}
@@ -137,7 +139,10 @@ export default function Studio({game,quality,exit,save}:Props){
             open={piece=>choose(piece?'piece':'floor')}/>
         </>:<>
             {section==='seating'&&<button className="drawing-link" onClick={()=>select(slot)}><LayoutGrid size={16}/>Customize one piece<ChevronRight size={14}/></button>}
-            {section==='colors'&&<p>Pick a swatch or enter a hex code. The brush uses your logo ink.</p>}
+            {section==='colors'&&<>
+              <LogoPaint brand={game.brand} plan={p} edit={edit} palette={palette}/>
+              <p>Pick a swatch or enter a hex code. The brush uses your logo ink.</p>
+            </>}
             {fields[section as FieldPage].map(([title,keys])=><div key={title} className="studio-chapter">
               <div className="design-group-title"><span>{title}</span></div>
               {keys.some(key=>key==='ink')&&<PrintProof game={game} design={p.design}/>}

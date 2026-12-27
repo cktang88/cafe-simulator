@@ -1,17 +1,37 @@
 import {Drawings} from './Drawings'
-import {Check} from 'lucide-react'
-import {collections,hasFinish,type InteriorDesign} from '../sim/design'
+import {Check,ChevronRight} from 'lucide-react'
+import {Logo} from '../Art'
+import type {Brand} from '../sim'
+import {hasFinish,type InteriorDesign} from '../sim/design'
 import type {Plan} from '../sim/renovation'
-import {replaceScheme,same} from './history'
+import {replaceScheme} from './history'
+import type {houseStyles} from './logoPalette'
 
-export function Library({plan,edit,plans}:{plan:Plan;edit:(p:Plan)=>void;plans:()=>void}){
+type PaintProps={brand:Brand;plan:Plan;edit:(p:Plan)=>void;palette:ReturnType<typeof houseStyles>}
+export function LogoPaint({brand,plan,edit,palette}:PaintProps){
+  const {mixed:next,matched,restore}=palette
+  return <button className="logo-paint" aria-label="Match my logo" aria-pressed={matched}
+    aria-description={matched?'On for all styles. '+restore:'Tint the bar, machine, ceramics, seating and menu with your logo color.'}
+    onClick={()=>edit(replaceScheme(plan,matched?palette.original:next))}>
+    <span className="logo-sample" aria-hidden style={{backgroundColor:next.paper}}>
+      <Logo brand={brand} paper={next.paper} size={38}/>
+      <span>{[next.panels,next.enamel,next.upholstery,next.ceramic].map((color,i)=><i key={i} style={{backgroundColor:color}}/>)}</span>
+    </span>
+    <span><strong>Match my logo</strong>
+      <small>{matched?'On for all styles · '+restore:'Bar, machine, ceramics, seats & menu'}</small></span>
+    {matched?<Check size={18}/>:<ChevronRight size={18}/>}
+  </button>
+}
+
+export function Library({brand,plan,edit,plans,palette}:PaintProps&{plans:()=>void}){
   const customized=plan.pieces.filter(hasFinish).length
   return <>
-    <p>Choose a palette or <button className="library-plan" onClick={plans}>try a floor plan</button>. Each finish and furnishing is yours to change.</p>
+    <p>Choose a style or <button className="library-plan" onClick={plans}>try a floor plan</button>.</p>
+    <LogoPaint brand={brand} plan={plan} edit={edit} palette={palette}/>
     <Drawings plan={plan} edit={edit}/>
     <div className="study-list">
-      {Object.values(collections).map(({name,note,design})=>{
-        const chosen=same(design,plan.design)
+      {palette.styles.map(({name,note,design})=>{
+        const chosen=palette.active?.design===design
         return <button key={name} aria-pressed={chosen} onClick={()=>edit(replaceScheme(plan,design))}>
           <Swatch d={design}/>
           <span><strong>{name}</strong><small>{note}</small></span>
