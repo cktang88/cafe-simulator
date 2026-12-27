@@ -1,4 +1,5 @@
 import {faceCurve} from './faceCurve'
+import {addHoops} from './hoops'
 import {expressionLight,expressionLighting} from './expressionLight'
 import {asset} from '../paint'
 import {hairLight,scalpWeight} from './hair'
@@ -353,6 +354,7 @@ function faceProfile(scene:T.Group,key:string) {
   eyes.geometry.computeBoundingBox()
   const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
   const crown=!!fringeDepth(key)
+  addHoops(scene,head,key)
   faceCurve(head.geometry,center,crown)
   if(crown){
     const cards=scene.getObjectByName('actor_opacity') as T.SkinnedMesh|undefined
@@ -408,7 +410,7 @@ function prepare(scene: T.Group, key: string) {
   scene.traverse(mesh => {
     if (!skinned(mesh)) return
     mesh.userData.shared = true
-    mesh.castShadow = mesh.name !== 'temple hair'
+    mesh.castShadow = mesh.name !== 'temple hair' && mesh.name !== 'hoops'
     mesh.receiveShadow = true
     // Pose-independent bounds keep sitting and reaching hands from clipping.
     mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 1.25)
@@ -512,6 +514,10 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   actor.traverse(o => {
     if (skinned(o)) o.skeleton = skin.skeleton
   })
+  // Only the original lip morphs move the ring. The face also gains
+  // additional expressions after its jewelry has been separated.
+  const ring=key==='staff1'?(actor.getObjectByName('hoops') as T.SkinnedMesh|undefined)?.morphTargetInfluences:undefined
+  const lips=ring?(actor.getObjectByName('actor_head') as T.SkinnedMesh).morphTargetInfluences:undefined
   const mixer = new T.AnimationMixer(actor)
   const seed = (Math.sin(1.73 + index * 5.187) + 1) / 2
   const seatClip = ['sit', 'seated', 'listen'][index % 3]
@@ -615,6 +621,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     if(pastime)root.userData.speech=speech
     const look=pastime?.prepare(dt,time,1-standing,root.userData)
     animateFace(dt, time, step, speech, standing, root.userData,look)
+    if(ring&&lips)for(let i=0;i<ring.length;i++)ring[i]=lips[i]
     pastime?.finish(time)
     // The thighs are children of Spine on both rigs. Fit the feet after
     // the seated lean so reading and typing never lift the soles.

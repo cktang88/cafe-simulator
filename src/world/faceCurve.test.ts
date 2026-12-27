@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {faceCurve} from './faceCurve'
+import {fitHoops} from './hoops'
 import {crownLocks} from './hairLocks'
 import {fitCrown,fringeDepth} from './hairFit'
 import {expressionLight} from './expressionLight'
@@ -195,4 +196,47 @@ test('crown locks join the original strip buffers without creating another skin 
       assert.deepEqual([...idx.subarray(i,i+12)],[a,b,d,a,d,c,d,b,a,c,d,a])
     }
   }
+})
+
+test('filtered jewelry follows the captured head joints, lip shapes and closed wire loops',async()=>{
+  for(const id of ['guest2','staff1']){
+    const {g,eyes}=await readHead(id)
+    const before=g.index!.count,old=new Set(g.index!.array)
+    const lip=id==='staff1'
+    const wire=fitHoops(g,id)!
+    assert.equal(before-g.index!.count,(lip?112:128)*3)
+    const used=new Set(g.index!.array)
+    const removed=[...old].filter(i=>!used.has(i))
+    assert.equal(removed.length,lip?84:144)
+    const {position,skinWeight,skinIndex,uv,normal}=wire.attributes
+    assert.equal(position.count,lip?56:128)
+    const pos=new T.Vector3(),right=pos.clone(),next=pos.clone()
+    const shape=wire.morphAttributes.position
+    assert.equal(shape?.length??0,lip?g.morphAttributes.position!.length:0)
+    for(let i=0;i<position.count;i+=2){
+      pos.fromBufferAttribute(position,i)
+      assert(pos.equals(right.fromBufferAttribute(position,i+1)))
+      assert.equal(uv.getX(i),-1)
+      assert.equal(uv.getX(i+1),1)
+      assert(Math.abs(right.fromBufferAttribute(normal,i).length()-1)<1e-5)
+      const j=wire.index!.getX(i*3+1)
+      assert.equal(j,(i+2)%(lip?56:64)+(!lip&&i>=64?64:0))
+      assert(pos.distanceTo(next.fromBufferAttribute(position,j))<(lip?.0016:.007))
+      for(let k=0;k<4;k++){
+        assert.equal(skinIndex.getComponent(i,k),g.attributes.skinIndex.getComponent(removed[0],k))
+        assert(Math.abs(skinWeight.getComponent(i,k)-g.attributes.skinWeight.getComponent(removed[0],k))<1e-6)
+      }
+      if(lip){
+        const aa=shape![7] // The captured jaw opening is target seven.
+        assert(aa.getY(i)<-.013&&aa.getY(i)>-.016)
+      }
+    }
+    faceCurve(g,eyes)
+    assert.equal([...g.index!.array].some(i=>removed.includes(i)),false)
+  }
+  const {g}=await readHead('guest0')
+  const original=g.index
+  assert.equal(fitHoops(g,'guest0'),undefined)
+  assert.equal(fitHoops(g,'guest2'),undefined)
+  assert.equal(g.index,original)
 })
