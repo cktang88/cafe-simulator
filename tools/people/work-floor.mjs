@@ -63,6 +63,7 @@ try{
       bar:[[-2.733,1.61,1.173],[-1.594,1.292,.394],42],
       valve:[[-.306,1.67,.814],[-1.342,1.292,.399],42],
       grind:[[-2.796,1.566,.935],[-1.849,1.29,.411],43],
+      handoff:[[-2.352,1.64,1.156],[-1.569,1.431,.564],39],
       overview:[[.422,1.704,2.787],[-.233,1.28,-.212],65]
     }
     let serial=0
@@ -108,6 +109,8 @@ try{
       l.render(true,shadows)
       const pixels=renderer.domElement.toDataURL('image/png').split(',')[1]
       const {work,handTask,handBlend,activity}=actor.userData
+      const cup=actor.getObjectByName('brew-'+productId)
+      if(kind==='finish'&&(!cup||!!cup.getObjectByName('cup-seal')!==o.takeaway))throw Error('Wrong finishing cup')
       return {pixels,kind,work,task:handTask?.tool,handBlend,activity,visible:actor.visible,
         worker:worker.name,where:actor.position.toArray()}
     }

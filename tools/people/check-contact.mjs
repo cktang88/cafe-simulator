@@ -8,7 +8,8 @@ const server=await createServer({logLevel:'error',server:{host:'127.0.0.1',port:
 let browser
 try {
   await server.listen()
-  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium'})
+  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
+    args:['--disable-webgl','--disable-dev-shm-usage']})
   const page=await browser.newPage()
   await page.route('**/__grip',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Grip</title>'}))
   await page.goto(new URL('/__grip',server.resolvedUrls.local[0]).href)
@@ -36,7 +37,7 @@ try {
       for(const bench of ['mix','front','brew']){
         const mix=bench!=='brew',work=mix?'mix':'brew'
         const product=game.products.find(p=>p.id===(mix?'matcha-hot':'latte-hot'))
-        const prop=crewVessel(product,mix?undefined:{shop:game,request:{takeaway:false},modifier:''})
+        const prop=crewVessel(product,mix?undefined:{shop:game,request:{takeaway:false},modifier:'',side:1})
         root.userData.frontBowl=bench==='front'
         if(root.userData.frontBowl)prop.position.copy(frontBowl)
         const p=root.position.clone(),q=p.clone(),tool=p.clone()

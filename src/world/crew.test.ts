@@ -371,6 +371,11 @@ test('a barista finishes the same glazed or lidded drink the guest carries away'
     const name=(takeaway?'takeaway-':'ceramic-')+productId
     assert(held.getObjectByName(name))
     assert.equal(!!held.getObjectByName('cup-seal'),takeaway)
+    if(takeaway){
+      const print=held.getObjectByName('cup-seal')!
+      const label=print.localToWorld(new T.Vector3(0,0,38)).sub(held.position)
+      assert(label.z<-.01&&Math.abs(label.x)>.025)
+    }
     const drinks=(group:T.Group)=>(group.getObjectByName('cold-blend') as T.Mesh)?.geometry.attributes.color.array
     if(productId==='matcha-iced'){
       assert(drinks(held))

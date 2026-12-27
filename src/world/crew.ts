@@ -162,10 +162,11 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     else work=job&&job.tool!=='finish'?'tend':'brew'
     const step=stage??(!staging?job:undefined)
     const task=work==='tend'&&step&&at===places[0]?packing??toolTask(g,order,step,product):undefined
-    const finish=work==='brew'?{
+    const finish:FinishingCup|undefined=work==='brew'?{
       shop:{brand:g.brand,decor:g.decor},
       request:{takeaway:order.takeaway,chairs:order.chairs},
       modifier:cupRequest(order,job?.cup??last?.cup??0),
+      side:at.z<2||at.x<-.4?1:-1,
     }:undefined
     jobs.set(employee.id,{at,work,product,ticket:order.id,task,finish})
     taken.add(at)

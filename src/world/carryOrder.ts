@@ -67,9 +67,11 @@ type Request=Pick<Order,'takeaway'|'chairs'>
 
 // Before an order can go to pickup, each serving is finished on its
 // own. Keep the lid, modifiers and glazed tableware identical at both.
-export type FinishingCup={shop:Shop;request:Request;modifier:string}
-export function finishCup(parent:T.Group,p:Product,{shop,request,modifier}:FinishingCup){
-  cups(parent,shop,request,[{p,modifier,qty:1}],1,false)
+export type FinishingCup={shop:Shop;request:Request;modifier:string;side:1|-1}
+export function finishCup(parent:T.Group,p:Product,{shop,request,modifier,side}:FinishingCup){
+  // Leave the printed face visible across the working side of the bar.
+  const tray=request.takeaway?group(parent,0,0,0,.26+side*2.145):parent
+  cups(tray,shop,request,[{p,modifier,qty:1}],1,false)
 }
 
 function cups(parent:T.Group,g:Shop,order:Request,lines:DrinkLine[],count:number,snack:boolean){
