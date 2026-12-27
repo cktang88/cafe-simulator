@@ -2,12 +2,16 @@ import * as T from 'three'
 import {readable} from '../design/contrast'
 import type {Brand} from '../sim'
 import type {Palette} from './interior'
+import {trayOrder} from './retailPlan'
 import {stamp} from './brand'
 import {batch,batchContacts,box,canvasTex,group,lathe,line,plane,random,shade,shape} from './build'
 
 // Reusable service supplies occupy unused bays. They carry the shop stamp
 // but no price tags. None are edible or counted as retail inventory.
-export function caseService(m:Palette,brand:Brand){
+type Bay=(i:number)=>{x:number;y:number;z:number}
+export function caseService(parent:T.Group,m:Palette,brand:Brand,tray:Bay){
+  const root=group(parent)
+  root.name='Pastry supplies'
   const {design:d}=m
   const ink=readable(d.paper,brand.color)
   const paper=canvasTex(512,512,c=>{
@@ -83,8 +87,10 @@ export function caseService(m:Palette,brand:Brand){
     const g=group(parent,x,0,z)
     const profile:number[][]=[[0,0],[.064,0],[.081,.005],[.101,.014],[.102,.018],
       [.101,.021],[.095,.021],[.079,.01],[.065,.006],[0,.006]]
+    // Only the rim of an inner plate is exposed in the stack.
+    const rim=profile.slice(2,8)
     for(let i=0;i<count;i++){
-      const dish=lathe(g,m.ceramic,profile,26)
+      const dish=lathe(g,m.ceramic,i===0||i===count-1?profile:rim,26)
       dish.position.set(.002*Math.sin(i*2.8),.013*i,0)
     }
   }
@@ -111,9 +117,9 @@ export function caseService(m:Palette,brand:Brand){
     }
   }
 
-  return function spare(parent:T.Group,i:number,x:number,y:number,z:number){
-    const g=group(parent,x,y+.0013,z)
-    g.name='Service bay '+i
+  function spare(i:number){
+    const {x,y,z}=tray(i)
+    const g=group(root,x,y+.0013,z)
     if(i===0||i===2||i===3){
       const angle=i===2?-.05:.068
       carton(g,0,0,0,angle,i===2)
@@ -129,8 +135,34 @@ export function caseService(m:Palette,brand:Brand){
       shade(g,0,0,.113,.344,.175,.78,.64)
       shade(g,shelf?.039:0,0,-.082,.206,.206,.78,.64)
     }
-    batch(g,true)
-    batchContacts(g)
     return g
+  }
+
+  // Stock fills the case from one end. Batch the supplies from the
+  // other end so the visible set is always a prefix of each material.
+  // One draw per finish, even when all six bays are in use.
+  const key=(o:T.Mesh)=>o.userData.contact?'shade':o.material
+  const ranges=[new Map<ReturnType<typeof key>,number>()]
+  for(const i of [...trayOrder].reverse()){
+    const counts=new Map(ranges.at(-1))
+    spare(i).traverse(o=>{
+      if(!(o instanceof T.Mesh))return
+      const material=key(o)
+      const n=o.geometry.index?.count??o.geometry.attributes.position.count
+      counts.set(material,n+(counts.get(material)??0))
+    })
+    ranges.push(counts)
+  }
+  batch(root,true)
+  batchContacts(root)
+  const draws:T.Mesh[]=[]
+  root.traverse(o=>{if(o instanceof T.Mesh)draws.push(o)})
+  return (used:number)=>{
+    const range=ranges[trayOrder.length-used]
+    for(const draw of draws){
+      const size=range.get(key(draw))??0
+      draw.visible=size>0
+      draw.geometry.setDrawRange(0,size)
+    }
   }
 }

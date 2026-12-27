@@ -9,6 +9,7 @@ import {dispose,mat} from './build'
 import type {Palette} from './interior'
 import {retail} from './retail'
 import {barY} from './shop'
+import {trayOrder} from './retailPlan'
 
 function materials(){
   return {
@@ -110,6 +111,47 @@ test('the counter offers an available special, then switches to the correct hour
   assert.equal(sync(),true)
   assert.equal(card.version,initial+4)
   assert.equal(tags.version,originalTags+1)
+})
+
+test('pastry bays give up their supplies in order and keep one draw per finish',async t=>{
+  Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Path2D})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document');Reflect.deleteProperty(globalThis,'Path2D')})
+  const g=createGame(),m=materials()
+  m.design.retail='none'
+  const {root,sync}=await retail(m,g)
+  t.after(()=>dispose(root))
+  let calls=0,faces=0
+  root.traverseVisible(o=>{
+    if(!(o instanceof T.Mesh))return
+    calls++
+    const n=o.geometry.index?.count??o.geometry.attributes.position.count
+    faces+=Math.min(n,o.geometry.drawRange.count)/3*(o.count??1)
+  })
+  assert.ok(calls<=26&&faces<56000,`opening case uses ${calls} calls, ${faces} faces`)
+  const supplies=root.getObjectByName('Pastry supplies')!
+  const pastry=g.products.find(p=>p.id==='croissant')!
+  for(const item of g.products)if(item.category==='bakery')item.enabled=item===pastry
+  for(const used of [0,1,3,4,2,5,6,0]){
+    pastry.enabled=used!==0
+    pastry.stock=used*4
+    sync()
+    const occupied=new Set<number>()
+    let draws=0
+    supplies.traverseVisible(o=>{
+      if(!(o instanceof T.Mesh))return
+      draws++
+      const {index,attributes:{position:p},drawRange}=o.geometry
+      assert.ok(drawRange.count>0&&drawRange.count<=(index?.count??p.count))
+      for(let i=0;i<drawRange.count;i++){
+        const v=index?index.getX(i):i
+        const x=Math.round((p.getX(v)-1.405)/.35)
+        const row=Math.round((p.getY(v)-barY-.17-.092)/.241)
+        occupied.add(x+row*3)
+      }
+    })
+    assert.ok(draws<=4)
+    assert.deepEqual(occupied,new Set(trayOrder.slice(used)))
+  }
 })
 
 test('the live rack stays over the panel rail, replaces empty facings and supports both joinery styles',async t=>{

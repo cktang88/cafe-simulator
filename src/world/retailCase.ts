@@ -20,8 +20,7 @@ const tray=(i:number)=>({
 export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:Game){
   const root=group(parent)
   const tags:T.Group[]=[]
-  const spare=caseService(m,g.brand)
-  const supplies:T.Group[]=[]
+  const supplies=caseService(parent,m,g.brand,tray)
   const randomize=random(137)
   const map=canvasTex(384,512,c=>{
     c.fillStyle=m.design.paper
@@ -59,7 +58,6 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
   box(root,m.brass,1.755,barY+.071,-.347,1.142,.004,.004)
   for(let i=0;i<6;i++){
     const {x,y,z}=tray(i)
-    supplies.push(spare(parent,i,x,y,z))
     const sheet=new T.PlaneGeometry(.311,.41,14,18)
     const p=sheet.attributes.position
     for(let j=0;j<p.count;j++){
@@ -73,7 +71,8 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
     for(let j=0;j<18;j++){
       const side=j%2?1:-1
       const dx=side*(.038+randomize()*.106),dz=.362*(randomize()-.5)
-      const flake=shape(root,new T.IcosahedronGeometry(.0007+.00139*randomize()),crust,x+dx,y+.00129,z+dz)
+      const flake=shape(root,new T.OctahedronGeometry(.0007+.00139*randomize()),crust,x+dx,y+.00129,z+dz)
+      flake.castShadow=false
       flake.scale.set(.73+.84*randomize(),.45,.92)
       flake.rotation.y=randomize()*Math.PI
     }
@@ -102,11 +101,11 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
   batchContacts(root)
 
   function fill(plan:DisplayPlan){
-    const {stands,trays,tickets}=counterPlan(plan)
+    const {stands,trays,tickets,used}=counterPlan(plan)
+    supplies(used)
     fillStands(stands)
     trays.forEach((line,i)=>{
       tags[i].visible=!!tickets[i]
-      supplies[i].visible=!line
       if(!line || !line.count)return
       const {x,y,z}=tray(i)
       const {product:p,count}=line

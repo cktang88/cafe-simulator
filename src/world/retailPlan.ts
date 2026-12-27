@@ -6,6 +6,9 @@ export interface DisplayPlan extends Rack {
   trays:(Facing|null)[]
 }
 
+// Stock the eye-level shelf first, starting at the till.
+export const trayOrder=[3,4,5,0,1,2] as const
+
 export function planDisplay(g:Game,style:RackStyle):DisplayPlan {
   const pastries=stocked(g,'bakery').slice(0,6)
   const trays: DisplayPlan['trays'] = Array(6).fill(null)
@@ -22,12 +25,11 @@ export function planDisplay(g:Game,style:RackStyle):DisplayPlan {
     allocation[best]++
   }
   let cursor=0
-  const order=[3,4,5,0,1,2]
   for(let i=0;i<pastries.length;i++){
     const {product,count}=pastries[i]
     const n=allocation[i]
     for(let j=0;j<n;j++){
-      trays[order[cursor++]]={product,count:Math.min(4, Math.ceil((count-j)/n))}
+      trays[trayOrder[cursor++]]={product,count:Math.min(4, Math.ceil((count-j)/n))}
     }
   }
 
