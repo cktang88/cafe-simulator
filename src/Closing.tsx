@@ -43,6 +43,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  const best=Object.entries(l.byProduct).sort((a,b)=>b[1]-a[1])[0]
  const review=g.log.find(x=>x.day===g.day&&x.kind==='review')
  const earnings=margin(l)
+ const hours=l.ownerShift&&(l.ownerShift.until-l.ownerShift.from)/60
  const direct=teamTips(l)
  const team=g.staff.filter(e=>onRota(g,e))
  const referral=l.referral
@@ -80,6 +81,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     <p>Profit counts {money(l.costOfGoods)} in goods sold and {money(l.waste)} in waste. Cash flow tracks actual payments, including any loans and upgrades.</p>
     {adjustments.filter(([,val])=>val).map(([label,val])=><div className="row" key={label}>{label}<b>{money(val)}</b></div>)}
     <div className="row">Net cash flow<b>{money(cashChange(l))}</b></div>
+    {!!hours&&hours>=1&&<p>{money(earnings/hours)} trading profit per hour · {Math.round(hours*10)/10}h from opening to finish{l.ownerShift?.solo?' · '+Math.round(l.ownerShift.solo/6)/10+'h solo':''}</p>}
     {!!direct&&<p>Guests tipped the team {money(direct)} directly.</p>}
    </details>
    {g.day%7===0&&<WeekTape game={g}/>}

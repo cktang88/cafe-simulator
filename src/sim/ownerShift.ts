@@ -42,6 +42,19 @@ export function ownerLoad(g:Game,at=g.time){
   return ownerShift(g,at).work/60+carryHours(g)
 }
 
+// Forecast the point where the owner starts taking longer between cups.
+// These are whole-hour shifts except for emergency coverage.
+export function slowFrom(g:Game){
+  let lo=g.openHour*60,hi=g.closeHour*60
+  if(ownerLoad(g,hi)<=8)return
+  while(hi-lo>1){
+    const at=Math.ceil((hi+lo)/2)
+    if(ownerLoad(g,at)>8)hi=at
+    else lo=at
+  }
+  return lo
+}
+
 export function ownerPace(g:Game,at=g.time){
   const elapsed=(at-g.openHour*60)/60
   if(elapsed<=5)return 1

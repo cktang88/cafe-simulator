@@ -1,3 +1,4 @@
+import {carryHours,slowFrom} from '../sim/ownerShift'
 import {utilities,utilityRate} from '../sim/openCosts'
 import {WorkingWeek} from './WorkingWeek'
 import {onRota,resting} from '../sim/week'
@@ -440,6 +441,7 @@ function LiveHours({game,change,go}:PanelProps){
           {!plan.total?cash(game.today.sales)+' sales':Number.isFinite(count)?count===0?'Break-even met':'~'+count+(count===1?' item':' items')+' to break even':'No margin'}</span>
         <LinkButton onClick={()=>go('finance')}>Review bills</LinkButton>
       </div>
+      <OwnerHours game={game}/>
       <p className="mg-copy">{timeLabel(game.openHour)} – {close} · {game.weather}. Change hours before opening tomorrow.</p>
     </div>
   </div>
@@ -448,6 +450,16 @@ function LiveHours({game,change,go}:PanelProps){
 export function Hours(props:PanelProps){
   if(props.game.phase==='closing')return <LastOrders {...props}/>
   return props.game.phase==='open'?<LiveHours {...props}/>:<PlanHours {...props}/>
+}
+
+function OwnerHours({game:g}:{game:Game}){
+  const slow=slowFrom(g),power=utilities(g)
+  if(slow===undefined&&!power)return null
+  const tired=carryHours(g)>0
+  return <p className="mg-copy">
+    {slow!==undefined&&<>{tired?'Short rest last night. ':''}{g.time>slow?'Prep is slower now.':'Your prep slows after '+formatTime(slow)+'.'} </>}
+    {!!power&&<>{money(power)} extra utilities · {money(utilityRate)}/h after eight hours.</>}
+  </p>
 }
 
 function PlanHours({game, change, go}: PanelProps) {
@@ -506,7 +518,7 @@ function PlanHours({game, change, go}: PanelProps) {
       <span>Shift changed for {changed.map(p=>p.name.split(' ')[0]).join(', ')}.</span>
       <button type="button" className="mg-link" onClick={restore}><Undo2 size={15}/>Undo hours</button>
     </div>}
-    {utilities(game)>0&&<p className="mg-copy">{money(utilities(game))} extra utilities · {money(utilityRate)}/h after the first eight hours.</p>}
+    <OwnerHours game={game}/>
     <Traffic key={openHour+'-'+closeHour} plan={hoursForecast(game)}/>
     <div className="hours-bill">
       <Metric name="Open">{closeHour - openHour}h</Metric>

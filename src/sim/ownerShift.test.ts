@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {closeDay,createGame,dismissOrder,hire,nextDay,openDay,schedule,setDaysOff,setHours,startOrder,validateGame} from './index'
-import {carryHours,ownerLoad,ownerPace,ownerShift} from './ownerShift'
+import {carryHours,ownerLoad,ownerPace,ownerShift,slowFrom} from './ownerShift'
 import {ownerMinutes} from './tasting'
 
 test('posted hours and gaps in a shared rota determine owner workload, including overlap, sick calls and days off',()=>{
@@ -15,6 +15,7 @@ test('posted hours and gaps in a shared rota determine owner workload, including
   assert.deepEqual(ownerShift(g,until),{from:360,until,solo:240,work:520})
   setDaysOff(g,'mei',[0])
   assert.equal(ownerLoad(g,until),11)
+  assert.equal(slowFrom(g),17*60)
   g.today.sick={id:'jo',at:9*60,until:12*60}
   assert.equal(ownerLoad(g,until),12.5)
   assert.equal(ownerShift(g,until).solo,11*60)
@@ -28,13 +29,14 @@ test('an eighteen-hour solo day slows handling, keeps espresso flow stable and c
   setHours(g,5,23)
   for(const p of g.products)p.enabled=p.id==='latte-hot'
   openDay(g)
+  assert.equal(slowFrom(g),13*60)
   assert.equal(ownerPace(g,13*60),1)
   assert.equal(ownerPace(g,18*60),1.3)
   const first=g.orders[0]
   const minutes=ownerMinutes(g,first)
   const slow=structuredClone(g)
   slow.time=slow.orders[0].arrivedAt=22*60
-  assert( ownerMinutes(slow,slow.orders[0])>minutes*1.5)
+  assert(ownerMinutes(slow,slow.orders[0])>minutes*1.5)
   for(const run of [g,slow]){
     const o=run.orders[0]
     assert.equal(startOrder(run,o.id),null)
@@ -55,9 +57,11 @@ test('an eighteen-hour solo day slows handling, keeps espresso flow stable and c
   nextDay(day)
   assert.equal(carryHours(day),3)
   assert.equal(ownerPace(day,10*60),1)
+  assert.equal(slowFrom(day),10*60)
   assert(ownerPace(day,11*60)>1)
   setHours(day,9,17)
   assert.equal(carryHours(day),0)
+  assert.equal(slowFrom(day),undefined)
   assert(validateGame(day))
 })
 
