@@ -336,7 +336,8 @@ function App(){
      <h2 id="close-early-title">Close early?</h2>
      <p>{line?'Stop new arrivals and finish '+(line===1?'the last ticket.':line+' tickets.'):'No tickets left. Settle up now.'}</p>
      <p>{bills} still due · <b>{money(total)}</b></p>
-     {!!g.batches.length&&<p className="issue">Trays still in the oven count as waste at close.</p>}
+     {g.batches.some(b=>b.supplierAt===undefined)&&<p className="issue">Trays still in the oven count as waste at close.</p>}
+     {g.batches.some(b=>b.supplierAt!==undefined)&&<p>Any bakes still waiting on ingredients will be canceled. Paid packs arrive next morning.</p>}
      <div>
        <button className="mini" onClick={cancel}>Keep open</button>
        <button className="solid" onClick={()=>{

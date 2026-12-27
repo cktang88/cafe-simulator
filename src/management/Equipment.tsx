@@ -64,7 +64,7 @@ function StationCard({station, game, change}: Pick<PanelProps,'game'|'change'> &
         </div>
         <Meter name={name + ' condition'} value={shown / 100} warn={worn}/>
         <small className={worn ? 'mg-warn' : ''}>
-          {worn ? rate+' extra time from wear' :
+          {id==='oven'&&condition===0?'Service needed to bake':worn ? rate+' extra time from wear' :
             time === 1 ? 'Standard prep time' : rate+' less time than starter gear'}
         </small>
       </div>

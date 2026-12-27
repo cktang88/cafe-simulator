@@ -437,3 +437,13 @@
  .setup .ledger .starter-caption:not(:has(button)){display:none}
  .setup .ledger .mg .mg-menu-search :is(input,select,.mg-button){min-height:34px}
 }
+
+.ledger .mg .bake-shift {
+  display:flex;align-items:baseline;gap:2px 7px;flex-wrap:wrap;
+  font-size:12px;font-variant-numeric:tabular-nums;color:var(--book)
+}
+.bake-shift span {color:var(--mg-muted)}
+.ledger .mg .bake-timing {
+  border-left:2px solid var(--rule);padding-left:8px;font-size:12px;
+  font-variant-numeric:tabular-nums;color:var(--book)
+}

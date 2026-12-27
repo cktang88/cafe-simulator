@@ -1,3 +1,4 @@
+import {bakeNotes,bakeReady,bellTime,benchTime} from '../bakeNotes'
 import {distinctRecipes} from '../sim/market'
 import {housePour,pours} from '../sim/pours'
 import {listedPortions} from './sellable'
@@ -20,7 +21,7 @@ import {unloadAt} from '../sim/products'
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { Logo, ProductArt } from '../Art'
 import {
-  addAndPrepare, addProduct, available, bakeryToppings, bases, BATCH_SIZE, designProduct, editProduct, flavors,
+  addAndPrepare, addProduct, available, bakeryToppings, bases, BATCH_SIZE, DAWN_MINUTES, designProduct, editProduct, flavors,
   formatTime, freeQty, ingredients, MAX_PRODUCTS, MAX_SPECIALS, ovenCapacity, prepareStock,
   productionQuote, removeProduct, setRefill, toppings,
   type Category, type Game, type Product, type ProductDesign, type ProductionQuote, type Temp,
@@ -258,17 +259,17 @@ function OrderSlip(props: ItemProps) {
   const quote = requested === quantity ? first : productionQuote(game,product,quantity)
   const {units, readyAt, charge} = quote
   const waiting = game.batches.filter(b => b.productId === product.id)
-  const nextTray = baking && !quote.limit && game.batches.length>0 && Math.min(...game.batches.map(b => unloadAt(game,b)))
+  const nextTray = baking && game.phase==='open' && !quote.limit && game.batches.length>0 && Math.min(...game.batches.map(b => unloadAt(game,b)))
   const canSchedule = baking ? !quote.blocked || charge > 0 : quote.limit>0
   const printing = inbound(game,product.id,'merch')
   const overnight = game.phase !== 'planning'
   const stock=available(game,product)
   const contribution=cents(product.price-product.cost)
   const excess=overBudget(game,charge)
-  const buy=useQuote(units+'/'+charge,()=>change(()=>{
+  const buy=useQuote([units,charge,quote.supplierAt].join('/'),()=>change(()=>{
     const problem=prepareStock(game,product.id,quantity,charge)
     if(!problem){
-      const result=readyAt?'in the oven':baking?'baked':overnight?'ordered':'delivered'
+      const result=quote.supplierAt?'booked':readyAt?'in the oven':baking?'baked':overnight?'ordered':'delivered'
       receipt(units+' '+result+(charge?' · '+money(charge)+' paid':''))
       setQuantity(1)
     }
@@ -302,19 +303,20 @@ function OrderSlip(props: ItemProps) {
       </button>
     </div>}
     {waiting.map((b,i) => b.readyAt > game.time
-      ? <span className="mg-callout" key={i}>{b.qty} in the oven · Ready at {formatTime(b.readyAt)}</span>
+      ? <span className="mg-callout" key={i}>{b.qty} {b.supplierAt?'booked · Delivery '+bellTime(b.supplierAt):'in the oven'} · Ready at {bellTime(b.readyAt)}</span>
       : <button type="button" className="mg-primary" key={i} onClick={() => change(() => pullTray(game,b))}>
         <Flame size={16}/> Pull {b.qty} now · Auto at {formatTime(unloadAt(game,b))}
       </button>)}
     {canSchedule && <div className="mg-between slip-quantity">
       <div className="mg-stack mg-tight">
         <strong>{baking ? `${quantity} batch${quantity > 1 ? 'es' : ''} · ${units} pieces` : `${quantity} unit${quantity > 1 ? 's' : ''}`}</strong>
-        <small>{!baking ? (overnight?'Due next opening':'Before opening')+' · '+quote.limit+' max' : readyAt ? 'Ready at ' + formatTime(readyAt) : 'Ready before opening'}</small>
+        <small>{!baking ? (overnight?'Due next opening':'Before opening')+' · '+quote.limit+' max' : bakeReady(quote)}</small>
       </div>
       <Stepper name={product.name + (baking ? ' batches' : ' units')} min={1} max={maximum} value={quantity}
         onChange={n=>{receipt('');setQuantity(n)}}/>
     </div>}
-    {nextTray ? <div className="mg-callout mg-between"><strong>Oven full</strong> Tray free at {formatTime(nextTray)}</div> :
+    {baking&&canSchedule&&!posted&&bakeNotes(quote)&&<small className="bake-timing">{bakeNotes(quote)}</small>}
+    {nextTray ? <div className="mg-callout mg-between"><strong>Oven full</strong> Tray free at {bellTime(nextTray)}</div> :
       (!posted||!canSchedule)&&<QuoteDetails quote={quote}/>}
     {!posted&&!quote.blocked&&excess>0&&<small className="mg-warn" role="status">
       Would put spending {money(excess)} over budget
@@ -333,7 +335,7 @@ function OrderSlip(props: ItemProps) {
       <div className="mg-stack mg-tight">
         <strong>{baking ? 'Morning batches' : 'Morning refill'}</strong>
         <small>{!product.enabled ? 'Paused until listed' : !product.refill ? 'Automatic prep off' :
-          baking ? product.refill * BATCH_SIZE + ' fresh each day' : 'Top up to '+product.refill+' each day'}</small>
+          baking ? 'Aim for '+product.refill * BATCH_SIZE + ' each day' : 'Top up to '+product.refill+' each day'}</small>
       </div>
       <Stepper name={product.name + ' morning refill'} max={baking ? 4 : 100} value={product.refill}
         onChange={value => change(() => setRefill(game, product.id, value))}/>
@@ -379,15 +381,20 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
       <button type="button" className="mg-primary" data-item="new" disabled={game.products.length>=MAX_PRODUCTS}
         onClick={()=>screen('new')}><Plus size={17}/> {baking?'New bake':'Design item'}</button>
     </div>
-    {baking&&!props.setup&&<div className="mg-between shelf-trays">
-      <button className="visit-workroom" onClick={()=>props.go('visit:kitchen')}><Flame size={16}/> Visit kitchen →</button>
-      {game.phase==='open'&&<small>Oven · {trays} of {ovenCapacity(game)} trays</small>}
+    {baking&&<div className="mg-between shelf-trays">
+      {!props.setup&&<button className="visit-workroom" onClick={()=>props.go('visit:kitchen')}><Flame size={16}/> Visit kitchen →</button>}
+      {game.phase==='planning'?<small className="bake-shift">
+        <b>Owner prep</b> {formatTime(game.time-DAWN_MINUTES)} – {formatTime(game.time)}
+        <span>{benchTime(game)} used</span>
+      </small>:<small>Oven · {trays} of {ovenCapacity(game)} trays booked</small>}
     </div>}
+    {baking&&!game.equipment.oven.condition&&!props.setup&&<button className="mg-link mg-warn"
+      onClick={()=>props.go('equipment')}>Oven stopped · Book service →</button>}
     {products.length>0?<div className="production-split" style={{'--shelf-rows':products.length} as React.CSSProperties}>
       {products.map(product=>{
         const open=product===active
         const count=available(game,product)
-        const tray=game.batches.find(b=>b.productId===product.id)
+        const tray=game.batches.filter(b=>b.productId===product.id).sort((a,b)=>a.readyAt-b.readyAt)[0]
         const printing=inbound(game,product.id,'merch')
         const morning=product.refill*(baking?BATCH_SIZE:1)
         return <Fragment key={product.id}>
@@ -399,8 +406,9 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
               <span className="mg-grow">
                 <strong>{product.name}</strong>
                 <small className={product.enabled&&!count&&!tray?'mg-warn':''}>
-                  {!product.enabled?'Off menu':tray?tray.readyAt<=game.time?'Pull tray':'Ready at '+formatTime(tray.readyAt):
-                    count?count+' ready':'Sold out'}
+                  {!product.enabled?'Off menu':tray&&tray.readyAt<=game.time?'Pull tray':
+                    count?count+' ready':tray?'Ready at '+bellTime(tray.readyAt):'Sold out'}
+                  {product.enabled&&!!count&&tray&&tray.readyAt>game.time&&' · Next '+bellTime(tray.readyAt)}
                   {printing>0&&' · '+printing+' in print'}
                   {product.spotlight&&' · House pick'}
                   {product.enabled&&!tray&&morning>0&&(baking?' · '+morning+' every morning':' · Refill to '+morning)}
@@ -536,7 +544,9 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
   const excess = overBudget(game,firstOrder?.charge ?? 0)
   const invalid = duplicate || !item.name.trim()
   const warn = !invalid && !firstOrder?.blocked && excess>0
-  const deliveryNote = !invalid && firstOrder && merchandising && game.phase!=='planning'
+  const deliveryNote = firstOrder?.supplierAt?'Delivery '+bellTime(firstOrder.supplierAt):
+    merchandising&&game.phase!=='planning'?'Next opening':''
+  const showTime=!invalid&&firstOrder&&(!!deliveryNote||!!firstOrder.readyAt)
   const save = (prepare = false) => change(() => {
     const result = seasonal ? postSeasonalDesign(game,item,through) : editing
       ? editProduct(game, existing.id, {name: item.name, price: item.price, color: item.color, special, pour:item.pour, edition:item.edition})
@@ -695,13 +705,13 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
         </div>
       </div>
     </div>
-    <div className="recipe-save" data-stock={!!firstOrder} data-warning={warn||deliveryNote||undefined}>
+    <div className="recipe-save" data-stock={!!firstOrder} data-warning={warn||showTime||undefined}>
       {firstOrder ? <div className="recipe-note" role="status">
         {invalid ? <span className="mg-warn">{duplicate ? 'Name in use' : 'Name your item'}</span> :
-          warn ? <span className="mg-warn">{deliveryNote?'Next opening · ':'Order puts you '}{money(excess)} over budget</span> :
+          warn ? <span className="mg-warn">{deliveryNote?deliveryNote+' · ':'Order puts you '}{money(excess)} over budget</span> :
           <span>{firstOrder.blocked ? 'List now, stock later' : merchandising ? (game.phase==='planning'?'Stock one before opening':'Print for next opening') :
-            firstOrder.readyAt ? 'Ready at '+formatTime(firstOrder.readyAt) : firstOrder.charge ? 'Extra stock goes to the pantry' :
-            'Bake now or stock later'}</span>}
+            firstOrder.readyAt ? (deliveryNote?deliveryNote+' · ':'')+bakeReady(firstOrder) : firstOrder.charge ? 'Extra stock goes to the pantry' :
+            bakeNotes(firstOrder)}</span>}
       </div> : priceField}
       <button type="button" className={firstOrder && !firstOrder.blocked ? 'mg-button' : 'mg-primary'} disabled={invalid} onClick={() => save()}>
         {invalid ? (duplicate ? 'Name in use' : 'Name your item') : seasonal ? <><Star size={16}/> {through===game.day?'Feature today':'Feature to day '+until}</> : editing ? <><Check size={17}/> Save changes</> : <><Plus size={17}/> Add to menu</>}

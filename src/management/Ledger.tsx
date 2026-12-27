@@ -4,7 +4,7 @@ import {listedPortions} from './sellable'
 import {ArrowRight,BookMarked,ChevronLeft,ScrollText,SwatchBook,X} from 'lucide-react'
 import {tabs} from './tabs'
 import {Logo} from '../Art'
-import {atmosphere,money,onDuty,seats,weekday,MAX_STAFF,restockQuote} from '../sim'
+import {atmosphere,BATCH_SIZE,money,onDuty,seats,weekday,MAX_STAFF,restockQuote} from '../sim'
 import {cash,timeLabel,type PanelProps} from './common'
 import {budgetLeft} from './shiftPlan'
 import Management from './index'
@@ -22,7 +22,7 @@ function Directory({game:g,go}:PanelProps){
  const budget=budgetLeft(g)
  const note:Record<typeof tabs[number][0],string>={
    menu:listed.filter(p=>p.temp).length+' drinks',
-   bakery:g.batches.length?g.batches.length+' in oven':listed.filter(p=>p.category==='bakery').length+' listed',
+   bakery:g.batches.length?g.batches.reduce((n,b)=>n+b.qty/BATCH_SIZE,0)+' booked':listed.filter(p=>p.category==='bakery').length+' listed',
    merch:listed.filter(p=>p.category==='merch').length+' listed',
    stock:stock?cash(stock)+' to refill':'Stocked',
    staff:live?g.staff.filter(p=>onDuty(g,p)).length+' on duty':

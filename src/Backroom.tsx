@@ -1,3 +1,4 @@
+import {bakeNotes,bakeReady,bakedMessage,bellTime,benchTime} from './bakeNotes'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import {
   ArrowDown, ArrowDownToLine, ArrowRight, ArrowUp, ArrowUpFromLine, Boxes, Check, ChevronDown, CircleAlert,
@@ -6,7 +7,7 @@ import {
 import { prepCue, type PrepCue } from './audio'
 import {
   available, BATCH_SIZE, editProduct, formatTime, freeQty, ingredients, money, ovenCapacity,
-  productionQuote, restock, restockQuote, setAutoRestock, setPar, type Game, type Ingredient, type Result,
+  productionQuote, restock, restockQuote, setAutoRestock, setPar, type Game, type Ingredient, type ProductionQuote, type Result,
 } from './sim'
 import { pantryTray } from './backroomAdvice'
 import { ShelfSpecial } from './ShelfSpecial'
@@ -302,10 +303,11 @@ function ShapeGrip({focus,onFocus,grip,task,shape}:Pick<PadProps,'focus'|'onFocu
   </button>
 }
 
-function QuickBake({morning,bake,charge}:{morning:boolean;bake:()=>void;charge:number}){
-  const buy=useQuote(charge,bake)
-  return <button type="button" className="boh-link" {...buy}>
-    <Flame size={16}/>{morning?'Bake now':'Start oven now'}{charge?' · '+money(charge):''}
+function QuickBake({quote,bake}:{quote:ProductionQuote;bake:()=>void}){
+  const {units,charge,supplierAt,dawn}=quote
+  const buy=useQuote([units,charge,supplierAt].join('/'),bake)
+  return <button type="button" className={supplierAt?'boh-buy':'boh-link'} disabled={!!quote.blocked} {...buy}>
+    <Flame size={16}/>{supplierAt?'Book bake':dawn?'Bake now':'Start oven now'}{charge?' · '+money(charge):''}
   </button>
 }
 
@@ -314,7 +316,6 @@ function Bench({game:g,focus,onFocus,run,go,grip}:PadProps) {
   const [count,set]=useState(focus.load??1)
   if(!p)return <button type="button" className="boh-buy" onClick={()=>go('bakery')}>Create a recipe</button>
   const task=benchTask(p)
-  const morning=g.phase==='planning'
   const limit=productionQuote(g,p).limit
   const trays=Math.min(count,Math.max(1,limit))
   const quote=productionQuote(g,p,trays)
@@ -324,8 +325,7 @@ function Bench({game:g,focus,onFocus,run,go,grip}:PadProps) {
     onFocus({bay:'bench',item:p.id,shaped:true})
   }
   const bake=()=>run(()=>loadOven(g,p.id,trays,quote.charge),
-    morning?quote.units+' ready to sell':quote.units+' in the oven',
-    {bay:morning?'rack':'oven',item:p.id},'heat')
+    bakedMessage(quote),{bay:quote.readyAt?'oven':'rack',item:p.id},quote.supplierAt?'pack':'heat')
   return <>
     <label className="boh-choice">
       <select aria-label="Pastry" value={p.id} onChange={e=>setRecipe(e.target.value)}>
@@ -333,13 +333,15 @@ function Bench({game:g,focus,onFocus,run,go,grip}:PadProps) {
       </select><ChevronDown size={19}/>
     </label>
     <div className="boh-line">
-      <div><strong>{quote.units} pieces</strong><p>{trays===1?'1 tray':trays+' trays'} · {morning?'Before opening':'Ready at '+formatTime(quote.readyAt??g.time)}</p></div>
+      <div><strong>{quote.units} pieces</strong><p>{trays===1?'1 tray':trays+' trays'}{!quote.blocked&&' · '+bakeReady(quote)}</p></div>
       <Count name="trays" value={trays} set={set} max={limit}/>
     </div>
     {!p.enabled && <p className="boh-alert">Off menu · List at the cooling rack</p>}
+    {!quote.blocked&&bakeNotes(quote)&&<p>{bakeNotes(quote)}</p>}
     {quote.packs.length>0 && <p>Buy {quote.packs.map(line=>line.packs+' × '+line.name).join(', ')} · {money(quote.charge)}</p>}
     {!quote.blocked&&quote.charge>0&&<Budget game={g} charge={quote.charge}/>}
-    {quote.blocked?<p className="boh-alert">{quote.blocked}</p>:<>
+    {quote.blocked?<p className="boh-alert">{quote.blocked}</p>:quote.supplierAt?
+      <QuickBake quote={quote} bake={bake}/>:<>
       {focus.shaped?<p className="boh-shaped"><Check size={16}/> {trays===1?'Tray ready':'Trays ready'} · <button type="button" className="boh-link" onClick={()=>setRecipe(p.id)}>Shape again</button></p>:
         <>
           <p>{task.instruction}</p>
@@ -349,7 +351,7 @@ function Bench({game:g,focus,onFocus,run,go,grip}:PadProps) {
         {focus.shaped?<button type="button" className="boh-buy"
           onClick={()=>onFocus({bay:'oven',item:p.id,load:trays,shaped:true})}>Carry to oven <ArrowRight size={17}/></button>:
           <button type="button" className="boh-buy" onClick={shape}><Wheat size={16}/>{task.action}</button>}
-        <QuickBake morning={morning} bake={bake} charge={quote.charge}/>
+        <QuickBake quote={quote} bake={bake}/>
       </div>
     </>}
     {quote.blocked&&<button type="button" className="boh-buy" onClick={()=>onFocus({bay:'oven',item:p.id})}>Check oven</button>}
@@ -365,7 +367,7 @@ function Oven({game:g,focus,onFocus,run,paused,go,grip}:PadProps){
   const used=g.batches.reduce((n,b)=>n+b.qty/BATCH_SIZE,0)
   const capacity=ovenCapacity(g)
   const active=focus.pull && g.batches.includes(focus.pull) && focus.pull.readyAt<=g.time ? focus.pull : null
-  const max=Math.max(1,Math.min(4,capacity-used))
+  const max=Math.max(1,p?productionQuote(g,p).limit:1)
   const trays=Math.min(max,focus.load??count)
   const quote=p?productionQuote(g,p,trays):null
   const morning=g.phase==='planning'
@@ -374,13 +376,13 @@ function Oven({game:g,focus,onFocus,run,paused,go,grip}:PadProps){
   const accept=()=>{
     if(active){
       run(()=>pullTray(g,active),active.qty+' moved to the rack',{bay:'rack',item:active.productId},'plate')
-    }else if(focus.load && p && quote && !quote.blocked){
-      run(()=>loadOven(g,p.id,trays,quote.charge),morning?quote.units+' ready to sell':quote.units+' in the oven',
-        {bay:morning?'rack':'oven',item:p.id},'heat')
+    }else if((focus.load||quote?.supplierAt) && p && quote && !quote.blocked){
+      run(()=>loadOven(g,p.id,trays,quote.charge),bakedMessage(quote),
+        {bay:quote.readyAt?'oven':'rack',item:p.id},quote.supplierAt?'pack':'heat')
       set(1)
     }
   }
-  const slide=useQuote([p?.id,trays,quote?.charge].join('/'),accept)
+  const slide=useQuote([p?.id,trays,quote?.charge,quote?.supplierAt].join('/'),accept)
   useEffect(()=>{
     if(ready.length>prev.current)prepCue('plate')
     prev.current=ready.length
@@ -394,22 +396,25 @@ function Oven({game:g,focus,onFocus,run,paused,go,grip}:PadProps){
       <span><Clock3 size={15}/> {paused?'Service paused':g.phase==='closing'?'Closing':'Café clock running'}</span>
       <b>{g.orders.length} {g.orders.length===1?'ticket':'tickets'}</b>
     </div>}
-    {(active || (focus.load && quote && !quote.blocked)) &&
+    {(active || (focus.load && quote && !quote.blocked && !quote.supplierAt && used+trays<=capacity)) &&
       <TrayGrip focus={focus} onFocus={onFocus} grip={grip} charge={active?0:quote?.charge??0} accept={accept}/>}
     {active?<Pull game={g} focus={focus} onFocus={onFocus} accept={accept}/>:<>
       {!focus.load && <>
-        <div className="boh-line"><strong>Oven trays</strong><b>{used} / {capacity}</b></div>
+        {morning&&<div className="boh-line"><strong>Owner prep</strong><b>{benchTime(g)}</b></div>}
+        <div className="boh-line"><strong>{morning?'Trays at opening':'Trays booked'}</strong><b>{used} / {capacity}</b></div>
         {!!g.batches.length && <div className="boh-list">
           {g.batches.map((b,i)=>{
             const done=b.readyAt<=g.time
             const name=g.products.find(p=>p.id===b.productId)!.name
             return <button type="button" key={i} disabled={!done} aria-pressed={done} onClick={()=>onFocus({bay:'oven',pull:b})}>
-              <span>{b.qty} × {name}{done && <small className="boh-due">Auto at {formatTime(unloadAt(g,b))}</small>}</span><b>{done?'Open door':Math.ceil(b.readyAt-g.time)+' min'}</b>
+              <span>{b.qty} × {name}
+                {b.supplierAt&&<small className="boh-due">Delivery {bellTime(b.supplierAt)}</small>}
+                {done && <small className="boh-due">Auto at {formatTime(unloadAt(g,b))}</small>}</span><b>{done?'Open door':b.supplierAt||morning?bellTime(b.readyAt):Math.ceil(b.readyAt-g.time)+' min'}</b>
             </button>
           })}
         </div>}
       </>}
-      {!(p&&quote)?<p>Add a recipe in the bakery book first.</p>:used<capacity&&<>
+      {!(p&&quote)?<p>Add a recipe in the bakery book first.</p>:(morning||used<capacity)&&<>
         {focus.load?<div className="boh-line"><strong>{p.name}</strong><b>{quote.units} pieces</b></div>:
           <label className="boh-choice">
             <select aria-label="Pastry" value={p.id} onChange={e=>onFocus({bay:'oven',item:e.target.value})}>
@@ -428,11 +433,13 @@ function Oven({game:g,focus,onFocus,run,paused,go,grip}:PadProps){
         </div>}
         {!!quote.packs.length && <p>Buy {quote.packs.map(line=>line.packs+' × '+line.name).join(', ')} · {money(quote.charge)}</p>}
         {!quote.blocked&&quote.charge>0&&<Budget game={g} charge={quote.charge}/>}
-        {quote.blocked?<p className="boh-alert">{quote.blocked}</p>:<p>{morning?'Baked immediately before opening.':
-          'Ready at '+formatTime(quote.readyAt!)+'. Pull by hand or let the tray unload automatically.'}</p>}
+        {quote.blocked?<p className="boh-alert">{quote.blocked}</p>:<>
+          {bakeNotes(quote)&&<p>{bakeNotes(quote)}</p>}
+          <p>{bakeReady(quote)}{!morning&&!quote.supplierAt&&' · Pull by hand or leave to auto-unload'}</p>
+        </>}
         <div className="boh-confirm">
-          {focus.load?<>
-            <button type="button" className="boh-buy" disabled={!!quote.blocked} {...slide}><ArrowUpFromLine size={17}/> {morning?'Bake & cool':'Slide in & start'}{quote.charge?' · '+money(quote.charge):''}</button>
+          {quote.supplierAt?<QuickBake quote={quote} bake={accept}/>:focus.load?<>
+            <button type="button" className="boh-buy" disabled={!!quote.blocked} {...slide}><ArrowUpFromLine size={17}/> {morning?quote.readyAt?'Start bake':'Bake & cool':'Slide in & start'}{quote.charge?' · '+money(quote.charge):''}</button>
             <button type="button" className="boh-link" onClick={()=>onFocus({
               bay:'bench',item:p.id,load:trays,shaped:focus.shaped,
             })}>Return dough to bench</button>
