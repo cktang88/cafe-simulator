@@ -184,6 +184,20 @@
 .break-stock svg{flex:none}
 .break-stock b{flex:none;margin-left:auto;color:#244937;text-decoration:underline;text-underline-offset:3px}
 .hour-break .to-close .arrival-note{color:#1d4633}
+.hour-break .solo-cover{
+ display:flex;align-items:center;gap:7px;width:100%;min-height:42px;margin-top:3px;
+ color:#7e3919;font:690 13.5px/1.3 var(--sans);text-align:left
+}
+.hour-break .solo-cover span{
+ display:grid;place-items:center;flex:none;width:18px;height:18px;
+ border:1.5px solid currentColor;border-radius:2px
+}
+.hour-break .solo-cover[aria-checked=true]{color:#1d4633}
+.hour-break .solo-cover[aria-checked=true] span{border-color:#1d4633;background:#1d4633;color:#fff5d9}
+.hour-break .solo-cover:hover{background:#6e49210d}
+@media(max-width:380px),(max-height:500px){
+ .hour-break .solo-cover{font-size:12px;min-height:37px}
+}
 @media(max-width:380px),(max-height:500px){
  .hour-break .earnings b{font-size:12px}
  .hour-break .break-stock{font-size:12px;gap:4px;margin-top:6px}

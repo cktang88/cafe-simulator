@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
-import {campaigns,launchCampaign,serveOrder,createGame,chooseEvent,ingredients,margin,money,MINUTES_PER_SECOND,takeOrders,tick,validateGame} from '../src/sim/index.ts'
+import {hire,schedule,campaigns,launchCampaign,serveOrder,createGame,chooseEvent,ingredients,margin,money,MINUTES_PER_SECOND,takeOrders,tick,validateGame} from '../src/sim/index.ts'
 import {atRegister} from '../src/sim/checkout.ts'
 import {atRisk,supplyList,supplyQuote,withSupplies} from '../src/sim/supplyRun.ts'
 import {atBreak,projection,startShift,withDelivery} from '../src/sim/featured.ts'
@@ -253,6 +253,56 @@ try{
  const next=await read()
  assert.equal(next.day,2)
  assert(validateGame(next))
+ // A 7–9 team that handles all payments needs a real handover.
+ const pair=createGame(1)
+ for(const id of ['jo','mei']){
+   assert.equal(hire(pair,id),null)
+   assert.equal(schedule(pair,id,7,9,id==='jo'?'barista':'cashier'),null)
+ }
+ assert.equal(startShift(pair),null)
+ tick(pair,120)
+ assert(atBreak(pair))
+ const unattended=projection(pair)
+ assert.equal(unattended.empty,540)
+ const cover=dialog.getByRole('checkbox',{name:/cover the till/i})
+ const check=async value=>{
+   assert.equal(await cover.isChecked(),value)
+   assert.equal((await read()).today.featured.soloCover,value)
+ }
+ await load(pair)
+ assert(!await cover.isChecked())
+ assert.match(await cover.innerText(),/9 am–3 pm/)
+ await review('handover-off','.hour-break,.hour-compare,.hour-break button,.to-close')
+ await cover.tap()
+ await check(true)
+ const plan=await read()
+ const service=projection(plan)
+ assert(service.served>unattended.served+20)
+ assert.deepEqual(await dialog.locator('.hour-compare strong').allTextContents(),[money(pair.today.sales),money(service.sales)])
+ await review('handover-on','.hour-break,.hour-compare,.hour-break button,.to-close')
+ await cover.press('Space')
+ await check(false)
+ await cover.press('Enter')
+ await check(true)
+ await page.reload()
+ await check(true)
+ await button('Review stock').tap()
+ if(await button('Single item').count())await button('Single item').tap()
+ await page.locator('.buy-pack:enabled').tap()
+ await check(true)
+ await review('handover-ordered','.hour-break,.hour-compare,.hour-break button,.to-close')
+ const due=projection(await read())
+ await page.reload()
+ await check(true)
+ await button('Simulate to close').tap()
+ await page.getByRole('dialog',{name:'Closing time'}).waitFor()
+ const handled=await read()
+ assert(validateGame(handled))
+ assert.equal(handled.today.served,due.served)
+ assert.equal(handled.today.sales,due.sales)
+ assert.equal(handled.money,due.cash)
+ assert.equal(handled.today.lostByReason['Timed out'],undefined)
+ console.log('Solo handover, reload, supply order and confirmation',unattended.served,'→',service.served,'→',handled.today.served)
  assert.deepEqual(errors,[])
  console.log('Play length, saved choices, live orders, break, forecast and closing totals passed')
 }finally{

@@ -1,7 +1,7 @@
 import {useMemo,useState} from 'react'
-import {ArrowRight,Clock3,FastForward,PackageOpen,Sun} from 'lucide-react'
+import {ArrowRight,Check,Clock3,FastForward,PackageOpen,Sun} from 'lucide-react'
 import {formatTime,money,type Game} from './sim'
-import {hourPlan,oneHour,projection,setPace} from './sim/featured'
+import {hourPlan,oneHour,projection,setOwnerCover,setPace} from './sim/featured'
 import type {PanelProps} from './management/common'
 import {HourDelivery} from './HourDelivery'
 import {Logo} from './Art'
@@ -63,7 +63,7 @@ export function HourBreak({game:g,simulate,keep,change}:Pick<PanelProps,'change'
  // No clock, stock or register changes until the player commits.
  const [buying,shop]=useState(false)
  const [receipt,note]=useState('')
- const estimate=useMemo(()=>projection(g),[g,g.money,g.today.supplies,g.today.other])
+ const estimate=useMemo(()=>projection(g),[g,g.money,g.today.supplies,g.today.other,g.today.featured?.soloCover])
  if(buying)return <HourDelivery game={g} forecast={estimate} change={change}
    back={text=>{if(text)note(text);shop(false)}}/>
  const {start,end}=g.today.featured??hourPlan(g)
@@ -73,6 +73,7 @@ export function HourBreak({game:g,simulate,keep,change}:Pick<PanelProps,'change'
  const stock=estimate.stock
  const reason=estimate.reasons[0]
  const label=stock[0]
+ const {solo}=estimate
  return <section className="sheet paper hour-break" role="dialog" aria-modal="true" aria-labelledby="hour-break-title">
    <header>
      <Logo brand={g.brand} size={49} paper="#faf7ef"/>
@@ -101,7 +102,11 @@ export function HourBreak({game:g,simulate,keep,change}:Pick<PanelProps,'change'
        {!!due&&<> · {due} still open</>}
      </p>
      {estimate.cover&&<p className="pressure">You’ll cover for {estimate.cover.name} from {stamp(estimate.cover.from)} until {stamp(estimate.cover.until)}.</p>}
-     {estimate.empty!==undefined&&<p className="pressure">No one on the till at {stamp(estimate.empty)}. Keep playing to take over.</p>}
+     {solo?<button className="solo-cover" role="checkbox" aria-checked={solo.taking}
+       onClick={()=>change(()=>setOwnerCover(g,!solo.taking))}>
+       <span aria-hidden>{solo.taking&&<Check size={14} strokeWidth={3}/>}</span>
+       {solo.continuous?'I’ll cover the till · '+interval(solo.from,solo.until):'I’ll cover every gap in the rota'}
+     </button>:estimate.empty!==undefined&&<p className="pressure">No one on the till at {stamp(estimate.empty)}. Keep playing to take over.</p>}
      {missed>0&&<p className="pressure">{missed} may pass
        {reason&&' · '+reason.reason+(reason.more<missed?' ('+reason.more+')':'')}</p>}
      {stock.length>0&&<button className="break-stock" onClick={()=>shop(true)} aria-label="Review stock">
@@ -109,7 +114,9 @@ export function HourBreak({game:g,simulate,keep,change}:Pick<PanelProps,'change'
        <b>Review</b><ArrowRight size={14}/>
      </button>}
      {receipt&&<small className="arrival-note" role="status">{receipt}</small>}
-     <small>{g.today.featured?.owner||estimate.cover?'Based on your pace.':'Only staff will take orders.'} No automatic restocks.</small>
+     <small>{solo?.taking?'You’ll take over when the team is off.':
+       solo&&estimate.empty!==undefined?'Till unattended at '+stamp(estimate.empty)+'.':
+       g.today.featured?.owner||estimate.cover?'Based on your pace.':'Only staff will take orders.'} No automatic restocks.</small>
      </>}
    </div>
    <footer>
