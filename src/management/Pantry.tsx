@@ -47,7 +47,7 @@ function OrderSlip({game:g,change,go,line,close,receive,setup}:SlipProps){
     {(!receipt||incoming.length>1)&&incoming.map(d=><p className="slip-inbound" key={d.due}>Paid · {qty(item.pack*d.count,item)} due {deliveryTime(d.due)}</p>)}
     {!setup&&<ShelfSpecial game={g} item={item} change={change}/>}
     <div className="slip-actions">
-      <div className="order-supply">
+      <div className="order-packs">
         <div className="slip-caption"><strong>{limit?'Packs · '+limit+' max':'Shelf full'}</strong><small>{qty(item.pack,item)} · {money(item.cost)} each</small></div>
         {limit>0&&<>
           <DeliveryChoice game={g} order={order}/>
