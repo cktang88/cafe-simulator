@@ -3,6 +3,7 @@ import {activityNow,atmosphere,preferenceRoll} from './house'
 import {character} from './dialogue'
 import {focusSpot,hasOutlet} from './tables'
 import {available} from './products'
+import {foodChoices,requiredChoice} from './foodChoices'
 import type {Game,Guest,Result} from './types'
 
 export type TableReply='water'|'chat'|'pastry'|'volume'
@@ -15,8 +16,14 @@ export function validCheckIn(q:Guest){
 
 export function tableOffer(g:Game,q:Guest){
  if(q.pastry||q.shortened||g.phase!=='open'||g.time+2>=Math.min(g.closeHour*60,q.until))return
- if(!g.visits[q.customer]?.temp)return
- return g.products.filter(p=>p.enabled&&p.category==='bakery'&&available(g,p)>0)
+ const visit=g.visits[q.customer]
+ if(!visit?.temp||activityNow(g,q)==='call')return
+ // An extra plate is shared. A special is only relevant if the whole
+ // table can eat it. Match each seat to the same choices as its drink.
+ const diets=Array.from({length:q.party},(_,i)=>i?
+   foodChoices(q.customer+'#'+i,visit.round?.[i-1]):foodChoices(q.customer,visit))
+ return g.products.filter(p=>p.enabled&&p.category==='bakery'&&available(g,p)>0&&
+   diets.every(diet=>requiredChoice(p,diet)!==null))
    .sort((a,b)=>Number(b.special)-Number(a.special)||b.stock-a.stock)[0]
 }
 
@@ -76,7 +83,7 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
    const p=tableOffer(g,q)
    if(!p||quote?.id!==p.id||quote.price!==p.price)return 'The pastry selection changed. Please check again.'
    const chance=(q.party>1?.48:quiet?.13:.33)*(g.time-(q.since??0)>9?1:.74)
-   const accepts=activity!=='call'&&p.price<=p.suggested*(1.16-.31*roll)&&roll<chance
+   const accepts=p.price<=p.suggested*(1.16-.31*roll)&&roll<chance
    if(accepts){
      p.stock--;p.sold++;q.pastry=p.id;q.portions=1
      g.money=cents(g.money+p.price)
@@ -87,7 +94,7 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
      day.byProduct[p.id]=(day.byProduct[p.id]??0)+1
      line=q.party>1?'Actually, yes. We can split one.':'I was eyeing that in the case. Yes, please!'
      log(g,name+' added '+p.name+' at the table · '+money(p.price)+'.','sale')
-   }else line=activity==='call'?'Sorry, I’m in the middle of a call.':p.price>p.suggested*1.15?
+   }else line=p.price>p.suggested*1.15?
      'No thanks. A little more than I wanted to spend.':'I’m all set, thank you.'
  }else if(kind==='chat'){
    if(q.shortened)line='Thanks for asking. I’ll try an earlier start next time.'

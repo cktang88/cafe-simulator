@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {attend,tableOffer,tableContext,type TableReply} from './tableTalk'
-import {atmosphere,createGame,openDay,setHouse,startOrder,finishOrder,serveOrder,validateGame} from './index'
+import {arrive} from './customers'
+import {foodChoices} from './foodChoices'
+import {addProduct,atmosphere,bake,editProduct,createGame,openDay,setHouse,startOrder,finishOrder,serveOrder,validateGame} from './index'
 import {leaveTables} from './house'
 import {cents} from './common'
 
@@ -93,4 +95,60 @@ test('guests may decline a pastry and accepting extends the receipt without doub
    assert(!tableOffer(g,q))
  }
  assert(accepted>=4&&declined>=10)
+})
+
+function table(name:string,seed:number){
+  const g=createGame(seed)
+  assert.equal(setHouse(g,{service:'here'}),null)
+  assert.equal(editProduct(g,'bagel',{enabled:true}),null)
+  assert.equal(bake(g,'bagel'),null)
+  assert.equal(openDay(g),null)
+  g.orders=[]
+  g.approaching=name
+  arrive(g)
+  const o=g.orders[0]
+  assert.equal(o.customer,name)
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(finishOrder(g,o.id,.8),null)
+  assert.equal(serveOrder(g,o.id),null)
+  const q=g.guests[0]
+  assert(q&&!q.pastry)
+  assert(validateGame(g))
+  return {g,q}
+}
+
+test('seated visitors skip an incompatible special and a shared plate fits every companion',()=>{
+  assert(foodChoices('Deb').skipDairy)
+  assert(!foodChoices('Linda').skipDairy)
+  assert(foodChoices('Linda#1').skipDairy)
+  for(const {g,q} of [table('Deb',3),table('Linda',103)]){
+    assert.equal(q.party,q.customer==='Deb'?1:2)
+    const butter=g.products.find(p=>p.id==='croissant')!
+    assert.equal(editProduct(g,butter.id,{special:true}),null)
+    assert.equal(tableOffer(g,q)?.id,'bagel')
+    assert.equal(editProduct(g,'bagel',{enabled:false}),null)
+    assert.equal(tableOffer(g,q),undefined)
+    const before=structuredClone(g)
+    assert(attend(g,q.customer,'pastry',butter))
+    assert.deepEqual(g,before)
+    assert(validateGame(g))
+  }
+})
+
+test('a praline topping and a phone call each rule out a sale',()=>{
+  const {g,q}=table('Luca',3)
+  assert(foodChoices(q.customer).skipNuts)
+  const bagel=g.products.find(p=>p.id==='bagel')!
+  assert.equal(addProduct(g,{...bagel,name:'Praline bagel',topping:'nuts'}),null)
+  const praline=g.products.at(-1)!
+  assert.equal(editProduct(g,praline.id,{special:true}),null)
+  praline.stock=4
+  praline.bakedDay=g.day
+  assert.notEqual(tableOffer(g,q)?.id,praline.id)
+  q.activity='call'
+  assert.equal(tableOffer(g,q),undefined)
+  assert(attend(g,q.customer,'pastry',praline))
+  assert.equal(q.attention,undefined)
+  assert.equal(q.activity,'call')
+  assert(validateGame(g))
 })
