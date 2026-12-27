@@ -72,12 +72,13 @@ export class StationMotion{
     this.rest(right,time+2)
     const {tool,level,lane}=task
     if(tool==='pack'&&task.pack){
-      this.pastry.at(t,packingHeight(task.pack.base))
+      this.pastry.at(t,packingHeight(task.pack.base),task.pack.slot>=3)
       const {tray,food,jaws,shaft}=this.pastry
       this.lean=.321-.17*smoothstep(t,.22,.57)
       const grip=this.point.copy(jaws).addScaledVector(shaft,-.14)
+      const curl=task.pack.slot>=3?.347*(1-smoothstep(t,.47,.684)):0
       right.place('clamp',grip.x,grip.y,grip.z)
-        .axes(shaft.x,.025+shaft.y,.37+shaft.z,shaft.z,-.18,-shaft.x)
+        .axes(shaft.x,.025+shaft.y+curl,.37+shaft.z,shaft.z,-.18,-shaft.x)
       left.place('carry',tray.x+.057,tray.y,tray.z-.033)
         .axes(-.36,-.06,.87,.057,.96,.23)
       gaze.copy(food)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-// The jaw center starts at the open edge of the lower stone shelf.
+// The jaw center starts at the employee-side edge of the stocked tray.
 // Use the employee's frame all the way from the shelf to handoff.
 const {smoothstep:s}=T.MathUtils
 export class PackingMotion{
@@ -11,18 +11,21 @@ export class PackingMotion{
   rotation=new T.Quaternion()
   private angle=new T.Euler()
   open=0
-  at(t:number,height=.049){
+  at(t:number,height=.049,upper=false){
     const rise=s(t,.013,.213),transfer=s(t,.12,.557),lower=s(t,.48,.68)
     const release=s(t,.603,.718),lift=s(t,.737,.854),away=s(t,.805,1)
     const offer=s(t,.825,1)
     this.tray.set(.069-.053*offer,1.162+.049*offer,.368+.063*offer)
+    // Clear the price clip and edge of the glass before descending
+    // from the upper shelf. Keep the plate under the landing point.
+    const y=1.239+.058*rise-.056*lower+(upper?.241*(1-s(t,.385,.66)):0)
     this.food.set(-.061+.13*transfer-.053*offer,
-      1.218+.079*rise-.056*lower-.067*s(t,.713,.8)+.049*offer,.646-.278*transfer+.063*offer)
+      y-.067*s(t,.713,.8)+.049*offer,.646-.278*transfer+.063*offer)
     // Release over the liner, sliding the lower blade out sideways
     // before the pastry lands. Then lift clear of the folded edge.
     this.jaws.copy(this.food)
     this.jaws.x-=.102*s(t,.635,.769)+.098*away
-    this.jaws.y=1.218+.079*rise-.056*lower+height*.5+.045*lift-.057*away
+    this.jaws.y=y+height*.5+.045*lift-.057*away
     this.jaws.z-=.015*away
     this.open=release*(1-.81*away)
     this.rotation.setFromEuler(this.angle.set(.095+.119*lower-.14*away,.48+.368*transfer-.677*away,0,'YXZ'))

@@ -4,7 +4,11 @@ import {createGame,hire,openDay,tick} from '../sim'
 import {arrive} from '../sim/customers'
 import {liveShift} from '../management/liveShift'
 import {barPlan} from '../sim/barFlow'
+import * as T from 'three'
 import {crewJobs} from './crew'
+import {counterPlan} from './counterPlan'
+import {planDisplay} from './retailPlan'
+import {StationMotion} from './stationMotion'
 import {activeCup,staffStep} from './activeCup'
 
 test('a mixed ticket follows the cup in hand while the other draws down',()=>{
@@ -177,4 +181,40 @@ test('packing follows a paid bake through the handoff margin without replaying o
       }
     }
   }
+})
+
+test('tongs lift each bake from its stocked tray and clear the shelf before descending',()=>{
+  const g=createGame(3),employee=g.staff[1]
+  openDay(g)
+  for(const p of g.products.filter(p=>p.category==='bakery')){
+    p.enabled=true
+    p.stock=1
+  }
+  const {trays}=counterPlan(planDisplay(g,'none'))
+  const root=new T.Group(),motion=new StationMotion()
+  const o=g.orders[0]
+  o.assigned=employee.id
+  o.status='making'
+  const slots=new Set<number>()
+  for(const [i,line] of trays.entries()){
+    if(!line)continue
+    o.items=[{...o.items[0],productId:line.product.id,qty:1}]
+    o.bar=barPlan(g,o,employee.id,2).bar
+    const {at,task}=crewJobs(g,[employee],new Map()).get(employee.id)!
+    assert.equal(task?.pack?.slot,i)
+    slots.add(i)
+    root.position.set(at.x,0,at.z)
+    root.rotation.y=at.yaw
+    for(const t of [0,.14,.24,.36,.42,.5,.62,.78]){
+      assert(motion.at(root,task!,t,1))
+      const center=root.localToWorld(motion.pastry.food.clone())
+      const shelf=1.206+(i>=3?.241:0)
+      if(t===0){
+        assert(Math.abs(center.x-(1.405+.35*(i%3)))<.05)
+        assert(Math.abs(center.y-shelf)<.04)
+      }
+      if(center.z<.349)assert(center.y>shelf)
+    }
+  }
+  assert.equal(slots.size,6)
 })

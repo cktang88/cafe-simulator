@@ -1,5 +1,7 @@
 import type {Brand,Game,Order,Product} from '../sim'
 import type {BarJob} from '../sim/barFlow'
+import {counterPlan} from './counterPlan'
+import {planDisplay,trayOrder} from './retailPlan'
 import {registerPosition} from './places'
 import {cupRecipe,cupRequest} from './activeCup'
 import {drinkBlend,hex} from './drinkLiquid'
@@ -46,7 +48,7 @@ export interface ToolTask{
   level:number
   lane:number
   cup?:{x:number;y:number;z:number}
-  pack?:{brand:Brand;toGo:boolean;base:string}
+  pack?:{brand:Brand;toGo:boolean;base:string;slot:number}
   ice?:number
   water?:boolean
   color?:number
@@ -83,7 +85,12 @@ export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
   }
   if(tool==='pack'){
     if(!p||p.category!=='bakery')return
-    task.pack={brand:g.brand,toGo:o.takeaway,base:p.base}
+    // The retail case consolidates duplicate trays after filling the
+    // domes. Prefer the first stocked tray at eye level. If this was
+    // the final portion, collect it from the near end of that shelf.
+    const {trays}=counterPlan(planDisplay(g,'none'))
+    const slot=trayOrder.find(i=>trays[i]?.product===p)??3
+    task.pack={brand:g.brand,toGo:o.takeaway,base:p.base,slot}
     // Use the finishing margin for the paper fold and handoff. Never
     // extend one product's gesture into a second active packing step.
     const next=o.bar?.find(k=>k.tool==='pack'&&k.from>=to)
