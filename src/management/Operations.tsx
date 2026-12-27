@@ -10,11 +10,11 @@ import {coverLocked,trialShift} from '../sim/relief'
 import {Application,Coaching,ShiftNote} from './Coaching'
 import {guestPhoto} from '../guestPhoto'
 import {
-  Check, ChevronLeft, ChevronRight, Undo2, GraduationCap, UserPlus,
+  Check, ChevronLeft, ChevronRight, Undo2, GraduationCap,
 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
-  campaigns, fire, formatTime, hire, launchCampaign, MAX_HOUR, MAX_STAFF, MIN_HOUR, onDuty,
+  campaigns, fire, formatTime, launchCampaign, MAX_HOUR, MAX_STAFF, MIN_HOUR, onDuty,
   projectedWages, schedule, setHours, setOwnerFocus, teamTips, train, TRAIN_COST, weekday, type Employee, type Game, type OwnerFocus, type Role,
 } from '../sim'
 import { cash, LinkButton, Meter, Metric, percent, Picker, timeLabel, type PanelProps } from './common'
@@ -22,7 +22,7 @@ import {tradingTarget} from '../sim/business'
 import {Logo,ProductArt} from '../Art'
 import {listedPortions} from './sellable'
 import {money} from '../sim/common'
-import {budgetLeft, campaignEstimate, extraItems, hoursForecast, nextHandoff, rushShift} from './shiftPlan'
+import {budgetLeft, campaignEstimate, extraItems, hireForShift, hiringPlan, hoursForecast, nextHandoff, rushShift, type ShiftOffer} from './shiftPlan'
 import {CounterLink, LiveCrew, Relief} from './LiveCrew'
 import {liveShift} from './liveShift'
 import './operations.css'
@@ -40,7 +40,26 @@ function HourPicker({name, min, max, value, onChange, disabled}: {
   return <Picker name={name} value={String(value)} options={options} onChange={value => onChange(Number(value))} disabled={disabled}/>
 }
 
-function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'change'> & {person: Employee; recruit: (p: Employee) => void}) {
+type Recruit=(offer:ShiftOffer)=>void
+
+function ShiftChoice({offer:q,person,recruit}:{offer:ShiftOffer;person:Employee;recruit:Recruit}){
+  const title=q.rush?'Rush hire':'Hire'
+  const hours=timeLabel(q.start)+' – '+timeLabel(q.end)
+  const count=q.items.toLocaleString('en-US')+(q.items===1?' item':' items')
+  const cover=Number.isFinite(q.items)?'~'+count+' to cover':'No margin'
+  return <button type="button" className="mg-primary" data-purchase data-rush={q.rush||undefined}
+    aria-label={title+' '+person.name+' · '+cash(q.wages)+' · '+hours}
+    aria-description={'Hire for a repeating shift. '+(Number.isFinite(q.items)?'About '+count+' to cover wages.':'No margin to cover wages.')+
+      (q.over?' '+cash(q.over)+' over today’s budget.':'')}
+    onClick={()=>recruit(q)}>
+    <b>{title} · {cash(q.wages)}</b>
+    <span>{hours}</span>
+    <span>{cover}</span>
+    {q.over>0&&<span className="offer-over">{cash(q.over)} over budget</span>}
+  </button>
+}
+
+function StaffCard({person, game, change, recruit, offers}: Pick<PanelProps,'game'|'change'> & {person: Employee; recruit: Recruit; offers?: ShiftOffer[]}) {
   const [confirm, setConfirm] = useState(false)
   const {startHour, endHour, role, hired, name, wage, id} = person
   const previous=game.history.at(-1)
@@ -123,10 +142,9 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
           </div>
         </div> : <button type="button" className="mg-link mg-warn" onClick={() => setConfirm(true)}>End employment</button>)}
       </>}
-    </> : <button type="button" className="mg-primary" data-purchase disabled={locked || full} onClick={() => recruit(person)}>
-      <UserPlus size={16}/>{full ? 'Team full' : locked ? 'Tomorrow' :
-        <span>Hire <span>{cash(bill)} · {endHour - startHour}h</span></span>}
-    </button>}
+    </> : offers?<div className="hire-options">
+      {offers.map(q=><ShiftChoice key={String(q.rush)} offer={q} person={person} recruit={recruit}/>)}
+    </div>:<button type="button" className="mg-primary" disabled>{full?'Team full':'Tomorrow'}</button>}
   </article>
 }
 
@@ -204,15 +222,17 @@ export function Staff({game, change, go}: PanelProps) {
   const candidates = useRef<HTMLDivElement>(null)
   const current = hired.find(p=>p.id===selected) ?? hired[0]
   const remaining = budgetLeft(game)
-  const cover = !current && game.phase==='planning' ? rushShift(game,'') : undefined
+  const viewing = !current||browse
+  const plan = viewing ? hiringPlan(game) : undefined
+  const cover = !current&&plan&&Array.from(plan.offers.values()).some(shifts=>shifts.length>1)?plan.rush:undefined
   const pending = useRef<string | null>(null)
-  const recruit = (person: Employee) => {
+  const recruit:Recruit = offer => {
     change(() => {
-      const error = hire(game, person.id)
+      const error = hireForShift(game,offer)
       if (!error) {
-        pending.current = person.id
+        pending.current = offer.id
         showApplicants(false)
-        select(person.id)
+        select(offer.id)
       }
       return error
     })
@@ -235,7 +255,7 @@ export function Staff({game, change, go}: PanelProps) {
       <strong>{cash(projectedWages(game))} wages</strong>
       <LinkButton onClick={()=>go('hours')}>{timeLabel(game.openHour)} – {timeLabel(game.closeHour)}</LinkButton>
     </div>
-    <p className="mg-copy">{game.phase==='planning' ? 'Shifts run up to 10h, paid at close. Staff keep their tips.' :
+    <p className="mg-copy">{game.phase==='planning' ? 'Daily shifts, paid at close. Staff keep their tips.' :
       'Change shifts and hire before opening. Staff earn overtime to finish tickets.'}</p>
     {remaining!==null && remaining<0 && <button type="button" className="mg-link mg-warn" onClick={()=>go('finance')}>
       {cash(-remaining)} over today’s budget · Review
@@ -259,13 +279,21 @@ export function Staff({game, change, go}: PanelProps) {
           onClick={()=>{
             showApplicants(!browse)
             requestAnimationFrame(()=>candidates.current?.scrollIntoView({block:'nearest'}))
-          }}>{browse?'Back to shift cover':trial?'Review '+trial.name.split(' ')[0]+'’s trial & applicants':'View applicants'}</button> : <h3>Applicants</h3>}
-        {(!current||browse)&&<div className="candidate-list">
-          {applicants.map(person => <StaffCard key={person.id} game={game} change={change} person={person} recruit={recruit}/>)}
+          }}>{browse?'Back to shift cover':trial?'Review '+trial.name.split(' ')[0]+'’s trial & applicants':'View applicants'}</button> : null}
+        {viewing&&<div className="applicant-heading">
+          <h3>Applicants</h3>
+          {plan&&<span className={plan.average>1e-9?'mg-copy':'mg-copy mg-warn'}>
+            {!plan.available?'No items available to cover wages.':plan.average<=1e-9?'Current prices leave no margin for wages.':
+              'Each item leaves about '+(plan.average<.005?'half a cent or less':money(plan.average))+' toward wages.'}
+          </span>}
+        </div>}
+        {viewing&&<div className="candidate-list">
+          {applicants.map(person => <StaffCard key={person.id} game={game} change={change} person={person} recruit={recruit}
+            offers={plan?.offers.get(person.id)}/>)}
           {cover && <aside className="shift-note">
             <span className="mg-eyebrow">Cover the rush</span>
             <strong>{timeLabel(cover.start)} – {timeLabel(cover.end)}</strong>
-            <p>Give your first hire a shorter shift to help at peak hours.</p>
+            <p>Book just the busiest three hours or adjust the shift after hiring.</p>
           </aside>}
         </div>}
       </div>

@@ -19,6 +19,25 @@
 .mg .mg-staff-card{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:11px 4px;min-width:0}
 .mg .mg-staff-card>:nth-child(n+3){grid-column:1/-1}
 .mg .applicant{padding:12px 15px;border:1px solid var(--rule);background:linear-gradient(143deg,#fffaf09a,#fffaf02b);box-shadow:0 1px 3px #77563414}
+.mg .applicant-heading{display:flex;flex-wrap:wrap;gap:3px 15px;align-items:baseline;justify-content:space-between}
+.mg .applicant-heading .mg-warn{color:var(--mg-clay)}
+.mg .applicant .hire-options{display:flex;gap:7px;min-width:0;align-self:end}
+.ledger .mg .applicant .hire-options .mg-primary{display:flex;min-width:0;align-self:stretch;flex:1 1 0;flex-direction:column;gap:1px;padding:7px 3px;font-size:12px;line-height:1.26;font-weight:530}
+.ledger .mg .applicant .hire-options b{font-size:13px;font-weight:750}
+.ledger .mg .applicant .hire-options [data-rush]{background:#ac6e2710;border-color:#93694488;outline-color:#9b733a3d;color:#6b482b}
+.ledger .mg .applicant .hire-options [data-rush]:hover{color:var(--leaf);background:#7f4b29}
+.mg .hire-options .offer-over{font-size:11px;font-weight:700;color:var(--mg-clay);overflow-wrap:anywhere}
+.mg .hire-options button:hover .offer-over{color:inherit}
+.mg .hire-options span{max-width:100%;overflow-wrap:anywhere}
+.mg .hire-options b{overflow-wrap:anywhere}
+.mg .applicant .hire-options span:nth-child(3){font-size:11.5px}
+.mg .applicants:has(.applicant-heading){row-gap:10px}
+@container desk (min-width:791px){
+  .mg .team-book:has(.candidate-list) .crew:not(.staffed){margin-top:12px}
+  .mg .crew:not(.staffed) .applicants .candidate-list{row-gap:10px}
+  .mg .team-book .crew:not(.staffed) .applicant{row-gap:6px;padding-block:8px}
+  .ledger .mg .team-book .crew:not(.staffed) .applicant .mg-monogram{width:52px;height:60px}
+}
 .mg .application-note{align-self:start;line-height:1.32;max-width:38ch;}
 .mg .skills{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .mg .skills .mg-between{margin-bottom:4px;gap:2px}
@@ -39,11 +58,6 @@
 .mg .shift-switch button{flex:1;flex-direction:column;padding:4px}
 .mg .shift-switch b{font:680 23px/1 var(--display)}
 .mg .shift-switch span{font-size:12px}
-@container desk (min-width:660px){
-  .mg .staffed .applicant{grid-template-columns:max-content minmax(0,1fr) minmax(75px,28%);padding:11px 15px}
-  .ledger .mg .staffed .applicant .mg-primary{grid-column:3;grid-row:1;min-height:55px;font-size:12px;line-height:1.45;padding:4px 8px;margin:0}
-  .ledger .mg .staffed .applicant .mg-primary svg{display:none}
-}
 @container desk (max-width:790px){
   .applicants .candidate-list{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mg .mg-staff-card .person-id .mg-copy{font-size:12px}
@@ -54,11 +68,9 @@
 }
 @container desk (max-width:519px){
   .applicants .candidate-list,.crew.staffed .candidate-list{grid-template-columns:1fr;gap:0}
-  .mg .applicant{grid-template-columns:max-content minmax(0,1fr) minmax(77px,27%);border:0;border-bottom:1px solid var(--rule);box-shadow:none;background:none;padding:12px 2px;gap:7px}
+  .mg .applicant{border:0;border-bottom:1px solid var(--rule);box-shadow:none;background:none;padding:12px 2px;gap:7px}
   .mg .applicant:first-child{border-top:1px solid var(--rule)}
-  .ledger .mg .applicant .mg-primary{grid-column:3;grid-row:1;min-height:55px;font-size:12px;line-height:1.45;padding:5px 7px;margin:0}
-  .ledger .mg .applicant .mg-primary svg{display:none}
-  .ledger .mg .applicant .mg-monogram{height:57px;width:49px;border-width:3px;margin-right:3px}
+  .ledger .mg .mg-staff-card.applicant .mg-monogram{height:57px;width:49px;border-width:3px;margin-right:3px}
   .ledger .mg .applicant h3{font-size:22px}
   .mg .shift-options button{font-size:12px}
   .mg .crew{margin-top:12px}
@@ -71,17 +83,12 @@
   .mg .staff-cost span,.mg .staff-cost button{font-size:12px}
   .mg .staff-cost strong{font-size:19px}
 }
-.mg .applicant .mg-primary>span>span{white-space:nowrap}
 .mg .shift-note{display:none}
 @container desk (min-width:520px){
   .mg .shift-note{display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;align-self:center;position:relative;padding:18px 14px;margin:10px;background:linear-gradient(160deg,#f5dfbc8a,#e4c58e60),var(--grain);background-blend-mode:multiply;box-shadow:0 1px 4px #55361630;transform:rotate(1deg);color:var(--book)}
   .mg .shift-note:before{content:"";position:absolute;top:-7px;width:37%;height:17px;background:#d5bd8b91;transform:rotate(-4deg)}
   .mg .shift-note strong{font:640 clamp(23px,3.1cqi,33px)/1.3 var(--written);margin:4px 0}
   .mg .shift-note p{max-width:26ch;font-size:13px}
-}
-@container desk (max-width:519px){
-  .mg .applicant .mg-primary>span>span{display:block}
-  .mg .applicant .mg-primary>span{line-height:1.55}
 }
 
 /* One scrubber spans the full chart. The larger steps beneath it provide
