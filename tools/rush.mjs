@@ -4,9 +4,10 @@ import {strict as assert} from 'node:assert'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
-import {createGame,openDay,startBatch,tick,upgradeEquipment,validateGame,MINUTES_PER_SECOND} from '../src/sim/index.ts'
+import {createGame,openDay,startBatch,takeOrders,tick,upgradeEquipment,validateGame,MINUTES_PER_SECOND} from '../src/sim/index.ts'
 import {arrive,customerPortrait} from '../src/sim/customers.ts'
 import {pouring} from '../src/sim/barFlow.ts'
+import {heldPayments} from '../src/sim/checkout.ts'
 import {key} from '../src/state.ts'
 
 const {FRAMES}=process.env
@@ -87,10 +88,12 @@ try{
  assert.equal(await page.locator('.queue-item[data-linked]').count(),2)
  await review('start')
  await button('Decline order').tap()
+ await page.keyboard.press('a')
  await page.keyboard.press('b')
  assert.equal(await button('Keep order').count(),1)
  await page.keyboard.press('Escape')
  await page.keyboard.press('h')
+ await page.keyboard.press('a')
  await page.keyboard.press('b')
  await page.keyboard.press('Escape')
  assert.equal((await read()).inventory.beans.qty,game.inventory.beans.qty)
@@ -100,6 +103,8 @@ try{
  assert.deepEqual(started.orders,expected.orders)
  assert.deepEqual(started.inventory,expected.inventory)
  assert.equal(started.today.served,0)
+ assert.equal(started.money,game.money)
+ assert.equal(heldPayments(started),game.orders.slice(0,3).reduce((n,o)=>n+o.total,0))
  await page.keyboard.press('b')
  assert.deepEqual((await read()).inventory,started.inventory)
  // Midway through simultaneous extractions, before an individual group
@@ -114,6 +119,24 @@ try{
  assert.equal(await page.locator('.queue-item[aria-description*="Group "]').count(),3)
  assert.deepEqual(await page.locator('.live-group').allTextContents(),['1','2','3'])
  await review('busy')
+ // No free shots or hands. The till must still take the other five checks.
+ const full=structuredClone(started)
+ assert.equal(takeOrders(full,full.orders[3].id),null)
+ await button('Take orders · 5').tap()
+ const taken=await read()
+ assert(validateGame(taken))
+ assert.deepEqual(taken.orders,full.orders)
+ assert.deepEqual(taken.inventory,started.inventory)
+ assert(taken.orders.every(o=>o.paid===o.total))
+ assert.equal(taken.money,game.money)
+ await page.keyboard.press('a')
+ assert.deepEqual((await read()).orders,taken.orders)
+ await page.locator('.queue-item').nth(3).tap()
+ assert.equal(await page.locator('.ticket .accepted').count(),1)
+ assert.equal(await page.locator('.ticket .remaining[data-paid]').count(),1)
+ assert.equal(await button('Decline order').count(),0)
+ await review('queued')
+ await load(started)
  await page.locator('.in-progress').tap()
  assert.equal(await selected.innerText(),names[0])
  await review('pulling')
@@ -138,9 +161,11 @@ try{
  assert.deepEqual(paid.inventory,started.inventory)
  assert(validateGame(paid))
  await page.keyboard.press('Enter')
- await button('Serve '+names[0]).tap()
+ const last=names.find(n=>n!==names[1]&&'Serve '+n!==pinned)
+ await button('Serve '+last).tap()
  const finished=await read()
  assert(validateGame(finished))
+ assert.equal(heldPayments(finished),0)
  assert.equal(finished.today.served,3)
  assert.deepEqual(finished.inventory,started.inventory)
  assert.equal(finished.today.sales,game.orders.slice(0,3).reduce((n,o)=>n+o.total,0))
@@ -154,8 +179,33 @@ try{
  assert.deepEqual(mixed.inventory,remaining.inventory)
  assert.equal(mixed.products.find(p=>p.id==='mug').stock,remaining.products.find(p=>p.id==='mug').stock)
  assert(validateGame(mixed))
+ // Take the whole line on an empty bar in one action. Preparation and
+ // collection continue unattended, including after restoring the save.
+ await load(game)
+ await button('Take all 8').tap()
+ const all=await read()
+ assert.equal(all.orders.filter(q=>q.status==='making').length,3)
+ assert.equal(all.orders.filter(q=>q.paid!==undefined&&q.status==='waiting').length,5)
+ assert.equal(all.today.served,0)
+ assert(validateGame(all))
+ await load(game)
+ await page.keyboard.press('a')
+ assert.deepEqual((await read()).orders,all.orders)
+ await load(all)
+ assert.equal(await page.locator('.ticket .remaining[data-paid]').count(),1)
+ await page.clock.install({time:new Date('2026-01-01T07:00:00Z')})
+ await page.clock.pauseAt(new Date('2026-01-01T07:00:02Z'))
+ await page.locator('.unpause').dispatchEvent('click')
+ await page.clock.runFor(17000)
+ const collected=await read()
+ assert(validateGame(collected))
+ assert.equal(collected.today.served,8)
+ assert.equal(heldPayments(collected),0)
+ assert.equal(collected.today.lost,all.today.lost)
+ assert(!collected.orders.some(o=>all.orders.some(q=>q.id===o.id)))
+ await page.clock.resume()
  assert.deepEqual(problems,[])
- console.log('Batch, simultaneous groups, recall, priority handoff and mixed restarts passed')
+ console.log('Batch, simultaneous groups, recall, priority handoff, take-all and automatic collection passed')
 }finally{
  await browser?.close()
  await app.close()

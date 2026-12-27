@@ -1,4 +1,4 @@
-// Eight simultaneous orders, an urgent handoff and an interrupted prep.
+// Eight simultaneous orders, a paid pickup and an interrupted prep.
 // FRAMES=frames/queue node --import tsx tools/service-queue.mjs
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
@@ -15,9 +15,7 @@ const line=game.orders
 assert.equal(line.length,8)
 assert.equal(startOrder(game,line[1].id),null)
 assert.equal(finishOrder(game,line[1].id,.93),null)
-// The clock advances during hand prep. Give the guest three real seconds
-// from the start of this UI check, with the cup already on the pass.
-line[1].patience=game.time-line[1].arrivedAt+4.5
+// A paid guest stays for pickup even if the line once looked long.
 assert.equal(startOrder(game,line[3].id),null)
 assert(validateGame(game))
 
@@ -80,7 +78,9 @@ try{
  await page.goto(server.resolvedUrls.local[0])
  await button('Dismiss 3D notice').tap()
  assert.equal(await chosen.innerText(),line[1].customer)
- assert.equal(await page.locator('[data-urgent=true] em').innerText(),'3s')
+ assert.equal(await page.locator('.ticket .remaining[data-paid] span').innerText(),'PAID')
+ assert.equal(await page.locator('.queue-item[data-state=ready] em').count(),0)
+ assert(!/\d+s\b/.test(await page.locator('.ticket .remaining').innerText()))
  for(const [width,height] of sizes){
    const id=width+'-'+height
    await page.setViewportSize({width,height})
@@ -118,7 +118,8 @@ try{
  assert.equal((await read()).today.lost,game.today.lost)
  await page.keyboard.press('ArrowUp')
  assert.equal(await chosen.innerText(),line[0].customer)
- await page.locator('.in-progress').tap()
+ assert.equal(await page.locator('.take-line').count(),1)
+ await button(line[3].customer+' · In prep').tap()
  assert.equal(await chosen.innerText(),line[3].customer)
  await page.keyboard.press('ArrowDown')
  await page.locator('.queue-item[aria-pressed=true]').focus()
@@ -141,7 +142,7 @@ try{
  assert.deepEqual(refused.inventory,final.inventory)
  assert(validateGame(refused))
  assert.deepEqual(issues,[])
- console.log('Arrow navigation, ticket cycling, safe decline, prep link and resumed service passed')
+ console.log('Arrow navigation, ticket cycling, safe decline, paid pickup and resumed service passed')
 }finally{
  await browser?.close()
  await server.close()

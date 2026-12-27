@@ -6,6 +6,7 @@ import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {createGame,openDay,startOrder,tick,MINUTES_PER_SECOND,validateGame} from '../src/sim/index.ts'
 import {arrive} from '../src/sim/customers.ts'
+import {collectAt} from '../src/sim/checkout.ts'
 import {key} from '../src/state.ts'
 
 const {FRAMES,WEBGL}=process.env
@@ -13,15 +14,17 @@ if(FRAMES)await mkdir(FRAMES,{recursive:true})
 const game=createGame(4)
 assert.equal(openDay(game),null)
 for(let i=0;i<15&&game.orders.length<5;i++)arrive(game)
-const [late,reading,urgent,third]=game.orders
-assert(late.takeaway&&!urgent.takeaway)
-// Start all three together so the first drink is still fresh when the
-// last reaches pickup. Set a three-second deadline on the seated guest.
-const checks=[late,urgent,third]
+const [third,reading,firstUp,late]=game.orders
+assert(third.takeaway&&!firstUp.takeaway)
+// The order with the first predicted collection stays pinned, regardless
+// of how long its guest was willing to wait in the line at the register.
+const checks=[firstUp,late,third]
 for(const o of checks)assert.equal(startOrder(game,o.id),null)
 tick(game,(Math.max(...checks.map(o=>o.readyAt))-game.time)/MINUTES_PER_SECOND)
 assert(checks.every(o=>o.status==='ready'))
-urgent.patience=game.time-urgent.arrivedAt+4.5
+assert(checks.every(o=>o.paid===o.total))
+assert(collectAt(firstUp)<collectAt(third)&&collectAt(third)<collectAt(late))
+assert(collectAt(firstUp)-game.time>1)
 assert(validateGame(game))
 
 const app=await createServer({logLevel:'error',cacheDir:'node_modules/.vite-handoff',
@@ -51,9 +54,9 @@ try{
   const pin=page.locator('.handoff'),selected=page.locator('.speaker span')
   const serves=o=>'Serve '+o.customer
   await button(reading.customer+' · waiting').tap()
-  assert.equal(await pin.getAttribute('aria-label'),serves(urgent))
-  assert.equal(await pin.getAttribute('data-urgent'),'false')
-  assert.equal(await pin.locator('small').innerText(),'')
+  assert.equal(await pin.getAttribute('aria-label'),serves(firstUp))
+  assert.match(await pin.getAttribute('aria-description'),/For here · Paid/)
+  assert.equal(await pin.getAttribute('data-urgent'),null)
   for(const [width,height] of [[1440,900],[768,1024],[667,375],[568,320],[390,844],[320,568]]){
     await page.setViewportSize({width,height})
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
@@ -92,30 +95,30 @@ try{
     await page.clock.install({time:new Date('2026-01-01T08:00:00Z')})
     await page.clock.pauseAt(new Date('2026-01-01T08:00:02Z'))
     await page.locator('.unpause').dispatchEvent('click')
-    await page.clock.runFor(1110)
-    assert.equal(await pin.getAttribute('data-urgent'),'true')
-    assert.equal(await pin.locator('small').innerText(),'2s')
-    await capture('urgent')
+    await page.clock.runFor(380)
+    assert.equal(await pin.getAttribute('data-urgent'),null)
+    assert(!/\d+s\b/.test(await pin.innerText()))
+    await capture('pickup')
     await button('Change speed').dispatchEvent('click')
-    assert.equal(await pin.locator('small').innerText(),'1s')
+    assert.match(await pin.getAttribute('aria-description'),/Paid/)
     await button('Pause').dispatchEvent('click')
-    assert.equal(await pin.getAttribute('data-urgent'),'false')
+    assert.equal(await pin.getAttribute('data-urgent'),null)
   }
   await place()
   assert.equal(await selected.innerText(),reading.customer)
   assert.equal(await pin.getAttribute('aria-label'),serves(third))
   const first=await save()
   assert.equal(first.today.served,1)
-  assert.equal(first.today.sales,urgent.total)
+  assert.equal(first.today.sales,firstUp.total)
   assert.equal(first.today.dining.here,1)
-  assert.equal(first.guests[0].customer,urgent.customer)
-  assert(!first.orders.some(o=>o.id===urgent.id))
+  assert.equal(first.guests[0].customer,firstUp.customer)
+  assert(!first.orders.some(o=>o.id===firstUp.id))
   assert(validateGame(first))
   if(!WEBGL){
     // Keep the message visible while rotating. A sale must never cover
-    // the next urgent customer, pause button, clock, or guest portrait.
+    // the next collection, pause button, clock, or guest portrait.
     const toast=page.locator('.service-toast')
-    assert((await toast.innerText()).includes('Served '+urgent.customer))
+    assert((await toast.innerText()).includes('Served '+firstUp.customer))
     for(const [width,height] of [[1440,900],[920,610],[768,1024],[667,375],[568,320],[390,844],[320,568]]){
       await page.setViewportSize({width,height})
       await page.clock.runFor(150)
@@ -143,8 +146,8 @@ try{
   const paid=await save()
   assert.equal(paid.time,first.time)
   assert.equal(paid.today.served,3)
-  assert.equal(paid.today.sales,urgent.total+third.total+late.total)
-  assert.equal(paid.today.dining.away,1+Number(third.takeaway))
+  assert.equal(paid.today.sales,firstUp.total+third.total+late.total)
+  assert.equal(paid.today.dining.away,Number(third.takeaway)+Number(late.takeaway))
   assert.deepEqual(paid.inventory,game.inventory)
   assert(validateGame(paid))
   await page.reload()
@@ -152,7 +155,7 @@ try{
   assert.equal(await pin.count(),0)
   assert.equal((await save()).money,paid.money)
   assert.deepEqual(errors,[])
-  console.log('Three handoffs in deadline order. Correct seated and to-go sales, selection, pause, save and touch access in six sizes.')
+  console.log('Three handoffs in order of collection. Correct seated and to-go sales, selection, pause, save and touch access in six sizes.')
 }finally{
   await browser?.close()
   await app.close()
