@@ -75,9 +75,8 @@ type RoomView=Stage & Pick<Lens,'camera'|'quality'|'software'>
 export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  const root=l.staticRoot,back=backroom(mode)
  l.config.exterior.value=back?2:1
- // GLTF scans require one request for the manifest, then another
- // round trip for its buffers and images. Let those run while the
- // environment loads and before building the fixtures blocks the worker.
+ // Start scan requests while the environment loads, before the
+ // synchronous fixture build occupies the rendering thread.
  const lightReady=light(l.scene,back,softwareShaders)
  const windowData=back?null:readWindows()
  const palette=back?null:surfaces(g.decor.theme,g.decor.design)

@@ -88,9 +88,17 @@ export function canvasTex(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>v
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  return tex
 }
+// Inline the small JSON descriptors only. This lets GLTFLoader request
+// every referenced scan and mesh before room construction occupies the
+// renderer. The larger assets still load on demand for the chosen decor.
+const manifests=import.meta.env?.BASE_URL?
+ import.meta.glob<string>('/public/mat/*.gltf',{eager:true,query:'?raw',import:'default'}):null
 function modelSource(name:string){
  if(!models.has(name)){
-  models.set(name,new GLTFLoader().loadAsync(url(name+'.gltf')).then(({scene})=>{
+  const reader=new GLTFLoader()
+  const json=manifests?.['/public/mat/'+name+'.gltf']
+  const source=json?reader.parseAsync(json,url('')):reader.loadAsync(url(name+'.gltf'))
+  models.set(name,source.then(({scene})=>{
    scene.traverse(o=>{if(o instanceof T.Mesh){
      o.castShadow=o.receiveShadow=true
      o.userData.shared=true
