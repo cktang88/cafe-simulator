@@ -50,7 +50,7 @@ const surface=/* glsl */`
   if(serviceState.x>.0){
     vec3 s=vEquipmentPoint;
     float stain=0.,chalk=0.,dust=0.;
-    float wear=serviceState.x;
+    float wear=serviceState.x*(.42+.58*serviceState.x);
     vec2 uv=s.xy+vec2(.12*s.y,.052*s.x);
     if(serviceState.w>.5){
       // Spilled matcha falls on the ice lip. Scale collects at the water
@@ -76,8 +76,8 @@ const surface=/* glsl */`
         chalk=.29+.88*cup;
         dust=.57*center;
       }else if(abs(s.z)<.009&&s.y>.08&&s.y<.29&&across<.334+serviceState.y){
-        stain=center*(1.-smoothstep(.091,.232,s.y));
-        chalk=.18*(1.-smoothstep(.117,.24,s.y));
+        stain=.57*center*(1.-smoothstep(.084,.186,s.y));
+        chalk=.21*(1.-smoothstep(.109,.212,s.y));
       }else if(s.y>.211&&s.y<.295&&s.z>.061&&s.z<.193){
         stain=center*.61;
         chalk=.31;
@@ -90,10 +90,18 @@ const surface=/* glsl */`
         stain=.74;
       }
     }
+    // Droplets bead on horizontal steel. A faint tail stretches the
+    // wet ones down the rear panel under the spouts.
+    bool rear=serviceState.w<.5&&abs(s.z)<.009&&s.y>.084;
+    if(rear)uv*=vec2(1.43,1.18);
     vec3 marks=texture2D(servicePattern,uv/.19).rgb;
+    if(rear&&stain>.0){
+      float trail=texture2D(servicePattern,(uv+vec2(.0002,.0022))/.19).r;
+      marks.r=max(marks.r,.32*trail);
+    }
     float site=clamp(marks.r*stain*1.48+marks.b*dust*.75,0.,1.);
     float scale=clamp(chalk*(.11+marks.g*1.45),0.,1.);
-    vec3 deposit=serviceState.w>.5?vec3(.168,.2,.044):vec3(.093,.025,.008);
+    vec3 deposit=serviceState.w>.5?vec3(.168,.2,.044):vec3(.047,.022,.013);
     float light=clamp(dot(outgoingLight,vec3(.39,.65,.08)),.075,.94);
     outgoingLight=mix(outgoingLight,deposit*(.37+.64*marks.b+light),min(.97,site*wear*1.25));
     outgoingLight=mix(outgoingLight,vec3(.8,.69,.58)*(.22+light),scale*wear*.84);

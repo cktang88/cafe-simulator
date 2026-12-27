@@ -71,14 +71,23 @@ function receivingCup(parent:T.Group,g:Game,p:Product,toGo:boolean,seal?:T.MeshS
     const edge=profile.saucer*.001
     if(edge)lathe(wall,shell,[[0,0],[base+.006,0],[edge,.012],[edge-.002,.016],
       [edge*.65,.007],[base+.004,.005],[0,.005]],28)
-    lathe(wall,shell,[[0,.004],[base+.002,.004],[base+.004,floor],
+    lathe(wall,shell,[[0,edge?.004:0],[base+.002,edge?.004:0],[base+.004,floor],
       [profile.radius(.46)*.001+.004,lip*.51],[rim+.004,lip-.009],[rim+.003,lip],
       [rim+.001,lip+.0006],[rim,lip-.004],[base,floor],[0,floor]],28)
     line(wall,shell,[[rim,.8*lip,0],[rim+.017,.82*lip,0],[rim+.022,.61*lip,0],
       [rim+.016,.4*lip,0],[base+.002,.33*lip,0]],.004,6,9)
     batch(wall)
   }
-  if(canPaint())shade(root,0,0,0,shot?.134:.17,shot?.134:.17,.8)
+  if(canPaint()){
+    // At a shallow camera angle the foot can hide the center of the
+    // shadow. Block the LED pool right up to the actual saucer rim and
+    // soften its edge over the surrounding slats.
+    const span=Math.max(profile.saucer*.001,base+.004)
+    const shadow=shade(root,.002,.00023,-.002,2.97*span,2.79*span,.94,.73)
+    shadow.name='Tray contact'
+    const reach=span+.044
+    shade(root,.006,.00008,.003,reach*2.52,reach*2.27,.57,.52)
+  }
   root.name=paper?'Branded takeaway':transfer?'Transfer cup':'Porcelain'
   const crema=mat(0xb05b26,.32)
   const disk=cyl(root,crema,0,floor,0,1,.002,1,24)
