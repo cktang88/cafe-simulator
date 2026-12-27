@@ -719,7 +719,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.replyAge=a.replyAge
     data.engaged=a.engaged
     data.replyStrength=answering?smooth(a.replyAge,0,.23)*(1-smooth(a.replyAge,a.replyLength-.28,a.replyLength)):0
-    const settling=!!data.packing?.collect||!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76
+    // A second tool can start without walking or changing 'tend'.
+    // Keep the reduced-power hand samples in step with a moving prop.
+    const settling=!!data.packing?.collect||!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76||
+      !!data.handTask&&g.time<data.handTask.to
     const interval=!l.quality?.12:a.main?0:(a.turningUntil??0)>now?.035:d>6?.14:d>3?.075:.035
     a.steps+=dt
     const looking=refocus&&(data.atTill||talkingTo||interrupted)
