@@ -19,7 +19,7 @@ import {advanceMorning} from './sim/opening'
 import {remedies} from './sim/remake'
 import {HourBreak} from './FocusHour'
 import {atBreak,keepPlaying,minutesPerSecond,simulate,startShift} from './sim/featured'
-import {atRegister,callAgain,heldPayments,registerLine} from './sim/checkout'
+import {atRegister,awaitingPickup,callAgain,heldPayments,registerLine} from './sim/checkout'
 import {startBatch,takeOrders,tick,MINUTES_PER_SECOND,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishLead,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {clearSketch} from './identity/sketch'
@@ -182,6 +182,11 @@ function App(){
  }
  const go=(t:string)=>{if(editing&&t===(tab||'menu'))return;if(dirty)ask(t);else move(t)}
  const handoff=(order:Order,asIs=false)=>{
+   if(awaitingPickup(g,order)){
+     if(order.calledBackAt===undefined)call(order)
+     else if(paused)pause(false)
+     return
+   }
    // A formerly ready cup can cool while the player reads another order.
    // Only a deliberate choice on its own receipt bypasses the guest's concern.
    if(!asIs&&remedies(g,order)){

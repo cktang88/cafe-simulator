@@ -1,6 +1,6 @@
 import {HourProgress,PlayLength} from './FocusHour'
 import {lull,minutesPerSecond,skipLull} from './sim/featured'
-import {atRegister,collectAt,missed,queueLabel,registerLine} from './sim/checkout'
+import {atRegister,collectAt,awaitingPickup,missed,queueLabel,registerLine} from './sim/checkout'
 import {onRota} from './sim/week'
 import type {Receipt} from './farewell'
 import {StationPractice} from './StationPractice'
@@ -91,6 +91,7 @@ function waitingLong(g:Game,o:Order){
 function freshness(g:Game,o:Order){
  if(missed(g,o))return 'Missed the call'
  if(o.calledBackAt!==undefined)return 'On the way'
+ if(o.missedCall)return 'No answer yet'
  const minutes=Math.max(0,Math.floor(g.time-o.readyAt))
  if(!minutes)return 'Just ready'
  const p=g.products.find(p=>p.id===o.items[0].productId)
@@ -139,8 +140,9 @@ function pinnedPickup(g:Game,ticket:Order|undefined){
  let next:Order|undefined
  for(const o of g.orders){
    if(o===ticket||o.status!=='ready'||o.assigned!=='player')continue
-   const at=remedies(g,o)?o.readyAt:collectAt(o)
-   if(!next||at<(remedies(g,next)?next.readyAt:collectAt(next)))next=o
+   if(awaitingPickup(g,o)&&o.calledBackAt!==undefined)continue
+   const at=remedies(g,o)||missed(g,o)?o.readyAt:collectAt(o)
+   if(!next||at<(remedies(g,next)||missed(g,next)?next.readyAt:collectAt(next)))next=o
  }
  return next
 }
@@ -149,13 +151,16 @@ function Handoff({game:g,ticket,handoff}:Props){
  const order=pinnedPickup(g,ticket)
  if(!order)return null
  const method=order.takeaway?'To go':'For here'
- const issue=remedies(g,order)
+ const recall=awaitingPickup(g,order)
+ const issue=!recall&&remedies(g,order)
+ const label=recall?'Call '+order.customer+' again':issue?'Check '+order.customer+'’s drink':'Serve '+order.customer
+ const other=ticket?.status==='ready'
  return <button key={order.id} className="handoff"
    data-issue={issue?true:undefined} aria-keyshortcuts="Shift+Enter"
-   title={(issue?'Check ':'Serve ')+order.customer+' (Shift + Enter)'}
-   aria-label={issue?'Check '+order.customer+'’s drink':'Serve '+order.customer} aria-description={[method,order.paid!==undefined&&'Paid',freshness(g,order)].filter(Boolean).join(' · ')}
+   title={label+' (Shift + Enter)'}
+   aria-label={label} aria-description={[method,order.paid!==undefined&&'Paid',freshness(g,order)].filter(Boolean).join(' · ')}
    onClick={()=>handoff(order)}>
-   <span>{issue?<Coffee size={14}/>:order.takeaway?<ShoppingBag size={14}/>:<Utensils size={14}/>} {issue?'Check':'Serve'} <small>{order.paid!==undefined?<Check size={14} strokeWidth={2.4}/>:<BellRing size={12}/>}</small></span>
+   <span>{recall?'Call again':issue?'Check cup':other?'Also ready':'Serve'} <small aria-hidden="true">⇧↵</small></span>
    <b data-long={order.customer.length>=9||undefined}>{order.customer}</b>
  </button>
 }
@@ -212,7 +217,9 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  const takeTitle='Charge '+line.map(q=>q.customer).join(', ')+'. Start each order as space opens. (A)'
  const making=g.orders.filter(q=>q.assigned==='player'&&q.status==='making')
  const next=making.reduce<Order|undefined>((a,b)=>!a||b.readyAt<a.readyAt?b:a,undefined)
- const issue=remedies(g,o)
+ const recall=awaitingPickup(g,o)
+ const returningToBar=recall&&o.calledBackAt!==undefined
+ const issue=!recall&&remedies(g,o)
  const until=ownerUntil(g,o)
  const queued=o.passed&&g.staff.some(person=>onDuty(g,person))
  const handover=until?Math.ceil((until-g.time)/minutesPerSecond(g)/speed):0
@@ -305,6 +312,13 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
    </span>
    <div role="progressbar" aria-label="Preparation" aria-valuenow={Math.round(progress)}><span style={{width:progress+'%'}}/></div>
  </div>:
+ returningToBar?<button className="outline wide" onClick={pause} disabled={!paused}>
+   {paused?<><Play size={16}/> Resume pickup</>:'Collecting order…'}
+ </button>:
+ recall?<button className="solid wide recall" onClick={()=>call(o)} aria-keyshortcuts="R"
+   title={'Call '+o.customer+' again (R)'} aria-label={'Call '+o.customer+' again'}>
+   <BellRing size={16}/>Call {o.customer} again
+ </button>:
  issue?<button className="solid wide check-cup" onClick={()=>show('talk')}><Coffee size={18}/>Check drink</button>:
  <div className="ready-actions">
    <button className="solid wide serve" onClick={quick}><HandPlatter size={19}/> Serve {o.customer}</button>
@@ -418,7 +432,7 @@ export function Floor(props:Props){
          e.preventDefault()
          props.batch()
        }
-       if(e.code==='KeyR'&&o.status==='ready'&&!remedies(g,o)){
+       if(e.code==='KeyR'&&o.status==='ready'&&o.calledBackAt===undefined&&(o.missedCall||!remedies(g,o))){
          e.preventDefault()
          props.call(o)
        }
@@ -515,11 +529,11 @@ export function Floor(props:Props){
  <Handoff {...props}/>
  <div className="queue-roll" ref={rail} role="group" aria-label="Order queue" aria-description="Up and down arrows change tickets.">
  {g.orders.map(q=>{
-   const issue=q.status==='ready'&&remedies(g,q)
+   const issue=q.status==='ready'&&!awaitingPickup(g,q)&&remedies(g,q)
    const making=q.status==='making'
    const worker=making&&g.staff.find(s=>s.id===q.assigned)
    const urgent=waitingLong(g,q)
-   const status=issue?'Check drink':q.checkoutAt!==undefined?'Checking out':q.status==='ready'?missed(g,q)?'Call again':q.calledBackAt!==undefined?'On the way':'Ready':q===preferred?'Yours':
+   const status=issue?'Check drink':q.checkoutAt!==undefined?'Checking out':q.status==='ready'?awaitingPickup(g,q)&&q.calledBackAt===undefined?'Call again':q.calledBackAt!==undefined?'On the way':'Ready':q===preferred?'Yours':
      making?barStage(g,q)+' · '+secondsToFinish(g,q,speed)+'s':q.paid!==undefined?'Paid · In line':q.passed&&hired.length?'Passed to team':'Waiting'
    const linked=tray.length>1&&q!==o&&tray.includes(q)
    const groups=groupNumbers(g,q)
