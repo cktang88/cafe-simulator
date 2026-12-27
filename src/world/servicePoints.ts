@@ -47,6 +47,14 @@ export function doseStage(g:Game,o:Order,j:BarJob,p:Product,hot=false,cold=false
   return {stage,tap} as const
 }
 
+export function bakeSlot(g:Game,p:Product){
+  // The case consolidates duplicate trays after filling the domes.
+  // Prefer the stocked tray at eye level. If this was the last
+  // portion, collect it from the near end of that shelf.
+  const {trays}=counterPlan(planDisplay(g,'none'))
+  return trayOrder.find(i=>trays[i]?.product===p)??3
+}
+
 export interface ToolTask{
   tool:BarJob['tool']|'till'
   from:number
@@ -91,16 +99,11 @@ export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
   }
   if(tool==='pack'){
     if(!p||p.category!=='bakery')return
-    // The retail case consolidates duplicate trays after filling the
-    // domes. Prefer the first stocked tray at eye level. If this was
-    // the final portion, collect it from the near end of that shelf.
-    const {trays}=counterPlan(planDisplay(g,'none'))
-    const slot=trayOrder.find(i=>trays[i]?.product===p)??3
-    task.pack={brand:g.brand,toGo:o.takeaway,base:p.base,slot}
+    task.pack={brand:g.brand,toGo:o.takeaway,base:p.base,slot:bakeSlot(g,p)}
     // Use the finishing margin for the paper fold and handoff. Never
     // extend one product's gesture into a second active packing step.
     const next=o.bar?.find(k=>k.tool==='pack'&&k.from>=to)
-    task.to=Math.min(next?.from??Infinity,o.readyAt??to,from+1.04)
+    task.to=Math.min(next?.from??Infinity,o.readyAt||to,from+1.04)
   }
   return task
 }

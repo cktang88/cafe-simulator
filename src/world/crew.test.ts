@@ -242,3 +242,40 @@ test('tongs lift each bake from its stocked tray and clear the shelf before desc
   }
   assert.equal(slots.size,6)
 })
+
+test('a lone barista picks the bake first, then uses the entire walk to set up the drink',()=>{
+  for(const bakeryFirst of [true,false]){
+    const g=createGame(164)
+    hire(g,'jo')
+    openDay(g)
+    const o=g.orders[0]
+    g.orders=[o]
+    o.modifier=''
+    const list=['cookie','chai-hot']
+    if(!bakeryFirst)list.reverse()
+    o.items=list.map(productId=>({...o.items[0],productId,qty:1}))
+    const team=g.staff.filter(e=>e.hired)
+    const job=()=>crewJobs(g,team,new Map()).get('jo')!
+    const approach=job().at
+    o.status='making'
+    o.assigned='jo'
+    o.startedAt=g.time
+    Object.assign(o,barPlan(g,o,'jo',4))
+    o.readyAt=g.time+o.duration
+    const pack=o.bar!.find(j=>j.tool==='pack')!
+    assert.equal(pack.from,g.time)
+    assert.equal(job().task?.to,pack.to)
+    assert.deepEqual(job().at,approach)
+    g.time=pack.to
+    assert.equal(job().work,'tend')
+    assert(!job().task)
+    const setup=job().at
+    assert(setup.x< -1)
+    g.time=o.bar!.find(j=>j.tool==='steam')!.from
+    assert.deepEqual(job().at,setup)
+    g.time=o.readyAt-.01
+    assert.equal(job().product?.id,'chai-hot')
+    assert.equal(job().work,'brew')
+    assert.deepEqual(job().at,setup)
+  }
+})

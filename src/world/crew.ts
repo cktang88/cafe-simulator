@@ -1,9 +1,9 @@
 import * as T from 'three'
-import type {Employee,Game,Product} from '../sim'
+import type {Employee,Game,Order,Product} from '../sim'
 import {drinkStation} from '../sim/equipment'
 import {planStaff,ringing} from '../sim/service'
 import {activeCup,cupRecipe} from './activeCup'
-import {assembleAtBar,needsWand,usesBlender,toolTask,type ToolTask} from './servicePoints'
+import {assembleAtBar,bakeSlot,needsWand,usesBlender,toolTask,type ToolTask} from './servicePoints'
 import {batch,cyl,dispose,lathe,line,mat,rod} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
 import type {Work} from './people'
@@ -31,6 +31,19 @@ const bar=[compact.map(near),wide.map(near)]
 const tea=[{x:.165,z:3.215,yaw:0},{x:.876,z:2.99,yaw:0},{x:-.739,z:2.99,yaw:-.16}]
 const blending=[{x:-.765,z:3.215,yaw:-.06},tea[0],tea[1]]
 
+// A lone barista finishes the last pastry and walks away before
+// drink setup begins. Keep that choice even if a second employee
+// clocks in during the drink. Older orders may overlap shot and pack.
+function packedFirst(order:Order){
+  if(!order.bar)return false
+  let last=-Infinity,first=Infinity
+  for(const j of order.bar){
+    if(j.tool==='pack')last=Math.max(last,j.to)
+    else first=Math.min(first,j.from)
+  }
+  return Number.isFinite(last)&&Number.isFinite(first)&&first>last+.05
+}
+
 // Walk to the right station as the owner considers a ticket. A forecast
 // never takes stock or starts service. The actual assignment has priority.
 export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
@@ -56,8 +69,8 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   const free=active.find(a=>!a.order&&a.employee.role==='cashier')
     ??active.find(a=>!a.order&&a.employee.role==='all-rounder')
   const mixed=active.find(a=>a.order?.bar?.some(j=>j.tool==='pack')&&
-    a.order.bar.some(j=>j.tool!=='pack'))?.order
-  const pack=mixed?.bar?.find(j=>j.tool==='pack')
+    a.order.bar.some(j=>j.tool!=='pack')&&!packedFirst(a.order))?.order
+  const pack=mixed?.bar?.find(j=>j.tool==='pack'&&j.to>g.time)??mixed?.bar?.findLast(j=>j.tool==='pack')
   if(free&&mixed&&pack){
     const product=cupRecipe(g,mixed,pack.cup)
     const task=toolTask(g,mixed,pack,product),at=pick(task)
@@ -76,7 +89,8 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     let job=activeCup(order,g.time)
     const bag=order.bar?.find(j=>j.tool==='pack')
     if(!job&&bag&&order.bar?.every(j=>j.tool==='pack'))job=order.bar.at(-1)
-    if(bag&&order.bar?.some(j=>j.tool!=='pack')){
+    const solo=packedFirst(order)
+    if(bag&&!solo&&order.bar?.some(j=>j.tool!=='pack')){
       // The bag can be picked up after the drinks if no colleague can
       // help. Avoid a metre-long dash away from a running machine.
       const drinks=order.bar!.filter(j=>j.tool!=='pack')
@@ -95,8 +109,20 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
       }
       if(next)job=next
     }
-    const product=cupRecipe(g,order,job?.cup??0)
+    // If no one is covering the display, face the correct tray while
+    // the guest is still deciding. Then use the full transit interval
+    // for the walk to the drink instead of replaying a completed pack.
+    let forecast
+    if(!order.assigned&&!free){
+      for(const item of order.items){
+        const p=g.products.find(q=>q.id===item.productId)
+        if(p?.category==='bakery'){forecast=p;break}
+      }
+    }
+    const last=order.bar?.reduce((a,b)=>a.to>b.to?a:b)
+    const product=forecast??cupRecipe(g,order,job?.cup??last?.cup??0)
     const packing=job?.tool==='pack'?toolTask(g,order,job,product):undefined
+    if(packing&&solo)packing.to=job!.to
     let places:Pose[]
     // With a wide machine, cross to the outer wand while the shot
     // runs. Stay there to finish and pour the drink.
@@ -119,6 +145,7 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
       }
     }
     if(places===coffee&&order.assigned&&!order.bar)places=triple?wide:compact
+    if(forecast)places=[shelves[bakeSlot(g,forecast)%3],till,coffee[1]]
     const at=places.find(clear)!
     // A running machine already has its own vessel. Only a finishing
     // gesture carries a tray. Legacy jobs retain their original poses.
