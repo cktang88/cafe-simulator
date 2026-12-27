@@ -37,10 +37,12 @@ test('each live head follows its own ticket, shot time, and real grinder queue',
     assert(mill.visible)
     assert(!warm.visible)
     assert(!heads.some(h=>h.visible))
+    // With fewer heads the next dose waits until the running pump
+    // nearly finishes. On a triple the last basket is already locked in.
     g.time+=[.64,.57,.51][count-1]
     assert.equal(bar.sync(),true)
     assert.equal(bar.sync(),false)
-    assert(!mill.visible)
+    assert.equal(mill.visible,count<3)
     const expected=pouring(g)
     assert.equal(expected.length,count)
     for(const [i,head] of heads.entries()){
@@ -51,9 +53,22 @@ test('each live head follows its own ticket, shot time, and real grinder queue',
       const jet=head.getObjectByName('Split extraction') as Mesh
       for(const attr of Object.values(jet.geometry.attributes))assert(attr.array.every(Number.isFinite))
     }
-    g.time=g.orders[0].bar!.find(j=>j.tool==='group')!.to+.01
+    const jobs=g.orders.flatMap(o=>o.bar!)
+    const end=g.orders[0].bar!.find(j=>j.tool==='group')!.to
+    g.time=end+.01
     assert(bar.sync())
     assert(!heads[0].visible)
+    // Keep each stream and the real grinder in sync across every
+    // occupation interval including the rinse gap after extraction.
+    for(const time of jobs.map(j=>(j.from+j.to)/2).sort((a,b)=>a-b)){
+      g.time=time
+      bar.sync()
+      assert.equal(mill.visible,jobs.some(k=>k.tool==='grind'&&k.from<=g.time&&g.time<k.to))
+      for(const [i,head] of heads.entries()){
+        const active=jobs.some(k=>k.tool==='group'&&k.lane===i&&k.from<=g.time&&g.time<k.to)
+        assert.equal(head.visible,active)
+      }
+    }
     g.time+=6
     bar.sync()
     assert(!heads.some(h=>h.visible))
