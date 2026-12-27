@@ -7,6 +7,8 @@ import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {createGame,openDay,setHouse,startOrder,finishOrder,validateGame} from '../src/sim/index.ts'
 import {bookPickup} from '../src/sim/customers.ts'
+import {collectAt} from '../src/sim/checkout.ts'
+import {MINUTES_PER_SECOND} from '../src/sim/catalog.ts'
 import {amountDue,spoken} from '../src/sim/cupCheck.ts'
 import {respond} from '../src/sim/dialogue.ts'
 import {preparation} from '../src/sim/preparation.ts'
@@ -164,8 +166,20 @@ async function check(){
     await page.reload()
     await scene()
     assert.deepEqual(await state(),fixed)
+    // The real pickup window is shorter than a congested browser's
+    // click retry. Drive the clock up to the lift, pause, then use an
+    // ordinary pointer click to verify the actual mobile hit target.
+    await page.clock.install({time:new Date('2026-01-01T08:00:00Z')})
+    await page.clock.pauseAt(new Date('2026-01-01T08:00:02Z'))
+    await click('Resume')
+    const ready=Math.ceil((fixed.orders[0].readyAt-fixed.time)*1000/MINUTES_PER_SECOND)+250
+    await page.clock.runFor(ready)
+    await button('Pause').click()
+    await capture('replacement-ready')
+    await page.clock.resume()
+  }else{
+    await click('Resume')
   }
-  await click('Resume')
   await click('Serve '+o.customer)
   const sold=await state()
   assert(validateGame(sold))
@@ -174,6 +188,24 @@ async function check(){
   assert.equal(sold.visits[o.customer].remedy,'remake')
 
   if(!live){
+    // A guest who comes over on their own must receive the same
+    // replacement and pay for the original order only once.
+    await page.evaluate(game=>localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'})),fixed)
+    await page.reload()
+    await scene()
+    await page.clock.pauseAt(new Date('2026-01-01T09:00:00Z'))
+    await click('Resume')
+    await page.clock.runFor(Math.ceil((collectAt(fixed.orders[0])-fixed.time)*1000/MINUTES_PER_SECOND)+300)
+    await button('Pause').click()
+    await page.clock.resume()
+    const collected=await state()
+    assert(validateGame(collected))
+    assert.equal(collected.today.served,1)
+    assert.equal(collected.today.sales,sold.today.sales)
+    assert.equal(collected.today.waste,sold.today.waste)
+    assert.equal(collected.visits[o.customer].remedy,'remake')
+    assert.equal(collected.inventory.cups.qty,sold.inventory.cups.qty)
+
     // Leave the last milk on hand for the next guest in line.
     await page.evaluate(game=>localStorage.setItem('cafedays.state.v1',JSON.stringify({game,stage:'play'})),disabled)
     await page.reload()
