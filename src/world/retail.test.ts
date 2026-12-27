@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
 import * as T from 'three'
-import {createGame,editProduct} from '../sim'
+import {createGame,editProduct,orderMerch} from '../sim'
 import {oak} from '../sim/design'
 import {setSpotlight} from '../sim/merchandising'
 import {dispose,mat} from './build'
@@ -120,8 +120,13 @@ test('rapid edits retire old prints without replacing a newer live design',async
   let textureFreed=false,bufferFreed=false
   cup.material.map!.addEventListener('dispose',()=>{textureFreed=true})
   cup.addEventListener('dispose',()=>{bufferFreed=true})
+  const mug=g.products.find(p=>p.id==='mug')!
+  assert.ok(editProduct(g,mug.id,{edition:{style:'symbol'}}),'stock in hand still carries its original print')
+  assert.equal(sync(),false)
   for(const style of ['symbol','house','symbol'] as const){
-    assert.equal(editProduct(g,'mug',{edition:{style,ink:style==='symbol'?'#1a2234':'#eecc99'}}),null)
+    mug.stock=0 // last item sold before the next print run
+    assert.equal(editProduct(g,mug.id,{edition:{style,ink:style==='symbol'?'#1a2234':'#eecc99'}}),null)
+    assert.equal(orderMerch(g,mug.id,4),null)
     assert.equal(sync(),true)
   }
   assert.ok(textureFreed&&bufferFreed)
