@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {pickupMark,pickupSide} from './orderView'
+import {lookAlongPass,pickupMark,pickupSide} from './orderView'
 
 test('the pickup camera follows the selected person and waits for them to actually step aside',()=>{
   const actors=new T.Group()
@@ -27,4 +27,21 @@ test('the pickup camera follows the selected person and waits for them to actual
   assert(pickupSide(actors,'Dana'))
   guest.position.z=-1.8
   assert(!pickupSide(actors,'Dana'))
+})
+
+test('look down the pickup queue for a called guest while the next customer orders',()=>{
+  const actors=new T.Group(),p=new T.Group()
+  actors.add(p)
+  Object.assign(p.userData,{customer:'Marco',member:0,ready:true,activity:'waiting'})
+  p.position.set(1.14,0,-2.113)
+  assert.deepEqual(lookAlongPass(actors,'Marco'),{x:1.14,z:-2.113})
+  assert.equal(lookAlongPass(actors,'Andy'),undefined)
+  p.userData.ready=false
+  assert.equal(lookAlongPass(actors,'Marco'),undefined)
+  p.userData.ready=true
+  p.userData.activity='moving'
+  assert.equal(lookAlongPass(actors,'Marco'),undefined)
+  p.userData.activity='waiting'
+  p.position.set(.624,0,-.91)
+  assert.equal(lookAlongPass(actors,'Marco'),undefined)
 })

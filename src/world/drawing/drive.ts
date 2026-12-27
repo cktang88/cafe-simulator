@@ -7,7 +7,7 @@ import type {sound as audio} from '../../audio'
 import type {ShowMovement} from '../walkRender/view'
 import {aim,type View} from '../room'
 import {conversationView} from '../conversationView'
-import {pickupMark,pickupSide} from '../orderView'
+import {lookAlongPass,pickupMark,pickupSide} from '../orderView'
 import {makePicker,type Spot} from '../places'
 import {focusBack} from '../backView'
 import {visit as walkingVisit} from '../walkRender/visit'
@@ -91,11 +91,22 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       else {l.camera.fov=l.camera.aspect<1?79:65;l.camera.updateProjectionMatrix()}
     }
     const aside=!free&&v==='floor'&&!!o&&pickupSide(l.actors,o.customer)
-    const newView=[v,!free&&!!o,aside,free,JSON.stringify(host.frame().backFocus)].join()
+    const pass=!free&&v==='floor'&&o?.status==='ready'&&lookAlongPass(l.actors,o.customer)
+    const newView=[v,!free&&!!o,aside,pass&&o?.id,free,JSON.stringify(host.frame().backFocus)].join()
     if(lastView!==newView){
       conversation.restore()
       aim(l,v,!free&&!!o,w,h)
       if(aside)l.camera.position.x+=pickupMark.x
+      if(pass){
+        const eye=l.camera.position
+        // Sight along the front edge of the pastry case. The brass
+        // frame would cut across the guest's eyes from behind the glass.
+        eye.set(pass.x+Math.max(.79,(-.589-pass.z)*.91),1.69,-.589)
+        l.camera.lookAt(pass.x,1.486,pass.z)
+        l.config.focus.value=Math.hypot(eye.x-pass.x,eye.z-pass.z)
+        if(h>w)l.camera.fov=61
+        l.camera.updateProjectionMatrix()
+      }
       if(free){
         l.camera.position.y=1.615
         l.camera.fov=l.camera.aspect<1?79:65
