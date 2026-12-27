@@ -1,3 +1,4 @@
+import {utilities,utilityRate,includedHours} from './openCosts'
 import {validDeliveries} from './deliveries'
 import {validBar} from './barFlow'
 import {resting} from './week'
@@ -206,6 +207,8 @@ function validHour(g:Game,l:Ledger){
 
 function validLedger(g: Game, l: Ledger, day: number): boolean {
   return plain(l) && l.day === day && validHour(g,l) && validReferral(g,l) && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+    (l.power===undefined||dollars(l.power,.01,Math.min(l.other,(MAX_HOUR-MIN_HOUR-includedHours)*utilityRate))&&
+      (day<g.day||g.phase==='report'&&l.power===utilities(g)))&&
     (l.lastCall===undefined||numeric(l.lastCall,MIN_HOUR*60,MAX_HOUR*60)&&
       (day<g.day||(g.phase==='closing'||g.phase==='report')&&l.lastCall>=g.openHour*60&&l.lastCall<=Math.min(g.time,g.closeHour*60)))&&
     (l.hours===undefined||plain(l.hours)&&(day<g.day||g.phase==='report')&&

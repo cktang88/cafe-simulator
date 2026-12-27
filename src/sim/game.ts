@@ -118,7 +118,7 @@ function settle(g: Game): void {
     bakery:cents(afterBakery - beforeClose),
     pantry:cents(g.today.waste - afterBakery),
   }
-  const {wages, interest} = fixedCosts(g)
+  const {wages, interest, power} = fixedCosts(g)
   spend(g,'rent',RENT)
   spend(g,'wages',wages)
   recordAttendance(g)
@@ -128,6 +128,10 @@ function settle(g: Game): void {
   }
   restoreRota(g)
   if (interest) spend(g,'other',interest)
+  if(power){
+    g.today.power=power
+    spend(g,'other',power)
+  }
   settleSupplier(g)
   if (g.budget && spending(g.today) > g.budget) {
     log(g, `Spending exceeded today's target by ${money(spending(g.today) - g.budget)}.`, 'loss')

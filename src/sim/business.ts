@@ -1,3 +1,4 @@
+import {utilities} from './openCosts'
 import {postAds} from './footfall'
 import {onRota,resting,weekdays} from './week'
 import {calledIn,scheduled} from './callOut'
@@ -203,10 +204,11 @@ export function extendShift(g:Game,id:string,confirmation:string):Result{
   return null
 }
 
-export function fixedCosts(g: Game) {
+export function fixedCosts(g: Game,doors?:number) {
   const wages = projectedWages(g)
   const interest = cents(g.loan * INTEREST)
-  return {wages, interest, total:cents(RENT + wages + interest)}
+  const power=utilities(g,doors)
+  return {wages, interest, power, total:cents(RENT + wages + interest + power)}
 }
 
 // About 59% of drinks leave in disposable cups across a sample of 140
