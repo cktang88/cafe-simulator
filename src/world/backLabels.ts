@@ -2,6 +2,7 @@ import {canPaint} from '../paint'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { deliveryTime, manifest, packsShort } from '../sim/deliveries'
+import { money } from '../sim/common'
 import { ingredients } from '../sim/catalog'
 import type { Game } from '../sim/types'
 import type { ShelfCard } from './backView'
@@ -24,6 +25,81 @@ export function shelfLabel(g:Game,id:string){
   return {name:names[id],total:stock.qty>0 ? total : 'Empty',
     date:oldest ? oldest===g.day+1 ? 'Today' : 'D'+(oldest-1) : '',
     urgent:!stock.qty || oldest===g.day+1}
+}
+
+// The paper pad beside the twine has a free strip on the tablet atlas.
+// One small plane is enough for a live copy of the supplier docket.
+function docket(c:CanvasRenderingContext2D,g:Game,ink:string,booked:ReturnType<typeof manifest>){
+  const tomorrow='DAY '+(g.day+1)
+  const prints=g.deliveries?.filter(d=>d.kind==='print')??[]
+  const lines=[
+    ...booked.map(d=>[d.count+' × '+names[d.id],d.due===null?tomorrow:deliveryTime(d.due)]),
+    ...prints.map(d=>[d.count+' × '+g.products.find(p=>p.id===d.id)!.name,tomorrow]),
+  ]
+  const paid=lines.length>0
+  if(!paid)for(const i of ingredients){
+    const packs=packsShort(g,i)
+    if(packs)lines.push([packs+' × '+names[i.id],money(packs*i.cost)])
+  }
+  c.save()
+  c.translate(298,6*cardHeight+2)
+  const stock=c.createLinearGradient(0,0,428,172)
+  stock.addColorStop(0,'#f7efd9')
+  stock.addColorStop(.58,'#efe3cb')
+  stock.addColorStop(1,'#f9eed4')
+  c.fillStyle=stock
+  c.fillRect(-2,-2,432,176)
+  c.fillStyle=ink
+  c.font='bold 22px Georgia, serif'
+  c.fillText(paid?'Delivery docket':'Stock check',17,27,201)
+  c.font='bold 16px monospace'
+  c.fillText('DAY '+g.day,230,26,76)
+  for(let row=0;row<4;row++){
+    const y=36+row*31
+    c.fillStyle='#b59b7d'
+    c.fillRect(16,y,294,1.5)
+    const line=lines[row]
+    if(!line)continue
+    c.fillStyle='#2c241a'
+    c.font='bold 18px monospace'
+    c.fillText(row===3&&lines.length>4?'+'+(lines.length-3)+' more':line[0],18,y+23,178)
+    c.textAlign='right'
+    if(row<3||lines.length<=4)c.fillText(line[1],305,y+23,99)
+    c.textAlign='left'
+  }
+  if(!lines.length){
+    c.font='italic 20px Georgia, serif'
+    c.fillStyle=ink
+    c.fillText('Shelves at target',18,59,270)
+  }
+  c.translate(365,82)
+  c.rotate(-.14)
+  const stampColor=paid?'#a74c30':ink
+  c.strokeStyle=stampColor
+  c.lineWidth=3
+  for(const radius of [43,48]){
+    c.beginPath()
+    c.arc(0,0,radius,0,2*Math.PI)
+    c.stroke()
+  }
+  c.fillStyle=stampColor
+  c.font='bold 23px Georgia, serif'
+  c.textAlign='center'
+  c.fillText(paid?'PAID':'FILE',0,7,71)
+  c.fillRect(-29,-16,58,2)
+  c.fillRect(-29,14,58,2)
+  c.restore()
+  // A fixed speckle interrupts the stamp and the wood pulp alike. No
+  // additional textures or changes to the café's random stream.
+  let seed=26411
+  const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  c.save()
+  c.translate(298,6*cardHeight+2)
+  c.fillStyle='#87572722'
+  for(let k=0;k<600;k++)c.fillRect(noise()*426,noise()*170,1.5+noise()*3,.7)
+  c.fillStyle='#f6e9d293'
+  for(let k=0;k<500;k++)c.fillRect(303+noise()*117,28+noise()*100,1+noise()*2,1)
+  c.restore()
 }
 
 function print(c:CanvasRenderingContext2D,g:Game,selected?:string){
@@ -68,7 +144,9 @@ function print(c:CanvasRenderingContext2D,g:Game,selected?:string){
   const due=ingredients.filter(i=>packsShort(g,i)>0)
   const shortfall=due.reduce((total,i)=>total+packsShort(g,i)*i.cost,0)
   const booked=manifest(g)
+  docket(c,g,ink,booked)
   const incoming=booked.reduce((n,d)=>n+d.count,0)
+  const printing=g.deliveries?.reduce((total,d)=>total+(d.kind==='print'?d.count:0),0)??0
   c.save()
   c.translate(0,6*cardHeight)
   c.fillStyle='#102f27'
@@ -78,9 +156,10 @@ function print(c:CanvasRenderingContext2D,g:Game,selected?:string){
   c.fillText('ORDERS     /     DAY '+g.day,16,27)
   c.fillStyle='#fff2db'
   c.font='bold 41px sans-serif'
-  c.fillText(incoming?deliveryTime(booked[0].due):'$'+shortfall.toFixed(2),16,81,254)
+  c.fillText(incoming||printing?deliveryTime(booked[0]?.due??null):'$'+shortfall.toFixed(2),16,81,254)
   c.font='bold 18px sans-serif'
-  c.fillText(incoming?incoming+(incoming===1?' pack on order':' packs on order'):due.length?due.length+' to replenish':'Shelves filled',16,110)
+  const pending=[incoming&&incoming+(incoming===1?' pack':' packs'),printing&&printing+' in print'].filter(Boolean)
+  c.fillText(pending.length?pending.join(' · '):due.length?due.length+' to replenish':'Shelves filled',16,110,252)
   c.fillStyle='#89baa0'
   c.fillRect(16,126,256,2)
   c.fillStyle='#fff1d6'
@@ -144,6 +223,12 @@ export function stockLabels(b:Shop,g:Game,scope:'stock'|'cold'|'dry'|'desk'='sto
       (2+uv.getY(i)*172)/(rows*cardHeight))
     screen.translate(0,0,.017).rotateX(-.425).rotateY(.138).translate(.771,1.085,-2.072)
     parts.push(screen)
+    const sheet=new T.PlaneGeometry(.286,.115)
+    const paper=sheet.attributes.uv
+    for(let i=0;i<paper.count;i++)paper.setXY(i,(298+paper.getX(i)*428)/(columns*cardWidth),
+      (2+paper.getY(i)*172)/(rows*cardHeight))
+    sheet.rotateX(-half).rotateY(-.14).translate(-.595,.9614,-1.901)
+    parts.push(sheet)
     // Place the print on each actual carton face, clearing the tape seam
     // and barcode already modeled on the smaller dispatch labels.
     for(const [x,y,z,d,angle,width] of [
@@ -161,7 +246,9 @@ export function stockLabels(b:Shop,g:Game,scope:'stock'|'cold'|'dry'|'desk'='sto
   labels.userData.noBake=true
   labels.receiveShadow=true
   b.root.add(labels)
-  b.watch(()=>JSON.stringify([g.brand,g.day,g.autoRestock,g.deliveries,b.focus?.item,ingredients.map(i=>{
+  b.watch(()=>JSON.stringify([g.brand,g.day,g.autoRestock,g.deliveries,
+    g.deliveries?.filter(d=>d.kind==='print').map(d=>g.products.find(p=>p.id===d.id)?.name),
+    b.focus?.item,ingredients.map(i=>{
     const s=g.inventory[i.id]
     return [s.qty,s.par,s.lots[0]?.expires]
   })]),()=>{

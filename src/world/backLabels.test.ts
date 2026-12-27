@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
-import { buyStock, createGame, ingredients, openDay, tick } from '../sim'
+import { buyStock, createGame, editProduct, ingredients, openDay, orderMerch, tick } from '../sim'
 import { Shop } from './backKit'
 import { shelfLabel, stockLabels } from './backLabels'
 import { focusBack, stockBays, type StockBay } from './backView'
@@ -47,6 +47,12 @@ test('the receiving tablet updates on booking and shelf labels wait for physical
   tick(g,6)
   assert.equal(root.userData.syncBack(),true)
   assert.equal(shelfLabel(g,'oat').total,'3,000 ml')
+  assert.equal(orderMerch(g,'mug',2),null)
+  assert.equal(root.userData.syncBack(),true)
+  assert.equal(root.userData.syncBack(),false)
+  assert.equal(editProduct(g,'mug',{name:'Field mug'}),null)
+  assert.equal(root.userData.syncBack(),true)
+  assert.equal(root.userData.syncBack(),false)
 })
 
 test('sliding bin lids and depleted cups, matcha and syrup update in the original batches',()=>{

@@ -1,6 +1,7 @@
 /** Use the bare-three CLI from the repository root. ROOM can be kitchen or stock. */
 import * as T from 'three'
 import {readFileSync, existsSync} from 'node:fs'
+import {buyStock,createGame,openDay,orderMerch} from '../src/sim/index.ts'
 import {makeKitchen, makeStock} from '../src/world/back.ts'
 import {applyAOBytes} from '../src/world/backAO.ts'
 import {light} from '../src/world/light.ts'
@@ -12,7 +13,14 @@ export default async () => {
   const q=(process.env.TARGET??'0,1.25,-1.25').split(',').map(Number)
   camera.position.fromArray(p)
   camera.lookAt(new T.Vector3().fromArray(q))
-  const room=process.env.ROOM==='stock'?makeStock():makeKitchen()
+  const game=createGame()
+  if(process.env.DELIVERIES){
+    openDay(game)
+    buyStock(game,'oat',1,'courier')
+    buyStock(game,'beans',2)
+    orderMerch(game,'mug',8)
+  }
+  const room=process.env.ROOM==='stock'?makeStock(game):makeKitchen()
   const file='public/back/'+room.name+'.ao'
   if (existsSync(file) && !process.env.NOBake) {
     const bytes=readFileSync(file)
