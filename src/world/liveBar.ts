@@ -6,6 +6,7 @@ import {cupRecipe} from './activeCup'
 import {panelReflection,type MirrorCup} from './liveReflection'
 import {batch,box,cyl,dispose,group,lathe,line,mat,place,shade,shape,vec} from './build'
 import {barLayout,coffeeAnchors} from './barLayout'
+import {pitcherY,pitcherZ,pitcherX,pitcherYaw,pitcherRoll} from './stationMotion'
 import {espressoSpout,espressoTrayY} from './barMachine'
 import {espressoTint,grains,steam} from './prepFlow'
 import {instrument} from './prepTools'
@@ -210,19 +211,18 @@ function pump(root:T.Group,g:Game,x:number){
 }
 
 function milkWand(parent:T.Group,x:number){
-  const root=group(parent,x,.084,.206)
+  const root=group(parent,x,pitcherY,pitcherZ)
   root.name='Steam milk'
   root.visible=false
-  place(root,instrument('pitcher'),0,0,0,x<0?Math.PI+.78:-.78)
+  place(root,instrument('pitcher'),0,0,0,pitcherYaw(x))
   const milk=cyl(root,mat(0xfff8e6,.39),0,.055,0,.035,.004,.035,28)
   const haze=steam(root,.041),surface=new T.Vector3()
   return (progress:number)=>{
     root.visible=progress>=0
     if(!root.visible)return
-    const phase=progress*Math.PI*8
     milk.position.y=.054+.025*progress
-    root.position.x=x+.002*Math.cos(phase)
-    root.rotation.z=.025*Math.sin(phase)
+    root.position.x=pitcherX(x,progress)
+    root.rotation.z=pitcherRoll(progress)
     haze(surface.set(0,milk.position.y,0),progress*3.1,1.7)
   }
 }

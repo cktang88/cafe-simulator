@@ -10,6 +10,7 @@ import {expression} from './expression'
 import {skinLight} from './skinLight'
 import {handTone} from './handTone'
 import {workPose} from './workPose'
+import {stationPose} from './stationPose'
 import {seatPose} from './seatPose'
 import {guestPose} from './guestPose'
 import {settle} from './guestMotion'
@@ -510,6 +511,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     actions: [rest, chat, motion('prepare'), motion('work')],
     weights: new Float32Array(4),
     aim: workPose(actor,root.userData.whiskOffset,index),
+    equipment:stationPose(root,actor),
     mix: 0, brew: 0,
     fallback: index % 2 ? 'brew' : 'mix',
   } : undefined
@@ -555,8 +557,8 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     const planted = (1 - step) * standing
     if (duties) {
       const mode: Work = root.userData.work ?? duties.fallback
-      const job = mode === 'brew' || mode === 'tend' ? 2 : mode === 'mix' ? 3 : 0
-      const speak = mode === 'cash' ? .16 + .67 * gesture : mode === 'idle' ? .48 * gesture : 0
+      const job = root.userData.handTask ? 0 : mode === 'brew' || mode === 'tend' ? 2 : mode === 'mix' ? 3 : 0
+      const speak = root.userData.handTask ? 0 : mode === 'cash' ? .16 + .67 * gesture : mode === 'idle' ? .48 * gesture : 0
       const t = age === 0 ? 1 : 1 - Math.exp(-5.9 * dt)
       // A default portrait capture has no equipment in hand. Only reach
       // for a cup once the station has actually requested that task.
@@ -573,10 +575,13 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
       blend(chat, gesture * planted)
     }
     pastime?.restore()
+    duties?.equipment.restore()
     mixer.update(dt)
     if (duties) {
+      duties.equipment.capture()
       const mix = duties.mix * planted, brew = duties.brew * planted
       duties.aim(mix, brew, time)
+      duties.equipment.pose(dt,time,planted)
       root.userData.workBlend = root.userData.work === 'mix' ? mix : root.userData.work === 'brew' ? brew : 0
     }
     if(pastime)root.userData.speech=speech

@@ -1,0 +1,147 @@
+import * as T from 'three'
+import {coffeeAnchors} from './barLayout'
+import {registerPosition} from './places'
+import {barX,barY,teaX,teaY,teaZ,type ToolTask} from './servicePoints'
+
+// Pitcher motion in the machine's frame. The same small rocking motion
+// drives the visible steel jug, its milk surface and the operator's grip.
+export const pitcherY=.084,pitcherZ=.206
+export const pitcherYaw=(x:number)=>x<0?Math.PI+.78:-.78
+export const pitcherX=(x:number,t:number)=>x+.002*Math.cos(t*Math.PI*8)
+export const pitcherRoll=(t:number)=>.025*Math.sin(t*Math.PI*8)
+
+const {smoothstep}=T.MathUtils
+const {cos,sin}=Math
+export type Grip='rest'|'support'|'cup'|'handle'|'shot'|'point'|'wood'
+export class Palm{
+  target=new T.Vector3()
+  along=new T.Vector3()
+  normal=new T.Vector3()
+  grip:Grip='rest'
+  constructor(readonly sign:number){}
+  place(grip:Grip,x:number,y:number,z:number){
+    this.grip=grip
+    this.target.set(x,y,z)
+    return this
+  }
+  // A gripped shaft should run across the palm, parallel to the
+  // knuckle line. Project the fingers onto its perpendicular plane.
+  shaft(x:number,y:number,z:number,ax:number,ay:number,az:number){
+    this.normal.set(ax,ay,az).normalize()
+    this.along.set(x,y,z).projectOnPlane(this.normal)
+    this.normal.cross(this.along)
+  }
+  axes(x:number,y:number,z:number,nx:number,ny:number,nz:number){
+    this.along.set(x,y,z)
+    this.normal.set(nx,ny,nz)
+  }
+}
+
+export class StationMotion{
+  readonly left=new Palm(1)
+  readonly right=new Palm(-1)
+  readonly gaze=new T.Vector3()
+  private origin=new T.Vector3()
+  private inverse=new T.Quaternion()
+  private point=new T.Vector3()
+
+  // Work in the worker's local frame, following the final few degrees
+  // of the turn. Hands should stay on the fixed controls during a pivot.
+  private local(x:number,y:number,z:number){
+    return this.point.set(x,y,z).sub(this.origin).applyQuaternion(this.inverse)
+  }
+  private rest(hand:Palm,t:number){
+    const s=hand.sign
+    hand.place('rest',s*(.171+.008*cos(t)),1.166+.007*sin(t),.318)
+      .axes(-.47*s,-.41,.81,-s,-.58,-.31)
+  }
+
+  lean=0
+  lateral=0
+  at(root:T.Group,task:ToolTask,t:number,time:number){
+    this.origin.copy(root.position)
+    this.inverse.copy(root.quaternion).invert()
+    const {left,right,gaze}=this
+    this.lean=.28
+    this.lateral=0
+    this.rest(left,time)
+    this.rest(right,time+2)
+    const {tool,level,lane}=task
+    if(tool==='grind'){
+      const x=barX+coffeeAnchors(level).grinder
+      // The fork bears the weight. Hold the wood behind the metal
+      // ferrule and look at the mound forming under the chute.
+      const p=this.local(x+.094,barY+.1166,.19)
+      this.lean=level===1?.671:.621
+      this.lateral=level===1?.32:.151
+      left.place('wood',p.x,p.y,p.z).shaft(-.66,-.11,.75,.754,.008,.657)
+      gaze.copy(this.local(x,barY+.14,.065))
+    }else if(tool==='group'){
+      const {group}=coffeeAnchors(level,lane)
+      const x=barX+group,side=group>0?1:-1
+      const filter=side<0?right:left,key=side<0?left:right
+      const a=side*(group===0?.39:.25),r=.134*cos(.195)
+      const p=this.local(x+side*.002+r*sin(a),barY+.265-.134*sin(.195),.16+r*cos(a))
+      this.lateral=T.MathUtils.clamp(.41*p.x,-.22,.22)
+      this.lean=.385
+      // Firm the handle, touch the illuminated key, then watch the
+      // streams. A distant head can run unattended on a wide machine.
+      if(Math.abs(p.x)<.4){
+        filter.place('wood',p.x,p.y,p.z).shaft(-side*cos(a),.126,Math.abs(sin(a)),
+          Math.abs(sin(a))*cos(.195),side*sin(.195),side*cos(a)*cos(.195))
+        const lift=.062*smoothstep(t,.37,.78)
+        const button=this.local(x-.0145,barY+.3775,.2101+lift)
+        key.place('point',button.x,button.y-.71*lift,button.z)
+          .axes(-key.sign*.29,.33,1,-key.sign*.32,-1,0)
+      }
+      gaze.copy(this.local(x,barY+.33-.182*smoothstep(t,.11,.59),.162))
+    }else if(tool==='steam'){
+      const side=lane?-1:1,x=coffeeAnchors(level).jug*side
+      const jug=side>0?right:left,dial=side>0?left:right
+      const yaw=pitcherYaw(x),a=pitcherRoll(t),dx=.061*cos(yaw)
+      const p=this.local(barX+pitcherX(x,t)+dx*cos(a)-.064*sin(a),
+        barY+pitcherY+.064*cos(a)+dx*sin(a),pitcherZ-.061*sin(yaw))
+      this.lateral=T.MathUtils.clamp(.77*p.x,-.49,.49)
+      this.lean=.488
+      jug.place('handle',p.x,p.y,p.z).shaft(.35*side,-.12,1,-side*sin(a),side*cos(a),0)
+      const valve=this.local(barX+x-side*.058,barY+.381,.219)
+      const turn=.26*(smoothstep(t,0,.18)-smoothstep(t,.79,1))
+      if(Math.abs(valve.x)<.39){
+        dial.place('shot',valve.x,valve.y,valve.z+.004)
+          .axes(-side*.43,.29,1,-side*(.66+turn),-.78,-.18)
+      }
+      gaze.copy(this.local(barX+x,barY+.184,.206))
+    }else if(tool==='blend'){
+      const x=teaX-.961,z=teaZ+.088
+      this.lean=.531
+      const lid=this.local(x-.002,teaY+.501,z-.013)
+      right.place('support',lid.x,lid.y,lid.z)
+        .axes(.24,.05,1,.11,-1,.08)
+      const dial=this.local(x+.006,teaY+.102,z-.146)
+      left.place('point',dial.x,dial.y,dial.z)
+        .axes(-.43,-.33,1,-.51,-1,-.11)
+      gaze.copy(this.local(x,teaY+.338,z-.069))
+    }else if(tool==='till'){
+      // Read a line, tap to confirm and move down one row on the
+      // tilted display. The fingertip retracts between two taps.
+      const a=-.42,b=-.32,[x,y,z]=registerPosition
+      const u=.082-.031*smoothstep(t,.37,.53),v=.015-.041*smoothstep(t,.37,.53)
+      const contact=smoothstep(t,.08,.28)*(1-smoothstep(t,.74,.9))
+      const miss=.052*(1-contact)+.027*smoothstep(t,.3,.45)*(1-smoothstep(t,.45,.6))
+      const d=.011+v*sin(b)+miss*cos(b)
+      const tap=this.local(x+u*cos(a)+d*sin(a),y+.211+v*cos(b)-miss*sin(b),z-u*sin(a)+d*cos(a))
+      this.lean=.568
+      this.lateral=-.105
+      right.place('point',tap.x,tap.y,tap.z).axes(.083,.015,1,.52,-1,-.28)
+      gaze.copy(this.local(x,y+.222,z+.012))
+    }else if(tool==='assemble'&&task.cup){
+      const {x,y,z}=task.cup
+      const p=this.local(x,y+.084,z)
+      this.lean=.388
+      this.lateral=T.MathUtils.clamp(.5*p.x,-.23,.23)
+      left.place('cup',p.x,p.y,p.z).axes(-.24,-.26,1,-1,-.29,-.24)
+      gaze.set(p.x,p.y+.038,p.z)
+    }else return false
+    return true
+  }
+}

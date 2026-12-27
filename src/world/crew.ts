@@ -80,7 +80,8 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     let places:Pose[]
     // With a wide machine, cross to the outer wand while the shot
     // runs. Stay there to finish and pour the drink.
-    const wand=triple&&order.bar?.some(j=>j.tool==='steam'&&!j.lane&&j.cup===(job?.cup??0))
+    const wand=triple&&order.bar?.some(j=>j.cup===(job?.cup??0)&&
+      (j.tool==='steam'&&!j.lane||j.tool==='group'&&j.lane===2))
     const pouring=wand?[coffee[2],coffee[0],coffee[1]]:coffee
     switch(job?.tool){
       case 'grind':places=coffee;break

@@ -6,7 +6,7 @@ import {bowl,tray} from './workPose'
 import type {GuestLook} from './guestPose'
 import {speechAt,turnToward,type TableMoment} from './guestMotion'
 
-type Mood = TableMoment & {customer?:string, checking?:boolean,atTill?:boolean,ownerPoint?:T.Vector3, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3,
+type Mood = TableMoment & {customer?:string, checking?:boolean,atTill?:boolean,ownerPoint?:T.Vector3, patience?:number, ready?:boolean, work?:Work, whiskOffset?:T.Vector3,workAim?:T.Vector3,
   cupConcern?:number,cupGlance?:number,holdPose?:boolean}
 
 // Eyelashes are part of the hair cutout mesh. They have their own shape
@@ -214,7 +214,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     if (role === 'staff') {
       const greet = mood.work === 'cash' || mood.work === 'idle'
       attention = T.MathUtils.damp(attention, greet ? .83 : 0, 9, dt)
-      const active=mood.work==='brew'||mood.work==='mix'||mood.work==='tend'
+      const active=!!mood.workAim||mood.work==='brew'||mood.work==='mix'||mood.work==='tend'
       task=T.MathUtils.damp(task,active?1-step:0,9,dt)
       if(active)station=T.MathUtils.damp(station,mood.work==='mix'?1:mood.work==='tend'?.63:0,9,dt)
     }
@@ -311,6 +311,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       aim.x+=.004*Math.tanh(5*Math.sin(time*1.73))
       aim.z+=.003*Math.sin(time*1.04)
       if(mood.whiskOffset)aim.addScaledVector(mood.whiskOffset,.4*station)
+      if(mood.workAim)aim.copy(mood.workAim)
       if(desk)aim.copy(desk.target)
       const dx=aim.x-origin.x,dz=aim.z-origin.z
       const angle=Math.atan2(origin.y+.081-aim.y,Math.hypot(dx,dz-.092))
@@ -318,7 +319,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       const yaw=.7*Math.atan2(dx,Math.max(.188,dz))
       // Eyes dart to a nearby voice first. Keep the neck's turn slow
       // enough to follow a closing cover all the way across the lap.
-      const lead=mood.packing&&watching?dt:0
+      const lead=(mood.packing||mood.workAim)&&watching?dt:0
       workPitch=turnToward(workPitch,down,15,3.5,lead)
       workYaw=turnToward(workYaw,yaw,15,3.5,lead)
       target.set(workPitch,workYaw,.037*Math.cos(.72*time),'YXZ')
