@@ -22,6 +22,7 @@ export function facePriority(g:Game){
     rank[q.portrait]='items' in q?3:2
     for(const id of q.companions??[])rank[id]=Math.max(rank[id],2)
   }
+  for(const p of g.walkIns??[])rank[p.portrait]=Math.max(3,rank[p.portrait])
   return rank
 }
 

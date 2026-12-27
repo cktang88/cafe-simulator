@@ -226,7 +226,8 @@ test('lulls can be skipped to the door, a decision or an hour, never past a tick
   assert.equal(skipLull(g),null)
   assert(g.event)
   assert(skipLull(g))
-  assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
+  // Decline optional phone orders so the counter is actually empty.
+  assert.equal(chooseEvent(g,g.event.options.map(o=>o.cost).lastIndexOf(0)),null)
   assert.equal(skipLull(g),null)
   assert.equal(g.time,g.nextArrival-1.5)
   tick(g,1)
@@ -268,7 +269,7 @@ test('a partly filled jug can block the board, while overnight expiry alone is n
 })
 
 test('a sick call at an unattended shop discloses and honors owner cover without extra purchases',()=>{
-  const g=createGame(225)
+  const g=createGame(221)
   hire(g,'jo')
   while(g.day<4){
     assert.equal(openDay(g),null)

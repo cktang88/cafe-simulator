@@ -497,6 +497,17 @@ export function validateGame(data: unknown): data is Game {
       !distinct(g.departures.map(d=>d.portrait)))) return false
   if (g.approaching!==undefined && (!walkInName(g.approaching) || g.phase!=='open' ||
       g.orders.some(o=>o.customer===g.approaching) || g.guests.some(o=>o.customer===g.approaching))) return false
+  if(g.walkIns!==undefined){
+    if(g.phase!=='open'||!Array.isArray(g.walkIns)||g.walkIns.length>6||
+      (g.walkIns.length&&!g.approaching))return false
+    const busy=new Set([...g.orders,...g.guests].map(o=>o.customer))
+    if(g.approaching)busy.add(g.approaching)
+    for(const q of g.walkIns){
+      if(!plain(q)||!numeric(q.after,.01,1440)||!walkInName(q.customer)||busy.has(q.customer)||
+          !integer(q.portrait,0,15)||!knownCustomer(q.customer,q.portrait))return false
+      busy.add(q.customer)
+    }
+  }
   const active = g.phase === 'open' || g.phase === 'closing'
   if (!active && (g.orders.length || g.guests.length)) return false
   if (!active) {

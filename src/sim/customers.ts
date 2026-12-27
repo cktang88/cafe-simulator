@@ -243,6 +243,12 @@ function customer(g: Game, at=g.time) {
   const busy=new Set([...g.orders,...g.guests].map(o=>o.customer))
   if(g.preorder)busy.add(g.preorder.customer)
   const rank=facePriority(g)
+  for(const p of g.walkIns??[])busy.add(p.customer)
+  if(g.approaching){
+    busy.add(g.approaching)
+    const face=known.get(g.approaching)?.portrait
+    if(face!==undefined)rank[face]=3
+  }
   const best=Math.min(...rank)
   const familiar:typeof people=[], returning:typeof people=[]
   let satisfied=0,seen=0
@@ -293,8 +299,15 @@ function customer(g: Game, at=g.time) {
 // Keep older saves playable by allowing the first arrival to have no name.
 export function setWalkIn(g:Game, at:number) {
   g.nextArrival=at
+  delete g.approaching
   if(at<g.closeHour*60)g.approaching=customer(g,at).name
-  else delete g.approaching
+}
+
+// A committed arrival only fixes the person and their place in the crowd.
+// Taste, budget, seats, menu and the decision to stay wait for the door.
+export function followWalkIn(g:Game,at:number,after:number){
+  const {name:customerName,portrait}=customer(g,at)
+  g.walkIns!.push({after,customer:customerName,portrait})
 }
 export function walkInName(name:unknown): name is string {
   return typeof name==='string' && known.has(name)

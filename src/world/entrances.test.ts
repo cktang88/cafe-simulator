@@ -63,3 +63,37 @@ test('the reserved walk-in waits through a decision, an owner handoff and a sold
   assert.equal(g.orders.some(o=>o.customer===name),false)
   assert.equal(g.today.lost,1)
 })
+
+test('the second person already on the pavement keeps walking through cash, menu and save changes',async()=>{
+  const {startShift}=await import('../sim/featured')
+  const {validateGame,closeDay,finishOrder,serveOrder}=await import('../sim')
+  const g=createGame(22)
+  g.pace='day'
+  for(const c of campaigns)launchCampaign(g,c.id)
+  startShift(g)
+  const see=approaches()
+  g.nextIncident=g.closeHour*60+1
+  const first=g.orders[0]
+  const at=g.nextArrival
+  tick(g,(at-g.time-walkIn+g.walkIns![0].after+.1)/MINUTES_PER_SECOND)
+  const line=see(g)
+  assert(line.length>=2)
+  assert.equal(startOrder(g,first.id),null)
+  finishOrder(g,first.id,.97)
+  serveOrder(g,first.id)
+  const copy=JSON.parse(JSON.stringify(g))
+  assert(validateGame(copy))
+  assert.deepEqual(see(copy).slice(0,line.length),line)
+  for(const product of copy.products)product.enabled=false
+  tick(copy,(at-copy.time+.002)/MINUTES_PER_SECOND)
+  assert.equal(copy.today.lost,1)
+  assert.equal(copy.approaching,line[1].customer)
+  assert.equal(copy.nextArrival,line[1].arrivedAt)
+  assert.equal(see(copy)[0].portrait,line[1].portrait)
+  closeDay(copy)
+  assert.equal(copy.walkIns,undefined)
+  for(const bad of [null,{},[{...g.walkIns![0],after:-1}],[g.walkIns![0],g.walkIns![0]],
+      [{...g.walkIns![0],customer:g.approaching}],[{...g.walkIns![0],portrait:7.13}]]){
+    assert(!validateGame({...g,walkIns:bad}))
+  }
+})

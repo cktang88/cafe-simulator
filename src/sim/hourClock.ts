@@ -26,12 +26,12 @@ export function rememberHour(g:Game){
 // Distribute the day's average hour over one visit to the counter. Stratify
 // the walk-ins with some bunching and lulls, including a short second wave.
 // The first guest (or promised pickup) is already there when the door opens.
-export function hourArrival(g:Game){
+export function hourArrival(g:Game,offset=0){
   if(g.phase!=='open'||!oneHour(g))return
   const h=g.today.featured!
   const salt=47419*g.day
   const count=Math.max(1,Math.floor(h.expected+preferenceRoll(g.brand.name,salt+1)))
-  const i=h.slot??1
+  const i=(h.slot??1)+offset
   if(i>=count)return h.end
   const spacing=60/count
   const jitter=preferenceRoll(g.brand.name,salt+132*i)-.5

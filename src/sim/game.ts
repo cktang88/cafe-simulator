@@ -7,7 +7,7 @@ import {recordAttendance,restoreRota,openRota} from './relief'
 import { MINUTES_PER_SECOND, RENT } from './catalog'
 import { fixedCosts, makeStaff } from './business'
 import { cashChange, cents, ledger, log, money, pick, spend, spending } from './common'
-import { arrive, nextArrival, setWalkIn } from './customers'
+import { arrive, followWalkIn, nextArrival, setWalkIn } from './customers'
 import { maintainEquipment, makeEquipment } from './equipment'
 import { leaveTables } from './house'
 import { scheduleIncident, triggerIncident } from './events'
@@ -59,7 +59,37 @@ export function openDay(g: Game): Result {
   return null
 }
 
+// Reserve a short section of the sidewalk. Store gaps instead of
+// timestamps so weather or a promotion can move the whole group together.
+// A new order, a handoff or a save can't replace someone mid-stride.
+export function stageWalkIns(g:Game){
+  const line=g.walkIns
+  if(!line||!g.approaching)return
+  let at=g.nextArrival+line.reduce((sum,q)=>sum+q.after,0)
+  const live=oneHour(g)
+  while(line.length<6&&at<g.nextArrival+(live?4.6:14)){
+    if(live&&at>=g.today.featured!.end)break
+    const slot=live?hourArrival(g,line.length):undefined
+    if(slot!==undefined&&slot>=g.today.featured!.end)break
+    const next=slot===undefined?nextArrival(g,at):Math.max(at+.25,slot)
+    if(next>=g.closeHour*60)break
+    followWalkIn(g,next,next-at)
+    at=next
+  }
+}
+
 export function planNextWalkIn(g:Game){
+  const queued=g.walkIns?.shift()
+  if(queued){
+    if(oneHour(g)&&g.time<g.today.featured!.end){
+      const h=g.today.featured!
+      h.slot=(h.slot??1)+1
+    }
+    g.nextArrival=g.time+queued.after
+    g.approaching=queued.customer
+    stageWalkIns(g)
+    return
+  }
   const h=g.today.featured
   let at=hourArrival(g)
   // A decision can bring a guest forward or hold them up. Advance by
@@ -74,6 +104,7 @@ export function planNextWalkIn(g:Game){
   if(at===undefined)setWalkIn(g,nextArrival(g))
   else if(at===g.today.featured!.end)setWalkIn(g,nextArrival(g,at))
   else setWalkIn(g,at)
+  stageWalkIns(g)
 }
 
 function settle(g: Game): void {
@@ -113,6 +144,7 @@ export function closeDay(g: Game): Result {
   if (g.event) return 'Resolve the current event first.'
   g.phase = 'closing'
   delete g.approaching
+  delete g.walkIns
   if (!g.orders.length) settle(g)
   else log(g, 'Doors closed. Finish the remaining tickets.')
   return null
@@ -178,6 +210,7 @@ export function tick(g: Game, seconds: number, beforeClose?: (shop:Game)=>void):
     if (g.phase === 'open' && g.time >= g.closeHour*60) {
       g.phase = 'closing'
       delete g.approaching
+      delete g.walkIns
     }
     if (g.phase === 'closing') {
       if (!g.orders.length) {

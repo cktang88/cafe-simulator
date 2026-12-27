@@ -5,7 +5,7 @@ import {scheduled} from './callOut'
 import {freeQty} from './inventory'
 import {forecast} from './customers'
 import {chooseEvent} from './events'
-import {openDay,planNextWalkIn,tick} from './game'
+import {openDay,planNextWalkIn,stageWalkIns,tick} from './game'
 import {atBreak,minutesPerSecond,oneHour,rememberHour} from './hourClock'
 import {remedies} from './remake'
 import {scorePrep,serveOrder,startOrder} from './service'
@@ -33,7 +33,9 @@ export function startShift(g:Game):Result{
   const short=oneHour(g)
   const plan=short&&hourPlan(g)
   const error=openDay(g)
-  if(error||!plan)return error
+  if(error)return error
+  g.walkIns=[]
+  if(!plan){stageWalkIns(g);return null}
   g.today.featured={...plan,served:0,lost:0,sales:0,owner:0,wait:0,taken:0,handoffs:0,hold:0,handmade:0,skill:0}
   planNextWalkIn(g)
   // One decision in the live window on subsequent days, when trading

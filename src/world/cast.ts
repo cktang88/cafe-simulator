@@ -276,8 +276,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     }
     for(const q of coming){
       if(back>=8)break
-      // A future visitor can change while another customer is being
-      // served. Leave them on the pavement until the doorway is free.
+      // Stagger groups at the door. They keep their place while the
+      // previous customer steps through.
       if(!people.has(q.customer)&&now<nextEntrance){
         retryAt=nextEntrance
         continue

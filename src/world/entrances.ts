@@ -1,3 +1,4 @@
+import {minutesPerSecond} from '../sim/hourClock'
 import {forecastCopy} from '../sim/forecastCopy'
 import {MINUTES_PER_SECOND} from '../sim/catalog'
 import {customerPortrait} from '../sim/customers'
@@ -8,7 +9,8 @@ import type {Game,Order} from '../sim/types'
 // An order starts when the guest reaches the register. Wind the *visual*
 // approach back roughly ten metres to the pavement. A rush can put several
 // visitors in the aisle before the first of them has placed an order.
-export const walkIn=7.35*MINUTES_PER_SECOND
+const walkSeconds=8.8
+export const walkIn=walkSeconds*MINUTES_PER_SECOND
 export type Prospect=Pick<Order,'customer'|'portrait'|'arrivedAt'>
 const nobody:Prospect[]=[]
 
@@ -50,8 +52,24 @@ export function approaches(){
   let stamp='',expires=0,queued=nobody
   return (g:Game)=>{
     const next=g.nextArrival
+    const lead=walkSeconds*minutesPerSecond(g)
     if(g.phase!=='open'||next>=g.closeHour*60||
-      next<g.time||next>g.time+walkIn)return nobody
+      next<g.time||next>g.time+lead)return nobody
+    if(g.walkIns&&g.approaching){
+      const key=[g.day,next,g.approaching,lead,...g.walkIns.map(q=>q.customer+q.after)].join('|')
+      if(stamp===key&&g.time<expires)return queued
+      stamp=key
+      queued=[{customer:g.approaching,portrait:customerPortrait(g.approaching)!,arrivedAt:next}]
+      expires=Infinity
+      let at=next
+      for(const {customer,portrait,after} of g.walkIns){
+        at+=after
+        if(at>=g.closeHour*60)break
+        if(at>g.time+lead){expires=at-lead;break}
+        queued.push({customer,portrait,arrivedAt:at})
+      }
+      return queued
+    }
     const key=[g.day,g.seed,g.approaching,next,g.nextIncident,...Object.values(g.house??{}),g.today.served,g.today.lost,
       ...g.orders.map(o=>o.id+o.status+o.assigned+(o.reply??'')+
         (o.status==='ready'&&o.readyAt+2<g.time?'held':''))].join('|')

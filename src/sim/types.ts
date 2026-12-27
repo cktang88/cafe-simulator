@@ -325,6 +325,7 @@ export interface Game {
   nextArrival: number
   departures?: {portrait:number; at:number}[] // recent walk-outs, at most one per face
   approaching?: string // next walk-in, before the ticket exists
+  walkIns?: {after:number;customer:string;portrait:number}[] // minutes behind the previous walk-in
   nextIncident: number
   recentIncidents: string[]
   demand: number
