@@ -1,3 +1,4 @@
+import {awaitingPickup} from './checkout'
 import {barBlocker,barPlan} from './barFlow'
 import {portionsFor} from './round'
 import {trained} from './coaching'
@@ -28,6 +29,7 @@ function replacement(g:Game,o:Order,p:Product,employee?:Employee){
 }
 
 export function remedies(g:Game,o:Order){
+  if(awaitingPickup(g,o))return
   const concern=cupProblem(g,o,character(o)==='particular')
   if(!concern||o.assigned!=='player')return
   const p=g.products.find(p=>p.id===o.items[0].productId)
@@ -74,6 +76,7 @@ export function makeRight(g:Game,id:string,choice:Remedy):Result{
   if(choice!=='remake'&&choice!=='credit')return 'Choose a response to the guest.'
   const o=g.orders.find(q=>q.id===id)
   if(!o||o.assigned!=='player'||o.remedy)return 'This cup has already been handled.'
+  if(awaitingPickup(g,o))return 'Let the guest come back to the bar first.'
   const concern=cupProblem(g,o,character(o)==='particular')
   const p=g.products.find(q=>q.id===o.items[0].productId)
   if(!concern||!p?.temp)return 'No issue with this drink.'

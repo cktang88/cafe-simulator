@@ -1,7 +1,7 @@
 import {ingredients,MINUTES_PER_SECOND} from './catalog'
 import {distribute} from './footfall'
 import {clamp,log,preferenceRoll} from './common'
-import {atRegister,collectAt} from './checkout'
+import {atRegister,awaitingPickup,callAgain,collectAt} from './checkout'
 import {scheduled} from './callOut'
 import {freeQty} from './inventory'
 import {forecast} from './customers'
@@ -70,7 +70,13 @@ function work(g:Game,eligible:Set<string>,learned:Set<string>,covering:boolean,l
   const hold=h.handoffs?h.hold/h.handoffs:Infinity
   const pick=(o:Order,salt:number)=>preferenceRoll(o.id+' '+o.customer,salt+g.day)
   for(const o of [...g.orders]){
-    if(o.status==='ready'&&o.assigned==='player'&&g.time<collectAt(o)&&!remedies(g,o)){
+    if(o.assigned==='player'&&awaitingPickup(g,o)){
+      if(o.calledBackAt===undefined){
+        const at=o.readyAt+hold
+        if(g.time>=at)callAgain(g,o)
+        else due=Math.min(due,at)
+      }
+    }else if(o.status==='ready'&&o.assigned==='player'&&g.time<collectAt(o)&&!remedies(g,o)){
       const at=o.readyAt+hold
       if(g.time>=at)serveOrder(g,o.id)
       else due=Math.min(due,at)

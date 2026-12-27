@@ -146,12 +146,13 @@ export function guestLine(g:Game,o:Order):string{
   if(o.remedy==='remake')return o.status==='ready'?'That looks much better. Thanks for making a fresh one.':
     hurry(o)?'All right. I’ve got a few minutes.':'Thanks. I’ll wait here for the new one.'
   if(o.remedy==='credit')return hurry(o)?'Thanks. I need to get going.':'All right. Thanks for taking something off.'
-  const concern=cupProblem(g,o,character(o)==='particular')
-  if(concern)return spoken(concern)
   if(o.calledBackAt!==undefined)return o.activity==='call'||o.activity==='phone'?
     'Sorry, I was on my phone. Thanks for calling again.':
     o.party>1?'We both thought the other one had it. Thanks!':'That’s me. Sorry, I missed it the first time.'
   if(missed(g,o))return o.party>1?'Did you hear them call our name?':'Was that my name?'
+  if(o.missedCall)return o.activity==='phone'||o.activity==='call'?'Hang on, I’m still at the café.':'I can barely hear over here.'
+  const concern=cupProblem(g,o,character(o)==='particular')
+  if(concern)return spoken(concern)
   const elapsed=waitPressure(g,o)
   if(elapsed>.86&&o.status==='ready')return 'Is that mine? I really need to get going.'
   if(elapsed>.77)return o.takeaway?'Any idea how much longer?':'I’ve been waiting a while. Did my order go through?'

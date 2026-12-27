@@ -88,6 +88,12 @@ export function missesCall(g:Game,o:Order,noise:number){
   return preferenceRoll(o.customer+' '+o.id,3442+g.day)<chance
 }
 
+// A second call brings a distracted guest back to the bar. The drink
+// stays on the pass until they get there, even if the owner presses Enter.
+export function awaitingPickup(g:Game,o:Order){
+  return o.status==='ready'&&!!o.missedCall&&!o.remedy&&g.time<collectAt(o)
+}
+
 export function missed(g:Game,o:Order){
   return !!o.missedCall&&o.calledBackAt===undefined&&g.time>=o.readyAt+3
 }

@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {atRegister,callAgain,collectAt,heldPayments,missed,missesCall} from './checkout'
+import {makeRight,remedies} from './remake'
+import {atRegister,awaitingPickup,callAgain,collectAt,heldPayments,missed,missesCall} from './checkout'
 import {quickConcern} from './cupCheck'
 import {counterLine} from './dialogue'
 import {arrive} from './customers'
@@ -128,11 +129,13 @@ test('a second call gets the right visitor off the phone before a short espresso
   assert.equal(startOrder(g,o.id),null)
   tick(g,(o.readyAt-g.time+3.2)/MINUTES_PER_SECOND)
   assert(missed(g,o))
+  assert(awaitingPickup(g,o))
   const later=structuredClone(g)
   assert(validateGame(later))
   assert(collectAt(o)>g.time+8)
   callAgain(g,o)
   assert(!missed(g,o))
+  assert(awaitingPickup(g,o))
   assert.match(counterLine(g,o),/phone/)
   const when=o.calledBackAt
   tick(g,.1)
@@ -145,6 +148,11 @@ test('a second call gets the right visitor off the phone before a short espresso
   assert.equal(g.today.served,1)
   assert.equal(g.visits[o.customer].concern,undefined)
   assert.equal(g.today.waste,0)
+  tick(later,(collectAt(later.orders[0])-later.time-.01)/MINUTES_PER_SECOND)
+  assert(awaitingPickup(later,later.orders[0]))
+  assert.equal(remedies(later,later.orders[0]),undefined)
+  assert.match(makeRight(later,o.id,'credit')!,/come back/)
+  assert.equal(later.today.served,0)
   tick(later,14)
   assert.equal(later.visits[o.customer].concern,'cool')
   assert.equal(later.visits[o.customer].remedy,'remake')
