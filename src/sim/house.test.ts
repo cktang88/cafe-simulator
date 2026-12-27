@@ -72,6 +72,7 @@ test('house music is saved, with the original room balance for legacy shops and 
   const noisy=structuredClone(saved)
   assert.equal(attend(saved,'Guest1','volume'),null)
   assert.match(tableContext(saved,saved.guests[0]).line,/back to my book/)
+  assert.ok(noisy.guests[0].noiseAt)
   noisy.time=noisy.guests[0].noiseAt
   respondToNoise(noisy)
   assert.match(tableContext(noisy,noisy.guests[0]).line,/head out/)
