@@ -87,7 +87,7 @@ export class StationMotion{
       // The fork bears the weight. Hold the wood behind the metal
       // ferrule and look at the mound forming under the chute.
       const p=this.local(x+.094,barY+.1166,.19)
-      this.lean=level===1?.671:.621
+      this.lean=level===1?.69:.621
       this.lateral=level===1?.32:.151
       left.place('wood',p.x,p.y,p.z).shaft(-.66,-.11,.75,.754,.008,.657)
       gaze.copy(this.local(x,barY+.14,.065))
