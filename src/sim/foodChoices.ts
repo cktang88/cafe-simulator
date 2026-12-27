@@ -36,3 +36,11 @@ export function requiredChoice(p:Product,food:FoodChoices):string|null{
   if(food.oat&&a.milk)return 'Oat milk'
   return ''
 }
+
+// A shared extra, or one pastry per person, has to suit every seat.
+// Keep companion numbers in the same order as the cups on the ticket.
+export function forEveryone(name:string,count:number,visit?:Visit){
+  const choices=Array.from({length:count},(_,i)=>i?
+    foodChoices(name+'#'+i,visit?.round?.[i-1]):foodChoices(name,visit))
+  return (p:Product)=>choices.every(diet=>requiredChoice(p,diet)!==null)
+}

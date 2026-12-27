@@ -2,7 +2,7 @@ import {adjustReputation,cents,log,money} from './common'
 import {activityNow,preferenceRoll} from './house'
 import {rememberTableChat,tableContext} from './tableVoice'
 import {available} from './products'
-import {foodChoices,requiredChoice} from './foodChoices'
+import {forEveryone} from './foodChoices'
 import type {Game,Guest,Result} from './types'
 
 export {tableContext}
@@ -21,10 +21,8 @@ export function tableOffer(g:Game,q:Guest){
  if(visit.concern&&visit.remedy!=='remake')return
  // An extra plate is shared. A special is only relevant if the whole
  // table can eat it. Match each seat to the same choices as its drink.
- const diets=Array.from({length:q.party},(_,i)=>i?
-   foodChoices(q.customer+'#'+i,visit.round?.[i-1]):foodChoices(q.customer,visit))
- return g.products.filter(p=>p.enabled&&p.category==='bakery'&&available(g,p)>0&&
-   diets.every(diet=>requiredChoice(p,diet)!==null))
+ const fits=forEveryone(q.customer,q.party,visit)
+ return g.products.filter(p=>p.enabled&&p.category==='bakery'&&available(g,p)>0&&fits(p))
    .sort((a,b)=>Number(a.price>(q.mealLeft??Infinity))-Number(b.price>(q.mealLeft??Infinity))||
      Number(b.special)-Number(a.special)||b.stock-a.stock)[0]
 }

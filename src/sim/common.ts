@@ -92,7 +92,7 @@ export function margin(l: Ledger): number {
 
 export const lossReasons = [
   'Long line','No drinks','Sold out','No seating','No cups','High prices','Declined','Timed out',
-  'Dine-in only','To go only','Laptop policy',
+  'Dine-in only','To go only','Laptop policy','Bakery selection',
 ] as const
 export type LossReason = typeof lossReasons[number]
 

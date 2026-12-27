@@ -1,7 +1,7 @@
 import {inLine} from './checkout'
 import {outing} from './outing'
 import {drinkIntent} from './drinkIntent'
-import {caffeinated,foodChoices,requiredChoice} from './foodChoices'
+import {caffeinated,foodChoices,forEveryone,requiredChoice} from './foodChoices'
 import {recall} from './usual'
 import {chooseRound,groupMinutes,portionsFor,upcharge} from './round'
 import {icedPreference,seasonalTaste} from './seasons'
@@ -551,8 +551,8 @@ export function arrive(g: Game, tutorial = false): void {
     // Some guests settle for a pastry if they cannot get their drink.
     if(food.length&&roll<gift+.23+profile.pastry*.41)return choose(food)
   }
-  const main=purpose()
-  if(!main){
+  const firstChoice=purpose()
+  if(!firstChoice){
     if(drinks.some(p=>interest(p)>0))return leave('High prices','decided the drink was outside their budget.')
     const offered=g.products.filter(p=>p.enabled&&p.temp)
     if(!offered.length)return leave('No drinks','wanted a drink, but none were on the menu.')
@@ -561,8 +561,14 @@ export function arrive(g: Game, tutorial = false): void {
     if(!drinks.length)return leave('Sold out','couldn’t get a drink before they sold out.')
     return leave('No drinks',intent.reason)
   }
+  const count=trip?.party??(previous?.favorite===firstChoice.id?previous.party??group:group)
+  // The lead has picked a breakfast or drinks. Keep the whole party
+  // together if someone can't eat the pastry that caught their eye.
+  const shared=count>1?food.filter(forEveryone(name,count,previous)):food
+  const main=firstChoice.category==='bakery'&&!shared.includes(firstChoice)?
+    choose(shared.filter(p=>quantity(p)>=count)):firstChoice
+  if(!main)return leave('Bakery selection','couldn’t find a pastry the whole group could eat.')
   const familiar=previous?.favorite===main.id
-  const count=trip?.party??(familiar?previous.party??group:group)
   const modifier=choice(main)!
   // One person can have the last matcha while their friend takes a latte.
   // Check every drink before booking any adjacent chairs.
@@ -733,8 +739,10 @@ export function arrive(g: Game, tutorial = false): void {
     const duplicate=order.items.slice(1).some(i=>i.productId===main.id&&i.modifier===picked)
     const personal=picked!==modifier&&!duplicate&&cents(main.price+upcharge(picked))<=limit
     request(order,main,personal?picked:modifier,personal)
-    const pastry = choose(food)
-    if (pastry && random(rng) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
+    const pastry = choose(shared)
+    // Keep the same draw for a table that passes on all the extras.
+    const addPastry=food.length?random(rng):1
+    if (pastry && addPastry < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
       const share=party>1&&!takeaway&&preferenceRoll(name,g.day+330)<(profile.name==='Family'?.55:.39)
       const affordable=Math.floor((party*intent.meal-order.total+1e-7)/pastry.price)
       const count=Math.min(affordable,available(g,pastry),share?1:party)
