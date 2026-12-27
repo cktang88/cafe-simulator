@@ -5,20 +5,41 @@ import type {Goods} from './retailGoods'
 import type {Labels} from './retailCards'
 import type {Facing} from './retailPlan'
 import {pastryStands,registerPosition} from './places'
+import {lampProbe,reflectedLamps} from './reflectedLamps'
 
 // A thin rim of reflected light at grazing angles keeps the pastry visible
 // through the shoulder. Use the same environment as the countertop. No
 // offscreen refraction pass or scene copy for the two small domes.
-function cloche(){
-  const glass=new T.MeshStandardMaterial({color:0xe2f3ed,roughness:.104,metalness:.19,
-    transparent:true,depthWrite:false,opacity:.048})
+function cloche(m:Palette){
+  const lights=reflectedLamps(m.design)
+  const glass=new T.MeshStandardMaterial({color:0xb0cac5,roughness:.094,metalness:.66,
+    transparent:true,depthWrite:false,opacity:.039})
   glass.name='Hand-blown pastry glass'
   glass.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    Object.assign(shader.uniforms,lights)
+    shader.fragmentShader=lampProbe+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float lineOfSight=clamp(dot(normalize(vViewPosition),normal),.0,1.);
       float grazing=pow(1.-lineOfSight,3.4);
       float specularPeak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
-      diffuseColor.a+=.64*grazing+.47*smoothstep(1.2,4.,specularPeak);
+      vec3 here=cameraPosition-vViewPosition*mat3(viewMatrix);
+      vec3 ray=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
+      // Narrow bright reflections sweep around the bell as the viewer
+      // moves. Project the shop's four actual east windows onto the glass.
+      float reach=(5.-here.x)/max(.05,ray.x);
+      vec3 hit=here+ray*reach;
+      float bay=clamp(floor((hit.z+6.49)/3.08+.5),0.,3.)*3.08-6.49;
+      vec2 pane=vec2(hit.z-bay,hit.y-2.18);
+      vec2 boundary=abs(pane)-vec2(1.14,1.34);
+      float width=clamp(.011*reach,.05,.27);
+      float sky=(1.-smoothstep(-width,width,max(boundary.x,boundary.y)))*smoothstep(.1,.4,ray.x);
+      float post=abs(fract(pane.x/.464+.5)-.5);
+      sky*=.35+.65*smoothstep(.03,.19,post);
+      #if defined(CAFE_SUN) || NUM_DIR_LIGHTS > 0
+        sky*=smoothstep(.15,5.3,directionalLights[0].color.g);
+      #endif
+      float glint=counterLight(here,ray,.009);
+      diffuseColor.a+=.63*grazing+.38*smoothstep(1.4,5.,specularPeak)+.16*sky+.38*glint;
+      outgoingLight+=vec3(1.21,1.36,1.54)*sky+uBulb*glint*3.5;
       #include <opaque_fragment>
     `)
   }
@@ -27,7 +48,7 @@ function cloche(){
 
 export function cakeStands(root:T.Group,m:Palette,goods:Goods,liner:T.Material,labels:Labels){
   const surface=registerPosition[1]
-  const glass=cloche()
+  const glass=cloche(m)
   for(const [i,[x,y,z]] of pastryStands.entries()){
     const g=group(root,x,surface,z)
     shade(g,0,0,0,.213,.211,.78,.64)
