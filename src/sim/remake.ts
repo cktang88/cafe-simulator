@@ -54,6 +54,7 @@ function resolve(g:Game,o:Order,p:Product,concern:Concern,choice:Remedy,employee
       consume(g,amounts)
       useEquipment(g,station,1)
       g.today.waste=cents(g.today.waste+cost)
+      delete o.cupAt
       o.precision=null
       o.status='making'
       o.bar=bar

@@ -99,7 +99,7 @@ export function taste(p:Product,o:Order,readings:readonly number[],exacting:bool
 export function cupProblem(g:Game,o:Order,exacting:boolean):Concern|undefined{
   if(o.status!=='ready'||o.remedy)return
   if(o.concern)return o.concern
-  const held=g.time-o.readyAt
+  const held=g.time-(o.cupAt??o.readyAt)
   if(held<5)return
   const p=g.products.find(p=>p.id===o.items[0].productId)
   if(!p?.temp)return

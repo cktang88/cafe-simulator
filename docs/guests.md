@@ -40,7 +40,7 @@ If you switch tickets during prep, tap the button marked **In prep** or **Prep p
 
 Drinks are called by name when they're ready. A distracted guest can miss a call. **R** repeats it and the guest walks back over. A staff member can start the next ticket and make another call while the guest is on their way. You can serve a guest directly or let them collect on their own.
 
-An exacting guest can notice an overlong shot, clumps of matcha or too much ice. Even a good cup can cool or melt on the counter. When **Check drink** appears on a ready ticket, tap it or press **T** to hear the guest. The clock stops while you talk. The handoff shortcut also opens that conversation. Only **Serve anyway** on the guest’s receipt bypasses it. Doing so can cost you tips and hurt the review.
+An exacting guest can notice an overlong shot, clumps of matcha or too much ice. Even a good cup can cool or melt on the counter. In a mixed round, the first drink starts cooling when it is finished, including the time spent waiting for the other cups. When **Check drink** appears on a ready ticket, tap it or press **T** to hear the guest. The clock stops while you talk. The handoff shortcut also opens that conversation. Only **Serve anyway** on the guest’s receipt bypasses it. Doing so can cost you tips and hurt the review.
 
 **Remake one drink** shows the cost and prep time. The first cup goes to waste. The second uses fresh stock, including a lid and cup for takeaway. Staff keep the original ticket, place and deadline. **Take 25% off one drink** includes that cup’s oat milk or extra shot. Food, gifts and the rest of the round keep their original prices. Either choice settles that complaint once. The [register](register.md) and the receipt update together.
 

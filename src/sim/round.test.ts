@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createGame,dismissOrder,openDay,startOrder,finishOrder,serveOrder,validateGame} from './index'
 import {arrive} from './customers'
+import {cupProblem} from './cupCheck'
+import {makeRight} from './remake'
 import {prompts,respond} from './dialogue'
 import {ingredientCost} from './inventory'
 import {cents} from './common'
@@ -95,3 +97,37 @@ test('a family orders a non-coffee drink and can split a single pastry',()=>{
   }
   assert.fail('no shared family pastry')
 })
+
+test('the first drink cools while the rest of the tray is made, even across a reload',()=>{
+  const g=office()
+  arrive(g)
+  const o=g.orders[0]
+  assert.equal(startOrder(g,o.id),null)
+  const hot=o.bar!.find(j=>!j.cup&&j.tool==='finish')!.to
+  assert(hot<o.readyAt-1)
+  assert(!validateGame({...g,orders:[{...o,cupAt:hot}]}))
+  assert.equal(finishOrder(g,o.id,1),null)
+  assert.equal(o.cupAt,hot)
+  assert.equal(o.status,'ready')
+  const copy=reload(g)
+  const [tray]=copy.orders
+  assert.equal(cupProblem(copy,tray,false),undefined)
+  for(const cupAt of [null,'early',o.readyAt,o.startedAt-.01,o.readyAt+1])
+    assert(!validateGame({...copy,orders:[{...tray,cupAt}]}))
+  const legacy=reload(g)
+  delete legacy.orders[0].cupAt
+  reload(legacy)
+  // Compare the complaint threshold with the same guest and weather.
+  let at=o.readyAt
+  while(at<o.readyAt+18&&!cupProblem({...legacy,time:at},legacy.orders[0],false))at+=.1
+  assert(at<o.readyAt+18)
+  copy.time=at-1
+  assert.equal(cupProblem(copy,tray,false),'cool')
+  assert.equal(cupProblem(copy,{...tray,cupAt:undefined},false),undefined)
+  copy.time=at+1
+  assert.equal(makeRight(copy,o.id,'remake'),null)
+  assert.equal(tray.cupAt,undefined)
+  assert.equal(tray.status,'making')
+  assert(tray.bar!.every(j=>j.cup===0))
+})
+

@@ -382,6 +382,8 @@ function validTicket(g: Game, o: Order): boolean {
     }
     total += item.qty * (item.price+upcharge(modifier))
   }
+  if(o.cupAt!==undefined&&(!drinks||o.remedy==='remake'||o.status!=='ready'&&o.status!=='packed'||
+    !numeric(o.cupAt,o.startedAt,o.readyAt)||o.readyAt-o.cupAt<=.25))return false
   if(drinks&&drinks!==o.party)return false
   if(drinks&&o.takeaway)recipe.cups=drinks
   if(o.pickupAt!==undefined){

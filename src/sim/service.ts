@@ -556,6 +556,10 @@ export function processOrders(g: Game): void {
     if(order.checkoutAt!==undefined&&g.time>=order.checkoutAt)charge(g,order,!order.till)
     if(order.batchAt!==undefined&&g.time>=order.batchAt)delete order.batchAt
     if (order.status === 'making' && g.time >= order.readyAt) {
+      // A short black cools while the rest of a mixed round is being
+      // finished. Starting the pickup clock here mustn't reset its age.
+      const cup=order.bar?.find(j=>j.cup===0&&j.tool==='finish')
+      if(cup&&order.remedy!=='remake'&&order.readyAt-cup.to>.25)order.cupAt=cup.to
       delete order.bar
       order.status = 'ready'
       if (order.assigned !== 'player') {

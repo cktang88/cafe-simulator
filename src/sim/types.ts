@@ -187,6 +187,7 @@ export interface Order {
   duration: number // prep minutes
   startedAt: number
   readyAt: number
+  cupAt?: number // first drink was finished before the rest of the tray
   ingredients: Record<string, number>
 }
 export interface TableReset {
