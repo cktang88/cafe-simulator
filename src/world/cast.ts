@@ -209,7 +209,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
         if(a.issue!==concern(o))signature=''
       }
     }
-    const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.paid+o.checkoutAt+o.assigned+(o.reply??'')+(o.remedy??'')+staffStep(o,g.time)),
+    const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.paid+o.checkoutAt+o.calledBackAt+o.assigned+(o.reply??'')+(o.remedy??'')+staffStep(o,g.time)),
       ...coming.map(o=>'next:'+o.customer),
       ...g.guests.map(q=>q.customer+activityNow(g,q)+(q.shortened?'!':'')),...staff.map(e=>e.id+e.role)].join('|')
     if(!initial && current===signature && now<retryAt)return
@@ -599,7 +599,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.task=a.goal.kind
     data.seat=a.chair?.id
     data.patience=a.patience
-    data.ready=a.ready
+    const distracted=a.order?.missedCall&&a.order.calledBackAt===undefined
+    data.waitingPhone=!!(a.order&&!a.served&&!a.member&&a.stage==='waiting'&&a.order.paid!==undefined&&
+      a.name!==dialogue&&(!a.ready||distracted)&&(a.order.activity==='phone'||a.order.activity==='call'))
+    data.ready=a.ready&&!distracted
     data.stride=a.stride
     data.seated=pose
     data.main=a.main

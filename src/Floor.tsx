@@ -1,6 +1,6 @@
 import {HourProgress,PlayLength} from './FocusHour'
 import {lull,minutesPerSecond,skipLull} from './sim/featured'
-import {atRegister,collectAt} from './sim/checkout'
+import {atRegister,collectAt,missed} from './sim/checkout'
 import {onRota} from './sim/week'
 import type {Receipt} from './farewell'
 import {StationPractice} from './StationPractice'
@@ -89,6 +89,8 @@ function waitingLong(g:Game,o:Order){
  return atRegister(o)&&g.time-o.arrivedAt>.72*o.patience
 }
 function freshness(g:Game,o:Order){
+ if(missed(g,o))return 'Missed the call'
+ if(o.calledBackAt!==undefined)return 'On the way'
  const minutes=Math.max(0,Math.floor(g.time-o.readyAt))
  if(!minutes)return 'Just ready'
  const p=g.products.find(p=>p.id===o.items[0].productId)
@@ -505,7 +507,7 @@ export function Floor(props:Props){
    const making=q.status==='making'
    const worker=making&&g.staff.find(s=>s.id===q.assigned)
    const urgent=waitingLong(g,q)
-   const status=issue?'Check drink':q.checkoutAt!==undefined?'Checking out':q.status==='ready'?'Ready':q===preferred?'Yours':
+   const status=issue?'Check drink':q.checkoutAt!==undefined?'Checking out':q.status==='ready'?missed(g,q)?'Call again':q.calledBackAt!==undefined?'On the way':'Ready':q===preferred?'Yours':
      making?barStage(g,q)+' · '+secondsToFinish(g,q,speed)+'s':q.paid!==undefined?'Paid · In line':q.passed&&hired.length?'Passed to team':'Waiting'
    const linked=tray.length>1&&q!==o&&tray.includes(q)
    const groups=groupNumbers(g,q)

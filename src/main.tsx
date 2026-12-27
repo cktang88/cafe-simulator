@@ -19,7 +19,7 @@ import {advanceMorning} from './sim/opening'
 import {remedies} from './sim/remake'
 import {HourBreak} from './FocusHour'
 import {atBreak,keepPlaying,minutesPerSecond,simulate,startShift} from './sim/featured'
-import {atRegister,heldPayments} from './sim/checkout'
+import {atRegister,callAgain,heldPayments} from './sim/checkout'
 import {startBatch,takeOrders,tick,MINUTES_PER_SECOND,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishLead,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {clearSketch} from './identity/sketch'
@@ -208,6 +208,7 @@ function App(){
  }
  const call=(o:Order)=>{
    if(o.status!=='ready'||!g.orders.includes(o))return
+   if(o.missedCall&&o.calledBackAt===undefined)change(()=>callAgain(g,o))
    msg(o.customer+'!  ·  '+(o.party>1?'Your order is ready':o.items[0].name),true)
    sound.call(o,()=>g.orders.includes(o))
  }
