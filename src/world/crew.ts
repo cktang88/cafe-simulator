@@ -11,8 +11,12 @@ import type {Pose} from './seating'
 
 export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product}
 const front=(x:number,yaw=0):Pose=>({x,z:.994,yaw:Math.PI+yaw})
-const till=front(.805,.48),milk=front(-.819,-.23),grinder=front(-2.856,-.37)
-const coffee=[front(-1.57),front(-2.24),milk]
+const till=front(.805,.48),pastry=front(1.48)
+// On the single and double machines the grinder and wand are only
+// 594 and 810 mm apart. Dose, pull and steam from one stance. On the
+// triple, take half a step over to the far wand.
+const compact=[front(-1.646),front(-2.20,-.31),front(-1.09,.32)]
+const wide=[front(-1.79),front(-2.35,-.31),front(-1.22,.23)]
 // The bowl rests on the 94 cm bench, clear of its front edge by 24 mm.
 const tea=[{x:.165,z:3.215,yaw:0},{x:.876,z:2.99,yaw:0},{x:-.739,z:2.99,yaw:-.16}]
 
@@ -22,13 +26,16 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   const jobs=new Map<string,CrewJob>()
   if(!staff.length)return jobs
   const taken=new Set<Pose>()
+  const triple=g.equipment.espresso.level===2
+  const coffee=triple?wide:compact
   const preview=planStaff(g,true)
   const active=staff.map(employee=>{
     const next=preview.find(p=>p.employee===employee)
     const order=g.orders.find(o=>o.assigned===employee.id&&o.status==='making'||ringing(o,employee.id))??next?.order
     return {employee,order,register:next?.register||!!order&&ringing(order,employee.id)}
   })
-  active.sort((a,b)=>Number(b.register)-Number(a.register)||Number(!!b.order?.assigned)-Number(!!a.order?.assigned))
+  active.sort((a,b)=>Number(b.register)-Number(a.register)||Number(!!b.order?.assigned)-Number(!!a.order?.assigned)||
+    (a.order?.startedAt??Infinity)-(b.order?.startedAt??Infinity))
   for(const {employee,order,register} of active){
     if(!order)continue
     if(register){
@@ -40,14 +47,13 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     const product=cupRecipe(g,order,job?.cup??0)
     let places:Pose[]
     switch(job?.tool){
-      case 'grind':places=[coffee[1],grinder,coffee[0]];break
-      case 'group':places=coffee;break
-      case 'steam':places=job.lane?[coffee[1],coffee[0],milk]:[milk,coffee[0],coffee[1]];break
+      case 'grind':case 'group':places=coffee;break
+      case 'steam':places=triple&&!job.lane?[coffee[2],coffee[0],coffee[1]]:coffee;break
       case 'blend':places=[tea[2],tea[0],tea[1]];break
       case 'assemble':case 'filter':case 'whisk':case 'tea':places=tea;break
       default:{
-        const rear=product?.temp&&(drinkStation(product)==='prep'||product.base==='frappe')
-        places=rear?tea:product?.temp?coffee:[till,milk,grinder]
+        const rear=product?.temp&&(drinkStation(product)==='prep'||product.base==='frappe'||product.base==='filter'&&!!order.bar)
+        places=rear?tea:product?.temp?coffee:[pastry,till,coffee[1]]
       }
     }
     const at=places.find(p=>!taken.has(p))!
@@ -59,6 +65,18 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     jobs.set(employee.id,{at,work,product,ticket:order.id})
     taken.add(at)
   }
+  // A cashier reads the next ticket aloud. A free barista can move
+  // toward the first ingredient while the payment goes through.
+  const next=active.find(a=>a.register)?.order
+  const helper=next&&staff.find(e=>e.role==='barista'&&!jobs.has(e.id))
+  if(helper){
+    const p=cupRecipe(g,next!,0)
+    const at=p?.temp?drinkStation(p)==='prep'?tea[0]:coffee[0]:pastry
+    if(!taken.has(at)){
+      jobs.set(helper.id,{at,work:'idle'})
+      taken.add(at)
+    }
+  }
   for(const {id} of staff){
     const prior=recent.get(id)
     if(!jobs.has(id)&&prior&&!taken.has(prior.at)){
@@ -68,8 +86,8 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   }
   for(const {id,role} of staff){
     if(jobs.has(id))continue
-    const preferred=role==='cashier'?till:role==='barista'?milk:grinder
-    const at=[preferred,milk,till,grinder].find(p=>!taken.has(p))!
+    const preferred=role==='cashier'?till:role==='barista'?coffee[0]:tea[0]
+    const at=[preferred,till,coffee[0],tea[0]].find(p=>!taken.has(p))!
     jobs.set(id,{at,work:at===till&&g.orders.length?'cash':'idle'})
     taken.add(at)
   }
