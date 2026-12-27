@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {batch,box,cyl,group,plane,rod} from './build'
+import {batch,box,cyl,group,plane,type Point} from './build'
+import {StreetMesh} from './streetMesh'
 import type {Palette} from './interior'
 import {paneGlass} from './windowGlass'
 
@@ -83,13 +84,86 @@ function timber(root:T.Group,wood:T.MeshStandardMaterial,side:number){
   }
 }
 
-function hardware(root:T.Group,metal:T.MeshStandardMaterial,side:number){
-  const hx=-side*(width/2-.061)
-  box(root,metal,0,.13,.043,width-.23,.142,.006)
-  for(const face of [-1,1]){
-    for(const y of [.93,1.32])rod(root,metal,[hx,y,.043*face],[hx,y,.133*face],.014)
-    cyl(root,metal,hx,1.125,.133*face,.017,.432,.017,16)
+// Use a single indexed metal mesh per leaf, including both faces. All
+// dimensions below are local to one face with +Z toward the observer.
+function hardware(root:T.Group,metal:T.MeshStandardMaterial,side:number,bend:number){
+  const cast=new StreetMesh()
+  const bright=0xffffff, satin=0xe8e4de, shadow=0x54483a, slot=0x161612
+  // Turn a profile of [radius, projection] stations around the Z axis.
+  // The exposed edge catches a highlight. Mounting washers sit in shade.
+  function turned(x:number,y:number,profile:[number,number][],light:number[],n=14){
+    const rows:Point[][]=[]
+    for(let i=0;i<=n;i++){
+      const a=Math.PI*(.5+2*i/n)
+      rows.push(profile.map(([r,z])=>[x+r*Math.cos(a),y-r*Math.sin(a),z]))
+    }
+    cast.loft(bright,rows,light)
   }
+  function screw(x:number,y:number,z:number,tilt:number){
+    turned(x,y,[[.0001,z+.0009],[.003,z+.0008],[.0044,z-.0002]],[1.22,.93,.19],6)
+    const dx=.00258*Math.cos(tilt),dy=.00258*Math.sin(tilt)
+    const at=(a:number,b:number):Point=>[x+dx*a-dy*b,y+dy*a+dx*b,z+.001]
+    cast.quad(slot,at(-1,-.17),at(1,-.17),at(1,.17),at(-1,.17))
+  }
+  for(const face of [-1,1]){
+    cast.frame(0,0,face<0?Math.PI:0)
+    const x=-face*side*(width/2-.061)
+    // Crowns, stepped rosettes and countersunk, slotted screws.
+    for(const y of [.93,1.32]){
+      turned(x,y,[[.011,.065],[.015,.064],[.017,.055],[.026,.055],[.028,.053],[.0285,.049],[.03,.047]],
+        [.7,1.05,.73,1,.94,.56,.085])
+      for(const s of [-1,1])screw(x+.0215*s,y,.055,s*y*5)
+    }
+    // Sweep the elbow as a continuation of the grip. A tighter bend
+    // matches squarer interiors. Keep finger clearance at every setting.
+    const path:Point[]=[],radii:number[]=[]
+    const add=(y:number,z:number,r:number)=>{path.push([x,y,z]);radii.push(r)}
+    const radius=.021+.00017*bend
+    function elbow(y:number,dir:number){
+      for(let i=0;i<=4;i++){
+        const a=(dir>0?i:4-i)*Math.PI/8
+        add(y+dir*radius*(1-Math.cos(a)),.133-radius*(1-Math.sin(a)),.012)
+      }
+    }
+    add(.93,.06,.012)
+    elbow(.93,1)
+    const start=.93+radius+.013,end=1.32-radius-.013
+    add(start,.133,.012)
+    add(start+.002,.133,.0158)
+    add(start+.005,.133,.0155)
+    add(1.125,.133,.0165)
+    add(end-.005,.133,.0155)
+    add(end-.002,.133,.0158)
+    add(end,.133,.012)
+    elbow(1.32,-1)
+    add(1.32,.06,.012)
+    cast.tube(bright,path,radii,14)
+    // A fixed deadbolt on the active leaf, with a street-side keyway
+    // and a turn button inside. The latch is recessed in the meeting edge.
+    if(side>0){
+      const y=.809
+      turned(x,y,[[.0001,.064],[.014,.064],[.015,.062],[.016,.062],[.017,.064],
+        [.023,.063],[.027,.06],[.028,.05],[.029,.047]],[1,1,.16,.16,.9,1,.87,.47,.08],16)
+      if(face>0){
+        cast.box(satin,x,y,.074,.011,.031,.022)
+        cast.face(bright,x,y,.0852,.006,.025,1.15,1.34)
+      }else{
+        cast.face(slot,x,y,.0642,.003,.016)
+        cast.face(slot,x+.002,y-.003,.0643,.003,.005)
+      }
+    }
+    // The foot plate lies on the lower rail, just shy of its shoulders.
+    cast.box(shadow,0,.155,.0415,.662,.185,.0024)
+    cast.box(satin,0,.155,.043,.658,.181,.0026)
+    for(const s of [-1,1])for(const i of [-1,0,1])screw(i*.313,.155+s*.076,.0443,3*s+i*2)
+  }
+  if(side>0){
+    cast.frame(-width/2,0,-Math.PI/2)
+    cast.box(satin,0,.809,.0005,.03,.114,.0022)
+    cast.face(shadow,0,.809,.0018,.019,.033)
+    for(const s of [-1,1])screw(0,.809+s*.044,.0016,2*s)
+  }
+  cast.draw(root,'door fittings',metal,true)
 }
 
 // Each moving part belongs to a leaf. Its three draws contain timber,
@@ -99,18 +173,20 @@ export function doorway(m:Palette){
   entrance.name='entrance'
   entrance.position.z=-8
   const clear=paneGlass(true,m.design)
-  const wood=m.trim.clone()
+  const wood=m.trim.clone(), metal=m.brass.clone()
   wood.vertexColors=true
   for(const side of [-1,1]){
     const hinge=group(entrance,side*pivot,0,0)
     hinge.name=side<0?'arrivals':'departures'
     const leaf=group(hinge,-side*width/2)
     timber(leaf,wood,side)
-    hardware(leaf,m.brass,side)
+    hardware(leaf,metal,side,m.design.bend)
     const pane=plane(leaf,clear,0,(bottom+top)/2,0,2*edge+.004,top-bottom+.004)
     pane.castShadow=false
     batch(hinge,true)
   }
+  metal.fog=m.brass.fog
+  metal.envMapIntensity=1.5
   entrance.traverse(o=>{o.userData.noBake=true})
   return entrance
 }
