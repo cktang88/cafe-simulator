@@ -22,6 +22,7 @@ import {atBreak,keepPlaying,minutesPerSecond,simulate,startShift} from './sim/fe
 import {atRegister,awaitingPickup,callAgain,heldPayments,registerLine} from './sim/checkout'
 import {startBatch,takeOrders,tick,MINUTES_PER_SECOND,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishLead,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
+import {setBranding} from './sim/merchRuns'
 import {clearSketch} from './identity/sketch'
 import {clearRecipe,recoverRecipe} from './management/recipeDraft'
 import {Desk,Journal,Report,Settings,Situation,warmBook} from './menus'
@@ -379,7 +380,12 @@ function App(){
  <span>Café Days</span></div>
  {controls}
  {edit&&<button className="glass cancel-brand" onClick={cancelBrand}>Cancel</button>}
- <BrandEditor initial={g.brand} seed={g.seed} edit={edit} save={b=>{g.brand=b;if(!edit){save.stage='menu';setTab('menu')}setEdit(false);persist();draw()}}/>
+ <BrandEditor initial={g.brand} seed={g.seed} edit={edit} save={b=>{
+   const previous=setBranding(g,b,!edit)
+   if(!edit){save.stage='menu';setTab('menu')}
+   else if(previous)msg('Printed stock keeps its original art. Compare the new print in Merch.')
+   setEdit(false);persist();draw()
+ }}/>
  </>}
  {(playing||setup)&&<div className={"world"+(prep?" making-by-hand":"")} inert={setup||!!tab||!!prep}>
  <Floor game={g} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} call={call} take={take} batch={()=>quick(true)} quick={()=>quick()} manual={()=>{

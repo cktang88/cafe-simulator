@@ -1,4 +1,5 @@
 import {ingredients} from './catalog'
+import {printProof} from './merchPrint'
 import {canSpend,cents,formatTime,log,money,spend} from './common'
 import type {Game,Ingredient,Product,Result} from './types'
 
@@ -146,6 +147,7 @@ export function printGoods(g:Game,p:Product,qty:number):Result{
   const {cost,blocked}=merchQuote(g,p,qty)
   if(blocked)return blocked
   spend(g,'supplies',cost)
+  p.printed??=printProof(g.brand)
   if(g.phase==='planning')p.stock+=qty
   else{
     dispatch(g,p.id,'print',qty,null)
@@ -161,7 +163,10 @@ export function receiveDue(g:Game){
     if(!opening&&(d.due===null||d.due>g.time))return true
     const p=d.kind==='print'?g.products.find(p=>p.id===d.id):undefined
     const item=goods.get(d.id)
-    if(p)p.stock+=d.count
+    if(p){
+      p.printed??=printProof(g.brand)
+      p.stock+=d.count
+    }
     else receive(g,item!,d.count)
     log(g,'Received '+d.count+' × '+(p?.name??item!.name)+'.')
     return false

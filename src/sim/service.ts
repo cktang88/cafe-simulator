@@ -1,4 +1,6 @@
 import {rememberUsual} from './usual'
+import {releasePrints} from './merchRuns'
+import {previousPrint} from './merchPrint'
 import {acknowledged,atRegister,callAgain,repeatAt,charge,checkOut,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
 import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
@@ -147,6 +149,7 @@ function removeTicket(g: Game, order: Order): void {
     spend(g, 'wages', ((finish - shiftEnd(g,employee)) / 60) * employee.wage)
   }
   g.orders.splice(g.orders.indexOf(order), 1)
+  releasePrints(g,order)
 }
 
 function lose(g: Game, order: Order, declined: boolean): void {
@@ -287,9 +290,14 @@ export function serveOrder(g: Game, id: string): Result {
     else dining.ceramics+=order.party
   }
   daily.ratings.push(rating)
+  let gift=''
   for (const item of order.items) {
     const product = g.products.find(p => p.id === item.productId)!
     product.sold += item.qty
+    if(product.category==='merch'){
+      const mark=product.printed??g.brand
+      gift=' · '+item.qty+' × '+item.name+' · '+mark.name+(previousPrint(product,g.brand)?' (earlier print)':'')
+    }
     daily.productNames[product.id] ??= item.name
     daily.byProduct[product.id] = (daily.byProduct[product.id] || 0) + item.qty
   }
@@ -359,7 +367,7 @@ export function serveOrder(g: Game, id: string): Result {
     else g.guests.at(-1)!.feedback=line
   }
   respondToNoise(g)
-  log(g, `${order.customer} paid ${money(price)}${tipLine}.`, 'sale')
+  log(g, `${order.customer} paid ${money(price)}${tipLine}${gift}.`, 'sale')
   return null
 }
 

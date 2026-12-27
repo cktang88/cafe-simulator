@@ -1,3 +1,5 @@
+import {monogram} from './print'
+import type {Brand,Product,ProductDesign} from './types'
 import {choices,type InteriorDesign} from './design'
 
 export const printStyles=['house','symbol','letters','label'] as const
@@ -28,4 +30,33 @@ export function edition(style:PrintStyle,house:Pick<InteriorDesign,'lettering'|'
   return {style,...(ink?{ink}:{}),...(size?{size}:{}),
     ...(style==='label'||style==='letters'?{lettering:house.lettering}:{}),
     ...(style==='label'?{motif:house.motif}:{})}
+}
+
+// Keep only the parts of the mark used by this logo. A saved pen sketch
+// can be much larger than the preset logo actually sent to the printer.
+export function printProof(b:Brand):Brand{
+  return {name:b.name,logo:b.logo,color:b.color,
+    ...(b.layout&&{layout:b.layout}),
+    ...(b.logo==='monogram'&&b.initials&&{initials:b.initials}),
+    ...(b.logo==='drawing'&&b.strokes&&{strokes:b.strokes.map(points=>points.slice())})}
+}
+
+export function productBrand(p:ProductDesign & Pick<Product,'printed'>,shop:Brand){
+  return p.printed??shop
+}
+
+// An ink override ignores later changes to the house color. Mark-only
+// goods can still change when a rename changes an automatic monogram.
+function artwork(b:Brand,e?:Edition){
+  const style=e?.style??'house'
+  return JSON.stringify([
+    b.logo,b.logo==='drawing'?b.strokes:b.logo==='monogram'?monogram(b):'',
+    style==='symbol'?'':b.name.trim().normalize().replace(/\s+/g,' '),
+    style==='house'?(b.layout??'seal'):'',
+    (e?.ink??b.color).toLowerCase()
+  ])
+}
+
+export function previousPrint(p:Product,shop:Brand){
+  return !!p.printed&&artwork(p.printed,p.edition)!==artwork(shop,p.edition)
 }

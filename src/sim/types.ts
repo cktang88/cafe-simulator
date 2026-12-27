@@ -60,6 +60,7 @@ export interface Product extends ProductDesign {
   category: Category
   enabled: boolean
   special: boolean
+  printed?: Brand // wholesale artwork committed to the remaining pieces of this design
   spotlight?: true // first choice of a retail facing
   rotation?: {through:number; listed:boolean} // seasonal drink, revert after this shift
   daySpecial?: 'listed' | 'off' // listing to restore after a one-day feature

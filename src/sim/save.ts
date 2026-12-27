@@ -74,6 +74,11 @@ function validProduct(g: Game, p: Product): boolean {
       !integer(p.bakedDay,0,p.category === 'bakery' ? g.day : 0) ||
       !integer(p.refill,0,p.temp ? 0 : p.category === 'merch' ? 100 : 4)) return false
   if (!validPour(p) || !validEdition(p.category,p.edition)) return false
+  if (p.printed!==undefined) {
+    const mark=p.printed
+    if(p.category!=='merch'||!plain(mark)||!named(mark.name,22)||!color(mark.color)||!validPrint(mark)||
+      !Object.keys(mark).every(key=>['name','logo','layout','color','initials','strokes'].includes(key)))return false
+  }
   const recipe = designProduct(p)
   if ((p.milk ?? 'whole') !== recipe.milk || (p.decaf ?? false) !== recipe.decaf) return false
   return p.cost === recipe.cost && p.suggested === recipe.suggested && sameAmounts(p.ingredients,recipe.ingredients)
