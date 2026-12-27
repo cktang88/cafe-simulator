@@ -1,6 +1,7 @@
 import {phoneStatus} from '../sim/phone'
 import {carryHours,slowFrom} from '../sim/ownerShift'
 import {utilities,utilityRate} from '../sim/openCosts'
+import {shiftWage} from '../sim/payroll'
 import {WorkingWeek} from './WorkingWeek'
 import {onRota,resting} from '../sim/week'
 import {Introduction} from './Introduction'
@@ -61,6 +62,7 @@ function ShiftChoice({offer:q,person,recruit,shop}:{offer:ShiftOffer;person:Empl
     <b>{title} · {cash(q.wages)}</b>
     <span>{hours}</span>
     <span>{cover}</span>
+    {q.wages>(q.end-q.start)*person.wage&&<span>Includes overtime</span>}
     {q.over>0&&<span className="offer-over">{cash(q.over)} over budget</span>}
   </button>
 }
@@ -97,8 +99,10 @@ function StaffCard({person, game, change, recruit, offers, shop=false}: Pick<Pan
   const assign = (start: number, end: number, job = role) => change(() => schedule(game, id, start, end, job))
   const rush = hired && !locked ? rushShift(game,id) : null
   const first = game.openHour, last = Math.min(first+8,game.closeHour)
-  const bill = (endHour-startHour)*wage
   const off=resting(game,person)
+  const base=(endHour-startHour)*wage
+  const bill=off?base:shiftWage(game,person)
+  const premium=bill-base
   const job = roles.find(r=>r.id===role)!
   const requested = [person.speed,person.hospitality].map(value => Math.min(100-value,8))
   const target = hired ? extraItems(game,bill) : 0
@@ -124,6 +128,7 @@ function StaffCard({person, game, change, recruit, offers, shop=false}: Pick<Pan
     {hired ? <>
       <div className="shift-total" role="status">
         {off?<div>Off today · <b>No wages due</b></div>:<div>{overtime ? 'Finishing a ticket' : onDuty(game,person) ? 'On duty' : (endHour-startHour)+'h shift'} · <b>{cash(bill)} wages</b></div>}
+        {premium>0&&<small>Includes {cash(premium)} weekly overtime</small>}
         <small>{off?cash(bill)+' per shift':Number.isFinite(target) ? '~'+target+' items to cover' : 'No margin to cover wages'}</small>
       </div>
       {!off&&<RotaLabel game={game} person={person}/>}
@@ -281,8 +286,8 @@ export function Staff({game, change, go}: PanelProps) {
       <strong>{cash(projectedWages(game))} wages</strong>
       <LinkButton onClick={()=>go('hours')}>{timeLabel(game.openHour)} – {timeLabel(game.closeHour)}</LinkButton>
     </div>
-    <p className="mg-copy">{game.phase==='planning' ? 'Daily shifts, paid at close. Staff keep tips and earn overtime on late tickets.' :
-      'Change shifts and hire before opening. Staff earn overtime to finish tickets.'}</p>
+    <p className="mg-copy">{game.phase==='planning' ? 'Paid at close. Staff keep tips and earn time and a half after 40h each week.' :
+      'Change shifts and hire before opening. Late tickets add paid minutes.'}</p>
     {remaining!==null && remaining<0 && <button type="button" className="mg-link mg-warn" onClick={()=>go('finance')}>
       {cash(-remaining)} over today’s budget · Review
     </button>}

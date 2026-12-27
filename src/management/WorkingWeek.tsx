@@ -1,6 +1,7 @@
 import {useLayoutEffect,useRef,useState} from 'react'
 import {ChevronDown} from 'lucide-react'
 import {setDaysOff,weekday,type Employee} from '../sim'
+import {weeklyWage} from '../sim/payroll'
 import {resting,shiftsPerWeek,weekdays} from '../sim/week'
 import {cash,type PanelProps} from './common'
 import './workingWeek.css'
@@ -16,6 +17,7 @@ export function WorkingWeek({game:g,person:p,change}:Pick<PanelProps,'game'|'cha
   const pattern=shifts===7?'Every day':!shifts?'No shifts':
     shifts===5&&off[0]===5?'Weekdays':shifts===2&&off[4]===4?'Weekends':shifts+' days a week'
   const hours=shifts*(p.endHour-p.startHour)
+  const wage=weeklyWage(p.wage,hours)
   const back=resting(g,p)&&next?'Back '+weekday(g.day+next):''
   useLayoutEffect(()=>{
     if(open)card.current?.scrollIntoView({block:'nearest'})
@@ -23,7 +25,7 @@ export function WorkingWeek({game:g,person:p,change}:Pick<PanelProps,'game'|'cha
   return <div ref={card} className="working-week">
     <button type="button" aria-expanded={open} className="rota-toggle" onClick={()=>toggle(!open)}>
       <span>{pattern}</span>
-      <small>{hours}h · {cash(hours*p.wage)}/week</small>
+      <small>{hours}h · {cash(wage)}/week</small>
       <ChevronDown size={15} aria-hidden/>
     </button>
     {open&&<div className="working-days">
@@ -40,6 +42,7 @@ export function WorkingWeek({game:g,person:p,change}:Pick<PanelProps,'game'|'cha
       </div>
       <p aria-live="polite">{shifts?<>Shaded days repeat weekly. {back||weekday(g.day)+' today.'}</>:
         <>All days off. Tap a workday to bring {p.name.split(' ')[0]} back.</>}</p>
+      {hours>40&&<p>{hours-40}h at time and a half · {cash(wage-hours*p.wage)} extra in a full week.</p>}
       <div role="group" aria-label="Schedule presets" className="shift-options">
         <button type="button" aria-pressed={!off.length} onClick={()=>refresh([])}>Daily</button>
         <button type="button" aria-pressed={pattern==='Weekdays'} onClick={()=>refresh([5,6])}>Mon–Fri</button>

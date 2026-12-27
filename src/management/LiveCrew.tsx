@@ -1,8 +1,9 @@
+import {payroll} from '../sim/payroll'
 import {RotaLabel} from './ReliefNote'
 import {LivePractice,ShiftNote} from './Coaching'
 import {ArrowRight,Clock3} from 'lucide-react'
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
-import {extendShift,formatTime,projectedWages,type Game} from '../sim'
+import {extendShift,formatTime,type Game} from '../sim'
 import {cash,LinkButton,timeLabel,useQuote,type PanelProps} from './common'
 import {liveShift} from './liveShift'
 import {budgetLeft} from './shiftPlan'
@@ -103,6 +104,7 @@ export function LiveCrew({game:g,change,go,roles,coverage}:LiveProps){
   const {working,waiting,assignments}=shift
   const running=working.length
   const remainingBudget=budgetLeft(g)
+  const {wages,premium}=payroll(g)
   const team=running?running+' on duty':assignments.some(a=>a.overtime)?'Finishing up':
     assignments.length?'No crew on duty':'Working solo'
   return <div className="team-book live-crew">
@@ -121,11 +123,12 @@ export function LiveCrew({game:g,change,go,roles,coverage}:LiveProps){
       <section className="live-cost">
         {coverage}
         <div className="mg-between">
-          <strong>{cash(projectedWages(g)+g.today.wages)} wages</strong>
+          <strong>{cash(wages+g.today.wages)} wages</strong>
           <LinkButton onClick={()=>go('finance')}>{remainingBudget!==null&&remainingBudget<0?
             cash(-remainingBudget)+' over budget':'Review bills'}</LinkButton>
         </div>
-        <p className="mg-copy">{g.phase==='closing'?'Staff earn overtime for finishing tickets.':
+        {premium>0&&<small>Includes {cash(premium)} weekly overtime</small>}
+        <p className="mg-copy">{g.phase==='closing'?'Staff are paid through the final call.':
           'Plan shifts before opening. Offer one extra hour in the final hour of a shift, up to 10h total.'}</p>
       </section>
     </div>:<div className="solo-crew">
