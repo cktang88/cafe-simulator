@@ -39,6 +39,9 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   // Fit a resting hand to each guest's hip in millimetres. Thin tops
   // follow the body closely, while the overcoats project beyond the belt.
   const ease=[7,-8,3,28,0,-4,-5,12,-3,2,-4,1,9,29,-4,-11][id]*.001
+  // Wrist depth measured beside each jacket at the waist. Leave room
+  // for the breathing capture to move the front hem past the fingertips.
+  const waist=[.141,.129,.14,.174,.204,.201,.191,.215,.168,.165,.204,.219,.159,.238,.166,.169][id]
   // Thumb opposition in degrees at the root, fitted to the pocket seam.
   const hook=[46,48,40,44,28,36,33,29,32,37,28,38,40,30,28,36][id]
   const pelvis=actor.getObjectByName('Pelvis')!
@@ -87,8 +90,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const accent=handAxes(v(-s*.65,.27,.86),v(-s*.31,.87,-.47))
     const offer=handAxes(v(-s*.19,.29,1),v(-s*.31,1,-.16))
     const relaxed=handAxes(v(-s*.135,-.95,.18),v(-s,0,-.26))
-    const under=handAxes(v(-s*.783,-.632,.091),v(-s*.14,.23,-1))
-    const over=handAxes(v(-s*.787,-.671,-.031),v(-s*.19,.028,-1))
+    const under=handAxes(v(-s*.73,-.579,.346),v(-s*.26,-.256,-.931))
+    const over=handAxes(v(-s*.804,-.55,.211),v(-s*.245,-.039,-.969))
     // These axes are in the pelvis frame, so twisting at the waist
     // also keeps the curled thumb against the pocket opening.
     const hip=handAxes(v(-.903,.231,-s*.329),v(.068,-.729,-s*.73))
@@ -136,10 +139,9 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       // One palm rests over the opposite hand low on the abdomen.
       // Lead with the lower wrist, leaving space as the fingers pass.
       if(clasp>.001){
-        const front=(tall?.224:.176)+Math.max(0,ease)
-        target.set(s*(forward?.061:.079)+shift,1.028+lift+.034*(habit-.5)+(forward?.016:0),
-          front+(forward?(tall?.056:.049):0))
-        pole.lerp(local.set(.89*s,-.56,-.476),clasp)
+        target.set(s*(forward?.06:.079)+shift,.983+lift+.021*(habit-.5)+(forward?.021:0),
+          waist+(forward?(tall?.058:.052):0))
+        pole.lerp(local.set(.85*s,-.55,-.247),clasp)
         hand.slerp(forward?over:under,clasp)
         goal.lerp(target,clasp)
         if(forward)goal.z+=.132*clasp*(1-clasp)
@@ -212,7 +214,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
         }
       }
       untwist(weight,i===1&&call>.02)
-      const hold=shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold+(forward?.101:0)*pocket+.284*clasp
+      const hold=shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold+(forward?.101:0)*pocket+(forward?.48:.64)*clasp
         :shape==='chat'?(.45+.18*habit)*(1-emphasis)
           +emphasis*(tone==='reserved'?.66:.39)*(1-issue)*(1-.91*inflection):0
       curl(weight,shape,time,hold,0,forward?pocket:0,thumb)
