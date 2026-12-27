@@ -55,7 +55,7 @@ export function stepToPickup(a:Pose,item:Parcel,dt:number){
   return true
 }
 
-export function receive(item:Parcel,p:Collection){
+export function receive(item:Parcel,p:Collection,rise=0){
   const t=p.age
   const bag=item.userData.kind==='bag'
   const pull=smoothstep(t,.416,bag?1.056:.81)
@@ -64,7 +64,9 @@ export function receive(item:Parcel,p:Collection){
   if(bag){
     // As the bag drops below the waist the wrist rolls around the paper
     // handles. The handles stay inside the fingers throughout the arc.
-    const roll=-.805*(1-smoothstep(t,.511,1.072))
+    // A lower shoulder needs a little more roll at the top of the lift.
+    // The initial grip and final carrying angle stay the same.
+    const roll=(-.805+1.72*Math.min(0,rise)*up)*(1-smoothstep(t,.511,1.072))
     p.wrist.set(Math.sin(roll),0,0,Math.cos(roll))
   }
   const high=bag?p.local.y+.041:item.position.y+.023

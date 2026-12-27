@@ -58,13 +58,14 @@ export function carryPose(actor:T.Group,rig:string){
       parcel.position.set(.161+.011*cos(step),1.115+(tall?.061:0)+bob,.323+.019*sin(step))
       parcel.rotation.set(.019*sin(step),-.167+.044*cos(step),.017*sin(step))
     }else{
-      parcel.position.set(.323+.012*cos(step),(tall?.837:.889)+bob,.061+.062*sin(step))
+      // Keep a few millimetres of elbow flex even at the bottom of a long step.
+      parcel.position.set(.323+.012*cos(step),(tall?.837:.893)+bob,.061+.062*sin(step))
       parcel.rotation.set(-.152*sin(step-.29),.024*cos(step),.034)
     }
     // Track each guest’s shoulders on the walk. The shelf still fixes the starting
     // height during collection, before the guest has lifted the order.
     parcel.position.y+=rise
-    if(parcel.userData.collect)receive(parcel,parcel.userData.collect)
+    if(parcel.userData.collect)receive(parcel,parcel.userData.collect,rise)
     for(const pose of arms)pose(parcel,time)
   }
 }
