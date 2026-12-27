@@ -36,7 +36,6 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
     const milk=!!task.setup.milk
     const setup=setupTools(task.setup,milk?'Chilled milk':'Order check')
     root.add(setup)
-    if(!milk)setup.children[0].rotation.y=front
     const a=new OwnerHand(root,milk?'handle':'glass',1)
     const b=new OwnerHand(root,milk?'bottle':'slip',-1)
     return (t:number)=>{
@@ -106,12 +105,14 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
     const b=new OwnerHand(root,'point',-1)
     return (t:number)=>{
       motion.at(root,task,t,t)
-      b.point(right.target,-.12)
+      point.copy(right.target)
+      point.y+=.004
+      b.point(point,-.12)
     }
   }
   if(task&&tool==='grind'){
     const a=new OwnerHand(root,'clamp',1)
-    const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),.864)
+    const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),.735)
     return (t:number)=>{
       motion.at(root,task,t,t)
       a.support(left.target,turn)
@@ -147,8 +148,12 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
       motion.at(root,task,t,t)
       a.point(left.target,.076)
       b.hand.position.copy(right.target)
-      b.hand.position.y+=.031
-      b.hand.rotation.set(-.14,front,-Math.PI/2,'YXZ')
+      // Press the removable centre cap with the pads of the fingers.
+      // Leave the fingers clear of the dial and the rotating jar wall.
+      b.hand.position.x+=.009
+      b.hand.position.y+=.0024
+      b.hand.position.z-=.019
+      b.hand.rotation.set(0,front,1.72,'YXZ')
       b.elbow()
     }
   }
