@@ -216,7 +216,8 @@ function App(){
    const before=heldPayments(g),waiting=g.orders.filter(atRegister).length
    if(change(()=>takeOrders(g,ticket.id))){
      const count=waiting-g.orders.filter(atRegister).length
-     msg(count+(count===1?' order':' orders')+' paid · '+money(heldPayments(g)-before),true)
+     msg(g.orders.some(o=>o.checkoutAt!==undefined)?'Taking '+count+(count===1?' order':' orders')+' at the till':
+       count+(count===1?' order':' orders')+' paid · '+money(heldPayments(g)-before),true)
      select(g.orders.find(atRegister)?.id??ticket.id)
    }
  }

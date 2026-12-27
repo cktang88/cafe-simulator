@@ -1,6 +1,6 @@
 import {HourProgress,PlayLength} from './FocusHour'
 import {lull,minutesPerSecond,skipLull} from './sim/featured'
-import {collectAt} from './sim/checkout'
+import {atRegister,collectAt} from './sim/checkout'
 import {onRota} from './sim/week'
 import type {Receipt} from './farewell'
 import {StationPractice} from './StationPractice'
@@ -86,7 +86,7 @@ export function Face({id,name}:{id:number;name:string}){
 // Time spent in the line is different from time spent on the bar. A
 // guest who has paid can collect at their own pace, even on a busy day.
 function waitingLong(g:Game,o:Order){
- return o.status==='waiting'&&o.paid===undefined&&g.time-o.arrivedAt>.72*o.patience
+ return atRegister(o)&&g.time-o.arrivedAt>.72*o.patience
 }
 function freshness(g:Game,o:Order){
  const minutes=Math.max(0,Math.floor(g.time-o.readyAt))
@@ -162,7 +162,8 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  const declineAction=useRef<HTMLButtonElement>(null)
  const returning=useRef(false)
  const paid=o.paid!==undefined
- const choosing=o.status==='waiting'&&!paid
+ const checking=o.checkoutAt!==undefined
+ const choosing=atRegister(o)
  const confirm=decline&&choosing
  useLayoutEffect(()=>{
    if(!confirm){
@@ -224,12 +225,13 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.preorder?'Pickup':o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
 
  <div className="remaining" data-paid={paid||undefined} data-late={late||undefined}>
-   <span>{paid?<><Check size={13} strokeWidth={3}/>Paid</>:
+   <span>{checking?'Checking out':paid?<><Check size={13} strokeWidth={3}/>Paid</>:
      until?<><Star size={12} fill="currentColor"/> Yours{paused?'':' for '+handover+'s'}</>:
      queued?'Passed to team':choosing?late?'Long wait':'At the till':'Pay at pickup'}</span>
    <b>{o.status==='making'?'Ready ~'+formatTime(Math.ceil(o.readyAt)):
      o.status==='ready'?issue?'Check the cup':freshness(g,o):
-     paid?'In the prep line':elapsed?'Waiting '+elapsed+' min':'Just arrived'}</b>
+     checking?'In line · '+Math.max(1,Math.ceil((o.checkoutAt!-g.time)/minutesPerSecond(g)/speed))+'s':
+     paid?o.batchAt?'Starting together':'In the prep line':elapsed?'Waiting '+elapsed+' min':'Just arrived'}</b>
  </div>
  <div className="ticket-lines" ref={lines} aria-label="Order items" role="list">
  <div className="items">{o.items.map((item,index)=>{
@@ -264,6 +266,7 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  </div>:<>
  {o.status==='waiting'?paid?
  <div className="accepted"><Coffee size={17}/>Prep starts automatically</div>:
+ checking?<div className="accepted"><Layers size={17}/>Taking the line in order</div>:
  full&&all?<button className="solid wide take-orders" onClick={take} title={takeTitle} aria-keyshortcuts="A">
    <Layers size={17}/>{line.length===1?'Take order':'Take orders · '+line.length}
  </button>:blocker?<><p className="problem">{blocker}</p><button className="solid wide" onClick={()=>go('stock')}>Check stock</button></>:<>
@@ -331,7 +334,7 @@ export function Floor(props:Props){
  
  const hired=g.staff.filter(s=>planning?onRota(g,s):onDuty(g,s))
  const preferred=g.orders.find(order=>ownerUntil(g,order)!==null)
- const choosing=floor&&o?.status==='waiting'&&o.paid===undefined
+ const choosing=floor&&o&&atRegister(o)
  const tray=choosing?barBatch(g,o):[]
  const line=choosing?takeLine(g,o):[]
  const rail=useRef<HTMLDivElement>(null)
@@ -502,7 +505,7 @@ export function Floor(props:Props){
    const making=q.status==='making'
    const worker=making&&g.staff.find(s=>s.id===q.assigned)
    const urgent=waitingLong(g,q)
-   const status=issue?'Check drink':q.status==='ready'?'Ready':q===preferred?'Yours':
+   const status=issue?'Check drink':q.checkoutAt!==undefined?'Checking out':q.status==='ready'?'Ready':q===preferred?'Yours':
      making?barStage(g,q)+' · '+secondsToFinish(g,q,speed)+'s':q.paid!==undefined?'Paid · In line':q.passed&&hired.length?'Passed to team':'Waiting'
    const linked=tray.length>1&&q!==o&&tray.includes(q)
    const groups=groupNumbers(g,q)

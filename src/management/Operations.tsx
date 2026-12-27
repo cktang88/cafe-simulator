@@ -361,12 +361,12 @@ function LastOrders({game,go}:PanelProps){
       <h3>Last orders</h3>
       {game.orders.map(o=>{
         const worker=game.staff.find(s=>s.id===o.assigned)
-        const urgent=o.paid===undefined&&o.arrivedAt+o.patience-game.time<3
+        const urgent=o.paid===undefined&&o.checkoutAt===undefined&&o.arrivedAt+o.patience-game.time<3
         return <button type="button" key={o.id} onClick={()=>go('visit:ticket/'+o.id)}>
           <img alt="" loading="lazy" src={guestPhoto(o.portrait,o.customer)}/>
           <span>{o.customer}<small>{o.preorder?'Pickup':o.takeaway?'To go':'For here'}{o.party>1?' × '+o.party:''}</small></span>
           <b className={o.status==='waiting'&&urgent?'mg-warn':''}>
-            {o.status==='ready'?'Ready':o.status==='making'?worker?'With '+names([worker]):'In prep':o.paid!==undefined?'Paid · queued':urgent?'About to leave':'Waiting'}
+            {o.status==='ready'?'Ready':o.status==='making'?worker?'With '+names([worker]):'In prep':o.checkoutAt!==undefined?'Checking out':o.paid!==undefined?'Paid · queued':urgent?'About to leave':'Waiting'}
           </b>
           <ChevronRight size={15}/>
         </button>

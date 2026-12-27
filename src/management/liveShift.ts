@@ -1,3 +1,4 @@
+import {atRegister} from '../sim/checkout'
 import {onRota} from '../sim/week'
 import {calledIn,shiftStart,shiftEnd} from '../sim/callOut'
 import {steadyHours} from '../sim/relief'
@@ -5,7 +6,7 @@ import {extensionQuote,onDuty,ownerUntil,type Game,type Order} from '../sim'
 import {planStaff} from '../sim/service'
 
 export function liveShift(g:Game){
-  const waiting=g.orders.filter(o=>o.status==='waiting'&&o.paid===undefined)
+  const waiting=g.orders.filter(atRegister)
   const crew=planStaff(g,true)
   const deadline=(o:Order)=>o.arrivedAt+o.patience
   const priority=(o:Order)=>deadline(o)-(o.status==='waiting'?o.duration:0)
