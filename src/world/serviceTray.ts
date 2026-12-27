@@ -1,16 +1,24 @@
 import * as T from 'three'
 import {liveAssets} from '../paint'
+import type {InteriorDesign} from '../sim/design'
 import {lathe,mat,pbr} from './build'
 
 // Keep the underside and outer edge fixed to the grip used by both rigs.
 // The top veneer curls over the two darker laminations on the cut edge.
 // Rings are [radius, height, diffuse multiplier] in metres.
-export function serviceTray(root:T.Group,foot:number,wood:string){
-  const face=new T.Color(0xb88455).lerp(new T.Color(wood),.4)
-  const finish=liveAssets()?pbr('walnut',face,1,1,.35,.86):mat(face,.48)
-  if(finish.map){
-    const grain=new T.Color(0x736f69)
+export function serviceTray(root:T.Group,foot:number,style:Pick<InteriorDesign,'timber'|'wood'>){
+  const face=new T.Color(0xb88455).lerp(new T.Color(style.wood),.4)
+  const walnut=style.timber==='walnut'
+  // Share the shop's existing veneer sampler. The first order can finish
+  // before a scan loads. Avoid sampling an empty roughness or normal map,
+  // which would turn the tray into a mirror until the next frame.
+  const finish=liveAssets()?pbr(walnut?'walnut':'oak',face,walnut?.82:1,1,.35,.86):mat(face,.48)
+  if(finish.map?.image&&finish.normalMap?.image&&finish.roughnessMap?.image){
+    const grain=new T.Color(walnut?0x736f69:0xa88b70)
     finish.color.multiply(new T.Color(1/grain.r,1/grain.g,1/grain.b))
+  }else{
+    finish.map=finish.normalMap=finish.roughnessMap=null
+    finish.roughness=.48
   }
   finish.vertexColors=true
   // The footprint moves with the cup. Put the contact on the receiving

@@ -227,7 +227,7 @@ function cups(parent:T.Group,g:Shop,order:Request,lines:DrinkLine[],count:number
     base.castShadow=false
     base.name=toGo?'carrier-contact':'serving-mat'
   }
-  return {radius,grip,foot,wood:style.wood}
+  return {radius,grip,foot,style}
 }
 
 function print(g:Game){

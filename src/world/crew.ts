@@ -300,8 +300,8 @@ export function crewVessel(p:Product,finish?:FinishingCup){
   root.name=(finish?'brew-':'mix-')+p.id
   if(finish){
     root.position.copy(tray)
-    const {foot,wood}=finishCup(root,p,finish)
-    serviceTray(root,foot,wood)
+    const {foot,style}=finishCup(root,p,finish)
+    serviceTray(root,foot,style)
   }else{
     const glaze=mat(0xe8ddc3,.19),liquid=mat(hex(drinkBlend(p).top),.3)
     root.position.copy(bowl)
