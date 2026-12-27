@@ -58,6 +58,7 @@ export function ownerMilk(root:T.Group,g:Game,o:Order,p:Product,steam:BarJob,mar
   const endYaw=side===1?.29:-PI-.29
 
   const bench=group(root)
+  bench.name='brew-'+p.id
   bench.position.copy(center)
   bench.rotation.y=PI
   const {cup,surface,depth,lower,profile}=ownerBase(bench,g,o,p,modifier)
