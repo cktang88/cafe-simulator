@@ -1,0 +1,135 @@
+import {ingredients,MINUTES_PER_SECOND} from './catalog'
+import {cents,clamp,log,preferenceRoll} from './common'
+import {atRegister,collectAt} from './checkout'
+import {forecast} from './customers'
+import {chooseEvent} from './events'
+import {openDay,planNextWalkIn,tick} from './game'
+import {atBreak,oneHour,rememberHour} from './hourClock'
+import {remedies} from './remake'
+import {scorePrep,serveOrder,takeOrders} from './service'
+import type {Game,Order,Result} from './types'
+
+export {atBreak,oneHour,minutesPerSecond} from './hourClock'
+
+export function setPace(g:Game,pace:'day'|'hour'):Result{
+  if(g.phase!=='planning')return 'Choose how long to play before opening.'
+  if(pace!=='hour'&&pace!=='day')return 'Choose one hour or the full day.'
+  g.pace=pace
+  return null
+}
+
+export function hourPlan(g:Game){
+  const saved=g.today.featured
+  if(saved)return {start:saved.start,end:saved.end,expected:saved.expected}
+  const start=g.openHour*60
+  let daily=0
+  for(let h=g.openHour;h<g.closeHour;h++)daily+=forecast(g,h)
+  return {start,end:start+60,expected:cents(Math.max(1,daily/(g.closeHour-g.openHour)))}
+}
+
+export function startShift(g:Game):Result{
+  const short=oneHour(g)
+  const plan=short&&hourPlan(g)
+  const error=openDay(g)
+  if(error||!plan)return error
+  g.today.featured={...plan,served:0,lost:0,sales:0,owner:0,wait:0,taken:0,handoffs:0,hold:0,handmade:0,skill:0}
+  planNextWalkIn(g)
+  // One decision in the live window on subsequent days, when trading
+  // long enough for an event. Keep the first morning for learning service.
+  if(g.day>1&&g.nextIncident<=g.closeHour*60){
+    g.nextIncident=plan.start+19+25*preferenceRoll(g.brand.name,98102+g.day)
+  }
+  return null
+}
+
+export function keepPlaying(g:Game):Result{
+  if(!atBreak(g))return 'Finish the first hour before extending your shift.'
+  rememberHour(g)
+  g.today.featured!.extended=true
+  return null
+}
+
+// Respond on the cadence actually observed at the bar. A staffed hour in
+// which the owner did no service stays staff-only. No sales are invented if
+// nobody worked. The projected handoffs still consume real ingredients,
+// tie up the fitted machines, occupy tables and earn tips at the usual rates.
+function work(g:Game,untouched:Set<string>,learned:Set<string>,miss:number){
+  const h=g.today.featured!
+  if(!h.owner)return
+  const wait=h.wait/h.owner
+  const hold=h.handoffs?h.hold/h.handoffs:Infinity
+  const pick=(o:Order,salt:number)=>preferenceRoll(o.id+' '+o.customer,salt+g.day)
+  let next:Order|undefined
+  for(const o of [...g.orders]){
+    if(o.status==='ready'&&o.assigned==='player'&&g.time>=o.readyAt+hold&&
+      g.time<collectAt(o)&&!remedies(g,o)){
+      serveOrder(g,o.id)
+    }else if(atRegister(o)&&!o.passed&&g.time>=o.arrivedAt+wait*(.6+.8*pick(o,125))){
+      if(pick(o,502)<miss)untouched.add(o.id)
+      if(!untouched.has(o.id))next??=o
+    }
+  }
+  if(next)takeOrders(g,next.id)
+  if(!h.handmade)return
+  for(const o of g.orders){
+    if(o.assigned!=='player'||o.status!=='making'||o.remedy||learned.has(o.id))continue
+    learned.add(o.id)
+    if(o.precision===null&&pick(o,341)<h.handmade/h.handoffs){
+      scorePrep(g,o.id,clamp(h.skill/h.handmade+(pick(o,408)-.5)*.12,0,1))
+    }
+  }
+}
+
+// Simulate with the same scheduler and RNG used by live service. Resolve
+// later incidents conservatively without committing extra cash or borrowing.
+function run(g:Game):Result{
+  rememberHour(g)
+  const h=g.today.featured!
+  h.simulated=true
+  const unserved=(g.today.lostByReason['Timed out']??0)+(g.today.lostByReason.Declined??0)
+  const miss=unserved/Math.max(1,h.taken+unserved)
+  const untouched=new Set<string>(),learned=new Set<string>(g.orders.map(o=>o.id))
+  const through=g.closeHour*60+100
+  while(g.phase!=='report'){
+    if(g.event){
+      const options=g.event.options
+      const free=options.map((option,i)=>option.cost===0?i:-1).filter(i=>i!==-1)
+      // Prefer to decline optional commitments where both choices are free.
+      if(!free.reverse().some(i=>!chooseEvent(g,i)))return 'A decision needs you at the counter.'
+    }
+    work(g,untouched,learned,miss)
+    const now=g.time
+    tick(g,(h.owner?.75:through-now)/MINUTES_PER_SECOND)
+    if(!g.event&&(g.phase as string)!=='report'&&(g.time<=now||g.time>through))return 'Keep playing to finish the open orders.'
+  }
+  log(g,'Simulated to close · '+(g.today.served-h.served)+' more orders. No optional purchases.')
+  return null
+}
+
+// History is append-only during service. Copy its spine so a long running
+// save is no more expensive to preview than a first week in business.
+function ahead(g:Game){
+  const copy=structuredClone({...g,history:[] as Game['history']})
+  copy.history=g.history.slice()
+  const error=run(copy)
+  return {copy,error}
+}
+
+export function simulate(g:Game):Result{
+  if(!atBreak(g))return 'Finish the live hour first.'
+  const {copy,error}=ahead(g)
+  if(error)return error
+  // Replace deleted optional fields too (e.g. the next walk-in, departed
+  // parties, and a preorder that ended during the afternoon).
+  for(const key of Object.keys(g) as (keyof Game)[])if(!Object.hasOwn(copy,key))delete g[key]
+  Object.assign(g,copy)
+  return null
+}
+
+export function projection(g:Game){
+  const {copy,error}=atBreak(g)?ahead(g):{copy:g,error:null}
+  const {served,lost,sales}=copy.today
+  const stock=ingredients.filter(i=>(copy.today.stockMisses?.[i.id]??0)>(g.today.stockMisses?.[i.id]??0)||
+    g.inventory[i.id].qty>0&&copy.inventory[i.id].qty===0&&i.shelfLife===0).map(i=>i.name)
+  return {served,lost,sales,stock,extra:Math.max(0,g.closeHour*60-g.time),error}
+}

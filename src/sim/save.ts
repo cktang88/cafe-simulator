@@ -173,8 +173,25 @@ function validCover(g:Game,l:Ledger){
     integer(sub.endHour-sub.startHour-(c.end-c.start),1,r.end-r.start)
 }
 
+function validHour(g:Game,l:Ledger){
+  const h=l.featured
+  if(h===undefined)return true
+  if(!plain(h)||!integer(h.start/60,MIN_HOUR,MAX_HOUR-1)||h.end!==h.start+60||
+    !numeric(h.expected,1,500)||!integer(h.served,0,l.served)||!integer(h.lost,0,l.lost)||
+    !dollars(h.sales,0,l.sales)||!integer(h.taken,0,10000)||!integer(h.owner,0,h.taken)||
+    !numeric(h.wait,0,h.owner*160)||!integer(h.handoffs,0,h.owner)||
+    !numeric(h.hold,0,h.handoffs*160)||!integer(h.handmade,0,h.handoffs)||!numeric(h.skill,0,h.handmade)||
+    h.simulated!==undefined&&(h.simulated!==true||h.extended!==undefined)||
+    h.extended!==undefined&&h.extended!==true)return false
+  if(l.day!==g.day)return true
+  if(g.phase==='planning'||g.pace==='day'||h.start!==g.openHour*60||h.end>g.closeHour*60)return false
+  if(h.simulated)return g.phase==='report'&&g.time>=g.closeHour*60
+  if(h.extended)return g.time>=h.end
+  return g.phase!=='open'||g.time<=h.end
+}
+
 function validLedger(g: Game, l: Ledger, day: number): boolean {
-  return plain(l) && l.day === day && validReferral(g,l) && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+  return plain(l) && l.day === day && validHour(g,l) && validReferral(g,l) && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     (l.hours===undefined||plain(l.hours)&&(day<g.day||g.phase==='report')&&
       Object.keys(l.hours).filter(id=>id!==l.sick?.relief?.id).length<=MAX_STAFF&&
       Object.entries(l.hours).every(([id,h])=>knownStaff(id)&&numeric(h,.25,10)&&integer(h*4)))&&
@@ -442,7 +459,7 @@ function validService(g: Game): boolean {
 export function validateGame(data: unknown): data is Game {
   if (!plain(data)) return false
   const g = data as unknown as Game
-  if (g.version !== 1 || (g.house!==undefined && !validHouse(g.house)) || !integer(g.seed,0,0xffffffff) || !integer(g.sequence) ||
+  if (g.version !== 1 || (g.pace!==undefined&&g.pace!=='hour'&&g.pace!=='day') || (g.house!==undefined && !validHouse(g.house)) || !integer(g.seed,0,0xffffffff) || !integer(g.sequence) ||
       !plain(g.brand) || !named(g.brand.name,22) || !color(g.brand.color) || !validPrint(g.brand) ||
       !['planning','open','closing','report'].includes(g.phase) || !integer(g.day,1,MAX_DAY) ||
       !integer(g.openHour,MIN_HOUR,MAX_HOUR-1) || !integer(g.closeHour,g.openHour+1,MAX_HOUR) ||

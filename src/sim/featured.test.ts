@@ -1,0 +1,192 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,startShift} from './featured'
+import {atRegister} from './checkout'
+import {bookPickup} from './customers'
+import {cashChange,chooseEvent,closeDay,createGame,defaultHouse,finishLead,forecast,hire,launchCampaign,
+  MINUTES_PER_SECOND,nextDay,openDay,serveOrder,setHours,startOrder,takeOrders,tick,validateGame,type Game} from './index'
+import {cents} from './common'
+
+function workHour(g:Game,delay=1,manual=false){
+  assert.equal(startShift(g),null)
+  while(g.phase==='open'&&!atBreak(g)){
+    if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
+    if(atBreak(g))break
+    const waiting=g.orders.find(o=>atRegister(o)&&g.time>=o.arrivedAt+delay)
+    if(waiting){
+      if(manual){
+        assert.equal(startOrder(g,waiting.id),null)
+        assert.equal(finishLead(g,waiting.id,.89),null)
+        continue
+      }
+      assert.equal(takeOrders(g,waiting.id),null)
+    }
+    for(const o of [...g.orders])if(o.status==='ready')assert.equal(serveOrder(g,o.id),null)
+    tick(g,.5/MINUTES_PER_SECOND)
+  }
+  assert(atBreak(g))
+  assert(validateGame(g))
+}
+
+test('the default opening has a representative hour and stops exactly for a decision',()=>{
+  const g=createGame(17)
+  assert(oneHour(g))
+  assert.equal(minutesPerSecond(g),.5)
+  const rates=Array.from({length:g.closeHour-g.openHour},(_,i)=>forecast(g,g.openHour+i))
+  const mean=rates.reduce((a,b)=>a+b,0)/rates.length
+  assert.deepEqual(hourPlan(g),{start:420,end:480,expected:cents(mean)})
+  workHour(g)
+  assert.equal(g.time,480)
+  assert.equal(g.today.featured?.served,g.today.served)
+  assert(Math.abs(g.today.served+g.today.lost+g.orders.length-mean)<1)
+  const frozen=structuredClone(g)
+  tick(g,1e5)
+  assert.deepEqual(g,frozen)
+  const estimate=projection(g)
+  assert.equal(estimate.error,null)
+  assert.deepEqual(g,frozen)
+  assert(estimate.served>g.today.served*3)
+  assert.equal(estimate.extra,420)
+  const again=JSON.parse(JSON.stringify(g))
+  assert(validateGame(again))
+  assert.deepEqual(projection(again),estimate)
+  assert.equal(simulate(again),null)
+  assert.equal(again.phase,'report')
+  assert.equal(again.today.sales,estimate.sales)
+  assert.equal(again.today.served,estimate.served)
+  assert.equal(again.today.lost,estimate.lost)
+  assert.equal(again.today.featured?.sales,g.today.sales)
+  assert.equal(again.money,cents(1150+cashChange(again.today)))
+  assert.equal(again.history.length,1)
+  assert(validateGame(again))
+  assert(simulate(again))
+  assert.equal(again.history.length,1)
+  assert.equal(nextDay(again),null)
+  assert(oneHour(again))
+  assert.equal(again.today.featured,undefined)
+  assert(validateGame(again))
+})
+
+test('extra hours, early closing, a one-hour shop and legacy days never trigger a second break',()=>{
+  const g=createGame(41)
+  workHour(g)
+  assert.equal(keepPlaying(g),null)
+  assert(!oneHour(g))
+  assert(!atBreak(g))
+  assert.equal(minutesPerSecond(g),MINUTES_PER_SECOND)
+  assert(keepPlaying(g))
+  assert(simulate(g))
+  assert.equal(closeDay(g),null)
+  tick(g,5000)
+  assert(validateGame(g))
+  assert.equal(nextDay(g),null)
+  assert.equal(setPace(g,'day'),null)
+  assert.equal(startShift(g),null)
+  tick(g,45)
+  assert(g.time>g.openHour*60+60)
+  assert(!atBreak(g))
+  assert.equal(g.today.featured,undefined)
+  assert(setPace(g,'hour'))
+  const old=createGame(2)
+  openDay(old)
+  assert(!oneHour(old))
+  const short=createGame()
+  setHours(short,8,9)
+  startShift(short)
+  tick(short,720)
+  assert.equal(short.phase,'report')
+  assert(!atBreak(short))
+  assert(validateGame(short))
+  const early=createGame()
+  startShift(early)
+  closeDay(early)
+  tick(early,720)
+  assert.equal(early.phase,'report')
+  assert(validateGame(early))
+})
+
+test('a paid group crossing the hour boundary is carried exactly once into the next part',()=>{
+  const g=createGame(125)
+  startShift(g)
+  g.nextArrival=590
+  tick(g,59.85/MINUTES_PER_SECOND)
+  assert(bookPickup(g,'matcha'))
+  const o=g.orders.at(-1)!
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(finishLead(g,o.id,.96),null)
+  assert(atBreak(g))
+  assert.equal(o.status,'making')
+  assert.equal(o.precision,.96)
+  assert(validateGame(g))
+  for(const key of ['wait','taken','owner','hold','start','end','served','skill','sales'] as const){
+    const bad=structuredClone(g)
+    bad.today.featured![key]=-5
+    assert(!validateGame(bad))
+  }
+  const continued=structuredClone(g)
+  keepPlaying(continued)
+  tick(continued,14)
+  assert.equal(continued.today.served,1)
+  assert.equal(continued.today.sales,o.total)
+  assert.equal(simulate(g),null)
+  assert.equal(g.regulars[o.customer],1)
+  assert.equal(g.today.featured?.served,0)
+  assert.equal(g.today.featured?.owner,1)
+  assert(validateGame(g))
+})
+
+test('offscreen work respects empty shelves, real employee pay, ignored guests and a slow owner',()=>{
+  const unstaffed=createGame(11)
+  startShift(unstaffed)
+  tick(unstaffed,120)
+  assert(atBreak(unstaffed))
+  assert.equal(projection(unstaffed).sales,0)
+  const staffed=createGame(11)
+  hire(staffed,'jo')
+  startShift(staffed)
+  tick(staffed,120)
+  assert.equal(simulate(staffed),null)
+  assert(staffed.today.wages>=128)
+  assert(staffed.today.served>20)
+  assert.equal(staffed.today.served,staffed.staff[0].served)
+  assert(validateGame(staffed))
+  const cups=createGame(123)
+  cups.house={...defaultHouse,service:'takeaway'}
+  cups.inventory.cups.qty=cups.inventory.cups.lots[0].qty=12
+  workHour(cups)
+  const result=projection(cups)
+  assert(result.stock.some(name=>/cup/i.test(name)))
+  assert.equal(simulate(cups),null)
+  assert(cups.today.dining!.cups<=12)
+  assert(cups.today.lost>8)
+  assert(validateGame(cups))
+  const fast=createGame(401),slow=createGame(401)
+  workHour(fast)
+  workHour(slow,19)
+  simulate(fast);simulate(slow)
+  assert(fast.today.served>slow.today.served)
+  assert(fast.today.ratings.reduce((a,b)=>a+b,0)/fast.today.served>slow.today.ratings.reduce((a,b)=>a+b,0)/slow.today.served)
+})
+
+test('a trading month carries rota, daily decisions, training, ads, tips and stock through the same scheduler',()=>{
+  const g=createGame(90)
+  hire(g,'jo')
+  launchCampaign(g,'office')
+  for(let i=1;i<=31;i++){
+    const money=g.money
+    const changes=cashChange(g.today)
+    workHour(g,1.5,i%2===0)
+    const estimate=projection(g)
+    assert.equal(estimate.error,null)
+    assert.equal(simulate(g),null)
+    assert.equal(g.today.sales,estimate.sales)
+    assert.equal(g.today.lost,estimate.lost)
+    assert.equal(g.today.served,estimate.served)
+    assert.equal(g.today.ratings.length,g.today.served)
+    assert.equal(g.money,cents(money+cashChange(g.today)-changes))
+    assert.equal(g.orders.length,0)
+    assert.equal(g.history.length,i)
+    assert(validateGame(JSON.parse(JSON.stringify(g))),'day '+i)
+    assert.equal(nextDay(g),null)
+  }
+})

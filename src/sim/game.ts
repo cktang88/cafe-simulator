@@ -1,3 +1,4 @@
+import {hourArrival,oneHour,rememberHour} from './hourClock'
 import {atRegister,collectAt} from './checkout'
 import {onRota} from './week'
 import {queueReferral} from './referrals'
@@ -56,7 +57,15 @@ export function openDay(g: Game): Result {
   return null
 }
 
+export function planNextWalkIn(g:Game){
+  const at=hourArrival(g)
+  if(at===undefined)setWalkIn(g,nextArrival(g))
+  else if(at===g.today.featured!.end)setWalkIn(g,nextArrival(g,at))
+  else setWalkIn(g,at)
+}
+
 function settle(g: Game): void {
+  rememberHour(g)
   const beforeClose = g.today.waste
   expireBakery(g)
   const afterBakery = g.today.waste
@@ -143,7 +152,10 @@ function nextChange(g: Game, target: number): number {
 
 export function tick(g: Game, seconds: number): void {
   if (!Number.isFinite(seconds) || seconds <= 0 || g.phase === 'planning' || g.phase === 'report' || g.event) return
-  const target = g.time + seconds * MINUTES_PER_SECOND
+  const boundary=g.phase==='open'&&oneHour(g)&&g.closeHour*60>g.today.featured!.end?
+    g.today.featured!.end:Infinity
+  if(g.time>=boundary)return
+  const target = Math.min(boundary,g.time + seconds * MINUTES_PER_SECOND)
   while (true) {
     finishBatches(g)
     leaveTables(g)
@@ -160,14 +172,14 @@ export function tick(g: Game, seconds: number): void {
     } else {
       if (g.time >= g.nextArrival) {
         arrive(g)
-        setWalkIn(g,nextArrival(g))
+        planNextWalkIn(g)
       }
       if (g.time >= g.nextIncident) {
         triggerIncident(g)
         return
       }
     }
-    if (g.time >= target) return
+    if (g.time >= target){if(g.time===boundary)rememberHour(g);return}
     g.time = nextChange(g,target)
   }
 }

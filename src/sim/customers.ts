@@ -192,11 +192,11 @@ export function remainingArrivals(g:Game,hour:number) {
   return count
 }
 
-export function nextArrival(g: Game): number {
+export function nextArrival(g: Game, after=g.time): number {
   // Integrate a random headway across rate changes. A lull at 6:58 can't
   // push the first commuter past the next half-hour rush.
   let left=.18+.82*(random(g)+random(g))
-  let time=g.time
+  let time=after
   let lastHour=-1, hourlyRate=0
   while(time<g.closeHour*60){
     const hour=Math.floor(time/60)
