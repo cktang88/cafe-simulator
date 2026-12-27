@@ -136,6 +136,40 @@ test('a paid group crossing the hour boundary is carried exactly once into the n
   assert(validateGame(g))
 })
 
+test('a scheduled pickup crossing the break is collected once, without inventing a shift at the register',()=>{
+  for(const [kind,status] of [['bakery','packed'],['matcha','making'],['merch','packed']] as const){
+    const g=createGame(2812)
+    assert.equal(startShift(g),null)
+    const end=g.today.featured!.end
+    g.nextArrival=end+60
+    tick(g,54/MINUTES_PER_SECOND)
+    assert(bookPickup(g,kind,end+5))
+    const o=g.orders.at(-1)!
+    assert.equal(o.paid,undefined)
+    tick(g,6/MINUTES_PER_SECOND)
+    assert(atBreak(g))
+    assert.equal(o.status,status)
+    assert.equal(g.today.sales,0)
+    assert.equal(g.today.featured?.owner,0)
+    const continued:Game=JSON.parse(JSON.stringify(g))
+    assert(validateGame(continued))
+    assert.equal(keepPlaying(continued),null)
+    tick(continued,19/MINUTES_PER_SECOND)
+    assert.equal(continued.today.sales,o.total)
+    assert.equal(continued.today.served,1)
+    const estimate=projection(g)
+    assert.equal(estimate.error,null)
+    assert.equal(estimate.sales,o.total)
+    assert.equal(estimate.served,1)
+    assert.equal(simulate(g),null)
+    assert.equal(g.today.sales,estimate.sales)
+    assert.equal(g.today.byProduct[o.items[0].productId],3)
+    assert.equal(g.today.featured?.owner,0)
+    assert.equal(g.today.featured?.served,0)
+    assert(validateGame(g))
+  }
+})
+
 test('offscreen work respects empty shelves, real employee pay, ignored guests and a slow owner',()=>{
   const unstaffed=createGame(11)
   startShift(unstaffed)
