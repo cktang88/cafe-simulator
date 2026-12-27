@@ -1,5 +1,5 @@
 import {rememberUsual} from './usual'
-import {releasePrints} from './merchRuns'
+import {releasePrints,returnGifts} from './merchRuns'
 import {previousPrint} from './merchPrint'
 import {onTheWay,prepAt} from './phone'
 import {acknowledged,atRegister,callAgain,repeatAt,charge,checkOut,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
@@ -158,7 +158,7 @@ function removeTicket(g: Game, order: Order): void {
 function lose(g: Game, order: Order, declined: boolean): void {
   settlePickup(g,order)
   if (order.status !== 'waiting') {
-    g.today.waste = cents(g.today.waste + ticketCost(g, order))
+    g.today.waste = cents(g.today.waste + ticketCost(g, order) - returnGifts(g, order))
   }
   departing(g,order)
   removeTicket(g, order)

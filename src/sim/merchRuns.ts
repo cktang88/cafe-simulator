@@ -1,5 +1,5 @@
 import {log} from './common'
-import {printLocked} from './deliveries'
+import {merchSpace,printLocked} from './deliveries'
 import {previousPrint,printProof} from './merchPrint'
 import type {Brand,Game,Order} from './types'
 
@@ -22,6 +22,24 @@ export function setBranding(g:Game,next:Brand,setup=false){
   g.brand=next
   if(changed)log(g,'Branding updated. '+changed+(changed===1?' design keeps':' designs keep')+' the previous print. Review in Merch.')
   return changed
+}
+
+// Gifts stay sealed at the pass. Only food and prepared drinks are
+// spoiled by a cancellation. Old saves could fill a shelf while its last
+// box was packed. Honor those paid deliveries before returning the box.
+export function returnGifts(g:Game,o:Order){
+  if(o.status==='waiting')return 0
+  let recovered=0
+  for(const line of o.items){
+    const p=g.products.find(p=>p.id===line.productId)
+    if(p?.category!=='merch')continue
+    const restored=Math.min(line.qty,merchSpace(g,p,o))
+    p.stock+=restored
+    recovered+=restored*p.cost
+    if(restored)log(g,restored+' × '+line.name+' returned to stock unopened.')
+    if(restored<line.qty)log(g,(line.qty-restored)+' × '+line.name+' donated at cost. Stockroom full.','loss')
+  }
+  return recovered
 }
 
 // The last unit leaves the stock count at the start of packing, before

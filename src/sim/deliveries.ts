@@ -1,7 +1,7 @@
 import {ingredients} from './catalog'
 import {previousPrint,printProof} from './merchPrint'
 import {canSpend,cents,formatTime,log,money,spend} from './common'
-import type {Game,Ingredient,Product,Result} from './types'
+import type {Game,Ingredient,Order,Product,Result} from './types'
 
 /** Orders are paid when placed. Unopened cartons that miss closing go on
  * the first truck tomorrow, ahead of standing refills. Printed goods are
@@ -54,14 +54,24 @@ export function printLocked(g:Game,p:Product){
     g.orders.some(o=>o.items.some(line=>line.productId===p.id)))
 }
 
-export function retailRoom(g:Game){
+// Packing removes pieces from the sales floor. Keep their storage
+// space until handoff so a refunded, unopened gift always fits back.
+function held(g:Game,item:Product,returning?:Order){
+  let quantity=item.stock+inbound(g,item.id,'merch')
+  for(const o of g.orders){
+    if(o===returning||o.status==='waiting')continue
+    for(const line of o.items)if(line.productId===item.id)quantity+=line.qty
+  }
+  return quantity
+}
+export function retailRoom(g:Game,returning?:Order){
   let left=retailSpace
-  for(const item of g.products)if(item.category==='merch')left-=item.stock+inbound(g,item.id,'merch')
+  for(const item of g.products)if(item.category==='merch')left-=held(g,item,returning)
   return Math.max(0,left)
 }
 
-export function merchSpace(g:Game,p:Product){
-  return Math.max(0,Math.min(retailRoom(g),100-p.stock-inbound(g,p.id,'merch')))
+export function merchSpace(g:Game,p:Product,returning?:Order){
+  return Math.max(0,Math.min(retailRoom(g,returning),100-held(g,p,returning)))
 }
 
 // The route takes orders until 10 minutes before each half-hour stop.
