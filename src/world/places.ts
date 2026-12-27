@@ -33,6 +33,10 @@ const shop:Box[]=[
   ['stock',-4.695,1.643,.203,.579,2.111,3.143],
 ]
 const counter:Box=['register',.22,1.242,-.006,1.376,.696,.783]
+const displays:Box[]=[
+  ['menu',specialBoard[0],registerPosition[1]+specialBoard[1],specialBoard[2],.258,.232,.045],
+  ...pastryStands.map(([x,y,z]):Box=>['bakery',x,registerPosition[1]+y+.041,z,.244,.217,.244]),
+]
 const back:Box=['floor',0,1.25,2.408,1.18,2.198,.177]
 const stock:Box[]=[
   back,['desk',.25,1.106,-2.138,2.179,1.37,.691],
@@ -89,7 +93,14 @@ export function makePicker(view:View,g:Game){
         range=t
       }
     }
-    for(const box of zones)consider(box)
+    if(dining)for(const display of displays)consider(display)
+    const targetingDisplay=!!spot
+    for(const box of zones){
+      // The rinser end of the espresso zone is an oversized convenience
+      // target. Its air space would otherwise mask the left-hand dome.
+      if(targetingDisplay&&box[0]==='espresso')continue
+      consider(box)
+    }
     if(dining)for(const actor of actors){
       if(!actor.visible)continue
       const {customer,activity,ticket,pickup}=actor.userData
@@ -110,7 +121,7 @@ export function makePicker(view:View,g:Game){
     }
     // The broad register target is a convenience for an empty worktop.
     // Allow a more specific cup or name slip to be selected through it.
-    if(dining&&!(spot as Spot|null)?.startsWith('ticket:'))consider(counter)
+    if(dining&&!targetingDisplay&&!(spot as Spot|null)?.startsWith('ticket:'))consider(counter)
     return spot as Spot|null
   }
 }

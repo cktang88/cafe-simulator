@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,openDay} from '../sim'
 import {resolveDesign} from '../sim/design'
-import {makePicker,registerPosition,serviceDoorPosition} from './places'
+import {makePicker,pastryStands,registerPosition,serviceDoorPosition,specialBoard} from './places'
 
 const vector=([x,y,z]:readonly number[])=>({x,y,z})
 const ray=(from:readonly number[],to:readonly number[])=>{
@@ -68,6 +68,17 @@ test('the screen is reachable from both corners of the till without targeting th
    }
    assert.equal(pick(...ray(eye,[1.395,1.19,.082])),'bakery')
  }
+})
+
+test('an owner and a visitor can both point to the actual pastry and the special',()=>{
+  const pick=makePicker('floor',createGame())
+  const behind=[-.103,1.624,1.38]
+  for(const [x,y,z] of pastryStands){
+    for(const eye of [behind,[x,1.615,-1.14]])assert.equal(pick(...ray(eye,[x,y+1.08,z])),'bakery')
+  }
+  const [x,y,z]=specialBoard
+  for(const eye of [behind,[x,1.615,-1.14]])assert.equal(pick(...ray(eye,[x,y+1.036,z])),'menu')
+  assert.equal(pick(...ray(behind,[-.71,1.05,.11])),'espresso')
 })
 
 test('the same reticle tracks service, clearing and neighbours at a shared table',()=>{
