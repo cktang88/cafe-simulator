@@ -28,7 +28,7 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
  const speed=mode==='fast'?4:1
  const hour=mode==='hour'||mode==='solo'
  const owner=mode==='owner'||mode==='solo'
- const totals={mode,doorSamples:0,closest:1,contact:0,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,friends:0,sat:0,wrongChair:0,peak:0}
+ const totals={mode,carried:0,carryLate:0,readyAtEnd:0,missing:0,tapped:0,doorSamples:0,closest:1,contact:0,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,friends:0,sat:0,wrongChair:0,peak:0}
  for(let seed=+(process.env.FROM||1);seed<=count;seed++){
   const game=fresh(seed).game
   if(!owner)for(const id of ['jo','mei'])hire(game,id)
@@ -45,6 +45,9 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
     return {hinge,side:i?1:-1}
   })
   const cast=createCast({actors,camera,software:!!process.env.SOFTWARE,quality:true},game,chairs,load)
+  const tapped=new Set<string>(),seenParcel=new Set<string>()
+  const pending=new Map<string,{name:string;age:number}>()
+  const seen=new Map<string,string>()
   const arrived=new Set<string>(),seated=new Set<string>(),mismatch=new Set<string>(),switched=new Set<string>()
   const known=new Map<string,string>()
   const nearest=new Map<string,number>()
@@ -52,7 +55,8 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
   // Start through the player's action. The lower-level openDay has no
   // reserved walk-ins and is only representative of older saved games.
   assert.equal(process.env.LEGACY?openDay(game):startShift(game),null)
-  for(let i=0;i<6000&&game.phase!=='report';i++){
+  let i=0
+  for(;i<6000&&game.phase!=='report';i++){
    if(atBreak(game))break
    if(game.event)assert.equal(chooseEvent(game,0),null)
    cast.sync(game.orders.find(o=>o.status==='waiting')??game.orders[0])
@@ -62,6 +66,25 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
    const describe=(actor?:T.Object3D)=>actor?[actor.userData.activity,actor.position.x.toFixed(2),actor.position.z.toFixed(2)].join(' '):'missing'
    const live=actors.children.filter(a=>a.userData.family==='guest')
    for(const a of live){
+    const item=a.userData.carry
+    if(item){
+      const id=item.name.slice('carrying-'.length)
+      assert(seen.has(id),'Unrecognized item '+id)
+      assert.equal(a.userData.customer,seen.get(id),'Wrong guest for '+id)
+      assert.equal(a.userData.member,0)
+      assert.equal(item.parent,a)
+      if(!seenParcel.has(id)){
+        const sale=pending.get(id)
+        assert(sale,'Item in hand before payment '+id)
+        if((i-sale.age)*.1*speed>3){
+          totals.carryLate++
+          if(detail)console.log(mode,seed,'delayed',id,sale.name,((i-sale.age)*.1*speed).toFixed(1))
+        }
+        totals.carried++
+        seenParcel.add(id)
+        pending.delete(id)
+      }
+    }
     if(!a.visible)continue
     const {x,z}=a.position
     if(Math.abs(z+8)>1.26||Math.abs(x)>1.28)continue
@@ -79,6 +102,17 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
       }
     }
    }
+   const reading=live.filter(a=>a.userData.paymentTime!==undefined)
+   assert.ok(reading.length<2,'two guests at the card reader')
+   const receipt=reading[0]
+   if(receipt){
+     const name=receipt.userData.customer
+     if(!tapped.has(name)){
+       tapped.add(name)
+       totals.tapped++
+       if(process.env.TAPS)console.log('Tap',game.time.toFixed(2),name,game.orders.find(o=>o.customer===name)?.status??'sold')
+     }
+   }
    if(process.env.FOLLOW&&i%4===0){
      for(const name of process.env.FOLLOW.split(',')){
        const target=find(name)
@@ -86,17 +120,18 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
        const ticket=game.orders.find(o=>o.customer===name)
        const q=ticket?.status??(game.approaching===name?'next':'-')
        const near=live.filter(a=>a!==target&&a.visible&&distance(a.position,target.position)<.9)
-       console.log(game.time.toFixed(1),name,q,ticket?.paidAt?.toFixed(1)??'-',describe(target),
+       console.log(game.time.toFixed(1),name,q,ticket?.paidAt?.toFixed(1)??'-',describe(target),target.userData.task,target.userData.paymentTime?.toFixed(2)??'-',target.userData.carry?.userData?.kind??'-',
          near.map(a=>[a.userData.customer,a.userData.member,describe(a)].join(' ')).join(', '))
      }
    }
-   if(process.env.TRAFFIC&&i%50===0&&live.length>9){
+   if(process.env.TRAFFIC&&i%Number(process.env.EVERY||50)===0&&live.length>6){
     const line=live.map(p=>[p.userData.customer,p.userData.member,p.userData.activity,p.userData.task,
       p.position.x.toFixed(2),p.position.z.toFixed(2),p.userData.carry?.userData.kind].join(' '))
     console.log(seed,i,Math.round(game.time),live.length,line.join(' / '))
    }
    totals.peak=Math.max(totals.peak,live.length)
    for(const ticket of game.orders){
+    seen.set(ticket.id,ticket.customer)
     const person=find(ticket.customer)
     if(!person?.userData.activity)continue
     if(person.userData.portrait!==ticket.portrait)mismatch.add(ticket.id)
@@ -132,6 +167,7 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
    for(const order of before){
     if(game.orders.includes(order)||!game.visits[order.customer])continue
     totals.sales++
+    pending.set(order.id,{name:order.customer,age:i})
     if(arrived.has(order.id))totals.atCounter++
     else{
      const a=find(order.customer)
@@ -143,6 +179,19 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
   }
   if(hour)assert.ok(atBreak(game))
   else assert.equal(game.phase,'report')
+  // A report or the break can freeze a walk in progress. Record those
+  // separately from handoffs missing after ample time to cross the room.
+  for(const [id,sale] of pending){
+    const age=(i-sale.age)*.1*speed
+    if(age<12){
+      totals.readyAtEnd++
+      if(detail)console.log(mode,seed,atBreak(game)?'break':'closed',id,sale.name,age.toFixed(1))
+    }
+    else {
+      totals.missing++
+      if(detail)console.log(mode,seed,'uncollected',id,sale.name,age.toFixed(1))
+    }
+  }
   totals.covers+=known.size
   totals.sat+=seated.size
   totals.wrongChair+=switched.size
@@ -151,6 +200,9 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
   cast.dispose()
  }
  console.log(JSON.stringify(totals))
+ assert.equal(totals.sales,totals.carried+totals.readyAtEnd+totals.missing)
+ assert.equal(totals.missing,0,'a paid order never reached its guest')
+ assert.equal(totals.contact,0,'guest intersected door or pull')
  assert.ok(!totals.wrongChair&&!totals.wrongPortrait&&!totals.absent)
  // Owner seeds 1, 7 and 13 cover the window bench, departing companions
  // and someone returning mid-exit. A blocked lane once collected 93 people.

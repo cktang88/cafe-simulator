@@ -308,11 +308,17 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       a.pickup=false
       wanted.add(a.key)
     }
+    // The ticket leaves the bar as soon as its name is called. Keep
+    // the first pickup place for that name until the guest gets there.
+    // Otherwise the next *unfinished* order can step into their place.
+    const collecting=preparing.length>0&&[...people.values()].some(a=>a.order&&!a.member&&!a.pickup&&
+      !a.parcel&&a.goal.kind!=='seat'&&!line.includes(a.order)&&!settled.includes(a.order)&&
+      g.visits[a.name]?.day===g.day&&g.visits[a.name]!==a.priorVisit)
     let back=counter.length
     for(const [i,o] of line.entries()){
       const paid=preparing.indexOf(o)
       const slot=counter.indexOf(o)
-      const place=slot>=0?lane(slot):floor.atPass(paid)
+      const place=slot>=0?lane(slot):floor.atPass(paid+Number(collecting))
       const goal:Goal={kind:'line',at:place}
       const first=!i && !g.today.served && !g.today.lost
       // A call-ahead, a last-second change of menu or an event can produce
@@ -546,10 +552,21 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const neighbors=[...people.values()].filter(b=>b!==a && b.appear<=now && distance(a,b)<.91)
     const crossing=a.stage==='entering'&&a.z> -9.14||a.stage==='outside'&&a.z> -9.36
     const gap=a.staff?.50:crossing?.435:inside&&a.z< -6.38?.461:.50
+    // A visitor facing the bar can take a step back when someone with
+    // a tray has no path out. Sidesteps alone do not resolve a tight pack.
+    const pass=inside&&a.z> -2.18&&a.x>-.64&&a.x<1.66
+    const clearing=pass&&!!a.parcel
+    const giveWay=pass&&!clearing&&a.x>.27&&a.z< -1.05&&a.goal.kind!=='seat'&&
+      neighbors.some(b=>b.parcel&&b.z>a.z-.08&&b.blocked>.19)
     // Keep left on entry and right on exit. If a neighbor slows down, try
     // progressively wider sidesteps, bearing away from them before reversing.
+    // A route to a table on the left can aim through the live queue.
+    // If the gap closes behind the tray, back out toward the open side
+    // of the aisle and pick up the route there.
+    const boxed=clearing&&a.blocked>.16&&a.x<.18&&a.z> -1.94
     const straight=a.stage==='entering' ? -desired : Math.PI-desired
-    for(const angle of crossing?[0,straight,straight-.23,straight+.23,straight-.64,straight+.64,straight-1.27,straight+1.27,straight-Math.PI/2,straight+Math.PI/2]:[0,-.41,.41,-.84,.84,-1.27,1.27,-1.65,1.65]){
+    for(const angle of crossing?[0,straight,straight-.23,straight+.23,straight-.64,straight+.64,straight-1.27,straight+1.27,straight-Math.PI/2,straight+Math.PI/2]:boxed?[1.57-desired,1.92-desired,1.25-desired,2.21-desired,0,-.79,.79]:giveWay?[2.84,-2.84,-2.31,2.31,-1.82,1.82]:
+      [0,-.41,.41,-.84,.84,-1.27,1.27,-1.65,1.65]){
       const heading=desired+angle
       const p={x:a.x+step*Math.sin(heading),z:a.z+step*Math.cos(heading)}
       if(p.z>limit||inside && !floor.clear(p,.18))continue
@@ -579,11 +596,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
         const paired=crossing&&b.stage===a.stage&&Math.abs(p.x-b.x)>.29&&
           (a.stage==='entering'?a.z>=b.z:a.z<=b.z)
         const separation=crossing&&b.stage!==a.stage?
-          Math.max(.33,gap-Math.min(1,a.blocked*2)*.11):paired?.367:gap
+          Math.max(.33,gap-Math.min(1,a.blocked*2)*.11):paired?.367:clearing&&a.blocked>.12?.438:gap
         return distance(p,b)<Math.min(separation,distance(a,b)-.0001)
       }))continue
       const reachingTill=a.order&&a.order===atTill&&d<.44&&a.goal.kind==='line'
-      a.yaw=turned(a.yaw,reachingTill?0:crossing?heading:desired+.51*angle,dt)
+      a.yaw=turned(a.yaw,reachingTill?0:crossing?heading:giveWay||boxed?desired:desired+.51*angle,dt)
       a.x=p.x
       a.z=p.z
       a.moving=true

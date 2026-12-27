@@ -1113,3 +1113,31 @@ test('skip and reload include the time walk-ins spent crossing the room',async()
     cast.dispose()
   }
 })
+
+test('a guest with a called cup can reach it before the next drink in progress moves up',async()=>{
+  for(const quality of [true,false]){
+    const g=createGame(42)
+    openDay(g)
+    const first=g.orders[0]
+    Object.assign(first,{takeaway:true,party:1,paid:first.total,paidAt:g.time,status:'ready',readyAt:g.time})
+    const next={...first,customer:'Taylor',id:'second',portrait:4}
+    const later:Order={...first,customer:'Nina',id:'third',portrait:3,status:'making',readyAt:g.time+4}
+    g.orders.push(next,later)
+    const {cast,find,run}=fixture(g,quality)
+    await run(.15,first)
+    const waiting=find(later.customer)
+    const called=find(next.customer)
+    const cup=()=>called.userData.carry
+    assert(distance(called.position,pickupMark)>.6)
+    g.orders=[later]
+    for(const o of [first,next])g.visits[o.customer]={day:g.day,rating:5,favorite:o.items[0].productId}
+    for(let i=0;i<85&&!cup();i++){
+      await run(.05,later)
+      if(!cup())assert(distance(waiting.position,pickupMark)>.61,'blocked an earlier pickup')
+    }
+    assert.equal(cup()?.name,'carrying-'+next.id)
+    await run(4,later)
+    assert(distance(waiting.position,pickupMark)<.04)
+    cast.dispose()
+  }
+})
