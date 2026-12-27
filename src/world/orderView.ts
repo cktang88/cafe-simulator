@@ -1,4 +1,5 @@
 import type {Group} from 'three'
+import type {Order} from '../sim'
 
 export const pickupMark={x:.624,z:-.91,yaw:-.16}
 
@@ -16,10 +17,13 @@ export function facingPass(eye:{x:number,y:number,z:number}){
 // The front of the line and the pickup queue can both be full.
 // From directly behind the till the guest in front masks their
 // neighbor. Move across the bar to look down the open side instead.
-export function lookAlongPass(actors:Group,customer:string){
+export function lookAlongPass(actors:Group,order:Pick<Order,'customer'|'status'|'paid'>){
   const people=actors.children
-  const guest=people.find(a=>a.userData.member===0&&a.userData.customer===customer)
-  if(!guest||guest.userData.activity!=='waiting'||!guest.userData.ready)return
+  const guest=people.find(a=>a.userData.member===0&&a.userData.customer===order.customer)
+  if(!guest||guest.userData.activity!=='waiting')return
+  // A guest can step aside after paying, long before their name is
+  // called. At collection keep the missed-call behavior of the cast.
+  if(order.status==='ready'?!guest.userData.ready:order.paid===undefined)return
   const {x,z}=guest.position
   if(x<.30||z> -1.3||z< -4.85)return
   return {x,z}

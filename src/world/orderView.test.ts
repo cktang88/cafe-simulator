@@ -29,19 +29,25 @@ test('the pickup camera follows the selected person and waits for them to actual
   assert(!pickupSide(actors,'Dana'))
 })
 
-test('look down the pickup queue for a called guest while the next customer orders',()=>{
+test('look down the pickup queue for paid guests before and after the call',()=>{
   const actors=new T.Group(),p=new T.Group()
   actors.add(p)
+  const order={customer:'Marco',status:'ready',paid:4.25} as const
+  const making={...order,status:'making'} as const
   Object.assign(p.userData,{customer:'Marco',member:0,ready:true,activity:'waiting'})
   p.position.set(1.14,0,-2.113)
-  assert.deepEqual(lookAlongPass(actors,'Marco'),{x:1.14,z:-2.113})
-  assert.equal(lookAlongPass(actors,'Andy'),undefined)
+  assert.deepEqual(lookAlongPass(actors,order),{x:1.14,z:-2.113})
+  assert.equal(lookAlongPass(actors,{...order,customer:'Andy'}),undefined)
   p.userData.ready=false
-  assert.equal(lookAlongPass(actors,'Marco'),undefined)
+  assert.equal(lookAlongPass(actors,order),undefined)
+  assert.deepEqual(lookAlongPass(actors,making),{x:1.14,z:-2.113})
+  assert.equal(lookAlongPass(actors,{...making,paid:undefined}),undefined)
   p.userData.ready=true
   p.userData.activity='moving'
-  assert.equal(lookAlongPass(actors,'Marco'),undefined)
+  assert.equal(lookAlongPass(actors,order),undefined)
+  assert.equal(lookAlongPass(actors,making),undefined)
   p.userData.activity='waiting'
   p.position.set(.624,0,-.91)
-  assert.equal(lookAlongPass(actors,'Marco'),undefined)
+  assert.equal(lookAlongPass(actors,order),undefined)
+  assert.equal(lookAlongPass(actors,making),undefined)
 })

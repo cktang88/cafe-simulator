@@ -106,7 +106,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     const counter=!free&&v==='floor'
     const station=counter&&watch&&!speaker?serviceView(g,o,r.duty):''
     const aside=counter&&!station&&!!o&&pickupSide(l.actors,o.customer)
-    const pass=counter&&!station&&o?.status==='ready'&&lookAlongPass(l.actors,o.customer)
+    const pass=counter&&!station&&o&&lookAlongPass(l.actors,o)
     const newView=station?'watch/'+station:[v,!free&&!!o,aside,pass&&o?.id,free,JSON.stringify(host.frame().backFocus)].join()
     if(lastView!==newView){
       conversation.restore()
