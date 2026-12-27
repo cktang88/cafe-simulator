@@ -525,7 +525,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     }
     // The pickup shelf spans the counter. Several finished tickets can
     // collect at once even when a player completes a rush at high speed.
-    const roomAtRegister=atTill&&a.order!==atTill&&a.x<.49
+    // A second person collecting at the far end can block the usual
+    // mark. Once the nearer customer is alongside the counter they can
+    // reach across from there instead of pinning the line behind them.
+    const withinReach=a.elapsed>.77&&a.x>.345&&a.z> -1
+    const roomAtRegister=atTill&&a.order!==atTill&&a.x<.49&&!withinReach
     if(a.stage==='moving' && a.goal.kind==='pickup' && !roomAtRegister&&a.z> -1.16 && Math.abs(a.x-.4)<.68){
       reached(a)
       return
@@ -570,6 +574,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       [0,-.41,.41,-.84,.84,-1.27,1.27,-1.65,1.65]){
       const heading=desired+angle
       const p={x:a.x+step*Math.sin(heading),z:a.z+step*Math.cos(heading)}
+      // The register queue is single file. If someone crosses it
+      // with a tray, wait or step into the aisle. A sidestep past
+      // the left edge can wedge the head of the line between a
+      // chair and the people behind them as that chair fills.
+      if(place>=0&&p.x<-.44&&p.x<a.x&&p.z> -6.6)continue
       if(p.z>limit||inside && !floor.clear(p,.18))continue
       // Protect the short apron at each side of the sill. People coming
       // in from the front window tables meet the exit from behind it.

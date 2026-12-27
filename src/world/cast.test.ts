@@ -5,7 +5,7 @@ import {createGame,hire,openDay,startOrder,MINUTES_PER_SECOND,type Game,type Ord
 import {bookPickup} from '../sim/customers'
 import {barPlan} from '../sim/barFlow'
 import {tick} from '../sim/game'
-import {resolveDesign} from '../sim/design'
+import {openingRoom,resolveDesign} from '../sim/design'
 import {createCast} from './cast'
 import {ready} from './readiness'
 import {passEyeX,passLens,pickupMark,pickupSide} from './orderView'
@@ -38,7 +38,7 @@ function fixture(g:Game=createGame(),quality=true,rigs='fmfmfmfmfmfmfmfm',wait?:
   actors.add(arrivals,departures)
   const seen=()=>actors.children.filter(a=>a.userData.customer)
   const find=(customer:string,member=0)=>seen().find(a=>a.userData.customer===customer&&a.userData.member===member)!
-  const seats=seating(g.decor.layout).flatMap(f=>f.seats)
+  const seats=seating(g.decor.layout,g.decor.pieces).flatMap(f=>f.seats)
   const load=async(id:number,role:Role)=>{
     if(wait)await wait
     const root=new T.Group()
@@ -1205,6 +1205,53 @@ test('a waiting guest can present a card during checkout but only clears the rea
     await run(1.6,next)
     assert.equal(front.userData.paymentTime,undefined)
     assert(distance(other.position,lane(0))<.025)
+    cast.dispose()
+  }
+})
+
+test('the queue keeps the aisle chair clear while the first diner carries a tray across',async()=>{
+  for(const occupied of [false,true]){
+    const game=createGame(13)
+    Object.assign(game.decor,openingRoom())
+    const {g,cast,seen,find,run}=fixture(game,true,'ffffmmmmffmmfmfm')
+    openDay(g)
+    const one=g.orders[0]
+    one.items=[{productId:'latte-hot',name:'Latte',price:5,qty:2}]
+    const diner='Sue',chairs=['9-1']
+    // Seat 9-1 faces the path to the till in the opening layout.
+    const tickets=['Sue','Jasper','Jack','Daisy','Rima','Elle','Marco','Caleb'].map((customer,i)=>({
+      ...one,customer,id:'aisle'+i,party:1,takeaway:i!==0,portrait:i,chairs:i?undefined:chairs,
+    }))
+    g.orders=tickets.slice()
+    // Jay is waiting for a drink that takes longer than the next eight.
+    if(occupied)g.orders.push({...one,customer:'Jay',id:'stand',portrait:14,party:1,
+      takeaway:true,status:'making',paidAt:g.time,paid:one.total})
+    await run(.2)
+    const paid=new Set<string>(),collected=new Set<string>()
+    let left=0
+    const interval=occupied?18:20
+    for(let i=0;i<400;i++){
+      if(i%interval===0&&g.orders.length>Number(occupied)){
+        const o=g.orders.shift()!
+        Object.assign(o,{status:'ready',paidAt:g.time,paid:o.total,readyAt:g.time})
+        g.visits[o.customer]={day:g.day,rating:5,favorite:o.items[0].productId,takeaway:o.takeaway}
+        if(o.customer===diner)g.guests=[{customer:diner,portrait:o.portrait,party:1,chairs,until:g.time+30}]
+        g.today.served++
+      }
+      await run(.05)
+      for(const a of seen()){
+        const {customer,carry,paymentTime}=a.userData
+        if(paymentTime!==undefined)paid.add(customer)
+        if(carry)collected.add(customer)
+        if(customer!=='Jay'&&!paid.has(customer)&&a.position.z> -6.6)left=Math.min(left,a.position.x)
+      }
+    }
+    assert.deepEqual([...paid],tickets.map(o=>o.customer))
+    assert.equal(collected.size,tickets.length)
+    assert.equal(find(diner).userData.seat,chairs[0])
+    assert.equal(find(diner).userData.activity,'seated')
+    assert.ok(left>-.5,'the queue spilled into the space beside the chair')
+    if(occupied)assert(distance(find('Jay').position,pickupMark)<.04)
     cast.dispose()
   }
 })
