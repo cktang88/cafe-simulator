@@ -69,3 +69,35 @@ test('failed scans release pending work and can be tried again',async()=>{
   other.finish()
   await ready()
 })
+
+test('a worker scan decodes once with the same orientation for GL and walk-mode copies',async t=>{
+  const restore=['OffscreenCanvas','createImageBitmap'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)] as const)
+  t.after(()=>{
+    for(const [name,original] of restore){
+      if(original)Object.defineProperty(globalThis,name,original)
+      else Reflect.deleteProperty(globalThis,name)
+    }
+  })
+  let decodes=0,options:ImageBitmapOptions|undefined
+  const bitmap={width:36,height:24}
+  Object.assign(globalThis,{
+    OffscreenCanvas:class{constructor(){throw Error('Unexpected canvas copy')}},
+    createImageBitmap:async (_blob:Blob,o:ImageBitmapOptions)=>{
+      options=o
+      decodes++
+      return bitmap
+    },
+  })
+  t.mock.method(globalThis,'fetch',async()=>new Response('ok'))
+  const loader=new T.TextureLoader()
+  const a=scan(loader,'mat/worker.webp'),b=a.clone()
+  const c=scan(loader,'mat/worker.webp')
+  await ready()
+  assert.equal(decodes,1)
+  assert.deepEqual(options,{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'})
+  for(const map of [a,b,c]){
+    assert.equal(map.image,bitmap)
+    assert.equal(map.flipY,false)
+    assert.equal(map.version,1)
+  }
+})

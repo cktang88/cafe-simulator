@@ -9,18 +9,16 @@ export function loading<A>(task:Promise<A>){
   task.then(done,done)
   return task
 }
-// TextureLoader uses an HTMLImageElement. Decode scans without a DOM on
-// a dedicated renderer. Retain a canvas as the source so both Three and
-// the walking renderer apply the same UV transforms and Y orientation.
+// WebGL ignores UNPACK_FLIP_Y for ImageBitmap. Flip once at decode and
+// mark the texture accordingly, so the walking renderer sees the same UVs.
+// The worker keeps this immutable bitmap for redraws and context recovery.
 async function bitmap(url:string){
   const file=await fetch(url)
   if(!file.ok)throw Error('Missing material '+url)
-  const image=await createImageBitmap(await file.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'})
-  try {
-    const canvas=Object.assign(new OffscreenCanvas(image.width,image.height),{src:url})
-    canvas.getContext('2d',{willReadFrequently:true})!.drawImage(image,0,0)
-    return canvas
-  }finally{image.close()}
+  const image=await createImageBitmap(await file.blob(),{
+    colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY',
+  })
+  return Object.isExtensible(image)?Object.assign(image,{src:url}):image
 }
 // Keep a single immutable Three source for every scan. Texture options
 // and transforms still belong to each material. With matching sampler
@@ -32,7 +30,7 @@ function read(loader:T.TextureLoader,url:string){
     new Promise<void>((resolve,reject)=>{
       loader.load(url,texture=>{source.data=texture.image;resolve()},undefined,reject)
     })
-  return {source,task}
+  return {source,task,worker}
 }
 const scans=new Map<string,ReturnType<typeof read>>()
 export function scan(loader:T.TextureLoader,url:string) {
@@ -47,6 +45,7 @@ export function scan(loader:T.TextureLoader,url:string) {
   // Wire the source before any material clones this texture, even when
   // loading is still in flight. Late clones then receive the same pixels.
   map.source=entry.source
+  if(entry.worker)map.flipY=false
   if(map.image)map.needsUpdate=true
   else loading(entry.task.then(()=>{map.needsUpdate=true}))
   return map
