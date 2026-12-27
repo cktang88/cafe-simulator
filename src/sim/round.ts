@@ -131,7 +131,10 @@ export function recordRound(g:Game,o:Order):CompanionCup[]|undefined{
     const p=g.products.find(p=>p.id===item.productId)
     if(!p?.temp)break
     for(let j=i?0:1;j<item.qty;j++){
-      result.push({favorite:p.id,itemName:item.name,base:p.base,temp:p.temp,modifier:lineRequest(o,i)})
+      result.push({favorite:p.id,itemName:item.name,base:p.base,temp:p.temp,modifier:lineRequest(o,i),
+        ...(p.ingredients.oat&&!p.ingredients.cream?{oat:true}:{}),
+        ...(p.ingredients.decaf&&!p.ingredients.matcha?{decaf:true}:{}),
+      })
     }
   }
   return result

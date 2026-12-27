@@ -366,6 +366,8 @@ function validVisit(g:Game,v:Visit,count:number):boolean{
   if(v.concern&&!fitsDrink(v.concern,v.base,v.temp))return false
   if(v.round!==undefined&&(!v.temp||!v.party||v.party<2||!Array.isArray(v.round)||v.round.length!==v.party-1||
       !v.round.every(c=>plain(c)&&productId(g,c.favorite)&&named(c.itemName,32)&&
+        (c.oat===undefined||c.oat===true&&!starterIds.has(c.favorite)&&c.modifier!=='Oat milk')&&
+        (c.decaf===undefined||c.decaf===true&&!starterIds.has(c.favorite)&&!['Extra shot','Decaf'].includes(c.modifier))&&
         (c.temp==='hot'||c.temp==='iced')&&bases.some(b=>b.id===c.base&&b.temps.includes(c.temp))&&
         (!starterIds.has(c.favorite)||c.favorite===c.base+'-'+c.temp)&&request(c.modifier))))return false
   if(v.base===undefined)return [v.itemName,v.temp,v.persona,v.party,v.takeaway,v.modifier,v.oat,v.decaf]

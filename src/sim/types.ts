@@ -306,6 +306,8 @@ export interface Game {
 // The menu can change while friends are seated. Keep the name and
 // shape served to each, in the same order as the party's chairs.
 export interface CompanionCup {
+  oat?:boolean // custom oat or decaf bases can disappear after a sale
+  decaf?:boolean
   favorite:string
   itemName:string
   base:string
