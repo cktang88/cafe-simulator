@@ -8,7 +8,10 @@ import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {compactMaps} from './steelMaps.mjs'
 
-const folder=process.env.FRAMES||'frames/steel'
+const level=+(process.env.LEVEL??1)
+assert([0,1,2].includes(level))
+const file='steel'+(level===1?'':String(level+1))
+const folder=process.env.FRAMES||'frames/'+file
 await mkdir(folder,{recursive:true})
 const server=await createServer({cacheDir:'node_modules/.vite-steel',logLevel:'warn',
   server:{port:0,host:'127.0.0.1',watch:null,hmr:false}})
@@ -21,8 +24,11 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,860))})
   await page.route('**/steel',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="/bean.svg"><canvas></canvas>'}))
+  // Seed analytic lighting from the existing pair while bootstrapping
+  // a new width. counterMix is set to zero before the actual captures.
+  if(level!==1)await page.route('**/bar/'+file+'.bin',r=>r.fulfill({path:'public/bar/steel.bin'}))
   await page.goto(server.resolvedUrls.local[0]+'steel')
-  await page.evaluate(async()=>{
+  await page.evaluate(async level=>{
     const T=await import('/node_modules/three/build/three.module.js')
     const {Lens}=await import('/src/world/lens.ts')
     const {room}=await import('/src/world/room.ts')
@@ -30,6 +36,7 @@ try{
     const {fresh}=await import('/src/state.ts')
     const {barX,barY}=await import('/src/world/shop.ts')
     const g=fresh(2026).game
+    g.equipment.espresso.level=level
     g.weather='Overcast'
     g.time=660
     const l=new Lens(document.querySelector('canvas'))
@@ -78,7 +85,7 @@ try{
       return btoa(encoded)
     }
     window.quit=()=>{pm.dispose();shop.dispose();l.dispose()}
-  })
+  },level)
   const packed=[]
   for(const id of ['room','group']){
     const data=Buffer.from(await page.evaluate(inside=>window.capture(inside),id==='group'),'base64')
@@ -105,7 +112,7 @@ try{
   assert.deepEqual(errors,[])
   const bytes=gzipSync(compactMaps(Buffer.concat(packed)),{level:9})
   console.log('Filtered station maps',bytes.length,'bytes')
-  await writeFile(process.env.OUT||'public/bar/steel.bin',bytes)
+  await writeFile(process.env.OUT||'public/bar/'+file+'.bin',bytes)
 }finally{
   await browser.close()
   await server.close()

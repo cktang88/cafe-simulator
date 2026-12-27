@@ -1,7 +1,7 @@
 // The shared café HDR supplies skylight and room color. Add the nearby
 // fixtures in model space so moving the camera reveals their reflection
 // even when the real bulb or window is just off-screen. No extra render pass.
-import type { MeshStandardMaterial } from 'three'
+import { Vector4, type MeshStandardMaterial } from 'three'
 
 const varyings = /* glsl */`
   varying vec3 vBarPoint;
@@ -10,6 +10,13 @@ const varyings = /* glsl */`
 `
 
 const windows = /* glsl */`
+  // The shell extends 36 cm to either side on the two-group machine.
+  // Other fixtures have a negative extent and skip the chamber pass.
+  uniform vec4 barFrame;
+  float groupDistance(float x) {
+    float outer=abs(abs(x)-barFrame.y);
+    return barFrame.x>.07?min(abs(x),outer):outer;
+  }
   // A row of tall lights reflected across curved metal and glass, convolved
   // along the direction of the brush. Distances are measured in meters.
   float ribbon(float delta, float blur) {
@@ -50,20 +57,20 @@ const metalReflection = /* glsl */`
   float frame = ribbon(R.x + P.x*.44 + .05, .11 + blur);
   outgoingLight *= vec3(.49,.35,.265) * (1.0 - .66*frame);
   outgoingLight += F * vec3(1.,.68,.42) * (.021 + strips*(.29+.7*strips)) * warmFalloff;
-  if (abs(P.x)<.36 && P.z>-.01 && P.z<.3 && P.y>.027 && P.y<.32) {
-    // The four warm LEDs in the brew chamber reflect in the rear wall
+  if (abs(P.x)<.36 + barFrame.x && P.z>-.01 && P.z<.3 && P.y>.027 && P.y<.32) {
+    // The warm LEDs in the brew chamber reflect in the rear wall
     // and drain cover. The brushed vertical face spreads their highlights.
     float hit = abs(P.x + R.x*(.121-P.z)*.78);
-    float dist = min(abs(hit-.22),abs(hit-.03));
+    float dist = min(abs(hit-barFrame.z),abs(hit-barFrame.w));
     float core = ribbon(dist,.008 + .012*blur);
     float glow = ribbon(dist,.032);
     vec3 led = vec3(1.,.48,.16);
     if (P.z<.008 && N.z>.6 && P.y>.078) {
       float band = ribbon(P.y+R.y*.058-.105,.012);
-      float edge = ribbon(abs(P.x)-.324,.015);
+      float edge = ribbon(abs(P.x)-.324-barFrame.x,.015);
       float lamps = (.36 + 1.8*pow(P.y/.32,3.0))*(core+.26*glow);
-      float head = ribbon(hit-.127,.059) * smoothstep(.17,.30,P.y);
-      float wand = ribbon(hit-.279,.012) * smoothstep(.14,.20,P.y);
+      float head = ribbon(groupDistance(hit),.059) * smoothstep(.17,.30,P.y);
+      float wand = ribbon(hit-.279-barFrame.x,.012) * smoothstep(.14,.20,P.y);
       outgoingLight *= .59 - .27*head - .21*wand;
       outgoingLight += F * led * (lamps + .28*band + .14*edge + .07);
       outgoingLight *= .48 - .11*head - .085*wand;
@@ -103,6 +110,7 @@ const reflections = {steel:metalReflection, glass:glassReflection, syrup:syrupRe
 export function localReflections<T extends MeshStandardMaterial>(material:T,kind:keyof typeof reflections='steel') {
   const reflection = reflections[kind]
   material.onBeforeCompile = shader => {
+    shader.uniforms.barFrame = {value:new Vector4(-1,0,0,0)}
     shader.vertexShader = varyings + shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vBarPoint = position;

@@ -13,7 +13,8 @@ import {extract} from './prepEspresso'
 import {clearShot,lightVessels} from './prepStage'
 
 const data=gunzipSync(readFileSync('public/bar/steel.bin'))
-test('each station probe has four complete, nonblack GGX levels in all six directions',()=>{
+for(const file of ['steel1','steel','steel3'])test(file+' has four complete, nonblack GGX levels in all six directions',()=>{
+  const data=gunzipSync(readFileSync('public/bar/'+file+'.bin'))
   assert.throws(()=>stationMaps(data.subarray(0,-1)),/Incomplete/)
   const maps=stationMaps(data)
   for(const m of Object.values(maps)){

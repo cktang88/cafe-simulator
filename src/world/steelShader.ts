@@ -16,7 +16,8 @@ vec3 projectBar(vec3 p,vec3 ray,vec3 lo,vec3 hi,float bias){
   return p+ray*max(bias,min(d.x,min(d.y,d.z)));
 }
 vec3 localMetal(vec3 p,vec3 n,vec3 ray,float roughness,vec3 tint,vec3 original){
-  float inner=(1.-smoothstep(.33,.348,abs(p.x)))*smoothstep(-.009,.003,p.z)
+  float edge=.343+barFrame.x;
+  float inner=(1.-smoothstep(edge-.013,edge+.005,abs(p.x)))*smoothstep(-.009,.003,p.z)
              *(1.-smoothstep(.292,.328,p.y))*smoothstep(.054,.078,p.y);
   vec3 hit=projectBar(p,ray,vec3(-3.43,.003,-8.),vec3(6.57,2.83,4.17),.03);
   vec3 lookup=hit-vec3(0.,.276,.278);
@@ -26,17 +27,17 @@ vec3 localMetal(vec3 p,vec3 n,vec3 ray,float roughness,vec3 tint,vec3 original){
   // The splash panel sits 4 mm behind the machine axis. Reproject from
   // the chamber origin for rays that hit the basin, hood or end plates.
   if(inner>.0){
-    vec3 nearHit=projectBar(p,ray,vec3(-.343,.079,-.004),vec3(.343,.319,.43),.014);
+    vec3 nearHit=projectBar(p,ray,vec3(-edge,.079,-.004),vec3(edge,.319,.43),.014);
     vec3 chamber=textureLod(groupLight,nearHit-vec3(0.,.191,.115),lod).rgb;
     float open=smoothstep(.21,.39,nearHit.z)*(1.-smoothstep(.292,.32,nearHit.y));
     light=mix(room,mix(chamber,room,open),inner);
   }
   light*=mix(vec3(.99,1.,1.014),vec3(.46,.319,.217),counterNight);
   float back=step(-.01,p.z)*step(p.z,.008)*step(.081,p.y)*step(p.y,.315)*step(.5,n.z)
-            *step(abs(p.x),.336);
+            *step(abs(p.x),edge-.007);
   // Look along the reflected ray for the vessel under the active group.
   // A widening footprint gives the brushed panel a soft silhouette.
-  if(shotCup.w>0.&&abs(p.x)<.39&&p.y<.38){
+  if(shotCup.w>0.&&abs(p.x)<edge+.05&&p.y<.38){
     vec3 v=shotCup.xyz-p;
     float t=dot(v.xz,ray.xz)/max(.0001,dot(ray.xz,ray.xz));
     vec3 q=ray*t-v;
@@ -80,13 +81,14 @@ vec3 localMetal(vec3 p,vec3 n,vec3 ray,float roughness,vec3 tint,vec3 original){
   vec3 film=light/(1.+.31*light);
   vec3 reflected=tint*vec3(.85,1.05,1.23)*(film*1.74+min(light,vec3(5.))*.16);
   vec3 steel=mix(original,reflected,blend);
-  // The four downlights are under the hood. Let their overlapping pools
+  // The downlights are under the hood. Let their overlapping pools
   // reach the actual slats and bevels, with the saucer blocking the light.
   if(inner>.01&&p.y<.083&&p.z<.272&&n.y>.02){
     vec2 d=vec2(abs(p.x),p.z-.121);
-    vec2 left=vec2(d.x-.03,d.y);
-    vec2 right=vec2(d.x-.22,d.y);
-    float pool=exp(-85.*dot(left,left))+exp(-85.*dot(right,right));
+    vec2 left=vec2(d.x-barFrame.z,d.y);
+    vec2 right=vec2(d.x-barFrame.w,d.y);
+    float pool=exp(-85.*dot(left,left));
+    if(barFrame.z!=barFrame.w)pool+=exp(-85.*dot(right,right));
     float direct=n.y*n.y;
     float shine=pow(max(0.,dot(ray,normalize(vec3(.03,-.2,-1.)))),16.);
     float brush=clamp(1.23-roughness*1.9,.57,1.18);
@@ -99,8 +101,8 @@ vec3 localMetal(vec3 p,vec3 n,vec3 ray,float roughness,vec3 tint,vec3 original){
     steel+=inner*tint*vec3(1.,.87,.66)*pool*(.035+.8*direct+.21*shine)*brush;
   }else if(back>.0){
     float shelf=exp(-27.*(p.y-.08));
-    steel+=tint*vec3(.68,.51,.33)*shelf*smoothstep(.0,.12,.34-abs(p.x));
-  }else if(inner>.5&&abs(abs(p.x)-.128)<.04&&p.y>.205&&p.y<.26&&p.z>.106&&p.z<.15){
+    steel+=tint*vec3(.68,.51,.33)*shelf*smoothstep(.0,.12,edge-abs(p.x));
+  }else if(inner>.5&&groupDistance(p.x)<.04&&p.y>.205&&p.y<.26&&p.z>.106&&p.z<.15){
     // Thin silver rim on the underside of the split spout.
     float lip=smoothstep(.39,.98,-n.y);
     float stripe=exp(-84.*pow(abs(abs(ray.x)-.83),2.));
