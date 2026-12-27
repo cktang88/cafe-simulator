@@ -4,12 +4,12 @@ import * as T from 'three'
 import type {Lens} from './lens'
 import {loading} from './readiness'
 
-type Station='espresso'|'tea'
+import type {StationName as Station} from './barLayout'
 type Geometry=T.BufferGeometry
 const reduced=new WeakMap<Geometry,Geometry>()
-const cached=new Map<Station,Promise<ArrayBuffer>>()
+const cached=new Map<string,Promise<ArrayBuffer>>()
 
-function indices(id:Station){
+function indices(id:string){
   let data=cached.get(id)
   if(!data){
     data=fetch(asset('bar/'+id+'.lod')).then(res=>{
@@ -74,7 +74,7 @@ export function stationLevels(group:T.Group,bytes:ArrayBuffer){
 export function stationLOD(lens:Pick<Lens,'detail'>,group:T.Group,id:Station){
   if(liveAssets()&&import.meta.env?.BASE_URL){
     // A missing or outdated optimization must never hide the real machine.
-    loading(indices(id).then(data=>{
+    loading(indices(group.userData.bake??id).then(data=>{
       const swap=stationLevels(group,data)
       if(swap)lens.detail.push(swap)
     }).catch(()=>{}))

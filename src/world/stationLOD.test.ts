@@ -4,11 +4,13 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,PerspectiveCamera,Float32BufferAttribute} from 'three'
 import {makeBar,makeTea} from './bar'
+import {stationFile} from './barLayout'
 import {stationLevels} from './stationLOD'
 
-for(const [id,make] of [['espresso',makeBar],['tea',makeTea]] as const){
+for(const [kind,level,make] of [['espresso',0,makeBar],['espresso',1,makeBar],['espresso',2,makeBar],['tea',0,makeTea]] as const){
+  const id=stationFile(kind,level)
   test(id+' trims distant geometry, retains gauge markings and restores all close detail',()=>{
-    const group=make()
+    const group=make(level)
     const data=Uint8Array.from(gunzipSync(readFileSync('public/bar/'+id+'.lod'))).buffer
     const meshes=group.children as Mesh[]
     const original=meshes.map(m=>m.geometry)

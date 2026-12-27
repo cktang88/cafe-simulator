@@ -1,40 +1,54 @@
 import * as THREE from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { barLayout } from './barLayout.ts'
 import {
-  bakelite, brass, copper, Fixture, origin, plate, right, rubber, silver, spin, steel, turn, vanilla, walnut,
+  bakelite, brass, copper, Fixture, origin, plate, right, rubber, silver, spin, steel, turn, vanilla, walnut, warm,
   type XYZ,
 } from './barGeometry.ts'
 import { seeded } from './barMaterials.ts'
 import { cloth, glassJar, paperCups, pitcher, scale, syrups } from './barTools.ts'
 
-function hopper(k:Fixture) {
+function hopper(k:Fixture,level:number) {
+  const rise=level===0?-60:level===2?59:0
   k.lathe('glass',0xd6c6aa,origin,[
-    [44,345],[48,353],[81,413],[85,424],[87,438],[90,543],[89,547],
+    [44,345],[48,353],[81,413],[85,424],[87,438],[90,543+rise],[89,547+rise],
   ],40)
-  k.ring('crystal',0xe5d7c1,[0,535,0],89.5,1.7)
+  k.ring('crystal',0xe5d7c1,[0,535+rise,0],89.5,1.7)
   k.ring('glass',silver,[0,428,0],85,1,40)
   k.lathe('enamel',0x1c1916,origin,[
-    [0,542],[91,542],[92,543],[92,553],[90,555],[84,556],[0,556],
+    [0,542+rise],[91,542+rise],[92,543+rise],[92,553+rise],[90,555+rise],[84,556+rise],[0,556+rise],
   ],44)
-  k.ring('nickel',0x897659,[0,544,0],92.2,.65,40)
+  k.ring('nickel',0x897659,[0,544+rise,0],92.2,.65,40)
   // Only the visible layer of beans is individually modeled. A dark tapered
   // core closes the gaps in the pile without spending triangles on its center.
+  const width=level===0?66:79
   k.lathe('satin',0x331a12,origin,[
-    [37,350],[72,411],[78,430],[79,462],[55,466],[0,467],
+    [37,350],[width-9,level===0?394:411],[width-1,level===0?400:430],[width,462+rise],[width*.7,466+rise],[0,467+rise],
   ],28)
   const rand = seeded(98123)
-  const bean = spin([
+  const body = spin([
     [0,-6.1],[4.1,-3.6],[4.6,0],[3.8,3.9],[0,6.2],
-  ],8,(p,a)=>{
+  ],7,(p,a)=>{
     p.z *= .73
     if (a===0 || a===turn) p.z *= .48
     p.x += Math.sin(p.y*.38)*.44
   })
+  // The poles on every copy would otherwise contribute two fans of
+  // zero-area triangles. Keep the adjacent face and its seam normal.
+  const index=body.index!.array
+  const triangles:number[]=[]
+  for (let i=0;i<index.length;i+=3) {
+    const row=index[i]%5
+    if ((row===0||row===4) && row===index[i+1]%5) continue
+    triangles.push(index[i],index[i+1],index[i+2])
+  }
+  const bean=mergeVertices(body.setIndex(triangles))
   const addBean = (pos:XYZ,rotation:XYZ)=>{
     const r=.86+rand()*.31
     const tint = new THREE.Color(0x643119).multiplyScalar(.36+rand()*1.08)
     k.put('satin',tint,bean.clone().scale(r,r,r),pos,rotation)
   }
-  for(let row=0;row<14;row++) {
+  for(let row=0;row<(level===0?7:level===1?14:20);row++) {
     const y=355+8.13*row
     const r=Math.min(81,40+(y-350)*.53)
     const count = Math.floor(turn*r/10.4)
@@ -45,12 +59,12 @@ function hopper(k:Fixture) {
     }
   }
   for(let i=0;i<82;i++) {
-    const a=turn*rand(),d=77*Math.sqrt(rand())
-    addBean([d*Math.sin(a),469+rand()*3-d*.052,d*Math.cos(a)],[right,.45+turn*rand(),rand()*2])
+    const a=turn*rand(),d=(width-2)*Math.sqrt(rand())
+    addBean([d*Math.sin(a),469+rise+rand()*3-d*.052,d*Math.cos(a)],[right,.45+turn*rand(),rand()*2])
   }
 }
 
-function grinder(k:Fixture) {
+function grinder(k:Fixture,level:number) {
   k.at([-486,0,-66],[0,.04,0],()=>{
     k.shadow([0,.2,23],260,326,true)
     for (const x of [-66,66]) for(const z of [-75,119])
@@ -78,7 +92,24 @@ function grinder(k:Fixture) {
     k.cylinder('enamel',0x1c1916,[0,351,0],50,21,32)
     k.rod('rubber',rubber,[-82,350,2],[-44,350,2],3)
     k.box('satin',rubber,[-84,350,2],[12,5,8],1)
-    hopper(k)
+    if(level){
+      // Micrometric worm drive, thumb wheel and a brass marker.
+      k.box('nickel',steel,[45,332,48],[20,16,16],2)
+      k.rod('chrome',silver,[45,332,51],[45,332,94],3.5)
+      k.cylinder('rubber',rubber,[45,332,93],9,16,18,[right,0,0])
+      k.cylinder('gloss',brass,[45,332,102],7,3,18,[right,0,0])
+    }
+    if(level===2){
+      // Precision fork with locking screws and twin memory buttons.
+      for (const side of [-1,1]) {
+        k.cylinder('chrome',silver,[side*15,194,136],5,4,14,[right,0,0])
+        k.cylinder('light',warm(side===1?3:1),[side*15,194,139],2.8,3,12,[right,0,0])
+        k.cylinder('nickel',silver,[side*15,109,110],3,6,10,[right,0,0])
+      }
+      k.ring('gloss',brass,[0,268,96],42,1.4)
+      k.ring('gloss',brass,[0,245,96],42,1.4)
+    }
+    hopper(k,level)
   })
 }
 
@@ -166,20 +197,26 @@ function rinser(k:Fixture) {
   })
 }
 
-export function coffeeTools(k:Fixture) {
-  grinder(k)
-  tampingStation(k)
+export function coffeeTools(k:Fixture,level=1) {
+  const {offset}=barLayout(level)
+  k.at([-offset,0,0],origin,()=>{
+    grinder(k,level)
+    tampingStation(k)
+  })
   knockBox(k)
-  syrupStation(k)
+  k.at([offset,0,0],origin,()=>syrupStation(k))
   scale(k,[-1220,0,127],.016)
   k.lathe('steel',steel,[-1223,28,109],[[27,0],[28,1],[34,71],[33,74],[32,71],[26,3],[0,3]],22)
   cloth(k,[-1030,0,109],-.06)
   bag(k,[-1287,0,-194],.12,0xc39766)
   bag(k,[-1092,0,-197],-.18,0xb28452)
-  paperCups(k,[-887,0,-151],12)
-  paperCups(k,[-786,0,-188],18,false)
-  paperCups(k,[-699,0,-142],9)
-  rinser(k)
+  const step=Math.max(0,offset)
+  k.at([-step*.63,0,0],origin,()=>{
+    paperCups(k,[-887,0,-151],12)
+    paperCups(k,[-786,0,-188],18,false)
+    paperCups(k,[-699,0,-142],9)
+  })
+  k.at([step*.43,0,0],origin,()=>rinser(k))
   glassJar(k,[1049,0,-161],3,'cocoa')
   glassJar(k,[1173,0,-190],4,'sugar')
   glassJar(k,[1297,0,-160],4,'sugar')

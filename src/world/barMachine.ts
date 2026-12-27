@@ -1,17 +1,18 @@
 import * as THREE from 'three'
+import { barLayout, coffeeAnchors } from './barLayout.ts'
 import {
   bakelite, bone, brass, copper, Fixture, origin, patch, plate, right, rubber, silver, spin,
   steel, turn, vanilla, walnut, warm, type XYZ,
 } from './barGeometry.ts'
 
-export const espressoSpout = new THREE.Vector3(-.128,.212,.127)
+export const espressoSpout = new THREE.Vector3(coffeeAnchors().group,.212,.127)
 export const espressoTrayY = .08
 
 // Rolled steel tray with individual bevels around each open drain slot.
 // An actual air gap above the black pan lets the chrome catch light in profile.
-function drainTray() {
+function drainTray(offset:number) {
   const xyz:number[] = [], uv:number[] = [], indices:number[] = []
-  const cols=13, rows=14, w=674/cols, d=264/rows
+  const cols=13+offset/27, rows=14, w=(674+2*offset)/cols, d=264/rows
   const arc=5
   for (let row=0; row<rows; row++) for(let col=0;col<cols;col++) {
     const x = (col-(cols-1)*.5)*w, z = (row+.5)*d+1
@@ -59,42 +60,43 @@ function panel(width:number,height:number,spacing:number) {
   })
 }
 
-function chassis(k:Fixture) {
-  k.shadow([0,.2,-4],835,664,true)
-  for (const x of [-312,312]) for (const z of [-245,236]) {
+function chassis(k:Fixture,offset:number) {
+  const span=2*offset, foot=312+offset
+  k.shadow([0,.2,-4],835+span,664,true)
+  for (const x of [-foot,foot]) for (const z of [-245,236]) {
     k.cylinder('rubber',rubber,[x,5,z],25,10)
     k.lathe('steel',steel,[x,8,z],[[24,0],[24,2],[23,3],[23,18],[25,20],[25,24]])
     k.shadow([x,.4,z],77,77)
   }
-  k.box('rubber',rubber,[0,29,-8],[697,9,534],3)
-  k.box('steel',steel,[0,52,-5],[724,49,575],12)
-  k.put('gloss',silver,plate(719,570,5,13,1),[0,76,-5],[-right,0,0])
-  k.put('rubber',0x050302,plate(685,273,3,7),[0,77.2,133],[-right,0,0])
-  k.put('gloss',silver,drainTray())
+  k.box('rubber',rubber,[0,29,-8],[697+span,9,534],3)
+  k.box('steel',steel,[0,52,-5],[724+span,49,575],12)
+  k.put('gloss',silver,plate(719+span,570,5,13,1),[0,76,-5],[-right,0,0])
+  k.put('rubber',0x050302,plate(685+span,273,3,7),[0,77.2,133],[-right,0,0])
+  k.put('gloss',silver,drainTray(offset))
   for(const side of [-1,1]) {
-    k.box('chrome',steel,[347*side,79,133],[6,5,282],2)
-    k.cylinder('nickel',silver,[347*side,81.7,258],2.5,1,8)
+    k.box('chrome',steel,[(347+offset)*side,79,133],[6,5,282],2)
+    k.cylinder('nickel',silver,[(347+offset)*side,81.7,258],2.5,1,8)
   }
-  k.box('chrome',silver,[0,79,275],[696,5,5],2)
+  k.box('chrome',silver,[0,79,275],[696+span,5,5],2)
   // Squared lower water tank and the recessed splash panel.
-  k.box('rubber',0x251e1a,[0,251,-151],[688,363,289],13)
-  k.box('steel',steel,[0,204,-8],[669,250,4],1.5)
-  k.put('steel',steel,panel(670,251,5.7),[0,204,-4])
-  k.box('gloss',silver,[0,84,-1],[673,9,11],3)
-  k.box('steel',steel,[0,247,-296],[662,311,6],2)
-  for(let i=-9;i<=9;i++) k.box('rubber',rubber,[i*30,322,-299.5],[14,61,1])
+  k.box('rubber',0x251e1a,[0,251,-151],[688+span,363,289],13)
+  k.box('steel',steel,[0,204,-8],[669+span,250,4],1.5)
+  k.put('steel',steel,panel(670+span,251,offset>0?6.5:5.7),[0,204,-4])
+  k.box('gloss',silver,[0,84,-1],[673+span,9,11],3)
+  k.box('steel',steel,[0,247,-296],[662+span,311,6],2)
+  for(let i=-9-offset/36;i<=9+offset/36;i++) k.box('rubber',rubber,[i*30,322,-299.5],[14,61,1])
   for(const side of [-1,1]) {
-    for(const y of [105,297]) screw(k,[side*313,y,-2],4)
-    k.rod('chrome',steel,[side*332,82,1],[side*332,323,1],4)
+    for(const y of [105,297]) screw(k,[side*(313+offset),y,-2],4)
+    k.rod('chrome',steel,[side*(332+offset),82,1],[side*(332+offset),323,1],4)
   }
-  k.box('enamel',bakelite,[0,374,-67],[694,106,456],16)
-  k.box('steel',steel,[0,321,-39],[677,8,447],4)
-  k.box('gloss',silver,[0,426,-53],[693,11,466],5)
-  k.box('rubber',rubber,[0,432,-44],[673,5,435],2)
-  k.box('steel',steel,[0,435,-44],[668,5,431],2)
+  k.box('enamel',bakelite,[0,374,-67],[694+span,106,456],16)
+  k.box('steel',steel,[0,321,-39],[677+span,8,447],4)
+  k.box('gloss',silver,[0,426,-53],[693+span,11,466],5)
+  k.box('rubber',rubber,[0,432,-44],[673+span,5,435],2)
+  k.box('steel',steel,[0,435,-44],[668+span,5,431],2)
   for (let i=0;i<25;i++) {
     const z = i*16-231
-    k.box('rubber',0x332b26,[0,437.55,z],[631,.5,4])
+    k.box('rubber',0x332b26,[0,437.55,z],[631+span,.5,4])
   }
 
   // Copper side skins wrap the cantilevered control panel.
@@ -114,23 +116,23 @@ function chassis(k:Fixture) {
     const panel = new THREE.ExtrudeGeometry(p,{depth:11,bevelSize:5,bevelThickness:5,bevelSegments:5,curveSegments:9})
     const uv=panel.attributes.uv
     for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)/410,uv.getY(i)/274)
-    k.put('copper',copper,panel,[side*343-5.5,0,0],[0,right,0])
+    k.put('copper',copper,panel,[side*(343+offset)-5.5,0,0],[0,right,0])
     k.tube('gloss',brass,[
-      [side*356,84,-10],[side*356,260,-10],[side*356,302,-4],
-      [side*356,324,13],[side*356,332,55],[side*356,332,164],
-      [side*356,341,176],[side*356,401,162],[side*356,416,142],
-      [side*356,418,106],[side*356,418,-226],[side*356,410,-259],[side*356,384,-277],
-      [side*356,331,-278],[side*356,73,-278],
+      [side*(356+offset),84,-10],[side*(356+offset),260,-10],[side*(356+offset),302,-4],
+      [side*(356+offset),324,13],[side*(356+offset),332,55],[side*(356+offset),332,164],
+      [side*(356+offset),341,176],[side*(356+offset),401,162],[side*(356+offset),416,142],
+      [side*(356+offset),418,106],[side*(356+offset),418,-226],[side*(356+offset),410,-259],[side*(356+offset),384,-277],
+      [side*(356+offset),331,-278],[side*(356+offset),73,-278],
     ],2,50)
   }
 
   // Tubular cup guard, with four small rail supports on the warming rack.
-  for (const x of [-312,312]) for(const z of [-230,152]) {
+  for (const x of [-foot,foot]) for(const z of [-230,152]) {
     k.cylinder('chrome',silver,[x,451,z],3,28,10)
     k.cylinder('nickel',steel,[x,440,z],6,5,16)
   }
-  for(const z of [-230,152]) k.rod('chrome',silver,[-312,463,z],[312,463,z],3.5,12)
-  for(const x of [-312,312]) k.rod('chrome',silver,[x,463,-230],[x,463,152],3.5,12)
+  for(const z of [-230,152]) k.rod('chrome',silver,[-foot,463,z],[foot,463,z],3.5,12)
+  for(const x of [-foot,foot]) k.rod('chrome',silver,[x,463,-230],[x,463,152],3.5,12)
 }
 
 function screw(k:Fixture,pos:XYZ,r:number) {
@@ -174,23 +176,31 @@ function keypad(k:Fixture) {
   }
 }
 
-function controls(k:Fixture) {
+function controls(k:Fixture,level:number) {
+  const {offset,groups}=barLayout(level),span=2*offset
   k.at([0,373,182],[-.158,0,0],()=>{
-    k.box('rubber',0x221d19,[0,0,0],[671,99,17],5)
-    k.box('steel',steel,[0,0,8],[667,90,3],1.4)
-    k.put('steel',0xe5e1d9,panel(668,91,3.3),[0,0,11.5])
-    k.box('chrome',silver,[0,-49,3],[671,6,22],2.5)
-    k.box('gloss',silver,[0,48,3],[670,7,18],3)
-    k.at([0,0,12],origin,()=>gauge(k))
-    for(const side of [-1,1]) {
-      k.at([side*128,0,11],origin,()=>keypad(k))
-      k.at([side*271,0,12],origin,()=>dial(k))
+    k.box('rubber',0x221d19,[0,0,0],[671+span,99,17],5)
+    k.box('steel',steel,[0,0,8],[667+span,90,3],1.4)
+    k.put('steel',0xe5e1d9,panel(668+span,91,offset>0?4.25:3.3),[0,0,11.5])
+    k.box('chrome',silver,[0,-49,3],[671+span,6,22],2.5)
+    k.box('gloss',silver,[0,48,3],[670+span,7,18],3)
+    for(const x of level===2?[-124,124]:[level?0:-108]) k.at([x,0,12],origin,()=>gauge(k))
+    for(const x of groups) k.at([x,0,11],origin,()=>keypad(k))
+    for(const side of [-1,1]) k.at([side*(271+offset),0,12],origin,()=>dial(k))
+    if(level===0){
+      // A guarded rocker and boiler pilot beside the single pressure dial.
+      k.put('rubber',rubber,plate(28,38,7,4,1),[99,0,14])
+      k.box('satin',0x302b24,[99,0,18],[21,31,8],2,[-.14,0,0])
+      k.box('nickel',silver,[99,8,23],[2,7,1])
+      k.cylinder('chrome',silver,[122,0,14],6,5,14,[right,0,0])
+      k.cylinder('light',warm(4),[122,0,17],4,2,14,[right,0,0])
     }
   })
 }
 
-function groupHead(k:Fixture,side:number) {
-  k.at([side*128,0,127],origin,()=>{
+function groupHead(k:Fixture,x:number) {
+  const side=x>0?1:-1
+  k.at([x,0,127],origin,()=>{
     // Housing, shower screen collar, basket and split brass pour spout.
     k.lathe('chrome',silver,origin,[
       [0,277],[53,277],[58,278],[60,279],[60,281],[58,282],[58,311],[60,314],[65,315],[66,320],
@@ -238,20 +248,27 @@ function splitSpout() {
   return g
 }
 
-function wands(k:Fixture) {
+function wands(k:Fixture,level:number) {
+  const {offset,lights}=barLayout(level)
   for(const sign of [-1,1]) {
-    const x = sign*278
+    const x = sign*(278+offset)
     k.lathe('chrome',steel,[x,0,92],[[9,290],[12,294],[15,301],[15,318]],20)
   }
-  k.rod('chrome',steel,[-278,303,92],[-278,175,92],5.8)
-  k.cylinder('rubber',rubber,[-278,275,92],8,38,16)
-  k.lathe('chrome',silver,[-278,0,92],[[4,161],[8,164],[8,175],[6,181]],18)
-  k.tube('chrome',silver,[[278,305,92],[278,279,95],[285,268,110],[308,263,135],[323,246,153],[339,132,200]],5.2,24,12)
-  k.tube('rubber',0x191716,[[296,265,123],[311,261,138],[322,247,153],[325,232,161]],8,12,12)
-  for(let i=0;i<7;i++) k.ring('satin',0x292421,[324+.8*i,239-4*i,158+1.6*i],7.3,.95,12,[-.4,0,.14])
-  k.lathe('chrome',silver,[339,132,200],[[3,-19],[6,-18],[9,-9],[6,6],[5,9]],18,[-.375,0,.14])
+  const tap=level===0?-170:level===1?0:124
+  if(level)k.lathe('chrome',steel,[tap,0,92],[[9,290],[12,294],[15,301],[15,318]],20)
+  k.rod('chrome',steel,[tap,303,92],[tap,175,92],5.8)
+  k.cylinder('rubber',rubber,[tap,275,92],8,38,16)
+  k.lathe('chrome',silver,[tap,0,92],[[4,161],[8,164],[8,175],[6,181]],18)
+  // A steam circuit at each end of the two- and three-group machines.
+  for(const side of level?[-1,1]:[1]) {
+    const x=(v:number)=>side*(offset+v)
+    k.tube('chrome',silver,[[x(278),305,92],[x(278),279,95],[x(285),268,110],[x(308),263,135],[x(323),246,153],[x(339),132,200]],5.2,24,12)
+    k.tube('rubber',0x191716,[[x(296),265,123],[x(311),261,138],[x(322),247,153],[x(325),232,161]],8,12,12)
+    for(let i=0;i<7;i++) k.ring('satin',0x292421,[x(324+.8*i),239-4*i,158+1.6*i],7.3,.95,12,[-.4,0,side*.14])
+    k.lathe('chrome',silver,[x(339),132,200],[[3,-19],[6,-18],[9,-9],[6,6],[5,9]],18,[-.375,0,side*.14])
+  }
   // Recessed warm task lights on the underside of the cantilever.
-  for (const x of [-220,-30,30,220]) {
+  for (const x of new Set([-lights[1],-lights[0],...lights])) {
     k.cylinder('chrome',silver,[x,316,121],15,4,16)
     k.cylinder('light',warm(13),[x,312.5,121],12,3,16)
   }
@@ -271,12 +288,13 @@ export function tumbler(k:Fixture,base:XYZ,height=85, radius=33) {
   k.lathe('crystal',silver,base,[[radius*.845,height-7],[radius*.83,height-2],[radius*.79,height],[0,height]],24)
 }
 
-function warmer(k:Fixture) {
+function warmer(k:Fixture,level:number) {
+  const {columns,offset}=barLayout(level)
   const y = 437.8
-  for (let row=0;row<2;row++) for (let col=0;col<3;col++) {
+  for (let row=0;row<2;row++) for (let col=0;col<columns;col++) {
     const x = 9+col*102+row*10
     const z = 92 - row*94
-    const angle = [.02,.35,-.16,.45,-.27,.26][row*3+col]
+    const angle = [.02,.35,-.16,.45,-.27,.26][(row*columns+col)%6]
     k.at([x,y,z],[0,angle,0],()=>{
       k.lathe('ceramic',row===0 ? vanilla : bone,origin,[
         [34,8],[35,1],[36,0],[38,1],[39,8],[38,21],[33,34],[26,41],[22,43],
@@ -284,14 +302,15 @@ function warmer(k:Fixture) {
       ],24)
       k.tube('ceramic',vanilla,[[34,8,0],[51,8,0],[57,14,0],[56,23,0],[48,31,0],[33,31,0]],3.8,12)
     })
-    tumbler(k,[-252+col*84,y,z+4*col],row===1?92:62,34)
+    tumbler(k,[-252-offset+col*84,y,z+4*col],row===1?92:62,34)
   }
 }
 
-export function espressoMachine(k:Fixture) {
-  chassis(k)
-  controls(k)
-  for (const side of [-1,1]) groupHead(k,side)
-  wands(k)
-  warmer(k)
+export function espressoMachine(k:Fixture,level=1) {
+  const {offset,groups}=barLayout(level)
+  chassis(k,offset)
+  controls(k,level)
+  for (const x of groups) groupHead(k,x)
+  wands(k,level)
+  warmer(k,level)
 }

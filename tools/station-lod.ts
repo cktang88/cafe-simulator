@@ -4,11 +4,11 @@ import {writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {Mesh} from 'three'
 import {MeshoptSimplifier as simplify} from 'meshoptimizer'
-import {makeBar,makeTea} from '../src/world/bar'
+import {stations} from './stations'
 import {LOD_HEADER} from '../src/world/stationLOD'
 
 await simplify.ready
-for(const [id,station] of [['espresso',makeBar()],['tea',makeTea()]] as const){
+for(const {id,station} of stations(process.argv[2])){
   const header=[LOD_HEADER,station.children.length]
   const parts:Uint16Array[]=[]
   let full=0,reduced=0,max=0

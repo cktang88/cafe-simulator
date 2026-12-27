@@ -2,16 +2,15 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { Box3, Mesh, Vector3 } from 'three'
-import { espressoSpout, espressoTrayY, makeBar, makeTea } from '../src/world/bar.ts'
+import { espressoSpout, espressoTrayY } from '../src/world/bar.ts'
 import { applyAOBytes } from '../src/world/backAO.ts'
 
-const stations = [
-  ['espresso',makeBar,1.42,.38],
-  ['tea',makeTea,1.4,.35],
-] as const
+import {barLayout} from '../src/world/barLayout.ts'
+import {stations} from './stations.ts'
 
-for (const [name,model,halfWidth,halfDepth] of stations) {
-  const group = model()
+for(const {id:name,level,kind,halfWidth,halfDepth,station:group} of stations(process.argv[2])){
+  const outlets=barLayout(level).groups.map(x=>x*.001)
+  const ports=new Set<string>()
   const bounds = new Box3().setFromObject(group)
   assert(bounds.min.x>=-halfWidth && bounds.max.x<=halfWidth, name+' width')
   assert(bounds.min.z>=-halfDepth && bounds.max.z<=halfDepth, name+' depth')
@@ -31,15 +30,20 @@ for (const [name,model,halfWidth,halfDepth] of stations) {
       assert(buffer.array.every(Number.isFinite), mesh.name+' has a nonfinite attribute')
     for (let i=0;i<position.count;i++) {
       point.fromBufferAttribute(position,i)
-      if (name==='espresso') {
+      if (kind==='espresso') {
         // Leave a 92mm diameter service cup below the split outlet.
-        const r = Math.hypot(point.x-espressoSpout.x,point.z-espressoSpout.z)
-        assert(r>.046 || point.y<=espressoTrayY+.0001 || point.y>=espressoSpout.y-.002,mesh.name+' intersects the service cup')
+        for(const x of outlets){
+          const r = Math.hypot(point.x-x,point.z-espressoSpout.z)
+          assert(r>.046 || point.y<=espressoTrayY+.0001 || point.y>=espressoSpout.y-.002,mesh.name+' intersects the service cup')
+          if(Math.abs(point.y-espressoSpout.y)<.0005 && mesh.name.endsWith('/ rubber'))
+            for(const sign of [-1,1])if(Math.hypot(point.x-x-.025*sign,point.z-espressoSpout.z)<.0005)ports.add(x+'-'+sign)
+        }
       } else if (point.y>.0005) {
         assert(Math.abs(point.x)>=.26 || point.z<-.12,mesh.name+' intersects the tea workspace')
       }
     }
   }
+  if(kind==='espresso')assert.equal(ports.size,(level+1)*2,'missing split spout')
   assert(triangles<=200000 && group.children.length<=40,name+' geometry budget')
   console.log(name,triangles,'triangles,',group.children.length,'batches')
 }
