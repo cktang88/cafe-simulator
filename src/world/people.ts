@@ -1,3 +1,4 @@
+import {faceCurve} from './faceCurve'
 import {asset} from '../paint'
 import {hairLight,scalpWeight} from './hair'
 import {flyaways} from './flyaways'
@@ -346,6 +347,7 @@ function faceProfile(scene:T.Group,key:string) {
   const eyes=scene.getObjectByName('actor_eyes') as T.SkinnedMesh
   eyes.geometry.computeBoundingBox()
   const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
+  faceCurve(head.geometry,center)
   scalpWeight(head,center,key)
   flyaways(scene,key,center)
   if(key.startsWith('guest'))featureTargets(head,center,Number(key.slice(5)))
@@ -387,8 +389,8 @@ function faceProfile(scene:T.Group,key:string) {
 }
 
 function prepare(scene: T.Group, key: string) {
-  faceProfile(scene,key)
   wardrobe(scene, key)
+  faceProfile(scene,key)
   scene.traverse(mesh => {
     if (!skinned(mesh)) return
     mesh.userData.shared = true
