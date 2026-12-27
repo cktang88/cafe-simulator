@@ -7,7 +7,7 @@ import {
 } from './index'
 import {cancelPreorder, neighborhoodOffer, preorderPlan, supplyPreorder} from './preorder'
 import {openingPlan} from './opening'
-import {prompts, respond} from './dialogue'
+import {character,prompts, respond} from './dialogue'
 
 const ok=(result:Result)=>assert.equal(result,null)
 function finish(g:Game) {
@@ -101,9 +101,17 @@ test('the crew takes normal paid prep time for three consecutive openings and pr
   }
 })
 test('a pickup conversation carries over to the next morning without replacing table preferences',()=>{
-  // The returning staffer can be welcoming a colleague or moving offices.
-  // Verify continuity for the actual thread even if earlier parties change.
-  const g=tuesday(1)
+  // Find an actual talkative office regular. Differences in payout
+  // timing can change who is in the shop during each of the first days.
+  let g:Game|undefined
+  for(let seed=1;seed<24;seed++){
+    const shop=tuesday(seed)
+    const pickup=neighborhoodOffer(shop)
+    if(!pickup||character(pickup)==='reserved')continue
+    const v=shop.visits[pickup.customer]
+    if(v.persona==='Office run'&&!v.concern&&v.topic===undefined){g=shop;break}
+  }
+  assert(g)
   const guest=neighborhoodOffer(g)!.customer
   const usual=g.visits[guest]
   Object.assign(usual,{takeaway:false,wantsSeat:true})

@@ -25,7 +25,7 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   const preview=planStaff(g,true)
   const active=staff.map(employee=>{
     const next=preview.find(p=>p.employee===employee)
-    const order=g.orders.find(o=>o.assigned===employee.id||ringing(o,employee.id))??next?.order
+    const order=g.orders.find(o=>o.assigned===employee.id&&o.status==='making'||ringing(o,employee.id))??next?.order
     return {employee,order,register:next?.register||!!order&&ringing(order,employee.id)}
   })
   active.sort((a,b)=>Number(b.register)-Number(a.register)||Number(!!b.order?.assigned)-Number(!!a.order?.assigned))

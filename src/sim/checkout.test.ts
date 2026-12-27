@@ -9,9 +9,10 @@ import {takeLine} from './barFlow'
 import {hire,closeDay,createGame,defaultHouse,dismissOrder,MINUTES_PER_SECOND,openDay,
   serveOrder,startBatch,startOrder,takeOrders,tick,validateGame} from './index'
 
-function line(crew=false){
+function line(crew:boolean|'solo'=false){
   const g=createGame(164)
-  if(crew){hire(g,'jo');hire(g,'mei')}
+  if(crew)hire(g,'jo')
+  if(crew===true)hire(g,'mei')
   openDay(g)
   g.orders=[]
   g.house={...defaultHouse,service:'takeaway'}
@@ -200,4 +201,29 @@ test('a cashier can greet the next party while the barista pulls the first shot'
   assert(g.visits[first.customer].hosts?.mei)
   assert(validateGame(g))
   assert(!validateGame({...g,today:{...g.today,checkouts:{mei:5}}}))
+})
+
+test('the team calls a name and starts another check before collection, even on reload',()=>{
+  const g=line('solo')
+  const [first,second]=g.orders
+  tick(g,1.5)
+  assert.equal(first.assigned,'jo')
+  tick(g,(first.readyAt-g.time+.01)/MINUTES_PER_SECOND)
+  assert.equal(first.status,'ready')
+  assert.equal(g.today.served,0)
+  assert.equal(second.status,'making')
+  assert.equal(second.assigned,'jo')
+  assert.equal(second.startedAt,first.readyAt)
+  assert.equal(heldPayments(g),first.total+second.total)
+  const resume=JSON.parse(JSON.stringify(g))
+  assert(validateGame(resume))
+  for(const shop of [g,resume]){
+    tick(shop,(collectAt(first)-shop.time+.001)/MINUTES_PER_SECOND)
+    assert.equal(shop.today.served,1)
+    assert.equal(shop.staff[0].served,1)
+    assert.equal(shop.today.sales,first.total)
+    assert.equal(shop.orders[0].customer,second.customer)
+    assert(validateGame(shop))
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(g)),JSON.parse(JSON.stringify(resume)))
 })

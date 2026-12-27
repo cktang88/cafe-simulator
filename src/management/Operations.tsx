@@ -57,7 +57,7 @@ function StaffCard({person, game, change, recruit}: Pick<PanelProps,'game'|'chan
   const requested = [person.speed,person.hospitality].map(value => Math.min(100-value,8))
   const target = hired ? extraItems(game,bill) : 0
   const trainingBudget = budgetLeft(game, TRAIN_COST)
-  const overtime = hired && game.time >= endHour*60 && game.orders.some(o=>o.assigned===id)
+  const overtime = hired && game.time >= endHour*60 && game.orders.some(o=>o.assigned===id&&o.status==='making')
   return <article className={'mg-staff-card '+(hired?'shift-slip':'applicant')} aria-label={name} data-person={id}>
     <img className="mg-monogram" src={import.meta.env.BASE_URL+'people/staff-portrait'+game.staff.indexOf(person)+'.webp'} alt=""/>
     <div className="person-id">

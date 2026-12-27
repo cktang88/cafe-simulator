@@ -386,8 +386,11 @@ function validTicket(g: Game, o: Order): boolean {
       o.status==='making'&&o.remedy!=='remake'&&o.precision===null||o.remedy==='remake'&&o.precision!==null))return false
   if (o.status === 'waiting') return o.assigned === null && o.precision === null && o.startedAt === 0 && o.readyAt === 0
   if (!numeric(o.startedAt,o.arrivedAt,g.time)) return false
-  if (o.status === 'ready') return o.assigned === 'player' && numeric(o.readyAt,o.startedAt,g.time) &&
-    (o.precision === null || numeric(o.precision,0,1))
+  if (o.status === 'ready') return numeric(o.readyAt,o.startedAt,g.time) &&
+    (o.assigned==='player'?(o.precision===null||numeric(o.precision,0,1)):
+      o.precision===null&&o.paid!==undefined&&o.readyAt===o.startedAt+o.duration&&
+      g.staff.some(e=>e.id===o.assigned&&(scheduled(g,e,o.startedAt)||o.remedy==='remake'&&
+        !resting(g,e)&&(e.hired||g.today.sick?.relief?.id===e.id))))
   return o.status === 'making' && (o.precision===null||o.assigned==='player'&&!!o.bar&&numeric(o.precision,0,1)) && o.readyAt === o.startedAt + o.duration &&
     o.readyAt >= g.time && (o.assigned === 'player' || g.staff.some(e => e.id === o.assigned &&
       !resting(g,e)&&g.today.sick?.id!==e.id&&(e.hired||scheduled(g,e,o.startedAt)||o.remedy==='remake'&&g.today.sick?.relief?.id===e.id&&o.startedAt>=g.today.sick.relief.start)))

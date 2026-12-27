@@ -97,6 +97,12 @@ export function callAgain(g:Game,o:Order){
   o.calledBackAt=g.time
 }
 
+// A teammate steps back to the bar after they set the cup down. An
+// unheard order gets a second call from the team without stopping prep.
+export function repeatAt(o:Order){
+  return o.assigned!=='player'&&o.missedCall&&o.calledBackAt===undefined?o.readyAt+3.1:Infinity
+}
+
 // Once their name has been called guests come over on their own. Parties
 // take a little longer. Give a guest with a complaint time to be heard.
 export function collectAt(o:Order){
@@ -104,6 +110,7 @@ export function collectAt(o:Order){
     const back=o.readyAt+8.5+6.5*preferenceRoll(o.customer+' '+o.id,625)
     return Math.min(back,(o.calledBackAt??Infinity)+1.35)
   }
+  if(o.assigned!=='player')return o.readyAt+1.05+.21*(o.party-1)+.66*preferenceRoll(o.customer,626)
   const concern=o.concern&&!o.remedy
   return o.readyAt+(concern?12:2.5+(o.party-1)*.4+1.65*preferenceRoll(o.customer,626))
 }

@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
+import {collectAt} from './checkout'
 import {arrive} from './customers'
 import {guestLine} from './dialogue'
 import {ledger} from './common'
@@ -40,6 +41,9 @@ function start(g:Game){
 }
 function finish(g:Game){
   g.time=g.orders[0].readyAt
+  processOrders(g)
+  assert.equal(g.orders[0].status,'ready')
+  g.time=collectAt(g.orders[0])
   processOrders(g)
   assert.equal(g.orders.length,0)
   assert.ok(validateGame(g))

@@ -1,5 +1,5 @@
 import {rememberUsual} from './usual'
-import {acknowledged,atRegister,charge,checkOut,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
+import {acknowledged,atRegister,callAgain,repeatAt,charge,checkOut,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
 import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
 import {shiftStart,shiftEnd} from './callOut'
@@ -140,8 +140,11 @@ const ticketCost = (g: Game, order: Order) => cents(ingredientCost(order.ingredi
 
 function removeTicket(g: Game, order: Order): void {
   const employee = employeeOn(g, order)
-  if (employee && g.time > shiftEnd(g,employee)) {
-    spend(g, 'wages', ((g.time - shiftEnd(g,employee)) / 60) * employee.wage)
+  // A cup on the pass no longer occupies the barista. Overtime ends
+  // at the call, even when the guest takes longer to walk over.
+  const finish=order.status==='ready'?order.readyAt:g.time
+  if (employee && finish > shiftEnd(g,employee)) {
+    spend(g, 'wages', ((finish - shiftEnd(g,employee)) / 60) * employee.wage)
   }
   g.orders.splice(g.orders.indexOf(order), 1)
 }
@@ -444,7 +447,7 @@ function workLine(g:Game){
 // assignment lets a fast generalist leave the grinder to a barista while
 // taking the register. With at most three staff there are six arrangements.
 export function planStaff(g:Game,preview=false):Assignment[] {
-  let idle=g.staff.filter(e=>onDuty(g,e)&&!g.orders.some(o=>o.assigned===e.id||ringing(o,e.id)))
+  let idle=g.staff.filter(e=>onDuty(g,e)&&!g.orders.some(o=>o.assigned===e.id&&o.status==='making'||ringing(o,e.id)))
   if(!idle.length)return []
   let waiting=g.orders.filter(o=>o.status==='waiting'&&o.checkoutAt===undefined&&o.batchAt===undefined&&
     (preview?ownerUntil(g,o)===null:teamPickupAt(g,o)<=g.time)&&!stockIssue(g,o))
@@ -470,7 +473,7 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   if(waiting.length===1&&waiting[0].till&&g.time-waiting[0].paidAt!<1.5){
     const backup=idle.filter(e=>e.role!=='cashier')
     if(backup.length||g.staff.some(e=>onDuty(g,e)&&e.role!=='cashier'&&
-      g.orders.some(o=>o.assigned===e.id&&o.readyAt<=g.time+1.5)))idle=backup
+      g.orders.some(o=>o.assigned===e.id&&o.status==='making'&&o.readyAt<=g.time+1.5)))idle=backup
     if(!idle.length)return atTill
   }
   let n=Math.min(waiting.length,idle.length)
@@ -514,15 +517,22 @@ export function processOrders(g: Game): void {
       delete order.bar
       order.status = 'ready'
       if (order.assigned !== 'player') {
-        if(!crewCheck(g,order,employeeOn(g,order)!))serveOrder(g,order.id)
-        continue
+        if(crewCheck(g,order,employeeOn(g,order)!))continue
+        // Pastries, retail and advance pickups go straight into the
+        // waiting customer's hands. Drinks get a call at the pass.
+        if(order.preorder||order.patience===48||!Object.keys(order.ingredients).length){
+          serveOrder(g,order.id)
+          continue
+        }
+      }else{
+        const lead=g.products.find(p=>p.id===order.items[0].productId)!
+        const issue=quickConcern(g,order,lead,character(order)==='particular')
+        if(issue)order.concern=issue
       }
-      const lead=g.products.find(p=>p.id===order.items[0].productId)!
-      const issue=quickConcern(g,order,lead,character(order)==='particular')
-      if(issue)order.concern=issue
-      else if(missesCall(g,order,atmosphere(g).noise))order.missedCall=true
+      if(missesCall(g,order,atmosphere(g).noise))order.missedCall=true
     }
     if (atRegister(order) && g.time >= order.arrivedAt + order.patience) lose(g, order, false)
+    if(order.status==='ready'&&g.time>=repeatAt(order))callAgain(g,order)
     if(order.status==='ready'&&g.time>=collectAt(order)){
       if(!order.remedy&&cupProblem(g,order,character(order)==='particular')){
         const remedy=g.house?.complaints??'remake'

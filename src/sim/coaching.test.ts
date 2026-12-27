@@ -5,6 +5,7 @@ import {
   openDay,schedule,serveOrder,startOrder,tick,validateGame,type Game,type Skill,
 } from './index'
 import {arrive} from './customers'
+import {collectAt} from './checkout'
 import {canTeach,handoffLesson,practicing,workStation} from './coaching'
 import {planStaff,processOrders} from './service'
 
@@ -23,6 +24,9 @@ function staffTicket(g:Game){
   g.time=o.readyAt
   processOrders(g)
   assert.equal(o.status,'ready')
+  g.time=collectAt(o)
+  processOrders(g)
+  assert(!g.orders.includes(o))
   return o
 }
 function byHand(g:Game,score:number){
@@ -83,6 +87,7 @@ test('misses, a different station, group deliveries and an absent or busy learne
   handoffLesson(g,sample,5)
   e.startHour--
   o.assigned=e.id
+  o.status='making'
   handoffLesson(g,sample,5)
   handoffLesson(g,{...o,concern:'weak'},5,e)
   handoffLesson(g,o,3,e)

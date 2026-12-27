@@ -1,6 +1,6 @@
 import {carryDeliveries,nextDelivery,receiveDue} from './deliveries'
 import {hourArrival,oneHour,rememberHour} from './hourClock'
-import {atRegister,collectAt} from './checkout'
+import {atRegister,collectAt,repeatAt} from './checkout'
 import {onRota} from './week'
 import {queueReferral} from './referrals'
 import {recordAttendance,restoreRota,openRota} from './relief'
@@ -192,7 +192,7 @@ export function nextChange(g: Game, target: number): number {
     if(order.checkoutAt!==undefined)at=Math.min(at,order.checkoutAt)
     if(order.batchAt!==undefined)at=Math.min(at,order.batchAt)
     if(atRegister(order))at = Math.min(at, order.arrivedAt + order.patience)
-    if(order.status==='ready')at=Math.min(at,collectAt(order))
+    if(order.status==='ready')at=Math.min(at,collectAt(order),repeatAt(order))
     if (order.status === 'making') at = Math.min(at,order.readyAt)
     if (order.status === 'waiting') {
       const pickup = teamPickupAt(g,order)

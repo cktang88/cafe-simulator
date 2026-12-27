@@ -259,8 +259,12 @@ function App(){
      if(document.hidden){last=now;return}
      const seq=g.sequence,served=g.today.served,lost=g.today.lost,away=g.today.dining?.away??0
      const working=g.orders.filter(o=>o.status==='making')
+     const listening=g.orders.filter(o=>o.assigned!=='player'&&o.missedCall&&o.calledBackAt===undefined)
      tick(g,Math.min(.5,(now-last)/1000)*speed*minutesPerSecond(g)/MINUTES_PER_SECOND);last=now
      if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.arrival()
+     if(speed<=2)for(const o of listening){
+       if(o.calledBackAt!==undefined)sound.call(o,()=>g.orders.includes(o))
+     }
      const ready=working.filter(o=>o.status==='ready')
      if(ready.length){
        if(!g.orders.some(o=>o.status==='making'&&o.assigned==='player'))sound.stopPrep()
