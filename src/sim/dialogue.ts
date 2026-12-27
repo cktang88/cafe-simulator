@@ -1,4 +1,4 @@
-import {threads,story} from './stories'
+import {startTopic,story} from './stories'
 import {missed,waitPressure} from './checkout'
 import {acknowledgment,brief,familiarVoice,firstVoice,inPassing,particularRequest,pickupVoice,waitingVoice} from './voice'
 import {lineRequest} from './round'
@@ -63,15 +63,9 @@ export function greeting(g:Game,o:Order){
 }
 
 function subject(g:Game,o:Order):[string,string,number?]{
-  const series=threads[o.persona]??threads.Neighbor
   const last=g.visits[o.customer]
   const pending=story(last)
   if(pending)return [pending[2],pending[3]]
-  // Booked office rounds start with the new hire or the office move.
-  const pool=o.preorder&&o.persona==='Office run'?2:series.length
-  const offset=Math.floor(preferenceRoll(o.customer,43)*pool)
-  const index=(offset+(last?.conversations??Math.floor((g.regulars[o.customer]??0)/2)))%pool
-  const topic=series[index]
   if(o.regular&&last?.concern){
     if(last.remedy==='remake')return ['How did the second cup turn out?','Much better. I told a friend how you made it right.']
     return ['How was your last drink?',last.remedy==='credit'?
@@ -84,7 +78,7 @@ function subject(g:Game,o:Order):[string,string,number?]{
     return ['Is the room working for you?','A little loud. I might finish up at home.']
   if(g.weather==='Rain'&&preferenceRoll(o.customer,g.day+96)<.52)
     return ['Did you beat the rain?','Just missed it. My shoes are soaked.']
-  return [topic[0],topic[1],index]
+  return startTopic(o.customer,o.persona,g.regulars[o.customer]??0,last?.conversations,o.preorder)
 }
 
 export function prompts(g:Game,o:Order){

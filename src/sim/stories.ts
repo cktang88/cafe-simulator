@@ -1,3 +1,4 @@
+import {preferenceRoll} from './common'
 import type {Visit} from './types'
 
 // The first two lines of each exchange are for a chance encounter. The
@@ -72,4 +73,17 @@ export const threads:Record<string,Exchange[]>={
 export function story(visit?:Visit){
   if(visit?.topic===undefined||!visit.persona)return
   return threads[visit.topicAs??visit.persona]?.[visit.topic]
+}
+
+// An owner can ask the first question at the till or once the guest
+// settles in. Both places offer the same subject for the same visit.
+export function startTopic(name:string,role:string,priorVisits:number,conversations?:number,
+  preorder=false):[string,string,number]{
+  const series=threads[role]??threads.Neighbor
+  // Booked office rounds start with the new hire or the office move.
+  const pool=preorder&&role==='Office run'?2:series.length
+  const offset=Math.floor(preferenceRoll(name,43)*pool)
+  const index=(offset+(conversations??Math.floor(priorVisits/2)))%pool
+  const topic=series[index]
+  return [topic[0],topic[1],index]
 }
