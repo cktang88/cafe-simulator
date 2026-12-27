@@ -39,6 +39,7 @@ Touch and pointer controls appear on the order slip, portraits and clock. Keyboa
 | Space | Pause or resume |
 | 1–6 | Menu, Bakery, Merch, Stock, Team, Office |
 | D | Design the room before opening |
+| V | Watch the active station and keep working the register. Press V or Esc to return to the counter |
 | W | Walk around. Move with WASD, look with the pointer or arrows, interact with E or F, return with C |
 
 ### Behind the counter

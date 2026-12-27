@@ -512,7 +512,7 @@ export function Floor(props:Props){
  </header>
  {!back&&<div className="side-tools">
  {planning&&<button className="open-studio" aria-label="Design studio" title="Design studio (D)" onClick={()=>go('studio')}><SwatchBook size={20}/><span>Design</span></button>}
- {service&&!unavailable&&<button className="watch-bar" aria-pressed={watch} aria-label="Watch bar" aria-keyshortcuts="V"
+ {service&&!unavailable&&<button className="watch-bar" data-watching={watch||undefined} aria-label={watch?'Back to counter':'Watch bar'} aria-keyshortcuts={watch?'V Escape':'V'}
    title={watch?'Back to counter (V or Esc)':'Watch the active station (V)'} onClick={()=>setWatch(!watch)}>
    {watch?<ArrowLeft size={18}/>:<ScanEye size={19}/>}<span>{watch?'Counter':'Watch bar'}</span>
  </button>}

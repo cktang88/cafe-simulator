@@ -34,7 +34,7 @@ export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>v
     Floor:[
       [Footprints,'Step inside','Tap the footprints. Move with the pad or WASD. Drag or use the arrows to look.'],
       [MousePointer2,'Look for the dot','Aim at a guest or station. Tap a prompt or press E or F. Return to the counter with C.'],
-      [Pause,'Take a breath','Pause beside the clock or press Space. You can still walk. Books pause service too.'],
+      [Pause,'Take a breath','Space pauses service. Press V to watch the bar or switch back to the counter.'],
     ],
     Office:[
       [Users,'Share the rush','Hire in Team for automatic service. When a ticket says Yours, keep it or pass it on.'],

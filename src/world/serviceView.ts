@@ -10,7 +10,7 @@ type Angle={eye:Point;target:Point;fov:number}
 // Keep the same lens for dose, extraction and milk. A fixed angle also
 // lets the renderer reuse the depth of the stationary counter and glass.
 const angles={
-  espresso:{eye:[barX-1.263,1.76,1.445],target:[barX,1.296,.408],fov:48},
+  espresso:{eye:[barX-1.263,1.85,1.445],target:[barX,1.296,.408],fov:48},
   groups:{eye:[barX-.208,1.608,1.313],target:[barX-.028,1.272,.177],fov:48},
   tea:{eye:[teaX-1.222,1.784,teaZ-1.18],target:[teaX+.036,1.203,teaZ-.273],fov:47},
   blender:{eye:[teaX+.33,1.84,teaZ-1.315],target:[teaX-.903,1.242,teaZ-.312],fov:47},

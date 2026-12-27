@@ -93,7 +93,7 @@
 .next{right:var(--edge);bottom:calc(3.7vh + 12px);color:var(--amber)}
 .next button{font-size:13px;min-height:40px;padding:0 10px;gap:6px;display:flex;align-items:center;border-block:1px solid #f7d7a678;background:#1c100a88;color:var(--light)}
 .next button:hover{color:var(--amber);background:#1c100acc}
-.unpause{top:16%;left:50%;transform:translate(-50%,-50%);z-index:2;background:#160d09bc;padding:10px 20px;border-block:1px solid #eed1a2ba}
+.unpause{top:16%;left:50%;transition:background .16s,color .16s;transform:translate(-50%,-50%);z-index:2;background:#160d09bc;padding:10px 20px;border-block:1px solid #eed1a2ba}
 .unpause:active:not(:disabled){transform:translate(-50%,-50%)}
 .dialogue{
  text-align:center;left:42%;transform:translateX(-50%);bottom:clamp(102px,13.8vh,156px);
@@ -469,11 +469,30 @@
 
 /* Keep the station switch beside Walk, with room for the clock and the
    ticket rail on narrow phones. The arrow always returns to the till. */
-.side-tools .watch-bar{gap:6px;color:var(--light)}
-.side-tools .watch-bar[aria-pressed=true]{color:var(--amber)}
+.side-tools .watch-bar{gap:6px;color:var(--light);position:relative}
+.side-tools .watch-bar::before{
+ content:'';position:absolute;z-index:-1;inset:1px;border-radius:4px;
+ background:#1c1009d9;box-shadow:inset 0 0 0 1px #f8d69347
+}
+.side-tools .watch-bar[data-watching]{color:var(--amber)}
 @media(min-width:921px) and (min-height:561px){
- .side-tools .watch-bar{font-weight:660}
+ .side-tools .watch-bar{font-weight:660;padding-inline:10px;margin-right:6px}
+ .side-tools .watch-bar span{margin:0}
 }
 @media(max-width:920px){
  .side-tools .watch-bar span{display:none}
+}
+
+@media(max-width:430px) and (orientation:portrait){
+ .service .side-tools:has(.watch-bar)~.shift-status{left:8px;gap:2px}
+ .service .side-tools:has(.watch-bar)~.shift-status>span:first-child{font-size:0;gap:0}
+}
+@media(max-width:355px) and (orientation:portrait){
+ .service .side-tools:has(.watch-bar)~.shift-status .hour-progress svg{display:none}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .service .side-tools:has(.watch-bar)~.shift-status:has(.hour-progress){
+   left:max(calc(var(--edge) + 168px),calc(50% - 117px))
+ }
+ .service .side-tools:has(.watch-bar)~.unpause{left:max(234px,calc(50% - 90px))}
 }
