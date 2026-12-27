@@ -17,7 +17,7 @@ import {atTable,partnerAngle,speaker} from './guestMotion'
 import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
 import {castClock} from './castClock'
-import {approaches} from './entrances'
+import {approaches,approachingPickup} from './entrances'
 import {crewJobs,crewVessel,type CrewJob} from './crew'
 import {staffStep} from './activeCup'
 import {dirtyTables} from './usedDishes'
@@ -198,7 +198,9 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     if(resets.sync())dirty=true
     const staff=clockedIn(g)
     const selected=ticket && g.orders.find(o=>o.id===ticket.id)
-    const line=g.orders
+    // The printed ticket can reach the bar before its caller gets
+    // here. Start their actual walk from the street near collection.
+    const line=g.orders.some(o=>o.pickupAt!==undefined)?g.orders.filter(o=>approachingPickup(g,o)):g.orders
     const coming=forecast(g)
     const concern=(o:Order)=>o.status==='ready'&&!!cupProblem(g,o,character(o)==='particular')
     for(const o of line){
@@ -209,7 +211,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
         if(a.issue!==concern(o))signature=''
       }
     }
-    const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.paid+o.checkoutAt+o.calledBackAt+o.assigned+(o.reply??'')+(o.remedy??'')+staffStep(o,g.time)),
+    const current=[g.day,g.phase,selected?.id,...g.orders.map(o=>o.id+o.status+Number(approachingPickup(g,o))+o.paid+o.checkoutAt+o.calledBackAt+o.assigned+(o.reply??'')+(o.remedy??'')+staffStep(o,g.time)),
       ...coming.map(o=>'next:'+o.customer),
       ...g.guests.map(q=>q.customer+activityNow(g,q)+(q.shortened?'!':'')),...staff.map(e=>e.id+e.role)].join('|')
     if(!initial && current===signature && now<retryAt)return
@@ -250,11 +252,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       const first=!i && !g.today.served && !g.today.lost
       // A call-ahead, a last-second change of menu or an event can produce
       // a new ordering guest without a scheduled walk from the pavement.
-      const a=ensure(o.customer,o.customer,0,o.portrait,goal,initial||first,undefined,!i)
+      const a=ensure(o.customer,o.customer,0,o.portrait,goal,initial||first&&o.pickupAt===undefined,undefined,!i&&o.pickupAt===undefined)
       if(!a)continue
       wanted.add(a.key)
       if(a.incoming)a.elapsed=0
-      a.incoming=false
+      a.incoming=o.pickupAt!==undefined&&g.time<o.pickupAt&&a.stage==='entering'
       if(a.order!==o){
         a.order=o
         a.priorVisit=g.visits[a.name]

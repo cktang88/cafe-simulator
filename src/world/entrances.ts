@@ -11,6 +11,7 @@ import type {Game,Order} from '../sim/types'
 // visitors in the aisle before the first of them has placed an order.
 const walkSeconds=8.8
 export const walkIn=walkSeconds*MINUTES_PER_SECOND
+export const approachingPickup=(g:Game,o:Order)=>o.pickupAt===undefined||o.pickupAt-g.time<=walkSeconds*minutesPerSecond(g)
 export type Prospect=Pick<Order,'customer'|'portrait'|'arrivedAt'>
 const nobody:Prospect[]=[]
 

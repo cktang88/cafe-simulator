@@ -61,7 +61,7 @@ function print(c:CanvasRenderingContext2D,g:Game,d:InteriorDesign,ticket?:Order)
     c.fillStyle=paper
     c.textAlign='left'
     c.font='640 41px '+sans
-    c.fillText((ticket.paid!==undefined?'Paid · ':'')+({waiting:ticket.paid?'Queued':ticket.checkoutAt!==undefined?'Checking out':'Total',making:'In prep',ready:'Ready'})[ticket.status],30,438,330)
+    c.fillText((ticket.paid!==undefined?'Paid · ':'')+({waiting:ticket.pickupAt!==undefined?'Phone order':ticket.paid?'Queued':ticket.checkoutAt!==undefined?'Checking out':'Total',making:'In prep',packed:'Packed',ready:'Ready'})[ticket.status],30,438,330)
     c.textAlign='right'
     c.font='bold 87px '+sans
     c.fillText(money(amountDue(ticket)),737,452,354)

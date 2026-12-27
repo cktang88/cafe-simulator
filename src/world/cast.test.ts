@@ -2,6 +2,8 @@ import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import * as T from 'three'
 import {createGame,hire,openDay,type Game,type Order} from '../sim'
+import {bookPickup} from '../sim/customers'
+import {tick} from '../sim/game'
 import {resolveDesign} from '../sim/design'
 import {createCast} from './cast'
 import {passEyeX,passLens,pickupMark} from './orderView'
@@ -42,6 +44,30 @@ function fixture(g:Game=createGame(),quality=true,rigs='fmfmfmfmfmfmfmfm') {
   }
   return {cast,g,actors,arrivals,departures,seen,find,run,seats,camera}
 }
+
+test('a scheduled caller walks to the pass with the same actor while a walk-in stays at the register',async()=>{
+  const {g,cast,find,run}=fixture()
+  openDay(g)
+  await run(.3)
+  assert(bookPickup(g,'bakery',435))
+  const [walk,caller]=g.orders
+  tick(g,.5)
+  await run(.1,caller)
+  assert.equal(find(caller.customer),undefined)
+  tick(g,.75)
+  await run(.2,caller)
+  const a=find(caller.customer)
+  assert(a.position.z< -8)
+  for(let i=0;i<88;i++){
+    tick(g,.1)
+    await run(.1,caller)
+  }
+  assert.equal(find(caller.customer),a)
+  assert.equal(caller.status,'ready')
+  assert(distance(a.position,pickupMark)<.7)
+  assert(distance(find(walk.customer).position,lane(0))<.2)
+  cast.dispose()
+})
 
 test('one persistent actor joins the line, picks up, sits, rises and leaves through the doors',async()=>{
   const {cast,g,arrivals,departures,seen,find,run,seats}=fixture()

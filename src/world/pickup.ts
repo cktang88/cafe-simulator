@@ -96,7 +96,7 @@ function setOut(parent:T.Group,g:Game,order:Order,slot:number){
 export function pickupStand(parent:T.Group,g:Game){
   const placed=new Map<Order,Ticket>()
   function sync(_selected?:Order,aside?:Order,paid:Order[]=[]){
-    const ready=g.orders.filter(o=>o.status==='ready')
+    const ready=g.orders.filter(o=>o.status==='ready'||o.status==='packed')
     // Once set down, hold the spot until pickup. Restoring the item
     // from the same order also preserves late price corrections.
     const show=[...placed.keys()].filter(o=>ready.includes(o)||paid.includes(o))
