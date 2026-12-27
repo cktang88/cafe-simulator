@@ -131,7 +131,7 @@ export function batchContacts(root:T.Group){
  })
  for(const list of buckets.values()){
    if(list.length<2)continue
-   const pieces=list.map(mesh=>mesh.geometry.clone().applyMatrix4(inverse.clone().multiply(mesh.matrixWorld)))
+   const pieces=list.map(mesh=>new T.BufferGeometry().copy(mesh.geometry).applyMatrix4(inverse.clone().multiply(mesh.matrixWorld)))
    const geometry=mergeGeometries(pieces)
    if(geometry){
      const patch=shape(root,geometry,list[0].material)
@@ -161,7 +161,9 @@ export function batch(root:T.Group,withTint=false){
  for(const [m,list] of buckets){
   if(list.length<2)continue
   const geos=list.map(mesh=>{
-    const geo:T.BufferGeometry=mesh.geometry.clone()
+    // BufferGeometry.clone() constructs a fresh procedural primitive
+    // before replacing every attribute. The batch only needs its buffers.
+    const geo=new T.BufferGeometry().copy(mesh.geometry)
     // Preserve indexed spheres, gridded plaster, floors and counters. Only
     // non-indexed bevels need a sequential index to share the same draw.
     if(!geo.index){
