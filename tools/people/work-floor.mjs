@@ -7,9 +7,9 @@ import {strict as assert} from 'node:assert'
 import {mkdir,writeFile} from 'node:fs/promises'
 import sharp from 'sharp'
 
-const {FAST,LOW,SHADOWS,WIDTH='664',HEIGHT='508',OUT='frames/work-floor',LEVEL='0'}=process.env
+const {FAST,LOW,OWNER,SHADOWS,WIDTH='664',HEIGHT='508',OUT='frames/work-floor',LEVEL='0'}=process.env
 const cases=process.argv.slice(2)
-if(!cases.length)cases.push('till','grind','group','steam','pack','blend','ice','assemble')
+if(!cases.length)cases.push(OWNER?'stage':'till','grind','group','steam','pack','blend','ice','assemble')
 const width=+WIDTH,height=+HEIGHT
 await mkdir(OUT,{recursive:true})
 const server=await createServer({logLevel:'error',cacheDir:'node_modules/.vite-staff-floor',
@@ -25,7 +25,7 @@ try{
   page.on('console',msg=>{if(msg.type()==='error'||msg.text().includes('INVALID_OPERATION'))errors.push(msg.text().slice(0,350))})
   await page.route('**/__floor',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Floor</title><link rel="icon" href="data:,"><canvas></canvas>'}))
   await page.goto(server.resolvedUrls.local[0]+'__floor')
-  await page.evaluate(async({fast,low,shadows,level})=>{
+  await page.evaluate(async({fast,low,owner,shadows,level})=>{
     const {Lens}=await import('/src/world/lens.ts')
     const {room,aim}=await import('/src/world/room.ts')
     const {ready}=await import('/src/world/readiness.ts')
@@ -33,16 +33,17 @@ try{
     const {hire,onDuty}=await import('/src/sim/index.ts')
     const {startShift}=await import('/src/sim/featured.ts')
     const {barPlan}=await import('/src/sim/barFlow.ts')
-    const {coffeeAnchors}=await import('/src/world/barLayout.ts')
-    const {barX}=await import('/src/world/servicePoints.ts')
+    const {serviceView,watchService}=await import('/src/world/serviceView.ts')
+    const {loadServiceGrips}=await import('/src/world/prepGrip.ts')
     const g=fresh(50).game
     g.equipment.espresso.level=g.equipment.prep.level=level
-    for(const id of ['jo','mei'])hire(g,id)
+    if(owner)await loadServiceGrips()
+    else for(const id of ['jo','mei'])hire(g,id)
     startShift(g)
     g.weather='Sunny'
     const lead=g.staff.find(e=>e.hired&&e.role==='barista')
     const cashier=g.staff.find(e=>e.hired&&e!==lead)
-    if(!lead||!cashier||![lead,cashier].every(e=>onDuty(g,e)))throw Error('Study requires a barista and cashier')
+    if(!owner&&(!lead||!cashier||![lead,cashier].every(e=>onDuty(g,e))))throw Error('Study requires a barista and cashier')
     const template=structuredClone(g.orders[0])
     const l=new Lens(document.querySelector('canvas'),!low)
     const {renderer,camera}=l
@@ -70,23 +71,27 @@ try{
     window.frame=async([kind,percent='50',view,person,recipe,toGo='1',request=''])=>{
       const productId=recipe||({ice:'lemonade-iced',pack:'croissant',blend:'smoothie-iced',whisk:'matcha-hot',
         filter:'filter-hot',assemble:'latte-iced',tea:'green-tea-hot'})[kind]||'latte-hot'
-      const p=g.products.find(item=>item.id===productId)
-      const worker=person?g.staff.find(e=>e.id===person):kind==='till'||kind==='pack'?cashier:lead
+      const worker=owner?{name:'Owner',id:'player'}:person?g.staff.find(e=>e.id===person):kind==='till'||kind==='pack'?cashier:lead
+      const items=productId.split('+').map(id=>{
+        const p=g.products.find(item=>item.id===id)
+        return {productId:id,qty:1,name:p.name,price:p.price}
+      })
       const o=structuredClone(template)
       g.time=481+serial*5
       Object.assign(o,{id:'study'+serial++,status:'making',assigned:worker.id,startedAt:g.time,
-        takeaway:toGo==='1',party:1,modifier:request.replaceAll('_',' '),items:[{...o.items[0],productId,qty:1,name:p.name,price:p.price}]})
+        takeaway:toGo==='1',party:items.length,modifier:request.replaceAll('_',' '),items})
       g.orders=[o]
       Object.assign(o,barPlan(g,o,worker.id,4))
       o.readyAt=g.time+o.duration
-      const step=kind==='ice'?o.bar.findLast(j=>j.tool==='assemble'):o.bar.find(j=>j.tool===kind)
+      const cup=owner?Number(person||0):0
+      const step=kind==='ice'?o.bar.findLast(j=>j.tool==='assemble'&&j.cup===cup):o.bar.find(j=>j.tool===kind&&j.cup===cup)
       if(kind==='till'){
         Object.assign(o,{status:'waiting',till:{id:worker.id,start:g.time},checkoutAt:g.time+.81,
           assigned:undefined,bar:undefined,startedAt:undefined,readyAt:undefined})
         g.time+=.81*percent/100
       }else{
         if(!step)throw Error(kind+' missing from '+productId)
-        g.time=step.from+(kind==='pack'?1.04:step.to-step.from)*percent/100
+        g.time=step.from+(kind==='pack'&&!owner?1.04:step.to-step.from)*percent/100
       }
       venue.sync(o)
       const [at,target,fov]=shots[view||kind]||shots[kind==='whisk'||kind==='filter'?'tea':'bar']
@@ -96,36 +101,48 @@ try{
       camera.fov=fov
       camera.updateProjectionMatrix()
       l.config.focus.value=camera.position.distanceTo(camera.position.clone().set(...target))
-      for(let k=0;k<240;k++){
+      const station=owner?serviceView(g,o,()=>undefined):''
+      if(station)watchService(l,station,innerWidth,innerHeight,level)
+      for(let k=0;!owner&&k<240;k++){
         if(staff().length===2)break
         await new Promise(ok=>setTimeout(ok,50))
       }
       // Hold an individual booking while staff walk over so the close-up
       // is reproducible across machines. Use a running shift to assess travel.
-      for(let k=0;k<130;k++){venue.sync(o);venue.animate(.05,true)}
-      const actor=staff().find(a=>a.userData.customer===worker.name)
+      if(owner)venue.animate(.05,false,1,'',true,station)
+      else for(let k=0;k<130;k++){venue.sync(o);venue.animate(.05,true)}
+      const actor=owner?l.actors:staff().find(a=>a.userData.customer===worker.name)
       if(!actor)throw Error(worker.name+' absent')
       venue.syncDisplays()
       l.render(true,shadows)
       const pixels=renderer.domElement.toDataURL('image/png').split(',')[1]
       const {work,handTask,handBlend,activity}=actor.userData
-      const cup=actor.getObjectByName('brew-'+productId)
-      if(kind==='finish'&&(!cup||!!cup.getObjectByName('cup-seal')!==o.takeaway))throw Error('Wrong finishing cup')
+      const brew=actor.getObjectByName('brew-'+items[cup].productId)
+      if(kind==='finish'&&(!brew||!!brew.getObjectByName('cup-seal')!==o.takeaway))throw Error('Wrong finishing cup')
+      if(owner){
+        const hands=actor.getObjectByName('Owner hands')
+        const grips=hands?.children.filter(c=>c.name.endsWith('glove')).map(c=>c.name)??[]
+        const staged=actor.children.filter(c=>c.name.startsWith('Counter ')||c.name==='Drawn shot').map(c=>[c.name,c.userData.cup])
+        if(!grips.length&&!['filter','tea','group'].includes(kind))throw Error('Unattended '+kind)
+        return {pixels,kind,station,grips,staged}
+      }
       return {pixels,kind,work,task:handTask?.tool,handBlend,activity,visible:actor.visible,
         worker:worker.name,where:actor.position.toArray()}
     }
     window.finish=()=>{venue.dispose();proxy?.dispose();l.dispose()}
-  },{fast:!!FAST,low:!!LOW,shadows:!!SHADOWS,level:+LEVEL})
+  },{fast:!!FAST,low:!!LOW,owner:!!OWNER,shadows:!!SHADOWS,level:+LEVEL})
   const layers=[]
   for(const [index,id] of cases.entries()){
     const {pixels,...report}=await page.evaluate(args=>window.frame(args),id.split(':'))
     assert.deepEqual(errors,[])
-    assert.equal(report.activity,'waiting',id)
-    assert(report.visible,id+' outside the frame')
-    if(report.kind==='finish')assert.equal(report.work,'brew',id)
-    else if(!['whisk','filter','tea'].includes(report.kind)){
-      assert.equal(report.task,report.kind==='ice'?'assemble':report.kind,id)
-      assert(report.handBlend>.9,id+' missed the grip')
+    if(!OWNER){
+      assert.equal(report.activity,'waiting',id)
+      assert(report.visible,id+' outside the frame')
+      if(report.kind==='finish')assert.equal(report.work,'brew',id)
+      else if(!['whisk','filter','tea'].includes(report.kind)){
+        assert.equal(report.task,report.kind==='ice'?'assemble':report.kind,id)
+        assert(report.handBlend>.9,id+' missed the grip')
+      }
     }
     const bytes=Buffer.from(pixels,'base64')
     await writeFile(OUT+'/'+id.replaceAll(':','-')+'.png',bytes)
