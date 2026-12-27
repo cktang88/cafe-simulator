@@ -4,6 +4,10 @@ import * as T from 'three'
 import {createGame,openDay} from '../sim'
 import {barPlan} from '../sim/barFlow'
 import {liveTea} from './liveTea'
+import {crewJobs} from './crew'
+import {coldTools} from './coldTools'
+import {ColdMotion} from './coldMotion'
+import {dispose} from './build'
 
 function setup(items:string[],level=2){
   const g=createGame(1)
@@ -210,6 +214,37 @@ test('three busy assembly lanes show three distinct cups on the front counter',(
   for(const [i,a] of points.entries())for(const b of points.slice(0,i)){
     assert(a.distanceTo(b)>.10)
     assert(a.z<.43&&b.z<.43)
+  }
+  tea.dispose()
+})
+
+test('the scoop and drink share the booked number of cubes during transfer',()=>{
+  const {g,o,actors,tea}=setup(['lemonade-iced'])
+  const worker=g.staff[0]
+  for(const amount of [5,10]){
+    o.modifier=amount===5?'Light ice':''
+    const j=o.bar!.findLast(k=>k.tool==='assemble')!
+    g.time=j.from+.001
+    const task=crewJobs(g,[worker],new Map()).get(worker.id)!.task!
+    assert.equal(task.ice,amount)
+    const prop=coldTools(task,'Scoop')
+    const motion=new ColdMotion()
+    const falling=prop.getObjectByName('Loose cubes') as T.InstancedMesh
+    let done=0
+    for(let frame=0;frame<60;frame++){
+      const t=frame/60
+      g.time=j.from+(j.to-j.from)*t
+      assert(tea.sync())
+      const beaker=actors.getObjectByName('assemble-0-jug')!
+      const arrived=beaker.getObjectByName('Ice')!.children[0] as T.InstancedMesh
+      motion.at(new T.Vector3(),(g.time-j.from)/(j.to-j.from),amount)
+      prop.userData.follow(motion)
+      assert.equal(falling.count+arrived.count,amount)
+      assert(arrived.count>=done)
+      done=arrived.count
+    }
+    assert.equal(done,amount)
+    dispose(prop)
   }
   tea.dispose()
 })

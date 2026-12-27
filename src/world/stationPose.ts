@@ -101,6 +101,7 @@ export function stationPose(root:T.Group,actor:T.Group){
     const force=smoothstep(weight*planted,0,.91)
     data.handBlend=force
     data.pastry=active&&task.pack?motion.pastry:undefined
+    data.measure=active&&task.cup&&travel>.73?motion.cold:undefined
     data.workAim=active?motion.gaze:undefined
     if(!force)return
     const t=travel===1?1:smoothstep(travel,0,1)

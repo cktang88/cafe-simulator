@@ -2,6 +2,7 @@ import * as T from 'three'
 import {coffeeAnchors} from './barLayout'
 import {registerPosition} from './places'
 import {packingHeight,PackingMotion} from './packingMotion'
+import {ColdMotion} from './coldMotion'
 import {barX,barY,teaX,teaY,teaZ,type ToolTask} from './servicePoints'
 
 // Pitcher motion in the machine's frame. The same small rocking motion
@@ -43,6 +44,7 @@ export class StationMotion{
   readonly right=new Palm(-1)
   readonly gaze=new T.Vector3()
   readonly pastry=new PackingMotion()
+  readonly cold=new ColdMotion()
   private origin=new T.Vector3()
   private inverse=new T.Quaternion()
   private point=new T.Vector3()
@@ -149,10 +151,17 @@ export class StationMotion{
     }else if(tool==='assemble'&&task.cup){
       const {x,y,z}=task.cup
       const p=this.local(x,y+.084,z)
-      this.lean=.388
-      this.lateral=T.MathUtils.clamp(.5*p.x,-.23,.23)
+      this.lean=.439
+      this.lateral=T.MathUtils.clamp(.69*p.x,-.27,.27)
       left.place('cup',p.x,p.y,p.z).axes(-.24,-.26,1,-1,-.29,-.24)
       gaze.set(p.x,p.y+.038,p.z)
+      p.y-=.084
+      this.cold.at(p,t,task.ice??0)
+      const {grip,axis}=this.cold
+      if(task.ice)right.place('wood',grip.x,grip.y,grip.z)
+        .shaft(.29,.15,1,-axis.x,-axis.y,-axis.z)
+      else right.place('handle',grip.x,grip.y,grip.z)
+        .shaft(1,.968,.71,axis.x,axis.y,axis.z)
     }else return false
     return true
   }

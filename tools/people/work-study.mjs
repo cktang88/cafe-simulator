@@ -68,7 +68,7 @@ try{
     const o=g.orders[0]
     g.orders=[o]
     const info=kind==='blend'?'smoothie-iced':kind==='whisk'?'matcha-hot':
-      kind==='assemble'?'lemonade-iced':kind==='filter'?'filter-hot':kind==='pack'?'croissant':'latte-hot'
+      kind==='assemble'||kind==='ice'?'lemonade-iced':kind==='filter'?'filter-hot':kind==='pack'?'croissant':'latte-hot'
     const productId=g.products.find(p=>p.id===(requested||info)).id
     o.takeaway=toGo==='1'
     o.modifier=''
@@ -78,7 +78,7 @@ try{
     Object.assign(o,barPlan(g,o,employee.id,5))
     o.startedAt=g.time
     o.readyAt=g.time+o.duration
-    const step=o.bar.find(j=>j.tool===kind)
+    const step=kind==='ice'?o.bar.findLast(j=>j.tool==='assemble'):o.bar.find(j=>j.tool===kind)
     if(kind==='till'){
       o.till={id:employee.id,start:g.time}
       o.checkoutAt=g.time+.57
@@ -110,7 +110,7 @@ try{
     }
     floor.clear()
     floor.add(stand)
-    const service=casework?null:rear?liveTea(l.actors,g,teaX,teaY,teaZ):liveBar(l.actors,g,barX,barY)
+    const service=casework?null:rear||step?.tool==='assemble'?liveTea(l.actors,g,teaX,teaY,teaZ):liveBar(l.actors,g,barX,barY)
     service?.sync()
     if(!staff.has(id))staff.set(id,await makePerson(id,'staff'))
     const person=staff.get(id),root=person.root
@@ -121,7 +121,7 @@ try{
     for(let i=0;i<41;i++)person.update(.033,false,false)
     const accessory=equipDuty(root,job)
     const {grinder,group,jug}=coffeeAnchors(level,+side)
-    const x=kind==='till'?.91:kind==='pack'?1.42:kind==='blend'?-.81:rear?.19:
+    const x=kind==='till'?.91:kind==='pack'?1.42:kind==='blend'?-.81:job.task?.cup?job.task.cup.x:rear?.19:
       barX+(kind==='steam'?jug*(+side?-1:1):kind==='grind'?grinder+.087:group)
     const focus=rear?3.624:.395,h=kind==='blend'?1.29:kind==='pack'?1.28:kind==='group'?1.37:1.25
     const from=rear?-1:1

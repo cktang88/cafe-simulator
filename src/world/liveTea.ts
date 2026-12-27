@@ -10,6 +10,7 @@ import {localReflections} from './barLight'
 import {cupRecipe,cupRequest} from './activeCup'
 import {assemblyPoint,doseStage,teaX,teaY,teaZ} from './servicePoints'
 import {coldLevels} from './coldPour'
+import {deposited} from './coldMotion'
 import {drinkBlend,hex} from './drinkLiquid'
 import {steam,stream,vortex} from './prepFlow'
 import {filterPaper,instrument} from './prepTools'
@@ -17,7 +18,7 @@ import {filterPaper,instrument} from './prepTools'
 const {sin,cos,PI}=Math
 const smooth=T.MathUtils.smoothstep
 type Stage='hot water'|'measure'|'finish'|'combine'
-type Animate=(fill:number,recipe:Product,modifier:string,stage:Stage)=>void
+type Animate=(fill:number,recipe:Product,modifier:string,stage:Stage,staff?:boolean)=>void
 
 // Transfer glass. The column is in front of the counter's frozen glass
 // pass, so this vessel carries its own thin highlight at the lip.
@@ -201,7 +202,7 @@ function dose(root:T.Group,lane:number,tap:'hot'|'cold'|'jug'):Animate{
     cubes.computeBoundingSphere()
     ice.add(cubes)
   }
-  return (t,p,modifier,stage)=>{
+  return (t,p,modifier,stage,staff)=>{
     const clear=stage==='hot water'
     const recipe=drinkBlend(p,true,modifier)
     const chilled=!clear&&recipe.ice
@@ -211,11 +212,16 @@ function dose(root:T.Group,lane:number,tap:'hot'|'cold'|'jug'):Animate{
       // A measured drink keeps the same serving of liquid. Fewer cubes
       // displace less water, leaving more headroom on a light-ice order.
       const levels=coldLevels(p,{modifier,takeaway:false})
-      const add=stage==='finish'?smooth(t,0,.84):stage==='combine'?smooth(t,.63,.94):0
-      amount=add>0?levels.ice(add):levels.pour(stage==='combine'?smooth(t,0,.63):amount)
+      const count=modifier==='Light ice'?5:10
+      const add=stage==='finish'?(staff?deposited(t,count)/count:smooth(t,0,.84)):
+        stage==='combine'?(staff?1:smooth(t,.63,.94)):0
+      // Staff combine single-step drinks by pouring over a full bed
+      // of ice. The owner controls the pour and ice in separate steps.
+      if(staff)amount=stage==='finish'?levels.ice(add):levels.pour(amount)+(levels.ice(add)-levels.ready)
+      else amount=add>0?levels.ice(add):levels.pour(stage==='combine'?smooth(t,0,.63):amount)
       ice.visible=add>0
       if(cubes){
-        cubes.count=Math.ceil(add*(modifier==='Light ice'?5:10))
+        cubes.count=staff?Math.round(add*count):Math.ceil(add*count)
         cubes.material.color.setHex(hex(recipe.high)).multiplyScalar(.42).addScalar(.059)
       }
     }
@@ -444,7 +450,7 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
         booking.tool.visible=true
         booking.tool.userData.order=o.id
         booking.tool.userData.cup=j.cup
-        booking.update((g.time-j.from)/(j.to-j.from),p,cupRequest(o,j.cup),stage)
+        booking.update((g.time-j.from)/(j.to-j.from),p,cupRequest(o,j.cup),stage,!!o.assigned&&o.assigned!=='player')
       }
     }
     return changed||busy

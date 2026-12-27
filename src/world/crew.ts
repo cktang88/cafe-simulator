@@ -9,6 +9,7 @@ import {drinkBlend,hex} from './drinkLiquid'
 import type {Work} from './people'
 import {tray,bowl,whiskTip,whiskAxis} from './workPose'
 import {packingTools} from './packingTools'
+import {coldTools} from './coldTools'
 import type {Pose} from './seating'
 
 export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product;task?:ToolTask}
@@ -148,7 +149,17 @@ export function beginDuty(root:T.Group,job:CrewJob|undefined,time:number){
 export function equipDuty(root:T.Group,job?:CrewJob,held?:T.Group){
   const {work,workBlend,whiskOffset}=root.userData
   const p=job?.product
-  const {handBlend,pastry}=root.userData
+  const {handBlend,pastry,measure}=root.userData
+  if(measure&&job?.task?.cup&&p&&handBlend>=.9){
+    const {ice}=job.task,key=ice?'scoop-'+ice:'pitcher-'+p.id
+    if(held?.name!==key){
+      if(held)dispose(held)
+      held=coldTools(job.task,key)
+      root.add(held)
+    }
+    held.userData.follow(measure)
+    return held
+  }
   if(pastry&&job?.task?.pack&&p&&handBlend>=.9){
     const {brand,toGo}=job.task.pack
     if(held?.name!=='pack-'+p.id||held.userData.toGo!==toGo){

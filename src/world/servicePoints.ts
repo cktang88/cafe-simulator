@@ -1,6 +1,8 @@
 import type {Brand,Game,Order,Product} from '../sim'
 import type {BarJob} from '../sim/barFlow'
 import {registerPosition} from './places'
+import {cupRecipe,cupRequest} from './activeCup'
+import {drinkBlend,hex} from './drinkLiquid'
 
 // Installation coordinates in metres. The espresso station faces +Z,
 // while the rear prep bench and its moving parts face -Z.
@@ -19,7 +21,7 @@ export function iceAtBar(o:Order,cup:number,p:Product){
 // for the measured drink and the hands that steady it. Avoid crossing
 // the aisle to add ice after a shot, or walking a smoothie to the motor.
 export function assemblyPoint(o:Order,j:BarJob,p:Product){
-  if(iceAtBar(o,j.cup,p))return {x:barX+.123-.105*j.lane,y:barY,z:.399}
+  if(iceAtBar(o,j.cup,p))return {x:barX+.126-.105*j.lane,y:barY,z:.42}
   if(o.assigned&&o.assigned!=='player'&&usesBlender(p))return {x:teaX-.736+.105*j.lane,y:teaY,z:teaZ-.272}
   return {x:teaX+.197-.105*j.lane,y:teaY,z:teaZ-.092}
 }
@@ -45,13 +47,39 @@ export interface ToolTask{
   lane:number
   cup?:{x:number;y:number;z:number}
   pack?:{brand:Brand;toGo:boolean;base:string}
+  ice?:number
+  water?:boolean
+  color?:number
 }
 
 export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
   const {tool,from,to,lane}=j
   const task:ToolTask={tool,from,to,lane,level:g.equipment.espresso.level}
   if(tool==='assemble'&&p){
-    if(doseStage(g,o,j,p).tap==='jug')task.cup=assemblyPoint(o,j,p)
+    let hot=false,cold=false
+    // Walk the same booking order as the running bench when a second
+    // server measures a cup while the first is under the metered tap.
+    if(g.equipment.prep.level===2)for(const other of g.orders){
+      if(other===o)break
+      if(other.status!=='making')continue
+      for(const step of other.bar??[]){
+        if(step.tool!=='assemble'||step.from>g.time||step.to<=g.time)continue
+        const product=cupRecipe(g,other,step.cup)
+        if(!product)continue
+        const tap=doseStage(g,other,step,product,hot,cold).tap
+        if(tap==='hot')hot=true
+        if(tap==='cold')cold=true
+      }
+    }
+    const {stage,tap}=doseStage(g,o,j,p,hot,cold)
+    if(tap==='jug'){
+      task.cup=assemblyPoint(o,j,p)
+      const modifier=cupRequest(o,j.cup)
+      const recipe=drinkBlend(p,true,modifier)
+      task.ice=stage==='finish'&&recipe.ice?(modifier==='Light ice'?5:10):0
+      task.water=stage==='hot water'||p.base==='lemonade'||p.base==='americano'||p.base==='cold-brew'
+      task.color=recipe.milk?0xf8e9cd:hex(recipe.high)
+    }
   }
   if(tool==='pack'){
     if(!p||p.category!=='bakery')return
