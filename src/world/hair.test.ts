@@ -30,7 +30,7 @@ test('loose strands share the skull bind pose and stop short of the eyes',()=>{
   const origin=new T.Vector3(.002,1.615,.036)
   flyaways(scene,'guest3',origin)
   assert.equal(scene.children.length,1)
-  for(const key of ['guest0','guest1','guest14']){
+  for(const key of ['guest0','guest1','guest4','guest14']){
     flyaways(scene,key,origin)
     const hair=scene.getObjectByName('temple hair') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
     assert.equal(hair.skeleton,head.skeleton)

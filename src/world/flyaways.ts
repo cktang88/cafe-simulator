@@ -4,10 +4,10 @@ import {hairLight} from './hair'
 type Point=[number,number,number]
 
 // A few locks outside the baked hairline, in millimetres from the eyes.
-// Build one shared, head-bound strip mesh per tied style at first use.
+// Build one shared, head-bound strip mesh per style at first use.
 export function flyaways(scene:T.Group,key:string,origin:T.Vector3){
   const blonde=key==='guest1',auburn=key==='guest14'
-  if(!blonde&&!auburn&&key!=='guest0')return
+  if(!blonde&&!auburn&&key!=='guest0'&&key!=='guest4')return
   const head=scene.getObjectByName('actor_head') as T.SkinnedMesh
   const bone=head.skeleton.bones.findIndex(b=>b.name==='Head')
   const positions:number[]=[],normals:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[]
@@ -48,7 +48,16 @@ export function flyaways(scene:T.Group,key:string,origin:T.Vector3){
       }
     }
   }
-  if(blonde){
+  if(key==='guest4'){
+    lock(4,4,[-40,96,-20],[-42,91,-9],[-39,80,-11],[-42,69,-10],[-40,63,-7])
+    lock(4,5,[-17,106,-34],[-18,104,-5],[-7,94,1],[7,83,-2],[10,73,1])
+    lock(4,4,[30,100,-27],[24,102,-5],[26,90,-2],[32,75,-6],[31,70,-4])
+    lock(3,3,[2,104,-20],[-8,99,-4],[-14,86,-2],[-12,74,0])
+    lock(3,4,[-72,44,-45],[-80,62,-54],[-75,78,-68],[-63,90,-84])
+    lock(3,5,[-54,61,-35],[-56,85,-22],[-55,94,-32],[-42,106,-66])
+    lock(3,4,[9,104,-38],[13,114,-42],[26,116,-72],[23,111,-109])
+    lock(2,4,[-27,111,-49],[-33,114,-71],[-26,115,-98],[-32,109,-117])
+  }else if(blonde){
     // Loose bun with one long wave past the left temple and a shorter
     // strand curling up behind the opposite ear.
     lock(5,6,[32,94,-36],[52,91,-28],[63,74,-23],[73,48,-26],[77,14,-17],[74,-8,-11],[80,-36,-8],[73,-60,-18])
@@ -80,7 +89,7 @@ export function flyaways(scene:T.Group,key:string,origin:T.Vector3){
   g.setAttribute('color',new T.Float32BufferAttribute(color,3))
   g.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4))
   g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
-  const material=new T.MeshStandardMaterial({color:blonde?0x9a8467:auburn?0x38241c:0x1b1411,
+  const material=new T.MeshStandardMaterial({color:blonde?0x9a8467:auburn||key==='guest4'?0x38241c:0x1b1411,
     vertexColors:true,roughness:.79,transparent:true,depthWrite:false,opacity:.77,side:T.DoubleSide})
   material.name='hairline'
   material.forceSinglePass=true
