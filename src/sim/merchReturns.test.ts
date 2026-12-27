@@ -7,7 +7,7 @@ import {
 import {cents} from './common'
 import {bookPickup} from './customers'
 import {charge,heldPayments} from './checkout'
-import {inbound,merchSpace,retailRoom} from './deliveries'
+import {inbound,merchSpace,onTickets,retailRoom} from './deliveries'
 import {ingredientCost} from './inventory'
 import {setBranding} from './merchRuns'
 
@@ -33,12 +33,15 @@ test('cancel before or after charging and packing releases each sealed piece jus
     if(stage==='ready')assert.equal(finishOrder(g,o.id,1),null)
     assert.equal(heldPayments(g),stage==='unpaid'?0:o.total)
     assert.equal(available(g,p),1)
+    assert.equal(onTickets(g,p),3)
+    assert.equal(onTickets(g,p,true),stage==='unpaid'||stage==='paid'?0:3)
     assert.equal(merchSpace(g,p),96)
     assert.equal(retailRoom(g),116)
     assert.equal(setBranding(g,replacement),1)
     assert(validateGame(g),stage)
     assert.equal(dismissOrder(g,o.id),null)
     assert.equal(available(g,p),4)
+    assert.equal(onTickets(g,p),0)
     assert.deepEqual(p.printed,initial)
     assert.equal(g.today.waste,0)
     assert.equal(g.today.costOfGoods,0)
@@ -106,6 +109,7 @@ test('phone pickups remain sealed across closing and reload until collected or c
   assert.equal(closeDay(g),null)
   tick(g,5/MINUTES_PER_SECOND)
   assert.equal(g.orders[0].status,'packed')
+  assert.equal(onTickets(g,mug(g),true),3)
   assert.equal(mug(g).stock,1)
   assert.equal(retailRoom(g),116)
   assert.equal(heldPayments(g),0)

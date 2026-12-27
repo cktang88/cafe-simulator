@@ -63,9 +63,13 @@ export function printLocked(g:Game,p:Product){
 // Packing removes pieces from the sales floor. Keep their storage
 // space until handoff so a refunded, unopened gift always fits back.
 function held(g:Game,item:Product,returning?:Order){
-  let quantity=item.stock+inbound(g,item.id,'merch')
+  return item.stock+inbound(g,item.id,'merch')+onTickets(g,item,true,returning)
+}
+export function onTickets(g:Game,item:Product,packedOnly=false,returning?:Order){
+  if(item.category!=='merch')return 0
+  let quantity=0
   for(const o of g.orders){
-    if(o===returning||o.status==='waiting')continue
+    if(o===returning||packedOnly&&o.status==='waiting')continue
     for(const line of o.items)if(line.productId===item.id)quantity+=line.qty
   }
   return quantity

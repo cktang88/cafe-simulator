@@ -12,7 +12,8 @@ function Proof({brand,product,current,pressed,choose}:ProofProps){
       onClick={choose} title={brand.name}>
     <svg viewBox="-132 -132 264 264" aria-hidden style={{background:product.color}}>
       <g transform={'scale('+proof.scale+')'} color={proof.ink}>
-        {proof.backing&&<rect x="-106" y="-106" width="212" height="212" rx={proof.rect?17:106} fill={proof.backing}/>}
+        {proof.backing&&(proof.rect?<rect x="-94" y="-97" width="188" height="194" fill={proof.backing}/>:
+          <circle r="104" fill={proof.backing}/>)}
         <Plate layers={proof.layers}/>
       </g>
     </svg>

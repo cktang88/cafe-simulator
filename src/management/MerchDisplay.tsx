@@ -35,18 +35,18 @@ function Elevation({rack,selected}:{rack:Rack;selected:Product}){
   </svg>
 }
 
-export function MerchDisplay({game,product,stock,printing,change}:Pick<PanelProps,'game'|'change'>&{product:Product;stock:number;printing:number}){
+export function MerchDisplay({game,product,stock,reserved,printing,change}:Pick<PanelProps,'game'|'change'>&{product:Product;stock:number;reserved:number;printing:number}){
   const rack=displayGoods(game)
   const off=rackStyle(game)==='none'
   const pick=game.products.find(p=>p.spotlight)
   const shown=[...rack.shelves,rack.shirt,rack.tote].find(f=>f?.product===product)?.count??0
   const active=!!product.spotlight
   const note=off?'Add a retail wall in Design':!active&&pick?'Replaces '+pick.name:
-    !stock?printing?'Due next opening':'Ready when restocked':active?'Featured on the wall':!shown?'At the counter only':'Catch more shoppers’ eyes'
+    !stock?reserved?'Held for pickup':printing?'Due next opening':'Ready when restocked':active?'Featured on the wall':!shown?'At the counter only':'Catch more shoppers’ eyes'
   return <div className="merch-wall">
     {!off&&<Elevation rack={rack} selected={product}/>}
     <div className="wall-stock" aria-live="polite">
-      <strong>{off?'Counter only':!stock?printing?'At print shop':'Sold out':!shown?stock+' in back':shown+' on display'+(stock>shown?' · '+(stock-shown)+' in back':'')}</strong>
+      <strong>{off?'Counter only':!stock?reserved?'All reserved':printing?'At print shop':'Sold out':!shown?stock+' in back':shown+' on display'+(stock>shown?' · '+(stock-shown)+' in back':'')}</strong>
       <small>{note}</small>
     </div>
     {(!off||active)&&<button type="button" className="mg-button" aria-pressed={active}

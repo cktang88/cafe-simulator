@@ -18,7 +18,7 @@ import {clearRecipe,keepRecipe,recoverRecipe} from './recipeDraft'
 import {printColors} from '../design/contrast'
 import { ArrowLeft, BookOpen, Check, ChevronRight, Copy, Flame, Minus, PackageOpen, Pencil, Plus, Search, Snowflake, Star, Trash2, Wheat } from 'lucide-react'
 import {resolveDesign} from '../sim/design'
-import {inbound,printCommitted,printLocked,retailRoom,retailSpace} from '../sim/deliveries'
+import {inbound,onTickets,printCommitted,printLocked,retailRoom,retailSpace} from '../sim/deliveries'
 import {pullTray} from '../sim/oven'
 import {unloadAt} from '../sim/products'
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
@@ -273,6 +273,7 @@ function OrderSlip(props: ItemProps & {
   const nextTray = baking && game.phase==='open' && !quote.limit && game.batches.length>0 && Math.min(...game.batches.map(b => unloadAt(game,b)))
   const canSchedule = baking ? !quote.blocked || charge > 0 : quote.limit>0
   const printing = inbound(game,product.id,'merch')
+  const reserved = onTickets(game,product)
   const overnight = game.phase !== 'planning'
   const stock=available(game,product)
   const contribution=cents(product.price-product.cost)
@@ -310,7 +311,7 @@ function OrderSlip(props: ItemProps & {
     {compare&&<PrintRun shop={game.brand} product={source} target={issue?.target}
       move={transfer} toggle={toggle} choose={on=>{choose(on);toggle(false);receipt('')}}/>}
     <div className="mg-between slip-count">
-      <strong>{stock} ready · {product.sold} sold</strong>
+      <strong>{stock} ready{reserved>0&&' · '+reserved+' reserved'} · {product.sold} sold</strong>
       <small className={contribution<=0?'mg-warn':''}>{money(product.cost)} cost · {money(contribution)} per sale</small>
     </div>
     {printing>0&&<small className="mg-green">{printing} in print · Paid · Due next opening</small>}
@@ -358,7 +359,7 @@ function OrderSlip(props: ItemProps & {
       <Stepper name={product.name + ' morning refill'} max={baking ? 4 : 100} value={product.refill}
         onChange={value => change(() => setRefill(game, product.id, value))}/>
     </div>}
-    {!issue&&!baking&&product.enabled&&<MerchDisplay game={game} product={product} stock={stock} printing={printing} change={change}/>}
+    {!issue&&!baking&&product.enabled&&<MerchDisplay game={game} product={product} stock={stock} reserved={reserved} printing={printing} change={change}/>}
   </div>
 }
 
@@ -423,6 +424,7 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
         const count=available(game,product)
         const tray=game.batches.filter(b=>b.productId===product.id).sort((a,b)=>a.readyAt-b.readyAt)[0]
         const printing=inbound(game,product.id,'merch')
+        const reserved=onTickets(game,product)
         const morning=product.refill*(baking?BATCH_SIZE:1)
         return <Fragment key={product.id}>
           <div className="mg-menu-row shelf-row" data-open={open}>
@@ -432,10 +434,11 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
               <ProductArt brand={game.brand} product={product} size={64}/>
               <span className="mg-grow">
                 <strong>{product.name}</strong>
-                <small className={product.enabled&&!count&&!tray&&!printing?'mg-warn':''}>
+                <small className={product.enabled&&!count&&!reserved&&!tray&&!printing?'mg-warn':''}>
                   {!product.enabled?'Off menu':tray&&tray.readyAt<=game.time?'Pull tray':
-                    count?count+' ready':tray?'Ready at '+bellTime(tray.readyAt):printing?'Next opening':'Sold out'}
+                    count?count+' ready':tray?'Ready at '+bellTime(tray.readyAt):reserved?reserved+' reserved':printing?'Next opening':'Sold out'}
                   {product.enabled&&!!count&&tray&&tray.readyAt>game.time&&' · Next '+bellTime(tray.readyAt)}
+                  {!!count&&reserved>0&&' · '+reserved+' reserved'}
                   {printing>0&&' · '+printing+' in print'}
                   {previousPrint(product,game.brand)&&' · Previous print'}
                   {product.spotlight&&' · House pick'}
