@@ -1,3 +1,4 @@
+import {threads,story} from './stories'
 import {missed,waitPressure} from './checkout'
 import {acknowledgment,brief,familiarVoice,firstVoice,inPassing,particularRequest,pickupVoice,waitingVoice} from './voice'
 import {lineRequest} from './round'
@@ -61,62 +62,16 @@ export function greeting(g:Game,o:Order){
   return firstVoice(g,o,trait==='reserved')
 }
 
-// The first two lines of each exchange are for a chance encounter. The
-// last pair picks up the same subject on a subsequent visit.
-type Exchange=[string,string,string,string]
-const threads:Record<string,Exchange[]>={
-  Commuter:[
-    ['How’s the commute?','They moved my stop two blocks. Got my steps in, at least.','Still making that extra walk?','Back to the old stop! I almost walked right past it.'],
-    ['Heading into town?','Yes, first day at a new job. Trying not to show up too early.','Settling into the new job?','I know where the good lunch spot is now. That helps.'],
-  ],
-  Student:[
-    ['What are you studying?','Architecture. One more model to build before the review.','How did the model turn out?','They liked the windows. I got the idea sitting here.'],
-    ['What’s on the reading list?','A whole stack of short stories. Think I’ll start with the shortest.','Find a favorite story?','The long one! I stayed up to finish it.'],
-  ],
-  Freelancer:[
-    ['Working on something interesting?','A book cover. I’ve been moving the title around all morning.','Did they like the cover?','They went with my first sketch, of course.'],
-    ['How’s work treating you?','I’m on a deadline. I keep promising myself a day off.','Did you get that day off?','I finally took the whole afternoon. Went swimming.'],
-  ],
-  Visitor:[
-    ['What brought you here?','My sister lives across town. Apparently this is her favorite stop.','How’s your sister?','She made me promise to bring her along next time.'],
-    ['Exploring the neighborhood?','I’m looking for a record store someone told me about.','Find that record store?','Yes! It was tucked behind the flower shop.'],
-  ],
-  'Office run':[
-    ['Big day at work?','We have a new starter. I’m trying to remember everybody’s order.','How’s the new colleague doing?','They taught us three shortcuts on the first day.'],
-    ['Where’s the office?','Just around the corner. You might have seen the moving vans.','All moved in yet?','Almost. My desk is still made of boxes.'],
-  ],
-  Foodie:[
-    ['Do you bake too?','I started a sourdough starter. It’s taking over my kitchen.','How’s the starter doing?','I made a loaf that actually rose!'],
-    ['Trying anything new lately?','I’m learning to taste coffee. Still a bit lost on the fruit notes.','Any luck tasting those notes?','I finally picked out stone fruit in a filter coffee.'],
-  ],
-  Neighbor:[
-    ['What’s new on the block?','The community garden has a few plots left. I put my name down.','Did you get a garden plot?','I did. I’ll be up to my ears in tomatoes soon.'],
-    ['How’s your day going?','I’m on my way to meet a rescue dog. Wish me luck.','How was the dog?','We brought her home. She owns the couch now.'],
-  ],
-  Family:[
-    ['Any plans after this?','We’re taking a kite to the park. All we need is a little wind.','Did you get the kite up?','Yes! Getting it out of the tree was harder.'],
-    ['Fun day out?','We’re off to choose a birthday cake. Everyone has an opinion.','Did you agree on a cake?','Half chocolate, half lemon. A diplomatic triumph.'],
-  ],
-  'Shift worker':[
-    ['Long day?','I’m covering nights for a friend. I’ve lost track of the days.','Still working nights?','Back to days. I forgot how good mornings can be.'],
-    ['Busy at work?','We’re training two people today. I’m doing all the talking.','How’s the new team doing?','So well that I finally got a proper break today.'],
-  ],
-  Cyclist:[
-    ['How’s the ride?','I’m testing a new route along the river. The headwind is brutal.','Still taking the river route?','I do the loop in reverse now. Tailwind all the way home.'],
-    ['Out for a long ride?','Just a few miles to test the gears. I fixed them myself.','How are those gears?','Smooth as anything. Even on that hill.'],
-  ],
-}
 function subject(g:Game,o:Order):[string,string,number?]{
   const series=threads[o.persona]??threads.Neighbor
-  const pending=g.visits[o.customer]?.topic
-  if(pending!==undefined&&series[pending]){
-    const topic=series[pending]
-    return [topic[2],topic[3]]
-  }
-  const offset=Math.floor(preferenceRoll(o.customer,43)*series.length)
-  const index=(offset+Math.floor((g.regulars[o.customer]??0)/2))%series.length
-  const topic=series[index]
   const last=g.visits[o.customer]
+  const pending=story(last)
+  if(pending)return [pending[2],pending[3]]
+  // Booked office rounds start with the new hire or the office move.
+  const pool=o.preorder&&o.persona==='Office run'?2:series.length
+  const offset=Math.floor(preferenceRoll(o.customer,43)*pool)
+  const index=(offset+(last?.conversations??Math.floor((g.regulars[o.customer]??0)/2)))%pool
+  const topic=series[index]
   if(o.regular&&last?.concern){
     if(last.remedy==='remake')return ['How did the second cup turn out?','Much better. I told a friend how you made it right.']
     return ['How was your last drink?',last.remedy==='credit'?

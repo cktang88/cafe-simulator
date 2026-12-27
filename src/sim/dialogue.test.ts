@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createGame,openDay,validateGame,startOrder,finishOrder,serveOrder,type Game,type Order} from './index'
 import {character,greeting,prompts,respond,guestLine,replies,satisfaction} from './dialogue'
+import {threads,story} from './stories'
+import {guestRecords} from '../guestbook'
 import {pickupAt} from './service'
 
 function fixture(){
@@ -157,4 +159,56 @@ test('one readback distinguishes a regular coffee, a decaf and a pastry to share
   assert.equal(prompts(g,o).confirm,'One regular Latte, one decaf Latte, and one Cookie to share. All for here, right?')
   assert.equal(respond(g,o.id,'confirm'),null)
   assert.match(o.answer!,/decaf/)
+})
+
+test('every story has a distinct follow-up and the guest book remembers only what was said',()=>{
+  const {g,o}=fixture()
+  const topics=new Set()
+  for(const [role,series] of Object.entries(threads)){
+    assert.equal(series.length,4)
+    for(const [i,thread] of series.entries()){
+      const last={favorite:o.items[0].productId,day:1,rating:5,topic:i,topicAs:role,persona:'Visitor'}
+      g.visits.Ivy=last
+      g.regulars.Ivy=1
+      assert.equal(story(last),thread)
+      assert(prompts(g,o).chat.endsWith(thread[2]))
+      const guest=guestRecords(g)[0]
+      assert(guest.notes.some(n=>n.includes(thread[1])))
+      assert(!guest.notes.some(n=>n.includes(thread[3])))
+      topics.add(thread[2])
+    }
+  }
+  assert.equal(topics.size,40)
+})
+
+test('a regular can return with a different errand and continue the original topic',()=>{
+  const {g,o}=fixture()
+  const initial=structuredClone(o)
+  assert.equal(respond(g,o.id,'chat'),null)
+  const opening=prompts(g,o).chat
+  pay(g,o)
+  const next=(persona:string)=>{
+    g.guests=[]
+    const order={...initial,id:'order-'+ ++g.sequence,regular:true,persona,arrivedAt:g.time}
+    g.orders.push(order)
+    return order
+  }
+  const visitor=next('Foodie')
+  const followup=prompts(g,visitor).chat
+  assert.equal(respond(g,visitor.id,'confirm'),null)
+  pay(g,visitor)
+  assert.equal(g.visits.Ivy.topicAs,'Neighbor')
+  assert.equal(g.visits.Ivy.persona,'Foodie')
+  for(const bad of [{topic:4},{topicAs:'x'},{topic:undefined},{conversations:20}]){
+    const edited=structuredClone(g)
+    Object.assign(edited.visits.Ivy,bad)
+    assert(!validateGame(edited))
+  }
+  const later=next('Student')
+  assert.equal(prompts(g,later).chat,followup)
+  assert.equal(respond(g,later.id,'chat'),null)
+  pay(g,later)
+  assert.equal(g.visits.Ivy.topicAs,undefined)
+  assert.equal(g.visits.Ivy.conversations,1)
+  assert(!prompts(g,next('Neighbor')).chat.endsWith(opening))
 })

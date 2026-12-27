@@ -13,8 +13,8 @@ export function outing(g:Game,name:string,last:Visit,usual:Visit){
   const officeHours=!weekend&&g.time>=420&&g.time<960
   const choose=roll(1)
   function errand(role:string){
-    // Follow-up questions use the role of the original conversation.
-    if(last.topic!==undefined&&last.persona)return last.persona
+    // Older saves had no separate record of the original conversation.
+    if(last.topic!==undefined&&!last.topicAs&&last.persona)return last.persona
     const r=roll(0)
     switch(role){
       case 'Office run':

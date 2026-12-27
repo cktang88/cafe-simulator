@@ -361,6 +361,8 @@ export interface CompanionCup {
   modifier:string
 }
 export interface Visit {
+  topicAs?: string // role on the visit when the conversation started
+  conversations?: number // first exchanges, excluding their follow-ups
   habit?: import('./usual').Habit
   round?: CompanionCup[] // excludes the lead, absent for identical rounds
   hosts?: Record<string,import('./familiar').Encounter>

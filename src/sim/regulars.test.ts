@@ -1,6 +1,7 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {arrive,bookPickup} from './customers'
+import {prompts} from './dialogue'
 import {ledger} from './common'
 import {chooseEvent,closeDay,nextDay,tick,createGame,finishOrder,openDay,serveOrder,startOrder,validateGame} from './index'
 
@@ -280,14 +281,14 @@ test('a sold-out usual survives a fallback receipt, a reload and the next openin
 })
 
 test('a change of temperature or weekend errand preserves oat milk and the conversation thread',()=>{
-  for(const topic of [undefined,1]){
+  for(const [topic,topicAs] of [[undefined,undefined],[1,undefined],[1,'Commuter']] as const){
     const g=regular('Oat milk')
     g.weather='Heat'
     g.products.find(p=>p.id==='latte-iced')!.enabled=true
     const first=g.visits.Ivy
     delete g.visits.Ivy
     delete g.regulars.Ivy
-    g.visits.Mina={...first,party:1,topic}
+    g.visits.Mina={...first,party:1,topic,topicAs}
     g.regulars.Mina=1
     g.approaching='Mina'
     arrive(g)
@@ -314,7 +315,11 @@ test('a change of temperature or weekend errand preserves oat milk and the conve
     weekend.approaching='Mina'
     arrive(weekend)
     const second=weekend.orders[0]
-    assert.equal(second.persona,topic===undefined?'Foodie':'Commuter')
+    assert.equal(second.persona,topic===undefined||topicAs?'Foodie':'Commuter')
+    if(topicAs){
+      assert.match(prompts(weekend,second).chat,/new job/)
+      assert.equal(weekend.visits.Mina.topicAs,'Commuter')
+    }
     assert.equal(second.modifier,'Oat milk')
     assert.equal(second.items[0].productId,'latte-hot')
     assert.doesNotMatch(second.quote,/usual, please/i)

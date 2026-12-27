@@ -332,6 +332,8 @@ export function serveOrder(g: Game, id: string): Result {
   const hosts=oldPickup?undefined:meet(g,order,host)
   const round=order.preorder?prior.round:recordRound(g,order)
   const own=product.temp?portionsFor(product,order.modifier):{}
+  const topic=order.engaged?order.topic:prior?.topic
+  const conversations=(prior?.conversations??0)+(order.topic!==undefined?1:0)
 
   g.visits[order.customer] = oldPickup ? {...prior,day:g.day,rating} : {
     day:g.day, favorite:main.productId, rating, itemName:main.name,
@@ -341,7 +343,9 @@ export function serveOrder(g: Game, id: string): Result {
     party:order.preorder?prior.party:order.party, takeaway:order.preorder?prior.takeaway:order.takeaway,
     wantsSeat:order.preorder?prior.wantsSeat:order.wantsSeat, reply:order.reply,
     ...(order.concern?{concern:order.concern,remedy:order.remedy}:{}),
-    topic:order.engaged?order.topic:prior?.topic,
+    topic,
+    ...(topic!==undefined&&(order.engaged||prior?.topicAs)?{topicAs:order.engaged?order.persona:prior?.topicAs}:{}),
+    ...(conversations?{conversations}:{}),
     // Drink preferences outlast a visit for a pastry, souvenir or lemonade.
     // A signature drink may combine oat milk with whipped cream, or
     // decaf beans with matcha. Don't infer a restriction from those.

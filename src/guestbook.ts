@@ -1,4 +1,5 @@
 import type {Game, Visit} from './sim/types'
+import {story} from './sim/stories'
 import {customerPortrait} from './sim/customers'
 import {complaint} from './sim/cupCheck'
 
@@ -41,6 +42,8 @@ function visitNotes(v:Visit):string[]{
   }
   const preferences=[v.oat&&'oat milk',v.decaf&&'decaf'].filter(Boolean)
   if(preferences.length)notes.push('Prefers '+preferences.join(' and '))
+  const pending=story(v)
+  if(pending)notes.push('Last chat · “'+pending[1]+'”')
   if(v.concern)notes.push('“'+complaint(v.concern)+'” · '+(v.remedy==='remake'?'Remade':v.remedy==='credit'?'25% off one cup':'Unresolved'))
   return notes
 }

@@ -1,3 +1,4 @@
+import {threads} from './stories'
 import {onTheWay} from './phone'
 import {utilities,utilityRate,includedHours} from './openCosts'
 import {validDeliveries} from './deliveries'
@@ -430,7 +431,7 @@ function validTicket(g: Game, o: Order): boolean {
 function validIntent(v:Order|Visit){
   return (v.concern===undefined?v.remedy===undefined:
     validConcern(v.concern)&&(v.remedy===undefined||v.remedy==='credit'||v.remedy==='remake')) &&
-    (v.topic===undefined||integer(v.topic,0,1)) && (v.wantsSeat===undefined||typeof v.wantsSeat==='boolean') &&
+    (v.topic===undefined||integer(v.topic,0,threads.Neighbor.length-1)) && (v.wantsSeat===undefined||typeof v.wantsSeat==='boolean') &&
     (v.reply===undefined||['chat','confirm','quick'].includes(v.reply))
 }
 
@@ -446,6 +447,8 @@ function validVisit(g:Game,v:Visit,count:number):boolean{
     !Object.entries(v.hosts).every(([id,h])=>knownStaff(id)&&plain(h)&&integer(h.day,1,v.day)&&
       productId(g,h.item)&&integer(h.meetings,1,count)&&request(h.modifier)&&(h.check===undefined||h.check===true))||
     Object.values(v.hosts).reduce((a,h)=>a+h.meetings,0)>count))return false
+  if(v.conversations!==undefined&&!integer(v.conversations,1,count))return false
+  if(v.topicAs!==undefined&&(!v.persona||v.topic===undefined||!knownPersona(v.topicAs)))return false
   if(v.concern&&!fitsDrink(v.concern,v.base,v.temp))return false
   if(v.round!==undefined&&(!v.temp||!v.party||v.party<2||!Array.isArray(v.round)||v.round.length!==v.party-1||
       !v.round.every(c=>plain(c)&&productId(g,c.favorite)&&named(c.itemName,32)&&
