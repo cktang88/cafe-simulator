@@ -1,7 +1,7 @@
 import {sign,type OnPrint} from './liveSigns'
 import {readable,printColors,contrast} from '../design/contrast'
 import * as T from 'three'
-import {formatTime,money,type Game} from '../sim'
+import {formatTime,money,type Brand,type Game,type Product} from '../sim'
 import type {InteriorDesign} from '../sim/design'
 import {stamp} from './brand'
 import {canvasTex,random} from './build'
@@ -59,10 +59,9 @@ function nameplate(game:Game,d:Design) {
   })
 }
 
-function sketch(c:Context,game:Game,ink:string) {
-  const p=game.products.find(p=>p.enabled && p.special)??game.products.find(p=>p.enabled)
+export function sketch(c:Context,brand:Brand,p:Product|undefined,ink:string) {
   if(!p || !p.temp){
-    stamp(c,{...game.brand,color:ink},256,288,93)
+    stamp(c,{...brand,color:ink},256,288,93)
     return
   }
   c.save()
@@ -111,7 +110,7 @@ function board(game:Game,d:Design,watch?:OnPrint) {
     c.fillText(copy.heading,256,96,443)
     ornament(c,d,256,141,accent,.78)
     const count=copy.lines.length
-    if(count===1)sketch(c,game,accent)
+    if(count===1)sketch(c,game.brand,game.products.find(p=>p.enabled&&p.special)??game.products.find(p=>p.enabled),accent)
     if(count===0)stamp(c,{...game.brand,color:ink},256,383,169)
     copy.lines.forEach(({name,price},j)=>{
       const y=count===1 ? 494 : 382+(j-(count-1)*.5)*142

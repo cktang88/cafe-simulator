@@ -38,7 +38,7 @@ export async function retail(m:Palette,g:Game){
   root.name='retail'
   const tickets=labels(m,g.brand)
   const caseGoods=goods(root,g.brand)
-  const trays=pastryCase(root,m,caseGoods,tickets)
+  const trays=pastryCase(root,m,caseGoods,tickets,g)
   const wall=group(root,-4.994,0,-3.215,Math.PI/2)
   wall.name='retail-rack'
   const stock=m.design.retail==='none'?null:goods(wall,g.brand)
@@ -46,14 +46,14 @@ export async function retail(m:Palette,g:Game){
   const changed=watchStock(g)
   let previous=''
   function sync(){
-    const loaded=caseGoods.loaded(),rackLoaded=stock?.loaded()
-    if(!changed() && previous)return loaded||!!rackLoaded
+    const loaded=caseGoods.loaded(),rackLoaded=stock?.loaded(),reprinted=trays.board()
+    if(!changed() && previous)return loaded||!!rackLoaded||reprinted
     const plan=planDisplay(g,m.design.retail)
     const signature=visibleStock(plan)
-    if(previous===signature)return loaded||!!rackLoaded
+    if(previous===signature)return loaded||!!rackLoaded||reprinted
     previous=signature
     caseGoods.clear()
-    tickets.print(trays(plan))
+    tickets.print(trays.fill(plan))
     caseGoods.draw(g.products)
     stock?.clear()
     rack?.(plan)

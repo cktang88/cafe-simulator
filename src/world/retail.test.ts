@@ -47,10 +47,23 @@ test('the case updates all pastry material layers together and only redraws when
   assert.ok(bounds.min.x>1.21&&bounds.max.x<2.3)
   assert.equal(instances(root,'cookie'),6)
   assert.equal(instances(root,'croissant'),6)
+  const countAtPass=(id:string)=>{
+    const item=root.getObjectByName('retail-item:'+id)!.children[0] as T.InstancedMesh
+    const m=new T.Matrix4()
+    let pieces=0
+    for(let i=0;i<item.count;i++){
+      item.getMatrixAt(i,m)
+      if(m.elements[12]<1.1)pieces++
+    }
+    return pieces
+  }
+  assert.equal(countAtPass('cookie'),2)
+  assert.equal(countAtPass('croissant'),2)
   assert.equal(sync(),false)
   p.stock=1
   assert.equal(sync(),true)
   assert.equal(instances(root,'cookie'),1)
+  assert.equal(countAtPass('cookie'),0)
   assert.equal(sync(),false)
   p.stock=0
   assert.equal(sync(),true)
@@ -62,6 +75,41 @@ test('the case updates all pastry material layers together and only redraws when
   assert.equal(sync(),true)
   assert.equal(instances(root,'cookie'),0)
   assert.equal(instances(root,'mug'),0)
+})
+
+test('the counter offers an available special, then switches to the correct hours without repainting the case',async t=>{
+  Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Path2D})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document');Reflect.deleteProperty(globalThis,'Path2D')})
+  const g=createGame()
+  const m=materials()
+  m.design.retail='none'
+  const {root,sync}=await retail(m,g)
+  t.after(()=>dispose(root))
+  const maps=new Map<string,T.Texture>()
+  root.traverse(o=>{
+    if(o instanceof T.Mesh&&o.material.map?.name)maps.set(o.material.map.name,o.material.map)
+  })
+  const card=maps.get('Counter special')!
+  const tags=maps.get('Retail price tickets')!
+  const initial=card.version,originalTags=tags.version
+  const first=g.products.find(p=>p.special)!
+  assert.equal(sync(),false)
+  assert.equal(editProduct(g,first.id,{name:'Iced spring matcha',price:6.25}),null)
+  assert.equal(sync(),true)
+  assert.equal(card.version,initial+1)
+  g.inventory.matcha.qty-=4
+  assert.equal(sync(),false)
+  g.inventory.matcha.qty=0
+  assert.equal(sync(),true)
+  g.closeHour--
+  assert.equal(sync(),true)
+  assert.equal(card.version,initial+3)
+  assert.equal(sync(),false)
+  assert.equal(tags.version,originalTags)
+  assert.equal(editProduct(g,'croissant',{special:true}),null)
+  assert.equal(sync(),true)
+  assert.equal(card.version,initial+4)
+  assert.equal(tags.version,originalTags+1)
 })
 
 test('the live rack stays over the panel rail, replaces empty facings and supports both joinery styles',async t=>{

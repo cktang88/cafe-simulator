@@ -1,14 +1,10 @@
 import * as T from 'three'
-import {batchContacts,box,group,lathe,shade,shape,type Point} from './build'
+import {box,group,lathe,shade,shape} from './build'
 import type {Palette} from './interior'
 import type {Goods} from './retailGoods'
 import type {Labels} from './retailCards'
 import type {Facing} from './retailPlan'
-import {registerPosition} from './places'
-
-// The two collection trays and their receipts need the whole centre of the
-// worktop. The pedestal on the rinse side clears the largest syrup rack.
-const locations:Point[]=[[-.67,.171,-.329],[.844,.146,-.308]]
+import {pastryStands,registerPosition} from './places'
 
 // A thin rim of reflected light at grazing angles keeps the pastry visible
 // through the shoulder. Use the same environment as the countertop. No
@@ -32,7 +28,7 @@ function cloche(){
 export function cakeStands(root:T.Group,m:Palette,goods:Goods,liner:T.Material,labels:Labels){
   const surface=registerPosition[1]
   const glass=cloche()
-  for(const [i,[x,y,z]] of locations.entries()){
+  for(const [i,[x,y,z]] of pastryStands.entries()){
     const g=group(root,x,surface,z)
     shade(g,0,0,0,.213,.211,.78,.64)
     // A waisted porcelain foot, weighted bottom ring and rolled edge.
@@ -67,12 +63,11 @@ export function cakeStands(root:T.Group,m:Palette,goods:Goods,liner:T.Material,l
     dome.receiveShadow=false
     lathe(plate,m.brass,[[.018,.131],[.019,.132],[.019,.135],[.016,.137],[.012,.138]],24)
   }
-  batchContacts(root)
 
   return (stands:(Facing|null)[])=>{
     stands.forEach((line,i)=>{
       if(!line)return
-      const [x,y,z]=locations[i]
+      const [x,y,z]=pastryStands[i]
       const roll=line.product.base==='croissant'
       for(let j=0;j<line.count;j++){
         const side=line.count===1?0:j===0?-1:1

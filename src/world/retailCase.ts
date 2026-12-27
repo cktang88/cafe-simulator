@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {batch,box,canvasTex,group,lit,mat,random,shape} from './build'
+import {batch,batchContacts,box,canvasTex,group,lit,mat,random,shape} from './build'
+import type {Game} from '../sim'
 import {lampColor} from './finishes'
 import type {Palette} from './interior'
 import type {DisplayPlan} from './retailPlan'
@@ -8,13 +9,14 @@ import type {Labels} from './retailCards'
 import {barY} from './shop'
 import {counterPlan} from './counterPlan'
 import {cakeStands} from './cakeStand'
+import {specials} from './specialBoard'
 
 // These centers are the six marble trays inside brassCase, not a second case.
 const tray=(i:number)=>({
   x:1.755+.35*((i%3)-1), y:barY+.17+Math.floor(i/3)*.241, z:-.022,
 })
 
-export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
+export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:Game){
   const root=group(parent)
   const randomize=random(137)
   const map=canvasTex(384,512,c=>{
@@ -64,9 +66,11 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
     }
   }
   const fillStands=cakeStands(root,m,goods,paper,labels)
+  const board=specials(root,m,g)
   batch(root)
+  batchContacts(root)
 
-  return (plan:DisplayPlan)=>{
+  function fill(plan:DisplayPlan){
     const {stands,trays}=counterPlan(plan)
     fillStands(stands)
     trays.forEach((line,i)=>{
@@ -92,4 +96,5 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
     })
     return {...plan,trays,stands}
   }
+  return {fill,board}
 }
