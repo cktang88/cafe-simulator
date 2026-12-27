@@ -24,6 +24,8 @@ In **Office → Gear**, tap an upgrade thumbnail to compare the installed statio
 
 One portafilter splits its 18 g double through two spouts into one cup. A second ticket can grind while the first extracts. Independent work such as the tea basket and filter cone can keep running while a staff member works on a different cup. The barista, vessels and drink colors follow the active line item. The full manual station has its own close-up tools and hand poses.
 
+The two gauge faces show typical brew and boiler pressures on separate scales. Their needles are fixed. The illuminated button above each group follows its extraction. Tea darkens as it steeps, and the water climbs about 1.5 mm at the glass edge. Condensation appears on cold tumblers below the fill line. In the filter cone the paper takes up coffee as the grounds bloom. The last water drains into the marked glass server after the automated pour stops.
+
 The coffee bar accumulates fines, splash marks and water deposits. The kettle skirt and ice rail collect scale. The oven darkens with use. Below 50% condition the pilot lights turn amber and Gear shows the extra time from wear. At 35% or less the warning turns red. Auto-service, when enabled and affordable, pays the fee overnight. Manual service clears the warning and removes residue without rebuilding the room.
 
 ### Construction references
@@ -56,7 +58,7 @@ Use `espresso` or `tea` as the last argument to the bake command for a single st
 
 In [field photograph 04-066](https://commons.wikimedia.org/wiki/File:Espresso_making_on_Faema_espresso_machine_in_Brno%2C_Brno-City_District.jpg), the cup and steel grate catch much more light than the body of the machine. Two or four under-hood pools brighten the slats, with an interruption under the saucer. Glossy surfaces use two prefiltered cubemaps made in the actual 3D shop. One records the room in front of the operator. The other records the chamber, including the drain slots, side plates and underside of the group. Each has six faces at four sizes from 64 to 8 pixels. The 209–211 KiB download for the installed machine is shared by the live shop, design studio and preparation screen.
 
-In manual prep, the shader intersects a reflected ray with the chamber and room bounds. Under the active group, it also intersects a simplified profile of the current vessel, saucer and handle. This approximates a soft reflection in brushed steel without rendering another camera during play. Live service draws the cups with contact shadows over the saved room image, so a new cup can appear without redrawing the entire counter. The maps represent the default shop. Machine enamel, the active vessel and night tint change live. Furniture edits, people and individual letters on paper cups do not appear in the reflection.
+In manual prep, the shader intersects a reflected ray with the chamber and room bounds. Under the active group, it also intersects a simplified profile of the current vessel, saucer and handle. This approximates a soft reflection in brushed steel without rendering another camera during play. During live service a thin layer on the rear panel reflects all active cups and streams together. The panel and the contact shadows beneath the cups update over the saved room image. Switching tickets leaves the rest of the counter intact. The maps represent the default shop. Machine enamel, the active vessel and night tint change live. Furniture edits, people and individual letters on paper cups do not appear in the reflection.
 
 Coffee accelerates under gravity. Air and syrup streaks travel down each strand according to their time of flight, becoming lighter towards the end of the pull. The camera looks over the high rim of a latte cup and drops a little for espresso in a demitasse.
 
@@ -77,9 +79,15 @@ node tools/check-prep.mjs latte-hot espresso-hot cortado-hot
 
 Use `LEVEL=2` for three groups and `CONDITION=25` for overdue maintenance. The `pulls` study uses a real ticket batch, with branded takeaway cups and a porcelain cup. The drinks study includes the metered hot and cold taps, steeping, whisking, spinning blender and filter bed.
 
+Use the second command below to see the bar in the furnished café, with the same lens as the in-game espresso station. It compares the saved empty view with the cleared machine after service. The remaining angles inspect the chambers and gauges up close. The isolated steel study uses a dark surround for inspecting silhouettes.
+
 ```sh
 LEVEL=2 CONDITION=25 node tools/check-steel.mjs dose pulls milk
+LEVEL=2 CONDITION=25 node tools/check-live-tea.mjs idle bar clear side close drops finish dials
+FAST=1 node tools/check-live-tea.mjs bar ice steep filter
 node tools/check-live-tea.mjs
+SHOP=1 node tools/check-prep.mjs filter-hot
+SHOP=worker node tools/check-prep.mjs filter-hot
 NATIVE=1 STILLS=1 node tools/check.mjs bar bar-2 bar-3 tea tea-2 tea-3
 node tools/station-cards.mjs
 node --import tsx tools/check-gear.mjs

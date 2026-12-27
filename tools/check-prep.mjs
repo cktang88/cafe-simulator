@@ -1,5 +1,6 @@
 // W=390 H=844 node tools/check-prep.mjs matcha-iced
 // SHOP=1 node tools/check-prep.mjs latte-hot espresso-hot
+// SHOP=worker node tools/check-prep.mjs filter-hot
 import {chromium} from 'playwright'
 import {strict as assert} from 'node:assert'
 import {mkdir} from 'node:fs/promises'
@@ -29,7 +30,11 @@ try{
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
   const query=new URLSearchParams()
-  if(process.env.SHOP)query.set('shop','1')
+  if(process.env.SHOP){
+    query.set('shop','1')
+    // Only the in-page renderer can lend its canvas to manual prep.
+    if(process.env.SHOP!=='worker')query.set('renderer','local')
+  }
   const url=server.resolvedUrls.local[0]+'tools/check-prep.html?'+query
   await page.goto(url)
   await page.waitForFunction(()=>typeof window.screenRecipe==='function')
@@ -65,7 +70,7 @@ try{
       await page.screenshot({path:directory+'/'+id+'-'+viewport.width+'-'+i+'.jpg',quality:94})
       assert.deepEqual(info.overflow,[])
       if(enabled)assert(info.canvas)
-      if(process.env.SHOP)assert(info.borrowed)
+      if(process.env.SHOP)assert.equal(info.borrowed,process.env.SHOP!=='worker')
       if(process.env.SKIP){
         await page.getByRole('button',{name:'Use quick prep'}).click()
         break

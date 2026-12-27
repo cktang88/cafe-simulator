@@ -29,7 +29,8 @@ function screen(item?:string,reduced=false,takeaway=false,result?:number) {
   }
   const finish=(value:number)=>screen(undefined,reduced,false,value)
   root.render(<main className="game">
-    {shop&&<World g={g} view="floor" ticket={order} paused={!!item} explore={false} quality={!reduced}/>}
+    {shop&&<World g={g} view="floor" ticket={order} paused={!!item} explore={false} quality={!reduced}
+      speed={1} backFocus={null} onSpot={()=>{}} setUnavailable={()=>{}}/>}
     {item&&<Manual key={++sequence} g={g} order={order} quality={!reduced} skip={()=>finish(-1)} finish={finish}/>}
     {result!==undefined&&<output id="result">{result}</output>}
   </main>)
