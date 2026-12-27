@@ -487,6 +487,11 @@ export function passToTeam(g:Game,id:string):Result {
 interface Assignment {employee:Employee;order:Order;register?:boolean}
 export const ringing=(o:Order,id:string)=>o.till?.id===id&&o.checkoutAt!==undefined
 
+// Briefly prefer the barista on a single paid drink. If that window
+// closes, an idle cashier can take over even during a long clock step.
+const baristaWait=1.5
+export const cashierBackupAt=(o:Order)=>o.paidAt===undefined?-Infinity:o.paidAt+baristaWait
+
 // A cashier hears the next order while the bar is still brewing. They
 // need both hands free and a real second worker who can cover drinks.
 // A booking or a simple bakery/retail sale can be handed over directly.
@@ -549,11 +554,11 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   if(!waiting.length||!idle.length)return atTill
   // The barista will take a lone drink. When more tickets pile up a
   // free cashier can help make them between payments.
-  if(waiting.length===1&&waiting[0].paid!==undefined&&
-    Object.keys(waiting[0].ingredients).length&&g.time-waiting[0].paidAt!<1.5){
+  if(waiting.length===1&&g.time<cashierBackupAt(waiting[0])&&
+    Object.keys(waiting[0].ingredients).length){
     const backup=idle.filter(e=>e.role!=='cashier')
     if(backup.length||g.staff.some(e=>onDuty(g,e)&&e.role!=='cashier'&&
-      g.orders.some(o=>o.assigned===e.id&&o.status==='making'&&o.readyAt<=g.time+1.5)))idle=backup
+      g.orders.some(o=>o.assigned===e.id&&o.status==='making'&&o.readyAt<=g.time+baristaWait)))idle=backup
     if(!idle.length)return atTill
   }
   let n=Math.min(waiting.length,idle.length)

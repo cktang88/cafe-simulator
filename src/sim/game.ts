@@ -15,7 +15,7 @@ import { scheduleIncident, triggerIncident } from './events'
 import { expireInventory, makeInventory, restock } from './inventory'
 import { expireBakery, finishBatches, makeProducts, prepareMorning, repeatCandidates, restoreSpecial, setRefill, unloadAt } from './products'
 import {drinkMinutes} from './round'
-import { scorePrep, teamPickupAt, processOrders } from './service'
+import { scorePrep, teamPickupAt, cashierBackupAt, processOrders } from './service'
 import { openingHelp, settleSupplier } from './recovery'
 import { bookMorning, preorderPlan, queuePreorder } from './preorder'
 import type { Game, Result, Weather } from './types'
@@ -219,6 +219,8 @@ export function nextChange(g: Game, target: number): number {
     if (order.status === 'waiting') {
       const pickup = teamPickupAt(g,order)
       if (pickup > g.time) at = Math.min(at,pickup)
+      const backup=cashierBackupAt(order)
+      if(backup>g.time)at=Math.min(at,backup)
     }
   }
   return at

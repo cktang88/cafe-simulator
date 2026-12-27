@@ -41,3 +41,23 @@ test('a cashier can hear a short request during a long receipt but cannot take t
   assert.deepEqual(JSON.parse(JSON.stringify(g)),JSON.parse(JSON.stringify(save)))
 })
 
+
+test('a spare cashier can take a paid drink at the same time during a long tick and a live shift',()=>{
+  const g=createGame(9)
+  hire(g,'jo')
+  hire(g,'mei')
+  openDay(g)
+  for(let i=0;i<3;i++)arrive(g)
+  tick(g,5.7/MINUTES_PER_SECOND)
+  const short=JSON.parse(JSON.stringify(g))
+  const order=g.orders[3],release=order.paidAt!+1.5
+  assert(validateGame(short))
+  assert.equal(order.status,'waiting')
+  tick(g,8/MINUTES_PER_SECOND)
+  for(let i=0;i<40;i++)tick(short,.2/MINUTES_PER_SECOND)
+  assert.equal(order.startedAt,release)
+  assert.equal(order.assigned,'mei')
+  for(const key of ['today','visits','money','inventory','orders'] as const)assert.deepEqual(short[key],g[key])
+  assert(validateGame(short))
+  assert(validateGame(g))
+})
