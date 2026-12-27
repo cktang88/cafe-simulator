@@ -1,3 +1,4 @@
+import {HourSplit} from './FocusHour'
 import {lossLabel} from './sim/market'
 import {onRota} from './sim/week'
 import {groupName} from './sim/referrals'
@@ -54,6 +55,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     <span className="eyebrow">{weekday(g.day)} · Day {g.day}</span><h2>Closing time</h2>
    </div></div>
    <div className="recap"><div><b>{l.served}</b>Served</div><div><b>{l.lost}</b>Lost</div><div><b><Star size={17}/>{g.reputation.toFixed(2)}</b>Rating</div></div>
+   <HourSplit game={g}/>
    {l.dining&&<p>{l.dining.here} for here · {l.dining.away} to go · {l.dining.cups} paper {l.dining.cups===1?'cup':'cups'}</p>}
    <div className="row">{l.tips?direct?'Sales & tips kept':'Sales & tips':'Sales'}<b>{money(l.sales+l.tips)}</b></div>
    <div className="row">Wages<b>{money(l.wages)}</b></div>
@@ -93,7 +95,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
        {g.preorder?'Keep':'Book'} {invite.plan.until-g.day} {invite.plan.until-g.day===1?'pickup':'pickups'} at opening
      </label>
      {!booked&&g.preorder&&<small>Remaining pickups will be canceled.</small>}
-     {booked&&<small>{invite.issue?'Review before opening in Menu.':'Payment after service. Manage in Menu.'}</small>}
+     {booked&&<small>{invite.issue?'Review before opening in Menu.':'Pay on arrival. Manage in Menu.'}</small>}
    </div>:review&&<blockquote>{review.text}</blockquote>}
   </div>
   <div className="morning">

@@ -19,7 +19,6 @@
 }
 .handoff small{display:flex;margin-left:auto;font:560 12px/1 var(--mono);letter-spacing:0;text-transform:none}
 .handoff b{display:block;font:700 24px/1 var(--written);white-space:nowrap}
-.floor .queue button.handoff[data-urgent=true]{color:#fff6df;background:#973822;border-color:#ffc99f}
 .floor .queue button.handoff:hover{box-shadow:0 0 0 2px var(--light),0 2px 9px #1b0b0266}
 
 @media(max-width:920px),(max-height:560px){

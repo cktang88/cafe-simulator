@@ -1,14 +1,17 @@
+import {HourProgress,PlayLength} from './FocusHour'
+import {minutesPerSecond} from './sim/featured'
+import {collectAt} from './sim/checkout'
 import {onRota} from './sim/week'
 import type {Receipt} from './farewell'
 import {StationPractice} from './StationPractice'
 import {lineRequest,upcharge} from './sim/round'
-import {barBatch,barBlocker,barLimit,barStage} from './sim/barFlow'
+import {barBatch,barBlocker,barStage,takeLine} from './sim/barFlow'
 import {ownerMinutes} from './sim/tasting'
 import {guestPhoto} from './guestPhoto'
 import {useState,useEffect,useLayoutEffect,useRef,type ReactNode} from 'react'
-import {Layers,BookMarked,MessageCircleWarning,SwatchBook,Footprints,Armchair,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandCoins,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils,Wrench,X} from 'lucide-react'
+import {Layers,BookMarked,MessageCircleWarning,SwatchBook,Footprints,Armchair,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandPlatter,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils,Wrench,X} from 'lucide-react'
 import {Logo,ProductArt} from './Art'
-import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,ownerUntil,MINUTES_PER_SECOND, type Game,type Order} from './sim'
+import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,ownerUntil,type Game,type Order} from './sim'
 import {tabs} from './menus'
 import type {PanelProps} from './management/common'
 import {Backroom} from './Backroom'
@@ -20,6 +23,7 @@ import type {Spot} from './world/places'
 import type {View} from './world/room'
 import './floor.css'
 import './handoff.css'
+import './focusHour.css'
 import {CounterCaption,Speaker} from './Conversation'
 import {amountDue,discount} from './sim/cupCheck'
 import {remedies} from './sim/remake'
@@ -28,7 +32,7 @@ type Props=PanelProps&{
  setup?:boolean
  speaker?:string,notice?:{text:string;receipt?:Receipt},
  handoff:(order:Order,asIs?:boolean)=>void,pass:(order:Order)=>void,
- call:(order:Order)=>void,batch:()=>void,
+ call:(order:Order)=>void,batch:()=>void,take:()=>void,
  room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
  pause:()=>void,paused:boolean,speed:number,setSpeed:(s:number)=>void,open:()=>void,show:(s:string)=>void,controls:ReactNode
 }
@@ -79,13 +83,22 @@ function Hour({value}:{value:number}){
 export function Face({id,name}:{id:number;name:string}){
  return <span className="portrait"><img loading="lazy" src={guestPhoto(id,name)} alt="" style={{display:'block',width:'100%',height:'100%',objectFit:'cover'}}/></span>
 }
-function patience(g:Game,o:Order,speed:number){
- const left=Math.max(0,o.arrivedAt+o.patience-g.time)
- return {remain:left/o.patience,seconds:Math.ceil(left/MINUTES_PER_SECOND/speed)}
+// Time spent in the line is different from time spent on the bar. A
+// guest who has paid can collect at their own pace, even on a busy day.
+function waitingLong(g:Game,o:Order){
+ return o.status==='waiting'&&o.paid===undefined&&g.time-o.arrivedAt>.72*o.patience
+}
+function freshness(g:Game,o:Order){
+ const minutes=Math.max(0,Math.floor(g.time-o.readyAt))
+ if(!minutes)return 'Just ready'
+ const p=g.products.find(p=>p.id===o.items[0].productId)
+ if(!p?.temp)return 'At pickup'
+ if(minutes>=4)return p.temp==='hot'?'Cooling':'Ice melting'
+ return minutes+' min on the bar'
 }
 
 function secondsToFinish(g:Game,o:Order,speed:number){
- return Math.max(1,Math.ceil((o.readyAt-g.time)/MINUTES_PER_SECOND/speed))
+ return Math.max(1,Math.ceil((o.readyAt-g.time)/minutesPerSecond(g)/speed))
 }
 
 // A small label can drop a surname only if no names on the rail collide.
@@ -119,36 +132,38 @@ function Feedback({notice,walking=false}:{notice:NonNullable<Props['notice']>;wa
  </div>
 }
 
-function urgentPickup(g:Game,ticket:Order|undefined){
- // Keep the closest deadline reachable even when the queue scrolls off screen.
+function pinnedPickup(g:Game,ticket:Order|undefined){
+ // A complaint gets the first spot, then the next scheduled collection.
  let next:Order|undefined
  for(const o of g.orders){
    if(o===ticket||o.status!=='ready'||o.assigned!=='player')continue
-   if(!next||o.arrivedAt+o.patience<next.arrivedAt+next.patience)next=o
+   const at=remedies(g,o)?o.readyAt:collectAt(o)
+   if(!next||at<(remedies(g,next)?next.readyAt:collectAt(next)))next=o
  }
  return next
 }
 
-function Handoff({game:g,ticket,speed,paused,handoff}:Props){
- const order=urgentPickup(g,ticket)
+function Handoff({game:g,ticket,handoff}:Props){
+ const order=pinnedPickup(g,ticket)
  if(!order)return null
- const {remain,seconds}=patience(g,order,speed)
  const method=order.takeaway?'To go':'For here'
  const issue=remedies(g,order)
- return <button key={order.id} className="handoff" data-urgent={!paused&&(seconds<=3||remain<.25)}
+ return <button key={order.id} className="handoff"
    data-issue={issue?true:undefined} aria-keyshortcuts="Shift+Enter"
    title={(issue?'Check ':'Serve ')+order.customer+' (Shift + Enter)'}
-   aria-label={issue?'Check '+order.customer+'’s drink':'Serve '+order.customer} aria-description={method+' · '+(paused?'Paused':seconds+' seconds left')}
+   aria-label={issue?'Check '+order.customer+'’s drink':'Serve '+order.customer} aria-description={[method,order.paid!==undefined&&'Paid',freshness(g,order)].filter(Boolean).join(' · ')}
    onClick={()=>handoff(order)}>
-   <span>{issue?<Coffee size={14}/>:order.takeaway?<ShoppingBag size={14}/>:<Utensils size={14}/>} {issue?'Check':'Serve'} <small>{paused?<Pause size={12} fill="currentColor"/>:seconds+'s'}</small></span>
+   <span>{issue?<Coffee size={14}/>:order.takeaway?<ShoppingBag size={14}/>:<Utensils size={14}/>} {issue?'Check':'Serve'} <small>{order.paid!==undefined?<Check size={14} strokeWidth={2.4}/>:<BellRing size={12}/>}</small></span>
    <b data-long={order.customer.length>=9||undefined}>{order.customer}</b>
  </button>
 }
-function Ticket({game:g,ticket:o,tray,quick,batch,call,manual,change,go,speed,show,paused,pass,handoff,select,pause}:Props & {ticket:Order;tray:Order[]}){
+function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,go,speed,show,paused,pass,handoff,select,pause}:Props & {ticket:Order;tray:Order[];line:Order[]}){
  const [decline,set]=useState(false)
  const declineAction=useRef<HTMLButtonElement>(null)
  const returning=useRef(false)
- const confirm=decline&&o.status==='waiting'
+ const paid=o.paid!==undefined
+ const choosing=o.status==='waiting'&&!paid
+ const confirm=decline&&choosing
  useLayoutEffect(()=>{
    if(!confirm){
      if(returning.current)declineAction.current?.focus({preventScroll:true})
@@ -181,21 +196,24 @@ function Ticket({game:g,ticket:o,tray,quick,batch,call,manual,change,go,speed,sh
  },[])
  const mixed=o.items[0].qty<o.party
  const extra=upcharge(o.modifier)*o.items[0].qty
- const {remain,seconds}=patience(g,o,speed)
+ const elapsed=Math.max(0,Math.floor(g.time-o.arrivedAt))
+ const late=waitingLong(g,o)
  const blocker=orderBlocker(g,o)
  const multiple=tray.length>1
  const names=multiple?tray.map(q=>q.customer).join(', '):''
- const full=o.status==='waiting'&&barBlocker(g,o)
+ const full=choosing&&barBlocker(g,o)
+ const all=choosing&&line.length>tray.length
+ const takeTitle='Charge '+line.map(q=>q.customer).join(', ')+'. Start each order as space opens. (A)'
  const making=g.orders.filter(q=>q.assigned==='player'&&q.status==='making')
  const next=making.reduce<Order|undefined>((a,b)=>!a||b.readyAt<a.readyAt?b:a,undefined)
  const issue=remedies(g,o)
  const until=ownerUntil(g,o)
  const queued=o.passed&&g.staff.some(person=>onDuty(g,person))
- const handover=until?Math.ceil((until-g.time)/MINUTES_PER_SECOND/speed):0
+ const handover=until?Math.ceil((until-g.time)/minutesPerSecond(g)/speed):0
  const worker=g.staff.find(s=>s.id===o.assigned)
  const progress=Math.min(100,(g.time-o.startedAt)/o.duration*100)
  const preparationTime=secondsToFinish(g,o,speed)
- const tuned=o.status==='waiting'&&ownerMinutes(g,o)<o.duration
+ const tuned=choosing&&ownerMinutes(g,o)<o.duration
  const first=g.day===1&&!g.today.served&&!g.today.lost
  const number=o.id.slice(o.id.lastIndexOf('-')+1).padStart(3,'0')
  return <div className="order-slip">
@@ -205,10 +223,14 @@ function Ticket({game:g,ticket:o,tray,quick,batch,call,manual,change,go,speed,sh
  <div className="ticket-heading"><div><span className="eyebrow">{o.regular?'Visit '+((g.regulars[o.customer]??0)+1)+' · ':''}{o.persona}</span><h2><Speaker game={g} order={o} open={()=>show('talk')}/></h2></div>
  <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.preorder?'Pickup':o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
 
- <div className="patience"><span style={{width:remain*100+'%',background:remain<.25?'#b5452a':remain<.5?'#d2993e':'#528055'}}/></div>
- <div className="remaining"><span>{until?<><Star size={12} fill="currentColor"/> Yours{paused?'':' for '+handover+'s'}</>:
-   queued?'Passed to team':remain<.25?'About to leave':remain<.5?'Getting impatient':'Happy to wait'}</span>
-   <b>{until||queued?'Guest · ':''}{seconds}s</b></div>
+ <div className="remaining" data-paid={paid||undefined} data-late={late||undefined}>
+   <span>{paid?<><Check size={13} strokeWidth={3}/>Paid</>:
+     until?<><Star size={12} fill="currentColor"/> Yours{paused?'':' for '+handover+'s'}</>:
+     queued?'Passed to team':choosing?late?'Long wait':'At the till':'Pay at pickup'}</span>
+   <b>{o.status==='making'?'Ready ~'+formatTime(Math.ceil(o.readyAt)):
+     o.status==='ready'?issue?'Check the cup':freshness(g,o):
+     paid?'In the prep line':elapsed?'Waiting '+elapsed+' min':'Just arrived'}</b>
+ </div>
  <div className="ticket-lines" ref={lines} aria-label="Order items" role="list">
  <div className="items">{o.items.map((item,index)=>{
  const p=g.products.find(p=>p.id===item.productId)!
@@ -227,20 +249,23 @@ function Ticket({game:g,ticket:o,tray,quick,batch,call,manual,change,go,speed,sh
    o.remedy==='credit'?<span className="adjusted">25% off one · −{money(discount(o))}</span>:
    o.remedy==='remake'?<span>Fresh cup</span>:until&&!decline?
    <button className="pass-ticket" onClick={()=>pass(o)}><Users size={14}/>Pass to team</button>:
-   o.status==='waiting'&&next&&!full?<button className="in-progress" onClick={()=>select(next.id)}
+   all&&!full?<button className="take-line" title={takeTitle} aria-keyshortcuts="A" onClick={take}>
+     <Layers size={13}/>Take all {line.length}
+   </button>:o.status==='waiting'&&next?<button className="in-progress" onClick={()=>select(next.id)}
      title={'Next up · '+next.customer} aria-description={'Show '+next.customer+'’s ticket'}>
      <Coffee size={14}/>{making.length} in prep<ChevronRight size={12}/>
    </button>:<span>Total</span>}
- {o.status==='waiting'&&!decline&&<button className="decline" ref={declineAction} onClick={()=>set(true)}>Decline order</button>}
+ {choosing&&!decline&&<button className="decline" ref={declineAction} onClick={()=>set(true)}>Decline order</button>}
  <b>{money(amountDue(o))}</b></div>
  <div className="ticket-buttons">
  {confirm?<div className="refusal" role="group" aria-labelledby="turn-away">
    <button className="outline" autoFocus onClick={()=>set(false)}>Keep order</button>
    <button onClick={()=>change(()=>dismissOrder(g,o.id))}>Decline</button>
  </div>:<>
- {o.status==='waiting'?full?
- <button className="outline wide in-progress" onClick={()=>select(full.id)}>
-   <Coffee size={16}/>{barLimit} in prep · {full.customer} next<ChevronRight size={16}/>
+ {o.status==='waiting'?paid?
+ <div className="accepted"><Coffee size={17}/>Prep starts automatically</div>:
+ full&&all?<button className="solid wide take-orders" onClick={take} title={takeTitle} aria-keyshortcuts="A">
+   <Layers size={17}/>{line.length===1?'Take order':'Take orders · '+line.length}
  </button>:blocker?<><p className="problem">{blocker}</p><button className="solid wide" onClick={()=>go('stock')}>Check stock</button></>:<>
  <div className="prep-options" data-batch={multiple||undefined}>
  <button className="solid wide" onClick={quick} aria-label="Quick prep" title={tuned?'Dialed in · Less prep time on this drink':undefined}>
@@ -265,13 +290,13 @@ function Ticket({game:g,ticket:o,tray,quick,batch,call,manual,change,go,speed,sh
  </div>:
  issue?<button className="solid wide check-cup" onClick={()=>show('talk')}><Coffee size={18}/>Check drink</button>:
  <div className="ready-actions">
-   <button className="solid wide serve" onClick={quick}><HandCoins size={19}/> Serve {o.customer}</button>
+   <button className="solid wide serve" onClick={quick}><HandPlatter size={19}/> Serve {o.customer}</button>
    <button className="outline wide recall" onClick={()=>call(o)}
      aria-keyshortcuts="R" title={'Call '+o.customer+' again (R)'} aria-label={'Call '+o.customer+' again'}>
      <BellRing size={16}/>Call again
    </button>
  </div>}
- {first&&o.status==='waiting'&&!blocker&&!until&&<p className="first-tip">Prep uses stock. Serve while it’s fresh.</p>}
+ {first&&choosing&&!blocker&&!until&&<p className="first-tip">Prep takes payment. Guests collect when called.</p>}
  </>}
  </div>
  </section></div>
@@ -290,7 +315,9 @@ export function Floor(props:Props){
  
  const hired=g.staff.filter(s=>planning?onRota(g,s):onDuty(g,s))
  const preferred=g.orders.find(order=>ownerUntil(g,order)!==null)
- const tray=floor&&o?.status==='waiting'?barBatch(g,o):[]
+ const choosing=floor&&o?.status==='waiting'&&o.paid===undefined
+ const tray=choosing?barBatch(g,o):[]
+ const line=choosing?takeLine(g,o):[]
  const rail=useRef<HTMLDivElement>(null)
  const position=o?g.orders.indexOf(o):-1
  const nextTicket=(delta:number)=>{
@@ -340,15 +367,19 @@ export function Floor(props:Props){
        }
        return
      }
-     if(floor&&o&&(e.key==='Enter'&&e.shiftKey||!e.shiftKey&&(e.code==='KeyB'||e.code==='KeyR'))){
+     if(floor&&o&&(e.key==='Enter'&&e.shiftKey||!e.shiftKey&&(e.code==='KeyB'||e.code==='KeyR'||e.code==='KeyA'))){
        if(e.isComposing||document.querySelector('.ticket .refusal')||
          e.target instanceof HTMLElement&&e.target.closest('textarea,[contenteditable]'))return
        if(e.key==='Enter'){
-         const pinned=urgentPickup(g,o)
+         const pinned=pinnedPickup(g,o)
          if(pinned){
            e.preventDefault()
            props.handoff(pinned)
          }
+       }
+       if(e.code==='KeyA'&&line.length>0){
+         e.preventDefault()
+         props.take()
        }
        if(e.code==='KeyB'&&tray.length>1){
          e.preventDefault()
@@ -371,7 +402,7 @@ export function Floor(props:Props){
    }
    window.addEventListener('keydown',key,true)
    return ()=>window.removeEventListener('keydown',key,true)
- },[explore,planning,props.tab,props.call,props.batch,props.handoff,tray,go,back,unavailable,floor,o,position,g.orders.length])
+ },[explore,planning,props.tab,props.call,props.batch,props.handoff,props.take,tray,line,go,back,unavailable,floor,o,position,g.orders.length])
  // Mount the shop as soon as the owner signs the lease. The setup
  // book obscures controls and the simulation stays in planning.
  const world=<World speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
@@ -426,7 +457,8 @@ export function Floor(props:Props){
  floor?<Destinations game={g} visit={visit} go={go}/>:<DrinkBar game={g} room={room} visit={visit} go={go}/>}
  {!back&&<>
  <div className="prepare">
- {floor?<button className="engraved" onClick={open}><DoorOpen size={19}/> Open café</button>:<>
+ {floor?<><PlayLength game={g} change={props.change}/>
+ <button className="engraved" onClick={open}><DoorOpen size={19}/> Open café</button></>:<>
  <button className="hours-link" onClick={()=>visit('floor')}><ArrowLeft size={15}/>Back to counter</button>
  {work==='menu'?<StationPractice key={room} bar={room==='bar'?'espresso':'prep'} game={g} quality={quality} change={props.change} go={go}/>:
  <button className="engraved" onClick={()=>go(work)}>{work==='stock'?'Manage stock':'Open bakery'}<ArrowRight size={17}/></button>}</>}
@@ -441,7 +473,8 @@ export function Floor(props:Props){
  <span><i/>{g.phase==='closing'?'Closing':paused?'Paused':'Open'}</span>
  <button title="Team on duty" aria-label="Team on duty" aria-description={hired.length+' on shift'} onClick={()=>go('staff')}><Users size={15}/>{hired.length}</button>
  <button title="Seating and house rules" aria-label="Seating and house rules" aria-description={occupied(g)+' of '+seats(g)+' seats taken'} onClick={()=>go('policies')}><Utensils size={15}/>{occupied(g)}/{seats(g)}</button>
- <span>{g.today.served} served</span></div>
+ <span className="served-count">{g.today.served} served</span>
+ <HourProgress game={g}/></div>
  {!o&&receipt?.line&&<div className="farewell" role="status">
    <b>{receipt.customer}</b><p>“{receipt.line}”</p>
  </div>}
@@ -449,19 +482,18 @@ export function Floor(props:Props){
  <Handoff {...props}/>
  <div className="queue-roll" ref={rail} role="group" aria-label="Order queue" aria-description="Up and down arrows change tickets.">
  {g.orders.map(q=>{
-   const {remain,seconds}=patience(g,q,speed)
    const issue=q.status==='ready'&&remedies(g,q)
    const making=q.status==='making'
    const worker=making&&g.staff.find(s=>s.id===q.assigned)
-   const urgent=!worker&&(seconds<=3||remain<.25)
+   const urgent=waitingLong(g,q)
    const status=issue?'Check drink':q.status==='ready'?'Ready':q===preferred?'Yours':
-     making?barStage(g,q)+' · '+secondsToFinish(g,q,speed)+'s':q.passed&&hired.length?'Passed to team':'Waiting'
+     making?barStage(g,q)+' · '+secondsToFinish(g,q,speed)+'s':q.paid!==undefined?'Paid · In line':q.passed&&hired.length?'Passed to team':'Waiting'
    const linked=tray.length>1&&q!==o&&tray.includes(q)
    const groups=groupNumbers(g,q)
    const first=q.items[0],extra=q.items.length-1
    const item=(first.qty>1?first.qty+' × ':'')+first.name+(extra?' +'+extra:'')
    const details=[q.preorder?'Pickup':q.takeaway?'To go':'For here',item,q.modifier,worker&&worker.name,status,
-     seconds+'s left',linked&&'Included in Start '+tray.length].filter(Boolean).join(' · ')
+     q.paid!==undefined&&q.status!=='waiting'&&'Paid',q.status==='ready'&&freshness(g,q),urgent&&'Long wait',linked&&'Included in Start '+tray.length].filter(Boolean).join(' · ')
    return <button key={q.id} className="queue-item" title={q.customer+' · '+details}
      data-state={q.status} data-linked={linked||undefined} data-owner={q===preferred||undefined} data-urgent={urgent||undefined}
      aria-label={q.customer+' · '+(q===preferred?'Yours':making?'In prep':q.status)}
@@ -474,13 +506,13 @@ export function Floor(props:Props){
      {linked&&<Layers size={15} className="with-ticket"/>}
      {q===preferred&&<Star className="your-star" size={15} fill="currentColor"/>}
      {issue?<MessageCircleWarning className="needs-check" size={18}/>:q.status==='ready'&&<Check size={16}/>}
-     {urgent&&<em>{seconds}s</em>}
+     {urgent&&<em>Wait</em>}
      {making&&!urgent&&<i><span style={{width:Math.min(100,(g.time-q.startedAt)/q.duration*100)+'%'}}/></i>}
    </button>
  })}</div></div>
  <CounterCaption key={'caption-'+o.id} game={g} order={o} open={()=>show('talk')}/>
- <Ticket key={o.id} {...props} ticket={o} tray={tray}/>
- </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':g.nextArrival>=g.closeHour*60?'No more walk-ins':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/MINUTES_PER_SECOND/speed))+'s'}</div>}
+ <Ticket key={o.id} {...props} ticket={o} tray={tray} line={line}/>
+ </>:<div className="next"><BellRing size={18}/>{g.phase==='closing'?'Closing up':g.nextArrival>=g.closeHour*60?'No more walk-ins':paused?'Service paused':'Next guest in '+Math.max(1,Math.ceil((g.nextArrival-g.time)/minutesPerSecond(g)/speed))+'s'}</div>}
  {paused&&<button className="unpause" onClick={pause}><Play size={18}/>Resume</button>}
  </>}
  {!back&&<nav className="dock" aria-label="Manage café">

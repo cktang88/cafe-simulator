@@ -17,8 +17,10 @@ import {preference,setPreference} from './preferences'
 import {sound,prepCue} from './audio'
 import {advanceMorning} from './sim/opening'
 import {remedies} from './sim/remake'
-import {barBlocker} from './sim/barFlow'
-import {startBatch,tick,openDay,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishLead,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
+import {HourBreak} from './FocusHour'
+import {atBreak,keepPlaying,minutesPerSecond,simulate,startShift} from './sim/featured'
+import {atRegister,heldPayments} from './sim/checkout'
+import {startBatch,takeOrders,tick,MINUTES_PER_SECOND,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishLead,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {clearSketch} from './identity/sketch'
 import {clearRecipe,recoverRecipe} from './management/recipeDraft'
@@ -107,10 +109,11 @@ function App(){
  const playing=stage==='play'&&!edit
  const setup=stage==='menu'
  const ticket=g.orders.find(o=>o.id===selected)??g.orders.find(o=>o.assigned==='player'&&o.status==='ready')??
-  g.orders.find(o=>ownerUntil(g,o)!==null)??g.orders.find(o=>o.status==='waiting')??g.orders[0]
+  g.orders.find(o=>ownerUntil(g,o)!==null)??g.orders.find(atRegister)??g.orders[0]
  const live=g.phase==='open'||g.phase==='closing'
  const watchOven=room==='kitchen'&&back?.bay==='oven'
- const locked=!!(popup||tab||g.event||discard!==null||manual||!playing||(room!=='floor'&&!watchOven))
+ const hourBreak=atBreak(g)
+ const locked=!!(popup||tab||g.event||hourBreak||discard!==null||manual||!playing||(room!=='floor'&&!watchOven))
  const msg=(text:string,service=false)=>{
    flash({text,service})
  }
@@ -208,11 +211,20 @@ function App(){
    msg(o.customer+'!  ·  '+(o.party>1?'Your order is ready':o.items[0].name),true)
    sound.ready(o)
  }
+ const take=()=>{
+   if(!ticket||!atRegister(ticket))return
+   const before=heldPayments(g),waiting=g.orders.filter(atRegister).length
+   if(change(()=>takeOrders(g,ticket.id))){
+     const count=waiting-g.orders.filter(atRegister).length
+     msg(count+(count===1?' order':' orders')+' paid · '+money(heldPayments(g)-before),true)
+     select(g.orders.find(atRegister)?.id??ticket.id)
+   }
+ }
  const quick=(batch=false)=>{
    if(!ticket)return
    if(ticket.status==='ready')handoff(ticket)
-   else if(ticket.status==='waiting'&&change(()=>batch?startBatch(g,ticket.id):startOrder(g,ticket.id))){
-      const next=g.orders.find(q=>q.status==='waiting'&&!q.passed&&!barBlocker(g,q))
+   else if(atRegister(ticket)&&change(()=>batch?startBatch(g,ticket.id):startOrder(g,ticket.id))){
+      const next=g.orders.find(q=>atRegister(q)&&!q.passed)
       select(next?.id??ticket.id)
       const items=ticket.items.map(item=>g.products.find(p=>p.id===item.productId)!)
       const drink=items.find(p=>p.temp)
@@ -225,7 +237,7 @@ function App(){
  useEffect(()=>{
    if(!playing)return
    const focus=popup==='talk'||tableTalk?'talk':manual?'prep':popup==='settings'?'floor':
-     (tab||popup||g.event)?'office':paused&&live?'paused':'floor'
+     (tab||popup||g.event||hourBreak)?'office':paused&&live?'paused':'floor'
    sound.room(g,visibleRoom,focus)
  })
  useEffect(()=>{
@@ -244,7 +256,7 @@ function App(){
      if(document.hidden){last=now;return}
      const seq=g.sequence,served=g.today.served,lost=g.today.lost,away=g.today.dining?.away??0
      const working=g.orders.filter(o=>o.status==='making')
-     tick(g,Math.min(.5,(now-last)/1000)*speed);last=now
+     tick(g,Math.min(.5,(now-last)/1000)*speed*minutesPerSecond(g)/MINUTES_PER_SECOND);last=now
      if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.arrival()
      const ready=working.filter(o=>o.status==='ready'&&g.orders.includes(o))
      if(ready.length){
@@ -253,7 +265,7 @@ function App(){
      }
      if(g.today.served!==served&&speed<=2)sound.handoff((g.today.dining?.away??0)>away,true)
      if(lost!==g.today.lost)msg(g.log.find(x=>x.kind==='loss')?.text||'A guest left',true)
-     if(now-stored>1200||g.event||g.phase==='report'||g.today.served!==served){persist();stored=now}
+     if(now-stored>1200||atBreak(g)||g.event||g.phase==='report'||g.today.served!==served){persist();stored=now}
      draw()
    },100)
    return ()=>clearInterval(t)
@@ -262,6 +274,7 @@ function App(){
    const handle=(e:KeyboardEvent)=>{
      if(e.key==='Tab'||e.key.startsWith('Arrow'))pointerControl.current=null
      if(e.defaultPrevented||e.isComposing)return
+     if(hourBreak&&!popup){if(e.repeat&&['Enter',' '].includes(e.key))e.preventDefault();return}
      if(tab==='studio'){if(e.key==='Escape')move(studioBack.current);return}
      if(e.key==='Escape'){
        if(discard!==null)ask(null)
@@ -295,7 +308,7 @@ function App(){
  <button className="glass circle" aria-label={sound.enabled?'Mute sound':'Enable sound'} title={sound.enabled?'Mute sound':'Enable sound'} onClick={()=>{sound.enabled=!sound.enabled;sound.save();draw()}}>{sound.enabled?<Volume2 size={20}/>:<VolumeX size={20}/>}</button>
  <button className="glass circle" aria-label="Settings" title="Settings" onClick={()=>show('settings')}><Settings2 size={20}/></button>
  </div>
- const blocked=!!(popup||discard!==null||playing&&(g.event||g.phase==='report'))
+ const blocked=!!(popup||discard!==null||playing&&(hourBreak||g.event||g.phase==='report'))
  const prep=g.orders.find(o=>o.id===manual)
  let sheet:ReactNode=null
  const cancel=()=>{if(discard!==null)ask(null);else show('')}
@@ -352,20 +365,20 @@ function App(){
  <BrandEditor initial={g.brand} seed={g.seed} edit={edit} save={b=>{g.brand=b;if(!edit){save.stage='menu';setTab('menu')}setEdit(false);persist();draw()}}/>
  </>}
  {(playing||setup)&&<div className={"world"+(prep?" making-by-hand":"")} inert={setup||!!tab||!!prep}>
- <Floor game={g} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} call={call} batch={()=>quick(true)} quick={()=>quick()} manual={()=>{
+ <Floor game={g} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} call={call} take={take} batch={()=>quick(true)} quick={()=>quick()} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{
    const help=openingHelp(g)
    if(help){go(help.tab);return}
-   if(change(()=>openDay(g))){pause(false);sound.door();select('')}
+   if(change(()=>startShift(g))){pause(false);sound.door();select('')}
  }} show={show} controls={controls}/>
  </div>}
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={(accuracy,readings)=>{
  const working=g.orders.filter(o=>o.status==='making')
  if(change(()=>finishLead(g,prep.id,accuracy,readings))){
    for(const order of working)if(order.status==='ready'&&g.orders.includes(order))sound.ready(order)
-   if(!g.orders.includes(prep))msg(prep.customer+' had to leave',true)
+   if(!g.orders.includes(prep))msg(prep.customer+' collected the order',true)
    else msg('Technique '+Math.round(accuracy*100)+'% · '+(prep.status==='making'?'Finishing the order':prep.concern?'Check drink':'Ready to serve'),true)
  }
  make('')
@@ -377,7 +390,9 @@ function App(){
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
  {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='closing'?'close-early-title':popup==='guide'?'shift-guide-title':popup==='talk'||tableTalk?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':popup==='settings'?'settings-title':undefined}>
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
- </section>:g.event?<Situation game={g} change={change}/>:<Report game={g} advance={(holds,repeats,pickup,pack)=>{if(!change(()=>advanceMorning(g,holds,repeats,pickup,pack)))return;visit('floor');setSpeed(1);pause(false);select('')}}/>}
+ </section>:g.event?<Situation game={g} change={change}/>:hourBreak?<HourBreak game={g} simulate={()=>{
+ if(change(()=>simulate(g))){select('');visit('floor');flash(null)}
+ }} keep={()=>{if(change(()=>keepPlaying(g)))pause(false)}}/>:<Report game={g} advance={(holds,repeats,pickup,pack)=>{if(!change(()=>advanceMorning(g,holds,repeats,pickup,pack)))return;visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}
  {toast&&!toast.service&&<div role="status" className="toast">{toast.text}</div>}
  </main>

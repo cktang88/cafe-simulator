@@ -1,7 +1,8 @@
 import {useState} from 'react'
-import {BookMarked,Layers,BellRing,Boxes,Check,Coffee,DoorOpen,Footprints,HandCoins,MessageCircle,MousePointer2,Pause,Users,type LucideIcon} from 'lucide-react'
+import {BookMarked,Layers,BellRing,Boxes,Check,Coffee,DoorOpen,Footprints,HandPlatter,MessageCircle,MousePointer2,Pause,Users,type LucideIcon} from 'lucide-react'
 import {type Game,type Order,fixedCosts,money} from './sim'
 import {ProductArt} from './Art'
+import {oneHour} from './sim/featured'
 import './firstShift.css'
 
 const chapters=['Service','Rush','Floor','Office'] as const
@@ -19,14 +20,14 @@ export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>v
   const due=new Intl.ListFormat('en').format(bills)
   const notes:Record<typeof page,[LucideIcon,string,string][]>={
     Service:[
-      planning?[DoorOpen,'Open café','Try a test pour at either bar first. Opening starts the clock. Tap a guest’s name to chat.']:
+      planning?[DoorOpen,'Open café',oneHour(g)?'Try a test pour first. Play one hour, then simulate to close or keep playing.':'Try a test pour first. You’ll play until close. Pick One hour for a shorter shift.']:
         [MessageCircle,'Meet your guest','Pick a portrait or use ↑ ↓. Tap the name to chat. The clock pauses.'],
-      [Coffee,'Prepare the order','Both options use stock. Quick prep runs on the clock. By hand, timing earns tips.'],
-      [HandCoins,'Serve while it’s fresh','Serve before the bar empties. Enter starts prep, checks a drink or serves it.'],
+      [Coffee,'Prepare the order','Quick prep takes payment and starts the drink. Good timing by hand earns tips.'],
+      [HandPlatter,'Serve while it’s fresh','Enter starts or serves one order. Guests can also collect when you call their name.'],
     ],
     Rush:[
-      [Layers,'Start a few together','Start 2 or Start 3 adds the named tickets. Press B for the same batch.'],
-      [Coffee,'Watch the bar','Switch tickets to start another drink. Extra groups let two or three shots pull at once.'],
+      [Layers,'Start a few together','Press B to start the named tickets. More groups let several espressos pull at once.'],
+      [Coffee,'Take the line','Take all (A) collects payment. More tickets start as the bar clears.'],
       [BellRing,'Call for pickup','Names are called when ready. R repeats a call. Shift + Enter serves the pinned ticket.'],
     ],
     Floor:[
