@@ -108,7 +108,11 @@ export function setPar(g: Game, ingredientId: string, qty: number): Result {
     return `Choose a target from 0 to ${item.pack * 10} ${item.unit}.`
   const phaseError = canSpend(g)
   if (phaseError) return phaseError
-  g.inventory[ingredientId].par = qty
+  const s=g.inventory[ingredientId]
+  if(s.par!==qty){
+    s.par=qty
+    s.parDay=g.day
+  }
   return null
 }
 

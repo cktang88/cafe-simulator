@@ -30,6 +30,7 @@ export interface Stock {
   qty: number
   lots: Lot[]
   par: number // target qty for overnight restock
+  parDay?: number // date of the most recent target change
 }
 export interface ProductDesign {
   name: string

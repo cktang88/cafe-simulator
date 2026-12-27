@@ -95,6 +95,7 @@ function validPantry(g: Game): boolean {
   for (const i of ingredients) {
     const stock = g.inventory[i.id]
     if (!plain(stock) || !integer(stock.qty) || !integer(stock.par,0,i.pack * 10) ||
+        (stock.parDay!==undefined&&!integer(stock.parDay,1,g.day)) ||
         !Array.isArray(stock.lots) || stock.lots.length > Math.max(1,i.shelfLife)) return false
     let qty = 0, expiry = 0
     for (const lot of stock.lots) {
