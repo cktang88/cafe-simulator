@@ -1,3 +1,4 @@
+import {deliveryTime,manifest} from '../sim/deliveries'
 import {onRota} from '../sim/week'
 import {useRef,useState,type MouseEvent} from 'react'
 import {listedPortions} from './sellable'
@@ -18,13 +19,15 @@ function Directory({game:g,go}:PanelProps){
  const staff=g.staff.filter(p=>p.hired)
  const low=Math.floor(Math.min(...Object.values(g.equipment).map(s=>s.condition)))
  const stock=restockQuote(g)
+ const next=manifest(g)[0]
+ const printing=g.deliveries?.reduce((n,d)=>n+(d.kind==='print'?d.count:0),0)
  const live=g.phase==='open'||g.phase==='closing'
  const budget=budgetLeft(g)
  const note:Record<typeof tabs[number][0],string>={
    menu:listed.filter(p=>p.temp).length+' drinks',
    bakery:g.batches.length?g.batches.reduce((n,b)=>n+b.qty/BATCH_SIZE,0)+' booked':listed.filter(p=>p.category==='bakery').length+' listed',
-   merch:listed.filter(p=>p.category==='merch').length+' listed',
-   stock:stock?cash(stock)+' to refill':'Stocked',
+   merch:printing?printing+' in print':listed.filter(p=>p.category==='merch').length+' listed',
+   stock:stock?cash(stock)+' to refill':next?'Due '+deliveryTime(next.due):'Stocked',
    staff:live?g.staff.filter(p=>onDuty(g,p)).length+' on duty':
      staff.some(p=>!onRota(g,p))?staff.filter(p=>onRota(g,p)).length+' working today':
      g.today.relief?.cover?.trial?staff.length-1+' hired · 1 trial':staff.length+' of '+MAX_STAFF+' hired',

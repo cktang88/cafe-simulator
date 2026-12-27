@@ -80,6 +80,12 @@ try{
     await click('Full inventory')
     await words('Paid · 2 packs · next delivery 7:08 AM')
     await shot('book')
+    if(width===390){
+      await load(paid)
+      await click('Office')
+      await words('Due 7:08 AM')
+      await shot('contents')
+    }
     tick(paid,20)
     assert.equal(paid.inventory.oat.qty,2000)
     assert.ok(validateGame(paid))
