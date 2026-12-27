@@ -1,6 +1,7 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {arrive,bookPickup} from './customers'
+import {atRegister} from './checkout'
 import {prompts} from './dialogue'
 import {ledger} from './common'
 import {chooseEvent,closeDay,nextDay,tick,createGame,finishOrder,openDay,serveOrder,startOrder,validateGame} from './index'
@@ -102,7 +103,7 @@ test('an extended guest book still recognizes every repeat and never re-rolls a 
         if(g.event||!g.orders.includes(o))break
         if(o.status==='making'||o.status==='packed'||o.status==='waiting'&&o.pickupAt!==undefined)continue
         if(o.status==='waiting'){
-          if(g.orders.filter(q=>q.status==='making').length<3)assert.equal(startOrder(g,o.id),null)
+          if(atRegister(o)&&g.orders.filter(q=>q.status==='making').length<3)assert.equal(startOrder(g,o.id),null)
           continue
         }
         const prior=visits.get(o.customer)

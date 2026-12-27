@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {createGame,openDay,finishOrder,startOrder,serveOrder,setHouse,validateGame,seats,occupied} from './index'
+import {createGame,openDay,tick,MINUTES_PER_SECOND,finishOrder,startOrder,serveOrder,setHouse,validateGame,seats,occupied} from './index'
 import {arrive} from './customers'
 import {resolveDesign} from './design'
 import {assignSeats,floorNotes,focusSpot,hasOutlet,sharesSmallTable,validReservations} from './tables'
@@ -77,6 +77,7 @@ test('walk-ins book real chairs until leaving, through handoff and reloads',()=>
       const {id,chairs,party}=o
       assert.equal(chairs?.length,party)
       assert.equal(startOrder(g,id),null)
+      if(o.checkoutAt)tick(g,(o.checkoutAt-g.time)/MINUTES_PER_SECOND)
       assert.equal(finishOrder(g,id,1),null)
       assert.equal(serveOrder(g,id),null)
       assert.deepEqual(g.guests.at(-1)?.chairs,chairs)
