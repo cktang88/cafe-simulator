@@ -142,6 +142,9 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  const cast=back
    ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{},stirring:(_id:string)=>false,duty:(_o:Order)=>undefined}
    :createCast(l,g,seats,undefined,field)
+ // Start the restored line before the room waits for its last assets.
+ // Planning and future phone pickups have nobody to put at the till.
+ if(!back&&g.orders.length)cast.sync()
  const infusions=back?undefined:liveTea(l.actors,g,teaX,teaY,teaZ,cast.stirring)
  function setSun(hour=g.time/60){
    if(block)streetSeason(block,g.day)

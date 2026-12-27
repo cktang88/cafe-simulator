@@ -6,12 +6,13 @@ import {bookPickup} from '../sim/customers'
 import {tick} from '../sim/game'
 import {resolveDesign} from '../sim/design'
 import {createCast} from './cast'
-import {passEyeX,passLens,pickupMark} from './orderView'
+import {ready} from './readiness'
+import {passEyeX,passLens,pickupMark,pickupSide} from './orderView'
 import {distance,lane} from './castPath'
 import type {Role} from './people'
 import {seating} from './seating'
 
-function fixture(g:Game=createGame(),quality=true,rigs='fmfmfmfmfmfmfmfm') {
+function fixture(g:Game=createGame(),quality=true,rigs='fmfmfmfmfmfmfmfm',wait?:Promise<void>) {
   const camera=new T.PerspectiveCamera()
   camera.position.set(0,1.5,.89)
   camera.lookAt(0,1.3,-5)
@@ -23,6 +24,7 @@ function fixture(g:Game=createGame(),quality=true,rigs='fmfmfmfmfmfmfmfm') {
   const find=(customer:string,member=0)=>seen().find(a=>a.userData.customer===customer&&a.userData.member===member)!
   const seats=seating(g.decor.layout).flatMap(f=>f.seats)
   const load=async(id:number,role:Role)=>{
+    if(wait)await wait
     const root=new T.Group()
     root.userData.rig=rigs[id]
     root.userData.family=role
@@ -847,6 +849,29 @@ test('paid tickets clear the till while several drinks wait for equipment',async
     front.paidAt=g.time
     await run(8,g.orders[1])
     assert(distance(find(front.customer).position,lane(0))>.6)
+    cast.dispose()
+  }
+})
+
+test('a paused reload frames the paid guest on the first draw, without waiting on fresh walk-ins',async()=>{
+  for(const restored of [false,true]){
+    const g=createGame(42)
+    if(restored)openDay(g)
+    let release!:()=>void
+    const delay=new Promise<void>(resolve=>{release=resolve})
+    const {cast,actors}=fixture(g,true,undefined,delay)
+    if(!restored){cast.sync();openDay(g)}
+    const [o]=g.orders
+    assert.equal(startOrder(g,o.id),null)
+    cast.sync()
+    const wait=ready()
+    let complete=false
+    void wait.then(()=>{complete=true})
+    await new Promise<void>(resolve=>setImmediate(resolve))
+    assert.equal(complete,!restored)
+    release()
+    await wait
+    if(restored)assert(pickupSide(actors,o.customer))
     cast.dispose()
   }
 })

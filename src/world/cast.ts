@@ -16,6 +16,7 @@ import {cupProblem} from '../sim/cupCheck'
 import {atTable,partnerAngle,speaker} from './guestMotion'
 import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
+import {loading} from './readiness'
 import {castClock} from './castClock'
 import {approaches,approachingPickup} from './entrances'
 import {crewJobs,beginDuty,equipDuty,type CrewJob} from './crew'
@@ -178,19 +179,27 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     }
     if(!immediate && (staff||nearTill))startPath(a)
     people.set(key,a)
-    void load(a.portrait,staff?'staff':'guest').then(person=>{
+    const arrival=load(a.portrait,staff?'staff':'guest').then(person=>{
       if(!alive||people.get(key)!==a){person.dispose();return}
       a.person=person
       a.shadow=footContact(person.root)
       person.root.userData.customer=name
       person.root.userData.member=member
       person.root.userData.portrait=portrait
+      // The very first camera is chosen before the first animation step.
+      // Expose the actual position of a restored guest at pickup now.
+      person.root.position.set(a.x,0,a.z)
+      person.root.userData.activity=a.stage
+      person.root.userData.ready=a.ready&&(!a.order?.missedCall||a.order.calledBackAt!==undefined)
       if(!staff)dressGuest(person.root,portrait,name,member)
       field?.apply(person.root)
       person.root.visible=false
       l.actors.add(person.root)
       dirty=true
     }).catch(err=>console.warn('Cast member unavailable',name,err))
+    // Joining the room's bounded texture wait prevents an empty first
+    // frame on restored tickets. New walk-ins never block a room visit.
+    if(initial&&goal.kind==='line')loading(arrival)
     return a
   }
 
