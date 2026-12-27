@@ -31,7 +31,7 @@ function midpoints(g:T.BufferGeometry,eyes:T.Vector3,cap:boolean){
     q.fromBufferAttribute(position,b)
     const x=Math.abs((p.x+q.x)*.5-eyes.x),down=eyes.y-(p.y+q.y)*.5,z=(p.z+q.z)*.5-eyes.z
     // Preserve all the facial cuts. Only refine the coarser, exposed
-    // crown and temples on styles with strips that closely hug the scalp.
+    // crown and temples on crops, swept hair and close-fitting strips.
     const face=x<=.074&&down>=-.076&&down<=.118&&z>=-.065
     const crown=cap&&!face&&down<-.022&&(down<-.07||x>.071&&z<-.034)
     if(!face&&!crown)continue

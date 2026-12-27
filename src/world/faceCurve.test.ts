@@ -6,7 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {faceCurve} from './faceCurve'
 import {fitHoops} from './hoops'
 import {crownLocks} from './hairLocks'
-import {fitCrown,fringeDepth} from './hairFit'
+import {fitCrown,roundCrown} from './hairFit'
 import {expressionLight} from './expressionLight'
 import {wrapPanel} from './headscarf'
 
@@ -40,10 +40,10 @@ test('capture refinement keeps the geometry sealed and the joint and expression 
     const initial=g.attributes.position.count,faces=g.index!.count/3
     const before=g.attributes.position.array
     const names=g.morphAttributes.position!.map(m=>m.name)
-    faceCurve(g,eyes,!!fringeDepth(id))
+    faceCurve(g,eyes,roundCrown(id))
     const {position,normal,skinIndex,skinWeight,clothPanel}=g.attributes
     const count=position.count
-    assert(count>initial+90&&count<initial+(fringeDepth(id)?460:420),id)
+    assert(count>initial+90&&count<initial+(roundCrown(id)?480:420),id)
     assert.equal(g.index!.count/3-faces,(count-initial)*2,id)
     assert.deepEqual(before,position.array.subarray(0,before.length),id)
     assert.deepEqual(g.morphAttributes.position!.map(m=>m.name),names)
@@ -87,7 +87,7 @@ test('blinking and smiling rotate authored normals toward the measured change on
   const ids=[...Array.from({length:16},(_,i)=>'guest'+i),...Array.from({length:5},(_,i)=>'staff'+i)]
   for(const id of ids){
     const {g,eyes}=await readHead(id)
-    faceCurve(g,eyes,!!fringeDepth(id))
+    faceCurve(g,eyes,roundCrown(id))
     const {position,normal,uv}=g.attributes
     const source=normal.array.slice()
     expressionLight(g)
@@ -239,4 +239,37 @@ test('filtered jewelry follows the captured head joints, lip shapes and closed w
   assert.equal(fitHoops(g,'guest0'),undefined)
   assert.equal(fitHoops(g,'guest2'),undefined)
   assert.equal(g.index,original)
+})
+
+test('short and swept styles round long crown facets within 2.15 mm of their original profile',async()=>{
+  for(const id of ['staff1','staff2','guest8','guest9']){
+    const {g,eyes}=await readHead(id)
+    const base=g.clone()
+    faceCurve(base,eyes)
+    faceCurve(g,eyes,roundCrown(id))
+    const added=g.attributes.position.count-base.attributes.position.count
+    assert(added>0&&added<=170,id)
+    // Compare support points from seven viewing directions. A jump
+    // along a profile indicates one segment of the outer silhouette.
+    const crown=(p:T.BufferAttribute|T.InterleavedBufferAttribute)=>
+      Array.from({length:p.count},(_,i)=>new T.Vector3().fromBufferAttribute(p,i).sub(eyes)).filter(v=>v.y>.016)
+    const before=crown(base.attributes.position),after=crown(g.attributes.position)
+    const d=new T.Vector3()
+    const outer=(points:T.Vector3[])=>points.reduce((a,b)=>a.dot(d)>=b.dot(d)?a:b)
+    let old=0,now=0
+    for(let j=-3;j<=3;j++){
+      const yaw=j*Math.PI/6
+      let prev:T.Vector3|undefined,next:T.Vector3|undefined
+      for(let i=-75;i<=75;i++){
+        d.setFromSphericalCoords(1,i*Math.PI/180,yaw+Math.PI/2)
+        const a=outer(before),b=outer(after)
+        assert(d.dot(b)-d.dot(a)<.00216,id)
+        if(prev&&prev.distanceTo(a)>.024)old++
+        if(next&&next.distanceTo(b)>.024)now++
+        prev=a
+        next=b
+      }
+    }
+    assert(now<old*.7,id+' long edges '+old+' → '+now)
+  }
 })

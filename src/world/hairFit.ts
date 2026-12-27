@@ -4,6 +4,12 @@ import * as T from 'three'
 // matching scalp. The curl at the back of guest0 needs more volume.
 export const fringeDepth=(key:string)=>key==='guest11'?.0041:key==='guest5'?.0055:key==='guest0'?.032:0
 
+// Closely cropped hair and swept fringes expose the shape of the
+// underlying skull. Follow the cap even on styles without any cards.
+// Leave headwear and voluminous curls on their original geometry.
+const visibleCap=new Set(['guest4','guest6','guest8','guest9','guest12','guest15'])
+export const roundCrown=(key:string)=>!!fringeDepth(key)||key.startsWith('staff')||visibleCap.has(key)
+
 // The source caps and their paired alpha strips are separate skinned
 // meshes. In bind space a flat strip can sit 14 mm above a short crop,
 // showing as a second hairline in front of a window. Compress the excess

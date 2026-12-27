@@ -3,7 +3,7 @@ import {addHoops} from './hoops'
 import {expressionLight,expressionLighting} from './expressionLight'
 import {asset} from '../paint'
 import {hairLight,scalpWeight} from './hair'
-import {fitCrown,fringeDepth} from './hairFit'
+import {fitCrown,fringeDepth,roundCrown} from './hairFit'
 import {crownLocks} from './hairLocks'
 import {flyaways} from './flyaways'
 import {featureTargets,reactionTargets} from './features'
@@ -353,10 +353,9 @@ function faceProfile(scene:T.Group,key:string) {
   const eyes=scene.getObjectByName('actor_eyes') as T.SkinnedMesh
   eyes.geometry.computeBoundingBox()
   const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
-  const crown=!!fringeDepth(key)
   addHoops(scene,head,key)
-  faceCurve(head.geometry,center,crown)
-  if(crown){
+  faceCurve(head.geometry,center,roundCrown(key))
+  if(fringeDepth(key)){
     const cards=scene.getObjectByName('actor_opacity') as T.SkinnedMesh|undefined
     if(cards){
       fitCrown(head.geometry,cards.geometry,center,key)
