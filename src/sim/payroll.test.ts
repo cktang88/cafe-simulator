@@ -82,6 +82,13 @@ test('late minutes pay once and only the portion beyond the threshold earns extr
   assert.equal(fixedCosts(g).premium,2.2)
   assert.equal(projectedWages(g),34.2)
   assert.ok(validateGame(g))
+  g.today.lateMinutes={jo:32}
+  assert.equal(validateGame(g),false)
+  g.today.lateMinutes={mei:1}
+  assert.equal(validateGame(g),false)
+  g.today.lateMinutes={jo:31.5}
+  g.today.wages=8.39
+  assert.equal(validateGame(g),false)
 })
 
 test('shortened attendance, one-day swaps and rehires all use actual prior work',()=>{
@@ -121,7 +128,7 @@ test('old attendance records stay readable and a premium cannot exceed the wages
   g.today.weekPremium=5
   assert.equal(validateGame(g),false)
   delete g.today.weekPremium
-  const malformed:Record<string,number>[]=[{jo:-1},{jo:NaN},{jo:0},{eve:3}]
+  const malformed:Record<string,number>[]=[{}, {jo:-1},{jo:NaN},{jo:0},{eve:3},{jo:1}]
   for(const lateMinutes of malformed){
     g.today.lateMinutes=lateMinutes
     assert.equal(validateGame(g),false)

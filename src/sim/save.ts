@@ -3,9 +3,9 @@ import {onTheWay} from './phone'
 import {utilities,utilityRate,includedHours} from './openCosts'
 import {validDeliveries} from './deliveries'
 import {validBar} from './barFlow'
-import {resting} from './week'
+import {onRota,resting} from './week'
 import {accepts,lineRequest,portionsFor,upcharge} from './round'
-import {reliefPay,scheduled,travel} from './callOut'
+import {reliefPay,scheduled,shiftEnd,travel} from './callOut'
 import {skills,practiceLimit,signOff,demoLimit,type Skill} from './coaching'
 import {seasonEnd} from './seasons'
 import { validEdition } from './merchPrint'
@@ -247,15 +247,32 @@ function validStockFlow(g:Game,l:Ledger){
     (!l.wasteAtClose||ingredientCost(expired)===l.wasteAtClose.pantry)
 }
 
+function validLateMinutes(g:Game,l:Ledger){
+  if(l.lateMinutes===undefined)return true
+  const current=l.day===g.day&&g.phase!=='report'
+  if(!plain(l.lateMinutes)||current&&g.phase==='planning')return false
+  const sub=l.sick?.relief
+  const ids=Object.keys(l.lateMinutes)
+  if(!ids.length||ids.filter(id=>id!==sub?.id).length>MAX_STAFF)return false
+  let paid=sub?.paid??0
+  for(const [id,n] of Object.entries(l.lateMinutes)){
+    const person=g.staff.find(e=>e.id===id)
+    if(!person||id===l.sick?.id||!numeric(n,Number.MIN_VALUE,24*60))return false
+    if(current){
+      if(!(onRota(g,person)||id===sub?.id)||n>g.time-shiftEnd(g,person))return false
+    }else if(l.hours&&!l.hours[id])return false
+    paid+=cents(n/60*person.wage)
+  }
+  return cents(paid+(l.weekPremium??0))<=l.wages
+}
+
 function validLedger(g: Game, l: Ledger, day: number): boolean {
   return plain(l) && l.day === day && validStockFlow(g,l) && validOwnerShift(g,l) && validHour(g,l) && validReferral(g,l) && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     (l.power===undefined||dollars(l.power,.01,Math.min(l.other,(MAX_HOUR-MIN_HOUR-includedHours)*utilityRate))&&
       (day<g.day||g.phase==='report'&&l.power===utilities(g)))&&
     (l.lastCall===undefined||numeric(l.lastCall,MIN_HOUR*60,MAX_HOUR*60)&&
       (day<g.day||(g.phase==='closing'||g.phase==='report')&&l.lastCall>=g.openHour*60&&l.lastCall<=Math.min(g.time,g.closeHour*60)))&&
-    (l.lateMinutes===undefined||plain(l.lateMinutes)&&
-      Object.keys(l.lateMinutes).filter(id=>id!==l.sick?.relief?.id).length<=MAX_STAFF&&
-      Object.entries(l.lateMinutes).every(([id,n])=>knownStaff(id)&&numeric(n,Number.MIN_VALUE,24*60)))&&
+    validLateMinutes(g,l)&&
     (l.weekPremium===undefined||(day<g.day||g.phase==='report')&&dollars(l.weekPremium,.01,l.wages))&&
     (l.hours===undefined||plain(l.hours)&&(day<g.day||g.phase==='report')&&
       Object.keys(l.hours).filter(id=>id!==l.sick?.relief?.id).length<=MAX_STAFF&&
