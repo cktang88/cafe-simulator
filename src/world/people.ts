@@ -580,7 +580,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     if (duties) {
       duties.equipment.capture()
       const mix = duties.mix * planted, brew = duties.brew * planted
-      duties.aim(mix, brew, time)
+      duties.aim(mix, brew, time,root.userData.frontBowl)
       duties.equipment.pose(dt,time,planted)
       root.userData.workBlend = root.userData.work === 'mix' ? mix : root.userData.work === 'brew' ? brew : 0
     }

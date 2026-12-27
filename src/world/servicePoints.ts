@@ -14,16 +14,22 @@ export function usesBlender(p:Product){
   return p.base==='frappe'||p.base==='smoothie'
 }
 
-export function iceAtBar(o:Order,cup:number,p:Product){
-  return o.assigned!=='player'&&!!o.assigned&&p.temp==='iced'&&p.base!=='filter'&&!usesBlender(p)
-    &&o.bar?.some(k=>k.cup===cup&&k.tool==='group')
+// Chai, matcha and drinking chocolate with hot milk need the wand
+// immediately after measuring or whisking. Work on the clear strip
+// between the drip tray and the counter edge.
+export function needsWand(p:Product){
+  return p.temp==='hot'&&!!(p.ingredients.milk||p.ingredients.oat)
+}
+export function assembleAtBar(o:Order,cup:number,p:Product){
+  return o.assigned!=='player'&&!!o.assigned&&p.base!=='filter'&&!usesBlender(p)
+    &&o.bar?.some(k=>k.cup===cup&&(k.tool==='group'||k.tool==='steam'))
 }
 
 // A booked assembly lane has one physical vessel. Use the same point
 // for the measured drink and the hands that steady it. Avoid crossing
 // the aisle to add ice after a shot, or walking a smoothie to the motor.
 export function assemblyPoint(o:Order,j:BarJob,p:Product){
-  if(iceAtBar(o,j.cup,p))return {x:barX+.126-.105*j.lane,y:barY,z:.42}
+  if(assembleAtBar(o,j.cup,p))return {x:barX+.126-.105*j.lane,y:barY,z:.42}
   if(o.assigned&&o.assigned!=='player'&&usesBlender(p))return {x:teaX-.736+.105*j.lane,y:teaY,z:teaZ-.272}
   return {x:teaX+.197-.105*j.lane,y:teaY,z:teaZ-.092}
 }
@@ -37,7 +43,7 @@ export function doseStage(g:Game,o:Order,j:BarJob,p:Product,hot=false,cold=false
   const measure=o.bar?.some(k=>k.cup===j.cup&&k.tool==='assemble'&&k.from>j.from)
   const stage=tea?'hot water':finish?'finish':measure?'measure':'combine'
   const water=!finish&&(p.base==='lemonade'||p.base==='cold-brew'||p.base==='americano')
-  const tap=server&&tea&&!hot?'hot':server&&water&&!cold&&p.temp==='iced'&&!iceAtBar(o,j.cup,p)?'cold':'jug'
+  const tap=server&&tea&&!hot?'hot':server&&water&&!cold&&p.temp==='iced'&&!assembleAtBar(o,j.cup,p)?'cold':'jug'
   return {stage,tap} as const
 }
 
@@ -56,6 +62,7 @@ export interface ToolTask{
 
 export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
   const {tool,from,to,lane}=j
+  if(tool==='stage'||tool==='filter'||tool==='whisk'||tool==='tea'||tool==='finish')return
   const task:ToolTask={tool,from,to,lane,level:g.equipment.espresso.level}
   if(tool==='assemble'&&p){
     let hot=false,cold=false
@@ -74,14 +81,13 @@ export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
       }
     }
     const {stage,tap}=doseStage(g,o,j,p,hot,cold)
-    if(tap==='jug'){
-      task.cup=assemblyPoint(o,j,p)
-      const modifier=cupRequest(o,j.cup)
-      const recipe=drinkBlend(p,true,modifier)
-      task.ice=stage==='finish'&&recipe.ice?(modifier==='Light ice'?5:10):0
-      task.water=stage==='hot water'||p.base==='lemonade'||p.base==='americano'||p.base==='cold-brew'
-      task.color=recipe.milk?0xf8e9cd:hex(recipe.high)
-    }
+    if(tap!=='jug')return
+    task.cup=assemblyPoint(o,j,p)
+    const modifier=cupRequest(o,j.cup)
+    const recipe=drinkBlend(p,true,modifier)
+    task.ice=stage==='finish'&&recipe.ice?(modifier==='Light ice'?5:10):0
+    task.water=stage==='hot water'||p.base==='lemonade'||p.base==='americano'||p.base==='cold-brew'
+    task.color=recipe.milk?0xf8e9cd:hex(recipe.high)
   }
   if(tool==='pack'){
     if(!p||p.category!=='bakery')return

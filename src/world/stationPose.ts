@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {fingers,sleeve} from './guestHands'
 import {limb} from './limb'
+import {frontAim} from './workPose'
 import {StationMotion,type Palm} from './stationMotion'
 import type {ToolTask} from './servicePoints'
 
@@ -89,6 +90,7 @@ export function stationPose(root:T.Group,actor:T.Group){
   const capture=()=>{for(const {bone,q} of captured)q.copy(bone.quaternion)}
   const pose=(dt:number,time:number,planted:number)=>{
     const task=data.handTask as ToolTask|undefined
+    data.workAim=data.frontBowl?frontAim:undefined
     if(!task&&weight===0)return
     const progress=task?clamp((data.workTime-task.from)/Math.max(.001,task.to-task.from),0,1):0
     const active=task&&motion.at(root,task,progress,time)
@@ -102,7 +104,7 @@ export function stationPose(root:T.Group,actor:T.Group){
     data.handBlend=force
     data.pastry=active&&task.pack?motion.pastry:undefined
     data.measure=active&&task.cup&&travel>.73?motion.cold:undefined
-    data.workAim=active?motion.gaze:undefined
+    if(active)data.workAim=motion.gaze
     if(!force)return
     const t=travel===1?1:smoothstep(travel,0,1)
     lean+=(motion.lean-lean)*rate

@@ -3,11 +3,11 @@ import type {Employee,Game,Product} from '../sim'
 import {drinkStation} from '../sim/equipment'
 import {planStaff,ringing} from '../sim/service'
 import {activeCup,cupRecipe} from './activeCup'
-import {iceAtBar,usesBlender,toolTask,type ToolTask} from './servicePoints'
+import {assembleAtBar,needsWand,usesBlender,toolTask,type ToolTask} from './servicePoints'
 import {batch,cyl,dispose,lathe,line,mat,rod} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
 import type {Work} from './people'
-import {tray,bowl,whiskTip,whiskAxis} from './workPose'
+import {tray,bowl,frontBowl,whiskTip,whiskAxis} from './workPose'
 import {packingTools} from './packingTools'
 import {coldTools} from './coldTools'
 import type {Pose} from './seating'
@@ -84,6 +84,17 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
         ??drinks.find(j=>j.from>=g.time)
       if((order!==mixed||!free)&&!drinks.some(j=>j.to>g.time))job=bag
     }
+    // Move into position during setup or while the next tool is busy.
+    // Never show a prepared drink or start a machine ahead of its slot.
+    const setup=!job||job.tool==='stage'
+    if(setup&&order.bar){
+      let next
+      for(const step of order.bar){
+        if(step.from<g.time||step.tool==='stage'||step.tool==='pack'||job&&step.cup!==job.cup)continue
+        if(!next||step.from<next.from)next=step
+      }
+      if(next)job=next
+    }
     const product=cupRecipe(g,order,job?.cup??0)
     const packing=job?.tool==='pack'?toolTask(g,order,job,product):undefined
     let places:Pose[]
@@ -92,16 +103,18 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     const wand=triple&&order.bar?.some(j=>j.cup===(job?.cup??0)&&
       (j.tool==='steam'&&!j.lane||j.tool==='group'&&j.lane===2))
     const pouring=wand?[coffee[2],coffee[0],coffee[1]]:coffee
+    const hot=product&&needsWand(product)&&(!order.assigned||!!order.bar)
     switch(job?.tool){
       case 'pack':places=[pick(packing),till,coffee[1]];break
       case 'grind':places=coffee;break
       case 'group':case 'steam':places=pouring;break
       case 'blend':places=blending;break
       case 'assemble':places=product&&usesBlender(product)?blending:
-        product&&iceAtBar(order,job.cup,product)?coffee:tea;break
-      case 'filter':case 'whisk':case 'tea':places=tea;break
+        product&&assembleAtBar(order,job.cup,product)?pouring:tea;break
+      case 'whisk':places=hot?pouring:tea;break
+      case 'filter':case 'tea':places=tea;break
       default:{
-        const rear=product?.temp&&(drinkStation(product)==='prep'||product.base==='frappe'||product.base==='filter'&&!!order.bar)
+        const rear=product?.temp&&!hot&&(drinkStation(product)==='prep'||product.base==='frappe'||product.base==='filter'&&!!order.bar)
         places=product&&usesBlender(product)?blending:rear?tea:product?.temp?pouring:[pastry,till,coffee[1]]
       }
     }
@@ -109,10 +122,15 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     const at=places.find(clear)!
     // A running machine already has its own vessel. Only a finishing
     // gesture carries a tray. Legacy jobs retain their original poses.
-    const mixing=at===tea[0]&&(job?.tool==='whisk'&&!job.lane||!order.bar)
-    const work:Work=job?.tool==='pack'&&at===places[0]?'tend':!product?.temp?'cash':!order.assigned?'idle':mixing?'mix':
-      job&&job.tool!=='finish'?'tend':'brew'
-    const task=work==='tend'&&job&&at===places[0]?packing??toolTask(g,order,job,product):undefined
+    const staging=setup&&job&&job.tool!=='pack'
+    const mixing=at===places[0]&&job?.tool==='whisk'&&!job.lane||at===tea[0]&&!order.bar
+    let work:Work
+    if(staging||job?.tool==='pack'&&at===places[0])work='tend'
+    else if(!product?.temp)work='cash'
+    else if(!order.assigned)work='idle'
+    else if(mixing)work='mix'
+    else work=job&&job.tool!=='finish'?'tend':'brew'
+    const task=!staging&&work==='tend'&&job&&at===places[0]?packing??toolTask(g,order,job,product):undefined
     jobs.set(employee.id,{at,work,product,ticket:order.id,task})
     taken.add(at)
   }
@@ -122,7 +140,7 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   const helper=next&&staff.find(e=>e.role==='barista'&&!jobs.has(e.id))
   if(helper){
     const p=cupRecipe(g,next!,0)
-    const at=p?.temp?usesBlender(p)&&!p.ingredients.beans?blending[0]:drinkStation(p)==='prep'?tea[0]:coffee[0]:pastry
+    const at=p?.temp?usesBlender(p)&&!p.ingredients.beans?blending[0]:drinkStation(p)==='prep'&&!needsWand(p)?tea[0]:coffee[0]:pastry
     if(clear(at)){
       jobs.set(helper.id,{at,work:'idle'})
       taken.add(at)
@@ -151,7 +169,10 @@ export function beginDuty(root:T.Group,job:CrewJob|undefined,time:number){
   const data=root.userData
   data.work=job?.work??'idle'
   data.workTime=time
-  data.handTask=job&&Math.cos(root.rotation.y-job.at.yaw)>.961?job.task:undefined
+  data.frontBowl=job?.work==='mix'&&job.at.z<2
+  const task=job?.task
+  data.handTask=job&&task&&(task.pack||time>=task.from&&time<task.to)&&
+    Math.cos(root.rotation.y-job.at.yaw)>.961?task:undefined
 }
 
 export function equipDuty(root:T.Group,job?:CrewJob,held?:T.Group){
@@ -184,7 +205,10 @@ export function equipDuty(root:T.Group,job?:CrewJob,held?:T.Group){
       held=crewVessel(work,p)
       root.add(held)
     }
-    if(work==='mix'&&whiskOffset)held.getObjectByName('Bamboo whisk')?.position.copy(whiskOffset)
+    if(work==='mix'&&whiskOffset){
+      held.position.copy(root.userData.frontBowl?frontBowl:bowl)
+      held.getObjectByName('Bamboo whisk')?.position.copy(whiskOffset)
+    }
     return held
   }
   if(held)dispose(held)

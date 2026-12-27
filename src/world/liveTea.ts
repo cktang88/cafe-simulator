@@ -8,7 +8,7 @@ import {spin} from './barGeometry'
 import {seeded} from './barMaterials'
 import {localReflections} from './barLight'
 import {cupRecipe,cupRequest} from './activeCup'
-import {assemblyPoint,doseStage,teaX,teaY,teaZ} from './servicePoints'
+import {assemblyPoint,barX,barY,doseStage,needsWand,teaX,teaY,teaZ} from './servicePoints'
 import {coldLevels} from './coldPour'
 import {deposited} from './coldMotion'
 import {drinkBlend,hex} from './drinkLiquid'
@@ -437,6 +437,16 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
             kind==='blend'?blend(tool,p.base==='smoothie'):dose(tool,j.lane,tap)
           booking={tool,update}
           cache.set(key,booking)
+        }
+        if(kind==='whisk'){
+          // If the camera hides the server or the hands are still
+          // arriving, keep the bowl on the same worktop as its pour.
+          const front=!!o.assigned&&o.assigned!=='player'&&needsWand(p)&&!j.lane
+          if(front){
+            const right=g.equipment.espresso.level===2&&o.bar.some(k=>k.tool==='steam'&&k.cup===j.cup&&!k.lane)
+            const center=right?.305:g.equipment.espresso.level===2?-.222:.008
+            booking.tool.position.set(teaX-(barX+center),barY-teaY,teaZ-.388)
+          }else booking.tool.position.set([0,-.187,.187][j.lane],0,.275)
         }
         if(kind==='assemble'){
           if(tap==='jug'){

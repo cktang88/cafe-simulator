@@ -5,6 +5,8 @@ import {sleeve} from './guestHands'
 // Coordinates in the worker's frame, shared by the IK targets, props and gaze.
 export const tray=new T.Vector3(-.05,1.332,.335)
 export const bowl=new T.Vector3(-.025,.94,.36)
+export const frontBowl=new T.Vector3(-.025,1.036,.445)
+export const frontAim=frontBowl.clone().add(new T.Vector3(0,.078,0))
 export const whiskTip=new T.Vector3(.009,.064,.012)
 export const whiskAxis=new T.Vector3(.36,.93,-.12).normalize()
 const grip=whiskTip.clone().addScaledVector(whiskAxis,.126)
@@ -64,8 +66,9 @@ export function workPose(actor:T.Group,offset:T.Vector3,id:number) {
     const mixAt = bowl.clone()
     if(i) mixAt.add(new T.Vector3(-brace[id],.084,-.069))
     else mixAt.add(grip).sub(new T.Vector3(.09,tall?.033:.031,.001).applyQuaternion(stir))
-    return (weight:number,brew:number) => {
-      target.copy(mixAt)
+    const frontAt=mixAt.clone().sub(bowl).add(frontBowl)
+    return (weight:number,brew:number,front:boolean) => {
+      target.copy(front?frontAt:mixAt)
       // Only the whisk hand follows the stroke. The other braces the bowl.
       if(!i)target.add(offset)
       target.lerp(serveAt,brew)
@@ -75,13 +78,13 @@ export function workPose(actor:T.Group,offset:T.Vector3,id:number) {
       curl(weight,brew)
     }
   })
-  return (mix:number,brew:number,time:number) => {
+  return (mix:number,brew:number,time:number,front=false) => {
     const amount=mix+brew
     if(amount<.018)return
     const weight=smoothstep(amount,.018,.89)
     const t=time*12.4+.62*Math.sin(time*2.67)
     const speed=.78+.22*Math.sin(time*2.36)
     offset.set(.017*speed*Math.sin(t),.0021*Math.sin(t*2),.007*Math.cos(t))
-    for(const arm of arms)arm(weight,brew/amount)
+    for(const arm of arms)arm(weight,brew/amount,front)
   }
 }

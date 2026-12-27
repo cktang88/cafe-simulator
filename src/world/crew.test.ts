@@ -61,7 +61,7 @@ test('back-to-back measures in the same glass switch from liquid to ice',()=>{
 })
 
 test('a fresh smoothie is blended at the rear and then carried, and a whisked bowl plants on its worktop',()=>{
-  for(const id of ['smoothie-iced','matcha-hot','filter-hot']){
+  for(const id of ['smoothie-iced','matcha-hot','matcha-iced','chai-hot','filter-hot']){
     const g=createGame(4)
     openDay(g)
     const o=g.orders[0]
@@ -75,7 +75,9 @@ test('a fresh smoothie is blended at the rear and then carried, and a whisked bo
       const job=crewJobs(g,[employee],new Map()).get(employee.id)!
       assert.equal(job.work,j.tool==='whisk'?'mix':j.tool==='finish'?'brew':'tend')
       if(j.tool==='blend')assert(job.at.x<-.7&&job.at.z>2.9)
-      if(j.tool==='whisk')assert.equal(job.at.x,.165)
+      if(j.tool==='whisk'&&id==='matcha-iced')assert.equal(job.at.x,.165)
+      if(j.tool==='stage')assert(!job.task)
+      if(id==='matcha-hot'||id==='chai-hot')assert(job.at.z<1.2,'stage near the wand')
       if(j.tool==='filter')assert(job.at.z>2.9)
       if(j.tool==='grind'||j.tool==='steam')assert(job.at.z<1.2)
     }

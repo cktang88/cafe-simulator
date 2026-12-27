@@ -15,7 +15,7 @@ try {
   const results=await page.evaluate(async()=>{
     const {makePerson}=await import('/src/world/people.ts')
     const {crewVessel}=await import('/src/world/crew.ts')
-    const {whiskTip,whiskAxis}=await import('/src/world/workPose.ts')
+    const {whiskTip,whiskAxis,frontBowl}=await import('/src/world/workPose.ts')
     const {createGame}=await import('/src/sim/index.ts')
     const game=createGame(),rows=[]
     for(let id=0;id<5;id++){
@@ -33,10 +33,12 @@ try {
           break
         }
       }
-      for(const work of ['mix','brew']){
-        const mix=work==='mix'
+      for(const bench of ['mix','front','brew']){
+        const mix=bench!=='brew',work=mix?'mix':'brew'
         const product=game.products.find(p=>p.id===(mix?'matcha-hot':'latte-hot'))
         const prop=crewVessel(work,product)
+        root.userData.frontBowl=bench==='front'
+        if(root.userData.frontBowl)prop.position.copy(frontBowl)
         const p=root.position.clone(),q=p.clone(),tool=p.clone()
         const wrist=root.getObjectByName('LHand')
         const arms=['LForearm','LHand','RForearm','RHand'].map(name=>root.getObjectByName(name))
@@ -100,7 +102,7 @@ try {
           if(hit)collisions++
           gap=Math.max(gap,Math.abs(contacts[0]),Math.abs(contacts[1]))
         }
-        rows.push({id,work,twist,jump,collisions,gap,slip,stroke:high-low,lowest,shell,meanAngle,worstAngle})
+        rows.push({id,bench,work,twist,jump,collisions,gap,slip,stroke:high-low,lowest,shell,meanAngle,worstAngle})
       }
       person.dispose()
     }
@@ -118,7 +120,7 @@ try {
       assert(row.lowest>0 && row.shell>-.001,reason)
       assert(row.gap<.005,reason)
     }else assert(row.gap<.002,reason)
-    console.log('Verified staff',row.id,row.work,'for 36 frames, gaze error',row.meanAngle.toFixed(2),'degrees, no fingers in the drink')
+    console.log('Verified staff',row.id,row.bench,'for 36 frames, gaze error',row.meanAngle.toFixed(2),'degrees, no fingers in the drink')
   }
 } finally {
   await browser?.close()

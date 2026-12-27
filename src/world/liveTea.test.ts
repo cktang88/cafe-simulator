@@ -199,6 +199,33 @@ test('staff chill espresso beside the group and measure smoothies at the motor',
   }
 })
 
+test('hot whisked milk drinks stay by the wand when the staff rig leaves the camera',()=>{
+  for(const level of [0,1,2]){
+    const {g,o,actors,tea,stir}=setup(['matcha-hot'])
+    g.equipment.espresso.level=level
+    const j=o.bar!.find(k=>k.tool==='whisk')!
+    g.time=j.from+.05
+    const worker=g.staff[0]
+    const job=crewJobs(g,[worker],new Map()).get(worker.id)!
+    const expected=new T.Vector3(-.025,1.036,.445)
+      .applyAxisAngle(new T.Vector3(0,1,0),job.at.yaw)
+      .add(new T.Vector3(job.at.x,0,job.at.z))
+    assert(tea.sync())
+    const bowl=actors.getObjectByName('whisk-0-matcha')!
+    const at=()=>bowl.getWorldPosition(new T.Vector3())
+    assert(at().distanceTo(expected)<.002)
+    assert(stir(true))
+    assert(!bowl.visible)
+    assert(stir(false))
+    assert(bowl.visible)
+    o.assigned='player'
+    g.time+=.01
+    assert(tea.sync())
+    assert(at().z>3.55)
+    tea.dispose()
+  }
+})
+
 test('three busy assembly lanes show three distinct cups on the front counter',()=>{
   const {g,o,actors,tea}=setup(['latte-iced'])
   g.equipment.espresso.level=2
