@@ -13,6 +13,20 @@ import {distance,lane} from './castPath'
 import type {Role} from './people'
 import {seating} from './seating'
 
+// Check the closest point on each moving leaf at torso height. Allow for
+// 51 mm of timber, and for the offset of the grip near the leading edge.
+function doorClearance(p:T.Vector3,arrivals:T.Object3D,departures:T.Object3D){
+  if(Math.abs(p.z+8)>1.23||Math.abs(p.x)>1.26)return
+  for(const side of [-1,1]){
+    const r=(side<0?arrivals:departures).rotation.y
+    const x=p.x-side*.914,z=p.z+8
+    const along=-side*(x*Math.cos(r)-z*Math.sin(r)),normal=x*Math.sin(r)+z*Math.cos(r)
+    const timber=Math.hypot(along-T.MathUtils.clamp(along,0,.906),normal)-.052
+    const grip=Math.hypot(along-.845,normal-T.MathUtils.clamp(normal,-.133,.133))-.017
+    assert(Math.min(timber,grip)>.196,JSON.stringify({x:p.x,z:p.z,side,r,timber,grip}))
+  }
+}
+
 function fixture(g:Game=createGame(),quality=true,rigs='fmfmfmfmfmfmfmfm',wait?:Promise<void>) {
   const camera=new T.PerspectiveCamera()
   camera.position.set(0,1.5,.89)
@@ -110,6 +124,7 @@ test('one persistent actor joins the line, picks up, sits, rises and leaves thro
     for(let i=0;i<n*20;i++){
       const last=actor.position.clone()
       await run(.05)
+      for(const guest of seen())doorClearance(guest.position,arrivals,departures)
       const p=actor.position
       assert(p.distanceTo(last)<.145,'continuous walk')
       if(Math.abs(p.z+8)<.19){
@@ -519,7 +534,7 @@ test('a friend arrives with the ticket and keeps the same face after a sale and 
 test('a full room can clear the door after everyone stands at closing',async()=>{
   // A visitor who sidestepped past the first pavement turn used to turn
   // back across the flow, trapping everyone still in the exit lane.
-  const {cast,g,seats,seen}=fixture(createGame(7),true,'ffffmmmmffmmfmfm')
+  const {cast,g,seats,seen,arrivals,departures}=fixture(createGame(7),true,'ffffmmmmffmmfmfm')
   openDay(g)
   g.orders=[]
   g.guests=seats.slice(0,14).map((s,i)=>({
@@ -529,6 +544,7 @@ test('a full room can clear the door after everyone stands at closing',async()=>
     cast.sync()
     await Promise.resolve()
     cast.animate(.2,true,1)
+    for(const guest of seen())doorClearance(guest.position,arrivals,departures)
   }
   await step()
   assert.equal(seen().length,14)
@@ -664,6 +680,7 @@ test('a guest returning at the threshold clears the exit before walking back thr
   for(let i=0;i<340;i++){
     await run(.05)
     assert.equal(person,find(first.customer))
+    doorClearance(person.position,arrivals,departures)
     const {x,z}=person.position
     if(Math.abs(z+8)<.18){
       if(person.userData.activity==='outside'){

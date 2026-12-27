@@ -19,6 +19,7 @@ import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
 import {loading} from './readiness'
 import {castClock} from './castClock'
+import {automaticDoor} from './doorMotion'
 import {approaches,approachingPickup,walkSeconds} from './entrances'
 import {crewJobs,beginDuty,equipDuty,type CrewJob} from './crew'
 import {staffStep} from './activeCup'
@@ -86,9 +87,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
   const design=resolveDesign(g.decor.theme,g.decor.design)
   const floor=new FloorRoutes(g.decor.layout,g.decor.pieces,design.foliage)
   const people=new Map<string,Actor>(), tables=new Map<string,Seat[]>()
-  const leaves=['arrivals','departures'].map((name,i)=>({
-    leaf:l.actors.getObjectByName(name),side:i?1:-1,angle:0,
-  }))
+  const leaves=['arrivals','departures'].map((name,i)=>automaticDoor(l.actors.getObjectByName(name),i?1:-1))
   const direction=new T.Vector3(),lastLens=new T.Vector3()
   const stand=pickupStand(l.actors,g)
   const resets=dirtyTables(l.actors,g,seats)
@@ -504,7 +503,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     // Keep left on entry and right on exit. If a neighbor slows down, try
     // progressively wider sidesteps, bearing away from them before reversing.
     const straight=a.stage==='entering' ? -desired : Math.PI-desired
-    for(const angle of crossing?[0,straight,straight-.23,straight+.23,straight-.64,straight+.64]:[0,-.41,.41,-.84,.84,-1.27,1.27,-1.65,1.65]){
+    for(const angle of crossing?[0,straight,straight-.23,straight+.23,straight-.64,straight+.64,straight-1.27,straight+1.27,straight-Math.PI/2,straight+Math.PI/2]:[0,-.41,.41,-.84,.84,-1.27,1.27,-1.65,1.65]){
       const heading=desired+angle
       const p={x:a.x+step*Math.sin(heading),z:a.z+step*Math.cos(heading)}
       if(inside && !floor.clear(p,.18))continue
@@ -515,6 +514,16 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       // ticket changes to pickup while they are crossing the threshold.
       // Otherwise two people walking abreast can block the doorway.
       if(inside&&a.goal.kind!=='leave'&&exitTurn(p)&&!exitTurn(a))continue
+      // A side-step through the middle can clip the other leaf when
+      // only one door is open. Funnel toward the lane center before the
+      // sill, then give room to fan out after the handle has passed.
+      if(crossing){
+        const side=a.stage==='entering'?-1:1
+        const depth=(p.z+8)*side
+        const offset=p.x*side
+        if(offset<.25&&Math.hypot(offset,Math.max(0,Math.abs(depth)-.058))<.242)continue
+        if(p.z< -7.68&&p.z> -9.16&&offset>.528&&offset>=a.x*side)continue
+      }
       if(a.stage==='entering' && p.z> -9.17 && Math.abs(p.x-entry.x)>Math.max(.13,Math.abs(a.x-entry.x)))continue
       if(a.stage==='outside' && p.z> -9.17 && Math.abs(p.x-exit.x)>Math.max(.14,Math.abs(a.x-exit.x)))continue
       if(a.staff && (p.x< -4.17||p.x>1.97||p.z<.825||p.z>3.226))continue
@@ -849,6 +858,21 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
           changed=true
         }
       }
+      // Run both sensors on the same substeps as the walk. At fast forward
+      // a guest can enter and clear a sensor during a single rendered frame.
+      for(const door of leaves){
+        if(!door.leaf||!dt)continue
+        let approach=false,occupied=false
+        for(const a of people.values()){
+          if(a.staff||a.appear>now||Math.abs(a.x)>1.18)continue
+          const depth=(a.z+8)*door.side
+          const crossing=door.side<0 ? a.stage==='entering' : a.goal.kind==='leave'||a.stage==='outside'
+          // A returning guest can approach diagonally from the exit lane.
+          if(crossing&&depth>-.4&&depth<2.42&&(a.x*door.side>0||door.side<0))approach=true
+          if(a.x*door.side>0&&a.z>=-9.29&&a.z<=-7.68)occupied=true
+        }
+        if(door.advance(dt/steps,approach,occupied))changed=true
+      }
     }
     for(const a of people.values()){
       const visiting=faceTime>0&&a.name===dialogue&&!a.staff
@@ -859,20 +883,6 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       const reacting=visiting&&interrupted&&(dialogueAge<1.19||!!a.person?.root.userData.drinking)
       const active=answering||reacting
       if(display(a,active?faceTime:dt,playing||active,refocus,interrupted,sample))changed=true
-    }
-    for(const door of leaves){
-      if(!door.leaf)continue
-      let open=false
-      for(const a of people.values()){
-        const crossing=door.side<0 ? a.stage==='entering' : a.goal.kind==='leave'||a.stage==='outside'
-        if(crossing && a.appear<=now && Math.abs(a.z+8)<1.91 && a.x*door.side>0 && Math.abs(a.x)<1.18){open=true;break}
-      }
-      const fraction=T.MathUtils.clamp(door.angle+dt*(open?2.18:-1.17),0,1)
-      if(fraction!==door.angle){
-        door.angle=fraction
-        door.leaf.rotation.y=-door.side*1.48*smooth(fraction,0,1)
-        changed=true
-      }
     }
     dirty=false
     return changed
