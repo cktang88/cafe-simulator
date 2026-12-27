@@ -16,6 +16,7 @@ import {
   type Game, type House, type Role, type Station,
 } from '../../src/sim/index.ts'
 import {advanceMorning,openingPlan} from '../../src/sim/opening.ts'
+import {atRegister} from '../../src/sim/checkout.ts'
 import {cents} from '../../src/sim/common.ts'
 import {customerPortrait, neighborhoodIndex} from '../../src/sim/customers.ts'
 import {prepareToOpen} from '../../src/sim/recovery.ts'
@@ -103,7 +104,7 @@ function trade(g:Game,p:Strategy){
       for(const o of [...g.orders]){
         if(o.status==='ready')assert.equal(serveOrder(g,o.id),null)
       }
-      const next=g.orders.find(o=>o.status==='waiting')
+      const next=g.orders.find(atRegister)
       if(next&&!g.orders.some(o=>o.assigned==='player'))assert.equal(startOrder(g,next.id),null)
     }
     tick(g,p.owner?1:24*60/MINUTES_PER_SECOND)

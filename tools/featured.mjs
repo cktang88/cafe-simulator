@@ -5,6 +5,7 @@ import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {createGame,chooseEvent,money,MINUTES_PER_SECOND,takeOrders,tick,validateGame} from '../src/sim/index.ts'
+import {atRegister} from '../src/sim/checkout.ts'
 import {atBreak,projection} from '../src/sim/featured.ts'
 import {key} from '../src/state.ts'
 
@@ -105,7 +106,7 @@ try{
  // Bring the game close to the break with actual orders and paid pickups.
  for(let i=0;i<120&&shift.time<end-1;i++){
    if(shift.event)assert.equal(chooseEvent(shift,0),null)
-   const unpaid=shift.orders.find(o=>o.status==='waiting'&&o.paid===undefined)
+   const unpaid=shift.orders.find(atRegister)
    if(unpaid)assert.equal(takeOrders(shift,unpaid.id),null)
    tick(shift,Math.min(1,end-1-shift.time)/MINUTES_PER_SECOND)
  }

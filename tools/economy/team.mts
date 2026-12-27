@@ -7,6 +7,7 @@ import {
   refer,referralOffer,reliefRequest,schedule,serveOrder,setDaysOff,startOrder,
   tick,validateGame,type Game,
 } from '../../src/sim/index.ts'
+import {atRegister} from '../../src/sim/checkout.ts'
 import {cents} from '../../src/sim/common.ts'
 import {skills,trained} from '../../src/sim/coaching.ts'
 
@@ -75,7 +76,7 @@ function service(g:Game,p:Plan){
     // if a colleague clocks in while assembling a round.
     const solo=!g.staff.some(e=>onDuty(g,e))
     for(const o of [...g.orders])if(o.status==='ready')assert.equal(serveOrder(g,o.id),null)
-    const next=g.orders.find(o=>o.status==='waiting')
+    const next=g.orders.find(atRegister)
     if(solo&&next&&!g.orders.some(o=>o.assigned==='player'))assert.equal(startOrder(g,next.id),null)
     // Check at each real second while alone and every three otherwise.
     tick(g,solo||g.orders.some(o=>o.assigned==='player')?1:3)
