@@ -3,6 +3,7 @@ import * as T from 'three'
 import type {Brand} from '../sim'
 import type {InteriorDesign} from '../sim/design'
 import {box,canvasTex,group,line,mat,plane,random,shape} from './build'
+import {counterRoast} from './retailRoast'
 import {stamp} from './brand'
 import {lettering} from './retailCards'
 
@@ -49,14 +50,20 @@ export function print(d:InteriorDesign,brand:Brand,kind:'logo'|'coffee'|'poster'
     c.fillStyle=d.paper
     c.fillRect(0,0,512,512)
     border(c,d)
-    stamp(c,{...brand,color:readable(d.paper,brand.color)},256,kind==='poster'?192:kind==='coffee'?193:256,kind==='poster'?115:kind==='coffee'?101:168)
+    const coffee=kind==='coffee'
+    stamp(c,{...brand,color:readable(d.paper,brand.color)},256,coffee?186:kind==='poster'?192:256,
+      coffee?119:kind==='poster'?115:168)
     if(kind!=='logo'){
       c.textAlign='center'
       c.fillStyle=readable(d.paper,d.ink)
-      c.font='bold 57px '+lettering(d)
-      c.fillText(kind==='coffee'?'House roast':brand.name,256,367,410)
-      c.font='bold 20px "DM Sans Variable", sans-serif'
-      c.fillText(kind==='coffee'?'W H O L E   B E A N     /     2 5 0  g':'C O F F E E     &     B A K E S',256,416)
+      if(coffee){
+        c.fillRect(29,298,454,134)
+        c.fillStyle=readable(readable(d.paper,d.ink),d.paper)
+      }
+      c.font='bold '+(coffee?70:57)+'px '+lettering(d)
+      c.fillText(coffee?'House roast':brand.name,256,coffee?366:367,410)
+      c.font='bold '+(coffee?25:20)+'px "DM Sans Variable", sans-serif'
+      c.fillText(coffee?'W H O L E   B E A N    /    2 5 0 g':'C O F F E E     &     B A K E S',256,coffee?407:416)
     }
     const rand=random(32)
     c.fillStyle='#734b29'
@@ -69,7 +76,7 @@ export function print(d:InteriorDesign,brand:Brand,kind:'logo'|'coffee'|'poster'
 // Product purchases occupy the rack. Empty bays hold reusable packing supplies
 // and shop artwork so an empty bottle or mug never masquerades as stock.
 export function packaging(d:InteriorDesign,brand:Brand) {
-  const kraft=mat(0xc9945f,.86), seam=mat(0x735231,.91)
+  const kraft=mat(0xb67d4c,.86), seam=mat(0x735231,.91)
   const paper=mat(d.paper,.86), foil=mat(d.metal,.42,.49), ink=mat(d.ink,.75)
   const bagLabel=print(d,brand,'coffee'), sticker=print(d,brand,'logo')
 
@@ -136,5 +143,5 @@ export function packaging(d:InteriorDesign,brand:Brand) {
       for(let j=-1;j<=1;j++)bag(parent,x+j*.193,y,.146,.521)
     }
   }
-  return {roast,bag,gift,printStand,supply}
+  return {roast,counterRoast:counterRoast(bagLabel,foil,seam,paper,kraft),bag,gift,printStand,supply}
 }

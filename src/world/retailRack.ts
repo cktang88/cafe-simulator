@@ -17,8 +17,9 @@ export function retailRack(parent:T.Group,m:Palette,brand:Brand,stock:Goods,card
   frame(fixture,m)
   foliage(fixture,m)
   for(let i=0;i<4;i++){
-    wrap.roast(fixture,-.168+i*.169,2.081,.124,.061*(i-1),.284-i*.009,i%2===0)
-    shade(fixture,-.168+i*.169,2.0805,.124,.209,.159,.73,.52)
+    const z=[.121,.142,.127,.114][i]
+    wrap.counterRoast(fixture,-.168+i*.169,2.081,z,[.132,-.083,.059,-.175][i],.269+.008*Math.cos(i*3.81),i%2===0)
+    shade(fixture,-.168+i*.169,2.0805,z,.209,.159,.73,.52)
   }
   bays.forEach(([x,y],i)=>cards.mount(fixture,6+i,x,i<3?1.112:y-.014,i===4?.262:.282,i<3?.699:.82,0,0))
   cards.mount(fixture,11,-.708,1.446,.282,.82,0,0)
