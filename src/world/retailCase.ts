@@ -43,6 +43,20 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
     const light=box(root,strip,1.755,barY+.129+.241*tier,-.3,1.029,.005,.011)
     light.castShadow=false
   }
+  // Edge channels and shelf clips at the real glazing joints.
+  for(const side of [-1,1]){
+    const x=1.755+side*.55
+    box(root,m.brass,x,barY+.622,-.022,.016,.014,.574)
+    box(root,m.brass,x,barY+.093,-.022,.017,.019,.576)
+    for(const sign of [-1,1]){
+      for(const y of [.137,.378,.619]){
+        box(root,m.brass,x,barY+y,-.022+sign*.29,.025,.027,.024,.002)
+        box(root,m.iron,x,barY+y-.011,-.022+sign*.29,.0253,.002,.0246)
+      }
+    }
+  }
+  box(root,m.brass,1.755,barY+.092,-.312,1.104,.014,.012)
+  box(root,m.brass,1.755,barY+.071,-.347,1.142,.004,.004)
   for(let i=0;i<6;i++){
     const {x,y,z}=tray(i)
     supplies.push(spare(parent,i,x,y,z))
@@ -67,9 +81,16 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
     tags.push(ticket)
     for(const sign of [-1,1]){
       const end=z+sign*.222
-      box(ticket,m.brass,x,y+.002,end,.052,.004,.031,.001)
+      // House timber covers the wide brass clip when there's no price
+      // ticket. Staff pull the trays from the open side of the case.
+      box(root,m.trim,x,y-.004,end+sign*.015,.326,.043,.011,.002)
+      box(root,m.brass,x,y+.016,end+sign*.015,.325,.003,.012)
+      if(sign>0){
+        for(const s of [-1,1])box(root,m.brass,x+s*.101,y-.006,end+.027,.008,.009,.019)
+        box(root,m.brass,x,y-.006,end+.036,.21,.008,.008,.002)
+      }
       const guest=sign<0
-      labels.mount(ticket,i,x,y-(guest?.008:.005),end+sign*.021,guest?.99:.79,guest?Math.PI:0,-.19)
+      labels.mount(ticket,i,x,y-(guest?.006:.004),end+sign*(guest?.029:.043),guest?.99:.79,guest?Math.PI:0,-.13)
     }
     batch(ticket)
   }

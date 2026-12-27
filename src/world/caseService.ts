@@ -3,7 +3,7 @@ import {readable} from '../design/contrast'
 import type {Brand} from '../sim'
 import type {Palette} from './interior'
 import {stamp} from './brand'
-import {batch,box,canvasTex,group,lathe,line,plane,random,shade,shape} from './build'
+import {batch,batchContacts,box,canvasTex,group,lathe,line,plane,random,shade,shape} from './build'
 
 // Reusable service supplies occupy unused bays. They carry the shop stamp
 // but no price tags. None are edible or counted as retail inventory.
@@ -113,23 +113,23 @@ export function caseService(m:Palette,brand:Brand){
   return function spare(parent:T.Group,i:number,x:number,y:number,z:number){
     const g=group(parent,x,y+.0013,z)
     g.name='Service bay '+i
-    const queueSide=i===0||i===2||i===3
-    if(queueSide){
+    if(i===0||i===2||i===3){
       const angle=i===2?-.05:.068
       carton(g,0,0,0,angle,i===2)
       carton(g,-.004,.07,.004,-.037,i!==2)
-      shade(g,0,0,0,.338,.268,.65,.59)
+      shade(g,0,0,0,.338,.268,.78,.64)
     }else{
       const shelf=i>=3
       bags(g,.001,.113,.023)
       if(shelf){
         plates(g,.039,-.082,5)
-        tongs(g,-.082,-.013,.11)
+        tongs(g,-.09,-.055,.028)
       }else plates(g,0,-.079,7)
-      shade(g,0,0,.113,.344,.175,.67,.58)
+      shade(g,0,0,.113,.344,.175,.78,.64)
       shade(g,shelf?.039:0,0,-.082,.206,.206,.78,.64)
     }
     batch(g,true)
+    batchContacts(g)
     return g
   }
 }
