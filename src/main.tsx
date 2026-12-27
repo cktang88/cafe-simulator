@@ -119,7 +119,7 @@ function App(){
  useEffect(()=>{
    if(!arrival)return
    if(!opening){arrived(undefined);return}
-   const timer=window.setTimeout(()=>arrived(undefined),5500)
+   const timer=window.setTimeout(()=>arrived(undefined),25000)
    return ()=>window.clearTimeout(timer)
  },[arrival,opening])
  const live=g.phase==='open'||g.phase==='closing'
