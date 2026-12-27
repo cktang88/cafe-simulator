@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {cupProblem,taste} from './cupCheck'
+import {cupProblem,quickConcern,taste} from './cupCheck'
 import {finishOrder,startOrder,createGame,openDay,validateGame} from './index'
 import {preparation,techniqueScore} from './preparation'
 
@@ -75,4 +75,36 @@ test('holding a drink for pickup matters in the weather, including after reload'
     assert.equal(cupProblem(copy,copy.orders[0],false),concern)
     assert.deepEqual(g,copy)
   }
+})
+
+test('rushes and a worn bar affect quick prep, with protection from rehearsal and readback',()=>{
+  const g=createGame(40)
+  openDay(g)
+  const o=g.orders[0], p=g.products.find(p=>p.id===o.items[0].productId)!
+  assert.equal(p.id,'latte-hot')
+  const failures=()=>{
+    let n=0
+    for(let i=1;i<=3000;i++){
+      o.id='order-'+i
+      if(quickConcern(g,o,p,true))n++
+    }
+    return n
+  }
+  assert.equal(failures(),0)
+  o.patience=30
+  const quiet=failures()
+  assert(quiet>0&&quiet<40)
+  g.orders.push(...Array.from({length:5},()=>({...o})))
+  const busy=failures()
+  assert(busy>quiet*3)
+  g.equipment.espresso.condition=15
+  const worn=failures()
+  assert(worn>busy&&worn<400)
+  g.today.tasting={espresso:p.id,cups:1,cost:.68}
+  const rehearsed=failures()
+  assert(rehearsed<worn&&rehearsed>0)
+  o.reply='confirm'
+  assert(failures()<rehearsed)
+  o.precision=.8
+  assert.equal(failures(),0)
 })

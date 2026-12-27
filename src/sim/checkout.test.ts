@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {atRegister,collectAt,heldPayments} from './checkout'
+import {atRegister,callAgain,collectAt,heldPayments,missed,missesCall} from './checkout'
+import {quickConcern} from './cupCheck'
+import {counterLine} from './dialogue'
 import {arrive} from './customers'
 import {cents} from './common'
 import {takeLine} from './barFlow'
@@ -108,4 +110,43 @@ test('an unpaid guest may leave the line, the same guest paid stays for a slow o
     assert.equal(shop.money,cents(before+o.total+shop.today.tips))
     assert(validateGame(shop))
   }
+})
+
+test('a second call gets the right visitor off the phone before a short espresso cools',()=>{
+  const g=line()
+  g.orders.splice(1)
+  const o=g.orders[0],p=g.products.find(p=>p.id===o.items[0].productId)!
+  o.activity='phone'
+  g.weather='Cold'
+  // Find a naturally distracted visitor, without forcing a stale cup.
+  for(let i=0;i<1000;i++){
+    o.id='order-'+ ++g.sequence
+    if(missesCall(g,o,0)&&!quickConcern(g,o,p,true)&&collectAt({...o,missedCall:true})>12)break
+  }
+  assert.equal(startOrder(g,o.id),null)
+  tick(g,(o.readyAt-g.time+3.2)/MINUTES_PER_SECOND)
+  assert(missed(g,o))
+  const later=structuredClone(g)
+  assert(validateGame(later))
+  assert(collectAt(o)>g.time+8)
+  callAgain(g,o)
+  assert(!missed(g,o))
+  assert.match(counterLine(g,o),/phone/)
+  const when=o.calledBackAt
+  tick(g,.1)
+  callAgain(g,o)
+  assert.equal(o.calledBackAt,when)
+  assert.ok(validateGame(JSON.parse(JSON.stringify(g))))
+  assert(!validateGame({...g,orders:[{...o,calledBackAt:g.time+.01}]}))
+  assert(!validateGame({...g,orders:[{...o,missedCall:undefined}]}))
+  tick(g,1)
+  assert.equal(g.today.served,1)
+  assert.equal(g.visits[o.customer].concern,undefined)
+  assert.equal(g.today.waste,0)
+  tick(later,14)
+  assert.equal(later.visits[o.customer].concern,'cool')
+  assert.equal(later.visits[o.customer].remedy,'remake')
+  assert.equal(later.today.sales,g.today.sales)
+  assert.equal(later.today.served,1)
+  assert(later.today.waste>0)
 })

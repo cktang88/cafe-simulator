@@ -60,6 +60,8 @@ function resolve(g:Game,o:Order,p:Product,concern:Concern,choice:Remedy,employee
       respondToNoise(g)
     }
   }
+  delete o.missedCall
+  delete o.calledBackAt
   o.concern=concern
   o.remedy=choice
   log(g,o.customer+' · “'+spoken(concern)+'”')

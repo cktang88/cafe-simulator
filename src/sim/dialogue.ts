@@ -1,4 +1,4 @@
-import {waitPressure} from './checkout'
+import {missed,waitPressure} from './checkout'
 import {acknowledgment,brief,familiarVoice,firstVoice,particularRequest} from './voice'
 import {lineRequest} from './round'
 import {recognitionLine,remembers} from './familiar'
@@ -148,6 +148,10 @@ export function guestLine(g:Game,o:Order):string{
   if(o.remedy==='credit')return hurry(o)?'Thanks. I need to get going.':'All right. Thanks for taking something off.'
   const concern=cupProblem(g,o,character(o)==='particular')
   if(concern)return spoken(concern)
+  if(o.calledBackAt!==undefined)return o.activity==='call'||o.activity==='phone'?
+    'Sorry, I was on my phone. Thanks for calling again.':
+    o.party>1?'We both thought the other one had it. Thanks!':'That’s me. Sorry, I missed it the first time.'
+  if(missed(g,o))return o.party>1?'Did you hear them call our name?':'Was that my name?'
   const elapsed=waitPressure(g,o)
   if(elapsed>.86&&o.status==='ready')return 'Is that mine? I really need to get going.'
   if(elapsed>.77)return o.takeaway?'Any idea how much longer?':'I’ve been waiting a while. Did my order go through?'
@@ -165,7 +169,7 @@ export function guestLine(g:Game,o:Order):string{
 // The spoken response survives a second tap on the same ticket. A new
 // question or a thank-you at pickup replaces that earlier response.
 export function counterLine(g:Game,o:Order){
-  if(o.answer&&!o.remedy&&!cupProblem(g,o,character(o)==='particular'))return o.answer
+  if(o.answer&&!o.missedCall&&!o.remedy&&!cupProblem(g,o,character(o)==='particular'))return o.answer
   return guestLine(g,o)
 }
 

@@ -1,5 +1,5 @@
 import {rememberUsual} from './usual'
-import {atRegister,charge,checkOut,handedOff,collectAt,waitPressure} from './checkout'
+import {atRegister,charge,checkOut,missesCall,handedOff,collectAt,waitPressure} from './checkout'
 import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
 import {shiftStart,shiftEnd} from './callOut'
@@ -10,7 +10,7 @@ import { meet, remembers } from './familiar'
 import { departing } from './party'
 import { focusSpot } from './tables'
 import { character, satisfaction } from './dialogue'
-import { amountDue, complaint, cupProblem, taste } from './cupCheck'
+import { amountDue, complaint, cupProblem, quickConcern, taste } from './cupCheck'
 import { crewCheck, makeRight } from './remake'
 import { atmosphere, respondToNoise, seatingTime } from './house'
 import { comfort, onDuty } from './business'
@@ -458,6 +458,10 @@ export function processOrders(g: Game): void {
         if(!crewCheck(g,order,employeeOn(g,order)!))serveOrder(g,order.id)
         continue
       }
+      const lead=g.products.find(p=>p.id===order.items[0].productId)!
+      const issue=quickConcern(g,order,lead,character(order)==='particular')
+      if(issue)order.concern=issue
+      else if(missesCall(g,order,atmosphere(g).noise))order.missedCall=true
     }
     if (atRegister(order) && g.time >= order.arrivedAt + order.patience) lose(g, order, false)
     if(order.status==='ready'&&g.time>=collectAt(order)){

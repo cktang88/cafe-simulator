@@ -364,6 +364,9 @@ function validTicket(g: Game, o: Order): boolean {
       item.productId!==plan.productId||item.name!==plan.name||item.price!==plan.price||o.modifier!==plan.modifier)return false
   }
   if (cents(total) !== o.total || !sameAmounts(o.ingredients,recipe)) return false
+  if(o.missedCall!==undefined&&(o.missedCall!==true||o.status!=='ready'||o.remedy||o.concern||
+    !drinks||o.preorder||o.patience===60))return false
+  if(o.calledBackAt!==undefined&&(!o.missedCall||!numeric(o.calledBackAt,o.readyAt,g.time)))return false
   if(o.checkoutAt!==undefined&&(o.status!=='waiting'||o.paid!==undefined||o.passed||
     !numeric(o.checkoutAt,g.time,g.time+22)))return false
   if(o.batchAt!==undefined&&(o.status!=='waiting'||(o.paid===undefined&&o.checkoutAt===undefined)||

@@ -68,9 +68,33 @@ export function handedOff(g:Game,o:Order){
   }
 }
 
+// The guest hears a name over the actual room. Persist the result at
+// completion so a later change in the music or another order can't
+// retroactively change it. No penalty for a device's mute setting.
+export function missesCall(g:Game,o:Order,noise:number){
+  if(o.remedy||o.concern||o.preorder||o.patience===60||!Object.keys(o.ingredients).length)return false
+  const attention=o.activity==='call'?.128:o.activity==='phone'?.048:o.activity==='laptop'?.028:
+    o.party>1?.029:o.activity==='read'?.022:.006
+  const chance=(attention+Math.max(0,noise-.3)*.042)*(o.engaged?.55:1)
+  return preferenceRoll(o.customer+' '+o.id,3442+g.day)<chance
+}
+
+export function missed(g:Game,o:Order){
+  return !!o.missedCall&&o.calledBackAt===undefined&&g.time>=o.readyAt+3
+}
+
+export function callAgain(g:Game,o:Order){
+  if(!o.missedCall||o.calledBackAt!==undefined||o.status!=='ready'||!g.orders.includes(o))return
+  o.calledBackAt=g.time
+}
+
 // Once their name has been called guests come over on their own. Parties
 // take a little longer. Give a guest with a complaint time to be heard.
 export function collectAt(o:Order){
+  if(o.missedCall&&!o.remedy){
+    const back=o.readyAt+8.5+6.5*preferenceRoll(o.customer+' '+o.id,625)
+    return Math.min(back,(o.calledBackAt??Infinity)+1.35)
+  }
   const concern=o.concern&&!o.remedy
   return o.readyAt+(concern?12:2.5+(o.party-1)*.4+1.65*preferenceRoll(o.customer,626))
 }
@@ -82,5 +106,6 @@ export function waitPressure(g:Game,o:Order){
   const paid=o.paidAt??o.startedAt
   const line=(paid-o.arrivedAt)/o.patience
   const expected=3+1.25*(o.party-1)+(o.remedy==='remake'?3:0)
-  return .77*line+Math.max(0,g.time-paid-expected)/Math.max(15,o.patience)
+  const wait=o.missedCall?Math.min(o.readyAt,g.time):g.time
+  return .77*line+Math.max(0,wait-paid-expected)/Math.max(15,o.patience)
 }

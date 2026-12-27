@@ -125,10 +125,29 @@ export function staffConcern(g:Game,o:Order,p:Product,e:Employee,exacting:boolea
   const learned=trained(e,drinkStation(p)==='espresso'?'coffee':'drinks')
   const chance=(learned?.72:1)*base*(1.55-skill)*(e.role==='barista'?.75:1)*(exacting?2:1)*check
   if(preferenceRoll(o.customer+' '+o.id,809+g.day)>=chance)return
+  return fault(o,p)
+}
+
+function fault(o:Order,p:Product):Concern{
   if(o.modifier==='Light ice')return 'icy'
   if(o.modifier==='Extra hot')return 'cool'
   if(p.base==='smoothie'||p.base==='frappe')return 'chunky'
   if(p.base==='matcha'||p.base==='matcha-tonic'||p.base==='cocoa')return 'lumpy'
   if(p.temp==='hot'&&(p.ingredients.milk||p.ingredients.oat))return 'cool'
   return p.ingredients.tea?'bitter':'weak'
+}
+
+// Quick prep follows the same care and wear rules as the rest of the bar.
+// Manual work already uses the measured dose, draw and heat. A remake
+// completes the recovery and never starts a loop of replacement cups.
+export function quickConcern(g:Game,o:Order,p:Product,exacting:boolean):Concern|undefined{
+  if(!p.temp||o.patience===60||o.precision!==null||o.remedy||o.concern)return
+  const worn=1-g.equipment[drinkStation(p)].condition/100
+  const rush=Math.min(5,g.orders.filter(q=>q!==o&&q.status!=='ready').length)
+  const hours=(g.time-g.openHour*60)/60
+  const fatigue=Math.max(0,Math.min(5,hours-6))
+  const rehearsed=g.today.tasting?.[drinkStation(p)]===p.id&&hours<2
+  const chance=(.003+.005*rush+.035*worn*worn+.003*fatigue)*(exacting?1.72:1)*
+    (o.reply==='confirm'?.4:1)*(rehearsed?.52:1)
+  return preferenceRoll(o.customer+' '+o.id,2153+g.day)<chance?fault(o,p):undefined
 }
