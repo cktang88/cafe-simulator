@@ -1,7 +1,7 @@
 import {phoneStatus} from '../sim/phone'
 import {carryHours,slowFrom} from '../sim/ownerShift'
 import {utilities,utilityRate} from '../sim/openCosts'
-import {shiftWage} from '../sim/payroll'
+import {shiftWage,weeklyWage} from '../sim/payroll'
 import {WorkingWeek} from './WorkingWeek'
 import {onRota,resting} from '../sim/week'
 import {Introduction} from './Introduction'
@@ -49,6 +49,7 @@ const itemCount=(n:number)=>n.toLocaleString('en-US')+(n===1?' item':' items')
 
 function ShiftChoice({offer:q,person,recruit,shop}:{offer:ShiftOffer;person:Employee;recruit:Recruit;shop:boolean}){
   const title=q.rush?'Rush hire':'Hire'
+  const weekly=cash(weeklyWage(person.wage,7*(q.end-q.start)))
   const hours=timeLabel(q.start)+' – '+timeLabel(q.end)
   const n=shop?q.breakEven:q.items
   const count=itemCount(n)
@@ -56,12 +57,13 @@ function ShiftChoice({offer:q,person,recruit,shop}:{offer:ShiftOffer;person:Empl
   const note=shop?' to break even today.':' to cover wages.'
   return <button type="button" className="mg-primary" data-purchase data-rush={q.rush||undefined}
     aria-label={title+' '+person.name+' · '+cash(q.wages)+' · '+hours}
-    aria-description={'Hire for a repeating shift. '+(Number.isFinite(n)?'About '+count+note:'No margin to cover wages.')+
+    aria-description={'Hire daily at '+weekly+' per full week. '+(Number.isFinite(n)?'About '+count+note:'No margin to cover wages.')+
       (q.over?' '+cash(q.over)+' over today’s budget.':'')}
     onClick={()=>recruit(q)}>
     <b>{title} · {cash(q.wages)}</b>
     <span>{hours}</span>
     <span>{cover}</span>
+    <span>{weekly}/week</span>
     {q.wages>(q.end-q.start)*person.wage&&<span>Includes overtime</span>}
     {q.over>0&&<span className="offer-over">{cash(q.over)} over budget</span>}
   </button>
@@ -286,7 +288,7 @@ export function Staff({game, change, go}: PanelProps) {
       <strong>{cash(projectedWages(game))} wages</strong>
       <LinkButton onClick={()=>go('hours')}>{timeLabel(game.openHour)} – {timeLabel(game.closeHour)}</LinkButton>
     </div>
-    <p className="mg-copy">{game.phase==='planning' ? 'Paid at close. Staff keep tips and earn time and a half after 40h each week.' :
+    <p className="mg-copy">{game.phase==='planning' ? 'New hires work daily. Adjust days after hiring. Staff keep tips and earn time and a half after 40h each week.' :
       'Change shifts and hire before opening. Late tickets add paid minutes.'}</p>
     {remaining!==null && remaining<0 && <button type="button" className="mg-link mg-warn" onClick={()=>go('finance')}>
       {cash(-remaining)} over today’s budget · Review

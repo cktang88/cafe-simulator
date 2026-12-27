@@ -82,6 +82,8 @@ try{
   await load(g)
   assert.match(await option(jo).innerText(),/48[\s\S]*12 items/)
   assert.match(await option(jo,false).innerText(),/128[\s\S]*32 items/)
+  assert.match(await option(jo,false).innerText(),/\$1,024\/week/)
+  assert.match(await option(jo).innerText(),/\$336\/week/)
   await sweep('apply',option(jo))
   const before=await read()
   await button('Whole café').tap()
