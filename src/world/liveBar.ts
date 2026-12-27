@@ -3,6 +3,7 @@ import type {Game,Order,Product} from '../sim'
 import {pouring,type BarJob} from '../sim/barFlow'
 import {canPaint} from '../paint'
 import {cupRecipe} from './activeCup'
+import {panelReflection,type MirrorCup} from './liveReflection'
 import {batch,box,cyl,dispose,group,lathe,line,mat,place,shade,shape,vec} from './build'
 import {barLayout,coffeeAnchors} from './barLayout'
 import {espressoSpout,espressoTrayY} from './barMachine'
@@ -103,7 +104,9 @@ function receivingCup(parent:T.Group,g:Game,p:Product,toGo:boolean,single:boolea
     disk.scale.x=disk.scale.z=r
     return h+.001
   }
-  return {root,fill,shot,seal}
+  const reflection:MirrorCup={foot:base,rim,height:lip,dish:profile.saucer*.001,
+    handle:!paper&&profile.handled,glaze:profile.glaze}
+  return {root,fill,shot,seal,reflection}
 }
 
 function extraShot(order:Order,job:BarJob){
@@ -146,6 +149,7 @@ function pump(root:T.Group,g:Game,x:number){
     }
     const f=fraction(j,time)
     jet(next.fill(f),f,next.shot)
+    return next.reflection
   }
 }
 
@@ -193,6 +197,7 @@ export function liveBar(actors:T.Group,g:Game,x:number,y:number){
   const {jug,grinder}=coffeeAnchors(level)
   const root=group(actors,x,y,0)
   root.name='Running coffee bar'
+  const reflect=panelReflection(root,level)
   const heads=barLayout(level).groups.map(mm=>pump(root,g,mm*.001))
   const steamers=level?[milkWand(root,jug),milkWand(root,-jug)]:[milkWand(root,jug)]
   const grind=mill(root,grinder)
@@ -218,7 +223,7 @@ export function liveBar(actors:T.Group,g:Game,x:number,y:number){
     }
     const running=dose>=0||lanes.some(Boolean)||milk.some(p=>p>=0)
     if(!running&&!busy)return false
-    heads.forEach((draw,i)=>draw(lanes[i],i,g.time))
+    heads.forEach((draw,i)=>reflect(i,draw(lanes[i],i,g.time)))
     steamers.forEach((draw,i)=>draw(milk[i]))
     grind(dose,single)
     busy=running

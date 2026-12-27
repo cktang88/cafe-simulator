@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Group,Mesh} from 'three'
+import {Group,Mesh,type ShaderMaterial,type BufferGeometry} from 'three'
 import {createGame,openDay,startBatch,defaultHouse} from '../sim'
 import {arrive} from '../sim/customers'
 import {barPlan,espressoHeads,pouring} from '../sim/barFlow'
@@ -82,13 +82,24 @@ test('a ticket change at a frozen time only releases the affected head',()=>{
   const heads=actors.children[0].children.filter(m=>m.name==='Extraction')
   assert(service.sync())
   assert(heads.every(h=>h.visible))
+  const panel=actors.getObjectByName('Backplate reflections') as Mesh<BufferGeometry,ShaderMaterial>
+  assert(panel.visible)
+  const cups=panel.material.uniforms.cups.value
+  assert.equal(cups[2].x,.248)
+  assert(cups[1].w>.05)
   const removed=g.orders.splice(1,1)[0]
   assert(service.sync())
   assert.deepEqual(heads.map(h=>h.visible),[true,false,true])
+  assert.equal(cups[1].w,0)
+  assert(cups[2].w>.05)
   assert(!service.sync())
   g.orders.push(removed)
   assert(service.sync())
   assert(heads.every(h=>h.visible))
+  assert(cups[1].w>.05)
+  g.orders=[]
+  assert(service.sync())
+  assert(!panel.visible)
   service.dispose()
 })
 
