@@ -2,9 +2,10 @@ import * as T from 'three'
 import type {Employee,Game,Order,Product} from '../sim'
 import {drinkStation} from '../sim/equipment'
 import {planStaff,ringing} from '../sim/service'
-import {activeCup,cupRecipe} from './activeCup'
+import {activeCup,cupRecipe,cupRequest} from './activeCup'
+import {finishCup,type FinishingCup} from './carryOrder'
 import {assembleAtBar,bakeSlot,needsWand,usesBlender,toolTask,type ToolTask} from './servicePoints'
-import {batch,cyl,dispose,lathe,line,mat,rod} from './build'
+import {batch,cyl,dispose,lathe,line,mat} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
 import type {Work} from './people'
 import {tray,bowl,frontBowl,whiskTip,whiskAxis} from './workPose'
@@ -13,7 +14,7 @@ import {coldTools} from './coldTools'
 import {setupTools} from './setupTools'
 import type {Pose} from './seating'
 
-export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product;task?:ToolTask}
+export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product;task?:ToolTask;finish?:FinishingCup}
 const front=(x:number,yaw=0):Pose=>({x,z:.994,yaw:Math.PI+yaw})
 const near=(p:Pose)=>({...p,z:.833})
 const till=near(front(.814,-.11))
@@ -161,7 +162,12 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     else work=job&&job.tool!=='finish'?'tend':'brew'
     const step=stage??(!staging?job:undefined)
     const task=work==='tend'&&step&&at===places[0]?packing??toolTask(g,order,step,product):undefined
-    jobs.set(employee.id,{at,work,product,ticket:order.id,task})
+    const finish=work==='brew'?{
+      shop:{brand:g.brand,decor:g.decor},
+      request:{takeaway:order.takeaway,chairs:order.chairs},
+      modifier:cupRequest(order,job?.cup??last?.cup??0),
+    }:undefined
+    jobs.set(employee.id,{at,work,product,ticket:order.id,task,finish})
     taken.add(at)
   }
   // A cashier reads the next ticket aloud. A free barista can move
@@ -242,10 +248,15 @@ export function equipDuty(root:T.Group,job?:CrewJob,held?:T.Group){
     held.userData.follow(pastry)
     return held
   }
-  if((work==='mix'||work==='brew')&&workBlend>=.89&&p?.temp){
-    if(held?.name!==work+'-'+p.id){
+  if(job&&(work==='mix'||work==='brew'&&job.finish)&&workBlend>=.89&&p?.temp){
+    const finish=job.finish
+    if(held?.name!==work+'-'+p.id||held.userData.ticket!==job.ticket||
+      held.userData.modifier!==finish?.modifier||held.userData.toGo!==finish?.request.takeaway){
       if(held)dispose(held)
-      held=crewVessel(work,p)
+      held=crewVessel(p,finish)
+      held.userData.ticket=job.ticket
+      held.userData.modifier=finish?.modifier
+      held.userData.toGo=finish?.request.takeaway
       root.add(held)
     }
     if(work==='mix'&&whiskOffset){
@@ -259,23 +270,15 @@ export function equipDuty(root:T.Group,job?:CrewJob,held?:T.Group){
 
 // The rig solver targets the two edges of the tray or mixing bowl. Build
 // only the vessel currently in use after both hands have reached the prop.
-export function crewVessel(work:'brew'|'mix',p:Product){
-  const root=new T.Group(),glaze=mat(0xe8ddc3,.19)
-  const liquid=mat(hex(drinkBlend(p).top),.3)
-  root.name=work+'-'+p.id
-  if(work==='brew'){
+export function crewVessel(p:Product,finish?:FinishingCup){
+  const root=new T.Group()
+  root.name=(finish?'brew-':'mix-')+p.id
+  if(finish){
     root.position.copy(tray)
     lathe(root,mat(0x805033,.39),[[0,-.008],[.08,-.008],[.099,.002],[.097,.008],[.076,0],[0,0]],24)
-    if(p.temp==='hot'){
-      lathe(root,glaze,[[.024,0],[.03,.002],[.04,.018],[.045,.049],[.045,.078],[.041,.078],[.04,.059]],20)
-      line(root,glaze,[[.043,.061,0],[.066,.063,0],[.067,.032,0],[.04,.02,0]],.0048,6,8)
-      cyl(root,liquid,0,.067,0,.042,.004,.042,18)
-    }else{
-      lathe(root,glaze,[[.03,0],[.034,.003],[.044,.129],[.046,.131],[.046,.134],[.041,.134]],20)
-      cyl(root,liquid,0,.128,0,.043,.005,.043,18)
-      rod(root,glaze,[0,.122,0],[-.026,.197,.012],.003,.003,8)
-    }
+    finishCup(root,p,finish)
   }else{
+    const glaze=mat(0xe8ddc3,.19),liquid=mat(hex(drinkBlend(p).top),.3)
     root.position.copy(bowl)
     lathe(root,glaze,[[.037,0],[.04,.004],[.04,.011],[.065,.023],[.074,.042],[.076,.095],[.07,.095],[.068,.069]],24)
     cyl(root,liquid,0,.078,0,.071,.004,.071,22)

@@ -119,7 +119,8 @@ try{
     assert.deepEqual(errors,[])
     assert.equal(report.activity,'waiting',id)
     assert(report.visible,id+' outside the frame')
-    if(!['whisk','filter','tea'].includes(report.kind)){
+    if(report.kind==='finish')assert.equal(report.work,'brew',id)
+    else if(!['whisk','filter','tea'].includes(report.kind)){
       assert.equal(report.task,report.kind==='ice'?'assemble':report.kind,id)
       assert(report.handBlend>.9,id+' missed the grip')
     }

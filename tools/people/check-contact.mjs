@@ -36,7 +36,7 @@ try {
       for(const bench of ['mix','front','brew']){
         const mix=bench!=='brew',work=mix?'mix':'brew'
         const product=game.products.find(p=>p.id===(mix?'matcha-hot':'latte-hot'))
-        const prop=crewVessel(work,product)
+        const prop=crewVessel(product,mix?undefined:{shop:game,request:{takeaway:false},modifier:''})
         root.userData.frontBowl=bench==='front'
         if(root.userData.frontBowl)prop.position.copy(frontBowl)
         const p=root.position.clone(),q=p.clone(),tool=p.clone()

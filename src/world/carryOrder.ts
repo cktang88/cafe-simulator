@@ -62,7 +62,17 @@ function clearWall(){
 // cup dimensions. From the aisle, the swirls of milk distinguish iced
 // matcha from the coffee in the next guest's hands.
 type DrinkLine={p:Product;modifier:string;qty:number}
-function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,snack:boolean){
+type Shop=Pick<Game,'brand'|'decor'>
+type Request=Pick<Order,'takeaway'|'chairs'>
+
+// Before an order can go to pickup, each serving is finished on its
+// own. Keep the lid, modifiers and glazed tableware identical at both.
+export type FinishingCup={shop:Shop;request:Request;modifier:string}
+export function finishCup(parent:T.Group,p:Product,{shop,request,modifier}:FinishingCup){
+  cups(parent,shop,request,[{p,modifier,qty:1}],1,false)
+}
+
+function cups(parent:T.Group,g:Shop,order:Request,lines:DrinkLine[],count:number,snack:boolean){
   const toGo=order.takeaway
   const style=designForPiece(resolveDesign(g.decor.theme,g.decor.design),g.decor.pieces?.[Number(order.chairs?.[0]?.split('-')[0])])
   let seal:T.MeshStandardMaterial|undefined

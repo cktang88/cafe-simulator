@@ -5,7 +5,9 @@ import {arrive} from '../sim/customers'
 import {liveShift} from '../management/liveShift'
 import {barPlan} from '../sim/barFlow'
 import * as T from 'three'
-import {beginDuty,crewJobs} from './crew'
+import {beginDuty,crewJobs,equipDuty} from './crew'
+import {carryOrder} from './carryOrder'
+import {dispose} from './build'
 import {barY} from './servicePoints'
 import {SetupMotion} from './setupMotion'
 import {counterPlan} from './counterPlan'
@@ -341,4 +343,41 @@ test('bottle clears the counter and the stream enters the pitcher through the op
     previous=level
   }
   assert(poured>40)
+})
+
+test('a barista finishes the same glazed or lidded drink the guest carries away',()=>{
+  const g=createGame(3)
+  openDay(g)
+  const o=g.orders[0],employee=g.staff[0]
+  o.assigned=employee.id
+  o.status='making'
+  o.modifier=''
+  const root=new T.Group()
+  root.userData.workBlend=1
+  let held
+  for(const productId of ['matcha-iced','latte-hot','espresso-hot'])for(const takeaway of [false,true]){
+    const modifier=productId==='matcha-iced'?'Light ice':''
+    o.takeaway=takeaway
+    o.items=['cookie',productId].map((id,i)=>({...o.items[0],productId:id,qty:1,modifier:i?modifier:''}))
+    o.bar=barPlan(g,o,employee.id,5).bar
+    const start=o.bar.find(step=>step.tool==='finish')!
+    g.time=start.from+.01
+    const job=crewJobs(g,[employee],new Map()).get(employee.id)!
+    assert.equal(job.finish?.modifier,modifier)
+    beginDuty(root,job,g.time)
+    held=equipDuty(root,job,held)
+    assert(held)
+    const parcel=carryOrder(g,{...o,items:o.items.slice(1),modifier})!
+    const name=(takeaway?'takeaway-':'ceramic-')+productId
+    assert(held.getObjectByName(name))
+    assert.equal(!!held.getObjectByName('cup-seal'),takeaway)
+    const drinks=(group:T.Group)=>(group.getObjectByName('cold-blend') as T.Mesh)?.geometry.attributes.color.array
+    if(productId==='matcha-iced'){
+      assert(drinks(held))
+      assert.deepEqual(drinks(held),drinks(parcel))
+    }
+    assert.equal(root.children.length,1)
+    dispose(parcel)
+  }
+  if(held)dispose(held)
 })
