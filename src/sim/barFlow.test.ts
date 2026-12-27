@@ -48,11 +48,18 @@ test('one, two and three groups have real, stable limits including while paused 
     assert.ok(startOrder(g,d.id))
     assert.ok(startBatch(g,d.id))
     assert.deepEqual(saved(g),loaded)
-    tick(g,.64/MINUTES_PER_SECOND)
+    const overlap=[.64,.57,.51][heads-1]
+    tick(g,overlap/MINUTES_PER_SECOND)
     assert.deepEqual(pouring(g),[a,b,c].slice(0,heads))
     assert.equal(barStage(g,a),'Group 1')
     assert.deepEqual(pouring(saved(g)).map(o=>o?.id),pouring(g).map(o=>o?.id))
-    tick(g,.05/MINUTES_PER_SECOND)
+    if(heads===3)for(const ticket of [a,b,c]){
+      const job=extraction(ticket)
+      const fraction=(g.time-job.from)/(job.to-job.from)
+      assert(fraction>.115&&fraction<.913)
+      assert(Math.abs((job.to-job.from)*60-28)<1e-6)
+    }
+    tick(g,(extraction(a).to-g.time+.01)/MINUTES_PER_SECOND)
     assert.equal(pouring(g)[0],null)
     assert.equal(barStage(g,a),'Finishing')
     assert.deepEqual([extraction(a),extraction(b),extraction(c)].map(j=>j.lane),[0,1%heads,2%heads])

@@ -33,7 +33,7 @@ test('each live head follows its own ticket, shot time, and real grinder queue',
     assert(mill.visible)
     assert(!warm.visible)
     assert(!heads.some(h=>h.visible))
-    g.time+=.64
+    g.time+=[.64,.57,.51][count-1]
     assert.equal(bar.sync(),true)
     assert.equal(bar.sync(),false)
     assert(!mill.visible)
@@ -47,7 +47,7 @@ test('each live head follows its own ticket, shot time, and real grinder queue',
       const jet=head.getObjectByName('Split extraction') as Mesh
       for(const attr of Object.values(jet.geometry.attributes))assert(attr.array.every(Number.isFinite))
     }
-    g.time+=.05
+    g.time=g.orders[0].bar!.find(j=>j.tool==='group')!.to+.01
     assert(bar.sync())
     assert(!heads[0].visible)
     g.time+=6
@@ -79,7 +79,7 @@ test('an active steam booking lifts a pitcher to the correct side and shuts off 
 test('a ticket change at a frozen time only releases the affected head',()=>{
   const actors=new Group(),g=orders(3)
   const service=liveBar(actors,g,0,0)
-  g.time+=.64
+  g.time+=.51
   const heads=actors.children[0].children.filter(m=>m.name==='Extraction')
   assert(service.sync())
   assert(heads.every(h=>h.visible))

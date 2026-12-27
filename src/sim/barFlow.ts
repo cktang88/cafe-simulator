@@ -1,4 +1,4 @@
-import {capacity} from './equipment'
+import {capacity,equipmentCatalog} from './equipment'
 import {merge,shortage} from './inventory'
 import {lineRequest} from './round'
 import type {Game,Order,Product,Result} from './types'
@@ -59,7 +59,12 @@ function lanes(g:Game,tool:Tool){
     default:return 1
   }
 }
-function tasks(g:Game,o:Order,replacement:boolean,legacyFilter=false){
+function tasks(g:Game,o:Order,replacement:boolean,legacyFilter=false,legacyDose=false){
+  // Faster grinding and tamping leaves the shot itself untouched.
+  // An 18 g dose takes a few seconds in a commercial grinder. The
+  // remaining time includes distribution, tamping and locking in.
+  const mill=equipmentCatalog.find(s=>s.id==='espresso')!.levels[g.equipment.espresso.level]
+  const dose=legacyDose?.21:.21*(1-mill.speed)
   const steps:Step[]=[]
   let cup=0
   const add=(tool:Tool,minutes:number)=>steps.push({tool,minutes,cup})
@@ -71,14 +76,14 @@ function tasks(g:Game,o:Order,replacement:boolean,legacyFilter=false){
       // eye gets a separate, finely ground 9 g single through a group.
       add('grind',.17);add('filter',legacyFilter?.65:2.4)
       if(!legacyFilter&&modifier==='Extra shot'){
-        add('grind',.21)
+        add('grind',dose)
         add('group',28/60)
       }
     }else if(a.beans||a.decaf){
       // The menu uses an 18g double. A second check gets a new basket,
       // even on a split-spout portafilter. Extra shot is a separate single.
       for(let j=0;j<(modifier==='Extra shot'?2:1);j++){
-        add('grind',.21)
+        add('grind',dose)
         add('group',28/60)
       }
     }else if(a.tea){
@@ -191,7 +196,8 @@ export function validBar(g:Game){
     if(o.status!=='making'||!Array.isArray(o.bar))return false
     // Do not invalidate a shift saved while a shorter legacy brew was running.
     const oldFilter=o.bar.some(j=>j?.tool==='filter'&&j.to===j.from+.65)
-    const steps=tasks(g,o,o.remedy==='remake',oldFilter)
+    const oldDose=o.bar.some(j=>j?.tool==='grind'&&j.to===j.from+.21)
+    const steps=tasks(g,o,o.remedy==='remake',oldFilter,oldDose)
     if(steps.length!==o.bar.length)return false
     const ends:number[]=[]
     for(const [i,j] of o.bar.entries()){
