@@ -4,6 +4,7 @@
 // MODE=exchange FIELD=1 node tools/people/till-study.mjs 1:Jane:10:1 1:Jane:10:1:held 1:Jane:26:1:chat 4:Ian:28:0:phone
 // MODE=exchange CROP=.34 node tools/people/till-study.mjs 1:Jane:22:1:declined 1:Jane:23:0:ready 1:Jane:26:0:issue
 // MODE=pass ROW=2 node tools/people/till-study.mjs 4:Marco:0:0 4:Marco:0:0:called 4:Marco:20:0:called
+// MODE=queue node tools/people/till-study.mjs 0:Vera:35:0:right 11:Jane:23:0:back 9:Nia:42:0:left
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {strict as assert} from 'node:assert'
@@ -86,6 +87,17 @@ try{
         camera.updateProjectionMatrix()
         const called=remedy==='called'
         Object.assign(data,{main:true,ready:true,checking:false,atTill:called,atPass:called,holdPose:!+ticks})
+      }else if(mode==='queue'){
+        // Open angles on the clasp and phone grip which are normally
+        // hidden by the counter. Follow the same named queue habits.
+        Object.assign(data,{main:false,checking:false})
+        const angle=remedy==='right'?-1.23:remedy==='left'?1.23:remedy==='back'?-2.31:0
+        camera.position.set(1.16*Math.sin(angle),1.333,1.16*Math.cos(angle))
+        camera.lookAt(0,1.151,.075)
+        camera.fov=44;camera.clearViewOffset();camera.updateProjectionMatrix()
+        l.config.focus.value=1.14
+        camera.position.applyQuaternion(root.quaternion).add(root.position)
+        camera.quaternion.premultiply(root.quaternion)
       }else if(mode==='till'||mode==='pickup'){
         camera.position.set(-.326,1.60,.822)
         camera.lookAt(position.x,1.298,position.z)
