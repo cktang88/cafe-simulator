@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {faceCurve} from './faceCurve'
+import {crownLocks} from './hairLocks'
 import {fitCrown,fringeDepth} from './hairFit'
 import {expressionLight} from './expressionLight'
 import {wrapPanel} from './headscarf'
@@ -157,6 +158,41 @@ test('fitted hair keeps card pairs together and preserves eyelash positions and 
       t.setFromAttributeAndIndices(p,idx[i],idx[i+1],idx[i+2]).getNormal(a)
       t.setFromAttributeAndIndices(old,idx[i],idx[i+1],idx[i+2]).getNormal(b)
       assert(a.dot(b)>0,id+' hair face '+i/3)
+    }
+  }
+})
+
+test('crown locks join the original strip buffers without creating another skin or material slot',async()=>{
+  for(const id of ['guest11','guest5','guest0']){
+    const {eyes,cards}=await readHead(id)
+    const mesh=cards(),bind=mesh.attributes.skinIndex.getX(0)
+    const hair=crownLocks(mesh,eyes,id,bind)
+    if(id==='guest0'){
+      assert.equal(hair,mesh)
+      continue
+    }
+    const base=mesh.attributes.position.count
+    const {position,normal,skinIndex,skinWeight,uv}=hair.attributes
+    assert.equal(hair.groups.length,0)
+    assert(position.count>base&&position.count<=base+200)
+    assert(hair.index!.count<=mesh.index!.count+350*3)
+    for(const [name,a] of Object.entries(mesh.attributes)){
+      const b=hair.attributes[name]
+      assert.equal(b.count,position.count)
+      assert.equal(b.normalized,a.normalized)
+      assert.deepEqual(b.array.subarray(0,a.array.length),a.array)
+    }
+    for(let i=base;i<position.count;i++){
+      assert.equal(skinIndex.getX(i),bind)
+      assert.equal(skinWeight.getX(i),1)
+      assert(position.getY(i)-eyes.y>.07||position.getX(i)-eyes.x<-.08)
+      assert(Math.abs(new T.Vector3().fromBufferAttribute(normal,i).length()-1)<1e-5)
+      assert(uv.getX(i)>0&&uv.getX(i)<1&&uv.getY(i)>0&&uv.getY(i)<1)
+    }
+    const idx=hair.index!.array
+    for(let i=mesh.index!.count;i<idx.length;i+=12){
+      const [a,b,d, , ,c]=idx.subarray(i,i+6)
+      assert.deepEqual([...idx.subarray(i,i+12)],[a,b,d,a,d,c,d,b,a,c,d,a])
     }
   }
 })

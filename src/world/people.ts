@@ -3,6 +3,7 @@ import {expressionLight,expressionLighting} from './expressionLight'
 import {asset} from '../paint'
 import {hairLight,scalpWeight} from './hair'
 import {fitCrown,fringeDepth} from './hairFit'
+import {crownLocks} from './hairLocks'
 import {flyaways} from './flyaways'
 import {featureTargets,reactionTargets} from './features'
 import * as T from 'three'
@@ -355,7 +356,10 @@ function faceProfile(scene:T.Group,key:string) {
   faceCurve(head.geometry,center,crown)
   if(crown){
     const cards=scene.getObjectByName('actor_opacity') as T.SkinnedMesh|undefined
-    if(cards)fitCrown(head.geometry,cards.geometry,center,key)
+    if(cards){
+      fitCrown(head.geometry,cards.geometry,center,key)
+      cards.geometry=crownLocks(cards.geometry,center,key,cards.skeleton.bones.findIndex(b=>b.name==='Head'))
+    }
   }
   scalpWeight(head,center,key)
   flyaways(scene,key,center)
