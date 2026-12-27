@@ -12,7 +12,6 @@ export function loading<A>(task:Promise<A>){
 // TextureLoader uses an HTMLImageElement. Decode scans without a DOM on
 // a dedicated renderer. Retain a canvas as the source so both Three and
 // the walking renderer apply the same UV transforms and Y orientation.
-const decoded=new Map<string,Promise<OffscreenCanvas>>()
 async function bitmap(url:string){
   const file=await fetch(url)
   if(!file.ok)throw Error('Missing material '+url)
@@ -23,20 +22,34 @@ async function bitmap(url:string){
     return canvas
   }finally{image.close()}
 }
+// Keep a single immutable Three source for every scan. Texture options
+// and transforms still belong to each material. With matching sampler
+// state Three also shares the WebGL texture and its mip chain.
+function read(loader:T.TextureLoader,url:string){
+  const source=new T.TextureSource<unknown>()
+  const worker=typeof document==='undefined'&&typeof OffscreenCanvas!=='undefined'
+  const task=worker?bitmap(url).then(image=>{source.data=image}):
+    new Promise<void>((resolve,reject)=>{
+      loader.load(url,texture=>{source.data=texture.image;resolve()},undefined,reject)
+    })
+  return {source,task}
+}
+const scans=new Map<string,ReturnType<typeof read>>()
 export function scan(loader:T.TextureLoader,url:string) {
-  if(typeof document==='undefined'&&typeof OffscreenCanvas!=='undefined'){
-    const map=new T.Texture()
-    let task=decoded.get(url)
-    if(!task){
-      decoded.set(url,task=bitmap(url))
-      task.catch(()=>decoded.delete(url))
-    }
-    loading(task.then(image=>{map.image=image;map.needsUpdate=true}))
-    return map
+  const key=[loader.path,loader.crossOrigin,url].join('|')
+  let entry=scans.get(key)
+  if(!entry){
+    entry=read(loader,url)
+    scans.set(key,entry)
+    entry.task.catch(()=>scans.delete(key))
   }
-  let done!:()=>void
-  loading(new Promise<void>(resolve=>{done=resolve}))
-  return loader.load(url,done,undefined,done)
+  const map=new T.Texture()
+  // Wire the source before any material clones this texture, even when
+  // loading is still in flight. Late clones then receive the same pixels.
+  map.source=entry.source
+  if(map.image)map.needsUpdate=true
+  else loading(entry.task.then(()=>{map.needsUpdate=true}))
+  return map
 }
 
 export async function ready(){
