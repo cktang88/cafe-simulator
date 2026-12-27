@@ -10,7 +10,8 @@ import { leaveTables } from './house'
 import { scheduleIncident, triggerIncident } from './events'
 import { expireInventory, makeInventory, restock } from './inventory'
 import { expireBakery, finishBatches, makeProducts, prepareMorning, repeatCandidates, restoreSpecial, setRefill, unloadAt } from './products'
-import { teamPickupAt, processOrders } from './service'
+import {drinkMinutes} from './round'
+import { scorePrep, teamPickupAt, processOrders } from './service'
 import { openingHelp, settleSupplier } from './recovery'
 import { bookMorning, preorderPlan, queuePreorder } from './preorder'
 import type { Game, Result, Weather } from './types'
@@ -167,4 +168,29 @@ export function tick(g: Game, seconds: number): void {
     if (g.time >= target) return
     g.time = nextChange(g,target)
   }
+}
+
+// Practice is untimed for the person at the controls. On return the shop
+// accounts for the work itself, independent of device speed or hesitation.
+// The same scheduler runs for the other barista, arrivals and closing.
+export function finishLead(g:Game,id:string,accuracy:number,readings?:readonly number[],through=false):Result{
+  if(g.event)return 'Resolve the current decision first.'
+  const error=scorePrep(g,id,accuracy,readings)
+  if(error)return error
+  const o=g.orders.find(o=>o.id===id)!
+  let until=o.readyAt
+  if(!through&&(o.items.length>1||o.party>1)){
+    const p=g.products.find(p=>p.id===o.items[0].productId)!
+    const single=p.temp?drinkMinutes(g,p,1,o.modifier):1.2
+    const measured=o.bar?.filter(j=>j.cup===0).at(-1)?.to??o.startedAt
+    until=Math.min(until,Math.max(measured,o.startedAt+single*g.delay))
+  }
+  tick(g,Math.max(1e-8,(until-g.time)/MINUTES_PER_SECOND))
+  return null
+}
+
+// Simulation clients that want to play all the way to the pass can let
+// the entire round run. An incident, a walkout or closing still intervenes.
+export function finishOrder(g:Game,id:string,accuracy:number,readings?:readonly number[]){
+  return finishLead(g,id,accuracy,readings,true)
 }

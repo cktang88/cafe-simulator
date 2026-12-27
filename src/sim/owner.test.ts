@@ -58,7 +58,11 @@ test('one preferred ticket leaves the crew available for routine work and a seco
   assert(passToTeam(g,o.id))
   assert.equal(finishOrder(g,o.id,.97),null)
   assert.equal(serveOrder(g,o.id),null)
-  assert.equal(ownerUntil(g,second),430.5)
+  // While three matchas were being made, Jo finished the pastries and
+  // picked up the other unclaimed order. It cannot be double-assigned.
+  assert.equal(second.assigned,'jo')
+  assert.equal(ownerUntil(g,second),null)
+  assert(g.time>430.5)
   assert(validateGame(g))
 })
 

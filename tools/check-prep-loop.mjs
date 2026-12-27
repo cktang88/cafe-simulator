@@ -46,7 +46,7 @@ try{
     assert.equal(prepared.orders[0].assigned,'player')
     assert.equal(prepared.orders[0].status,mode==='manual'?'ready':'making')
     assert.deepEqual(prepared.inventory,expected.inventory)
-    assert.equal(prepared.time,game.time)
+    assert.equal(prepared.time,mode==='manual'?expected.orders[0].readyAt:game.time)
     assert.equal(prepared.today.served,0)
     if(mode!=='manual'){
       await button('Change speed').click()

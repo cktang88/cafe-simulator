@@ -18,7 +18,7 @@ import {sound,prepCue} from './audio'
 import {advanceMorning} from './sim/opening'
 import {remedies} from './sim/remake'
 import {barBlocker} from './sim/barFlow'
-import {startBatch,tick,openDay,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishOrder,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
+import {startBatch,tick,openDay,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishLead,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {clearSketch} from './identity/sketch'
 import {clearRecipe,recoverRecipe} from './management/recipeDraft'
@@ -362,8 +362,11 @@ function App(){
  }} show={show} controls={controls}/>
  </div>}
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={(accuracy,readings)=>{
- if(change(()=>finishOrder(g,prep.id,accuracy,readings))){
-   sound.ready(prep);msg('Technique '+Math.round(accuracy*100)+'% · '+(prep.concern?'Check drink':'Ready to serve'),true)
+ const working=g.orders.filter(o=>o.status==='making')
+ if(change(()=>finishLead(g,prep.id,accuracy,readings))){
+   for(const order of working)if(order.status==='ready'&&g.orders.includes(order))sound.ready(order)
+   if(!g.orders.includes(prep))msg(prep.customer+' had to leave',true)
+   else msg('Technique '+Math.round(accuracy*100)+'% · '+(prep.status==='making'?'Finishing the order':prep.concern?'Check drink':'Ready to serve'),true)
  }
  make('')
  }}/>}

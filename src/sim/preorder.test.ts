@@ -135,10 +135,10 @@ test('a rushed, late handoff earns the sale but loses tomorrow’s reservation',
   ok(nextDay(g,undefined,undefined,true))
   ok(openDay(g))
   const ticket=g.orders[0]
+  ok(closeDay(g))
   ok(startOrder(g,ticket.id))
   ok(finishOrder(g,ticket.id,0))
-  ok(closeDay(g))
-  tick(g,21)
+  tick(g,(ticket.arrivedAt+ticket.patience-1-g.time)/1.5)
   ok(serveOrder(g,ticket.id))
   assert.equal(g.today.sales,ticket.total)
   assert.ok(g.visits[ticket.customer].rating<3)

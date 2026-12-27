@@ -26,12 +26,16 @@ function shift(g:Game,owner=false){
   ok(openDay(g))
   while(g.phase!=='report'){
     if(g.event)ok(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)))
-    if(owner)for(const order of [...g.orders])if(!order.assigned){
-      ok(startOrder(g,order.id))
-      ok(finishOrder(g,order.id,1))
-      ok(serveOrder(g,order.id))
+    if(owner)for(const order of [...g.orders]){
+      if(g.event)break
+      if(!g.orders.includes(order))continue
+      if(!order.assigned){
+        ok(startOrder(g,order.id))
+        ok(finishOrder(g,order.id,1))
+      }
+      if(order.assigned==='player'&&order.status==='ready'&&g.orders.includes(order))ok(serveOrder(g,order.id))
     }
-    tick(g,owner ? 2 : 1200)
+    tick(g,owner ? 1 : 1200)
   }
   assert(validateGame(JSON.parse(JSON.stringify(g))))
 }

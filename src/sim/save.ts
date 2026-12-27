@@ -332,12 +332,12 @@ function validTicket(g: Game, o: Order): boolean {
   }
   if (cents(total) !== o.total || !sameAmounts(o.ingredients,recipe)) return false
   if(o.concern&&(!Object.keys(recipe).length||o.status==='waiting'||
-      o.status==='making'&&o.remedy!=='remake'||o.remedy==='remake'&&o.precision!==null))return false
+      o.status==='making'&&o.remedy!=='remake'&&o.precision===null||o.remedy==='remake'&&o.precision!==null))return false
   if (o.status === 'waiting') return o.assigned === null && o.precision === null && o.startedAt === 0 && o.readyAt === 0
   if (!numeric(o.startedAt,o.arrivedAt,g.time)) return false
   if (o.status === 'ready') return o.assigned === 'player' && numeric(o.readyAt,o.startedAt,g.time) &&
     (o.precision === null || numeric(o.precision,0,1))
-  return o.status === 'making' && o.precision === null && o.readyAt === o.startedAt + o.duration &&
+  return o.status === 'making' && (o.precision===null||o.assigned==='player'&&!!o.bar&&numeric(o.precision,0,1)) && o.readyAt === o.startedAt + o.duration &&
     o.readyAt >= g.time && (o.assigned === 'player' || g.staff.some(e => e.id === o.assigned &&
       !resting(g,e)&&g.today.sick?.id!==e.id&&(e.hired||scheduled(g,e,o.startedAt)||o.remedy==='remake'&&g.today.sick?.relief?.id===e.id&&o.startedAt>=g.today.sick.relief.start)))
 }

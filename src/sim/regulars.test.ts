@@ -98,6 +98,12 @@ test('an extended guest book still recognizes every repeat and never re-rolls a 
     while(g.phase!=='report'){
       if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
       for(const o of [...g.orders]){
+        if(g.event||!g.orders.includes(o))break
+        if(o.status==='making')continue
+        if(o.status==='waiting'){
+          if(g.orders.filter(q=>q.status==='making').length<3)assert.equal(startOrder(g,o.id),null)
+          continue
+        }
         const prior=visits.get(o.customer)
         assert.equal(o.regular,!!prior)
         if(prior){
@@ -110,11 +116,9 @@ test('an extended guest book still recognizes every repeat and never re-rolls a 
           assert.deepEqual(current,prior)
         }
         visits.set(o.customer,current)
-        assert.equal(startOrder(g,o.id),null)
-        assert.equal(finishOrder(g,o.id,1),null)
         assert.equal(serveOrder(g,o.id),null)
       }
-      tick(g,2)
+      tick(g,.5)
     }
     assert(validateGame(JSON.parse(JSON.stringify(g))))
     assert.equal(nextDay(g),null)
@@ -168,6 +172,7 @@ test('group contacts collect quoted items without changing personal usuals',()=>
     const g=regular(modifier)
     const personal=structuredClone(g.visits.Ivy)
     for(const id of ['cookie','mug','matcha-iced'])g.products.find(p=>p.id===id)!.enabled=true
+    g.nextArrival=g.time+30
     for(const kind of ['matcha','bakery','merch'] as const)assert(bookPickup(g,kind))
     assert.equal(new Set(g.orders.map(o=>o.portrait)).size,3)
     assert(validateGame(JSON.parse(JSON.stringify(g))))

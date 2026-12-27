@@ -1,5 +1,5 @@
 import {barBatch,barBlocker,barPlan,stockIssue} from './barFlow'
-import {portionsFor,recordRound} from './round'
+import {portionsFor,recordRound,upcharge} from './round'
 import {shiftStart,shiftEnd} from './callOut'
 import {steadyHours} from './relief'
 import { ownerMinutes } from './tasting'
@@ -80,19 +80,16 @@ export function startBatch(g:Game,id:string):Result{
   return null
 }
 
-export function finishOrder(g: Game, id: string, accuracy: number, readings?: readonly number[]): Result {
+export function scorePrep(g: Game, id: string, accuracy: number, readings?: readonly number[]): Result {
   const order = g.orders.find(o => o.id === id)
-  if (!order || order.assigned !== 'player' || order.status !== 'making' || order.remedy) return 'No active prep for this ticket.'
+  if (!order || order.assigned !== 'player' || order.status !== 'making' || order.remedy || order.precision!==null) return 'No active prep for this ticket.'
   if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 1) return 'Invalid timing score.'
   if(readings){
     const p=g.products.find(q=>q.id===order.items[0].productId)!
     const concern=taste(p,order,readings,character(order)==='particular')
     if(concern)order.concern=concern
   }
-  delete order.bar
   order.precision = accuracy
-  order.readyAt = g.time
-  order.status = 'ready'
   return null
 }
 
@@ -204,7 +201,12 @@ export function serveOrder(g: Game, id: string): Result {
   // The posted dish return sign changes the ordinary service tip,
   // independently of a gratuity earned by hand-finishing a drink.
   const serviceFactor=!order.takeaway&&g.house?.clearing==='return'?.86:1
-  const tips = cents(price * (gratuity*serviceFactor + .1*technique))
+  // A good pour earns a little more for that cup alone. Retail purchases
+  // never inflate a gratuity, even if they ride on the espresso receipt.
+  const retail=order.items.reduce((sum,i)=>sum+(g.products.find(p=>p.id===i.productId)?.category==='merch'?i.price*i.qty:0),0)
+  const lead=order.items[0]
+  const handmade=g.products.find(p=>p.id===lead.productId)?.temp?lead.price+upcharge(order.modifier):0
+  const tips = cents(Math.max(0,price-retail)*gratuity*serviceFactor + .1*technique*handmade)
   const daily = g.today
   // Staff take their own tips at the counter. Older ledgers keep the
   // amounts already booked in the till, including on a mid-shift load.

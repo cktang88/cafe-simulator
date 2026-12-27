@@ -1,0 +1,69 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {bookGroup,bookPickup} from './customers'
+import {preparation} from './preparation'
+import {createGame,finishLead,finishOrder,openDay,serveOrder,startOrder,tick,validateGame,MINUTES_PER_SECOND} from './index'
+
+test('finishing one drink leaves the rest of a round on the clock and other tickets keep moving',()=>{
+  const g=createGame(0)
+  openDay(g)
+  const first=g.orders[0]
+  assert.equal(startOrder(g,first.id),null)
+  assert(bookPickup(g,'matcha'))
+  const o=g.orders[1]
+  assert.equal(startOrder(g,o.id),null)
+  const p=g.products.find(p=>p.id===o.items[0].productId)!
+  const measurements=preparation(p,o).map(s=>s.target)
+  const beginning=g.time,stock=structuredClone(g.inventory)
+  assert.equal(finishLead(g,o.id,1,measurements),null)
+  assert.ok(g.time>beginning+2&&g.time<o.readyAt)
+  assert.equal(first.status,'ready')
+  assert.equal(o.status,'making')
+  assert.equal(o.precision,1)
+  assert.ok(finishLead(g,o.id,1,measurements))
+  assert.ok(serveOrder(g,o.id))
+  assert.equal(g.today.sales,0)
+  const after=JSON.parse(JSON.stringify(g))
+  assert.ok(validateGame(after))
+  tick(after,(o.readyAt-after.time+.001)/MINUTES_PER_SECOND)
+  assert.equal(after.orders[1].status,'ready')
+  assert.deepEqual(stock,after.inventory)
+  assert.equal(serveOrder(after,o.id),null)
+  assert.equal(after.today.served,1)
+  assert.equal(after.today.sales,o.total)
+  assert.equal(after.today.byProduct[p.id],3)
+  assert.ok(after.today.tips<=o.total*.2+p.price*.1+.01)
+  assert.ok(validateGame(after))
+})
+
+test('three wrapped shirts earn no drink gratuity and the wrapping takes time',()=>{
+  const g=createGame(50)
+  const p=g.products.find(p=>p.id==='shirt')!
+  p.enabled=true
+  p.stock=3
+  openDay(g)
+  assert(bookGroup(g,p,'Office run','Three shirts, please.'))
+  const o=g.orders[1]
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(finishOrder(g,o.id,1),null)
+  assert.ok(g.time>o.startedAt)
+  assert.equal(serveOrder(g,o.id),null)
+  assert.equal(g.today.tips,0)
+  assert.equal(g.today.sales,3*p.price)
+  assert.ok(validateGame(g))
+})
+
+test('a decision during prep can pause a scored drink without rerolling it or losing the save',()=>{
+  const g=createGame(0)
+  openDay(g)
+  g.nextIncident=g.time+1
+  const o=g.orders[0]
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(finishLead(g,o.id,.49),null)
+  assert.equal(g.time,421)
+  assert.ok(g.event)
+  assert.equal(o.status,'making')
+  assert.equal(o.precision,.49)
+  assert.ok(finishLead(g,o.id,1))
+  assert.ok(validateGame(g))
+})
