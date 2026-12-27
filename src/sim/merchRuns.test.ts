@@ -134,3 +134,26 @@ test('malformed print proofs fail validation, while a legacy order still uses it
   assert.deepEqual(item(old).printed,ink)
   assert(validateGame(old))
 })
+
+test('an implicit starter plate keeps its standing order after selling out before a rename',()=>{
+  const g=shop()
+  const p=item(g)
+  p.stock=3
+  assert.equal(setRefill(g,p.id,5),null)
+  assert.equal(openDay(g),null)
+  assert.equal(dismissOrder(g,g.orders[0].id),null)
+  assert(bookPickup(g,'merch'))
+  const id=g.orders[0].id
+  assert.equal(startOrder(g,id),null)
+  assert.equal(finishOrder(g,id,1),null)
+  assert.equal(serveOrder(g,id),null)
+  assert.equal(p.stock,0)
+  assert.equal(p.printed,undefined)
+  assert.equal(setBranding(g,gold),1)
+  assert.deepEqual(p.printed,ink)
+  assert.equal(closeDay(g),null)
+  assert.equal(nextDay(g),null)
+  assert.equal(p.stock,5)
+  assert.deepEqual(p.printed,ink)
+  assert(validateGame(g))
+})

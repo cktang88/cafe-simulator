@@ -14,9 +14,12 @@ export function setBranding(g:Game,next:Brand,setup=false){
   let changed=0
   for(const p of g.products){
     if(p.category!=='merch')continue
-    if(!printLocked(g,p)){delete p.printed;continue}
+    // Starter and legacy designs may have reached zero while still
+    // carrying a standing order, before an explicit proof was recorded.
+    if(!printLocked(g,p)&&!p.refill){delete p.printed;continue}
     const sample=setup&&g.day===1&&g.phase==='planning'&&p.id==='mug'&&p.stock===4&&!p.sold
-    if(!sample)p.printed??=printProof(g.brand)
+    if(sample)delete p.printed
+    else p.printed??=printProof(g.brand)
     if(previousPrint(p,next))changed++
   }
   g.brand=next
