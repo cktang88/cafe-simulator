@@ -6,6 +6,7 @@ import {Logo} from '../Art'
 import {activityNow,atmosphere,clearTable,resetSlot,waitingSeats,defaultHouse,freeQty,occupied,seats,setHouse,type Activity,type Game,type House} from '../sim'
 import {slotLabel} from './Decor'
 import {floorNotes,hasOutlet,seatSlot} from '../sim/tables'
+import {quieterRoom} from '../sim/house'
 import {formatTime} from '../sim/common'
 import {ingredientCost} from '../sim/inventory'
 import {money,type PanelProps} from './common'
@@ -48,6 +49,8 @@ function HouseSound({game:g,change}:PanelProps){
   const voices=g.house?.sound==='quiet'
   const music=g.house?.music??'soft'
   const distracted=g.guests.find(q=>q.noiseAt!==undefined)
+  const suggestion=distracted&&quieterRoom(g,distracted)?.id
+  const tables=g.house?.service!=='takeaway'||g.guests.length>0
   const bustle=calls?'Phone calls carry across tables.':
     voices&&noise>=.71&&(queue||prep)?'Groups are quieter. The counter is still busy.':
     voices?'Groups are keeping their voices down.':'Loud groups can send readers home early.'
@@ -60,7 +63,7 @@ function HouseSound({game:g,change}:PanelProps){
         {label}
       </div>}
     </div>
-    {g.house?.service!=='takeaway'&&<>
+    {tables&&<>
       <Decision name="sound" label="Voices" icon={MessagesSquare} {...link} opts={[
         ['social','Social','Groups can chat freely.'],
         ['quiet','Keep it low','Groups lower their voices.'],
@@ -76,11 +79,12 @@ function HouseSound({game:g,change}:PanelProps){
       ['lively','Lively','Louder music can distract readers.'],
     ]}/>
     <p className="mix-feedback" aria-live="polite">{distracted?
-      distracted.customer+(music==='lively'?' can’t focus. Try softer music.':calls?' can hear the call. Take calls outside.':
-        !voices?' can’t focus. Try quieter voices.':' is waiting for the noise to settle.'):
-      recent==='calls'&&g.house?.service!=='takeaway'?
+      distracted.customer+(suggestion==='soft'?' can’t focus. Try softer music.':suggestion==='outside'?' can hear the call. Take calls outside.':
+        suggestion==='off'?' can’t focus. Try turning the music off.':
+        suggestion==='quiet'?' can’t focus. Try quieter voices.':' is waiting for the noise to settle.'):
+      recent==='calls'&&tables?
       g.house?.calls==='outside'?'Callers switch to messages while seated.':'Guests may take calls at their table.':
-      recent==='sound'&&g.house?.service!=='takeaway'?bustle:
+      recent==='sound'&&tables?bustle:
       music==='lively'?'Louder music can distract readers.':
       music==='off'?'Speakers off. Café sounds continue.':
       recent==='music'||g.house?.service==='takeaway'?'Background music at the counter.':

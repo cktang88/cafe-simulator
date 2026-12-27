@@ -4,6 +4,7 @@ import {chromium} from 'playwright'
 import {strict as assert} from 'node:assert'
 import {createGame,defaultHouse,validateGame,openDay,finishOrder,startOrder,serveOrder,setHouse} from '../src/sim/index.ts'
 import {leaveTables} from '../src/sim/house.ts'
+import {manifest,receiveDue} from '../src/sim/deliveries.ts'
 import {mkdirSync} from 'node:fs'
 const server=await createServer({cacheDir:'node_modules/.vite-rules',server:{port:0,watch:null,hmr:false,host:'127.0.0.1'},
   plugins:[{name:'ledger-without-webgl',enforce:'pre',load(id){
@@ -12,6 +13,7 @@ const server=await createServer({cacheDir:'node_modules/.vite-rules',server:{por
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']})
 const errors=[]
+const dir=process.env.FRAMES??'frames/policies'
 const page=await browser.newPage({viewport:{width:1366,height:800},reducedMotion:'reduce'})
 page.setDefaultTimeout(8500)
 page.on('pageerror',e=>errors.push(e.message))
@@ -35,9 +37,9 @@ const check=async(w,h,s='plan')=>{
     return found
   })
   assert.deepEqual(problems,[])
-  await page.screenshot({path:'frames/policies/'+s+w+'.jpg',quality:95})
+  await page.screenshot({path:dir+'/'+s+w+'.jpg',quality:95})
 }
-mkdirSync('frames/policies',{recursive:true})
+mkdirSync(dir,{recursive:true})
 try{
   const game=createGame(702)
   await page.addInitScript(game=>{
@@ -110,6 +112,17 @@ try{
   await page.getByTitle('Seating and house rules').click()
   await page.getByText(/Working/).first().waitFor()
   await check(1270,754,'active')
+  // Changing the counter sign affects new arrivals. Guests who have
+  // already settled in can still ask for quiet while finishing up.
+  await click('To go')
+  assert.equal((await read()).guests[0].customer,game.guests[0].customer)
+  await click('Keep it low')
+  await click('Outside')
+  const posted=await read()
+  assert.equal(posted.house.service,'takeaway')
+  assert.equal(posted.house.calls,'outside')
+  assert.equal(posted.house.sound,'quiet')
+  await check(390,844,'takeaway')
   game.guests[0].until=game.time
   leaveTables(game)
   assert.ok(game.clearing?.length&&validateGame(game))
@@ -137,7 +150,16 @@ try{
   await click('Restock cups')
   assert.equal(await page.getByLabel('Ingredient',{exact:true}).inputValue(),'cups')
   await page.locator('.boh-buy').first().click()
-  assert.equal((await read()).inventory.cups.qty,50)
+  const ordered=await read()
+  assert.ok(validateGame(ordered))
+  // During service a paid case is en route until its quoted time.
+  const [delivery]=manifest(ordered,'cups')
+  assert.equal(delivery.count,1)
+  assert.ok(delivery.due>ordered.time)
+  assert.equal(ordered.inventory.cups.qty,0)
+  ordered.time=delivery.due
+  receiveDue(ordered)
+  assert.equal(ordered.inventory.cups.qty,50)
   assert.deepEqual(errors,[])
   console.log('House rules survive reload, preserve tickets and reach the right shelf. Sound and layout checks passed through 568 × 320.')
 }finally{await browser.close();await server.close()}
