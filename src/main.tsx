@@ -111,6 +111,17 @@ function App(){
  const setup=stage==='menu'
  const ticket=g.orders.find(o=>o.id===selected)??g.orders.find(o=>o.assigned==='player'&&o.status==='ready')??
   g.orders.find(o=>ownerUntil(g,o)!==null)??g.orders.find(atRegister)??g.orders[0]
+ // The first walk-in can be booked before its rig is decoded. Wait
+ // for the first visible frame unless the owner already acted. A failed
+ // GLB must never block a shift, even on an otherwise healthy renderer.
+ const [arrival,arrived]=useState<Order>()
+ const opening=arrival&&ticket===arrival&&atRegister(arrival)?arrival.id:undefined
+ useEffect(()=>{
+   if(!arrival)return
+   if(!opening){arrived(undefined);return}
+   const timer=window.setTimeout(()=>arrived(undefined),5500)
+   return ()=>window.clearTimeout(timer)
+ },[arrival,opening])
  const live=g.phase==='open'||g.phase==='closing'
  const watchOven=room==='kitchen'&&back?.bay==='oven'
  const hourBreak=atBreak(g)
@@ -268,7 +279,7 @@ function App(){
    return ()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',page);window.removeEventListener('track',draw)}
  },[save,playing])
  useEffect(()=>{
-   if(locked||paused||!live){if(!prep&&room==='floor')sound.stopPrep();return}
+   if(locked||paused||!live||opening){if(!prep&&room==='floor')sound.stopPrep();return}
    let last=performance.now(),stored=last
    const t=window.setInterval(()=>{
      const now=performance.now()
@@ -295,7 +306,7 @@ function App(){
      draw()
    },100)
    return ()=>clearInterval(t)
- },[g,locked,paused,live,speed,prep])
+ },[g,locked,paused,live,speed,prep,opening])
  useEffect(()=>{
    const handle=(e:KeyboardEvent)=>{
      if(e.key==='Tab'||e.key.startsWith('Arrow'))pointerControl.current=null
@@ -397,7 +408,7 @@ function App(){
  }}/>
  </>}
  {(playing||setup)&&<div className={"world"+(prep?" making-by-hand":"")} inert={setup||!!tab||!!prep}>
- <Floor game={g} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} call={call} take={take} batch={()=>quick(true)} quick={()=>quick()} manual={()=>{
+ <Floor game={g} opening={opening} entered={()=>arrived(undefined)} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} call={call} take={take} batch={()=>quick(true)} quick={()=>quick()} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){
    select(ticket.id);make(ticket.id)
    if(ticket.checkoutAt!==undefined)msg(ticket.customer+' · Hand prep after payment',true)
@@ -406,7 +417,7 @@ function App(){
  open={()=>{
    const help=openingHelp(g)
    if(help){go(help.tab);return}
-   if(change(()=>startShift(g))){pause(false);sound.door();select('')}
+   if(change(()=>startShift(g))){arrived(g.orders.find(atRegister));pause(false);sound.door();select('')}
  }} show={show} controls={controls}/>
  </div>}
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={(accuracy,readings)=>{

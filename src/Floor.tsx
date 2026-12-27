@@ -31,6 +31,7 @@ import {remedies} from './sim/remake'
 
 type Props=PanelProps&{
  setup?:boolean
+ opening?:string,entered:()=>void,
  speaker?:string,notice?:{text:string;receipt?:Receipt},
  handoff:(order:Order,asIs?:boolean)=>void,pass:(order:Order)=>void,
  call:(order:Order)=>void,batch:()=>void,take:()=>void,
@@ -389,6 +390,7 @@ export function Floor(props:Props){
  const [unavailable,offline]=useState(false)
  const [seen,acknowledge]=useState(false)
  useEffect(()=>{if(unavailable)walk(false);else acknowledge(false)},[unavailable])
+ useEffect(()=>{if(unavailable&&props.opening)props.entered()},[unavailable,props.opening])
  useEffect(()=>{if(g.phase==='report'||back)walk(false)},[g.phase,back])
  useEffect(()=>{if(!explore)aimAt(null)},[explore])
  useLayoutEffect(()=>{
@@ -463,7 +465,7 @@ export function Floor(props:Props){
  },[explore,planning,props.tab,props.call,props.batch,props.handoff,props.take,tray,line,go,back,unavailable,floor,o,position,g.orders.length])
  // Mount the shop as soon as the owner signs the lease. The setup
  // book obscures controls and the simulation stays in planning.
- const world=<World speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ const world=<World onGuest={props.opening?id=>{if(id===props.opening)props.entered()}:undefined} speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  if(props.setup)return <div className="floor setup-view">{world}</div>
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
  {world}
@@ -568,7 +570,7 @@ export function Floor(props:Props){
      {making&&!urgent&&<i><span style={{width:Math.min(100,(g.time-q.startedAt)/q.duration*100)+'%'}}/></i>}
    </button>
  })}</div></div>
- <CounterCaption key={'caption-'+o.id} game={g} order={o} open={()=>show('talk')}/>
+ {o.id!==props.opening&&<CounterCaption key={'caption-'+o.id} game={g} order={o} open={()=>show('talk')}/>}
  <Ticket key={o.id} {...props} ticket={o} tray={tray} line={line}/>
  </>:<NextArrival {...props}/>}
  {paused&&<button className="unpause" onClick={pause}><Play size={18}/>Resume</button>}

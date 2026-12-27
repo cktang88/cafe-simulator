@@ -27,7 +27,7 @@ export interface DrawingHost {
   spot:(target:Spot|null)=>void
   // Capture identity at submission, before either fence has signaled.
   request?:()=>number
-  reveal:(view:View,speaker:string,bay:string,request:number)=>void
+  reveal:(view:View,speaker:string,bay:string,request:number,guest?:string)=>void
   failure:(err:unknown)=>void
   film?:ShowMovement
 }
@@ -197,8 +197,12 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       // has finished. A new step in the meantime cancels this swap.
       swap=!!fence
       if(!swap)travel.hide()
+      // Capture the actual actor at submission. A network response or a
+      // ticket change between this and the fence cannot ready another guest.
+      const guest=o&&l.actors.children.some(a=>a.visible&&a.userData.customer===o.customer&&
+        a.userData.member===0)?o.id:undefined
       const reveal=()=>{
-        host.reveal(v,speaking,bay,request)
+        host.reveal(v,speaking,bay,request,guest)
         shown=true
         presented=request;presentedView=v;presentedSpeaker=speaking;presentedBay=bay
       }
