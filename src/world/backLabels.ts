@@ -1,6 +1,7 @@
 import {canPaint} from '../paint'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { deliveryTime, manifest, packsShort } from '../sim/deliveries'
 import { ingredients } from '../sim/catalog'
 import type { Game } from '../sim/types'
 import type { ShelfCard } from './backView'
@@ -64,11 +65,10 @@ function print(c:CanvasRenderingContext2D,g:Game,selected?:string){
     c.restore()
   }
   // Tablet at receiving. Keep the order summary in the same diffuse atlas.
-  const due=ingredients.filter(i=>g.inventory[i.id].qty<g.inventory[i.id].par)
-  const shortfall=due.reduce((total,item)=>{
-    const supply=g.inventory[item.id]
-    return total+Math.ceil((supply.par-supply.qty)/item.pack)*item.cost
-  },0)
+  const due=ingredients.filter(i=>packsShort(g,i)>0)
+  const shortfall=due.reduce((total,i)=>total+packsShort(g,i)*i.cost,0)
+  const booked=manifest(g)
+  const incoming=booked.reduce((n,d)=>n+d.count,0)
   c.save()
   c.translate(0,6*cardHeight)
   c.fillStyle='#102f27'
@@ -78,9 +78,9 @@ function print(c:CanvasRenderingContext2D,g:Game,selected?:string){
   c.fillText('ORDERS     /     DAY '+g.day,16,27)
   c.fillStyle='#fff2db'
   c.font='bold 41px sans-serif'
-  c.fillText('$'+shortfall.toFixed(2),16,81,254)
+  c.fillText(incoming?deliveryTime(booked[0].due):'$'+shortfall.toFixed(2),16,81,254)
   c.font='bold 18px sans-serif'
-  c.fillText(due.length ? due.length+' to replenish' : 'Shelves filled',16,110)
+  c.fillText(incoming?incoming+(incoming===1?' pack on order':' packs on order'):due.length?due.length+' to replenish':'Shelves filled',16,110)
   c.fillStyle='#89baa0'
   c.fillRect(16,126,256,2)
   c.fillStyle='#fff1d6'
@@ -161,7 +161,7 @@ export function stockLabels(b:Shop,g:Game,scope:'stock'|'cold'|'dry'|'desk'='sto
   labels.userData.noBake=true
   labels.receiveShadow=true
   b.root.add(labels)
-  b.watch(()=>JSON.stringify([g.brand,g.day,g.autoRestock,b.focus?.item,ingredients.map(i=>{
+  b.watch(()=>JSON.stringify([g.brand,g.day,g.autoRestock,g.deliveries,b.focus?.item,ingredients.map(i=>{
     const s=g.inventory[i.id]
     return [s.qty,s.par,s.lots[0]?.expires]
   })]),()=>{

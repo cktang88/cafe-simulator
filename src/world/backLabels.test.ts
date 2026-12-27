@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
-import { buyStock, createGame, ingredients } from '../sim'
+import { buyStock, createGame, ingredients, openDay, tick } from '../sim'
 import { Shop } from './backKit'
 import { shelfLabel, stockLabels } from './backLabels'
 import { focusBack, stockBays, type StockBay } from './backView'
@@ -30,6 +30,23 @@ test('batch cards print total on hand and the oldest lot’s last usable day',()
   g.brand.name='Crown & Bean'
   assert.equal(root.userData.syncBack(),true)
   assert.equal(root.userData.syncBack(),false)
+})
+
+test('the receiving tablet updates on booking and shelf labels wait for physical delivery',()=>{
+  const g=createGame()
+  assert.equal(openDay(g),null)
+  const b=new Shop('stock')
+  stockLabels(b,g)
+  const root=b.finish()
+  const label=shelfLabel(g,'oat')
+  assert.equal(root.userData.syncBack(),false)
+  assert.equal(buyStock(g,'oat',1,'courier'),null)
+  assert.equal(root.userData.syncBack(),true)
+  assert.equal(root.userData.syncBack(),false)
+  assert.deepEqual(shelfLabel(g,'oat'),label)
+  tick(g,6)
+  assert.equal(root.userData.syncBack(),true)
+  assert.equal(shelfLabel(g,'oat').total,'3,000 ml')
 })
 
 test('sliding bin lids and depleted cups, matcha and syrup update in the original batches',()=>{

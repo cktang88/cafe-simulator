@@ -5,12 +5,14 @@ import {
 } from 'lucide-react'
 import { prepCue, type PrepCue } from './audio'
 import {
-  available, BATCH_SIZE, buyStock, editProduct, formatTime, freeQty, ingredients, money, ovenCapacity,
+  available, BATCH_SIZE, editProduct, formatTime, freeQty, ingredients, money, ovenCapacity,
   productionQuote, restock, restockQuote, setAutoRestock, setPar, type Game, type Ingredient, type Result,
 } from './sim'
 import { pantryTray } from './backroomAdvice'
 import { ShelfSpecial } from './ShelfSpecial'
 import { useQuote } from './management/common'
+import { DeliveryChoice, usePackOrder } from './management/PackOrder'
+import { deliveryTime, eta, manifest, packsShort } from './sim/deliveries'
 import { qty } from './management/shelves'
 import { overBudget } from './management/shiftPlan'
 import { benchRecipe, benchStroke, benchTask } from './world/backBench'
@@ -81,12 +83,11 @@ function Supplies({game:g,focus,onFocus,run,go,change}:PadProps) {
   const ids:readonly string[]=stockBays[focus.bay as StockBay]
   const id=focus.item && ids.includes(focus.item)?focus.item:ids[0]
   const item=byId.get(id)!
-  const [packs,setPacks]=useState(1)
-  const [received,mark]=useState(false)
-  const adjust=(n:number)=>{setPacks(n);mark(false)}
+  const order=usePackOrder(g,item)
+  const {planning,packs,receipt,adjust,quote:{limit,cost,blocked,due}}=order
+  const buy=useQuote(cost+'@'+due,()=>run(order.order,order.confirmation,undefined,'pack'))
   const stock=g.inventory[id],held=stock.qty-freeQty(g,id)
-  const price=Number((item.cost*packs).toFixed(2))
-  const need=Math.max(0,Math.ceil((stock.par-stock.qty)/item.pack))
+  const need=packsShort(g,item)
   const tray=pantryTray(g,id)
   return <>
     <label className="boh-choice">
@@ -95,7 +96,7 @@ function Supplies({game:g,focus,onFocus,run,go,change}:PadProps) {
       </select><ChevronDown size={19}/>
     </label>
     <div className="boh-line"><strong>On the shelf</strong><b>{qty(stock.qty,item)}</b></div>
-    {held>0 && <p>{qty(held,item)} held for tickets · {qty(freeQty(g,id),item)} free</p>}
+    {held>0 && <p>{qty(held,item)} reserved · {qty(freeQty(g,id),item)} free</p>}
     {!stock.lots.length ? <p className="boh-alert">Empty shelf</p> :
       <div className="boh-lots" role="list" aria-label="Stock lots, oldest first">
         {stock.lots.map((lot,i)=><div className="boh-line" role="listitem" key={i}>
@@ -103,26 +104,26 @@ function Supplies({game:g,focus,onFocus,run,go,change}:PadProps) {
           <span className={lot.expires===g.day+1?'boh-alert':''}>{expires(g,lot.expires)}</span>
         </div>)}
       </div>}
+    {manifest(g,id).map(d=><div className="boh-line" key={d.due}>
+      <strong>Paid · {qty(item.pack*d.count,item)}</strong><b>{deliveryTime(d.due)}</b>
+    </div>)}
     <ShelfSpecial game={g} item={item} change={change}/>
     {tray&&<button type="button" className="boh-link boh-use" onClick={()=>go('visit:kitchen/'+tray.recipe.id+'/1')}>
       <Wheat size={16}/><span>Use {qty(tray.amount,item)} for {tray.recipe.name}</span><ArrowRight size={14}/>
     </button>}
-    <div className="boh-line">
-      <div><strong>Order packs</strong><p>{qty(item.pack,item)} · {money(item.cost)} each</p></div>
-      <Count name="packs" value={packs} set={adjust} max={100}/>
+    {limit?<><div className="boh-line">
+      <div><strong>Order packs · {limit} max</strong><p>{qty(item.pack,item)} · {money(item.cost)} each</p></div>
+      <Count name="packs" value={packs} set={adjust} max={limit}/>
     </div>
-    {need>0 && need!==packs && <button type="button" className="boh-link" onClick={()=>adjust(Math.min(100,need))}>
+    {need>0 && need!==packs && <button type="button" className="boh-link" onClick={()=>{order.choose('route');adjust(need)}}>
       Set to target · {need} {need===1?'pack':'packs'} <ArrowRight size={15}/>
     </button>}
-    {received?<button type="button" className="boh-buy" onClick={()=>mark(false)}><Check size={16}/>Order again</button>:
-      <button type="button" className="boh-buy" disabled={price>g.money} onClick={()=>{
-        run(()=>{
-          const issue=buyStock(g,id,packs)
-          if(!issue){setPacks(1);mark(true)}
-          return issue
-        },'Received '+qty(item.pack*packs,item)+' · '+money(price),undefined,'pack')
-      }}>Receive {qty(item.pack*packs,item)} · {money(price)}</button>}
-    {!received&&<Budget game={g} charge={price}/>}
+    <DeliveryChoice game={g} order={order}/>
+    {receipt?<button type="button" className="boh-buy" onClick={()=>adjust(1)}><Check size={16}/>Order again</button>:
+      <button type="button" className="boh-buy" disabled={!!blocked} {...buy}>
+        {planning?'Receive':'Order'} {qty(item.pack*packs,item)} · {money(cost)}
+      </button>}
+    {!receipt&&<Budget game={g} charge={cost}/>}</>:<p>Shelf full, including incoming packs.</p>}
     <div className="boh-line">
       <div><strong>Target · {item.unit}</strong><p>{!stock.par?'No refill':g.autoRestock?'Refill at dawn':'Auto order off'}</p></div>
       <Count name="target packs" value={stock.par} min={0} step={item.pack} max={item.pack*10}
@@ -133,27 +134,35 @@ function Supplies({game:g,focus,onFocus,run,go,change}:PadProps) {
 }
 
 function Receiving({game:g,run,go,onFocus}:PadProps) {
-  const due=ingredients.filter(i=>g.inventory[i.id].qty<g.inventory[i.id].par)
+  const due=ingredients.filter(i=>packsShort(g,i)>0)
+  const booked=manifest(g)
+  const arrival=g.phase==='planning'?'':'Due '+deliveryTime(eta(g))
   const expiresToday=ingredients.filter(i=>g.inventory[i.id].lots[0]?.expires===g.day+1)
   const quote=restockQuote(g)
-  const buy=useQuote(quote,()=>run(
+  const buy=useQuote(quote+arrival,()=>run(
     ()=>quote===restockQuote(g)?restock(g):'The supply quote changed. Check your order.',
-    'Shelves filled · '+money(quote),undefined,'pack'))
+    (arrival||'Shelves filled')+' · '+money(quote),undefined,'pack'))
   const jump=(item:Ingredient)=>{
     const next=stockFocus(item.id)
     if(next)onFocus(next)
   }
   return <>
+    {booked.length>0&&<>
+      <strong>Paid deliveries</strong>
+      <div className="boh-list">{booked.map(d=><button type="button" key={d.id+'-'+d.due} onClick={()=>jump(byId.get(d.id)!)}>
+        <span>{d.count} × {byId.get(d.id)!.name}</span><b>{deliveryTime(d.due)}</b>
+      </button>)}</div>
+    </>}
     <div className="boh-line"><strong>Supplier order</strong><b>{money(quote)}</b></div>
     {due.length?<div className="boh-list">{due.map(item=>{
-      const stock=g.inventory[item.id]
-      const packs=Math.ceil((stock.par-stock.qty)/item.pack)
+      const packs=packsShort(g,item)
       return <button type="button" key={item.id} onClick={()=>jump(item)}>
         <span>{packs} × {item.name}</span><b>{money(packs*item.cost)}</b>
       </button>
-    })}</div>:<p>All shelves are at their targets.</p>}
+    })}</div>:<p>{booked.length?'Orders cover all targets.':'All shelves are at their targets.'}</p>}
+    {arrival&&due.length>0&&<p>{arrival} · regular delivery</p>}
     <button type="button" disabled={!due.length || quote>g.money} className="boh-buy" {...buy}>
-      Receive order · {money(quote)}
+      {arrival?'Place':'Receive'} order · {money(quote)}
     </button>
     <Budget game={g} charge={quote}/>
     <label className="boh-toggle">
