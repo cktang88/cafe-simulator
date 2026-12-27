@@ -3,6 +3,7 @@ import { canSpend, cents } from './common'
 import { eta, merchQuote, stockQuote } from './deliveries'
 import { buyStock, freeQty } from './inventory'
 import { addProduct, bake, bakingWindow, editProduct, orderMerch } from './products'
+import type { DawnSlot } from './dawnBake'
 import type { Game, Product, ProductDesign, Result } from './types'
 
 export type PackLine = { id:string; name:string; packs:number; cost:number }
@@ -10,6 +11,7 @@ export interface ProductionQuote {
   units:number
   limit:number
   readyAt:number | null
+  dawn?:DawnSlot
   supplierAt?:number
   packs:PackLine[]
   charge:number
@@ -28,7 +30,8 @@ export function productionQuote(g: Game, product: Product, quantity = 1): Produc
   } else if (product.category === 'bakery') {
     const timing = bakingWindow(g,product,quantity)
     quote.units = BATCH_SIZE * quantity
-    quote.readyAt = g.phase === 'open' ? timing.readyAt : null
+    if (timing.dawn) quote.dawn = timing.dawn
+    if (g.phase === 'open' || timing.dawn && timing.readyAt > g.time) quote.readyAt = timing.readyAt
     quote.limit = timing.limit
     quote.blocked = timing.error
     if (!quote.blocked) {

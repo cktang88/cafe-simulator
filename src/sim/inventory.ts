@@ -65,6 +65,7 @@ export function startDelayedBakes(g:Game) {
   for (const b of g.batches) {
     if (b.supplierAt === undefined || b.supplierAt > g.time) continue
     const p = g.products.find(p=>p.id===b.productId)!
+    b.startedAt = b.supplierAt
     delete b.supplierAt
     consume(g,merge({},p.ingredients,b.qty))
     useEquipment(g,'oven',b.qty / BATCH_SIZE)

@@ -1,8 +1,9 @@
+import { dawnWindow } from './dawnBake'
 import { inbound, printGoods, printLocked } from './deliveries'
 import { validEdition } from './merchPrint'
 import { validPour } from './pours'
-import { bakeryToppings, bases, BATCH_SIZE, flavors, MAX_PRODUCTS, MAX_SPECIALS, toppings } from './catalog'
-import { canSpend, cents, log, money } from './common'
+import { bakeryToppings, bases, BATCH_SIZE, DAWN_MINUTES, flavors, MAX_PRODUCTS, MAX_SPECIALS, toppings } from './catalog'
+import { canSpend, cents, formatTime, log, money } from './common'
 import { ovenCapacity, timeFactor, useEquipment } from './equipment'
 import { consume, freeQty, ingredientCost, merge, shortage, startDelayedBakes } from './inventory'
 import { withinReach } from './market'
@@ -170,20 +171,25 @@ export function available(g: Game, product: Product): number {
 export function bakingWindow(g: Game, product: Product, batches: number) {
   const capacity = ovenCapacity(g)
   const used = g.batches.reduce((total,b) => total + b.qty / BATCH_SIZE, 0)
-  const limit = Math.max(0, Math.min(4, capacity - used))
-  const readyAt = g.time + cents(bases.find(b => b.id === product.base)!.minutes * timeFactor(g,'oven'))
+  const minutes = cents(bases.find(b => b.id === product.base)!.minutes * timeFactor(g,'oven'))
+  const morning = g.phase === 'planning' ? dawnWindow(g,product,batches,minutes) : undefined
+  const limit = morning?.limit ?? Math.max(0, Math.min(4, capacity - used))
+  const dawn = morning?.slot
+  const readyAt = dawn ? cents(g.time - DAWN_MINUTES + dawn.load.until) : g.time + minutes
   let error: Result = null
   if (!Number.isInteger(batches) || batches < 1 || batches > 4) error = 'Bake 1 to 4 batches at a time.'
   else if (g.phase !== 'planning' && g.phase !== 'open') error = 'Wait until tomorrow to bake.'
+  else if (!g.equipment.oven.condition) error = 'Service the oven before baking again.'
+  else if (morning?.error) error = morning.error
   else if (batches > limit) error = `The oven holds ${capacity} batches. Wait for a tray to finish.`
   else if (g.phase === 'open' && readyAt >= g.closeHour*60) error = 'The oven would finish after closing.'
-  return {limit, readyAt, error}
+  return {limit, readyAt, dawn, error}
 }
 
 export function bake(g: Game, productId: string, batches = 1): Result {
   const product = g.products.find(p => p.id === productId && p.category === 'bakery')
   if (!product) return 'Choose a pastry.'
-  const {readyAt, error: timing} = bakingWindow(g, product, batches)
+  const {readyAt, dawn, error: timing} = bakingWindow(g, product, batches)
   if (timing) return timing
   const qty = batches * BATCH_SIZE
   const ingredients = merge({}, product.ingredients, qty)
@@ -191,12 +197,15 @@ export function bake(g: Game, productId: string, batches = 1): Result {
   if (error) return error
   consume(g, ingredients)
   useEquipment(g,'oven',batches)
-  if (g.phase === 'planning') {
+  if (dawn) g.dawnBake = {bench:dawn.bench,loads:[...g.dawnBake?.loads??[],dawn.load]}
+  if (dawn && readyAt <= g.time) {
     product.stock += qty
     product.bakedDay = g.day
     log(g, `Baked ${qty} × ${product.name} before opening.`)
   } else {
-    g.batches.push({productId, qty, readyAt})
+    const startedAt = dawn ? cents(g.time - DAWN_MINUTES + dawn.load.from) : g.time
+    g.batches.push({productId, qty, startedAt, readyAt})
+    if (dawn) log(g, `${qty} × ${product.name} baking until ${formatTime(readyAt)}.`)
   }
   return null
 }

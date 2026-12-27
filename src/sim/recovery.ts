@@ -3,7 +3,7 @@ import { borrow, seats } from './business'
 import { cents, log, money, planningOnly, spend } from './common'
 import { buyStock, ingredientCost } from './inventory'
 import { withinReach } from './market'
-import { addProduct, available, bake, designProduct, editProduct, orderMerch } from './products'
+import { addProduct, available, bake, bakingWindow, designProduct, editProduct, orderMerch } from './products'
 import type { PackLine } from './production'
 import { preorderPlan } from './preorder'
 import type { Game, Product, Result } from './types'
@@ -46,6 +46,11 @@ function cheapestOpening(g:Game, needsCup:boolean, foodAndDrinkOnly=false) {
   let item:Product = basics[0], cost = Infinity, order:PackLine[]=[]
   for (const p of [...g.products,...basics]) {
     if(foodAndDrinkOnly&&p.category==='merch')continue
+    // The opening fix must leave something available for the first guest.
+    if (p.category==='bakery' && !p.stock) {
+      const timing=bakingWindow(g,p,1)
+      if (timing.error || timing.readyAt>g.time) continue
+    }
     const quote = firstSale(g,p,needsCup)
     if (quote.cost < cost) {
       cost=quote.cost

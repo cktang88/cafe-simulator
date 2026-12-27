@@ -2,8 +2,8 @@ import { prepareStock } from './production'
 import { finishBatches } from './products'
 import type { Batch, Game, Result } from './types'
 
-/** Use the shared supply quote and ticket reservations. Before opening the
- * clock is stopped, so the entire bake runs immediately as morning prep. */
+/** Use the shared supply quote and ticket reservations. Morning loads
+ * still in the oven when the doors open unload at the bell automatically. */
 export function loadOven(g: Game, productId: string, trays: number, quotedCharge: number): Result {
   if (!g.products.some(p => p.id === productId && p.category === 'bakery')) return 'Choose a pastry.'
   const error = prepareStock(g,productId,trays,quotedCharge)
