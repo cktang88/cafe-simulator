@@ -141,3 +141,32 @@ test('a subpixel paper edge can round to a front face in the driver',async()=>{
   assert.deepEqual([...paper.geometry.index!.array.slice(0,3)],[0,1,2])
   pass.dispose()
 })
+
+test('empty draws skip shader work without hiding children or changing shared layer masks',async()=>{
+  const root=new T.Group()
+  const c=camera(),back=plane(.42,-2)
+  const wall=new T.BufferGeometry()
+  wall.setAttribute('position',new T.Float32BufferAttribute([-2,-1,-1,2,-1,-1,0,2,-1],3))
+  const near=new T.Mesh(wall,new T.MeshStandardMaterial())
+  const child=plane(.2,1.4)
+  back.add(child)
+  root.add(near,back)
+  const mask=await cpuMask(root,moduleBytes)
+  const original=back.layers
+  child.layers=original
+  original.enable(2)
+  const expected=original.mask
+  mask.render(c,320,320)
+  assert.equal(back.geometry.drawRange.count,0)
+  assert.ok(!back.layers.test(c.layers))
+  assert.ok(child.layers.test(c.layers))
+  assert.ok(child.geometry.drawRange.count>0)
+  mask.restore()
+  assert.equal(back.layers,original)
+  assert.equal(back.layers.mask,expected)
+  near.visible=false
+  mask.render(c,320,320)
+  assert.ok(back.layers.test(c.layers))
+  mask.dispose()
+  assert.equal(back.layers,original)
+})

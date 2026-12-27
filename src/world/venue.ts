@@ -14,10 +14,12 @@ async function assemble(lens:Lens,g:Game,view:View){
   const stage=Object.assign(new Stage(),{camera,quality,software})
   let cast:Awaited<ReturnType<typeof room>>|undefined
   try {
+    // Fetch the optional visibility pass in parallel with the scans and
+    // furniture. It discovers meshes lazily on the first camera draw.
+    if(software)stage.visibility=softwareVisibility(stage.staticRoot)
     cast=await room(stage,g,view,software)
     await ready()
     const simpler=software?fast(stage.scene):null
-    if(software)stage.visibility=softwareVisibility(stage.staticRoot)
     return {
       stage,room:cast,simpler,
       dispose(){
@@ -29,6 +31,7 @@ async function assemble(lens:Lens,g:Game,view:View){
       },
     }
   }catch(error){
+    stage.visibility?.dispose()
     cast?.dispose()
     dispose(stage.scene)
     throw error

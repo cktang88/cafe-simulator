@@ -59,6 +59,9 @@ function entry(mesh:T.Mesh,heap:Heap){
   const staging=new T.BufferAttribute(out,1).setUsage(T.DynamicDrawUsage)
   geo.setIndex(staging)
   const index=g.index,indexVersion=index?.version
+  let visibleLayers:T.Layers|undefined
+  const hidden=new T.Layers()
+  hidden.disableAll()
   return {mesh,src:g,geo,n,data,update,
     valid:()=>mesh.geometry===g&&mesh.material===material&&g.attributes.position===p&&
       index===g.index&&indexVersion===g.index?.version&&g.drawRange.start===0&&g.drawRange.count>=count,
@@ -69,11 +72,22 @@ function entry(mesh:T.Mesh,heap:Heap){
         staging.clearUpdateRanges()
         staging.addUpdateRange(0,size)
         staging.needsUpdate=true
+      }else{
+        // Three uploads textures and compiles shaders even for a draw
+        // range of zero. Hide this mesh alone, preserving any children.
+        visibleLayers=mesh.layers
+        mesh.layers=hidden
       }
       geo.setDrawRange(0,size)
       mesh.geometry=geo
     },
-    restore(){mesh.geometry=g},
+    restore(){
+      mesh.geometry=g
+      if(visibleLayers){
+        mesh.layers=visibleLayers
+        visibleLayers=undefined
+      }
+    },
     dispose(){geo.attributes={};geo.dispose()},
   }
 }
