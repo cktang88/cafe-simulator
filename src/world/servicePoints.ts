@@ -48,6 +48,15 @@ export function doseStage(g:Game,o:Order,j:BarJob,p:Product,hot=false,cold=false
   return {stage,tap} as const
 }
 
+// The first two machines have the whisk bowl only 48 mm from the
+// usual milk mark. Move a lone pitcher one place to the left so the
+// bowl and its handle stay clear. The triple has room on either side.
+export function ownerMark(g:Game,o:Order,cup:number,milk:boolean){
+  const whisk=g.equipment.espresso.level<2&&o.bar?.some(j=>j.cup===cup&&j.tool==='whisk')
+  const x=milk?whisk?-.15:-.04:-.116
+  return {x:barX+x,y:barY,z:milk?.395:.406}
+}
+
 export function bakeSlot(g:Game,p:Product){
   // The case consolidates duplicate trays after filling the domes.
   // Prefer the stocked tray at eye level. If this was the last
@@ -85,7 +94,7 @@ export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
     // is a free-standing beaker. Only the booked step can run the tap.
     const next=o.bar?.find(k=>k.cup===j.cup&&k.from>=to)
     const target=!milk&&next?.tool==='assemble'&&doseStage(g,o,next,p).tap==='jug'?
-      assemblyPoint(o,next,p):undefined
+      assemblyPoint(o,next,p):o.assigned==='player'&&assembleAtBar(o,j.cup,p)?ownerMark(g,o,j.cup,!!milk):undefined
     task.setup={order:o,milk,oat,target}
   }
   if(tool==='assemble'&&p){

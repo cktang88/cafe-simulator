@@ -327,6 +327,45 @@ test('a staged pitcher stays planted under the milk stream and survives the chan
   dispose()
 })
 
+test('a single milk jug or transfer glass waits where the owner set it down',()=>{
+  for(const id of ['latte-hot','matcha-hot','latte-iced'])for(const level of [0,1,2]){
+    const {g,actors,o,order,draw,hands,dispose}=fixture()
+    g.equipment.espresso.level=level
+    const jobs=order(id)
+    const stage=jobs.find(j=>j.tool==='stage')!
+    const milk=id!=='latte-iced'
+    const name=milk?'Counter jug':'Counter glass'
+    g.time=stage.to-.000001
+    const held=draw()!
+    const container=milk?held.getObjectByName('prep-pitcher'):held.getObjectByName('Rolled rim')?.parent
+    const position=container!.getWorldPosition(new T.Vector3())
+    for(const j of jobs.filter(j=>['grind','group','whisk'].includes(j.tool))){
+      g.time=(j.from+j.to)*.5
+      draw()
+      const waiting=actors.getObjectByName(name)!
+      assert.equal(waiting.userData.order,o.id)
+      assert(waiting.position.distanceTo(position)<.0001,id+' drifted during '+j.tool)
+      if(j.tool==='whisk'){
+        const bowl=actors.getObjectByName('whisk-0-matcha')!.getWorldPosition(p)
+        assert(waiting.position.distanceTo(bowl)>.12)
+      }
+    }
+    const use=jobs.find(j=>j.tool===(milk?'steam':'assemble'))!
+    g.time=(use.from+use.to)*.5
+    draw()
+    assert(!actors.getObjectByName(name))
+    if(id==='latte-hot'){
+      assert(actors.getObjectByName('Counter shot')?.getObjectByName('Crema'))
+      assert(hands.sync(g.time,'',o))
+      assert(!actors.getObjectByName('Counter shot'))
+      draw()
+      assert(actors.getObjectByName('Counter shot')?.getObjectByName('Crema'))
+    }
+    dispose()
+    assert.equal(actors.children.length,0)
+  }
+})
+
 test('the owner can set out a cold round, whisk matcha or blend without using another cup’s spot',()=>{
   for(const items of [
     ['lemonade-iced','matcha-iced','cold-brew-iced'],

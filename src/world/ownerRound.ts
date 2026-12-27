@@ -10,7 +10,7 @@ import {finishCup} from './carryOrder'
 import {jugSize,milkDose,milkLevel} from './milkLevel'
 import {receivingCup} from './liveBar'
 import {instrument} from './prepTools'
-import {barX,barY,needsWand,teaX,teaY,teaZ} from './servicePoints'
+import {barX,barY,needsWand,ownerMark,teaX,teaY,teaZ} from './servicePoints'
 import {ownerBench,type ServiceView} from './serviceView'
 import {jugAngle} from './setupMotion'
 import {transferGlass} from './transferGlass'
@@ -54,7 +54,10 @@ function positions(g:Game,o:Order){
     // Front ledge is 194 mm deep. The 160 mm pitch clears a 152 mm
     // saucer, or a handled jug plus the adjacent worker's fingers.
     const i=row.indexOf(p)
-    if(p.bench==='groups')p.point.set(barX-.04-(row.length-i-1)*.16,barY,.395)
+    if(p.bench==='groups'){
+      if(result.length===1)p.point.copy(ownerMark(g,o,p.cup,!!p.steam))
+      else p.point.set(barX-.04-(row.length-i-1)*.16,barY,.395)
+    }
     // Keep the chawan's 146 mm rim and the blender's citrus board
     // clear. Cold drinks use narrower glasses, without saucers.
     else if(p.bench==='bench')p.point.set(teaX-.212+.14*i,teaY,teaZ-(i?.157:.226))
@@ -136,7 +139,9 @@ export function ownerRound(actors:T.Group,g:Game){
       key=next
       rows=positions(g,o)
     }
-    if(rows.length<2)return changed
+    // One latte also leaves measured milk out by the grinder, then
+    // the shot on the ledge while the pitcher goes to the wand.
+    if(rows.length===1&&rows[0].bench!=='groups')return changed
     for(const p of rows){
       const state=station===p.bench?current(p,g.time,held):''
       // Other shots finish while the first milk is still stretching.
