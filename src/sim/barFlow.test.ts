@@ -66,6 +66,7 @@ test('one, two and three groups have real, stable limits including while paused 
     tick(g,(a.readyAt-g.time+.001)/MINUTES_PER_SECOND)
     assert.equal(a.status,'ready')
     assert.equal(startOrder(g,d.id),null)
+    if(d.checkoutAt)tick(g,(d.checkoutAt-g.time)/MINUTES_PER_SECOND)
     assert.equal(g.inventory.decaf.qty,before.inventory.decaf.qty-18)
     assert.equal(g.inventory.beans.qty,before.inventory.beans.qty-54)
     assert.equal(closeDay(g),null)

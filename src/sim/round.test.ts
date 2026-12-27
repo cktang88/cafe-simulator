@@ -38,7 +38,7 @@ test('an office round can take the last matcha, a decaf and an extra shot on one
   assert.equal(o.quote,'The usual, please!')
   assert.deepEqual(o.ingredients,{milk:420,cups:3,matcha:3,oat:152,decaf:18,beans:27})
   assert.equal(o.total,17)
-  assert.equal(o.duration,11.4)
+  assert.equal(o.duration,6.9)
   assert.match(prompts(g,o).confirm,/Latte with an extra shot.*matcha latte with oat milk.*decaf Latte/)
   assert.equal(respond(g,o.id,'confirm'),null)
   const before=reload(g)

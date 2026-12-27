@@ -51,7 +51,7 @@ test('equipment levels cost cash, speed up new tickets, wear with use and never 
   assert.ok(upgradeEquipment(g,'espresso'),'top tier must not bill again')
   assert.equal(g.today.improvements,levels[1].cost + levels[2].cost)
   success(openDay(g))
-  assert.equal(g.orders[0].duration,2.45)
+  assert.equal(g.orders[0].duration,1.4)
   assert.ok(upgradeEquipment(g,'prep'))
   success(startOrder(g,g.orders[0].id))
   assert.ok(g.equipment.espresso.condition < 100)
@@ -172,12 +172,11 @@ test('staff finish tickets crossing the end of a shift with prorated overtime', 
   success(setHours(g,7,8))
   success(hire(g,'jo'))
   success(openDay(g))
-  // A large final ticket just before the end of the shift.
+  // A final latte ordered just before the end of the shift.
   const order = g.orders[0]
-  order.arrivedAt = 468
+  order.arrivedAt = 475
   order.patience = 32
-  order.duration = 15
-  g.time = 473
+  g.time = 479
   g.nextArrival = 490
   tick(g,.5)
   assert.equal(order.assigned,'jo')

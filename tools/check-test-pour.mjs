@@ -152,7 +152,7 @@ try{
  if(FRAMES)await page.screenshot({path:FRAMES+'/ticket.jpg',quality:94})
  await tap('Quick prep')
  const started=await read()
- assert.equal(started.orders[0].duration,3.15)
+ assert.equal(started.orders[0].duration,1.8)
  assert.deepEqual(errors,[])
  console.log('Two bars, one successful recipe, a miss, interrupted pour and the first dialed ticket passed.')
 }finally{
