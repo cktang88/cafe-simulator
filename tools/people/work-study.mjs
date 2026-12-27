@@ -56,7 +56,7 @@ try{
   const floor=new Group()
   l.staticRoot.add(floor)
   camera.clearViewOffset()
-  window.work=async([kind,index='0',tier='0',percent='50',view='left',side='0'])=>{
+  window.work=async([kind,index='0',tier='0',percent='50',view='left',side='0',requested='',toGo='1'])=>{
     const g=createGame(4)
     const id=+index,level=+tier,progress=+percent/100
     g.equipment.espresso.level=g.equipment.prep.level=level
@@ -69,7 +69,8 @@ try{
     g.orders=[o]
     const info=kind==='blend'?'smoothie-iced':kind==='whisk'?'matcha-hot':
       kind==='assemble'?'lemonade-iced':kind==='filter'?'filter-hot':kind==='pack'?'croissant':'latte-hot'
-    const productId=g.products.find(p=>p.id===info).id
+    const productId=g.products.find(p=>p.id===(requested||info)).id
+    o.takeaway=toGo==='1'
     o.modifier=''
     o.items=[{...o.items[0],productId,qty:1}]
     o.status='making'
@@ -91,6 +92,7 @@ try{
       g.time=step.from+(step.to-step.from)*progress
     }
     const job=crewJobs(g,[employee,lead],new Map()).get(employee.id)
+    if(job.task?.pack)g.time=job.task.from+(job.task.to-job.task.from)*progress
     const rear=job.at.z>2,casework=kind==='pack'||kind==='till'
     const key=casework?'case':(rear?'rear':'front')+level
     let stand=machines.get(key)

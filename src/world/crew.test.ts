@@ -151,3 +151,30 @@ test('icing an espresso and closing a smoothie stay within a single working stan
     for(const pose of stops)assert.deepEqual(pose,stops[0])
   }
 })
+
+test('packing follows a paid bake through the handoff margin without replaying on merchandise',()=>{
+  const g=createGame(3)
+  openDay(g)
+  const o=g.orders[0],employee=g.staff[1]
+  o.assigned=employee.id
+  o.status='making'
+  o.takeaway=true
+  const start=o.startedAt=g.time
+  const job=()=>crewJobs(g,[employee],new Map()).get(employee.id)!
+  for(const productId of ['croissant','mug']){
+    g.time=start
+    o.items=[{...o.items[0],productId,qty:1}]
+    o.bar=barPlan(g,o,employee.id,2).bar
+    o.readyAt=start+2
+    for(const t of [.15,.51,1.24]){
+      g.time=start+t
+      const task=job().task
+      if(productId==='mug')assert(!task)
+      else{
+        assert.equal(task?.pack?.base,productId)
+        assert(task?.pack?.toGo)
+        assert(task.to>o.bar[0].to&&task.from===start&&task.to<=o.readyAt)
+      }
+    }
+  }
+})

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {coffeeAnchors} from './barLayout'
 import {registerPosition} from './places'
+import {packingHeight,PackingMotion} from './packingMotion'
 import {barX,barY,teaX,teaY,teaZ,type ToolTask} from './servicePoints'
 
 // Pitcher motion in the machine's frame. The same small rocking motion
@@ -12,7 +13,7 @@ export const pitcherRoll=(t:number)=>.025*Math.sin(t*Math.PI*8)
 
 const {smoothstep}=T.MathUtils
 const {cos,sin}=Math
-export type Grip='rest'|'support'|'cup'|'handle'|'shot'|'point'|'wood'
+export type Grip='rest'|'support'|'cup'|'handle'|'shot'|'point'|'wood'|'carry'|'clamp'
 export class Palm{
   target=new T.Vector3()
   along=new T.Vector3()
@@ -41,6 +42,7 @@ export class StationMotion{
   readonly left=new Palm(1)
   readonly right=new Palm(-1)
   readonly gaze=new T.Vector3()
+  readonly pastry=new PackingMotion()
   private origin=new T.Vector3()
   private inverse=new T.Quaternion()
   private point=new T.Vector3()
@@ -67,7 +69,17 @@ export class StationMotion{
     this.rest(left,time)
     this.rest(right,time+2)
     const {tool,level,lane}=task
-    if(tool==='grind'){
+    if(tool==='pack'&&task.pack){
+      this.pastry.at(t,packingHeight(task.pack.base))
+      const {tray,food,jaws,shaft}=this.pastry
+      this.lean=.321-.17*smoothstep(t,.22,.57)
+      const grip=this.point.copy(jaws).addScaledVector(shaft,-.14)
+      right.place('clamp',grip.x,grip.y,grip.z)
+        .axes(shaft.x,.025+shaft.y,.37+shaft.z,shaft.z,-.18,-shaft.x)
+      left.place('carry',tray.x+.057,tray.y,tray.z-.033)
+        .axes(-.36,-.06,.87,.057,.96,.23)
+      gaze.copy(food)
+    }else if(tool==='grind'){
       const x=barX+coffeeAnchors(level).grinder
       // The fork bears the weight. Hold the wood behind the metal
       // ferrule and look at the mound forming under the chute.

@@ -43,10 +43,12 @@ function armPose(actor:T.Group,hand:Palm,tall:boolean){
     const width=tall?.003:0
     switch(grip){
       case 'point':wrist.set(tall?.17:.176,.004,-.018*s);break
+      case 'clamp':wrist.set(.081,.039+width,.002*s);break
       case 'wood':wrist.set(tall?.081:.089,.035+.5*width,.004*s);break
       case 'cup':wrist.set(.106,.064+width,.009*s);break
       case 'shot':wrist.set(.102,.044+width,.009*s);break
       case 'handle':wrist.set(.081,.033+width,.006*s);break
+      case 'carry':wrist.set(.087,.019+width,.002*s);break
       case 'support':wrist.set(.123,tall?.006:.003,.002*s);break
       default:wrist.set(.091,.019+width,0)
     }
@@ -61,7 +63,7 @@ function armPose(actor:T.Group,hand:Palm,tall:boolean){
     ease(weight,false)
     if(grip==='point')point(weight)
     else if(grip==='wood')wrap(weight)
-    else flex(weight,grip,time)
+    else flex(weight,grip==='clamp'?'shot':grip==='carry'?'support':grip,time)
   }
 }
 
@@ -98,6 +100,7 @@ export function stationPose(root:T.Group,actor:T.Group){
     travel=snap?1:Math.min(1,travel+dt*3.8)
     const force=smoothstep(weight*planted,0,.91)
     data.handBlend=force
+    data.pastry=active&&task.pack?motion.pastry:undefined
     data.workAim=active?motion.gaze:undefined
     if(!force)return
     const t=travel===1?1:smoothstep(travel,0,1)

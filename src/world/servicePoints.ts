@@ -1,4 +1,4 @@
-import type {Game,Order,Product} from '../sim'
+import type {Brand,Game,Order,Product} from '../sim'
 import type {BarJob} from '../sim/barFlow'
 import {registerPosition} from './places'
 
@@ -44,6 +44,7 @@ export interface ToolTask{
   level:number
   lane:number
   cup?:{x:number;y:number;z:number}
+  pack?:{brand:Brand;toGo:boolean;base:string}
 }
 
 export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
@@ -54,6 +55,7 @@ export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
   }
   if(tool==='pack'){
     if(!p||p.category!=='bakery')return
+    task.pack={brand:g.brand,toGo:o.takeaway,base:p.base}
     // Use the finishing margin for the paper fold and handoff. Never
     // extend one product's gesture into a second active packing step.
     const next=o.bar?.find(k=>k.tool==='pack'&&k.from>=to)
