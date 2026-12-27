@@ -1,0 +1,45 @@
+.supply-mode,.supply-arrival{
+  display:flex;align-items:center;justify-content:space-between;gap:7px
+}
+.supply-mode button,.supply-arrival,.supply-row{
+  font:650 14px/1.2 var(--sans);color:#204738
+}
+.supply-mode button{
+  min-height:40px;flex:none;text-decoration:underline;text-underline-offset:4px
+}
+.supply-lines{
+  max-height:max(140px,calc(90dvh - 340px));overflow-y:auto;overscroll-behavior:contain;
+  margin:10px 0 6px;font-variant-numeric:tabular-nums
+}
+.supply-row{
+  display:grid;grid-template-columns:1fr 42px 28px 42px;align-items:center;gap:2px;
+  min-height:55px;border-top:1px dashed var(--impression)
+}
+.supply-row button{
+  width:100%;height:42px;border:1px solid var(--impression);
+  display:grid;place-items:center
+}
+.supply-row button:enabled:hover,.supply-mode button:hover{background:#6e49210d}
+.supply-row output{text-align:center}
+.supply-row b{display:block;padding-right:4px}
+.supply-row span{display:block;color:#66452d;font-size:12px;padding-top:3px}
+.supply-arrival{justify-content:start;padding-top:5px}
+@media(max-width:390px),(max-height:575px){
+  .supply-mode button,.supply-row,.supply-arrival{font-size:12px}
+  .supply-row{grid-template-columns:1fr 40px 22px 40px;min-height:48px}
+  .supply-lines{max-height:calc(92dvh - 270px);margin:4px 0}
+}
+@media(max-height:470px) and (orientation:landscape){
+  .hour-delivery:not(.supply-run) .supply-mode{grid-area:2/1}
+  .hour-delivery:not(.supply-run) .choose-restock{grid-area:3/1}
+  .hour-delivery:not(.supply-run) .delivery-packs{grid-area:4/1}
+  .hour-delivery:not(.supply-run) .choose-method{grid-area:1/2/4/3}
+  .hour-delivery:not(.supply-run) .buy-pack{grid-area:4/2}
+  .modal .sheet.hour-delivery.supply-run{grid-template-rows:auto auto 1fr auto auto}
+  .supply-run .supply-mode{grid-area:1/1}
+  .supply-run .supply-lines{grid-area:2/1/6/2;max-height:calc(92dvh - 82px);align-self:start}
+  .supply-run .supply-arrival{grid-area:2/2}
+  .supply-run .pack-compare{grid-area:3/2/5/3}
+  .modal .sheet.supply-run header{grid-area:1/2}
+  .modal .sheet.supply-run .buy-pack{grid-area:5/2}
+}

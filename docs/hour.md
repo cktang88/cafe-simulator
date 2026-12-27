@@ -8,7 +8,7 @@
 
 If you opened at 7 AM, the game pauses at 8. The slip compares sales so far with the forecast through closing. It also shows projected trading profit and flags ingredients that may run out, visitors who may pass and gaps in staffing. An order being prepared at the break stays on the bar. An unpaid guest keeps their place. You can close the game and come back to this decision.
 
-- **Review stock** appears if the forecast shows a shortage. Choose an ingredient and compare a regular delivery with a courier. Look at orders served, day profit and closing cash as you adjust the pack count. Back out for free or place the order to book the delivery and update the forecast. The clock stays paused. You can check another ingredient before deciding how to finish the day.
+- **Review stock** appears if the forecast shows a shortage. Try a single item by truck or courier, or adjust several pack counts on the same regular truck. A zero skips that item. When two or more ingredients block sales, the list opens with suggested quantities based on missing orders and typical recipes. Check how many extra orders you could fill and compare profit and cash. Only **Order** spends money. The delivery can arrive too late for a rush. Incoming packs reserve shelf space and leave tomorrow’s par settings alone.
 - **Keep playing** lets you take over for the remaining hours. The street gets busier and quieter throughout the day. You can stop early in **Office → Hours**.
 - **Simulate to close** finishes the same shift at your observed pace. The receipt splits the live hour from the rest of the day. Tips and expenses are separate from sales.
 
@@ -22,7 +22,8 @@ Suppose you serve six customers and a seventh is waiting on three teas. The six 
 2. Observe how often and how quickly the owner takes orders, how long drinks wait on the pass, which paid checks you sent to the team, which cups were made by hand and with what accuracy. A shopper who passed on the menu has no bearing on how quickly you answered someone else. A customer in line at the break still has a chance to order.
 3. An unattended counter stays unattended unless a shift starts or the owner covers sick leave. An hour with one accepted order and an empty board does not support a full day's output. A tiny sample limits how many later orders and hand-finished cups the owner can handle.
 4. Run the same customers, equipment, employee schedules, pickup calls, tables, baking, deliveries, wages and restocking as live service. Decline optional paid interventions. Carry accepted phone orders through to collection. Book the sales, tips, wages, rent, utilities, waste and outstanding debts once.
-5. Keep the forecast separate from the live save. A change in the shop invalidates the estimate. Confirming an unchanged forecast uses the prepared result.
+5. Use the same underlying draws for each afternoon arrival, the guest’s initial choices and their service experience when comparing deliveries. A sold-out drink still changes what someone buys, how busy the queue gets, who is at the tables and the reputation that attracts more customers. A skipped sale alone cannot reroll the weather or the next gap between arrivals.
+6. Keep the forecast separate from the live save. A change in the shop invalidates the estimate. Confirming an unchanged forecast uses the prepared result.
 
 ## Costs and limits
 

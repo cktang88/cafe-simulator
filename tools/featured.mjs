@@ -4,14 +4,15 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
-import {createGame,chooseEvent,ingredients,margin,money,MINUTES_PER_SECOND,takeOrders,tick,validateGame} from '../src/sim/index.ts'
+import {campaigns,launchCampaign,serveOrder,createGame,chooseEvent,ingredients,margin,money,MINUTES_PER_SECOND,takeOrders,tick,validateGame} from '../src/sim/index.ts'
 import {atRegister} from '../src/sim/checkout.ts'
-import {atBreak,projection,withDelivery} from '../src/sim/featured.ts'
+import {atRisk,supplyList,supplyQuote,withSupplies} from '../src/sim/supplyRun.ts'
+import {atBreak,projection,startShift,withDelivery} from '../src/sim/featured.ts'
 import {key} from '../src/state.ts'
 
 const {FRAMES}=process.env
 if(FRAMES)await mkdir(FRAMES,{recursive:true})
-const game=createGame(19)
+const game=createGame(14)
 const server=await createServer({logLevel:'error',cacheDir:'node_modules/.vite-hour',
   server:{host:'127.0.0.1',port:0,watch:null,hmr:false}})
 let browser
@@ -131,6 +132,7 @@ try{
  assert(await button('Keep playing').evaluate(b=>document.activeElement===b))
  await review('decision','.hour-break,.hour-compare,.hour-break button')
  // Preview a new quote, back out without spending, then actually order.
+ assert(forecast.stock.length>0,'a low-stock morning exercises the supplier choice')
  const item=ingredients.find(i=>i.name===forecast.stock[0])
  const future=withDelivery(edge,item.id,2,'courier')
  assert(future&&!future.error)
@@ -139,6 +141,7 @@ try{
  const preview=async()=>{
    await button('Review stock').tap()
    await supplier.waitFor()
+   if(await button('Single item').count())await button('Single item').tap()
    await button('One more pack').tap()
    await page.getByRole('button',{name:/^Courier/}).tap()
    await page.locator('.buy-pack:enabled').waitFor()
@@ -169,6 +172,60 @@ try{
  assert.equal(supplied.today.served,future.served)
  assert.equal(margin(supplied.today),future.profit)
  assert(validateGame(supplied))
+ // A busy advertised day needs milk, concentrate and beans on the same truck.
+ const rush=createGame(1)
+ for(const c of campaigns)assert(!launchCampaign(rush,c.id))
+ assert(!startShift(rush))
+ while(!atBreak(rush)){
+   const waiting=rush.orders.find(o=>atRegister(o)&&rush.time>=o.arrivedAt+.25)
+   if(waiting)assert(!takeOrders(rush,waiting.id))
+   for(const o of [...rush.orders])if(o.status==='ready')assert(!serveOrder(rush,o.id))
+   tick(rush,.5/MINUTES_PER_SECOND)
+ }
+ const base=projection(rush)
+ const selection=supplyList(rush,base)
+ const list=atRisk(base)
+ assert(Object.keys(base.short).length>=2)
+ await load(rush)
+ await button('Review stock').tap()
+ await button('Single item').tap()
+ await button('All '+list.length+' items').tap()
+ await page.locator('.buy-pack:enabled').waitFor()
+ const whole=withSupplies(rush,selection,supplyQuote(rush,selection).key)
+ assert.deepEqual(await page.locator('.pack-compare b').allTextContents(),[money(whole.profit),money(whole.cash)])
+ await review('truck','.supply-run,.supply-run button,.pack-compare')
+ const skip=list.at(-1)
+ for(let n=selection[skip.id];n>0;n--)await button('One less pack of '+skip.name).tap()
+ selection[skip.id]=0
+ assert.equal(await button('One less pack of '+skip.name).isDisabled(),true)
+ const extra=list[0]
+ await button('One more pack of '+extra.name).tap()
+ selection[extra.id]++
+ await button('Single item').tap()
+ await button('All '+list.length+' items').tap()
+ const receipt=supplyQuote(rush,selection)
+ const changed=withSupplies(rush,selection,receipt.key)
+ const buy=button('Order for '+money(receipt.cost))
+ await page.locator('.buy-pack:enabled').waitFor()
+ assert.deepEqual(await page.locator('.pack-compare b').allTextContents(),[money(changed.profit),money(changed.cash)])
+ assert.equal((await read()).money,rush.money)
+ await buy.tap()
+ await dialog.waitFor()
+ const restocked=await read()
+ assert.equal(restocked.money,+((rush.money-receipt.cost).toFixed(2)))
+ assert.equal(restocked.deliveries.length,list.length-1)
+ assert(restocked.deliveries.every(d=>d.due===receipt.due&&d.count===selection[d.id]))
+ assert(validateGame(restocked))
+ await page.reload()
+ await dialog.waitFor()
+ await button('Simulate to close').tap()
+ await page.getByRole('dialog',{name:'Closing time'}).waitFor()
+ const truck=await read()
+ assert.equal(truck.today.served,changed.served)
+ assert.equal(margin(truck.today),changed.profit)
+ assert.equal(truck.money,changed.cash)
+ assert(validateGame(truck))
+ console.log('Edited truck order',selection,receipt.cost,'served',base.served,'→',changed.served)
  await load(edge)
  await page.reload()
  await dialog.waitFor()
