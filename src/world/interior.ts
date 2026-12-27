@@ -8,10 +8,11 @@ import type {Brand} from '../sim'
 import {outlets} from '../sim/tables'
 import {sconces} from './sconces'
 import {wallArt} from './wallArt'
-import {latch,paneGlass,windows} from './windowGlass'
+import {latch,windows} from './windowGlass'
+import {doorway,doorStops} from './doorway'
 import {dressSills} from './windowSills'
 import * as T from 'three'
-import {batch,box,cyl,glass,group,line,mat,pbr,place,plane,rod,shape,type Point} from './build'
+import {batch,box,cyl,glass,group,line,mat,pbr,place,shape,type Point} from './build'
 import {resolveDesign, type InteriorDesign} from '../sim/design'
 
 import {flooring,plaster,furnitureMaterials,overhead} from './finishes'
@@ -100,35 +101,6 @@ function arch(g:T.Group,detail:T.Group,m:Palette,x:number,z:number,w:number,door
  }
 }
 
-// Keep the arched frame in the building, with each glazed leaf attached to
-// its own hinge. The glass, stile, mullions and both handles move together.
-export function doorway(m:Palette){
- const entrance=new T.Group()
- entrance.name='entrance'
- entrance.position.z=-8
- const width=.906,low=.035,high=2.798
- const clear=paneGlass(true,m.design)
- for(const side of [-1,1]){
-   const hinge=group(entrance,side*.914,0,0)
-   hinge.name=side<0?'arrivals':'departures'
-   const d=group(hinge,-side*width*.5,0,0)
-   for(const s of [-1,1])box(d,m.trim,s*(width/2-.054),(low+high)/2,0,.108,high-low,.103,.006)
-   for(const y of [low+.129,high-.129])box(d,m.trim,0,y,0,width-.207,.258,.111,.004)
-   box(d,m.brass,0,.13,.059,width-.188,.142,.012)
-   for(const y of [.321,high-.282,1.87])box(d,m.trim,0,y,.002,width-.21,.046,.092)
-   const hx=-side*(width/2-.061)
-   for(const face of [-1,1]){
-     for(const y of [.93,1.32])rod(d,m.brass,[hx,y,.048*face],[hx,y,.133*face],.014)
-     cyl(d,m.brass,hx,1.125,.133*face,.017,.432,.017,16)
-   }
-   const pane=plane(d,clear,0,(low+high)/2,0,width-.199,high-low-.49)
-   pane.castShadow=false
-   batch(hinge)
- }
- entrance.traverse(o=>{o.userData.noBake=true})
- return entrance
-}
-
 export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  const g=new T.Group()
  // Thick masonry occludes from its outside face as well as the room
@@ -178,6 +150,7 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  for(const y of [.07,.16,.97,1.044])box(g,m.trim,-4.87,y,-1.85,.058,.06,12.3)
  for(let j=0;j<19;j++)box(g,m.trim,-4.87,.56,-8+.672*j,.032,.72,.042)
  windows(details,m)
+ doorStops(details,m)
  wallPower(details,m)
  serviceDoor(details,m)
  dressSills(details,m,brand)
@@ -201,5 +174,5 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  return g
 }
 
-export {pendants}
+export {pendants,doorway}
 export {street} from './street'
