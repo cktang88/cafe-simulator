@@ -2,7 +2,8 @@ import * as T from 'three'
 import type {Game,Order,Product} from '../sim'
 import {registerMinutes,type BarJob} from '../sim/barFlow'
 import {group,dispose} from './build'
-import {cupRecipe,cupRequest} from './activeCup'
+import {activeCup,cupRecipe,cupRequest} from './activeCup'
+import {coffeeAnchors} from './barLayout'
 import {crewVessel,pastryPlace} from './crew'
 import {hasServiceGrips,loadServiceGrips} from './prepGrip'
 import {setupTools} from './setupTools'
@@ -13,7 +14,7 @@ import {StationMotion} from './stationMotion'
 import {OwnerHand} from './ownerHand'
 import {ownerMilk} from './ownerMilk'
 import {ownerRound} from './ownerRound'
-import {barX,teaX,toolTask} from './servicePoints'
+import {barX,barY,teaX,toolTask} from './servicePoints'
 import {operatorView} from './serviceMove'
 import {atCase,watchedStep,watchTicket,type ServiceView} from './serviceView'
 
@@ -148,12 +149,53 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
       a.support(left.target,turn)
     }
   }
+  if(task&&tool==='group'){
+    const {group:x}=coffeeAnchors(task.level,task.lane)
+    const side=x>0?1:-1
+    const handle=side<0?right:left,key=side<0?left:right
+    const lock=new OwnerHand(root,'clamp',side<0?1:-1)
+    const tap=new OwnerHand(root,'point',side)
+    const turn=side*(x===0?.39:.25)
+    const shaft=new T.Quaternion().setFromEuler(new T.Euler(.195,front+turn,0,'YXZ'))
+    const away=new T.Vector3(0,0,1).applyQuaternion(shaft)
+    // At the booking edge the basket is already locked. Stabilize
+    // the walnut grip while touching the key, then slide off the end
+    // and bring both hands back clear of the drinks on the front row.
+    return (t:number)=>{
+      motion.at(root,task,s(t,.095,.42),t)
+      const release=s(t,.095,.367),back=s(t,.297,.895)
+      point.copy(handle.target).addScaledVector(away,.103*release)
+      point.x+=(.216*lock.side-point.x)*back
+      point.y+=.002+.042*back*(1-back)-.533*s(t,.568,.895)
+      point.z+=(-.057-point.z)*back
+      lock.hand.position.copy(point)
+      lock.hand.quaternion.copy(shaft)
+      lock.elbow()
+      point.copy(key.target)
+      point.x+=(.229*tap.side-point.x)*back
+      point.y+=(barY-.322-point.y)*s(t,.568,.895)
+      point.z+=(-.057-point.z)*back
+      tap.point(point,-.54+.19*back,-.46*side)
+    }
+  }
   if(task&&tool==='steam'){
     const handle=task.lane?left:right
     const hand=new OwnerHand(root,'handle',handle===left?1:-1)
+    const valve=task.lane?right:left
+    const dial=new OwnerHand(root,'press',task.lane?-1:1)
+    const axis=new T.Vector3(0,Math.sin(.158),-Math.cos(.158))
     return (t:number)=>{
       motion.at(root,task,t,t)
       hand.grasp(handle.target,undefined,.012)
+      // Cup the ribbed control with the fingers. Keep a hand there
+      // to shut the steam before the pitcher leaves the fixed nozzle.
+      const open=s(t,0,.17)-s(t,.758,.933)
+      const release=s(t,.906,1)
+      point.set(-.004*dial.side,-.007,-.051)
+      dial.hand.rotation.set(.158,front-.62*dial.side,dial.side*(.48-.53*open),'YXZ')
+      point.applyQuaternion(dial.hand.quaternion)
+      dial.hand.position.copy(valve.target).addScaledVector(axis,.017+.048*release).sub(point)
+      dial.elbow()
     }
   }
   if(tool==='whisk'){
@@ -261,7 +303,14 @@ export function ownerTools(actors:T.Group,g:Game){
     if(!o||o.status!=='making'||o.assigned!=='player'||!o.bar)return clear()
     const j=watchedStep(o,g.time)
     const staged=round.sync(o,station,j)
-    if(!j||j.tool==='group'||j.tool==='tea'||j.tool==='filter')return release()||staged
+    if(!j||j.tool==='tea'||j.tool==='filter')return release()||staged
+    // A head can extract while the owner works a different ticket.
+    // Never replay the start when switching back to a running head.
+    if(j.tool==='group'&&(time>=j.from+.895*(j.to-j.from)||g.orders.some(other=>{
+      if(other===o||other.assigned!=='player')return false
+      const k=activeCup(other,g.time)
+      return k&&k.tool!=='group'&&k.tool!=='tea'&&k.tool!=='filter'
+    })))return release()||staged
     const steam=j.tool==='finish'&&station==='groups'?
       o.bar.find(k=>k.cup===j.cup&&k.tool==='steam'&&k.to<=j.from):undefined
     let until=j.to

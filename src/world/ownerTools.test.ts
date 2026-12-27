@@ -12,7 +12,7 @@ import {coffeeAnchors} from './barLayout'
 import {liveTea} from './liveTea'
 import {awaitGloves,ownerTools} from './ownerTools'
 import {decodeGrips,decodeServiceGrips} from './prepGrip'
-import {serviceView} from './serviceView'
+import {serviceView,watchService} from './serviceView'
 import {barX,barY,teaX,teaY,teaZ,toolTask} from './servicePoints'
 import {StationMotion} from './stationMotion'
 import {jugSize} from './milkLevel'
@@ -127,7 +127,7 @@ test('the same gloved wrists seat on moving props from measure to pass without c
       const handoff=j.tool==='pack'||j.tool==='finish'
       g.time=j.from+t*((handoff?o.readyAt:j.to)-j.from)
       const root=draw()
-      if(['group','tea','filter'].includes(j.tool)){
+      if(['tea','filter'].includes(j.tool)){
         assert.equal(root,undefined)
         continue
       }
@@ -173,8 +173,26 @@ test('the same gloved wrists seat on moving props from measure to pass without c
           const target=root.worldToLocal(shaft.getWorldPosition(new T.Vector3()))
           const cocoa=product.base==='cocoa'
           contact(hand,target.addScaledVector(axis,cocoa?.108:.135),cylinder(axis,cocoa?6.5:17.3,cocoa?86:27))
+        }else if(j.tool==='group'){
+          if(t>.095)continue
+          const {group:x}=coffeeAnchors(level,j.lane)
+          const side=x>0?1:-1
+          if(left===(side<0)){
+            const angle=side*(x===0?.39:.25)
+            const axis=new T.Vector3(0,0,-1).applyEuler(new T.Euler(-.195,angle,0,'YXZ'))
+            const target=side<0?motion.right:motion.left
+            contact(hand,target.target,cylinder(axis,14,31))
+          }else{
+            const target=side<0?motion.left:motion.right
+            const tilt=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-.158)
+            contact(hand,target.target,v=>{v.applyQuaternion(tilt);return max(abs(v.x)-6,abs(v.y)-9,v.z)})
+          }
         }else if(j.tool==='grind'){
           contact(hand,grip.target,cylinder(new T.Vector3(.754,-.008,.657).normalize(),13,35))
+        }else if(j.tool==='steam'&&grip.grip==='shot'){
+          const axis=new T.Vector3(0,Math.sin(.158),-Math.cos(.158))
+          const target=grip.target.clone().sub(new T.Vector3(0,.00328,-.0034))
+          contact(hand,target,cylinder(axis,30,18))
         }else if(j.tool==='blend'&&!left){
           contact(hand,grip.target,v=>Math.max(Math.hypot(v.x-2,v.z-13)-26,v.y+6))
         }else if(j.tool==='blend'){
@@ -202,6 +220,49 @@ test('the same gloved wrists seat on moving props from measure to pass without c
       }
     }
   }
+  dispose()
+})
+
+test('the owner starts the selected head once, releases it and leaves another ticket free to use both hands',()=>{
+  const {g,o,order,draw,dispose}=fixture()
+  g.equipment.espresso.level=2
+  const jobs=order('latte-hot')
+  const shot=jobs.find(j=>j.tool==='group')!
+  for(let lane=0;lane<=2;lane++){
+    shot.lane=lane
+    g.time=shot.from
+    const held=draw()!
+    const tap=held.getObjectByName(lane===2?'Left glove':'Right glove')!
+    const key=tap.localToWorld(new T.Vector3(38,8,-60))
+    const {group}=coffeeAnchors(2,lane)
+    assert(key.distanceTo(new T.Vector3(barX+group-.0145,barY+.3775,.2101))<.0001)
+    assert(held.getObjectByName(lane===2?'Right glove':'Left glove'))
+    g.time=shot.from+.89*(shot.to-shot.from)
+    const release=draw()!
+    // No severed sleeve at the near plane as the hands withdraw.
+    const camera=new T.PerspectiveCamera(45,1440/820,.02,250)
+    const lens={camera,config:{focus:{value:0},aperture:{value:0}}}
+    watchService(lens as Parameters<typeof watchService>[0],'groups',1440,820,2)
+    camera.updateMatrixWorld()
+    for(const hand of release.children){
+      const sleeve=hand.getObjectByName('sleeve') as T.Mesh
+      const {position}=sleeve.geometry.attributes
+      for(let i=0;i<position.count;i+=5){
+        const v=p.fromBufferAttribute(position,i).applyMatrix4(sleeve.matrixWorld).project(camera)
+        assert(v.y< -1||v.z>1||v.z< -1||Math.abs(v.x)>1)
+      }
+    }
+    g.time=shot.from+.95*(shot.to-shot.from)
+    assert.equal(draw(),undefined)
+  }
+  g.time=shot.from+.01
+  const other=structuredClone(o)
+  other.id+='-other'
+  other.bar=[{...shot,tool:'grind'}]
+  g.orders.push(other)
+  assert.equal(draw(),undefined)
+  other.assigned='jo'
+  assert(draw())
   dispose()
 })
 

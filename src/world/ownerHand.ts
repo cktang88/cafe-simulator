@@ -55,8 +55,8 @@ export class OwnerHand{
     if(rotation)this.hand.quaternion.premultiply(rotation)
     this.elbow()
   }
-  point(target:T.Vector3,angle=0){
-    this.hand.rotation.set(angle,Math.PI,-1.17*this.side,'YXZ')
+  point(target:T.Vector3,angle=0,yaw=0){
+    this.hand.rotation.set(angle,Math.PI+yaw,-1.17*this.side,'YXZ')
     this.pivot.set(-.038*this.side,.008,-.06).applyQuaternion(this.hand.quaternion)
     this.hand.position.copy(target).sub(this.pivot)
     this.elbow()
