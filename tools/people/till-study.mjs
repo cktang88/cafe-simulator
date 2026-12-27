@@ -2,6 +2,7 @@
 // OUT=frames/poses FAST=1 node tools/people/till-study.mjs 5:Ethan 2:Nia 4:Eli
 // FAST=1 MODE=pickup node tools/people/till-study.mjs 5:Ethan:18:5:remake 5:Ethan:18:2
 // MODE=exchange FIELD=1 node tools/people/till-study.mjs 1:Jane:10:1 1:Jane:10:1:held 1:Jane:26:1:chat 4:Ian:28:0:phone
+// MODE=exchange CROP=.34 node tools/people/till-study.mjs 1:Jane:22:1:declined 1:Jane:23:0:ready 1:Jane:26:0:issue
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {strict as assert} from 'node:assert'
@@ -25,7 +26,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
   await page.route('**/__till',r=>r.fulfill({contentType:'text/html',body:'<title>Counter</title><link rel="icon" href="data:,"><canvas></canvas>'}))
   await page.goto(server.resolvedUrls.local[0]+'__till')
-  await page.evaluate(async({fast,shadows,sun,standing,size,row,mode,field})=>{
+  await page.evaluate(async({fast,shadows,sun,standing,size,row,mode,field,crop})=>{
     const {Lens}=await import('/src/world/lens.ts')
     const {aim}=await import('/src/world/room.ts')
     const {conversationView}=await import('/src/world/conversationView.ts')
@@ -87,6 +88,7 @@ try{
         camera.setViewOffset(size,size,0,size*.118,size,size)
         data.atTill=true
         if(remedy==='phone')Object.assign(data,{checking:false,waitingPhone:true})
+        if(remedy==='ready'||remedy==='issue')Object.assign(data,{ready:true,cupConcern:+(remedy==='issue')})
         if(['chat','declined','quick','confirm'].includes(remedy)){
           data.reply=remedy==='declined'?'chat':remedy
           data.engaged=remedy==='chat'
@@ -135,6 +137,18 @@ try{
       const joints=['LUpperArm','LForearm','LHand','RUpperArm','RForearm','RHand','LEye','REye']
       const bones=joints.map(j=>root.getObjectByName(j))
       const points=bones.map(b=>b.getWorldPosition(root.position.clone()))
+      if(crop){
+        // Magnify the face in place after solving the gaze, preserving
+        // the oblique angle of the customer's conversation with the till.
+        const center=points[6].clone().lerp(points[7],.5)
+        center.y-=.017
+        const depth=camera.position.distanceTo(center)
+        camera.clearViewOffset()
+        camera.lookAt(center)
+        camera.fov=360*Math.atan(.5*crop/depth)/Math.PI
+        camera.updateProjectionMatrix()
+        l.config.focus.value=depth
+      }
       const degrees=180/Math.PI
       const yaw=Math.atan2(points[3].z-points[0].z,points[0].x-points[3].x)*degrees
       const errors=bones.slice(-2).map((eye,i)=>root.position.clone().set(1,0,0)
@@ -147,7 +161,7 @@ try{
       return {image,metrics:[yaw,...errors,...points.slice(0,6).flatMap(p=>p.toArray())].map(x=>Number(x.toFixed(3)))}
     }
     window.done=()=>{grid?.dispose();software?.dispose();l.dispose()}
-  },{fast:!!FAST,shadows:!!SHADOWS,sun:+SUN,standing:!!STANDING,row:+ROW||0,size,mode:MODE,field:!!FIELD})
+  },{fast:!!FAST,shadows:!!SHADOWS,sun:+SUN,standing:!!STANDING,row:+ROW||0,size,mode:MODE,field:!!FIELD,crop:+process.env.CROP||0})
   const layers=[]
   for(const [i,id] of ids.entries()){
     const {image,metrics}=await page.evaluate(args=>window.render(args),id.split(':'))
