@@ -1012,6 +1012,50 @@ test('each member of a rapid three-ticket checkout takes a distinct turn at the 
   }
 })
 
+test('a completed batch keeps its customers, cups and card taps in order while the queue catches up',async()=>{
+  for(const quality of [true,false])for(const speed of [1,4]){
+    const {cast,g,actors,seen,find,run}=fixture(createGame(42),quality)
+    openDay(g)
+    const one=g.orders[0]
+    Object.assign(one,{takeaway:true,party:1})
+    for(let i=1;i<3;i++)g.orders.push({...one,id:'o'+i,customer:'Guest '+i,portrait:one.portrait+i})
+    const tickets=g.orders.slice()
+    await run(.2)
+    // Model three quick drinks and the next snapshots arriving late.
+    for(const o of tickets)Object.assign(o,{status:'ready',paidAt:g.time,paid:o.total,readyAt:g.time})
+    cast.sync()
+    const cups=tickets.map(o=>actors.getObjectByName('carrying-'+o.id))
+    assert(cups.every(Boolean))
+    g.orders=[]
+    for(const o of tickets)g.visits[o.customer]={day:g.day,rating:5,favorite:o.items[0].productId,takeaway:true}
+    const state=structuredClone(g)
+    const tapped=new Set<string>(),carried=new Set<string>()
+    for(let i=0;i<Math.ceil(12/.05/speed);i++){
+      cast.sync()
+      await Promise.resolve()
+      cast.animate(.05,true,speed)
+      const reading=seen().filter(o=>o.userData.paymentTime!==undefined)
+      assert(reading.length<=1)
+      if(reading.length){
+        const guest=reading[0]
+        assert(distance(guest.position,lane(0))<.03)
+        tapped.add(guest.userData.customer)
+      }
+      for(const [j,o] of tickets.entries()){
+        const a=find(o.customer)
+        if(!a?.userData.carry)continue
+        assert(tapped.has(o.customer))
+        assert.equal(a.userData.carry,cups[j])
+        carried.add(o.customer)
+      }
+    }
+    assert.deepEqual([...tapped],tickets.map(o=>o.customer))
+    assert.deepEqual([...carried],tickets.map(o=>o.customer))
+    assert.deepEqual(g,state)
+    cast.dispose()
+  }
+})
+
 test('a mid-walk load restores the door before the first paused frame',async()=>{
   const {startShift,minutesPerSecond}=await import('../sim/featured')
   for(const pace of ['day','hour'] as const)for(let i=0;i<34;i++){

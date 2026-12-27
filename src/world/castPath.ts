@@ -8,7 +8,7 @@ export const entry={x:-.334,z:-7.67}, exit={x:.334,z:-7.67}
 // far enough to see past the person paying and glance toward the till.
 const waiting=[-.405,-.202,-.341,-.266,-.319,-.171,-.308]
 export const lane=(i:number):Pose=>i===0?{x:0,z:-.88,yaw:0}:
-  {x:waiting[(i-1)%waiting.length],z:-.95-i*.842,yaw:i===1?.242:i%2?.124:-.047}
+  {x:waiting[(i-1)%waiting.length],z:-.93-i*.674,yaw:i===1?.242:i%2?.124:-.047}
 
 type Obstacle=Point&{c:number;s:number;w:number;d:number;r:number;slot:number}
 const cols=93, rows=70, count=cols*rows, clearance=.202
