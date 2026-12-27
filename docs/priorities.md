@@ -16,6 +16,8 @@ The playable branch is `main`. Verify each change in isolation first. The room r
 
 ## Iteration history
 
+- The [rush-hour review](service-audit.md) found finished cups sitting while the next guest’s drink was set up. Staging the round together reduced the 95th percentile wait from 3.21 to 1.69 minutes. Recheck group handoffs as new recipes are added.
+
 - Doorway review flagged gaps above the storefront, repeat panels and missing window hardware. Added a street, glazing, catches, sill planting, interior prints and connected trim.
 - Interior review found a repeated grid of anonymous canisters and featureless wood flooring. Replaced the grid with five individually lit arrangements, added physical worktop cutouts and laid scanned boards.
 - Seating review found detached hairpin pads and fixed support lengths. Corrected the bends, ferrules and support heights, then checked all furniture profiles.

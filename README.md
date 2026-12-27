@@ -45,6 +45,7 @@ Touch and pointer controls appear on the order slip, portraits and clock. Keyboa
 ### Behind the counter
 
 - [The live hour](docs/hour.md), [your first hire](docs/hiring.md) and [daily trading](docs/trading.md) explain forecasts, budgets, employee cover, recurring orders and receipts.
+- [Rush-hour review](docs/service-audit.md) follows the queue, simultaneous extractions, cup temperatures, stockouts and the forecast through closing.
 - [Guests](docs/guests.md), [dining](docs/dining.md) and [the register](docs/register.md) cover takeout, groups, regulars, noise, cup issues and seating.
 - [Drinks and equipment](docs/bar.md), [pastries](docs/pastries.md), [bread displays](docs/bread-displays.md), [kitchen and stockroom](docs/back.md) and [merchandise](docs/merchandise.md) follow the products from prep through collection.
 
