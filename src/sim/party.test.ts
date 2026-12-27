@@ -102,3 +102,33 @@ test('a full house still gives each member of one party a different face',()=>{
   assignCompanions(g,club)
   assert.equal(new Set([club.portrait,...club.companions!]).size,4)
 })
+
+test('new visitors rotate through available faces before reusing the oldest exit, even across a save',()=>{
+  const g=createGame(86)
+  g.phase='open'
+  g.nextIncident=g.time+120
+  const faces=new Set<number>()
+  for(let i=0;i<16;i++){
+    const original=structuredClone(g)
+    original.departures=g.departures?.filter(d=>g.time-d.at<16)
+    setWalkIn(original,g.time+3)
+    setWalkIn(g,g.time+3)
+    assert.equal(g.seed,original.seed)
+    if(!faces.has(customerPortrait(original.approaching!)!))assert.equal(g.approaching,original.approaching)
+    const portrait=customerPortrait(g.approaching!)!
+    assert(!faces.has(portrait))
+    faces.add(portrait)
+    g.time=g.nextArrival
+    departing(g,{portrait})
+    delete g.approaching
+  }
+  const loaded=decodeSave(JSON.stringify({game:g,stage:'play'}))!.game
+  assert.equal(loaded.departures?.length,16)
+  setWalkIn(loaded,loaded.time+3)
+  assert.equal(customerPortrait(loaded.approaching!),[...faces][0])
+  loaded.time+=60
+  const original=createGame(loaded.seed)
+  setWalkIn(original,loaded.time+3)
+  setWalkIn(loaded,loaded.time+3)
+  assert.equal(loaded.approaching,original.approaching)
+})

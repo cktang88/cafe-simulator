@@ -7,17 +7,22 @@ const portraits=16
 // walking down the aisle. Keep a short, bounded history in simulation
 // minutes so a reload, fast forward or a slow frame all give the same result.
 const walkOut=16
+
+// First visits remember the last hour, but the same model can still be
+// needed sooner for a regular. The save keeps one time per model.
+export const portraitMemory=60
+
 export function departing(g:Game,q:Party){
   const leaving=[q.portrait,...(q.companions??[])]
-  const recent=(g.departures??[]).filter(d=>d.at>g.time-walkOut&&!leaving.includes(d.portrait))
+  const recent=(g.departures??[]).filter(d=>d.at>g.time-portraitMemory&&!leaving.includes(d.portrait))
   g.departures=[...recent,...leaving.map(portrait=>({portrait,at:g.time}))]
 }
 
 // Lower is better. Prefer a fresh face, then the least recent departure.
 // Reusing a model at a distant table beats having twins in line together.
-export function facePriority(g:Game){
+export function facePriority(g:Game,minutes=walkOut){
   const rank=new Array<number>(portraits).fill(0)
-  for(const {portrait,at} of g.departures??[])rank[portrait]=Math.max(0,1-(g.time-at)/walkOut)
+  for(const {portrait,at} of g.departures??[])rank[portrait]=Math.max(0,1-(g.time-at)/minutes)
   for(const q of [...g.guests,...g.orders]){
     rank[q.portrait]='items' in q?3:2
     for(const id of q.companions??[])rank[id]=Math.max(rank[id],2)

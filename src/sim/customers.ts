@@ -5,7 +5,7 @@ import {caffeinated,foodChoices,forEveryone,requiredChoice} from './foodChoices'
 import {recall} from './usual'
 import {chooseRound,groupMinutes,portionsFor,upcharge} from './round'
 import {icedPreference,seasonalTaste} from './seasons'
-import { assignCompanions, departing, facePriority } from './party'
+import { assignCompanions, departing, facePriority, portraitMemory } from './party'
 import { waitingSeats } from './clearing'
 import { assignSeats, hasOutlet, sharesSmallTable, wouldShare } from './tables'
 import { greeting } from './dialogue'
@@ -231,6 +231,32 @@ function persona(g: Game,rng:Draws): Persona {
   return weighted(rng,profiles,p=>weight(p.name)*(kiosk?1-.9*p.dineIn:1))!
 }
 
+// The regulars keep their usual odds and short walk-out window. For a
+// stranger, prefer a model unseen in the past hour, then the oldest exit.
+// Use first names before surname initials when both offer the same variety.
+function firstVisit(g:Game,rng:Draws,busy:Set<string>,rank:number[],best:number){
+  const recent=best===0&&g.departures?.length?facePriority(g,portraitMemory):rank
+  const oldest=Math.min(...recent.filter((_,id)=>rank[id]===best))
+  let choices:typeof people=[],priority=Infinity
+  for(const block of rosters){
+    const available=block.filter(p=>!busy.has(p.name)&&!g.visits[p.name]&&rank[p.portrait]===best)
+    const score=Math.min(...available.map(p=>recent[p.portrait]))
+    if(score>=priority)continue
+    choices=available
+    priority=score
+    if(score===oldest)break
+  }
+  if(!choices.length)return
+
+  // Keep a seeded choice that already works. Otherwise use the fractional
+  // part of that draw for a uniform tie break without advancing the RNG.
+  const draw=random(rng)*choices.length
+  const chosen=choices[Math.floor(draw)]
+  if(recent[chosen.portrait]===priority)return chosen
+  const fresh=choices.filter(p=>recent[p.portrait]===priority)
+  return fresh[Math.floor((draw%1)*fresh.length)]
+}
+
 function customer(g: Game, at=g.time) {
   const index=(g.afternoon?.entered??0)+(g.walkIns?.length??0)+(g.approaching?1:0)
   const rng=afternoonDraws(g,'roster '+index)
@@ -264,10 +290,8 @@ function customer(g: Game, at=g.time) {
   // When the only eligible regular is at a table under another name,
   // let somebody else visit first. Never spend an extra random draw.
   if(seen<known.size&&(!lookForRegular||!returning.length)){
-    for(const block of rosters){
-      const available=block.filter(p=>!busy.has(p.name)&&!g.visits[p.name]&&rank[p.portrait]===best)
-      if(available.length)return {...pick(rng,available),previous:undefined}
-    }
+    const visitor=firstVisit(g,rng,busy,rank,best)
+    if(visitor)return {...visitor,previous:undefined}
   }
   // A full guest book must not turn repeat business into a uniform draw
   // that ignores poor reviews, disputes, campaigns and time of day.
