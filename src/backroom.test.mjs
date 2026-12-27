@@ -149,20 +149,23 @@ test('inventory orders, ready trays and quick bake work on desktop, phone and la
     game.inventory.flour={...savedFlour,qty:0,lots:[]}
     advance(0)
   })
-  const prepareVisible=async()=>{
-    const visible=await page.getByRole('button',{name:'Prepare tray',exact:true}).evaluate(el=>{
+  const bookingVisible=async()=>{
+    const visible=await page.getByRole('button',{name:'Book bake · $1.80',exact:true}).evaluate(el=>{
       const r=el.getBoundingClientRect(),s=el.closest('.boh-scroll').getBoundingClientRect()
       return r.top>=s.top-1&&r.bottom<=s.bottom+1&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===el
     })
-    assert.ok(visible,'Prepare tray must stay in view with a running oven and supplier quote')
+    assert.ok(visible,'Book bake must stay in view with a running oven and a delivery pending')
   }
   await page.getByText(/Buy.*1\.80/).waitFor()
   await shot('oven-phone')
-  await prepareVisible()
+  await bookingVisible()
   await page.setViewportSize({width:844,height:390})
   await shot('oven-charged-landscape')
-  await prepareVisible()
+  await bookingVisible()
+  assert.equal(await page.getByRole('button',{name:'Prepare tray',exact:true}).count(),0)
+  assert.equal(await page.evaluate(()=>game.batches.length),1,'quoting delivery never occupies another oven slot')
   await page.evaluate(()=>{game.inventory.flour=savedFlour;advance(0)})
+  await page.getByRole('button',{name:'Prepare tray',exact:true}).waitFor()
   await page.setViewportSize({width:390,height:844})
   await page.evaluate(()=>advance(10))
   await click(/Open door/)
