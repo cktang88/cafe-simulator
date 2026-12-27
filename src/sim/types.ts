@@ -156,6 +156,7 @@ export interface Order {
   // A returning guest can continue the last conversation they actually had.
   topic?: number
   tableLimit?: House['tables']
+  mealLeft?: number // food allowance after the round, before any separate gift purchase
   reply?: Reply
   activity?: Activity
   wantsSeat?: boolean
@@ -201,6 +202,7 @@ export interface TableReset {
   returned: boolean
 }
 export interface Guest {
+  mealLeft?: number // remainder from this check, while seated
   attention?: {kind:import('./tableTalk').TableReply;line:string}
   lowVoices?: boolean
   // Index of this sale's provisional rating. Dine-in feedback is only

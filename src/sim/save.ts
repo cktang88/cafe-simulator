@@ -43,6 +43,9 @@ const plain = (v: unknown): v is Record<string, unknown> =>
 const numeric = (n: number, min = 0, max = MAX_AMOUNT) => Number.isFinite(n) && n >= min && n <= max
 const integer = (n: number, min = 0, max = MAX_AMOUNT) => Number.isInteger(n) && numeric(n,min,max)
 const dollars = (n: number, min = 0, max = MAX_AMOUNT) => numeric(n,min,max) && n === cents(n)
+// The largest meal allowance is ($6.48 + $5.35) × 145% × 123%
+// in drinkIntent. Include a little room for rounding.
+const mealBudget=(left:number,party:number)=>dollars(left,0,22*party)
 const named = (v: string, max: number) => typeof v === 'string' && v.trim().length > 0 && v.length <= max
 const color = (v: string) => typeof v === 'string' && /^#[\da-f]{6}$/i.test(v)
 const distinct = (values: unknown[]) => new Set(values).size === values.length
@@ -387,6 +390,7 @@ function validTicket(g: Game, o: Order): boolean {
   if(o.cupAt!==undefined&&(!drinks||o.remedy==='remake'||o.status!=='ready'&&o.status!=='packed'||
     !numeric(o.cupAt,o.startedAt,o.readyAt)||o.readyAt-o.cupAt<=.25))return false
   if(drinks&&drinks!==o.party)return false
+  if(o.mealLeft!==undefined&&(!drinks||o.takeaway||!mealBudget(o.mealLeft,o.party)))return false
   if(drinks&&o.takeaway)recipe.cups=drinks
   if(o.pickupAt!==undefined){
     const item=o.items[0],p=g.products.find(p=>p.id===item.productId)
@@ -509,6 +513,7 @@ function validService(g: Game): boolean {
     plain(s) && validCheckIn(s) && validCompanions(s) && (s.lowVoices===undefined||s.lowVoices===true&&s.attention?.kind==='volume'&&s.activity==='chat') &&
     (s.activity===undefined||activities.includes(s.activity)) &&
     (s.since===undefined||numeric(s.since,g.openHour*60,g.time)) &&
+    (s.mealLeft===undefined||mealBudget(s.mealLeft,s.party)) &&
     (s.pastry===undefined?s.portions===undefined:
       productId(g,s.pastry)&&s.portions!==undefined&&integer(s.portions,1,s.party)&&
       (!starterIds.has(s.pastry)||bases.some(b=>b.id===s.pastry&&b.category==='bakery'))) &&

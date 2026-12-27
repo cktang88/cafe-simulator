@@ -87,6 +87,7 @@ test('guests may decline a pastry and accepting extends the receipt without doub
    accepted++
    assert.equal(q.pastry,offer.id)
    assert.equal(q.portions,1)
+   assert.equal(q.mealLeft,cents(before.guests[0].mealLeft!-offer.price))
    assert.equal(g.money,cents(before.money+offer.price))
    assert.equal(g.today.costOfGoods,cents(before.today.costOfGoods+offer.cost))
    assert.equal(g.today.sales,cents(before.today.sales+offer.price))
@@ -108,11 +109,15 @@ function table(name:string,seed:number){
   arrive(g)
   const o=g.orders[0]
   assert.equal(o.customer,name)
+  assert(o.mealLeft!==undefined)
+  assert(validateGame(g))
+  assert(!validateGame({...g,orders:[{...o,mealLeft:-1}]}))
   assert.equal(startOrder(g,o.id),null)
   assert.equal(finishOrder(g,o.id,.8),null)
   assert.equal(serveOrder(g,o.id),null)
   const q=g.guests[0]
   assert(q&&!q.pastry)
+  assert.equal(q.mealLeft,o.mealLeft)
   assert(validateGame(g))
   return {g,q}
 }
@@ -151,4 +156,27 @@ test('a praline topping and a phone call each rule out a sale',()=>{
   assert.equal(q.attention,undefined)
   assert.equal(q.activity,'call')
   assert(validateGame(g))
+})
+
+test('the last few dollars of a meal budget carry through a save and a table offer',()=>{
+  const {g,q}=table('Derek',3)
+  const croissant=g.products.find(p=>p.id==='croissant')!
+  assert(q.mealLeft!<croissant.price)
+  assert.equal(editProduct(g,croissant.id,{special:true}),null)
+  assert.equal(editProduct(g,'bagel',{price:3}),null)
+  assert.equal(tableOffer(g,q)?.id,'bagel')
+  for(const id of ['bagel','cookie'])assert.equal(editProduct(g,id,{enabled:false}),null)
+  for(const mealLeft of [-1,0.001,23,'3'])assert(!validateGame({...g,guests:[{...q,mealLeft}]}))
+  const copy=JSON.parse(JSON.stringify(g))
+  assert(validateGame(copy))
+  assert.equal(copy.guests[0].mealLeft,q.mealLeft)
+  const balance=copy.money
+  assert.equal(attend(copy,q.customer,'pastry',croissant),null)
+  assert.match(copy.guests[0].attention!.line,/spend/)
+  assert.equal(copy.guests[0].mealLeft,q.mealLeft)
+  assert.equal(copy.money,balance)
+  assert(validateGame(copy))
+  delete q.mealLeft
+  assert(validateGame(g))
+  assert.equal(tableOffer(g,q)?.id,croissant.id)
 })

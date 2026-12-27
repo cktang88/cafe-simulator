@@ -379,6 +379,7 @@ export function serveOrder(g: Game, id: string): Result {
     const side=product.temp?order.items.slice(1).find(item=>g.products.some(p=>p.id===item.productId&&p.category==='bakery')):undefined
     g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until,
       chairs:order.chairs,companions:order.companions,ratingIndex:daily.ratings.length-1,
+      ...(order.mealLeft!==undefined?{mealLeft:order.mealLeft}:{}),
       ...(side?{pastry:side.productId,portions:side.qty}:{}),
     })
   }else departing(g,order)

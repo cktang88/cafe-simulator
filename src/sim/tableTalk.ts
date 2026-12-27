@@ -24,7 +24,8 @@ export function tableOffer(g:Game,q:Guest){
    foodChoices(q.customer+'#'+i,visit.round?.[i-1]):foodChoices(q.customer,visit))
  return g.products.filter(p=>p.enabled&&p.category==='bakery'&&available(g,p)>0&&
    diets.every(diet=>requiredChoice(p,diet)!==null))
-   .sort((a,b)=>Number(b.special)-Number(a.special)||b.stock-a.stock)[0]
+   .sort((a,b)=>Number(a.price>(q.mealLeft??Infinity))-Number(b.price>(q.mealLeft??Infinity))||
+     Number(b.special)-Number(a.special)||b.stock-a.stock)[0]
 }
 
 export function tableContext(g:Game,q:Guest){
@@ -83,9 +84,11 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
    const p=tableOffer(g,q)
    if(!p||quote?.id!==p.id||quote.price!==p.price)return 'The pastry selection changed. Please check again.'
    const chance=(q.party>1?.48:quiet?.13:.33)*(g.time-(q.since??0)>9?1:.74)
-   const accepts=p.price<=p.suggested*(1.16-.31*roll)&&roll<chance
+   const expensive=p.price>(q.mealLeft??Infinity)||p.price>p.suggested*(1.16-.31*roll)
+   const accepts=!expensive&&roll<chance
    if(accepts){
      p.stock--;p.sold++;q.pastry=p.id;q.portions=1
+     if(q.mealLeft!==undefined)q.mealLeft=cents(q.mealLeft-p.price)
      g.money=cents(g.money+p.price)
      const day=g.today
      day.sales=cents(day.sales+p.price)
@@ -94,7 +97,7 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
      day.byProduct[p.id]=(day.byProduct[p.id]??0)+1
      line=q.party>1?'Actually, yes. We can split one.':'I was eyeing that in the case. Yes, please!'
      log(g,name+' added '+p.name+' at the table · '+money(p.price)+'.','sale')
-   }else line=p.price>p.suggested*1.15?
+   }else line=expensive?
      'No thanks. A little more than I wanted to spend.':'I’m all set, thank you.'
  }else if(kind==='chat'){
    if(q.shortened)line='Thanks for asking. I’ll try an earlier start next time.'

@@ -726,22 +726,25 @@ export function arrive(g: Game, tutorial = false): void {
       else if(notice<.32&&main.temp==='hot'&&g.weather==='Cold')order.quote='I need something warm. Can I try the special?'
     }
   }
-  if (!tutorial) {
-    if (main.temp) {
-      const picked=previous?.base||modifier?modifier:customize(g,order,main,intent.aim==='Caffeine',rng)
-      // Keep this round distinct if a companion has already requested
-      // this exact variation. Remembered drinks were grouped earlier.
-      const duplicate=order.items.slice(1).some(i=>i.productId===main.id&&i.modifier===picked)
-      const personal=picked!==modifier&&!duplicate&&cents(main.price+upcharge(picked))<=limit
-      request(order,main,personal?picked:modifier,personal)
-      const pastry = choose(food)
-      if (pastry && random(rng) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
-        const share=party>1&&!takeaway&&preferenceRoll(name,g.day+330)<(profile.name==='Family'?.55:.39)
-        const affordable=Math.floor((party*intent.meal-order.total+1e-7)/pastry.price)
-        const count=Math.min(affordable,available(g,pastry),share?1:party)
-        if(count>0)addLine(order,pastry,count)
-      }
+  if(!tutorial&&main.temp){
+    const picked=previous?.base||modifier?modifier:customize(g,order,main,intent.aim==='Caffeine',rng)
+    // Keep this round distinct if a companion has already requested
+    // this exact variation. Remembered drinks were grouped earlier.
+    const duplicate=order.items.slice(1).some(i=>i.productId===main.id&&i.modifier===picked)
+    const personal=picked!==modifier&&!duplicate&&cents(main.price+upcharge(picked))<=limit
+    request(order,main,personal?picked:modifier,personal)
+    const pastry = choose(food)
+    if (pastry && random(rng) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
+      const share=party>1&&!takeaway&&preferenceRoll(name,g.day+330)<(profile.name==='Family'?.55:.39)
+      const affordable=Math.floor((party*intent.meal-order.total+1e-7)/pastry.price)
+      const count=Math.min(affordable,available(g,pastry),share?1:party)
+      if(count>0)addLine(order,pastry,count)
     }
+  }
+  // Save what the party can still afford before any separate retail
+  // purchase. Buying a mug does not come out of the meal allowance.
+  if(!takeaway&&main.temp)order.mealLeft=Math.max(0,cents(party*intent.meal-order.total))
+  if (!tutorial) {
     const souvenir = choose(gifts)
     if (main.category !== 'merch' && souvenir &&
         random(rng) < rack.attention(souvenir)*(profile.shop + (regular ? .03 : 0) + (cashier ? .025 : 0) + (souvenir.special ? .06 : 0)))
