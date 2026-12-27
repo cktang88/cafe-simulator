@@ -42,6 +42,7 @@ export function openDay(g: Game): Result {
   if (help) return help.message
   openRota(g)
   g.phase = 'open'
+  delete g.dawnBake
   g.time = g.openHour * 60
   g.nextIncident = scheduleIncident(g,true)
   log(g, `${g.brand.name} is open for day ${g.day}.`)

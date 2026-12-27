@@ -34,6 +34,13 @@ export function setHours(g: Game, openHour: number, closeHour: number): Result {
   if (!validHour(openHour) || !validHour(closeHour) || openHour >= closeHour)
     return 'Choose whole hours between 5 AM and 11 PM, opening before closing.'
   if(g.today.relief&&!g.today.relief.keep)return 'Undo today’s cover in Team before changing hours.'
+  // The prep shift moves with opening. Preserve both the minutes baked
+  // before the doors open and the time left on each unfinished tray.
+  const shift = (openHour - g.openHour) * 60
+  for (const batch of g.batches) {
+    batch.readyAt += shift
+    if (batch.startedAt !== undefined) batch.startedAt += shift
+  }
   g.openHour = openHour
   g.closeHour = closeHour
   g.time = openHour * 60

@@ -72,6 +72,8 @@ export interface Product extends ProductDesign {
   sold: number // lifetime served
 }
 export interface Batch {
+  /** When the tray actually entered the oven, including before opening. */
+  startedAt?: number
   /** Oven slot reserved, ingredients still on the way. */
   supplierAt?: number
   /** Set only for a tray loaded by hand during service. */
@@ -305,6 +307,8 @@ export interface Game {
   equipment: Record<Station,{level:number; condition:number}>
   autoService: boolean
   batches: Batch[]
+  /** Planning only. Minutes since the start of the morning bake. */
+  dawnBake?: {bench:number; loads:{from:number; until:number; trays:number}[]}
   staff: Employee[] // includes applicants
   ownerFocus?: OwnerFocus // shared service in older saves
   decor: Decor

@@ -14,7 +14,7 @@ import { activities, validHouse } from './house'
 import { validPrint } from './print'
 import { validDesign, validPieces } from './design'
 import {
-  bakeryToppings, bases, BATCH_SIZE, campaigns, decorCatalog, flavors, ingredients, LAYOUT_COLUMNS, LAYOUT_ROWS,
+  bakeryToppings, bases, BATCH_SIZE, DAWN_MINUTES, campaigns, decorCatalog, flavors, ingredients, LAYOUT_COLUMNS, LAYOUT_ROWS,
   MAX_HOUR, MAX_LOAN, MAX_PRODUCTS, MAX_SPECIALS, MAX_STAFF, MIN_HOUR, themes, toppings,
 } from './catalog'
 import { makeStaff, occupied, seats, validFocus } from './business'
@@ -99,10 +99,20 @@ function validPantry(g: Game): boolean {
     const machine = g.equipment[spec.id]
     return plain(machine) && integer(machine.level,0,spec.levels.length-1) && numeric(machine.condition,0,100)
   })) return false
+  const dawn = g.dawnBake
+  if (dawn !== undefined && (
+    g.phase !== 'planning' || !plain(dawn) || !integer(dawn.bench,1,DAWN_MINUTES) ||
+    !Array.isArray(dawn.loads) || !dawn.loads.length || dawn.loads.length > dawn.bench ||
+    !dawn.loads.every(job => plain(job) && integer(job.trays,1,4) && numeric(job.from,1,DAWN_MINUTES) &&
+      numeric(job.until,job.from+1,DAWN_MINUTES+55)) ||
+    dawn.loads.some(job => dawn.loads.reduce((n,j) => n+(j.from<=job.from && j.until>job.from ? j.trays : 0),0) > ovenCapacity(g))
+  )) return false
   return Array.isArray(g.batches) && g.batches.length <= ovenCapacity(g) && g.batches.every(batch =>
     plain(batch) && g.products.some(p => p.id === batch.productId && p.category === 'bakery') &&
     integer(batch.qty, BATCH_SIZE, BATCH_SIZE*4) && batch.qty % BATCH_SIZE === 0 &&
     numeric(batch.readyAt,g.openHour*60,g.closeHour*60) &&
+    (batch.startedAt === undefined || (numeric(batch.startedAt,g.openHour*60-DAWN_MINUTES,g.time) &&
+      batch.startedAt < batch.readyAt && batch.supplierAt === undefined)) &&
     (batch.loadedAt === undefined || (numeric(batch.loadedAt,g.openHour*60,g.time) && batch.loadedAt < batch.readyAt)) &&
     unloadAt(g,batch) >= g.time) && g.batches.reduce((sum,b) => sum+b.qty,0) <= ovenCapacity(g)*BATCH_SIZE
 }
@@ -488,7 +498,16 @@ export function validateGame(data: unknown): data is Game {
   if (g.approaching!==undefined && (!walkInName(g.approaching) || g.phase!=='open' ||
       g.orders.some(o=>o.customer===g.approaching) || g.guests.some(o=>o.customer===g.approaching))) return false
   const active = g.phase === 'open' || g.phase === 'closing'
-  if (!active && (g.orders.length || g.guests.length || g.batches.length)) return false
+  if (!active && (g.orders.length || g.guests.length)) return false
+  if (!active) {
+    // Every pre-opening timer belongs to one unfinished load in plan order.
+    const live = g.dawnBake?.loads.filter(j => j.until > DAWN_MINUTES) ?? []
+    const start = g.time - DAWN_MINUTES
+    if (live.length !== g.batches.length || g.batches.some((b,i) =>
+      b.loadedAt !== undefined || b.startedAt === undefined || b.qty !== live[i].trays * BATCH_SIZE ||
+      cents(b.startedAt - start) !== live[i].from || cents(b.readyAt - start) !== live[i].until
+    )) return false
+  }
   if (g.phase === 'planning' && g.time !== g.openHour*60) return false
   if (g.phase === 'open' && (g.time >= g.closeHour*60 || g.nextArrival < g.time || g.nextIncident < g.time)) return false
   if (g.event !== null && (g.phase !== 'open' || !plain(g.event) || !matchesIncident(g.event,g))) return false

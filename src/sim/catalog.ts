@@ -4,6 +4,7 @@ export const MAX_PRODUCTS = 72
 export const MAX_SPECIALS = 3
 export const MAX_STAFF = 3
 export const BATCH_SIZE = 6
+export const DAWN_MINUTES = 120
 export const TRAIN_COST = 95
 export const RENT = 52
 export const MIN_HOUR = 5
