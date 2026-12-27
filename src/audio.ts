@@ -1,3 +1,4 @@
+import {makeCalls} from './calls'
 import {makeAmbience,sameRoom} from './soundscape'
 import {roomMix,quietRoom,type Focus} from './acoustics'
 import type {Game,Order} from './sim/types'
@@ -163,6 +164,11 @@ const ambience=makeAmbience(url,stream)
 let room=quietRoom()
 let warmed=false
 let trackingDoor=false,doorOpen=false
+const calls=makeCalls(()=>{
+  if(!active()||!sound.inside||!sound.ambience||!sound.callNames||!context||!fx)return
+  const field=ambience.at(pickup)
+  return {context,bus:fx,gain:Math.min(1.25,field.gain*1.24),pan:field.pan,cutoff:field.cutoff}
+})
 export const sound={
   listen:ambience.listen,
   actors:ambience.actors,
@@ -172,12 +178,15 @@ export const sound={
       speakers=mix
       if(sound.started&&sound.inside)sound.play()
     }
+    if(g.phase==='planning'||g.phase==='report')calls.stop()
+    else if(sound.callNames&&active())calls.warm(g.orders)
     const next=roomMix(g,place,focus)
     if(sameRoom(next,room))return
     room=next
     if(active()&&sound.inside)ambience.mix(room,sound.ambience,context)
   },
   enabled:preference('sound')!=='off',
+  callNames:preference('pickup')!=='off',
   volume:volume('volume',.46),
   ambience:volume('ambient',.32),
   current:()=>index,
@@ -185,6 +194,7 @@ export const sound={
   started:false,
   play(){
     sound.started=true
+    if(!active()||!sound.inside||!sound.ambience||!sound.callNames)calls.stop()
     if(!active()||!sound.inside||!sound.ambience){
       ambience.pause()
       for(const stop of [...voices.values()])stop()
@@ -222,7 +232,11 @@ export const sound={
     }
   },
   arrival(){if(!trackingDoor)sound.door()},
-  ready(order:Order){
+  call(order:Order,stillReady?:()=>boolean){
+    if(sound.callNames)calls.announce(order,stillReady)
+  },
+  ready(order:Order,stillReady?:()=>boolean,spoken=true){
+    if(spoken)sound.call(order,stillReady)
     // A pastry or merchandise order was plated or bagged during prep.
     if(!Object.keys(order.ingredients).length)return
     if(order.takeaway)effect('lid',.95,'service',pickup,'lid2')
@@ -239,6 +253,7 @@ export const sound={
     setPreference('sound',sound.enabled?'on':'off')
     setPreference('volume',String(sound.volume))
     setPreference('ambient',String(sound.ambience))
+    setPreference('pickup',sound.callNames?'on':'off')
     sound.play()
   }
 }

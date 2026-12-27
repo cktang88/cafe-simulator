@@ -58,6 +58,10 @@ export function Settings({close,render,quality,setQuality,inside,speakers,...fil
        <span aria-hidden="true">{level}</span>
      </label>
    })}
+   <div className="row">Call pickup names
+     <button className="mini" aria-label="Call pickup names" aria-pressed={sound.callNames}
+       onClick={()=>{sound.callNames=!sound.callNames;update()}}>{sound.callNames?'On':'Off'}</button>
+   </div>
    {room&&<div className="row speaker-policy">
      Café speakers
      {speakers?<button aria-label="Café speakers" onClick={speakers}>

@@ -209,7 +209,7 @@ function App(){
  const call=(o:Order)=>{
    if(o.status!=='ready'||!g.orders.includes(o))return
    msg(o.customer+'!  ·  '+(o.party>1?'Your order is ready':o.items[0].name),true)
-   sound.ready(o)
+   sound.call(o,()=>g.orders.includes(o))
  }
  const take=()=>{
    if(!ticket||!atRegister(ticket))return
@@ -258,10 +258,13 @@ function App(){
      const working=g.orders.filter(o=>o.status==='making')
      tick(g,Math.min(.5,(now-last)/1000)*speed*minutesPerSecond(g)/MINUTES_PER_SECOND);last=now
      if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.arrival()
-     const ready=working.filter(o=>o.status==='ready'&&g.orders.includes(o))
+     const ready=working.filter(o=>o.status==='ready')
      if(ready.length){
        if(!g.orders.some(o=>o.status==='making'&&o.assigned==='player'))sound.stopPrep()
-       for(const order of ready)sound.ready(order)
+       for(const order of ready){
+         const teammate=order.assigned!=='player'
+         sound.ready(order,teammate?undefined:()=>g.orders.includes(order),speed<=2)
+       }
      }
      if(g.today.served!==served&&speed<=2)sound.handoff((g.today.dining?.away??0)>away,true)
      if(lost!==g.today.lost)msg(g.log.find(x=>x.kind==='loss')?.text||'A guest left',true)
@@ -377,7 +380,9 @@ function App(){
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={(accuracy,readings)=>{
  const working=g.orders.filter(o=>o.status==='making')
  if(change(()=>finishLead(g,prep.id,accuracy,readings))){
-   for(const order of working)if(order.status==='ready'&&g.orders.includes(order))sound.ready(order)
+   for(const order of working)if(order.status==='ready'){
+     sound.ready(order,order.assigned!=='player'?undefined:()=>g.orders.includes(order))
+   }
    if(!g.orders.includes(prep))msg(prep.customer+' collected the order',true)
    else msg('Technique '+Math.round(accuracy*100)+'% · '+(prep.status==='making'?'Finishing the order':prep.concern?'Check drink':'Ready to serve'),true)
  }

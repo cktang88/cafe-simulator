@@ -36,3 +36,11 @@ Playback lives in [audio.ts](../src/audio.ts), [soundscape.ts](../src/soundscape
 | `node --import tsx --test src/acoustics.test.ts src/prepActions.test.ts` | Seating, house rules, listener angle, distance, room changes and prep choices |
 | `node tools/audio.mjs` | Real browser streams, live animated caller, door timing, interruptions, reduced motion, touch start, mute, hidden tab and fallback |
 | `node --import tsx tools/audio-service.mjs` | Quick prep, both handoff methods, water, accepted and declined pastry offers through the game controls |
+
+## Calling the pass
+
+The 208 first names and seven surname initials in `public/audio/counter/` are original spoken takes made with Sound. The game only calls names from the fictional café roster. Speech is high-pass filtered and levelled, with short room reflections. The recordings use fourteen mono 24 kHz MP3 files. Timing offsets in `src/callIndex.ts` keep each call separate. The player can turn **Call pickup names** off in Settings independently of house music and other café sounds.
+
+At normal and double speed, an owner or staff handoff cues a call from the pickup counter. Multiple finished checks share one voice queue. Repeating a call uses **Call again** or **R**. Staff can finish a handoff directly. An owner ticket already collected is skipped if another name is still being called. Four-times speed leaves speech to the player. Switching off sound or leaving the tab cancels outstanding calls.
+
+Run `node --import tsx tools/pickup-voices.mjs` for roster coverage, audio decoding, non-overlapping playback, cancellation and mute. Run `node --import tsx tools/audio-service.mjs` for live till, cup, bag, plate and table interactions.

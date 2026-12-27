@@ -66,7 +66,10 @@ try{
     await hear(ready)
     await click('Serve '+g.orders[0].customer)
     await hear(hand)
-    assert.deepEqual(await cues(),['shot',ready,hand])
+    await p.waitForFunction(()=>cues.some(q=>q?.startsWith('call-')),null,{timeout:2500})
+    const played=await cues()
+    assert.deepEqual(played.filter(q=>!q?.startsWith('call-')),['shot',ready,hand])
+    assert.equal(played.filter(q=>q?.startsWith('call-')).length,1)
     await p.close()
     console.log('Quick prep and handoff passed for '+method)
   }
