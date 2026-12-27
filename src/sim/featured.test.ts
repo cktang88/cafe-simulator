@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,skipLull,startShift,stockRisk} from './featured'
 import {atRegister} from './checkout'
 import {bookPickup} from './customers'
-import {cashChange,chooseEvent,closeDay,createGame,defaultHouse,finishLead,forecast,hire,launchCampaign,
+import {cashChange,chooseEvent,closeDay,createGame,defaultHouse,editProduct,finishLead,forecast,hire,launchCampaign,
   MINUTES_PER_SECOND,nextDay,openDay,schedule,serveOrder,setHours,startOrder,takeOrders,tick,validateGame,type Game} from './index'
 import {cents} from './common'
 
@@ -317,4 +317,36 @@ test('a forecast warns before an uncovered afternoon if the owner did no work',(
   startShift(g)
   tick(g,120)
   assert.equal(projection(g).empty,600)
+})
+
+test('unlisting the board after one sale cannot turn one pour into full-time service',()=>{
+  const g=createGame(123)
+  const board=g.products.filter(p=>p.enabled)
+  startShift(g)
+  const o=g.orders[0]
+  assert.equal(takeOrders(g,o.id),null)
+  assert.equal(finishLead(g,o.id,.99),null)
+  for(const p of board)assert.equal(editProduct(g,p.id,{enabled:false}),null)
+  tick(g,(g.today.featured!.end-2-g.time)/MINUTES_PER_SECOND)
+  for(const p of board)assert.equal(editProduct(g,p.id,{enabled:true}),null)
+  tick(g,4)
+  assert(atBreak(g))
+  assert.equal(g.today.featured!.owner,1)
+  assert.equal(g.today.featured!.handmade,1)
+  assert.equal(simulate(g),null)
+  assert(g.today.served>1&&g.today.served<=10,String(g.today.served))
+  assert(validateGame(g))
+})
+
+test('a fast owner beats an idle employee to the till during both halves of service',()=>{
+  const g=createGame(123)
+  assert.equal(hire(g,'jo'),null)
+  workHour(g,1.5)
+  const h=g.today.featured!
+  assert.equal(h.owner,h.taken)
+  assert.equal(h.taken,7)
+  assert.equal(simulate(g),null)
+  assert(g.today.served>=30)
+  assert((g.today.byEmployee?.jo??0)<4)
+  assert(validateGame(g))
 })

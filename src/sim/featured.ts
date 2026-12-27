@@ -5,10 +5,10 @@ import {scheduled} from './callOut'
 import {freeQty} from './inventory'
 import {forecast} from './customers'
 import {chooseEvent} from './events'
-import {openDay,planNextWalkIn,stageWalkIns,tick} from './game'
+import {nextChange,openDay,planNextWalkIn,stageWalkIns,tick} from './game'
 import {atBreak,minutesPerSecond,oneHour,rememberHour} from './hourClock'
 import {remedies} from './remake'
-import {scorePrep,serveOrder,startOrder} from './service'
+import {ringUp,scorePrep,serveOrder} from './service'
 import type {Game,Order,Result} from './types'
 
 export {atBreak,oneHour,minutesPerSecond} from './hourClock'
@@ -57,30 +57,34 @@ export function keepPlaying(g:Game):Result{
 // which the owner did no service stays staff-only. No sales are invented if
 // nobody worked. The projected handoffs still consume real ingredients,
 // tie up the fitted machines, occupy tables and earn tips at the usual rates.
-function work(g:Game,eligible:Set<string>,learned:Set<string>,covering:boolean){
+function work(g:Game,eligible:Set<string>,learned:Set<string>,covering:boolean,limit:{orders:number;handmade:number}){
+  let due=Infinity
   const h=g.today.featured!
-  if(!h.owner&&!covering)return
+  if(!h.owner&&!covering)return due
   const wait=h.owner?h.wait/h.owner:1.5
   const hold=h.handoffs?h.hold/h.handoffs:Infinity
   const pick=(o:Order,salt:number)=>preferenceRoll(o.id+' '+o.customer,salt+g.day)
   for(const o of [...g.orders]){
-    if(o.status==='ready'&&o.assigned==='player'&&g.time>=o.readyAt+hold&&
-      g.time<collectAt(o)&&!remedies(g,o)){
-      serveOrder(g,o.id)
-    }else if(atRegister(o)&&eligible.has(o.id)&&!o.passed&&g.time>=o.arrivedAt+wait*(.6+.8*pick(o,125))){
-      // Other tickets may have been deliberately left to the team.
-      // Never charge the entire line as a side effect of one acceptance.
-      startOrder(g,o.id)
+    if(o.status==='ready'&&o.assigned==='player'&&g.time<collectAt(o)&&!remedies(g,o)){
+      const at=o.readyAt+hold
+      if(g.time>=at)serveOrder(g,o.id)
+      else due=Math.min(due,at)
+    }else if(atRegister(o)&&eligible.has(o.id)&&!o.passed&&(covering||limit.orders>0)){
+      const at=o.arrivedAt+wait
+      if(g.time<at)due=Math.min(due,at)
+      else if(!ringUp(g,o)&&!covering)limit.orders--
     }
   }
-  if(!h.handmade)return
+  if(!limit.handmade)return due
   for(const o of g.orders){
     if(o.assigned!=='player'||o.status!=='making'||o.remedy||learned.has(o.id))continue
     learned.add(o.id)
     if(o.precision===null&&pick(o,341)<h.handmade/h.handoffs){
       scorePrep(g,o.id,clamp(h.skill/h.handmade+(pick(o,408)-.5)*.12,0,1))
+      if(!--limit.handmade)break
     }
   }
+  return due
 }
 
 // Simulate with the same scheduler and RNG used by live service. Resolve
@@ -90,11 +94,14 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   const h=g.today.featured!
   h.simulated=true
   const unserved=(g.today.lostByReason['Timed out']??0)+(g.today.lostByReason.Declined??0)
-  // A quiet owner behind a busy cashier stays an occasional helper even
-  // after the cashier clocks out. Count real requests at the register,
-  // excluding passers-by who disliked the menu or couldn't find a seat.
+  // Treat the hour as a sample of actual work. A temporarily empty menu
+  // can make one acceptance look like 100% participation. Keep some room
+  // for ordinary variation but don't turn that into an all-day rush.
+  const hours=(g.closeHour*60-h.end)/60
   const left=g.orders.filter(o=>atRegister(o)&&g.time-o.arrivedAt>2).length
-  const share=h.owner/Math.max(1,h.taken+unserved+left)
+  const opportunities=Math.max(1,h.taken+unserved+left,Math.floor(h.expected))
+  const share=h.owner/opportunities
+  const limit={orders:Math.ceil(hours*h.owner*1.2),handmade:Math.ceil(hours*h.handmade*1.2)}
   const eligible=new Set<string>(),observed=new Set<string>(),learned=new Set<string>(g.orders.map(o=>o.id))
   let fraction=preferenceRoll(g.brand.name,g.day+4901)
   const through=g.closeHour*60+100
@@ -120,11 +127,14 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
         eligible.add(o.id)
       }
     }
-    work(g,eligible,learned,covering)
+    const due=work(g,eligible,learned,covering,limit)
     const now=g.time
-    const step=(h.owner||covering) ? .75 : leave&&g.time<leave.until ?
-      Math.min(leave.until-g.time,5):through-now
-    tick(g,step/MINUTES_PER_SECOND,beforeClose)
+    // Stop on service events, including the exact observed owner delay.
+    // Polling every 45 seconds used to let an idle employee take over
+    // even when the owner consistently beat them to the register.
+    const until=leave&&leave.until>now?leave.until:through
+    const next=h.owner||covering?nextChange(g,Math.min(until,due)):until
+    tick(g,Math.max(1e-8,(next-now)/MINUTES_PER_SECOND),beforeClose)
     if(!g.event&&(g.phase as string)!=='report'&&(g.time<=now||g.time>through))return 'Keep playing to finish the open orders.'
   }
   log(g,'Simulated to close · '+(g.today.served-h.served)+' more orders. No optional purchases.')

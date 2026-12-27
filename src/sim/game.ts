@@ -173,7 +173,7 @@ export function nextDay(g: Game, holds?: ReadonlySet<string>, repeats?: Readonly
 
 // Jump directly between timestamps when something in the world changes. No
 // simulation step depends on the frame interval, even at accelerated speed.
-function nextChange(g: Game, target: number): number {
+export function nextChange(g: Game, target: number): number {
   let at = nextDelivery(g,target)
   if (g.phase === 'open') at = Math.min(at, g.nextArrival, g.nextIncident, g.closeHour * 60)
   for (const batch of g.batches) at = Math.min(at,unloadAt(g,batch))

@@ -82,6 +82,17 @@ function pullPaid(g:Game){
   }
 }
 
+// Take just this guest's payment, even if every active station is busy.
+// Replaying the owner's choices must leave other tickets for the crew.
+export function ringUp(g:Game,order:Order):Result{
+  if(!atRegister(order)||order.passed)return 'This guest is already being helped.'
+  const unavailable=stockIssue(g,order)
+  if(unavailable)return unavailable
+  charge(g,order,true)
+  pullPaid(g)
+  return null
+}
+
 // One register action per line. The paid rail may be longer than the
 // three tickets in active prep. Already paid tickets keep their priority.
 export function takeOrders(g:Game,id:string):Result{
