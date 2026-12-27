@@ -68,6 +68,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
    </div></div>
    <div className="recap"><div><b>{l.served}</b>Served</div><div><b>{l.lost}</b>Lost</div><div><b><Star size={17}/>{g.reputation.toFixed(2)}</b>Rating</div></div>
    <HourSplit game={g}/>
+   {(l.lastCall!==undefined||g.time>=g.closeHour*60+1)&&<p>Doors closed {formatTime(l.lastCall??g.closeHour*60)}{g.time>=(l.lastCall??g.closeHour*60)+1?' · Finished '+formatTime(g.time):''}</p>}
    {l.dining&&<p>{l.dining.here} for here · {l.dining.away} to go · {l.dining.cups} paper {l.dining.cups===1?'cup':'cups'}</p>}
    <div className="row">{l.tips?direct?'Sales & tips kept':'Sales & tips':'Sales'}<b>{money(l.sales+l.tips)}</b></div>
    <div className="row">Wages<b>{money(l.wages)}</b></div>
