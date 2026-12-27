@@ -1,11 +1,11 @@
 import {adjustReputation,cents,log,money} from './common'
-import {activityNow,atmosphere,preferenceRoll} from './house'
-import {character} from './dialogue'
-import {focusSpot,hasOutlet} from './tables'
+import {activityNow,preferenceRoll} from './house'
+import {rememberTableChat,tableContext} from './tableVoice'
 import {available} from './products'
 import {foodChoices,requiredChoice} from './foodChoices'
 import type {Game,Guest,Result} from './types'
 
+export {tableContext}
 export type TableReply='water'|'chat'|'pastry'|'volume'
 const choices:TableReply[]=['water','chat','pastry','volume']
 export function validCheckIn(q:Guest){
@@ -15,9 +15,10 @@ export function validCheckIn(q:Guest){
 }
 
 export function tableOffer(g:Game,q:Guest){
- if(q.pastry||q.shortened||g.phase!=='open'||g.time+2>=Math.min(g.closeHour*60,q.until))return
+ if(q.attention||q.pastry||q.shortened||g.today.lastCall!==undefined||g.phase!=='open'||g.time+2>=Math.min(g.closeHour*60,q.until))return
  const visit=g.visits[q.customer]
- if(!visit?.temp||activityNow(g,q)==='call')return
+ if(!visit?.temp||visit.day!==g.day||visit.takeaway||activityNow(g,q)==='call')return
+ if(visit.concern&&visit.remedy!=='remake')return
  // An extra plate is shared. A special is only relevant if the whole
  // table can eat it. Match each seat to the same choices as its drink.
  const diets=Array.from({length:q.party},(_,i)=>i?
@@ -28,34 +29,6 @@ export function tableOffer(g:Game,q:Guest){
      Number(b.special)-Number(a.special)||b.stock-a.stock)[0]
 }
 
-export function tableContext(g:Game,q:Guest){
- const activity=activityNow(g,q)
- const tone=character(q)
- const chatty=tone==='chatty'
- const crowded=focusSpot(g,q,atmosphere(g).noise).noise>.54
- const elapsed=g.time-(q.since??g.time)
- const window=g.time+4>=Math.min(q.until,g.closeHour*60)
- const response=()=>{
-   if(q.shortened)return 'I’m just packing up. It got a bit loud in here.'
-   if(window)return q.party>1?'We’re heading out in a minute.':'I should get going in a minute.'
-   if(activity==='call')return 'Hang on, the sound’s cutting out… Can you hear me now?'
-   if(activity==='laptop'){
-     if(crowded)return 'Do you know when this rush usually dies down?'
-     if(!hasOutlet(g.decor,q))return 'I should have charged this before I left.'
-     return elapsed>20?'I keep rewriting the same paragraph.':'Oh, this outlet works. Perfect.'
-   }
-   if(activity==='read')return crowded?'I’ve read that line three times.':
-     chatty?'Do you know this author? I can’t put it down.':'Just one more chapter…'
-   if(activity==='chat')return elapsed>14?'Wait, you two have met before?':'We haven’t seen each other in ages.'
-   if(activity==='phone')return 'Sorry, I’m just sending directions to a friend.'
-   if(g.weather==='Heat')return 'It feels so good to be out of that sun.'
-   if(g.weather==='Rain')return 'I’ll let that shower pass before I head out.'
-   if(tone==='particular')return 'Could I get a clean napkin?'
-   return chatty?'Have you always lived around here?':'It’s nice to sit down for a bit.'
- }
- return {activity,tone,chatty,crowded,window,line:q.attention?.line??response()}
-}
-
 // A single optional visit to a table. The check was settled at the register.
 // A pastry sold here extends the same receipt, with no second cover or tip.
 export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,price:number}):Result{
@@ -63,7 +36,7 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
  if(!q||g.event||!['open','closing'].includes(g.phase))return 'This table is no longer available.'
  if(q.attention)return 'You’ve already checked on this table.'
  if(!choices.includes(kind))return 'Choose how to check on this table.'
- const {activity,chatty,tone,crowded,window}=tableContext(g,q)
+ const {activity,chat,tone,crowded,visit,say}=tableContext(g,q)
  const quiet=activity==='read'||activity==='laptop'||tone==='reserved'
  const roll=preferenceRoll(name,1019+g.day)
  let line='',feedback='',delta=0
@@ -77,7 +50,8 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
      q.activity='chat';q.lowVoices=true
    }
    if(!crowded&&g.house?.sound!=='quiet'&&tone==='particular'){
-     line='We can keep it down. I didn’t realize we were that loud.'
+     line=activity==='call'?'I’ll hang up. I didn’t realize I was that loud.':
+       'We can keep it down. I didn’t realize we were that loud.'
      delta=-1;feedback='Wish they’d mentioned a quiet area when we ordered.'
    }
  }else if(kind==='pastry'){
@@ -100,31 +74,39 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
    }else line=expensive?
      'No thanks. A little more than I wanted to spend.':'I’m all set, thank you.'
  }else if(kind==='chat'){
-   if(q.shortened)line='Thanks for asking. I’ll try an earlier start next time.'
-   else if(window)line='I really do have to run. Take care!'
-   else if(activity==='call'||quiet&&!chatty){
-     line=activity==='call'?'Sorry, can we talk after this call?':activity==='read'?
-       'Let me finish this chapter first.':'Sorry, I need to concentrate.'
-     if(activity==='call'||tone==='reserved'&&roll<.48){delta=-1;feedback='I’d have liked a little more space while I was sitting down.'}
-   }else if(activity==='chat')line='All good! We’re trying to plan our next trip together.'
-   else if(chatty){
-     line='I live around the corner. I was hoping to find a place like this.'
-     feedback='They took the time to stop by my table and get to know me.';delta=1
-   }else line='Everything’s good, thanks. I’ll let you get back to it.'
+   line=chat.answer
+   if(visit)rememberTableChat(visit,chat)
+   if(chat.reaction==='interrupted'&&(activity==='call'||roll<.48)){
+     delta=-1;feedback='I’d have liked a little more space while I was sitting down.'
+   }else if(chat.reaction==='welcome'){
+     feedback=chat.topic==='follow'?'They remembered what we talked about last time.':
+       'They took the time to stop by my table and get to know me.'
+     delta=1
+   }
  }else{
-   line=activity==='call'?'Thanks. Just leave it here.':q.party>1?'Water for everyone? Thanks!':
-     'Perfect, thank you. I was just about to ask.'
+   line=activity==='call'?say('Thanks. Just leave it here.', 'Right here, thanks.'):
+     q.party>1?say('Water for everyone? Thanks!', 'Thank you. I’ll pass these around.',
+       'Thanks, we could all use some water.'):
+     q.shortened?'Thanks. I was just packing up.':
+     activity==='laptop'?say('Thanks, over here away from the keyboard.', 'Let me move my laptop. Thank you.'):
+     activity==='read'?say('Thanks. Let me move the book.', 'Perfect. I’ll put that on this side.'):
+     tone==='particular'?say('Thank you. I needed the napkin too.', 'Perfect, I was just about to ask.'):
+     g.weather==='Heat'?say('Thank you. I’m parched.', 'Thanks, it’s scorching out there.'):
+     say('That’s very kind, thanks.', 'Right here would be great.', 'Thanks for thinking of it.',
+       'Brilliant. I was getting thirsty.', 'Perfect, thank you.')
    if(!q.shortened&&(g.weather==='Heat'||tone==='particular'||roll<.22)){
      delta=1;feedback='They brought water and fresh napkins over without me having to ask.'
    }
  }
  q.attention={kind,line}
+ // A glass of water doesn't fix a bad drink or reverse an early close.
+ if(delta>0&&(g.today.lastCall!==undefined||visit?.concern&&visit.remedy!=='remake'))delta=0
  if(delta&&q.ratingIndex!==undefined){
    const before=g.today.ratings[q.ratingIndex]
    const rating=Math.min(5,Math.max(1,before+delta))
    g.today.ratings[q.ratingIndex]=g.visits[name].rating=rating
    adjustReputation(g,(rating-before)*.024)
-   if(q.feedback||roll<.38)q.feedback=feedback
+   if(rating!==before&&(q.feedback||roll<.38))q.feedback=feedback
  }
  return null
 }

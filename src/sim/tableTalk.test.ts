@@ -3,7 +3,10 @@ import {test} from 'node:test'
 import {attend,tableOffer,tableContext,type TableReply} from './tableTalk'
 import {arrive} from './customers'
 import {foodChoices} from './foodChoices'
-import {addProduct,atmosphere,bake,editProduct,createGame,openDay,setHouse,startOrder,finishOrder,serveOrder,validateGame} from './index'
+import {addProduct,atmosphere,bake,editProduct,createGame,openDay,setHouse,startOrder,finishOrder,serveOrder,validateGame,closeDay,nextDay,type Game,type Reply} from './index'
+import {guestRecords} from '../guestbook'
+import {prompts,respond} from './dialogue'
+import {story} from './stories'
 import {leaveTables} from './house'
 import {cents} from './common'
 
@@ -98,11 +101,15 @@ test('guests may decline a pastry and accepting extends the receipt without doub
  assert(accepted>=4&&declined>=10)
 })
 
-function table(name:string,seed:number){
+function counter(name:string,seed:number){
   const g=createGame(seed)
   assert.equal(setHouse(g,{service:'here'}),null)
   assert.equal(editProduct(g,'bagel',{enabled:true}),null)
   assert.equal(bake(g,'bagel'),null)
+  return orderFor(g,name)
+}
+function orderFor(g:Game,name:string){
+  g.weather='Overcast'
   assert.equal(openDay(g),null)
   g.orders=[]
   g.approaching=name
@@ -112,6 +119,12 @@ function table(name:string,seed:number){
   assert(o.mealLeft!==undefined)
   assert(validateGame(g))
   assert(!validateGame({...g,orders:[{...o,mealLeft:-1}]}))
+  return {g,o}
+}
+function table(name:string,seed:number,reply?:Reply){
+  const {g,o}=counter(name,seed)
+  const prompt=prompts(g,o).chat
+  if(reply)assert.equal(respond(g,o.id,reply),null)
   assert.equal(startOrder(g,o.id),null)
   assert.equal(finishOrder(g,o.id,.8),null)
   assert.equal(serveOrder(g,o.id),null)
@@ -119,7 +132,7 @@ function table(name:string,seed:number){
   assert(q&&!q.pastry)
   assert.equal(q.mealLeft,o.mealLeft)
   assert(validateGame(g))
-  return {g,q}
+  return {g,q,prompt}
 }
 
 test('seated visitors skip an incompatible special and a shared plate fits every companion',()=>{
@@ -179,4 +192,118 @@ test('the last few dollars of a meal budget carry through a save and a table off
   delete q.mealLeft
   assert(validateGame(g))
   assert.equal(tableOffer(g,q)?.id,croissant.id)
+})
+
+test('a table story survives a save, a new day and a different errand, then resolves once',()=>{
+  const {g:first,q,prompt}=table('Tariq',6,'confirm')
+  const context=tableContext(first,q)
+  assert.equal(context.chat.question,prompt)
+  assert.equal(first.visits.Tariq.persona,'Visitor')
+  assert.equal(story(first.visits.Tariq),undefined)
+  assert.equal(attend(first,'Tariq','chat'),null)
+  const g=JSON.parse(JSON.stringify(first))
+  assert(validateGame(g))
+  const pending=story(g.visits.Tariq)!
+  assert.equal(pending[0],prompt)
+  assert.equal(pending[1],context.chat.answer)
+  assert.equal(g.visits.Tariq.reply,'confirm')
+  assert.equal(g.visits.Tariq.conversations,1)
+  assert.equal(g.guests[0].attention?.line,pending[1])
+  assert.equal(tableContext(g,g.guests[0]).chat.question,'')
+  const notes=guestRecords(g)[0].notes.join(' ')
+  assert(notes.includes(pending[1])&&!notes.includes(pending[3]))
+  assert(attend(g,'Tariq','chat'))
+  assert.equal(closeDay(g),null)
+  assert.equal(nextDay(g),null)
+  const {o}=orderFor(g,'Tariq')
+  o.persona='Neighbor'
+  assert(prompts(g,o).chat.endsWith(pending[2]))
+  assert.equal(respond(g,o.id,'confirm'),null)
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(finishOrder(g,o.id,.8),null)
+  assert.equal(serveOrder(g,o.id),null)
+  const v=g.visits.Tariq
+  assert.equal(v.topicAs,'Visitor')
+  assert.equal(tableContext(g,g.guests[0]).chat.question,pending[2])
+  assert.equal(attend(g,'Tariq','chat'),null)
+  assert.equal(g.guests[0].attention?.line,pending[3])
+  assert.equal(v.persona,'Neighbor')
+  assert.equal(v.reply,'confirm')
+  assert.equal(v.conversations,1)
+  assert.equal(v.topicAs,undefined)
+  assert.equal(story(v),undefined)
+  assert(!guestRecords(g)[0].notes.some(line=>line.startsWith('Last chat')))
+  assert(validateGame(g))
+})
+
+test('a counter conversation, quick service, or the guest declining a chat is respected at the table',()=>{
+  for(const reply of ['chat','quick'] as const){
+    for(const name of ['Tariq','Grace']){
+      const {g,q}=table(name,6,reply)
+      const visit=structuredClone(g.visits[name])
+      assert.equal(!!story(visit),reply==='chat'&&name==='Tariq')
+      const {chat}=tableContext(g,q)
+      assert.equal(chat.topic,undefined)
+      assert.equal(attend(g,name,'chat'),null)
+      assert.deepEqual(g.visits[name],visit)
+      assert(!tableOffer(g,q))
+      assert(validateGame(g))
+    }
+  }
+})
+
+test('talking to a pair of visitors offers a story without silencing the group',()=>{
+  const {g,q}=table('Owen',103)
+  const {chat,line,activity}=tableContext(g,q)
+  assert.equal(activity,'chat')
+  assert.equal(q.party,2)
+  assert.doesNotMatch(line,/you two/)
+  assert.equal(g.visits.Owen.persona,'Visitor')
+  assert.equal(attend(g,q.customer,'chat'),null)
+  assert.equal(g.visits.Owen.topicAs,'Visitor')
+  assert.equal(chat.answer,story(g.visits.Owen)?.[1])
+  assert.doesNotMatch(chat.answer,/live around/)
+  assert.equal(q.activity,'chat')
+  assert(!q.lowVoices)
+  assert(attend(g,q.customer,'volume'))
+  assert(validateGame(g))
+})
+
+test('a hard stop, a poor cup and noise take priority over stories and sales',()=>{
+  for(const situation of ['shortened','early','cup'] as const){
+    const {g,q}=table('Tariq',6)
+    const v=g.visits.Tariq
+    g.today.ratings[q.ratingIndex!]=v.rating=3
+    if(situation==='shortened'){
+      q.activity='laptop'
+      q.shortened=true
+    }else if(situation==='early')g.today.lastCall=g.time
+    else v.concern='weak'
+    const {line,chat}=tableContext(g,q)
+    assert.match(line,/loud|early|watered down/)
+    assert.equal(chat.topic,undefined)
+    assert.equal(tableOffer(g,q),undefined)
+    g.weather='Heat'
+    assert.equal(attend(g,q.customer,'water'),null)
+    assert.equal(v.rating,3)
+    assert.equal(v.topic,undefined)
+  }
+})
+
+test('a particular guest notices light ice and gets to finish a call before an offer',()=>{
+  const {g,q}=table('Luca',3,'confirm')
+  q.activity='break'
+  assert.equal(g.visits.Luca.modifier,'Light ice')
+  assert.match(tableContext(g,q).chat.question,/ice/)
+  assert.match(tableContext(g,q).chat.answer,/light/)
+  q.activity='call'
+  assert.equal(tableContext(g,q).activity,'call')
+  assert.equal(tableOffer(g,q),undefined)
+  g.time+=11
+  assert.equal(tableContext(g,q).activity,'phone')
+  assert.match(tableContext(g,q).line,/texting/)
+  assert(tableOffer(g,q))
+  assert.equal(attend(g,q.customer,'chat'),null)
+  assert.equal(story(g.visits.Luca),undefined)
+  assert(validateGame(g))
 })
