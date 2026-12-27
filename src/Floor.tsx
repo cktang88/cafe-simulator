@@ -33,6 +33,7 @@ import {nextSeconds} from './quietPace'
 type Props=PanelProps&{
  playback:number,stopFast:()=>void,exploring:(walking:boolean)=>void,
  setup?:boolean
+ lastPickup?:{id:string;receipt:Receipt;presented:boolean;shown:(id:string)=>void;finish:()=>void}
  opening?:string,entered:()=>void,
  speaker?:string,notice?:{text:string;receipt?:Receipt},
  handoff:(order:Order,asIs?:boolean)=>void,pass:(order:Order)=>void,
@@ -436,7 +437,7 @@ export function Floor(props:Props){
  const [hour,period]=formatTime(g.time).split(' ')
  useEffect(()=>{
    const key=(e:KeyboardEvent)=>{
-     if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.repeat||props.tab||back||document.querySelector('.overlay,.hands,.tasting-book[open]')||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
+     if(props.lastPickup||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.repeat||props.tab||back||document.querySelector('.overlay,.hands,.tasting-book[open]')||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
      if(e.key==='Escape'&&explore){walk(false);e.stopImmediatePropagation();return}
      if(explore)return
      if(watch&&e.key==='Escape'){setWatch(false);e.stopImmediatePropagation();return}
@@ -492,10 +493,16 @@ export function Floor(props:Props){
    }
    window.addEventListener('keydown',key,true)
    return ()=>window.removeEventListener('keydown',key,true)
- },[watch,service,explore,planning,props.tab,props.call,props.batch,props.handoff,props.take,tray,line,go,back,unavailable,floor,o,position,g.orders.length])
+ },[watch,service,explore,planning,props.lastPickup,props.tab,props.call,props.batch,props.handoff,props.take,tray,line,go,back,unavailable,floor,o,position,g.orders.length])
  // Mount the shop as soon as the owner signs the lease. The setup
  // book obscures controls and the simulation stays in planning.
- const world=<World watch={watch&&service&&!props.opening} onGuest={props.opening?id=>{if(id===props.opening)props.entered()}:undefined} speaker={props.speaker} onSpot={aimAt} speed={props.playback} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ const final=props.lastPickup
+ const world=<World lastPickup={final?.id} onPickup={final?.shown} watch={!final&&watch&&service&&!props.opening} onGuest={props.opening?id=>{if(id===props.opening)props.entered()}:undefined} speaker={props.speaker} onSpot={aimAt} speed={props.playback} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ if(final)return <div className="floor service last-pickup" data-presented={final.presented||undefined}>
+   {world}<div className="vignette"/>
+   <div className="farewell" role="status"><b>{final.receipt.customer}</b><p>“{final.receipt.line}”</p></div>
+   <button className="glass finish-pickup" onClick={final.finish}>Closing report <ArrowRight size={16}/></button>
+ </div>
  if(props.setup)return <div className="floor setup-view">{world}</div>
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
  {world}

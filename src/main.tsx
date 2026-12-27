@@ -1,3 +1,4 @@
+import {finishPickup,liveStep} from './lastPickup'
 import {receiptFor,type Receipt} from './farewell'
 import {TableTalk} from './TableTalk'
 import {createRoot} from 'react-dom/client'
@@ -21,7 +22,7 @@ import {remedies} from './sim/remake'
 import {HourBreak} from './FocusHour'
 import {atBreak,keepPlaying,minutesPerSecond,simulate,startShift} from './sim/featured'
 import {atRegister,awaitingPickup,callAgain,heldPayments,registerLine} from './sim/checkout'
-import {startBatch,takeOrders,tick,MINUTES_PER_SECOND,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishLead,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
+import {startBatch,takeOrders,MINUTES_PER_SECOND,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishLead,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {setBranding} from './sim/merchRuns'
 import {clearSketch} from './identity/sketch'
@@ -82,6 +83,8 @@ function App(){
  const cancelBrand=()=>{clearSketch();setEdit(false)}
  const [selected,select]=useState('')
  const [manual,make]=useState('')
+ const [lastCup,setLastCup]=useState<{id:string;receipt:Receipt}>()
+ const [presented,acknowledgePickup]=useState('')
  const [room,setRoom]=useState('floor')
  const [back,setBack]=useState<BackFocus|null>(null)
  const visit=(r:string)=>{setRoom(r);setBack(null)}
@@ -135,7 +138,7 @@ function App(){
  useEffect(()=>{
    if(manual&&reserved?.status!=='waiting'&&reserved?.status!=='making')make('')
  },[manual,reserved?.status])
- const locked=!!(popup||tab||g.event||hourBreak||discard!==null||prep||!playing||(room!=='floor'&&!watchOven))
+ const locked=!!(lastCup||popup||tab||g.event||hourBreak||discard!==null||prep||!playing||(room!=='floor'&&!watchOven))
  const auto=quickLulls&&room==='floor'&&!exploring&&!paused&&!locked&&!opening&&!toast?.service
  const playback=quietPace(g,speed,auto)
  const msg=(text:string,service=false)=>{
@@ -152,6 +155,33 @@ function App(){
    return result
  }
  const persist=()=>record(save)
+ const watchLast=()=>room==='floor'&&!exploring&&!!document.querySelector('.viewport canvas.shown')&&
+   !matchMedia('(prefers-reduced-motion:reduce)').matches
+ const finishLast=()=>{
+   if(!lastCup)return
+   finishPickup(g)
+   setLastCup(undefined)
+   acknowledgePickup('')
+   flash(null)
+   persist()
+   draw()
+ }
+ useEffect(()=>{
+   if(!lastCup)return
+   // The worker confirms the lift after a drawn frame. An interrupted
+   // canvas, background tab or missing rig must never trap the player.
+   const timer=window.setTimeout(finishLast,presented===lastCup.id?800:8000)
+   return ()=>window.clearTimeout(timer)
+ },[lastCup,presented])
+ useEffect(()=>{
+   // A saved pickup already includes the sale. On reload the old
+   // pose is gone, so go straight to the one outstanding report.
+   if(playing&&!lastCup&&g.phase==='closing'&&!g.orders.length&&!g.event){
+     finishPickup(g)
+     persist()
+     draw()
+   }
+ },[g,g.phase,g.orders.length,playing,lastCup])
  const change=(fn:()=>unknown)=>{
    const result=fn();if(typeof result==='string'&&result){msg(result);return false}
    persist();draw();return true
@@ -221,7 +251,13 @@ function App(){
    const tips=g.today.tips
    if(change(()=>{
      const error=serveOrder(g,order.id)
-     if(!error)flash({text:'Served '+order.customer,service:true,receipt:receiptFor(g,order,tips)})
+     if(!error){
+       const receipt=receiptFor(g,order,tips)
+       if(g.phase==='closing'&&!g.orders.length){
+         if(watchLast())setLastCup({id:order.id,receipt})
+         else finishPickup(g)
+       }else flash({text:'Served '+order.customer,service:true,receipt})
+     }
      return error
    })){
      sound.handoff(order.takeaway)
@@ -289,11 +325,20 @@ function App(){
    let last=performance.now(),stored=last
    const t=window.setInterval(()=>{
      const now=performance.now()
-     if(document.hidden){last=now;return}
+     // A frame can occupy the main thread for longer than the timer
+     // interval. React may still be cleaning up the previous interval.
+     if(document.hidden||g.phase==='closing'&&!g.orders.length){last=now;return}
      const seq=g.sequence,served=g.today.served,lost=g.today.lost,away=g.today.dining?.away??0
      const working=g.orders.filter(o=>o.status==='making'||o.status==='packed')
      const listening=g.orders.filter(o=>o.assigned!=='player'&&o.missedCall&&o.calledBackAt===undefined)
-     tick(g,Math.min(.5,(now-last)/1000)*playback*minutesPerSecond(g)/MINUTES_PER_SECOND);last=now
+     const tips=g.today.tips
+     const lastOrder=liveStep(g,Math.min(.5,(now-last)/1000)*playback*minutesPerSecond(g)/MINUTES_PER_SECOND)
+     last=now
+     if(lastOrder){
+       if(watchLast()){
+         setLastCup({id:lastOrder.id,receipt:receiptFor(g,lastOrder,tips)})
+       }else finishPickup(g)
+     }
      if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.arrival()
      if(speed<=2)for(const o of listening){
        if(o.calledBackAt!==undefined)sound.call(o,()=>g.orders.includes(o))
@@ -312,11 +357,15 @@ function App(){
      draw()
    },100)
    return ()=>clearInterval(t)
- },[g,locked,paused,live,speed,prep,opening,playback])
+ },[g,locked,paused,live,speed,prep,opening,playback,room,exploring])
  useEffect(()=>{
    const handle=(e:KeyboardEvent)=>{
      if(e.key==='Tab'||e.key.startsWith('Arrow'))pointerControl.current=null
      if(e.defaultPrevented||e.isComposing)return
+     if(lastCup){
+       if(e.key==='Escape'){e.preventDefault();finishLast()}
+       return
+     }
      if(hourBreak&&!popup){if(e.repeat&&['Enter',' '].includes(e.key))e.preventDefault();return}
      if(tab==='studio'){if(e.key==='Escape')move(studioBack.current);return}
      if(e.key==='Escape'){
@@ -414,12 +463,12 @@ function App(){
  }}/>
  </>}
  {(playing||setup)&&<div className={"world"+(prep?" making-by-hand":"")} inert={setup||!!tab||!!prep}>
- <Floor game={g} opening={opening} entered={()=>arrived(undefined)} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} call={call} take={take} batch={()=>quick(true)} quick={()=>quick()} manual={()=>{
+ <Floor game={g} lastPickup={lastCup&&{...lastCup,presented:presented===lastCup.id,shown:acknowledgePickup,finish:finishLast}} opening={opening} entered={()=>arrived(undefined)} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} call={call} take={take} batch={()=>quick(true)} quick={()=>quick()} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){
    select(ticket.id);make(ticket.id)
    if(ticket.checkoutAt!==undefined)msg(ticket.customer+' · Hand prep after payment',true)
  }
- }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed} playback={playback} stopFast={()=>setQuickLulls(false)} exploring={explore}
+ }} pause={()=>pause(!paused)} paused={!lastCup&&(paused||!!prep||blocked)} speed={speed} setSpeed={setSpeed} playback={lastCup?1:playback} stopFast={()=>setQuickLulls(false)} exploring={explore}
  open={()=>{
    const help=openingHelp(g)
    if(help){go(help.tab);return}

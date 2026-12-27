@@ -288,3 +288,9 @@
  .farewell p{font-size:17px}
  .farewell b{font-size:10px}
 }
+
+.floor.last-pickup .farewell{top:max(12px,env(safe-area-inset-top));bottom:auto;max-width:min(88vw,580px)}
+@media(max-aspect-ratio:1/1) and (max-width:760px){
+ .floor.last-pickup .farewell{top:auto;bottom:max(78px,14dvh)}
+}
+.floor.last-pickup .finish-pickup{position:absolute;right:var(--edge);bottom:max(12px,env(safe-area-inset-bottom));min-height:44px;display:flex;align-items:center;gap:9px;padding:0 16px;font-size:14px;border-radius:4px}
