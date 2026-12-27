@@ -16,7 +16,9 @@ export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product;task?:Too
 const front=(x:number,yaw=0):Pose=>({x,z:.994,yaw:Math.PI+yaw})
 const near=(p:Pose)=>({...p,z:.833})
 const till=near(front(.814,-.11))
-const shelves=[0,1,2].map(i=>near(front(1.448+.35*i,.114)))
+// Stay inside the 1.97 m end of the staff aisle. Angle the last
+// pickup to the right to reach the tray beside the end glazing.
+const shelves=[front(1.448,.114),front(1.798,.114),front(1.953,-.137)].map(near)
 const pastry=shelves[0]
 const pick=(task?:ToolTask)=>task?.pack?shelves[task.pack.slot%3]:pastry
 // On the single and double machines the grinder and wand are only

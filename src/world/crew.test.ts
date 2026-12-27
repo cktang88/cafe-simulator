@@ -202,6 +202,7 @@ test('tongs lift each bake from its stocked tray and clear the shelf before desc
     o.bar=barPlan(g,o,employee.id,2).bar
     const {at,task}=crewJobs(g,[employee],new Map()).get(employee.id)!
     assert.equal(task?.pack?.slot,i)
+    assert(at.x<1.97,'reachable through the staff aisle')
     slots.add(i)
     root.position.set(at.x,0,at.z)
     root.rotation.y=at.yaw
