@@ -72,6 +72,7 @@ test('milk and extra shots must fit a drink allowance, with room for a shared pa
     const o=g.orders.pop()
     if(!o)continue
     const limit=drinkIntent(g,o.customer,o.persona,upper[o.persona]*1.23)
+    if(limit.aim==='Caffeine')assert.notEqual(lineRequest(o,0),'Decaf')
     let spend=0,retail=0
     for(const [line,item] of o.items.entries()){
       const product=g.products.find(p=>p.id===item.productId)!

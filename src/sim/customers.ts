@@ -332,11 +332,11 @@ function preference(g: Game, profile: Persona, product: Product, favorite?: stri
     (product.rotation ? seasonalTaste(g.day,product) : 1)
 }
 
-function customize(g:Game,order:Order,drink:Product):string {
+function customize(g:Game,order:Order,drink:Product,needsCaffeine:boolean):string {
   const a=drink.ingredients,roll=random(g)
   const left=(id:string)=>freeQty(g,id)-(order.ingredients[id]??0)
   if(a.milk&&!a.cream&&roll<.16&&left('oat')>=a.milk)return 'Oat milk'
-  if(a.beans&&!caffeinated(drink)&&roll<.24&&left('decaf')>=a.beans)return 'Decaf'
+  if(a.beans&&!needsCaffeine&&!caffeinated(drink)&&roll<.24&&left('decaf')>=a.beans)return 'Decaf'
   if(a.beans&&roll<.35&&left('beans')>=9)return 'Extra shot'
   if(drink.temp==='iced'&&roll<.49)return 'Light ice'
   if(a.syrup&&roll<.6)return 'Half sweet'
@@ -714,7 +714,7 @@ export function arrive(g: Game, tutorial = false): void {
   }
   if (!tutorial) {
     if (main.temp) {
-      const picked=previous?.base||modifier?modifier:customize(g,order,main)
+      const picked=previous?.base||modifier?modifier:customize(g,order,main,intent.aim==='Caffeine')
       // Keep this round distinct if a companion has already requested
       // this exact variation. Remembered drinks were grouped earlier.
       const duplicate=order.items.slice(1).some(i=>i.productId===main.id&&i.modifier===picked)
