@@ -1,6 +1,7 @@
 // Exercise the real counter poses, lighting and cameras without loading a shop.
 // OUT=frames/poses FAST=1 node tools/people/till-study.mjs 5:Ethan 2:Nia 4:Eli
 // FAST=1 MODE=pickup node tools/people/till-study.mjs 5:Ethan:18:5:remake 5:Ethan:18:2
+// MODE=exchange FIELD=1 node tools/people/till-study.mjs 1:Jane:10:1 1:Jane:10:1:held 1:Jane:26:1:chat
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {strict as assert} from 'node:assert'
@@ -10,7 +11,7 @@ const dir=process.env.OUT||'frames/poses'
 const ids=process.argv.slice(2)
 if(!ids.length)ids.push('5:Ethan','2:Nia','4:Eli','14:Priya','3:Vera','11:Ian')
 await mkdir(dir,{recursive:true})
-const {FAST,STANDING,SHADOWS,SUN='.18',SIZE='354',COLS='3',ROW,MODE='till'}=process.env
+const {FAST,STANDING,SHADOWS,FIELD,SUN='.18',SIZE='354',COLS='3',ROW,MODE='till'}=process.env
 const size=+SIZE,cols=+COLS
 const server=await createServer({logLevel:'error',cacheDir:'node_modules/.vite-till',server:{host:'127.0.0.1',port:0,hmr:false,watch:null}})
 let browser
@@ -24,7 +25,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
   await page.route('**/__till',r=>r.fulfill({contentType:'text/html',body:'<title>Counter</title><link rel="icon" href="data:,"><canvas></canvas>'}))
   await page.goto(server.resolvedUrls.local[0]+'__till')
-  await page.evaluate(async({fast,shadows,sun,standing,size,row,mode})=>{
+  await page.evaluate(async({fast,shadows,sun,standing,size,row,mode,field})=>{
     const {Lens}=await import('/src/world/lens.ts')
     const {aim}=await import('/src/world/room.ts')
     const {conversationView}=await import('/src/world/conversationView.ts')
@@ -53,6 +54,13 @@ try{
     scene.add(fill)
     scene.background.set(0x776658)
     const software=fast?(await import('/src/world/fast.ts')).fast(scene):null
+    let grid
+    if(field){
+      const {readWindows,roomDaylight}=await import('/src/world/windowLight.ts')
+      const map=await readWindows()
+      if(!map)throw Error('Missing daylight field')
+      grid=roomDaylight(map,l.config)
+    }
     const position=lane(row)
     const talk=conversationView(l)
     window.render=async([id,name,ticks='24',voice='1',remedy])=>{
@@ -62,6 +70,7 @@ try{
       root.rotation.y=position.yaw
       const data=root.userData
       dressGuest(root,+id,name,0)
+      grid?.apply(root)
       Object.assign(data,{customer:name,member:0,main:!row,activity:'waiting',task:'line',checking:!standing,ready:false})
       l.resize(size,size)
       aim(l,'floor',true)
@@ -71,6 +80,18 @@ try{
         camera.fov=38;camera.clearViewOffset();camera.updateProjectionMatrix()
         l.config.focus.value=1.72
       }else if(mode==='talk')talk.frame(name,size,size,false)
+      else if(mode==='exchange'){
+        // Keep the desktop lens and distance when generating a small
+        // crop. Framing a phone-sized square uses the compact layout.
+        talk.frame(name,1120,666,false)
+        camera.setViewOffset(size,size,0,size*.118,size,size)
+        data.atTill=true
+        if(['chat','declined','quick','confirm'].includes(remedy)){
+          data.reply=remedy==='declined'?'chat':remedy
+          data.engaged=remedy==='chat'
+          data.replyStrength=1
+        }
+      }
       data.ownerPoint=root.worldToLocal(camera.position.clone())
       let stand
       const head=root.getObjectByName('actor_head'),blink=head.morphTargetDictionary.blink
@@ -99,8 +120,15 @@ try{
           a.update(.05,false,false)
         }
       }else{
-        for(let i=0;i<+ticks;i++)a.update(.05,false,!!+voice)
-        for(let j=0;j<7&&head.morphTargetInfluences[blink]>.35;j++)a.update(.05,false,!!+voice)
+        const step=()=>{
+          if(data.reply)data.replyAge=(data.replyAge??0)+.05
+          a.update(.05,false,!!+voice)
+        }
+        for(let i=0;i<+ticks;i++)step()
+        if(remedy==='held'){
+          data.holdPose=true
+          a.update(0,false,false)
+        }else for(let j=0;j<7&&head.morphTargetInfluences[blink]>.35;j++)step()
       }
       root.updateMatrixWorld(true)
       const joints=['LUpperArm','LForearm','LHand','RUpperArm','RForearm','RHand','LEye','REye']
@@ -117,8 +145,8 @@ try{
       a.dispose()
       return {image,metrics:[yaw,...errors,...points.slice(0,6).flatMap(p=>p.toArray())].map(x=>Number(x.toFixed(3)))}
     }
-    window.done=()=>{software?.dispose();l.dispose()}
-  },{fast:!!FAST,shadows:!!SHADOWS,sun:+SUN,standing:!!STANDING,row:+ROW||0,size,mode:MODE})
+    window.done=()=>{grid?.dispose();software?.dispose();l.dispose()}
+  },{fast:!!FAST,shadows:!!SHADOWS,sun:+SUN,standing:!!STANDING,row:+ROW||0,size,mode:MODE,field:!!FIELD})
   const layers=[]
   for(const [i,id] of ids.entries()){
     const {image,metrics}=await page.evaluate(args=>window.render(args),id.split(':'))
