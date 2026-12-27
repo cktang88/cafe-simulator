@@ -97,6 +97,15 @@ try{
   await serve.click()
   const served=await read()
   assert.ok(served.today.served>=1)
+  if(live){
+    // The sale can finish while the graphics queue is still presenting
+    // a frame of the drink in prep. Wait for the register to clear.
+    await page.waitForFunction(id=>{
+      const receipt=document.querySelector('.viewport canvas.shown')?.dataset.receipt
+      return receipt&&!receipt.startsWith(id+'/')
+    },ticket.id,{timeout:60000})
+    stamp('Receipt after serving',await page.locator('.viewport canvas.shown').getAttribute('data-receipt'))
+  }
   await shot('06-handoff')
   if(process.env.EARLY){
     await click('Close early')

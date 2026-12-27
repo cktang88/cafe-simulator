@@ -135,6 +135,7 @@ export function background(canvas:HTMLCanvasElement,current:()=>Properties,fallb
         canvas.dataset.speaker=r.speaker
         canvas.dataset.bay=r.bay
         canvas.dataset.station=r.station
+        if(canvas.dataset.receipt!==r.receipt)canvas.dataset.receipt=r.receipt
         if(canvas.hasAttribute('aria-busy'))canvas.removeAttribute('aria-busy')
         if(!canvas.classList.contains('shown')){
           canvas.classList.add('shown')

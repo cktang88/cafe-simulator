@@ -1,5 +1,6 @@
 import type {Lens} from '../lens'
 import {warmGuest} from '../people'
+import {receiptKey,registerTicket} from '../register'
 import type {venue} from '../venue'
 import type {walk} from '../walk'
 import type {Game} from '../../sim'
@@ -30,7 +31,7 @@ export interface DrawingHost {
   spot:(target:Spot|null)=>void
   // Capture identity at submission, before either fence has signaled.
   request?:()=>number
-  reveal:(view:View,speaker:string,bay:string,request:number,guest:string|undefined,station:string)=>void
+  reveal:(view:View,speaker:string,bay:string,request:number,guest:string|undefined,station:string,receipt:string)=>void
   failure:(err:unknown)=>void
   film?:ShowMovement
 }
@@ -57,7 +58,8 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
   let shadows=true,walking=false,settle=0
   let swap=false,pendingActors=false
   let firstPaint:(()=>void)|undefined
-  let requested=-1,presented=-1,presentedView='',presentedSpeaker='',presentedBay='',presentedStation=''
+  let receiptPaint:(()=>void)|undefined
+  let requested=-1,presented=-1,presentedView='',presentedSpeaker='',presentedBay='',presentedStation='',lastReceipt=''
   const travel=walkingVisit(l,()=>{refresh=true},()=>!dead&&!host.borrowed()&&onFoot(),undefined,host.film)
   const tick=(ms:number)=>{
     if(dead)return
@@ -82,6 +84,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
         if(firstPaint||!fast||resized)return
       }else{
         gl.deleteSync(fence);fence=null
+        if(receiptPaint){receiptPaint();receiptPaint=undefined}
         if(firstPaint){
           const present=firstPaint
           firstPaint=undefined
@@ -154,7 +157,11 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     const quick=active&&(moved||ms<settle)
     if(r.syncDisplays()){l.forgetRoom();travel.leave();refresh=shadows=true}
     if(active)travel.enter()
-    const moving=r.animate(dt,!paused,speed,speaker,refresh,station)||pendingActors
+    // Receipt-only changes (including paused till selections) do not
+    // require motion, shadow invalidation or rebuilding the room.
+    const receipt=v==='floor'?receiptKey(g,registerTicket(g,o?.id)):''
+    const repainted=receipt!==lastReceipt
+    const moving=r.animate(dt,!paused,speed,speaker,refresh,station)||pendingActors||repainted
     if(entrance)sound.watchDoor(entrance.rotation.y,!paused&&speed<=2)
     // Pan around the actual view, including the angle used for a table
     // visit. No renderer or game state is retained by the audio system.
@@ -197,6 +204,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     const transition=!shown||request!==presented||v!==presentedView||speaking!==presentedSpeaker||bay!==presentedBay||station!==presentedStation
     if(refresh||moving||drops||request!==requested){
       requested=request
+      lastReceipt=receipt
       // On a CPU renderer presenting a long command queue can stall
       // the whole page. Keep the first frame in the existing targets
       // until a fence signals. This leaves the UI and audio responsive.
@@ -219,7 +227,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       const guest=o&&l.actors.children.some(a=>a.visible&&a.userData.customer===o.customer&&
         a.userData.member===0)?o.id:undefined
       const reveal=()=>{
-        host.reveal(v,speaking,bay,request,guest,station)
+        host.reveal(v,speaking,bay,request,guest,station,receipt)
         shown=true
         presented=request;presentedView=v;presentedSpeaker=speaking;presentedBay=bay;presentedStation=station
       }
@@ -235,6 +243,9 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
         if(fence)firstPaint=present
         else present()
       }else if(fence&&transition)firstPaint=reveal
+      // The receipt quad was submitted with the moving actors. Report
+      // that change only once it has drawn, without holding up the next pose.
+      else if(fence&&repainted)receiptPaint=reveal
       else reveal()
       refresh=shadows=false
     }

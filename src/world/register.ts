@@ -69,15 +69,22 @@ function print(c:CanvasRenderingContext2D,g:Game,d:InteriorDesign,ticket?:Order)
   c.restore()
 }
 
+// The renderer can finish an earlier frame after the player has
+// already handed over a sale. Follow the same selection on both paths.
+export function registerTicket(g:Game,id?:string){
+  return (id&&g.orders.find(o=>o.id===id))||g.orders.find(o=>o.assigned==='player'&&o.status==='ready')
+    ||g.orders.find(o=>o.status==='waiting')||g.orders[0]
+}
+export function receiptKey(g:Game,ticket?:Order){
+  return ticket?[ticket.id,ticket.status,ticket.paid,ticket.checkoutAt,ticket.remedy].join('/'):
+    'hours/'+g.openHour+'/'+g.closeHour
+}
+
 export function register(pos:T.Group,g:Game,d:InteriorDesign,live?:T.Group,selected?:()=>string|undefined){
   // Follow the same ticket as the walk controls. Fall back immediately
   // when that guest has left, even before the next selection arrives.
-  function lead(){
-    const id=selected?.()
-    return (id&&g.orders.find(o=>o.id===id))||g.orders.find(o=>o.assigned==='player'&&o.status==='ready')
-      ||g.orders.find(o=>o.status==='waiting')||g.orders[0]
-  }
-  let order=lead(),status=order?.status,tender=order?.paid,checkout=order?.checkoutAt,remedy=order?.remedy,open=g.openHour,close=g.closeHour
+  const lead=()=>registerTicket(g,selected?.())
+  let order=lead(),key=receiptKey(g,order)
   const map=canvasTex(768,480,c=>print(c,g,d,order))
   const display=new T.MeshStandardMaterial({map,color:0x1b1c1c,roughness:.21,
     emissive:0xffffff,emissiveMap:map,emissiveIntensity:.82})
@@ -89,9 +96,9 @@ export function register(pos:T.Group,g:Game,d:InteriorDesign,live?:T.Group,selec
   // without re-rendering the static room, its depth of field or shadow map.
   live?.attach(face)
   face.onBeforeRender=()=>{
-    const next=lead()
-    if(next===order&&next?.status===status&&next?.checkoutAt===checkout&&next?.paid===tender&&next?.remedy===remedy&&(next||g.openHour===open&&g.closeHour===close))return
-    order=next;status=next?.status;tender=next?.paid;checkout=next?.checkoutAt;remedy=next?.remedy;open=g.openHour;close=g.closeHour
+    const next=lead(),value=receiptKey(g,next)
+    if(next===order&&value===key)return
+    order=next;key=value
     print((map.image as HTMLCanvasElement).getContext('2d')!,g,d,order)
     map.needsUpdate=true
   }

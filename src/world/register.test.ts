@@ -6,7 +6,7 @@ import {createGame,openDay} from '../sim'
 import {amountDue} from '../sim/cupCheck'
 import {cents} from '../sim/common'
 import {oak} from '../sim/design'
-import {register,registerLines} from './register'
+import {receiptKey,register,registerLines,registerTicket} from './register'
 import {registerPosition} from './places'
 import {staticMeshes} from './backAO'
 
@@ -108,4 +108,30 @@ test('the register attaches upcharges to individual cups on a full mixed ticket'
     ['Oat milk',.75],['Cookie',3],['Mug',14.5],['25% off one drink',-1.13],
   ])
   assert.equal(cents(lines.reduce((sum,row)=>sum+row.price,0)),amountDue(o))
+})
+
+test('receipt updates follow the same ticket across payment, edits, dismissal and a quiet register',()=>{
+  const g=createGame()
+  openDay(g)
+  const [first]=g.orders
+  const key=()=>receiptKey(g,registerTicket(g,first.id))
+  const before=key()
+  g.time++
+  assert.equal(key(),before)
+  first.checkoutAt=g.time+.3
+  assert.notEqual(key(),before)
+  delete first.checkoutAt
+  first.paid=first.total
+  const paid=key()
+  assert.notEqual(paid,before)
+  first.status='ready'
+  assert.notEqual(key(),paid)
+  const pickup=key()
+  first.remedy='credit'
+  assert.notEqual(key(),pickup)
+  g.orders.splice(0)
+  const idle=key()
+  assert.equal(idle,'hours/'+g.openHour+'/'+g.closeHour)
+  g.closeHour++
+  assert.notEqual(key(),idle)
 })
