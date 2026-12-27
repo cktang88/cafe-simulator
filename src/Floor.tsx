@@ -1,5 +1,6 @@
 import {HourProgress,PlayLength} from './FocusHour'
 import {lull,minutesPerSecond,skipLull} from './sim/featured'
+import {phoneStatus} from './sim/phone'
 import {atRegister,collectAt,awaitingPickup,missed,queueLabel,registerLine} from './sim/checkout'
 import {onRota} from './sim/week'
 import type {Receipt} from './farewell'
@@ -169,6 +170,8 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  const declineAction=useRef<HTMLButtonElement>(null)
  const returning=useRef(false)
  const paid=o.paid!==undefined
+ const phone=o.pickupAt!==undefined
+ const scheduled=phoneStatus(g,o)
  const checking=o.checkoutAt!==undefined
  const choosing=atRegister(o)
  const waiting=registerLine(g)
@@ -235,16 +238,16 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  <section className="ticket" data-owner={until?true:undefined} data-issue={issue?true:undefined} data-length={Math.min(3,o.items.length)} aria-label="Selected ticket">
  <div className="order-id"><span>ORDER Nº {number}</span><span>{formatTime(o.arrivedAt)}</span></div>
  <div className="ticket-heading"><div><span className="eyebrow">{o.regular?'Visit '+((g.regulars[o.customer]??0)+1)+' · ':''}{o.persona}</span><h2><Speaker game={g} order={o} open={()=>show('talk')}/></h2></div>
- <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.preorder?'Pickup':o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
+ <div className="method">{o.takeaway?<ShoppingBag size={16}/>:<Utensils size={16}/>}{o.preorder||phone?'Pickup':o.takeaway?'To go':'For here'} {o.party>1?'× '+o.party:''}</div></div>
 
  <div className="remaining" data-paid={paid||undefined} data-late={late||undefined}>
-   <span>{checking?'Checking out':paid?<><Check size={13} strokeWidth={3}/>Paid</>:
+   <span>{phone?'Due '+formatTime(o.pickupAt!):checking?'Checking out':paid?<><Check size={13} strokeWidth={3}/>Paid</>:
      until?<><Star size={12} fill="currentColor"/> Yours{paused?'':' for '+handover+'s'}</>:
      queued?'Passed to team':choosing?queueLabel(place):'Pay at pickup'}</span>
-   <b>{o.status==='making'?'Ready ~'+formatTime(Math.ceil(o.readyAt)):
+   <b>{scheduled??(o.status==='making'?'Ready ~'+formatTime(Math.ceil(o.readyAt)):
      o.status==='ready'?issue?'Check the cup':freshness(g,o):
      checking?'In line · '+Math.max(1,Math.ceil((o.checkoutAt!-g.time)/minutesPerSecond(g)/speed))+'s':
-     paid?o.batchAt?'Starting together':'In the prep line':elapsed?'Waiting '+elapsed+' min':'Just arrived'}</b>
+     paid?o.batchAt?'Starting together':'In the prep line':elapsed?'Waiting '+elapsed+' min':'Just arrived')}</b>
  </div>
  <div className="ticket-lines" ref={lines} aria-label="Order items" role="list">
  <div className="items">{o.items.map((item,index)=>{
@@ -277,7 +280,9 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
    <button className="outline" autoFocus onClick={()=>set(false)}>Keep order</button>
    <button onClick={()=>change(()=>dismissOrder(g,o.id))}>Decline</button>
  </div>:<>
- {o.status==='waiting'?paid?
+ {scheduled?<div className="accepted">
+   <ShoppingBag size={17}/>{o.status==='packed'?'Pay at pickup':'Auto prep · Pay at pickup'}
+ </div>:o.status==='waiting'?paid?
  <div className="accepted"><Coffee size={17}/>Prep starts automatically</div>:
  checking?<div className="accepted"><Layers size={17}/>{cashier?cashier+' is taking payment':'Taking the line in order'}</div>:
  behind?<div className="prep-options queue-options">
@@ -533,13 +538,13 @@ export function Floor(props:Props){
    const making=q.status==='making'
    const worker=making&&g.staff.find(s=>s.id===q.assigned)
    const urgent=waitingLong(g,q)
-   const status=issue?'Check drink':q.checkoutAt!==undefined?'Checking out':q.status==='ready'?awaitingPickup(g,q)&&q.calledBackAt===undefined?'Call again':q.calledBackAt!==undefined?'On the way':'Ready':q===preferred?'Yours':
-     making?barStage(g,q)+' · '+secondsToFinish(g,q,speed)+'s':q.paid!==undefined?'Paid · In line':q.passed&&hired.length?'Passed to team':'Waiting'
+   const status=phoneStatus(g,q)??(issue?'Check drink':q.checkoutAt!==undefined?'Checking out':q.status==='ready'?awaitingPickup(g,q)&&q.calledBackAt===undefined?'Call again':q.calledBackAt!==undefined?'On the way':'Ready':q===preferred?'Yours':
+     making?barStage(g,q)+' · '+secondsToFinish(g,q,speed)+'s':q.paid!==undefined?'Paid · In line':q.passed&&hired.length?'Passed to team':'Waiting')
    const linked=tray.length>1&&q!==o&&tray.includes(q)
    const groups=groupNumbers(g,q)
    const first=q.items[0],extra=q.items.length-1
    const item=(first.qty>1?first.qty+' × ':'')+first.name+(extra?' +'+extra:'')
-   const details=[q.preorder?'Pickup':q.takeaway?'To go':'For here',item,q.modifier,worker&&worker.name,status,
+   const details=[q.pickupAt!==undefined?'Due '+formatTime(q.pickupAt):q.preorder?'Pickup':q.takeaway?'To go':'For here',item,q.modifier,worker&&worker.name,status,
      q.paid!==undefined&&q.status!=='waiting'&&'Paid',q.status==='ready'&&freshness(g,q),urgent&&'Long wait',linked&&'Included in Start '+tray.length].filter(Boolean).join(' · ')
    return <button key={q.id} className="queue-item" title={q.customer+' · '+details}
      data-state={q.status} data-linked={linked||undefined} data-owner={q===preferred||undefined} data-urgent={urgent||undefined}

@@ -264,7 +264,7 @@ function App(){
      const now=performance.now()
      if(document.hidden){last=now;return}
      const seq=g.sequence,served=g.today.served,lost=g.today.lost,away=g.today.dining?.away??0
-     const working=g.orders.filter(o=>o.status==='making')
+     const working=g.orders.filter(o=>o.status==='making'||o.status==='packed')
      const listening=g.orders.filter(o=>o.assigned!=='player'&&o.missedCall&&o.calledBackAt===undefined)
      tick(g,Math.min(.5,(now-last)/1000)*speed*minutesPerSecond(g)/MINUTES_PER_SECOND);last=now
      if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.arrival()
@@ -398,7 +398,7 @@ function App(){
  }} show={show} controls={controls}/>
  </div>}
  {prep&&<Manual g={g} order={prep} quality={quality} skip={()=>make('')} finish={(accuracy,readings)=>{
- const working=g.orders.filter(o=>o.status==='making')
+ const working=g.orders.filter(o=>o.status==='making'||o.status==='packed')
  if(change(()=>finishLead(g,prep.id,accuracy,readings))){
    for(const order of working)if(order.status==='ready'){
      sound.ready(order,order.assigned!=='player'?undefined:()=>g.orders.includes(order))

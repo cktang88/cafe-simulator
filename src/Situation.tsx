@@ -1,5 +1,6 @@
 import {useLayoutEffect,useRef} from 'react'
 import {ArrowRight,Banknote,Pause} from 'lucide-react'
+import {pickupTime} from './sim/phone'
 import {deliveryTime,eta,manifest} from './sim/deliveries'
 import {chooseEvent,formatTime,ingredients} from './sim'
 import {cash,type PanelProps} from './management/common'
@@ -10,6 +11,7 @@ export function Situation({game:g,change}:Pick<PanelProps,'game'|'change'>){
   const event=g.event!
   const paper=useRef<HTMLElement>(null)
   const oat=event.id==='oat-drop'
+  const pickup=pickupTime(g)
   const booked=oat&&manifest(g,'oat')[0]
   const usual=!oat?null:booked?'Already paid · '+booked.count+' L due '+deliveryTime(booked.due):
     'Order in Stock for '+cash(ingredients.find(i=>i.id==='oat')!.cost)+' per liter · Due '+deliveryTime(eta(g))
@@ -20,7 +22,7 @@ export function Situation({game:g,change}:Pick<PanelProps,'game'|'change'>){
     <header>
       <div className="eyebrow">Day {g.day} · {formatTime(g.time)} <Pause size={12} fill="currentColor"/> Paused</div>
       <h2 id="incident-title">{event.title}</h2>
-      <p id="incident-description">{event.description}</p>
+      <p id="incident-description">{event.description}{pickup&&<> <b>Pickup at {formatTime(pickup)}.</b></>}</p>
       {event.options.some(q=>q.cost>0)&&<div className="incident-cash">
         <Banknote size={18}/>Cash on hand <b>{cash(g.money)}</b>
       </div>}
@@ -31,7 +33,7 @@ export function Situation({game:g,change}:Pick<PanelProps,'game'|'change'>){
         const excess=overBudget(g,cost)
         return <button className="choice" key={i} disabled={blocked} onClick={()=>change(()=>chooseEvent(g,i))}>
           <strong>{oat&&!cost?'Pass on express':label} {!blocked&&<ArrowRight size={17}/>}</strong>
-          <small>{oat&&!cost?usual:detail}</small>
+          <small>{pickup&&i===0?'Prep starts automatically. Collect payment at pickup.':oat&&!cost?usual:detail}</small>
           {cost>0&&<span className="incident-charge">
             <b>{cash(cost)}</b>
             {blocked?<em>{cash(cost-g.money)} short</em>:<>

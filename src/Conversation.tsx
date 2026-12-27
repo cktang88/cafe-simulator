@@ -3,6 +3,7 @@ import {ReplyList} from './ReplyList'
 import {ArrowRight, CheckCheck, Clock3, Coffee, MessageCircle, MessagesSquare, ReceiptText} from 'lucide-react'
 import {money,type Game,type Order} from './sim'
 import {counterLine,guestLine,prompts,replies,respond} from './sim/dialogue'
+import {onTheWay} from './sim/phone'
 import {makeRight,remedies} from './sim/remake'
 import {amountDue} from './sim/cupCheck'
 import './conversation.css'
@@ -17,7 +18,7 @@ export function Conversation({game:g,order:o,change,close}:{
   const count=g.regulars[o.customer]??0
   const issue=remedies(g,o)
   const line=counterLine(g,o)
-  const label=issue?'Check one drink':o.remedy==='credit'?'New total · '+money(amountDue(o)):
+  const label=onTheWay(g,o)?'Phone order':issue?'Check one drink':o.remedy==='credit'?'New total · '+money(amountDue(o)):
     o.remedy==='remake'?'Fresh cup · '+(o.status==='ready'?'Ready':'In prep'):o.persona
   return <div className="counter-talk">
     <div className="caller">
@@ -27,7 +28,7 @@ export function Conversation({game:g,order:o,change,close}:{
     </div>
     <blockquote aria-live="polite">“{line}”</blockquote>
     {issue?<Remedy game={g} order={o} issue={issue} change={change} close={close}/>:
-    o.reply||o.remedy?<button className="solid wide" onClick={close} autoFocus>Back to the counter <ArrowRight size={18}/></button>:<>
+    o.reply||o.remedy||onTheWay(g,o)?<button className="solid wide" onClick={close} autoFocus>Back to the counter <ArrowRight size={18}/></button>:<>
       <ReplyList>
         {replies.map(r=>{
           const Icon=icons[r]
@@ -69,7 +70,7 @@ function Remedy({game,order,issue,change,close}:{
 }
 
 export function CounterCaption({game:g,order:o,open}:{game:Game;order:Order;open:()=>void}){
-  const reply=!o.remedy&&(!o.reply||remedies(g,o))
+  const reply=!onTheWay(g,o)&&!o.remedy&&(!o.reply||remedies(g,o))
   const text=guestLine(g,o)
   return <div className="dialogue">
     <span>{o.customer}</span>
