@@ -144,7 +144,7 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
         tray.position.y=T.MathUtils.lerp(counter.y+.066,height,s(t,0,.54))
         tray.position.z-=.029*Math.sin(t*front)
       }
-      tray.rotation.y=o.takeaway?.79-.19*offer:-.38+.47*offer
+      tray.rotation.y=o.takeaway?.817-.217*offer:counter?.08+.01*offer:-.38+.47*offer
       for(const hand of [a,b]){
         point.copy(tray.position)
         point.x+=hand.side*(counter?.057:.079)

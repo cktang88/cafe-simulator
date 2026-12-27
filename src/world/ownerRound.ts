@@ -86,7 +86,10 @@ function current(item:Place,now:number,held?:BarJob):State{
 // one recipe, glaze, label orientation and serving footprint.
 export function setDrink(node:T.Group,g:Game,o:Order,product:Product,modifier:string,side:-1|1){
   finishCup(node,product,{shop:g,request:o,modifier,side})
-  if(o.takeaway)node.rotation.y=(side===1?.18:-.8)-2.145*side
+  // Match the angle of the open receiving cup. The finished mug
+  // has its handle on -X and the inner cup group has a -.26 turn.
+  if(o.takeaway)node.rotation.y=(side===1?-.18:-.8)-2.145*side
+  else if(side===1&&product.temp==='hot')node.rotation.y=Math.PI+.08
   if(canPaint())shade(node,.001,0,0,.128,.122,.72,.62)
 }
 

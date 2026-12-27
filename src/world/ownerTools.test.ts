@@ -389,6 +389,10 @@ test('intermediate drinks meet the counter where the next step leaves them, incl
       assert(!brew.getObjectByName('Bentwood serving tray'))
       assert.equal(!!brew.getObjectByName('cup-seal'),takeaway)
       const released=cup.matrixWorld.clone()
+      if(jobs.some(k=>k.tool==='steam'&&k.cup===j.cup)){
+        const front=new T.Vector3(0,0,takeaway?1:-1).transformDirection(released)
+        assert(front.distanceTo(new T.Vector3(-Math.sin(.18),0,Math.cos(.18)))<.001)
+      }
       const hand=held.children.find(c=>c.name.endsWith('glove'))!
       const bench=serviceView(g,o,()=>undefined)
       const level=bench==='groups'?barY:teaY
