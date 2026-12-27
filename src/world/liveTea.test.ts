@@ -170,3 +170,46 @@ test('a rolled glass carries a raised meniscus and only builds condensation belo
   assert(cold<=56)
   tea.dispose()
 })
+
+test('staff chill espresso beside the group and measure smoothies at the motor',()=>{
+  for(const id of ['latte-iced','smoothie-iced']){
+    const {g,o,actors,tea}=setup([id])
+    const point=()=>{
+      const j=o.bar!.find(k=>k.tool==='assemble')!
+      g.time=(j.from+j.to)/2
+      assert(tea.sync())
+      return actors.getObjectByName('assemble-0-jug')!.getWorldPosition(new T.Vector3())
+    }
+    const at=point()
+    if(id==='latte-iced'){
+      assert(at.z>.32&&at.z<.43&&Math.abs(at.x+1.57)<.2)
+      assert(Math.abs(at.y-1.036)<.001)
+    }else assert(at.z>3.52&&at.z<3.62&&Math.abs(at.x+.81)<.26)
+    // Reuse the same cached glass at the manual station for the owner.
+    o.assigned='player'
+    g.time+=.001
+    tea.sync()
+    const back=point()
+    assert(Math.abs(back.x-.337)<.001&&Math.abs(back.z-3.758)<.001)
+    tea.dispose()
+  }
+})
+
+test('three busy assembly lanes show three distinct cups on the front counter',()=>{
+  const {g,o,actors,tea}=setup(['latte-iced'])
+  g.equipment.espresso.level=2
+  const job=o.bar!.find(j=>j.tool==='assemble')!
+  g.time=job.to-.01
+  g.orders=[0,1,2].map(lane=>({...o,id:'I'+lane,assigned:g.staff[lane].id,bar:o.bar!.map(j=>({...j,lane}))}))
+  assert(tea.sync())
+  const points=g.orders.map((order,i)=>{
+    const cup=actors.getObjectByName('assemble-'+i+'-jug')!
+    assert(cup.visible&&cup.userData.order===order.id)
+    return cup.getWorldPosition(new T.Vector3())
+  })
+  for(const [i,a] of points.entries())for(const b of points.slice(0,i)){
+    assert(a.distanceTo(b)>.10)
+    assert(a.z<.43&&b.z<.43)
+  }
+  tea.dispose()
+})

@@ -3,6 +3,7 @@ import type {Employee,Game,Product} from '../sim'
 import {drinkStation} from '../sim/equipment'
 import {planStaff,ringing} from '../sim/service'
 import {activeCup,cupRecipe} from './activeCup'
+import {iceAtBar,usesBlender} from './servicePoints'
 import {batch,cyl,dispose,lathe,line,mat,rod} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
 import type {Work} from './people'
@@ -19,6 +20,7 @@ const compact=[front(-1.646),front(-2.20,-.31),front(-1.09,.32)]
 const wide=[front(-1.79),front(-2.35,-.31),front(-1.22,.23)]
 // The bowl rests on the 94 cm bench, clear of its front edge by 24 mm.
 const tea=[{x:.165,z:3.215,yaw:0},{x:.876,z:2.99,yaw:0},{x:-.739,z:2.99,yaw:-.16}]
+const blending=[{x:-.765,z:3.215,yaw:-.06},tea[0],tea[1]]
 
 // Walk to the right station as the owner considers a ticket. A forecast
 // never takes stock or starts service. The actual assignment has priority.
@@ -26,6 +28,10 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   const jobs=new Map<string,CrewJob>()
   if(!staff.length)return jobs
   const taken=new Set<Pose>()
+  const clear=(p:Pose)=>{
+    for(const q of taken)if(Math.hypot(p.x-q.x,p.z-q.z)<.5)return false
+    return true
+  }
   const triple=g.equipment.espresso.level===2
   const coffee=triple?wide:compact
   const preview=planStaff(g,true)
@@ -74,14 +80,16 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     switch(job?.tool){
       case 'grind':places=coffee;break
       case 'group':case 'steam':places=pouring;break
-      case 'blend':places=[tea[2],tea[0],tea[1]];break
-      case 'assemble':case 'filter':case 'whisk':case 'tea':places=tea;break
+      case 'blend':places=blending;break
+      case 'assemble':places=product&&usesBlender(product)?blending:
+        product&&iceAtBar(order,job.cup,product)?coffee:tea;break
+      case 'filter':case 'whisk':case 'tea':places=tea;break
       default:{
         const rear=product?.temp&&(drinkStation(product)==='prep'||product.base==='frappe'||product.base==='filter'&&!!order.bar)
-        places=rear?tea:product?.temp?pouring:[pastry,till,coffee[1]]
+        places=product&&usesBlender(product)?blending:rear?tea:product?.temp?pouring:[pastry,till,coffee[1]]
       }
     }
-    const at=places.find(p=>!taken.has(p))!
+    const at=places.find(clear)!
     // A running machine already has its own vessel. Only a finishing
     // gesture carries a tray. Legacy jobs retain their original poses.
     const mixing=at===tea[0]&&(job?.tool==='whisk'&&!job.lane||!order.bar)
@@ -96,15 +104,15 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   const helper=next&&staff.find(e=>e.role==='barista'&&!jobs.has(e.id))
   if(helper){
     const p=cupRecipe(g,next!,0)
-    const at=p?.temp?drinkStation(p)==='prep'?tea[0]:coffee[0]:pastry
-    if(!taken.has(at)){
+    const at=p?.temp?usesBlender(p)&&!p.ingredients.beans?blending[0]:drinkStation(p)==='prep'?tea[0]:coffee[0]:pastry
+    if(clear(at)){
       jobs.set(helper.id,{at,work:'idle'})
       taken.add(at)
     }
   }
   for(const {id} of staff){
     const prior=recent.get(id)
-    if(!jobs.has(id)&&prior&&!taken.has(prior.at)){
+    if(!jobs.has(id)&&prior&&clear(prior.at)){
       jobs.set(id,prior)
       taken.add(prior.at)
     }
@@ -112,7 +120,7 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   for(const {id,role} of staff){
     if(jobs.has(id))continue
     const preferred=role==='cashier'?till:role==='barista'?coffee[0]:tea[0]
-    const at=[preferred,till,coffee[0],tea[0]].find(p=>!taken.has(p))!
+    const at=[preferred,till,coffee[0],tea[0]].find(clear)!
     jobs.set(id,{at,work:at===till&&g.orders.length?'cash':'idle'})
     taken.add(at)
   }

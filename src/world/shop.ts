@@ -5,6 +5,7 @@ import type {OnPrint} from './liveSigns'
 import {register} from './register'
 import {counterKit} from './counterKit'
 import {registerPosition} from './places'
+import {barY} from './servicePoints'
 import {washup} from './washup'
 import {casework,menuTexture} from './casework'
 import {unwrapWorktop,worktop} from './worktop'
@@ -16,7 +17,7 @@ import {smallVase} from './posy'
 import {type Game} from '../sim'
 
 const tau=2*Math.PI
-export const barX=-1.57,barY=registerPosition[1],teaX=.14,teaY=.94,teaZ=3.85
+export {barX,barY,teaX,teaY,teaZ} from './servicePoints'
 function bell(parent:T.Group,m:Palette,x:number,z:number){
  const g=group(parent,x,barY,z)
  lathe(g,m.black,[[0,0],[.055,0],[.057,.006],[.056,.012],[.051,.017],[.049,.02],[0,.02]],44)

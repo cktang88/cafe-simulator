@@ -8,6 +8,7 @@ import {spin} from './barGeometry'
 import {seeded} from './barMaterials'
 import {localReflections} from './barLight'
 import {cupRecipe,cupRequest} from './activeCup'
+import {assemblyPoint,doseStage,teaX,teaY,teaZ} from './servicePoints'
 import {coldLevels} from './coldPour'
 import {drinkBlend,hex} from './drinkLiquid'
 import {steam,stream,vortex} from './prepFlow'
@@ -169,8 +170,7 @@ function dose(root:T.Group,lane:number,tap:'hot'|'cold'|'jug'):Animate{
   // Only the first available booking draws from each metered font.
   // Additional pitchers stand on the mat, clear of the five baskets.
   const stand=tap==='jug',hot=tap==='hot'
-  if(stand)root.position.set(-.197+lane*.105,0,.092)
-  else root.position.set(hot?.242:.122,.121,-.185)
+  if(!stand)root.position.set(hot?.242:.122,.121,-.185)
   const height=hot?.106:.131
   const glass=beaker(root,height,lane)
   const beads=hot?undefined:condensation(root,height,lane)
@@ -408,7 +408,7 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
     if(!tickets&&!busy||tickets===last&&g.time===previous)return false
     last=tickets
     previous=g.time
-    let hot=false,cold=false
+    let hot:boolean=false,cold:boolean=false
     const changed=busy
     busy=false
     for(const {tool} of cache.values())tool.visible=false
@@ -420,16 +420,8 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
         if(kind==='whisk'&&!j.lane&&stirring(o.id))continue
         const p=cupRecipe(g,o,j.cup)
         if(!p)continue
-        const server=g.equipment.prep.level===2
-        const mixing=kind==='assemble'
-        const tea=mixing&&!!p.ingredients.tea&&o.bar.some(k=>k.cup===j.cup&&k.tool==='tea'&&k.from>=j.to)
-        // A second assembly step finishes the drink on ice. It should
-        // not start a fresh, empty glass under the metered outlet.
-        const finish=mixing&&o.bar.some(k=>k.cup===j.cup&&(k.tool==='assemble'||k.tool==='tea')&&k.from<j.from)
-        const measure=mixing&&o.bar.some(k=>k.cup===j.cup&&k.tool==='assemble'&&k.from>j.from)
-        const stage=tea?'hot water':finish?'finish':measure?'measure':'combine'
-        const water=mixing&&!finish&&(p.base==='lemonade'||p.base==='cold-brew'||p.base==='americano')
-        const tap:'hot'|'cold'|'jug'=server&&tea&&!hot?'hot':server&&water&&!cold&&p.temp==='iced'?'cold':'jug'
+        const {stage,tap}:{stage:Stage,tap:'hot'|'cold'|'jug'}=kind==='assemble'
+          ?doseStage(g,o,j,p,hot,cold):{stage:'combine',tap:'jug'}
         const key=kind+'-'+j.lane+(kind==='assemble'?'-'+tap:kind==='blend'||kind==='whisk'?'-'+p.base:'')
         let booking=cache.get(key)
         if(!booking){
@@ -441,8 +433,12 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
           cache.set(key,booking)
         }
         if(kind==='assemble'){
-          hot||=tap==='hot'
-          cold||=tap==='cold'
+          if(tap==='jug'){
+            const at=assemblyPoint(o,j,p)
+            booking.tool.position.set(teaX-at.x,at.y-teaY,teaZ-at.z)
+          }
+          if(tap==='hot')hot=true
+          if(tap==='cold')cold=true
         }
         busy=true
         booking.tool.visible=true

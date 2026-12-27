@@ -133,3 +133,21 @@ test('the three-group operator moves to the wand during extraction',()=>{
   assert.equal(x('group'),x('steam'))
   assert.equal(x('steam'),x('finish'))
 })
+
+test('icing an espresso and closing a smoothie stay within a single working stance',()=>{
+  for(const id of ['latte-iced','smoothie-iced']){
+    const g=createGame(4)
+    openDay(g)
+    const o=g.orders[0],worker=g.staff[0]
+    o.status='making'
+    o.assigned=worker.id
+    o.modifier=''
+    o.items=[{...o.items[0],productId:id,qty:1}]
+    o.bar=barPlan(g,o,worker.id,5).bar
+    const stops=o.bar.map(j=>{
+      g.time=j.from+.01
+      return crewJobs(g,[worker],new Map()).get(worker.id)!.at
+    })
+    for(const pose of stops)assert.deepEqual(pose,stops[0])
+  }
+})
