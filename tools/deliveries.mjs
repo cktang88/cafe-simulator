@@ -118,6 +118,8 @@ try{
   assert.equal(copy.products.at(-1).stock,0)
   assert.notEqual(copy.products.at(-1).color,copy.products.find(p=>p.id==='mug').color)
   assert.equal(copy.deliveries[1].count,1)
+  await words('Next opening · 1 in print')
+  await words('At print shop')
   await shot('variation')
   assert.equal(buyStock(copy,'oat',1),null)
   for(const o of [...copy.orders])assert.equal(dismissOrder(copy,o.id),null)

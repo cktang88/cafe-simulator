@@ -340,7 +340,7 @@ function OrderSlip(props: ItemProps) {
       <Stepper name={product.name + ' morning refill'} max={baking ? 4 : 100} value={product.refill}
         onChange={value => change(() => setRefill(game, product.id, value))}/>
     </div>
-    {!baking&&product.enabled&&<MerchDisplay game={game} product={product} stock={stock} change={change}/>}
+    {!baking&&product.enabled&&<MerchDisplay game={game} product={product} stock={stock} printing={printing} change={change}/>}
   </div>
 }
 
@@ -405,9 +405,9 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
               <ProductArt brand={game.brand} product={product} size={64}/>
               <span className="mg-grow">
                 <strong>{product.name}</strong>
-                <small className={product.enabled&&!count&&!tray?'mg-warn':''}>
+                <small className={product.enabled&&!count&&!tray&&!printing?'mg-warn':''}>
                   {!product.enabled?'Off menu':tray&&tray.readyAt<=game.time?'Pull tray':
-                    count?count+' ready':tray?'Ready at '+bellTime(tray.readyAt):'Sold out'}
+                    count?count+' ready':tray?'Ready at '+bellTime(tray.readyAt):printing?'Next opening':'Sold out'}
                   {product.enabled&&!!count&&tray&&tray.readyAt>game.time&&' · Next '+bellTime(tray.readyAt)}
                   {printing>0&&' · '+printing+' in print'}
                   {product.spotlight&&' · House pick'}
