@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from 'three'
 import {stationMaps,steelFinish} from './steel'
+import {unpackProbe} from './probePack'
 import {makeBar} from './bar'
 import {enamel} from './enamel'
 import {createGame} from '../sim'
@@ -17,7 +18,11 @@ for(const file of ['steel1','steel','steel3'])test(file+' has four complete, non
   const data=gunzipSync(readFileSync('public/bar/'+file+'.bin'))
   assert.throws(()=>stationMaps(data.subarray(0,-1)),/Incomplete/)
   const maps=stationMaps(data)
-  for(const m of Object.values(maps)){
+  const cached=stationMaps(unpackProbe(data,261120))
+  for(const name of ['shop','group'] as const){
+    const m=maps[name]
+    assert.deepEqual(m.image,cached[name].image)
+    cached[name].dispose()
     assert.equal(m.image.length,6)
     for(const face of m.image as (T.CompressedTextureImageData&{mipmaps:T.CompressedTextureMipmap[]})[]){
       assert.equal(face.mipmaps.length,4)

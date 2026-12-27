@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {compactMaps} from './steelMaps.mjs'
+import {packProbe} from '../src/world/probePack.ts'
 
 const level=+(process.env.LEVEL??1)
 assert([0,1,2].includes(level))
@@ -110,7 +111,7 @@ try{
   }
   await page.evaluate(()=>window.quit())
   assert.deepEqual(errors,[])
-  const bytes=gzipSync(compactMaps(Buffer.concat(packed)),{level:9})
+  const bytes=gzipSync(packProbe(compactMaps(Buffer.concat(packed))),{level:9})
   console.log('Filtered station maps',bytes.length,'bytes')
   await writeFile(process.env.OUT||'public/bar/'+file+'.bin',bytes)
 }finally{

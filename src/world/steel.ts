@@ -1,6 +1,7 @@
 import {liveAssets,asset} from '../paint'
 import * as T from 'three'
 import {decodeCube} from './probe'
+import {unpackProbe} from './probePack'
 import type {Stage} from './lens'
 import type {PrepShot} from './prepStage'
 import {barLayout,stationFile} from './barLayout'
@@ -8,7 +9,7 @@ import {steelShader} from './steelShader'
 
 const size=130560 // six HDR faces at 64, 32, 16 and 8
 export function stationMaps(bytes:Uint8Array){
-  if(bytes.length!==2*size)throw Error('Incomplete station maps')
+  bytes=unpackProbe(bytes,2*size)
   const [shop,group]=[bytes.subarray(0,size),bytes.subarray(size)].map(b=>decodeCube(b,64))
   shop.name='Counter'
   group.name='Brew chamber'
