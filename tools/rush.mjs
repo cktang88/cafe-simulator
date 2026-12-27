@@ -1,0 +1,162 @@
+// node --import tsx tools/rush.mjs
+// FRAMES=frames/rush saves each stage of the counter on touch and desktop.
+import {strict as assert} from 'node:assert'
+import {mkdir} from 'node:fs/promises'
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+import {createGame,openDay,startBatch,tick,upgradeEquipment,validateGame,MINUTES_PER_SECOND} from '../src/sim/index.ts'
+import {arrive,customerPortrait} from '../src/sim/customers.ts'
+import {pouring} from '../src/sim/barFlow.ts'
+import {key} from '../src/state.ts'
+
+const {FRAMES}=process.env
+if(FRAMES)await mkdir(FRAMES,{recursive:true})
+const game=createGame(1)
+game.money=3500
+assert.equal(upgradeEquipment(game,'espresso'),null)
+assert.equal(upgradeEquipment(game,'espresso'),null)
+assert.equal(openDay(game),null)
+for(let j=0;j<24&&game.orders.length<8;j++)arrive(game)
+assert.equal(game.orders.length,8)
+// Long names and initials must be legible on the rail, printed receipt
+// and call control. Never rely on a duplicate first name for selection.
+const names=['Jeanette P.','Charlie K.','Richard B.']
+for(const [i,customer] of names.entries())Object.assign(game.orders[i],{customer,portrait:customerPortrait(customer)})
+assert(validateGame(game))
+const expected=structuredClone(game)
+assert.equal(startBatch(expected,game.orders[0].id),null)
+const app=await createServer({logLevel:'error',cacheDir:'node_modules/.vite-rush',
+  server:{host:'127.0.0.1',port:0,watch:null,hmr:false}})
+let browser
+try{
+ await app.listen()
+ browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--disable-dev-shm-usage','--disable-webgl']})
+ const page=await browser.newPage({viewport:{width:1440,height:900},hasTouch:true,reducedMotion:'reduce'})
+ page.setDefaultTimeout(30000)
+ const problems=[]
+ page.on('pageerror',e=>problems.push(e.message))
+ await page.addInitScript(({key,game})=>{
+   localStorage.setItem('cd.sound','off')
+   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({stage:'play',game}))
+ },{key,game})
+ const button=name=>page.getByRole('button',{name,exact:true})
+ const read=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
+ const selected=page.locator('.ticket .speaker span')
+ async function load(game){
+   assert(validateGame(game))
+   await page.evaluate(({game,key})=>localStorage.setItem(key,JSON.stringify({stage:'play',game})),{game,key})
+   await page.reload()
+   await button('Dismiss 3D notice').tap()
+ }
+ const sizes=[[1440,900],[1024,660],[768,561],[390,844],[320,568],[568,320]]
+ async function review(label){
+   for(const [width,height] of sizes){
+     await page.setViewportSize({width,height})
+     await page.evaluate(async()=>{
+       await document.fonts.ready
+       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+     })
+     const errors=await page.evaluate(()=>{
+       const issues=[]
+       const checks='.handoff,.queue-item[aria-pressed=true],.ticket button,.unpause,.shift-status button,.hud button'
+       for(const b of document.querySelectorAll(checks)){
+         const {x,y,width,height}=b.getBoundingClientRect()
+         if(!width)continue
+         if(x<-.5||y<-.5||x+width>innerWidth+.5||y+height>innerHeight+.5)issues.push('outside '+b.className)
+         if(!b.contains(document.elementFromPoint(x+width/2,y+height/2)))issues.push('blocked '+b.className)
+         if(b.matches('.ticket-buttons button')&&(width<44||height<32))issues.push('small '+b.className)
+       }
+       // The handwritten font and generous invisible tap areas intentionally
+       // extend above and below their lines. Only a clipping ancestor hides them.
+       for(const el of document.querySelectorAll('.ticket,.ticket .total,.ticket button,.queue-roll,.ticket .batch small,.handoff b')){
+         const clipped=getComputedStyle(el).overflowY!=='visible'&&!el.matches('.queue-roll')
+         if(el.scrollWidth>el.clientWidth+1||(clipped&&el.scrollHeight>el.clientHeight+1))
+           issues.push('clipped '+el.className+' '+(el.scrollWidth-el.clientWidth)+'×'+(el.scrollHeight-el.clientHeight))
+       }
+       return issues
+     })
+     if(errors.length)problems.push([label,width,...errors])
+     if(FRAMES)await page.screenshot({path:FRAMES+'/'+label+'-'+width+'.jpg',quality:94})
+   }
+   console.log(label,'checked at',sizes.length,'sizes')
+ }
+ await page.goto(app.resolvedUrls.local[0])
+ await button('Dismiss 3D notice').tap()
+ const batch=button('Start 3 orders')
+ assert.equal(await batch.getAttribute('aria-description'),names.join(', '))
+ assert.equal(await page.locator('.queue-item[data-linked]').count(),2)
+ await review('start')
+ await button('Decline order').tap()
+ await page.keyboard.press('b')
+ assert.equal(await button('Keep order').count(),1)
+ await page.keyboard.press('Escape')
+ await page.keyboard.press('h')
+ await page.keyboard.press('b')
+ await page.keyboard.press('Escape')
+ assert.equal((await read()).inventory.beans.qty,game.inventory.beans.qty)
+ await batch.tap()
+ const started=await read()
+ assert(validateGame(started))
+ assert.deepEqual(started.orders,expected.orders)
+ assert.deepEqual(started.inventory,expected.inventory)
+ assert.equal(started.today.served,0)
+ await page.keyboard.press('b')
+ assert.deepEqual((await read()).inventory,started.inventory)
+ // Midway through simultaneous extractions, before an individual group
+ // has finished. Restoring a saved shift also restores lane assignments.
+ const groups=started.orders.slice(0,3).map(o=>o.bar.find(j=>j.tool==='group'))
+ const time=(Math.max(...groups.map(j=>j.from))+Math.min(...groups.map(j=>j.to)))/2
+ tick(started,(time-started.time)/MINUTES_PER_SECOND)
+ assert.deepEqual(pouring(started).map(o=>o?.customer),names)
+ await load(started)
+ assert.equal(await selected.innerText(),game.orders[3].customer)
+ assert.equal(await button('Quick prep').count(),0)
+ assert.equal(await page.locator('.queue-item[aria-description*="Group "]').count(),3)
+ assert.deepEqual(await page.locator('.live-group').allTextContents(),['1','2','3'])
+ await review('busy')
+ await page.locator('.in-progress').tap()
+ assert.equal(await selected.innerText(),names[0])
+ await review('pulling')
+ tick(started,(Math.max(...started.orders.slice(0,3).map(o=>o.readyAt))-started.time)/MINUTES_PER_SECOND+.005)
+ await load(started)
+ await review('pickup')
+ assert.equal(await selected.innerText(),names[0])
+ await page.keyboard.press('r')
+ await page.getByRole('status').filter({hasText:names[0]}).waitFor()
+ await button('Call '+names[0]+' again').tap()
+ assert.deepEqual(await read(),started)
+ await page.keyboard.press('ArrowDown')
+ assert.equal(await selected.innerText(),names[1])
+ const pin=page.locator('.handoff')
+ const pinned=await pin.getAttribute('aria-label')
+ await page.keyboard.press('Shift+Enter')
+ const paid=await read()
+ assert.equal(await selected.innerText(),names[1])
+ assert.equal(paid.today.served,1)
+ assert.equal(paid.today.sales,started.orders.find(o=>'Serve '+o.customer===pinned).total)
+ assert(!paid.orders.some(o=>'Serve '+o.customer===pinned))
+ assert.deepEqual(paid.inventory,started.inventory)
+ assert(validateGame(paid))
+ await page.keyboard.press('Enter')
+ await button('Serve '+names[0]).tap()
+ const finished=await read()
+ assert(validateGame(finished))
+ assert.equal(finished.today.served,3)
+ assert.deepEqual(finished.inventory,started.inventory)
+ assert.equal(finished.today.sales,game.orders.slice(0,3).reduce((n,o)=>n+o.total,0))
+ // The keyboard batch from the next ticket can safely mix a coffee, a
+ // mug, and a lemonade. One drink must not spend the other ticket's cup.
+ const remaining=structuredClone(finished)
+ assert.equal(startBatch(remaining,remaining.orders[0].id),null)
+ await page.keyboard.press('b')
+ const mixed=await read()
+ assert.deepEqual(mixed.orders,remaining.orders)
+ assert.deepEqual(mixed.inventory,remaining.inventory)
+ assert.equal(mixed.products.find(p=>p.id==='mug').stock,remaining.products.find(p=>p.id==='mug').stock)
+ assert(validateGame(mixed))
+ assert.deepEqual(problems,[])
+ console.log('Batch, simultaneous groups, recall, priority handoff and mixed restarts passed')
+}finally{
+ await browser?.close()
+ await app.close()
+}
