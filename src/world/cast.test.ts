@@ -940,7 +940,7 @@ test('a live walk-in taps once while the next guest waits, even as focus and pau
     assert.equal(a.userData.paymentTime,undefined)
     assert.equal(startOrder(g,first.id),null)
     await run(.5,next)
-    const t=a.userData.paymentTime
+    const t=Number(a.userData.paymentTime)
     assert(t>.32&&t<.56)
     assert(distance(a.position,lane(0))<.02)
     assert(distance(b.position,lane(1))<.02)
