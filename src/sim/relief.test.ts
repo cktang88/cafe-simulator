@@ -4,6 +4,7 @@ import {
   arrangeCover,chooseEvent,closeDay,coach,createGame,extensionQuote,fire,hire,nextDay,
   openDay,projectedWages,reliefRequest,schedule,setHours,tick,train,undoCover,validateGame,type Game,
 } from './index'
+import {cents} from './common'
 import {planStaff} from './service'
 import {longShifts,steadyHours} from './relief'
 
@@ -79,11 +80,12 @@ test('Timesheets are optional, bounded to ten hours per person, and only saved a
   assert.equal(validateGame(g),false)
 })
 
-test('Cover the last two hours, keep regular wages tomorrow and get a fresh teammate',()=>{
+test('Cover the last two hours, restore the shift tomorrow and get a fresh teammate',()=>{
   let g=week()
   const offer=reliefRequest(g)!
   assert.deepEqual(offer.request,{id:'jo',late:false,start:13,end:15,story:0})
-  assert.equal(offer.savings,32)
+  const late=g.history.reduce((h,d)=>h+(d.lateMinutes?.jo??0)/60,0)
+  assert.equal(offer.savings,cents(32+8*late))
   assert.equal(arrangeCover(g,'owner',offer.confirm),null)
   assert.equal(projectedWages(g),96)
   assert.equal(steadyHours(g,g.staff[0]),5)
@@ -100,7 +102,7 @@ test('Cover the last two hours, keep regular wages tomorrow and get a fresh team
   assert.equal(g.staff[0].endHour,15)
   assert.deepEqual(g.today.hours,{jo:6})
   assert.equal(nextDay(g),null)
-  assert.equal(projectedWages(g),128)
+  assert.equal(projectedWages(g),cents(128+8*(6+late)))
   assert.equal(steadyHours(g,g.staff[0]),6)
   assert.equal(reliefRequest(g),undefined)
   assert.equal(openDay(g),null)
@@ -129,7 +131,8 @@ test('A paid applicant really works the gap, returning to the applicant book wit
   assert.deepEqual({...g.staff[1],served:0},saved)
   assert.equal(g.staff[1].served,g.today.byEmployee!.mei)
   assert.equal(nextDay(g),null)
-  assert.equal(projectedWages(g),8*13)
+  const late=g.history.reduce((h,d)=>h+(d.lateMinutes?.theo??0)/60,0)
+  assert.equal(projectedWages(g),cents(8*13+6.5*(6+late)))
   assert.equal(hire(g,'mei'),null)
   assert.equal(g.staff[1].served,g.history.at(-1)!.byEmployee!.mei)
 })

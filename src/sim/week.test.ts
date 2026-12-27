@@ -4,6 +4,7 @@ import {
   chooseEvent,coach,createGame,extensionQuote,fire,hire,nextDay,onDuty,openDay,projectedWages,
   reliefRequest,schedule,setDaysOff,tick,train,validateGame,type Game,
 } from './index'
+import {cents} from './common'
 import {openingPlan} from './opening'
 import {longShifts,steadyHours} from './relief'
 import {onRota,resting,shiftsPerWeek} from './week'
@@ -34,7 +35,8 @@ test('A recurring weekend break changes payroll, coverage and tomorrow’s forec
   while(g.day<=8){
     const weekend=g.day===6||g.day===7
     const duty=weekend?mei:jo,away=weekend?jo:mei
-    assert.equal(projectedWages(g),duty.wage*8)
+    const late=g.day===5?g.history.reduce((n,day)=>n+(day.lateMinutes?.jo??0),0):0
+    assert.equal(projectedWages(g),cents(duty.wage*(8+late/120)))
     assert.equal(onRota(g,away),false)
     assert.equal(resting(g,away),true)
     assert.equal(hoursForecast(g).values.filter(v=>v.staff.includes(away)).length,0)

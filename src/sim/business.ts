@@ -1,6 +1,7 @@
+import {payroll,shiftWage} from './payroll'
 import {utilities} from './openCosts'
 import {postAds} from './footfall'
-import {onRota,resting,weekdays} from './week'
+import {resting,weekdays} from './week'
 import {calledIn,scheduled} from './callOut'
 import {coverLocked,trialShift} from './relief'
 import {
@@ -174,17 +175,16 @@ export function onDuty(g: Game, employee: Employee): boolean {
 }
 
 export function projectedWages(g: Game): number {
-  return cents(g.staff.reduce((sum,e) => sum + (onRota(g,e) ? e.wage * (e.endHour - e.startHour) : 0), 0))
+  return payroll(g).wages
 }
 
-// Keep one regular hour of relief available in the final hour of a shift.
-// Payroll is still due at close. Any ticket running past the new finish
-// incurs overtime only after that time.
+// Only a teammate in their final hour can agree to extend a shift.
+// The extra hour can straddle the weekly premium threshold.
 export function extensionQuote(g:Game,id:string){
   const person=g.staff.find(s=>s.id===id)
   if(!person||g.phase!=='open'||g.event||!onDuty(g,person)||calledIn(g,person)||person.extended||coverLocked(g,id)||
     g.time<(person.endHour-1)*60||person.endHour>=g.closeHour||person.endHour-person.startHour>=10)return
-  const cost=person.wage
+  const cost=cents(shiftWage(g,person,person.endHour-person.startHour+1)-shiftWage(g,person))
   const until=person.endHour+1
   const wages=cents(projectedWages(g)+g.today.wages+cost)
   const due=cents(fixedCosts(g).total+cost)
@@ -205,10 +205,10 @@ export function extendShift(g:Game,id:string,confirmation:string):Result{
 }
 
 export function fixedCosts(g: Game,doors?:number) {
-  const wages = projectedWages(g)
+  const {wages,premium}=payroll(g,doors)
   const interest = cents(g.loan * INTEREST)
   const power=utilities(g,doors)
-  return {wages, interest, power, total:cents(RENT + wages + interest + power)}
+  return {wages, premium, interest, power, total:cents(RENT + wages + interest + power)}
 }
 
 // About 59% of drinks leave in disposable cups across a sample of 140

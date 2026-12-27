@@ -6,7 +6,8 @@ import type {Game} from './types'
 export function forecastCopy(g:Game,mode:'morning'|'service'):Game {
   const {visits,regulars}=g
   const copy=structuredClone({...g,history:[],log:[],visits:{},regulars:{}})
-  if(mode==='morning')return {...copy,visits,regulars}
+  // Tomorrow's payroll reads the prior six attendance records at most.
+  if(mode==='morning')return {...copy,history:g.history.slice(-6),visits,regulars}
   const scene:Game={...copy,visits:{...visits},regulars:{...regulars}}
   for(const {customer} of g.guests)if(visits[customer])scene.visits[customer]={...visits[customer]}
   return scene

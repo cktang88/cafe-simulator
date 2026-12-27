@@ -5,6 +5,7 @@ import {fixedCosts,forecast,hire,MAX_HOUR,MAX_STAFF,MIN_HOUR,schedule,spending,t
 import {remainingArrivals} from '../sim/customers'
 import {tradingTarget} from '../sim/business'
 import {cents} from '../sim/common'
+import {shiftWage} from '../sim/payroll'
 
 export function hoursForecast(game: Game, fromNow = false) {
   const live = fromNow && game.phase === 'open'
@@ -131,7 +132,7 @@ export function hiringPlan(g:Game){
   for(const p of g.staff){
     if(p.hired)continue
     const quote=(start:number,end:number,short:boolean):ShiftOffer=>{
-      const wages=(end-start)*p.wage
+      const wages=shiftWage(g,p,end-start)
       return {id:p.id,role:p.role,rush:short,start,end,wages,items:itemsFor(average,wages),
         breakEven:itemsFor(average,cents(overhead+wages)),
         over:budget===null?0:Math.max(0,cents(wages-budget))}

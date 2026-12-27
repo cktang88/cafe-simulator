@@ -253,6 +253,10 @@ function validLedger(g: Game, l: Ledger, day: number): boolean {
       (day<g.day||g.phase==='report'&&l.power===utilities(g)))&&
     (l.lastCall===undefined||numeric(l.lastCall,MIN_HOUR*60,MAX_HOUR*60)&&
       (day<g.day||(g.phase==='closing'||g.phase==='report')&&l.lastCall>=g.openHour*60&&l.lastCall<=Math.min(g.time,g.closeHour*60)))&&
+    (l.lateMinutes===undefined||plain(l.lateMinutes)&&
+      Object.keys(l.lateMinutes).filter(id=>id!==l.sick?.relief?.id).length<=MAX_STAFF&&
+      Object.entries(l.lateMinutes).every(([id,n])=>knownStaff(id)&&numeric(n,Number.MIN_VALUE,24*60)))&&
+    (l.weekPremium===undefined||(day<g.day||g.phase==='report')&&dollars(l.weekPremium,.01,l.wages))&&
     (l.hours===undefined||plain(l.hours)&&(day<g.day||g.phase==='report')&&
       Object.keys(l.hours).filter(id=>id!==l.sick?.relief?.id).length<=MAX_STAFF&&
       Object.entries(l.hours).every(([id,h])=>knownStaff(id)&&numeric(h,.25,10)&&integer(h*4)))&&

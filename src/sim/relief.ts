@@ -1,7 +1,8 @@
 import {onRota,resting} from './week'
-import {calledIn,shiftStart,shiftEnd} from './callOut'
+import {calledIn} from './callOut'
+import {workedHours,shiftWage} from './payroll'
 import {MAX_STAFF} from './catalog'
-import {planningOnly,log} from './common'
+import {cents,planningOnly,log} from './common'
 import type {Employee,Game,Result} from './types'
 
 // Wages cover all booked hours even after an early close. For fatigue,
@@ -10,7 +11,7 @@ import type {Employee,Game,Result} from './types'
 export function recordAttendance(g:Game){
   for(const e of g.staff){
     if(!onRota(g,e)&&!calledIn(g,e))continue
-    const worked=Math.floor((Math.min(g.time,shiftEnd(g,e))-shiftStart(g,e))/15)/4
+    const worked=workedHours(g,e,g.time)
     if(worked>0)(g.today.hours??={})[e.id]=worked
   }
 }
@@ -109,9 +110,10 @@ export function reliefRequest(g:Game){
     const extra=to-from-(trial?0:other.endHour-other.startHour)
     // Never extend through a gap, past ten hours, or when already covered.
     if(to-from>10||extra<1||extra>hours)return []
-    return [{person:other,trial,from,to,extra,cost:extra*other.wage}]
+    const cost=cents(shiftWage(g,other,to-from)-(trial?0:shiftWage(g,other)))
+    return [{person:other,trial,from,to,extra,cost}]
   }).sort((a,b)=>Number(a.trial)-Number(b.trial)||a.cost-b.cost)
-  const savings=hours*person.wage
+  const savings=cents(shiftWage(g,person)-shiftWage(g,person,b-a-hours))
   const confirm=JSON.stringify([g.day,request,choices.map(q=>[q.person.id,q.from,q.to,q.trial,q.cost])])
   return {person,request,line,hours,choices,savings,confirm}
 }

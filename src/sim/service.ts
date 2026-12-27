@@ -6,6 +6,7 @@ import {matchesOwner,focusSample,acknowledged,atRegister,callAgain,repeatAt,char
 import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
 import {scheduled,shiftStart,shiftEnd} from './callOut'
+import {payLate} from './payroll'
 import {steadyHours} from './relief'
 import { ownerMinutes } from './tasting'
 import { handoffLesson, practicing, trained, workStation } from './coaching'
@@ -17,7 +18,7 @@ import { amountDue, complaint, cupProblem, quickConcern, taste } from './cupChec
 import { crewCheck, makeRight } from './remake'
 import { atmosphere, respondToNoise, seatUntil, seatingTime } from './house'
 import { comfort, onDuty } from './business'
-import { afternoonDraws, type Draws, adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
+import { afternoonDraws, type Draws, adjustReputation, cents, clamp, log, money, pick, random, recordLoss } from './common'
 import { drinkStation, useEquipment } from './equipment'
 import { consume, ingredientCost } from './inventory'
 import { settlePickup } from './preorder'
@@ -163,9 +164,7 @@ function removeTicket(g: Game, order: Order): void {
   // A cup on the pass no longer occupies the barista. Overtime ends
   // at the call, even when the guest takes longer to walk over.
   const finish=order.status==='ready'||order.status==='packed'?order.readyAt:g.time
-  if (employee && finish > shiftEnd(g,employee)) {
-    spend(g, 'wages', ((finish - shiftEnd(g,employee)) / 60) * employee.wage)
-  }
+  if(employee)payLate(g,employee,finish)
   g.orders.splice(g.orders.indexOf(order), 1)
   releasePrints(g,order)
 }

@@ -264,6 +264,8 @@ export interface Ledger {
   sick?: import('./callOut').SickLeave
   relief?: import('./relief').Request // one day's change to the regular rota
   hours?: Record<string,number> // actual time on shift by employee
+  lateMinutes?: Record<string,number> // paid time finishing tickets after clock-out
+  weekPremium?: number // extra half-rate already included in wages at settlement
   lessons?: Record<string,WorkLesson>
   welcomes?: Record<string,import('./familiar').ReturnNote>
   checkouts?: Record<string,number> // cashier's contribution to another teammate’s handoffs

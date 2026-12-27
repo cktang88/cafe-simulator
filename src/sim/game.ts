@@ -132,7 +132,8 @@ function settle(g: Game): void {
     bakery:cents(afterBakery - beforeClose),
     pantry:cents(g.today.waste - afterBakery),
   }
-  const {wages, interest, power} = fixedCosts(g)
+  const {wages, premium, interest, power} = fixedCosts(g)
+  if(premium)g.today.weekPremium=premium
   spend(g,'rent',RENT)
   spend(g,'wages',wages)
   recordAttendance(g)
