@@ -30,7 +30,13 @@ const read=async()=>{
 }
 async function shot(label){
   await page.evaluate(()=>document.fonts.ready)
-  await page.waitForTimeout(320)
+  // An expensive WebGL frame can delay the first modal opacity tick.
+  await page.evaluate(async()=>{
+    const modal=document.querySelector('.overlay')
+    if(modal)await Promise.allSettled(modal.getAnimations().map(a=>a.finished))
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  })
+  await page.waitForTimeout(220)
   await page.screenshot({path:out+'/'+label+'.jpg',quality:94,timeout:60000})
 }
 async function render(speaker=''){
@@ -92,13 +98,54 @@ try{
   const served=await read()
   assert.ok(served.today.served>=1)
   await shot('06-handoff')
-  await click('Close early')
-  await click('Close doors')
-  for(let tries=0;tries<8;tries++){
-    const shop=await read()
-    if(shop.phase==='report')break
-    if(shop.orders[0]?.status==='waiting')await click('Quick prep')
-    await serve.click()
+  if(process.env.EARLY){
+    await click('Close early')
+    await click('Close doors')
+    for(let tries=0;tries<8;tries++){
+      const shop=await read()
+      if(shop.phase==='report')break
+      if(shop.orders[0]?.status==='waiting')await click('Quick prep')
+      await serve.click()
+    }
+  }else{
+    // Play the actual hour on the animation clock. No state injection
+    // between logo selection, the break, and the following morning.
+    assert(served.today.featured)
+    const breakTime=page.getByRole('dialog',{name:'Your hour at the bar'})
+    await click('Change speed')
+    for(let i=0;i<65&&!await breakTime.isVisible();i++){
+      const action=page.locator('.ticket .take-line,.ticket button[aria-label="Quick prep"],.ticket button.serve,.ticket button.take-orders,.ticket button.recall:not(:disabled),button[aria-label="Skip quiet time"]').first()
+      await breakTime.or(action).first().waitFor({timeout:90000})
+      if(await breakTime.isVisible())break
+      if(!await action.isVisible())continue
+      const label=await action.getAttribute('aria-label',{timeout:2500}).catch(()=>null)
+      if(label==='Skip quiet time'){
+        await action.click({timeout:3000}).catch(()=>{})
+      }else{
+        // Prefer the same keyboard shortcuts in the software GL replay.
+        // The ticket can change while the compositor is drawing a frame.
+        const canPay=await page.locator('.ticket .take-line,.ticket .take-orders,.ticket [aria-label="Quick prep"]').count()
+        const key=canPay?'a':'Enter'
+        stamp('Counter',label??'ticket',key)
+        await page.keyboard.press(key)
+        await page.waitForTimeout(180)
+      }
+    }
+    await breakTime.waitFor({timeout:90000})
+    await shot('06b-the-hour')
+    await page.locator('.hour-break').screenshot({path:out+'/06c-forecast.jpg',animations:'disabled',quality:94})
+    const sample=await read()
+    assert.equal(sample.time,sample.today.featured.end)
+    assert(sample.today.served>1)
+    assert.equal(sample.today.lostByReason['Timed out']??0,0)
+    await click('Simulate to close')
+    await button('Start day 2').waitFor()
+    const close=await read()
+    assert(close.today.featured.simulated)
+    assert.equal(close.today.featured.served,sample.today.served)
+    assert(close.today.served>sample.today.served)
+    assert.equal(close.today.lostByReason['Timed out']??0,0)
+    stamp('Served',sample.today.served,'live and',close.today.served,'by close')
   }
   await button('Start day 2').waitFor()
   await shot('07-bills')
