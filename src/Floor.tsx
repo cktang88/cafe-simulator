@@ -88,6 +88,24 @@ function secondsToFinish(g:Game,o:Order,speed:number){
  return Math.max(1,Math.ceil((o.readyAt-g.time)/MINUTES_PER_SECOND/speed))
 }
 
+// A small label can drop a surname only if no names on the rail collide.
+function labelFor(g:Game,o:Order){
+ const name=o.customer.split(' ')[0]
+ const repeated=g.orders.some(q=>q!==o&&q.customer.split(' ')[0]===name)
+ return repeated&&o.customer!==name?name[0]+'. '+o.customer.split(' ')[1]:name
+}
+
+function groupNumbers(g:Game,o:Order){
+ return o.status==='making'&&o.bar?o.bar
+   .filter(j=>j.tool==='group'&&j.from<=g.time&&j.to>g.time)
+   .map(j=>j.lane+1).sort():[]
+}
+function stageLabel(g:Game,o:Order){
+ const groups=groupNumbers(g,o)
+ if(groups.length>1)return 'Groups '+groups.join(' + ')
+ return groups.length?'Pulling · Group '+groups[0]:barStage(g,o)
+}
+
 function Feedback({notice,walking=false}:{notice:NonNullable<Props['notice']>;walking?:boolean}){
  const {text,receipt:r}=notice
  return <div className={'toast service-toast'+(walking?' walking':'')+(r?' sale':'')} role="status">
@@ -123,7 +141,7 @@ function Handoff({game:g,ticket,speed,paused,handoff}:Props){
    aria-label={issue?'Check '+order.customer+'’s drink':'Serve '+order.customer} aria-description={method+' · '+(paused?'Paused':seconds+' seconds left')}
    onClick={()=>handoff(order)}>
    <span>{issue?<Coffee size={14}/>:order.takeaway?<ShoppingBag size={14}/>:<Utensils size={14}/>} {issue?'Check':'Serve'} <small>{paused?<Pause size={12} fill="currentColor"/>:seconds+'s'}</small></span>
-   <b>{order.customer}</b>
+   <b data-long={order.customer.length>=9||undefined}>{order.customer}</b>
  </button>
 }
 function Ticket({game:g,ticket:o,tray,quick,batch,call,manual,change,go,speed,show,paused,pass,handoff,select,pause}:Props & {ticket:Order;tray:Order[]}){
@@ -231,14 +249,14 @@ function Ticket({game:g,ticket:o,tray,quick,batch,call,manual,change,go,speed,sh
  {multiple&&<button key={names} className="solid wide batch" onClick={batch} aria-keyshortcuts="B"
      aria-label={'Start '+tray.length+' orders'} aria-description={names} title={'Start '+names+' (B)'}>
    <span><Layers size={15}/>Start {tray.length}</span>
-   <small>+ {tray.slice(1).map(q=>q.customer).join(', ')}</small>
+   <small>+ {tray.slice(1).map(q=>labelFor(g,q)).join(', ')}</small>
  </button>}
  <button className="outline wide" onClick={manual} aria-label="Make by hand">
    <Sparkles size={17}/><span>Make by hand</span><span className="short">By hand</span>
  </button>
  </div></>:
  o.status==='making'?<div className="making">
-   <span><strong>{worker?worker.name+(o.remedy?' is remaking one drink':' is preparing'):o.remedy?'Remaking one drink':barStage(g,o)}…</strong>
+   <span><strong>{worker?worker.name+(o.remedy?' is remaking one drink':' is preparing'):o.remedy?'Remaking one drink':stageLabel(g,o)}…</strong>
      {paused?<button className="start-clock" aria-label="Resume preparation" onClick={pause}>
        <Play size={11} fill="currentColor"/>Resume
      </button>:<b>{preparationTime}s</b>}
@@ -439,12 +457,20 @@ export function Floor(props:Props){
    const status=issue?'Check drink':q.status==='ready'?'Ready':q===preferred?'Yours':
      making?barStage(g,q)+' · '+secondsToFinish(g,q,speed)+'s':q.passed&&hired.length?'Passed to team':'Waiting'
    const linked=tray.length>1&&q!==o&&tray.includes(q)
-   const details=[q.preorder?'Pickup':q.takeaway?'To go':'For here',worker&&worker.name,status,seconds+'s left'].filter(Boolean).join(' · ')
+   const groups=groupNumbers(g,q)
+   const first=q.items[0],extra=q.items.length-1
+   const item=(first.qty>1?first.qty+' × ':'')+first.name+(extra?' +'+extra:'')
+   const details=[q.preorder?'Pickup':q.takeaway?'To go':'For here',item,q.modifier,worker&&worker.name,status,
+     seconds+'s left',linked&&'Included in Start '+tray.length].filter(Boolean).join(' · ')
    return <button key={q.id} className="queue-item" title={q.customer+' · '+details}
-     data-linked={linked||undefined} data-owner={q===preferred||undefined} data-urgent={urgent||undefined}
+     data-state={q.status} data-linked={linked||undefined} data-owner={q===preferred||undefined} data-urgent={urgent||undefined}
      aria-label={q.customer+' · '+(q===preferred?'Yours':making?'In prep':q.status)}
      aria-description={details} aria-pressed={q.id===o.id} onClick={()=>select(q.id)}>
-     <Face id={q.portrait} name={q.customer}/><span><b>{q.customer}</b><small>{status}</small></span>
+     <Face id={q.portrait} name={q.customer}/>
+     <span className="rail-title"><b>{q.customer}</b>
+       <small>{status==='Waiting'?item:groups.length>1?'Groups '+groups.join(' + '):status}</small>
+     </span>
+     {!!groups.length&&<strong className="live-group" aria-hidden>{groups.join('·')}</strong>}
      {linked&&<Layers size={15} className="with-ticket"/>}
      {q===preferred&&<Star className="your-star" size={15} fill="currentColor"/>}
      {issue?<MessageCircleWarning className="needs-check" size={18}/>:q.status==='ready'&&<Check size={16}/>}

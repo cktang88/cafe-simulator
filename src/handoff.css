@@ -96,7 +96,9 @@
 .queue-item .portrait{overflow:hidden}
 .queue-roll .queue-item:focus-visible{outline-offset:0}
 .queue-roll{scroll-padding:3px}
-.floor .queue button.handoff b{overflow:hidden;text-overflow:ellipsis}
+.floor .queue button.handoff b{
+ overflow:hidden;text-overflow:ellipsis;padding-bottom:4px;margin-bottom:-4px
+}
 @media(max-width:1070px){
  .queue-item>i{width:40px}
 }
@@ -211,4 +213,30 @@
  .ticket .prep-options[data-batch] .outline .short{display:inline}
  .ticket .prep-options[data-batch] button.wide{padding-block:4px}
  .ticket .batch small{font-size:10px}
+}
+
+/* Keep all eight people in arrival order as their work changes hands. */
+.queue-item .rail-title{min-width:0}
+.queue-item .rail-title small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.queue-item[data-state=ready]:not(:has(.needs-check)) .rail-title small{color:#d0f3bf}
+.queue-item .live-group{display:none}
+@media(min-width:921px) and (min-height:561px){
+ .queue-roll{max-width:220px}
+ .queue-roll .queue-item{width:195px;gap:9px;padding-right:16px}
+ .queue-roll .queue-item[data-state=ready] svg{position:absolute;left:36px;bottom:4px;background:#184533}
+ .queue-roll .queue-item[data-state=ready] .needs-check{background:#76311e}
+ .queue-item[data-state=waiting]:not([data-owner]) .rail-title small{color:#ffeace}
+ .queue-item[data-state=making] .portrait{border-color:#eac282}
+ .queue-item[data-state=ready] .portrait{border-color:#d1edb3}
+ .queue-item[data-urgent=true] .portrait{border-color:#ffab8b}
+}
+@media(max-width:920px),(max-height:560px){
+ .floor .queue button.handoff b[data-long]{font-size:18px}
+ .queue-item .live-group{
+   display:block;position:absolute;top:1px;right:0;background:#ffdb95;color:#352012;
+   outline:1px solid #785331;font:650 11px/1 var(--mono);padding:2px 4px;text-shadow:none
+ }
+}
+@media(min-width:761px) and (max-width:1070px){
+ .ticket .speaker:has(span[data-long]){font-size:27px}
 }
