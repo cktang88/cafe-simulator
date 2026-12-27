@@ -111,6 +111,21 @@ function printed(map: THREE.Texture, roughness=.52) {
   return new THREE.MeshStandardMaterial({map, roughness, vertexColors:true})
 }
 
+function chillerFace(){
+  return canvas(264,128,c=>{
+    c.fillStyle='#081113'
+    c.fillRect(0,0,264,128)
+    c.fillStyle='#91e1e6'
+    c.textAlign='center'
+    c.font='bold 83px monospace'
+    c.fillText('3.5',101,95)
+    c.font='bold 40px monospace'
+    c.fillText('°C',210,66)
+    c.fillStyle='#9bc990'
+    c.fillRect(192,85,37,6)
+  })
+}
+
 function scaleFace() {
   return canvas(768,192,c => {
     c.fillStyle = '#101617'
@@ -254,6 +269,9 @@ function makeFinishes() {
   powder.bumpMap = powder.map
   powder.bumpScale = .00047
   const cloth = printed(grain('linen'),.94)
+  const chiller=printed(chillerFace(),.22)
+  chiller.emissiveMap=chiller.map
+  chiller.emissive.setHex(0xb8eafe)
   const display = printed(scaleFace(),.25)
   display.emissiveMap = display.map
   display.emissive.setHex(0x748e94)
@@ -270,7 +288,7 @@ function makeFinishes() {
     wood:timber, glaze:speckle, powder, cloth,
     glass:glass(.12), crystal:glass(.28), ice:glass(.42),
     controls:printed(blenderControls(),.36), graduation:jugScale(),
-    gauge, sack:printed(coffeeBag(),.82), display,
+    chiller, gauge, sack:printed(coffeeBag(),.82), display,
     markings:printed(millMarkings(),.42),
     light:new THREE.MeshBasicMaterial({vertexColors:true}),
     contact:contact(false), footprint:contact(true),

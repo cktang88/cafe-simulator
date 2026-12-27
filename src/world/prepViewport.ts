@@ -146,7 +146,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     shot=next
     const name=next.station
     if(name!=='wrap'&&!stations.has(name)){
-      const bar=name==='bar'?enamel(makeBar(equipment?.espresso.level),resolveDesign(decor.theme,decor.design)):makeTea()
+      const bar=name==='bar'?enamel(makeBar(equipment?.espresso.level),resolveDesign(decor.theme,decor.design)):makeTea(equipment?.prep.level)
       if(name==='bar')mirror=polish(bar,l.config)
       stations.set(name,bar)
       closeups.set(name,trimStation(bar,!l.software))

@@ -7,7 +7,7 @@ import {makeBar,makeTea} from './bar'
 import {stationFile} from './barLayout'
 import {stationLevels} from './stationLOD'
 
-for(const [kind,level,make] of [['espresso',0,makeBar],['espresso',1,makeBar],['espresso',2,makeBar],['tea',0,makeTea]] as const){
+for(const [kind,level,make] of [['espresso',0,makeBar],['espresso',1,makeBar],['espresso',2,makeBar],['tea',0,makeTea],['tea',1,makeTea],['tea',2,makeTea]] as const){
   const id=stationFile(kind,level)
   test(id+' trims distant geometry, retains gauge markings and restores all close detail',()=>{
     const group=make(level)

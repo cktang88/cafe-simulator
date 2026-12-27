@@ -56,7 +56,7 @@ export function fitOut(lens:Lens,g:Game){
   const shell=group(building),bar=group(building)
   const pantry=group(root),seats=group(root),plants=group(root),display=group(root),facade=group(root)
   const machine=place(root,stationLOD(lens,makeBar(g.equipment.espresso.level),'espresso'),barX,barY,0)
-  place(root,stationLOD(lens,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
+  place(root,stationLOD(lens,makeTea(g.equipment.prep.level),'tea'),teaX,teaY,teaZ,Math.PI)
   let mirror:ReturnType<typeof polish>|undefined
   root.add(street(g.day))
   const fill=new T.PointLight(0xfff2e8,.86,3,1.65)

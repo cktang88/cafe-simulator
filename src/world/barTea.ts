@@ -3,6 +3,7 @@ import {
   Fixture, bakelite, brass, origin, patch, path, right, rubber, silver, spin,
   steel, turn, vanilla, warm, walnut, type XYZ,
 } from './barGeometry.ts'
+import { chilledRail } from './barRail.ts'
 import { tumbler } from './barMachine.ts'
 import { seeded } from './barMaterials.ts'
 import { glassJar, paperCups, scale, syrups } from './barTools.ts'
@@ -109,8 +110,8 @@ export function iceScoop(k:Fixture) {
   k.ring('nickel',steel,[117,-10,0],9,.72,16,[0,0,right])
 }
 
-function iceWell(k:Fixture) {
-  k.shadow([0,.22,0],272,204,true)
+function iceWell(k:Fixture,raised:boolean) {
+  if(!raised)k.shadow([0,.22,0],272,204,true)
   const bin = spin([
     [70,0],[77,1],[79,4],[80,8],[82,66],[83,67],[84,69],[84,70],[83,72],[81,72],[79,71],[77,67],[76,39],[0,37],
   ],72,(p,a)=>{
@@ -179,11 +180,12 @@ function teaShelf(k:Fixture) {
   paperCups(k,[-1232,0,153],8)
 }
 
-export function teaTools(k:Fixture) {
+export function teaTools(k:Fixture,level=0) {
   k.at([436,0,124],[0,-.19,0],()=>kettle(k))
   k.at([309,0,24],[0,.43,0],()=>towelDish(k))
   syrups(k,[533,0,-213],6)
-  k.at([-318,0,-226],origin,()=>iceWell(k))
+  if(level)chilledRail(k,level===2)
+  k.at([-318,level?45:0,-226],origin,()=>iceWell(k,!!level))
   scale(k,[-819,0,118],-.073)
   glassware(k)
   teaShelf(k)
