@@ -1,5 +1,5 @@
 // Exercise desk tasks and interrupted calls without loading a shop.
-// OUT=frames/desk FAST=1 node tools/people/desk-study.mjs 6:Owen:call:0 6:Owen:call:12
+// OUT=frames/desk FAST=1 node tools/people/desk-study.mjs 6:Owen:call:0 3:Rima:laptop:0:back
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {strict as assert} from 'node:assert'
@@ -64,7 +64,18 @@ try{
         pastime:task,company:task==='chat',seatHeight:.48,furniture:'bistro',ready:true,main:false})
       camera.position.set(view==='ear'?-.99:.805,1.36,view==='side'?.59:1.21)
       camera.lookAt(0,1.044,.139)
-      l.config.focus.value=camera.position.distanceTo(root.position.clone().set(0,1.044,.139))
+      if(view==='back'||view==='rear'||view==='knee'){
+        const knee=view==='knee',x=view==='rear'?.968:-.968
+        camera.position.set(x,knee?.73:1.41,knee?.452:-.69)
+        camera.lookAt(0,knee?.54:.862,knee?.272:.105)
+        camera.fov=knee?31:52
+        camera.updateProjectionMatrix()
+        l.staticRoot.visible=false
+      }else{
+        camera.fov=36
+        camera.updateProjectionMatrix()
+      }
+      l.config.focus.value=camera.position.distanceTo(root.position.clone().set(0,view==='knee'?.54:1.044,.139))
       data.ownerPoint=root.worldToLocal(root.position.clone().set(.61,1.55,1.15))
       for(let i=0;i<+offset;i++){
         data.tableTime=i/30
