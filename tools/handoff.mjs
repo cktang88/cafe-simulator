@@ -11,7 +11,9 @@ import {key} from '../src/state.ts'
 
 const {FRAMES,WEBGL}=process.env
 if(FRAMES)await mkdir(FRAMES,{recursive:true})
-const game=createGame(4)
+// Three ready orders spanning both channels with a window before the
+// earliest automatic collection. A fourth order stays open at the till.
+const game=createGame(475)
 assert.equal(openDay(game),null)
 for(let i=0;i<15&&game.orders.length<5;i++)arrive(game)
 const [third,reading,firstUp,late]=game.orders
