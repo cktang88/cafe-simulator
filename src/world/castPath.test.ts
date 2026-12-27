@@ -101,3 +101,16 @@ test('the collection area fits beside a full queue, including rotated furniture'
     }
   }
 })
+
+test('the space behind the paying guest leaves a crossing to the tables on the left',()=>{
+  // Two people at their marks, plus 50 cm of clearance on both sides of
+  // the crossing guest. Their approach is diagonal, so check the path.
+  const first=lane(0),second=lane(1)
+  const gap=distance(first,second)
+  assert.ok(gap>=1.03)
+  const mid={x:(first.x+second.x)/2,z:(first.z+second.z)/2}
+  for(let i=-4;i<=4;i++){
+    const p={x:mid.x+(first.z-second.z)*i*.1,z:mid.z-(first.x-second.x)*i*.1}
+    for(let j=0;j<8;j++)assert(distance(p,lane(j))>.51)
+  }
+})
