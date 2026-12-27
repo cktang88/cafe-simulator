@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
+import {createCanvas,Path2D} from '@napi-rs/canvas'
 import * as T from 'three'
 import {createGame,openDay} from '../sim'
 import {dispose} from './build'
@@ -68,4 +69,32 @@ test('a tray holds the ordered drinks in ticket order without an imaginary food 
     assert.ok(draws<=23,'unexpected draw calls '+draws)
     dispose(tray)
   }
+})
+
+test('dine-in drinks keep their poured design and a lined tray through handoff',t=>{
+  Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Path2D})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document');Reflect.deleteProperty(globalThis,'Path2D')})
+  const g=createGame()
+  openDay(g)
+  const p=g.products.find(p=>p.id==='latte-hot')!
+  const line={productId:p.id,name:p.name,price:p.price,qty:2}
+  const order={...g.orders[0],items:[line],takeaway:false}
+  const prints=(['heart','rosetta'] as const).map(pour=>{
+    p.pour=pour
+    const tray=carryOrder(g,order)!
+    t.after(()=>dispose(tray))
+    const mat=tray.getObjectByName('serving-mat') as T.Mesh
+    assert.ok(mat&&!mat.castShadow)
+    const foam:T.Texture[]=[]
+    tray.traverse(o=>{
+      if(o!==mat&&o instanceof T.Mesh&&o.material.map)foam.push(o.material.map)
+    })
+    assert.equal(foam.length,1,'all copies of a recipe share one milk texture')
+    return (foam[0].image as HTMLCanvasElement).toDataURL()
+  })
+  assert.ok(prints[0]!==prints[1])
+  const carrier=carryOrder(g,{...order,takeaway:true})!
+  t.after(()=>dispose(carrier))
+  assert.equal(carrier.getObjectByName('serving-mat'),undefined)
+  assert.ok(carrier.getObjectByName('carrier-contact'))
 })

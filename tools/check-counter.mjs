@@ -108,6 +108,10 @@ try{
       shop.orders[1].takeaway=false
       stand.sync()
       photograph('pass-tray',[.261,1.61,.44],[.264,1.126,-.256],36)
+      shop.orders[1].items[0]={productId:'latte-hot',name:'Latte',price:5,qty:2}
+      shop.orders[1]={...shop.orders[1]}
+      stand.sync()
+      photograph('pass-latte',[.401,1.419,-.017],[.448,1.107,-.292],32)
       stand.dispose()
     }
     quick?.dispose()

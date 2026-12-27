@@ -9,6 +9,7 @@ import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,rod,shape,shade
 import {labelCup} from './cupSeal'
 import {vessel} from './drinkware'
 import {drinkBlend,hex} from './drinkLiquid'
+import {surfaceMap} from './drinkFoam'
 
 export type CarryKind='cup'|'bag'|'tray'
 export type Parcel=T.Group&{userData:{kind:CarryKind;radius:number;grip:number;gifts:boolean;collect?:import('./collection').Collection}}
@@ -36,6 +37,10 @@ function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,s
     const color=drinkBlend(p,true,modifier)
     const {shell,edge}=cold?(coldCup??=materials(true)):(hotCup??=materials(false))
     const lower=mat(hex(color.middle),.35),top=mat(hex(color.top),.32)
+    if(!toGo&&!cold){
+      top.map=surfaceMap(p,color,false,true)
+      if(top.map)top.color.setHex(0xffffff)
+    }
     const a=toGo?profile.radius(0)*.001:cold?.03:p.base==='espresso'?.021:.03
     const r=toGo?profile.radius(1)*.001:cold?.039:p.base==='espresso'?.031:.046
     const h=toGo?profile.rim*.001:cold?.149:p.base==='espresso'?.055:.075
@@ -46,8 +51,12 @@ function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,s
     for(let j=0;j<qty&&i<count;j++,i++){
       const x=count===1?(snack?.065:0):(i%2?-.061:.061)
       const z=count<3?0:i<2?.057:-.057
-      const cup=group(parent,x,0,z,i%2?.26:-.26)
-      cup.userData.foot=a
+      const espresso=!toGo&&!cold&&p.base==='espresso'&&parent.userData.kind==='tray'
+      // Turn the two handles out so either person can lift a drink
+      // without reaching between hot cups.
+      const turn=!toGo&&!cold&&x>0?Math.PI:0
+      const cup=group(parent,x,espresso?.005:0,z,turn+(i%2?.26:-.26))
+      cup.userData.foot=espresso?.038:a
       cup.name=(toGo?'takeaway-':'ceramic-')+p.id
       if(toGo||cold){
         lathe(cup,shell,[[0,0],[a,0],[a+.0006,.005],[r+.0007,h-.003],[r+.002,h],[r-.001,h]],22)
@@ -68,28 +77,50 @@ function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,s
           }
         }
       }else{
-        lathe(cup,shell,[[0,0],[a,0],[a+.004,h*.135],[r-.003,h*.44],[r,h],[r-.003,h],[r-.004,h*.78]],24)
+        if(espresso){
+          // A small demitasse saucer fits the same slot in a four-cup tray.
+          lathe(cup,shell,[[0,-.005],[.029,-.005],[.04,-.002],[.052,.003],
+            [.053,.005],[.052,.007],[.049,.007],[.036,.002],[.029,0],[0,0]],23)
+        }
+        lathe(cup,shell,[[0,0],[a,0],[a+.004,h*.135],[r-.003,h*.44],[r,h-.002],
+          [r-.0005,h],[r-.002,h+.0004],[r-.0035,h-.001],[r-.004,h*.78]],24)
         line(cup,shell,[[-r+.003,h*.84,0],[-r-.018,h*.88,0],[-r-.023,h*.623,0],[-r-.014,h*.344,0],[-r+.005,h*.331,0]],.0046,6,9)
-        cyl(cup,top,0,h-.011,0,r-.005,.004,r-.003,19)
+        const liquid=cyl(cup,top,0,h-.01,0,r-.005,.004,r-.0035,24)
+        liquid.rotation.y=-.11+i*.37-turn
       }
     }
   }
   if(parent.userData.kind==='tray'&&canPaint()){
-    const contact=new T.MeshBasicMaterial({color:0x291708,transparent:true,opacity:.78,depthWrite:false})
+    // Bake the contact patch into the non-slip liner for an in-house tray.
+    // The takeaway carrier keeps the exposed kraft surface.
+    const contact=toGo?new T.MeshBasicMaterial({color:0x291708,transparent:true,opacity:.78,depthWrite:false}):mat(0xffffff,.88)
     contact.map=canvasTex(256,224,c=>{
+      if(!toGo){
+        c.fillStyle=style.ink
+        c.fillRect(0,0,256,224)
+        c.fillStyle='#fff7e335'
+        for(let y=3;y<224;y+=4)for(let x=3;x<256;x+=4)c.fillRect(x,y,1.6,1.5)
+        c.strokeStyle=style.metal
+        c.lineWidth=1.2
+        c.strokeRect(5,5,246,214)
+        stamp(c,{...g.brand,color:readable(style.ink,g.brand.color)},128,37,23)
+      }
       for(const cup of parent.children){
         const x=128+cup.position.x*921,y=112+cup.position.z*956
         const radius=cup.userData.foot*926
         const gradient=c.createRadialGradient(x,y,0,x,y,radius+22)
-        gradient.addColorStop(0,'#fff')
-        gradient.addColorStop(radius/(radius+22),'#fffe')
-        gradient.addColorStop(.83,'#fff4')
-        gradient.addColorStop(1,'#fff0')
+        const shade=toGo?'#fff':'#100'
+        gradient.addColorStop(0,shade)
+        gradient.addColorStop(radius/(radius+22),shade+'d')
+        gradient.addColorStop(.83,shade+'4')
+        gradient.addColorStop(1,shade+'0')
         c.fillStyle=gradient
         c.fillRect(0,0,256,224)
       }
     })
-    plane(parent,contact,0,.00045,0,.278,.233,-Math.PI/2)
+    const base=plane(parent,contact,0,.00045,0,.274,.229,-Math.PI/2)
+    base.castShadow=false
+    base.name=toGo?'carrier-contact':'serving-mat'
   }
   return {radius,grip}
 }
