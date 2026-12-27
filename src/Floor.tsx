@@ -282,9 +282,12 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  </div>:<>
  {scheduled?<div className="accepted">
    <ShoppingBag size={17}/>{o.status==='packed'?'Pay at pickup':'Auto prep · Pay at pickup'}
- </div>:o.status==='waiting'?paid?
+ </div>:o.status==='waiting'?(checking||paid)&&paused?
+ <button className="solid wide" onClick={pause} aria-label="Resume service">
+   <Play size={15} fill="currentColor"/>{paid?'Resume prep':'Resume checkout'}
+ </button>:paid?
  <div className="accepted"><Coffee size={17}/>Prep starts automatically</div>:
- checking?<div className="accepted"><Layers size={17}/>{cashier?cashier+' is taking payment':'Taking the line in order'}</div>:
+ checking?<div className="accepted"><Layers size={17}/>{cashier?cashier+' is taking payment':o.ownerPrep?'Taking payment':'Taking the line in order'}</div>:
  behind?<div className="prep-options queue-options">
    <button className="solid wide" onClick={()=>select(waiting[0].id)} title={waiting[0].customer}>
      <ArrowRight size={15}/>Go to till

@@ -109,6 +109,7 @@ export function planNextWalkIn(g:Game){
 }
 
 function settle(g: Game): void {
+  delete g.tillFreeAt
   rememberHour(g)
   carryDeliveries(g)
   const beforeClose = g.today.waste
@@ -182,6 +183,7 @@ export function nextDay(g: Game, holds?: ReadonlySet<string>, repeats?: Readonly
 // simulation step depends on the frame interval, even at accelerated speed.
 export function nextChange(g: Game, target: number): number {
   let at = nextDelivery(g,target)
+  if(g.tillFreeAt&&g.tillFreeAt>g.time&&g.orders.some(atRegister))at=Math.min(at,g.tillFreeAt)
   if (g.phase === 'open') at = Math.min(at, g.nextArrival, g.nextIncident, g.closeHour * 60)
   for (const batch of g.batches) at = Math.min(at,unloadAt(g,batch))
   for (const guest of g.guests) at = Math.min(at,guest.until)

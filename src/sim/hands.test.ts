@@ -12,6 +12,8 @@ test('finishing one drink leaves the rest of a round on the clock and other tick
   assert(bookPickup(g,'matcha'))
   const o=g.orders[1]
   assert.equal(startOrder(g,o.id),null)
+  assert(o.checkoutAt)
+  tick(g,(o.checkoutAt-g.time)/MINUTES_PER_SECOND)
   const p=g.products.find(p=>p.id===o.items[0].productId)!
   const measurements=preparation(p,o).map(s=>s.target)
   const beginning=g.time,stock=structuredClone(g.inventory)

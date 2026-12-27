@@ -410,6 +410,8 @@ function validTicket(g: Game, o: Order): boolean {
   }
   if(o.checkoutAt!==undefined&&(o.status!=='waiting'||o.paid!==undefined||o.passed||
     !numeric(o.checkoutAt,g.time,g.time+22)))return false
+  if(o.ownerPrep!==undefined&&(o.ownerPrep!==true||o.till||o.status!=='waiting'||
+    o.checkoutAt===undefined&&o.paid===undefined))return false
   if(o.batchAt!==undefined&&(o.status!=='waiting'||(o.paid===undefined&&o.checkoutAt===undefined)||
     !numeric(o.batchAt,o.checkoutAt??g.time,g.time+22)))return false
   if(o.paid===undefined?o.paidAt!==undefined:
@@ -491,6 +493,8 @@ function validPreorder(g:Game){
 }
 
 function validService(g: Game): boolean {
+  if(g.tillFreeAt!==undefined&&(!['open','closing'].includes(g.phase)||
+    !numeric(g.tillFreeAt,g.openHour*60,g.time+5)))return false
   if (!Array.isArray(g.orders) || g.orders.length > 8 || !g.orders.every(o => validTicket(g,o)) ||
       !distinct(g.orders.map(o => o.id)) || !distinct(g.orders.map(o => o.customer)) ||
       g.orders.filter(o=>o.till&&o.checkoutAt!==undefined).length>1||

@@ -62,11 +62,15 @@ test('staff preview lets the team move ahead of a ticket without taking it from 
   const before=structuredClone(g)
   assert.deepEqual(planStaff(g),[])
   const preview=planStaff(g,true)
-  assert.deepEqual(preview.map(p=>p.employee.id),['mei','jo'])
+  assert.deepEqual(preview.map(p=>p.employee.id),['mei'])
   assert.deepEqual(g,before)
   processOrders(g)
   assert.deepEqual(g,before)
   g.time+=2.25
+  processOrders(g)
+  assert.deepEqual(g.orders.map(o=>o.assigned),['mei',null])
+  assert.equal(planStaff(g,true).length,0)
+  g.time=g.tillFreeAt!
   processOrders(g)
   assert.deepEqual(g.orders.map(o=>o.assigned),['mei','jo'])
   assert.equal(planStaff(g,true).length,0)

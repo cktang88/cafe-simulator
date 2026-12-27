@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
-import {createGame,openDay,startOrder,tick,MINUTES_PER_SECOND,validateGame} from '../src/sim/index.ts'
+import {createGame,openDay,startBatch,tick,MINUTES_PER_SECOND,validateGame} from '../src/sim/index.ts'
 import {arrive} from '../src/sim/customers.ts'
 import {collectAt} from '../src/sim/checkout.ts'
 import {key} from '../src/state.ts'
@@ -19,7 +19,12 @@ assert(third.takeaway&&!firstUp.takeaway)
 // The order with the first predicted collection stays pinned, regardless
 // of how long its guest was willing to wait in the line at the register.
 const checks=[firstUp,late,third]
-for(const o of checks)assert.equal(startOrder(game,o.id),null)
+const original=[...game.orders]
+game.orders=[...checks,...game.orders.filter(o=>!checks.includes(o))]
+assert.equal(startBatch(game,firstUp.id),null)
+tick(game,(firstUp.batchAt-game.time+.001)/MINUTES_PER_SECOND)
+// Reading a different receipt must not affect the promised call order.
+game.orders=original
 tick(game,(Math.max(...checks.map(o=>o.readyAt))-game.time)/MINUTES_PER_SECOND)
 assert(checks.every(o=>o.status==='ready'))
 assert(checks.every(o=>o.paid===o.total))

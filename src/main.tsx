@@ -114,7 +114,13 @@ function App(){
  const live=g.phase==='open'||g.phase==='closing'
  const watchOven=room==='kitchen'&&back?.bay==='oven'
  const hourBreak=atBreak(g)
- const locked=!!(popup||tab||g.event||hourBreak||discard!==null||manual||!playing||(room!=='floor'&&!watchOven))
+ const reserved=g.orders.find(o=>o.id===manual)
+ const prep=reserved?.assigned==='player'&&reserved.status==='making'&&
+   !g.event&&!hourBreak&&!popup&&!tab&&playing&&room==='floor'?reserved:undefined
+ useEffect(()=>{
+   if(manual&&reserved?.status!=='waiting'&&reserved?.status!=='making')make('')
+ },[manual,reserved?.status])
+ const locked=!!(popup||tab||g.event||hourBreak||discard!==null||prep||!playing||(room!=='floor'&&!watchOven))
  const msg=(text:string,service=false)=>{
    flash({text,service})
  }
@@ -238,6 +244,7 @@ function App(){
    else if(atRegister(ticket)&&change(()=>batch?startBatch(g,ticket.id):startOrder(g,ticket.id))){
       const next=g.orders.find(q=>atRegister(q)&&!q.passed)
       select(next?.id??ticket.id)
+      if(ticket.checkoutAt!==undefined){msg(ticket.customer+' · Next at the till',true);return}
       const items=ticket.items.map(item=>g.products.find(p=>p.id===item.productId)!)
       const drink=items.find(p=>p.temp)
       prepCue(!drink?items[0].category==='bakery'&&!ticket.takeaway?'plate':'pack':
@@ -248,7 +255,7 @@ function App(){
  const visibleRoom=tableTalk&&tab==='policies'?'floor':room
  useEffect(()=>{
    if(!playing)return
-   const focus=popup==='talk'||tableTalk?'talk':manual?'prep':popup==='settings'?'floor':
+   const focus=popup==='talk'||tableTalk?'talk':prep?'prep':popup==='settings'?'floor':
      (tab||popup||g.event||hourBreak)?'office':paused&&live?'paused':'floor'
    sound.room(g,visibleRoom,focus)
  })
@@ -261,7 +268,7 @@ function App(){
    return ()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',page);window.removeEventListener('track',draw)}
  },[save,playing])
  useEffect(()=>{
-   if(locked||paused||!live){if(!manual&&room==='floor')sound.stopPrep();return}
+   if(locked||paused||!live){if(!prep&&room==='floor')sound.stopPrep();return}
    let last=performance.now(),stored=last
    const t=window.setInterval(()=>{
      const now=performance.now()
@@ -288,7 +295,7 @@ function App(){
      draw()
    },100)
    return ()=>clearInterval(t)
- },[g,locked,paused,live,speed,manual])
+ },[g,locked,paused,live,speed,prep])
  useEffect(()=>{
    const handle=(e:KeyboardEvent)=>{
      if(e.key==='Tab'||e.key.startsWith('Arrow'))pointerControl.current=null
@@ -328,7 +335,6 @@ function App(){
  <button className="glass circle" aria-label="Settings" title="Settings" onClick={()=>show('settings')}><Settings2 size={20}/></button>
  </div>
  const blocked=!!(popup||discard!==null||playing&&(hourBreak||g.event||g.phase==='report'))
- const prep=g.orders.find(o=>o.id===manual)
  let sheet:ReactNode=null
  const cancel=()=>{if(discard!==null)ask(null);else show('')}
  if(discard!==null)sheet=<><h2>Leave this recipe?</h2><p>Changes to this draft will be lost.</p><div className="row"><button onClick={cancel}>Keep editing</button><button className="mini danger" onClick={()=>{move(discard);ask(null)}}>Discard</button></div></>
@@ -392,7 +398,10 @@ function App(){
  </>}
  {(playing||setup)&&<div className={"world"+(prep?" making-by-hand":"")} inert={setup||!!tab||!!prep}>
  <Floor game={g} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} call={call} take={take} batch={()=>quick(true)} quick={()=>quick()} manual={()=>{
- if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
+ if(change(()=>startOrder(g,ticket.id))){
+   select(ticket.id);make(ticket.id)
+   if(ticket.checkoutAt!==undefined)msg(ticket.customer+' · Hand prep after payment',true)
+ }
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{
    const help=openingHelp(g)

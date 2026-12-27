@@ -85,14 +85,22 @@ test('the grinder, group, purge interval and service team are shared across all 
   g.phase='open'
   g.time+=2.25
   assert.equal(startOrder(g,a.id),null)
+  const jobs=[extraction(a)]
   processOrders(g)
+  assert.equal(b.assigned,null)
+  tick(g,(g.tillFreeAt!-g.time)/MINUTES_PER_SECOND)
+  jobs.push(extraction(b))
+  assert.equal(c.assigned,null)
+  tick(g,(g.tillFreeAt!-g.time)/MINUTES_PER_SECOND)
+  jobs.push(extraction(c))
   assert.ok(b.assigned&&c.assigned&&b.assigned!==c.assigned&&b.assigned!=='player'&&c.assigned!=='player')
   assert.deepEqual(barBatch(g,d),[d])
   assert.equal(startOrder(g,d.id),null)
-  const jobs=g.orders.map(extraction).sort((x,y)=>x.from-y.from)
+  tick(g,(d.checkoutAt!-g.time)/MINUTES_PER_SECOND)
+  jobs.push(extraction(d))
   for(const [i,j] of jobs.entries()){
     if(i)assert.ok(j.from>=jobs[i-1].to+.14)
-    assert.ok(j.to<=g.orders[i].readyAt)
+    assert.ok(j.to<=[a,b,c,d][i].readyAt)
   }
   const loaded=saved(g)
   tick(loaded,(Math.max(...loaded.orders.map(o=>o.readyAt))-loaded.time+.001)/MINUTES_PER_SECOND)
@@ -130,6 +138,7 @@ test('damaged jobs cannot create phantom groups, overlapping tools, spurious wor
   delete legacy.orders[0].bar
   saved(legacy)
   assert.equal(startOrder(legacy,legacy.orders[1].id),null)
+  tick(legacy,(legacy.tillFreeAt!-legacy.time)/MINUTES_PER_SECOND)
   saved(legacy)
   delete legacy.orders[1].bar
   assert.ok(!validateGame(legacy))

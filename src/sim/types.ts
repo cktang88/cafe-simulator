@@ -179,6 +179,7 @@ export interface Order {
   calledBackAt?: number
   till?: {id:string;start:number} // a dedicated cashier accepts a bar ticket
   checkoutAt?: number // cashier has acknowledged this guest and will ring them next
+  ownerPrep?: true // owner claimed prep when this payment was queued
   batchAt?: number // synchronize prep once all the guests in this batch have paid
   precision: number | null // optional manual finish score 0..1
   status: 'waiting' | 'making' | 'packed' | 'ready'
@@ -329,6 +330,7 @@ export interface Game {
   decor: Decor
   campaigns: Promotion[]
   orders: Order[]
+  tillFreeAt?: number // terminal reset, even after a same-minute handoff
   guests: Guest[]
   clearing?: TableReset[]
   event: Incident | null // pauses tick until decision

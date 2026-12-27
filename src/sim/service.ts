@@ -2,7 +2,7 @@ import {rememberUsual} from './usual'
 import {releasePrints,returnGifts} from './merchRuns'
 import {previousPrint} from './merchPrint'
 import {onTheWay,prepAt} from './phone'
-import {acknowledged,atRegister,callAgain,repeatAt,charge,checkOut,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
+import {acknowledged,atRegister,callAgain,repeatAt,charge,checkOut,terminalAt,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
 import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
 import {shiftStart,shiftEnd} from './callOut'
@@ -62,6 +62,7 @@ function start(g: Game, order: Order, employee?: Employee): void {
   }
   delete order.passed
   delete order.batchAt
+  delete order.ownerPrep
   order.status = 'making'
   order.assigned = employee?.id ?? 'player'
   const minutes=employee ? staffMinutes(g,order,employee) : ownerMinutes(g,order)
@@ -76,7 +77,9 @@ export function startOrder(g: Game, id: string): Result {
   if (!order) return 'This ticket is no longer open.'
   const error = orderBlocker(g, order)
   if (error) return error
-  start(g, order)
+  checkOut(g,[order])
+  if(order.paid!==undefined)start(g,order)
+  else order.ownerPrep=true
   return null
 }
 
@@ -400,7 +403,7 @@ export function ownerUntil(g:Game,o:Order):number|null {
   if(!atRegister(o)||o.passed||!matchesOwner(g,o)||g.phase!=='open')return null
   // Hold at most one ticket. Help with the rest of the line while the
   // owner works the bar or has a finished order on the pass.
-  if(g.orders.some(q=>q.assigned==='player')||
+  if(g.orders.some(q=>q.assigned==='player'||q.ownerPrep)||
     g.orders.find(q=>atRegister(q)&&!q.passed&&matchesOwner(g,q))!==o)return null
   const limit=o.arrivedAt+Math.min(10.5,.42*o.patience)
   let until=0
@@ -417,7 +420,7 @@ export function ownerUntil(g:Game,o:Order):number|null {
 }
 
 export function teamPickupAt(g:Game,o:Order){
-  if(o.checkoutAt!==undefined||o.batchAt!==undefined)return Infinity
+  if(o.checkoutAt!==undefined||o.batchAt!==undefined||o.ownerPrep)return Infinity
   if(o.pickupAt!==undefined)return prepAt(o)
   if(o.passed||o.paid!==undefined)return o.arrivedAt
   return ownerUntil(g,o)??pickupAt(o)
@@ -441,7 +444,11 @@ export const ringing=(o:Order,id:string)=>o.till?.id===id&&o.checkoutAt!==undefi
 // A booking or a simple bakery/retail sale can be handed over directly.
 function splitCounter(g:Game,waiting:Order[],idle:Employee[]):Assignment|undefined{
   const order=waiting.find(atRegister)
+  // A cashier completing a timed transaction can start the next
+  // readback immediately. Its payment will come at the end.
+  const cashierJustPaid=g.orders.some(q=>q.till&&q.paidAt===g.time)
   if(!order||order.preorder||order.patience===48||!Object.keys(order.ingredients).length||
+    !cashierJustPaid&&terminalAt(g)>g.time||
     g.orders.some(q=>q.checkoutAt!==undefined))return
   const employee=idle.find(e=>e.role==='cashier'&&shiftEnd(g,e)>g.time+transaction(g,order,e))
   if(!employee||!g.staff.some(e=>e!==employee&&onDuty(g,e)))return
@@ -471,7 +478,7 @@ function workLine(g:Game){
 export function planStaff(g:Game,preview=false):Assignment[] {
   let idle=g.staff.filter(e=>onDuty(g,e)&&!g.orders.some(o=>o.assigned===e.id&&o.status==='making'||ringing(o,e.id)))
   if(!idle.length)return []
-  let waiting=g.orders.filter(o=>o.status==='waiting'&&o.checkoutAt===undefined&&o.batchAt===undefined&&
+  let waiting=g.orders.filter(o=>o.status==='waiting'&&!o.ownerPrep&&o.checkoutAt===undefined&&o.batchAt===undefined&&
     (preview?ownerUntil(g,o)===null:teamPickupAt(g,o)<=g.time)&&!stockIssue(g,o))
   if(!waiting.length)return []
   const slack=(o:Order)=>o.pickupAt!==undefined?o.pickupAt-g.time:o.paid===undefined?o.arrivedAt+o.patience-g.time:Infinity
@@ -486,9 +493,8 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   if(counter)idle=idle.filter(e=>e!==counter.employee)
   // A single terminal only serves one party at a time. Continue to
   // work through the already paid queue and any telephone pickups.
-  if(counter||g.orders.some(q=>q.checkoutAt!==undefined)){
-    waiting=waiting.filter(q=>q.paid!==undefined||q.preorder||q.patience===48)
-  }
+  const next=!counter&&terminalAt(g)<=g.time?waiting.find(atRegister):undefined
+  waiting=waiting.filter(q=>q===next||!atRegister(q))
   if(!waiting.length||!idle.length)return atTill
   // The barista will take a lone drink. When more tickets pile up a
   // free cashier can help make them between payments.

@@ -235,3 +235,37 @@ test('the team calls a name and starts another check before collection, even on 
   }
   assert.deepEqual(JSON.parse(JSON.stringify(g)),JSON.parse(JSON.stringify(resume)))
 })
+
+test('rapid quick prep keeps one terminal and honours the owner’s claim on delayed work',()=>{
+  const g=line('solo'),[a,b,c]=g.orders
+  for(const o of [a,b,c])assert.equal(startOrder(g,o.id),null)
+  assert.equal(a.paidAt,g.time)
+  assert.equal(b.checkoutAt,g.tillFreeAt)
+  assert(b.ownerPrep&&c.ownerPrep)
+  assert(!b.paid&&!c.paid&&b.checkoutAt!<c.checkoutAt!)
+  const saved=JSON.parse(JSON.stringify(g))
+  assert(validateGame(saved))
+  for(const tillFreeAt of [g.time+6,g.time-5,Infinity,'420'])assert(!validateGame({...saved,tillFreeAt}))
+  assert(!validateGame({...saved,orders:[{...a,ownerPrep:true},...saved.orders.slice(1)]}))
+  tick(saved,(c.checkoutAt!-g.time+.001)/MINUTES_PER_SECOND)
+  for(const q of saved.orders.slice(0,3)){
+    assert.equal(q.assigned,'player')
+    assert.equal(q.ownerPrep,undefined)
+    assert.equal(q.paid,q.total)
+  }
+  assert(validateGame(saved))
+})
+
+test('removing the last receipt does not reset the payment terminal on reload',()=>{
+  const g=line(),[a,b]=g.orders
+  assert.equal(startOrder(g,a.id),null)
+  const until=g.tillFreeAt
+  assert(until&&until>g.time)
+  assert.equal(dismissOrder(g,a.id),null)
+  const copy=JSON.parse(JSON.stringify(g))
+  assert(validateGame(copy))
+  assert.equal(takeOrders(copy,b.id),null)
+  assert.equal(copy.orders[0].checkoutAt,until)
+  assert.equal(heldPayments(copy),0)
+  assert(validateGame(copy))
+})

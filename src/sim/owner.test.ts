@@ -56,6 +56,8 @@ test('one preferred ticket leaves the crew available for routine work and a seco
   assert.equal(startOrder(g,o.id),null)
   assert.equal(ownerUntil(g,second),null)
   assert(passToTeam(g,o.id))
+  assert(o.checkoutAt)
+  tick(g,(o.checkoutAt-g.time)/MINUTES_PER_SECOND)
   assert.equal(finishOrder(g,o.id,.97),null)
   assert.equal(serveOrder(g,o.id),null)
   // While three matchas were being made, Jo finished the pastries and
@@ -190,7 +192,8 @@ test('both owner roles work across a staffed day, a restock and a hands-off day'
       }else if(preferred.length){
         const [order]=preferred
         assert.equal(startOrder(g,order.id),null)
-        assert.equal(finishOrder(g,order.id,.91),null)
+        if(order.checkoutAt)tick(g,(order.checkoutAt-g.time)/MINUTES_PER_SECOND)
+        if(!g.event)assert.equal(finishOrder(g,order.id,.91),null)
       }
       tick(g,1.25)
     }
