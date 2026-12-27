@@ -961,3 +961,36 @@ test('a live walk-in taps once while the next guest waits, even as focus and pau
     back.cast.dispose()
   }
 })
+
+test('each member of a rapid three-ticket checkout takes a distinct turn at the reader',async()=>{
+  for(const quality of [true,false]){
+    const {cast,g,find,run}=fixture(createGame(42),quality)
+    openDay(g)
+    const first=g.orders[0]
+    Object.assign(first,{party:1,takeaway:true})
+    for(let i=1;i<3;i++)g.orders.push({...first,customer:'Guest '+i,id:'order'+i,portrait:(first.portrait+i+3)%16})
+    const names=g.orders.map(o=>o.customer)
+    await run(.8,first)
+    const tapped:string[]=[]
+    let prev=''
+    for(let i=0;i<172;i++){
+      if([0,7,13].includes(i)){
+        const o=g.orders[i===0?0:i===7?1:2]
+        o.paid=o.total
+        o.paidAt=g.time
+      }
+      await run(.05,g.orders[i%3])
+      const visitors=names.map(n=>find(n))
+      const reading=visitors.filter(a=>a.userData.paymentTime!==undefined)
+      assert(reading.length<=1)
+      const paying=reading[0]?.userData.customer??''
+      if(paying&&prev!==paying)tapped.push(paying)
+      if(paying)assert(distance(reading[0].position,lane(0))<.02)
+      prev=paying
+      for(const a of visitors)for(const b of visitors)if(a!==b)assert(distance(a.position,b.position)>.47)
+    }
+    assert.deepEqual(tapped,names)
+    for(const name of names)assert(find(name).position.x>.31)
+    cast.dispose()
+  }
+})

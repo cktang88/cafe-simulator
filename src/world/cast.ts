@@ -98,6 +98,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
   let reducedClock=0
   const terminal=paymentReader(l.actors)
   let atTill:Order|undefined, paying:Actor|undefined, tap=0
+  let previousLine:string[]=[], receipted:string[]=[]
 
   function startPath(a:Actor) {
     nextStage(a,'moving')
@@ -260,25 +261,23 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const waiting=registerLine(g)
     const priority=(o:Order)=>o.status==='ready'?0:o.status==='making'?1:2
     const preparing=line.filter(o=>!inLine(o)).sort((a,b)=>priority(a)-priority(b))
-    // Only animate a live transition from the front of the line. A
-    // receipt in a restored save or a phone pickup has already been paid.
-    if(paying&&!line.some(o=>o.id===paying?.order?.id))paying=undefined
-    if(!paying&&atTill){
-      const head=atTill
-      const receipt=preparing.find(o=>o.id===head.id)
-      const guest=people.get(head.customer)
-      if(receipt?.paidAt!==undefined&&!receipt.preorder&&receipt.pickupAt===undefined&&
-        guest?.stage==='waiting'&&distance(guest,lane(0))<.025){
-        paying=guest
-        tap=0
-      }
-    }
-    atTill=waiting[0]
-    const occupiedTill=paying?1:0
-    let back=waiting.length+occupiedTill
+    // The register can process a batch faster than visitors can walk.
+    // Preserve the physical queue through each live receipt, including
+    // multiple payments between frames. Never replay a restored sale.
+    const atReader=[...receipted,...previousLine].flatMap(id=>{
+      const o=preparing.find(o=>o.id===id)
+      return o?.paidAt!==undefined&&!o.preorder&&o.pickupAt===undefined?[o]:[]
+    })
+    previousLine=waiting.map(o=>o.id)
+    receipted=atReader.map(o=>o.id)
+    if(paying&&paying.order?.id!==receipted[0])paying=undefined
+    atTill=atReader[0]??waiting[0]
+    const counter=[...atReader,...waiting]
+    let back=counter.length
     for(const [i,o] of line.entries()){
       const paid=preparing.indexOf(o)
-      const place=paying?.name===o.customer?lane(0):paid>=0?floor.atPass(paid):lane(waiting.indexOf(o)+occupiedTill)
+      const slot=counter.indexOf(o)
+      const place=slot>=0?lane(slot):floor.atPass(paid)
       const goal:Goal={kind:'line',at:place}
       const first=!i && !g.today.served && !g.today.lost
       // A call-ahead, a last-second change of menu or an event can produce
@@ -533,6 +532,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     if(a.stage==='lowering' || a.stage==='rising'){sit(a,dt);return}
     if(a.stage==='waiting'){
       a.yaw=turned(a.yaw,a.goal.at.yaw,dt)
+      if(!paying&&a.order===atTill&&atTill&&receipted[0]===atTill.id&&
+         !a.member&&distance(a,lane(0))<.025&&Math.cos(a.yaw)>.975){
+        paying=a
+        tap=0
+        dirty=true
+      }
       if(a.goal.kind==='pickup' && a.elapsed>.31 && !a.pickup){
         a.pickup=true
         signature=''
@@ -806,11 +811,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       reducedClock=0
     }
     if(paying&&dt>0&&(tap+=dt)>=tapTime.end){
+      receipted.shift()
       paying=undefined
       signature=''
       dirty=true
     }
-    let changed=!!terminal?.sync(paying?.order??atTill,paying?tap:undefined)||dirty
+    let changed=!!terminal?.sync(atTill,paying?tap:undefined)||dirty
     lastLens.copy(l.camera.position)
     l.camera.getWorldDirection(direction)
     const steps=Math.max(1,Math.ceil(dt/.05))
