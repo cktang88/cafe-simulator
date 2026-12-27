@@ -384,7 +384,7 @@ test('missing flour orders a single pack, then starts the booked tray only when 
     trays:game.batches.length,due:game.batches[0]?.supplierAt,start:game.batches[0]?.startedAt,ready:game.batches[0]?.readyAt,
   }))
   const before=await receipt()
-  await page.getByText(/Ingredients due 7:30 AM/).waitFor()
+  await page.getByText('Delivery 7:30 AM · Ready 7:44 AM',{exact:true}).waitFor()
   await click('Book bake · $1.80')
   const booked=await receipt()
   assert.equal(booked.trays,1)
