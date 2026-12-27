@@ -1,6 +1,7 @@
 import {ingredients,MINUTES_PER_SECOND} from './catalog'
 import {cents,clamp,log,preferenceRoll} from './common'
 import {atRegister,collectAt} from './checkout'
+import {scheduled} from './callOut'
 import {freeQty} from './inventory'
 import {forecast} from './customers'
 import {chooseEvent} from './events'
@@ -54,10 +55,10 @@ export function keepPlaying(g:Game):Result{
 // which the owner did no service stays staff-only. No sales are invented if
 // nobody worked. The projected handoffs still consume real ingredients,
 // tie up the fitted machines, occupy tables and earn tips at the usual rates.
-function work(g:Game,eligible:Set<string>,learned:Set<string>){
+function work(g:Game,eligible:Set<string>,learned:Set<string>,covering:boolean){
   const h=g.today.featured!
-  if(!h.owner)return
-  const wait=h.wait/h.owner
+  if(!h.owner&&!covering)return
+  const wait=h.owner?h.wait/h.owner:1.5
   const hold=h.handoffs?h.hold/h.handoffs:Infinity
   const pick=(o:Order,salt:number)=>preferenceRoll(o.id+' '+o.customer,salt+g.day)
   for(const o of [...g.orders]){
@@ -102,8 +103,14 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
       // Prefer to decline optional commitments where both choices are free.
       if(!free.reverse().some(i=>!chooseEvent(g,i)))return 'A decision needs you at the counter.'
     }
+    // A free sick-leave response explicitly promises to cover. This is
+    // an exception to the observed pace, not a full-day replacement.
+    const leave=g.today.sick
+    const covering=!!leave&&g.time<leave.until&&!g.staff.some(e=>scheduled(g,e))
     for(const o of g.orders){
-      if(!atRegister(o)||observed.has(o.id))continue
+      if(!atRegister(o))continue
+      if(covering){eligible.add(o.id);continue}
+      if(observed.has(o.id))continue
       observed.add(o.id)
       fraction+=share
       if(fraction>=1){
@@ -111,9 +118,11 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
         eligible.add(o.id)
       }
     }
-    work(g,eligible,learned)
+    work(g,eligible,learned,covering)
     const now=g.time
-    tick(g,(h.owner?.75:through-now)/MINUTES_PER_SECOND,beforeClose)
+    const step=(h.owner||covering) ? .75 : leave&&g.time<leave.until ?
+      Math.min(leave.until-g.time,5):through-now
+    tick(g,step/MINUTES_PER_SECOND,beforeClose)
     if(!g.event&&(g.phase as string)!=='report'&&(g.time<=now||g.time>through))return 'Keep playing to finish the open orders.'
   }
   log(g,'Simulated to close · '+(g.today.served-h.served)+' more orders. No optional purchases.')
@@ -164,7 +173,34 @@ export function projection(g:Game){
   let stock:string[]=[]
   const {copy,error}=atBreak(g)?ahead(g,shop=>{stock=stockRisk(g,shop)}):{copy:g,error:null}
   const {served,lost,sales}=copy.today
-  return {served,lost,sales,stock,extra:Math.max(0,g.closeHour*60-g.time),error}
+  const coverage=coverageForecast(g,copy)
+  return {served,lost,sales,stock,extra:Math.max(0,g.closeHour*60-g.time),error,...coverage}
+}
+
+// Surface future coverage gaps in the decision before the player accepts.
+// A sick colleague who is sent home is paid through the scheduled end.
+function coverageForecast(g:Game,copy:Game){
+  const sick=copy.today.sick
+  const from=sick?Math.max(g.time,sick.at):Infinity
+  const live={...g,today:{...g.today,sick}}
+  let cover: {name:string;from:number;until:number}|undefined
+  let empty:number|undefined
+  if(sick&&!sick.relief&&from<sick.until){
+    const name=g.staff.find(e=>e.id===sick.id)?.name.split(' ')[0]??'staff'
+    for(let at=from;at<sick.until;at=Math.min(sick.until,Math.floor(at/60)*60+60)){
+      if(!g.staff.some(e=>scheduled(live,e,at))){
+        cover={name,from:at,until:sick.until}
+        break
+      }
+    }
+  }
+  if(!g.today.featured?.owner){
+    for(let at=g.time;at<g.closeHour*60;at+=60){
+      if(cover&&at>=cover.from&&at<cover.until)continue
+      if(!g.staff.some(e=>scheduled(live,e,at))){empty=at;break}
+    }
+  }
+  return {cover,empty}
 }
 
 // Leave time to see the next person cross the room at normal speed.

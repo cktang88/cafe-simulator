@@ -1,3 +1,4 @@
+import {triggerIncident} from './events'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,skipLull,startShift,stockRisk} from './featured'
@@ -264,4 +265,55 @@ test('a partly filled jug can block the board, while overnight expiry alone is n
   assert(!projection(g).stock.includes('Whole milk'))
   assert.equal(simulate(g),null)
   assert.equal(g.inventory.milk.qty,0)
+})
+
+test('a sick call at an unattended shop discloses and honors owner cover without extra purchases',()=>{
+  const g=createGame(225)
+  hire(g,'jo')
+  while(g.day<4){
+    assert.equal(openDay(g),null)
+    g.nextIncident=1441
+    tick(g,1200)
+    assert.equal(nextDay(g),null)
+  }
+  startShift(g)
+  g.nextIncident=1441
+  tick(g,120)
+  assert(atBreak(g))
+  const h=g.today.featured!
+  assert.equal(h.owner,0)
+  // Set up a quiet handoff shortly after the live hour. Select the random
+  // incident once, then require the forecast and actual result to match.
+  assert.equal(g.orders.length,0)
+  g.nextIncident=g.time+.25
+  g.nextArrival=g.time+6
+  let found=false
+  for(let i=1;i<=200;i++){
+    g.seed=i*8927
+    const preview=structuredClone(g)
+    preview.time=g.nextIncident
+    triggerIncident(preview)
+    if(preview.event?.id==='sick'){found=true;break}
+  }
+  assert(found)
+  const estimate=projection(g)
+  assert.equal(estimate.cover?.name,'Jo')
+  assert.equal(estimate.empty,undefined)
+  assert.equal(simulate(g),null)
+  assert.equal(g.today.sick?.id,'jo')
+  assert.equal(g.today.sick?.relief,undefined)
+  assert(g.today.served-h.served>25)
+  assert((g.today.lostByReason['Timed out']??0)<3)
+  assert.equal(g.today.sales,estimate.sales)
+  assert.equal(g.today.wages,128)
+  assert(validateGame(g))
+})
+
+test('a forecast warns before an uncovered afternoon if the owner did no work',()=>{
+  const g=createGame(1)
+  hire(g,'jo')
+  schedule(g,'jo',7,10,'barista')
+  startShift(g)
+  tick(g,120)
+  assert.equal(projection(g).empty,600)
 })
