@@ -22,7 +22,18 @@ vec3 localMetal(vec3 p,vec3 n,vec3 ray,float roughness,vec3 tint,vec3 original){
   vec3 hit=projectBar(p,ray,vec3(-3.43,.003,-8.),vec3(6.57,2.83,4.17),.03);
   vec3 lookup=hit-vec3(0.,.276,.278);
   float lod=clamp(5.*roughness*(2.-roughness)-1.,.0,3.);
-  vec3 room=textureLod(counterLight,lookup,lod).rgb;
+  // Preserve the broader, darker silhouettes of the individual window
+  // bays. Brushed sheet scatters much farther across the brush than along
+  // it. Two vertically displaced samples keep the window bars legible.
+  float sheet=smoothstep(.82,.996,n.z)*step(.0,p.y);
+  float windowMip=max(.0,lod-.61*sheet);
+  vec3 room=textureLod(counterLight,lookup,windowMip).rgb;
+  if(sheet>.0){
+    vec3 smear=vec3(.0,(.011+roughness*.21)*length(lookup),.0);
+    vec3 beam=.5*(textureLod(counterLight,lookup+smear,windowMip).rgb+
+                   textureLod(counterLight,lookup-smear,windowMip).rgb);
+    room=mix(room,beam,sheet*.43);
+  }
   vec3 light=room;
   // The splash panel sits 4 mm behind the machine axis. Reproject from
   // the chamber origin for rays that hit the basin, hood or end plates.
@@ -100,8 +111,23 @@ vec3 localMetal(vec3 p,vec3 n,vec3 ray,float roughness,vec3 tint,vec3 original){
     }
     steel+=inner*tint*vec3(1.,.87,.66)*pool*(.035+.8*direct+.21*shine)*brush;
   }else if(back>.0){
-    float shelf=exp(-27.*(p.y-.08));
-    steel+=tint*vec3(.68,.51,.33)*shelf*smoothstep(.0,.12,edge-abs(p.x));
+    // Light bounces off the slotted grate toward the back panel. The
+    // polished rolled edge reflects as a narrow line just above the tray.
+    float shelf=exp(-32.*(p.y-.08));
+    float edgeHit=abs(p.y+ray.y*.079-.087);
+    float foot=1.-smoothstep(.0007,.006+roughness*.016,edgeHit);
+    float inset=smoothstep(.0,.068,edge-abs(p.x));
+    float depth=smoothstep(.078,.151,p.y)*(1.-smoothstep(.262,.318,p.y));
+    float under=1.-smoothstep(.006,.087,groupDistance(p.x+ray.x*.125));
+    steel*=1.-.29*depth-.19*under*smoothstep(.172,.29,p.y);
+    steel+=tint*vec3(.68,.51,.33)*(.71*shelf+.26*foot)*inset;
+  }else if(p.z>.144&&abs(p.x)<edge+.005&&p.y>.33&&p.y<.42&&sheet>.0){
+    // A shallow bronze highlight from the upper guard and an occluded
+    // return below it give the brushed fascia a little depth.
+    float lip=exp(-134.*abs(p.y-.415));
+    float contact=exp(-77.*abs(p.y-.41));
+    steel*=1.-.29*contact;
+    steel+=tint*vec3(.36,.213,.116)*lip;
   }else if(inner>.5&&groupDistance(p.x)<.04&&p.y>.205&&p.y<.26&&p.z>.106&&p.z<.15){
     // Thin silver rim on the underside of the split spout.
     float lip=smoothstep(.39,.98,-n.y);
