@@ -5,7 +5,7 @@ import {collections,validDesign} from '../sim/design'
 import {currentPlan,renovate,renovationQuote} from '../sim/renovation'
 import {contrast,printColors} from './contrast'
 import {book,detail,finishFor,history,replaceScheme} from './history'
-import {logoPalette} from './logoPalette'
+import {houseStyles,logoPalette} from './logoPalette'
 
 test('logo paint repeats across every collection without losing natural finishes or print contrast',()=>{
   for(const {design} of Object.values(collections)){
@@ -61,4 +61,38 @@ test('later renovations charge only bar, upholstery and styling with no duplicat
   assert.equal(renovate(game,next),null)
   assert.equal(game.money,0)
   assert.equal(renovationQuote(game,next).total,0)
+})
+
+test('style previews keep the palette until switched off, then restore the chosen style',()=>{
+  const game=createGame(),color='#7d3747'
+  const plan=currentPlan(game.decor)
+  const original=houseStyles(plan.design,color,[])
+  assert.equal(original.matched,false)
+  const mixed=houseStyles(original.mixed,color,[plan])
+  assert.equal(mixed.active?.name,'Oak & linen')
+  assert.equal(mixed.matched,true)
+  for(const style of mixed.styles){
+    const next=houseStyles(style.design,color,[plan,{...plan,design:original.mixed}])
+    assert.equal(next.active?.name,style.name)
+    assert.equal(next.matched,true)
+    assert.equal(next.mixed.enamel,color)
+    assert.deepEqual(next.original,style.base)
+    assert.deepEqual(houseStyles(style.design,color,[]).original,style.base)
+    assert.equal(houseStyles(next.original,color,[]).matched,false)
+    assert.deepEqual(houseStyles({...style.design,wall:'#aaaaaa'},color,[plan,{...plan,design:style.design}]).original,
+      {...style.base,wall:'#aaaaaa'})
+  }
+})
+
+test('restore custom paint even when matching made it identical to a preset',()=>{
+  const plan=currentPlan(createGame().decor)
+  const color='#7d3747'
+  const custom={...plan,design:{...plan.design,upholstery:'#161711',enamel:'#21ff32'}}
+  const after=logoPalette(custom.design,color)
+  const palette=houseStyles(after,color,[plan,custom])
+  assert.equal(palette.active?.name,'Oak & linen')
+  assert.deepEqual(palette.original,custom.design)
+  assert.deepEqual(houseStyles({...after,corner:14},color,[plan,custom,{...plan,design:after}]).original,
+    {...custom.design,corner:14})
+  assert.equal(houseStyles({...after,ink:'#32effe'},color,[plan,custom]).matched,false)
 })
