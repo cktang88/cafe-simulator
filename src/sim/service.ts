@@ -498,22 +498,25 @@ function splitCounter(g:Game,waiting:Order[],idle:Employee[]):Assignment|undefin
   if(!order||order.preorder||order.patience===48||!Object.keys(order.ingredients).length||
     !cashierJustPaid&&terminalAt(g)>g.time||
     g.orders.some(q=>q.checkoutAt!==undefined))return
-  const employee=idle.find(e=>e.role==='cashier'&&shiftEnd(g,e)>g.time+transaction(g,order,e))
+  const employee=idle.find(e=>e.role==='cashier'&&shiftEnd(g,e)>cashierPaymentAt(g,order,e))
   if(!employee||!g.staff.some(e=>e!==employee&&onDuty(g,e)))return
   return {employee,order,register:true}
 }
 
-function transaction(g:Game,o:Order,e:Employee){
+function cashierPaymentAt(g:Game,o:Order,e:Employee){
   const recall=remembers(g,o,e)
   const readback=recall==='usual'?-.11:recall?.12:0
-  return cents((tillStep(o)+readback)*(trained(e,'counter')?.81:1))
+  // A short readback may finish before the reader has cleared the
+  // preceding check. Both hands and the terminal must be available.
+  const readAt=g.time+cents((tillStep(o)+readback)*(trained(e,'counter')?.81:1))
+  return Math.max(readAt,terminalAt(g))
 }
 
 function workLine(g:Game){
   for(const {employee,order,register} of planStaff(g)){
     if(register){
       order.till={id:employee.id,start:g.time}
-      order.checkoutAt=g.time+transaction(g,order,employee)
+      order.checkoutAt=cashierPaymentAt(g,order,employee)
       delete order.passed
       acknowledged(g,order,false)
     }else start(g,order,employee)
