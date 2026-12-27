@@ -3,7 +3,7 @@ import type {Employee,Game,Product} from '../sim'
 import {drinkStation} from '../sim/equipment'
 import {planStaff,ringing} from '../sim/service'
 import {activeCup,cupRecipe} from './activeCup'
-import {batch,cyl,lathe,line,mat,rod} from './build'
+import {batch,cyl,dispose,lathe,line,mat,rod} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
 import type {Work} from './people'
 import {tray,bowl,whiskTip,whiskAxis} from './workPose'
@@ -117,6 +117,29 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     taken.add(at)
   }
   return jobs
+}
+
+// Sample service time before posing, then attach only the prop the
+// hands are ready to hold. The isolated rig study uses the same path.
+export function beginDuty(root:T.Group,job:CrewJob|undefined,time:number){
+  const data=root.userData
+  data.work=job?.work??'idle'
+  data.workTime=time
+}
+
+export function equipDuty(root:T.Group,job?:CrewJob,held?:T.Group){
+  const {work,workBlend,whiskOffset}=root.userData
+  const p=job?.product
+  if((work==='mix'||work==='brew')&&workBlend>=.89&&p?.temp){
+    if(held?.name!==work+'-'+p.id){
+      if(held)dispose(held)
+      held=crewVessel(work,p)
+      root.add(held)
+    }
+    if(work==='mix'&&whiskOffset)held.getObjectByName('Bamboo whisk')?.position.copy(whiskOffset)
+    return held
+  }
+  if(held)dispose(held)
 }
 
 // The rig solver targets the two edges of the tray or mixing bowl. Build

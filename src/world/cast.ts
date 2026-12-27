@@ -18,7 +18,7 @@ import {dispose as clearSetting} from './build'
 import {footContact} from './footContact'
 import {castClock} from './castClock'
 import {approaches,approachingPickup} from './entrances'
-import {crewJobs,crewVessel,type CrewJob} from './crew'
+import {crewJobs,beginDuty,equipDuty,type CrewJob} from './crew'
 import {staffStep} from './activeCup'
 import {dirtyTables} from './usedDishes'
 import {placeSetting} from './placeSetting'
@@ -709,7 +709,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       if(far&&data.drink&&finishDrink(data.drink,data.visitProgress))dirty=true
     }
     data.seatHeight=a.chair?.height??.48
-    if(a.staff)data.work=a.stage==='waiting'&&a.job?a.job.work:'idle'
+    if(a.staff)beginDuty(root,a.stage==='waiting'?a.job:undefined,g.time)
     if(!visible)return changed
     // A response can also play after closing the slip quickly.
     const answering=!!a.reply&&a.main&&a.stage==='waiting'&&a.replyAge<a.replyLength
@@ -730,22 +730,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     // A still update can be held for an entire exchange on low power.
     data.holdPose=!l.quality||!playing||interrupted
     person.update(playing?Math.min(.51,a.steps):0,a.moving,talk)
-    if(a.staff){
-      const p=a.job?.product
-      if((data.work==='mix'||data.work==='brew')&&data.workBlend>=.89&&p?.temp){
-        if(a.held?.name!==data.work+'-'+p.id){
-          if(a.held)clearSetting(a.held)
-          a.held=crewVessel(data.work,p)
-          root.add(a.held)
-        }
-        if(data.work==='mix'&&data.whiskOffset){
-          a.held.getObjectByName('Bamboo whisk')?.position.copy(data.whiskOffset)
-        }
-      }else if(a.held){
-        clearSetting(a.held)
-        a.held=undefined
-      }
-    }
+    if(a.staff)a.held=equipDuty(root,a.job,a.held)
     a.shadow?.(sidewalk,pose)
     a.steps=0
     return true

@@ -31,7 +31,7 @@ try{
   const {relight}=await import('/src/world/daylight.ts')
   const {createGame,hire,openDay}=await import('/src/sim/index.ts')
   const {barPlan}=await import('/src/sim/barFlow.ts')
-  const {crewJobs,crewVessel}=await import('/src/world/crew.ts')
+  const {crewJobs,beginDuty,equipDuty}=await import('/src/world/crew.ts')
   const {surfaces}=await import('/src/world/interior.ts')
   const {makeBar,makeTea}=await import('/src/world/bar.ts')
   const {barX,barY,teaX,teaY,teaZ,fixtures}=await import('/src/world/shop.ts')
@@ -115,13 +115,9 @@ try{
     l.actors.add(root)
     root.position.set(job.at.x,0,job.at.z)
     root.rotation.y=job.at.yaw
-    root.userData.work=job.work
+    beginDuty(root,job,g.time)
     for(let i=0;i<41;i++)person.update(.033,false,false)
-    let accessory
-    if(job.work==='brew'||job.work==='mix'){
-      accessory=crewVessel(job.work,job.product)
-      root.add(accessory)
-    }
+    const accessory=equipDuty(root,job)
     const {grinder,group,jug}=coffeeAnchors(level,+side)
     const x=kind==='till'?.91:kind==='pack'?1.42:kind==='blend'?-.81:rear?.19:
       barX+(kind==='steam'?jug*(+side?-1:1):kind==='grind'?grinder+.087:group)
