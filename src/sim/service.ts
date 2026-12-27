@@ -263,11 +263,16 @@ export function serveOrder(g: Game, id: string): Result {
     checkouts[partner.id]=(checkouts[partner.id]??0)+1
   }
   const retained = host ? 0 : tips
+  let tipLine=tips?' + '+money(tips)+' tip':''
   if (host && tips) {
     const paid = daily.staffTips ??= {}
     const share=partner&&employee?cents(tips/2):tips
     paid[host.id]=cents((paid[host.id]??0)+share)
-    if(employee&&employee!==host&&tips>share)paid[employee.id]=cents((paid[employee.id]??0)+tips-share)
+    tipLine=' + '+money(share)+' tip for '+host.name.split(' ')[0]
+    if(employee&&employee!==host&&tips>share){
+      paid[employee.id]=cents((paid[employee.id]??0)+tips-share)
+      tipLine+=' + '+money(cents(tips-share))+' tip for '+employee.name.split(' ')[0]
+    }
   }
   g.money = cents(g.money + price + retained)
   daily.sales = cents(daily.sales + price)
@@ -352,7 +357,6 @@ export function serveOrder(g: Game, id: string): Result {
     else g.guests.at(-1)!.feedback=line
   }
   respondToNoise(g)
-  const tipLine = tips ? ' + ' + money(tips) + ' tip' + (partner&&employee?' for the team':host?' for '+host.name.split(' ')[0]:'') : ''
   log(g, `${order.customer} paid ${money(price)}${tipLine}.`, 'sale')
   return null
 }

@@ -115,10 +115,10 @@ test('crew time and tips are independent of the owner’s dial-in',()=>{
   assert.equal(openDay(g),null)
   const twin=reload(g)
   delete twin.today.tasting!.espresso
-  for(const job of [g,twin])tick(job,7.2)
+  for(const job of [g,twin])tick(job,1.6)
   assert.equal(g.orders[0].assigned,'jo')
   assert.deepEqual(g.orders,twin.orders)
-  for(const job of [g,twin])tick(job,4)
+  for(const job of [g,twin])tick(job,6)
   assert.equal(g.today.served,1)
   assert.deepEqual(g.today.staffTips,twin.today.staffTips)
 })

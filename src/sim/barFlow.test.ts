@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {collectAt} from './checkout'
 import {barBatch,barBlocker,barStage,espressoHeads,pouring} from './barFlow'
 import {arrive,bookGroup} from './customers'
-import {defaultHouse,closeDay,createGame,openDay,serveOrder,startBatch,startOrder,validateGame,hire,tick,MINUTES_PER_SECOND} from './index'
+import {defaultHouse,closeDay,createGame,openDay,serveOrder,startBatch,startOrder,validateGame,hire,schedule,tick,MINUTES_PER_SECOND} from './index'
 import {processOrders} from './service'
 import type {Game,Order} from './types'
 
@@ -78,6 +79,9 @@ test('the grinder, group, purge interval and service team are shared across all 
   g.phase='planning'
   assert.equal(hire(g,'jo'),null)
   assert.equal(hire(g,'mei'),null)
+  // Staff the bar with two baristas. The cashier-specific transfer
+  // is covered separately in checkout.test.ts.
+  assert.equal(schedule(g,'mei',7,15,'barista'),null)
   g.phase='open'
   g.time+=2.25
   assert.equal(startOrder(g,a.id),null)
@@ -92,9 +96,15 @@ test('the grinder, group, purge interval and service team are shared across all 
   }
   const loaded=saved(g)
   tick(loaded,(Math.max(...loaded.orders.map(o=>o.readyAt))-loaded.time+.001)/MINUTES_PER_SECOND)
-  assert.equal(loaded.today.served,2)
-  assert.equal(loaded.orders.length,2)
-  assert.equal(loaded.orders[0].status,'ready')
+  assert(loaded.orders.every(q=>q.status==='ready'))
+  assert.equal(loaded.today.served+loaded.orders.length,4)
+  saved(loaded)
+  const last=Math.max(...loaded.orders.map(collectAt))
+  tick(loaded,(last-loaded.time+.001)/MINUTES_PER_SECOND)
+  assert.equal(loaded.today.served,4)
+  assert.equal(loaded.orders.length,0)
+  assert.equal(loaded.today.byEmployee?.jo,1)
+  assert.equal(loaded.today.byEmployee?.mei,1)
   saved(loaded)
 })
 
