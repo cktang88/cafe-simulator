@@ -1,10 +1,12 @@
 // node --import tsx tools/people/check-shifts.mts [seeds] [normal|busy|fast|here|owner|solo|hour]
 // FROM=5 DETAIL=1 TRAFFIC=1 node --import tsx tools/people/check-shifts.mts 5 owner
+// LIVE=1 follows final sales through collection before the report, including owner handoffs.
 // LEGACY=1 checks old saves without a reserved queue. FOLLOW='Jane,Deb' traces the named guests.
 // Advance the actual shop and cast with empty skeleton roots. This measures
 // timing, bookings and routing, including substeps at the highest game speed.
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {liveStep,finishPickup} from '../../src/lastPickup.ts'
 import {fresh} from '../../src/state.ts'
 import {startShift,atBreak,minutesPerSecond} from '../../src/sim/featured.ts'
 import {MINUTES_PER_SECOND} from '../../src/sim/catalog.ts'
@@ -16,6 +18,7 @@ import type {Role} from '../../src/world/people.ts'
 
 const count=Number(process.argv[2]||3)
 const detail=!!process.env.DETAIL
+const watch=!!process.env.LIVE
 const modes=process.argv.slice(3)
 const load=async(id:number,role:Role)=>{
   const root=new T.Group()
@@ -28,7 +31,7 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
  const speed=mode==='fast'?4:1
  const hour=mode==='hour'||mode==='solo'
  const owner=mode==='owner'||mode==='solo'
- const totals={mode,carried:0,carryLate:0,readyAtEnd:0,missing:0,tapped:0,doorSamples:0,closest:1,contact:0,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,friends:0,sat:0,wrongChair:0,peak:0}
+ const totals={mode,finals:0,cut:0,longest:0,carried:0,carryLate:0,readyAtEnd:0,missing:0,tapped:0,doorSamples:0,closest:1,contact:0,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,friends:0,sat:0,wrongChair:0,peak:0}
  for(let seed=+(process.env.FROM||1);seed<=count;seed++){
   const game=fresh(seed).game
   if(!owner)for(const id of ['jo','mei'])hire(game,id)
@@ -55,13 +58,14 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
   // Start through the player's action. The lower-level openDay has no
   // reserved walk-ins and is only representative of older saved games.
   assert.equal(process.env.LEGACY?openDay(game):startShift(game),null)
+  let final:{id:string;start:number;shown?:number;settled:typeof game}|undefined
   let i=0
   for(;i<6000&&game.phase!=='report';i++){
    if(atBreak(game))break
    if(game.event)assert.equal(chooseEvent(game,0),null)
    cast.sync(game.orders.find(o=>o.status==='waiting')??game.orders[0])
    await Promise.resolve()
-   cast.animate(.1,true,speed)
+   cast.animate(.1,true,final?1:speed)
    const find=(name:string,member=0)=>actors.children.find(a=>a.userData.customer===name&&a.userData.member===member)
    const describe=(actor?:T.Object3D)=>actor?[actor.userData.activity,actor.position.x.toFixed(2),actor.position.z.toFixed(2)].join(' '):'missing'
    const live=actors.children.filter(a=>a.userData.family==='guest')
@@ -158,12 +162,42 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
     occupied.add(seat)
     if(q.chairs&&q.chairs[j]!==seat)switched.add(key)
    }
+   if(final){
+    const {id,start,settled}=final
+    const age=(i-start)*.1
+    const hand=live.find(a=>a.visible&&a.userData.carry?.name==='carrying-'+id)
+    const motion=hand?.userData.carry?.userData.collect
+    if(hand&&(!motion||motion.age>=.62))final.shown??=i
+    if(final.shown!==undefined?(i-final.shown)*.1<.8:age<8)continue
+    if(!final.shown){
+      totals.cut++
+      if(detail)console.log(mode,seed,'cut',id,seen.get(id),describe(find(seen.get(id)!)))
+    }
+    totals.longest=Math.max(totals.longest,age)
+    finishPickup(game)
+    assert.deepEqual(game,settled,'watching collection changed the settlement')
+    continue
+   }
    const before=game.orders.slice()
+   let manual:string|undefined
    if(owner){
-    for(const order of before)if(order.status==='ready')assert.equal(serveOrder(game,order.id),null)
+    for(const order of before)if(order.status==='ready'){
+     assert.equal(serveOrder(game,order.id),null)
+     manual=order.id
+    }
     for(const order of before)if(order.status==='waiting'&&!startOrder(game,order.id))break
    }
-   tick(game,speed*.1*minutesPerSecond(game)/MINUTES_PER_SECOND)
+   const interval=speed*.1*minutesPerSecond(game)/MINUTES_PER_SECOND
+   if(watch){
+    const id=manual&&game.phase==='closing'&&!game.orders.length?manual:liveStep(game,interval)?.id
+    if(id){
+     const settled=structuredClone(game)
+     tick(settled,interval)
+     assert.equal(settled.phase,'report')
+     final={id,start:i,settled}
+     totals.finals++
+    }
+   }else tick(game,interval)
    for(const order of before){
     if(game.orders.includes(order)||!game.visits[order.customer])continue
     totals.sales++
