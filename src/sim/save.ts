@@ -1,3 +1,4 @@
+import {onTheWay} from './phone'
 import {utilities,utilityRate,includedHours} from './openCosts'
 import {validDeliveries} from './deliveries'
 import {validBar} from './barFlow'
@@ -380,6 +381,15 @@ function validTicket(g: Game, o: Order): boolean {
   }
   if(drinks&&drinks!==o.party)return false
   if(drinks&&o.takeaway)recipe.cups=drinks
+  if(o.pickupAt!==undefined){
+    const item=o.items[0],p=g.products.find(p=>p.id===item.productId)
+    if(!integer(o.pickupAt,Math.ceil(o.arrivedAt),Math.min(g.closeHour*60,o.arrivedAt+19))||
+      o.pickupAt%5||!o.takeaway||o.party!==3||o.items.length!==1||item.qty!==3||
+      !p||!['bakery','merch','matcha'].includes(p.category)||o.modifier||o.paid!==undefined||
+      o.preorder||o.till||o.missedCall||o.checkoutAt!==undefined||o.passed||
+      o.status==='ready'&&onTheWay(g,o))return false
+  }
+  if(o.status==='packed'&&(!onTheWay(g,o)||o.readyAt!==o.startedAt+o.duration))return false
   if(o.preorder!==undefined){
     const plan=g.preorder,item=o.items[0]
     if(o.preorder!==true||!plan||!o.regular||o.customer!==plan.customer||!o.takeaway||
@@ -406,9 +416,9 @@ function validTicket(g: Game, o: Order): boolean {
       o.status==='making'&&o.remedy!=='remake'&&o.precision===null||o.remedy==='remake'&&o.precision!==null))return false
   if (o.status === 'waiting') return o.assigned === null && o.precision === null && o.startedAt === 0 && o.readyAt === 0
   if (!numeric(o.startedAt,o.arrivedAt,g.time)) return false
-  if (o.status === 'ready') return numeric(o.readyAt,o.startedAt,g.time) &&
+  if (o.status === 'ready'||o.status==='packed') return numeric(o.readyAt,o.startedAt,g.time) &&
     (o.assigned==='player'?(o.precision===null||numeric(o.precision,0,1)):
-      o.precision===null&&o.paid!==undefined&&o.readyAt===o.startedAt+o.duration&&
+      o.precision===null&&(o.paid!==undefined||o.pickupAt!==undefined)&&o.readyAt===o.startedAt+o.duration&&
       g.staff.some(e=>e.id===o.assigned&&(scheduled(g,e,o.startedAt)||o.remedy==='remake'&&
         !resting(g,e)&&(e.hired||g.today.sick?.relief?.id===e.id))))
   return o.status === 'making' && (o.precision===null||o.assigned==='player'&&!!o.bar&&numeric(o.precision,0,1)) && o.readyAt === o.startedAt + o.duration &&

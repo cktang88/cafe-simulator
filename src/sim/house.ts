@@ -1,3 +1,4 @@
+import {onTheWay} from './phone'
 import {clearReady,leaveDishes} from './clearing'
 import {departing} from './party'
 import { floorNotes, focusSpot } from './tables'
@@ -58,7 +59,7 @@ export function atmosphere(g:Game){
     if(action==='call')calls++
     if(action==='laptop')laptops++
   }
-  const queue=g.orders.length
+  const queue=g.orders.reduce((n,o)=>n+Number(!onTheWay(g,o)),0)
   const prep=g.orders.filter(o=>o.status==='making').length
   const reflect=floorNotes(g.decor).reflect
   const voices=((conversations+.32*queue)*(quiet?.51:1)+calls*1.22)*reflect

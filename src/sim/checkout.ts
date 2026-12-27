@@ -1,9 +1,10 @@
+import {callTime} from './phone'
 import {oneHour} from './hourClock'
 import {cents,preferenceRoll} from './common'
 import {amountDue} from './cupCheck'
 import type {Game,Order} from './types'
 
-export const inLine=(o:Order)=>o.status==='waiting'&&o.paid===undefined
+export const inLine=(o:Order)=>o.status==='waiting'&&o.paid===undefined&&o.pickupAt===undefined
 export const atRegister=(o:Order)=>inLine(o)&&o.checkoutAt===undefined
 
 // Selecting a later ticket is for inspection. The person stepping up
@@ -68,7 +69,7 @@ export function acknowledged(g:Game,o:Order,owner:boolean){
 
 export function handedOff(g:Game,o:Order){
   const h=g.today.featured
-  if(!h||h.extended||h.simulated||o.till||o.assigned!=='player')return
+  if(!h||h.extended||h.simulated||o.pickupAt!==undefined||o.till||o.assigned!=='player')return
   h.handoffs++
   h.hold+=Math.max(0,g.time-o.readyAt)
   if(o.precision!==null){
@@ -81,7 +82,7 @@ export function handedOff(g:Game,o:Order){
 // completion so a later change in the music or another order can't
 // retroactively change it. No penalty for a device's mute setting.
 export function missesCall(g:Game,o:Order,noise:number){
-  if(o.remedy||o.concern||o.preorder||o.patience===60||!Object.keys(o.ingredients).length)return false
+  if(o.remedy||o.concern||o.preorder||o.pickupAt!==undefined||o.patience===60||!Object.keys(o.ingredients).length)return false
   const attention=o.activity==='call'?.128:o.activity==='phone'?.048:o.activity==='laptop'?.028:
     o.party>1?.029:o.activity==='read'?.022:.006
   const chance=(attention+Math.max(0,noise-.3)*.042)*(o.engaged?.55:1)
@@ -116,14 +117,15 @@ export function collectAt(o:Order){
     const back=o.readyAt+8.5+6.5*preferenceRoll(o.customer+' '+o.id,625)
     return Math.min(back,(o.calledBackAt??Infinity)+1.35)
   }
-  if(o.assigned!=='player')return o.readyAt+1.05+.21*(o.party-1)+.66*preferenceRoll(o.customer,626)
+  if(o.assigned!=='player')return callTime(o)+1.05+.21*(o.party-1)+.66*preferenceRoll(o.customer,626)
   const concern=o.concern&&!o.remedy
-  return o.readyAt+(concern?12:2.5+(o.party-1)*.4+1.65*preferenceRoll(o.customer,626))
+  return callTime(o)+(concern?12:2.5+(o.party-1)*.4+1.65*preferenceRoll(o.customer,626))
 }
 
 // Waiting for acknowledgement feels longer than watching the barista work.
 // Slow service can influence a review, never cancel an accepted order.
 export function waitPressure(g:Game,o:Order){
+  if(o.pickupAt!==undefined)return Math.max(0,g.time-o.pickupAt-2)/20
   if(inLine(o))return (g.time-o.arrivedAt)/o.patience
   const paid=o.paidAt??o.startedAt
   const line=(paid-o.arrivedAt)/o.patience

@@ -171,6 +171,7 @@ export interface Order {
   party: number
   regular: boolean
   arrivedAt: number
+  pickupAt?: number // a confirmed phone order, payable on collection
   patience: number // minutes willing to wait for someone to take the order
   paid?: number // tender captured at the register, refundable until collection
   paidAt?: number
@@ -180,7 +181,7 @@ export interface Order {
   checkoutAt?: number // cashier has acknowledged this guest and will ring them next
   batchAt?: number // synchronize prep once all the guests in this batch have paid
   precision: number | null // optional manual finish score 0..1
-  status: 'waiting' | 'making' | 'ready'
+  status: 'waiting' | 'making' | 'packed' | 'ready'
   assigned: string | null // null, 'player', or employee id
   duration: number // prep minutes
   startedAt: number

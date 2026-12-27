@@ -99,7 +99,7 @@ test('an extended guest book still recognizes every repeat and never re-rolls a 
       if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
       for(const o of [...g.orders]){
         if(g.event||!g.orders.includes(o))break
-        if(o.status==='making')continue
+        if(o.status==='making'||o.status==='packed'||o.status==='waiting'&&o.pickupAt!==undefined)continue
         if(o.status==='waiting'){
           if(g.orders.filter(q=>q.status==='making').length<3)assert.equal(startOrder(g,o.id),null)
           continue

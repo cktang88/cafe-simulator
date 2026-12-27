@@ -1,6 +1,7 @@
 import {rememberUsual} from './usual'
 import {releasePrints} from './merchRuns'
 import {previousPrint} from './merchPrint'
+import {onTheWay,prepAt} from './phone'
 import {acknowledged,atRegister,callAgain,repeatAt,charge,checkOut,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
 import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
@@ -23,6 +24,7 @@ import { settlePickup } from './preorder'
 import type { Employee, Game, Order, Result } from './types'
 
 export function orderBlocker(g: Game, order: Order): Result {
+  if(order.pickupAt!==undefined&&order.status==='waiting')return 'This pickup is scheduled for the bar.'
   if(order.checkoutAt!==undefined)return 'This guest is already checking out.'
   if (!atRegister(order)) return order.status==='waiting'?'Paid. Prep starts as soon as there’s room.':'Already in progress.'
   if (barBlocker(g,order)) return 'Three tickets in prep. Finish one to start another.'
@@ -51,7 +53,7 @@ function staffMinutes(g: Game, order: Order, employee: Employee, at = g.time): n
 }
 
 function start(g: Game, order: Order, employee?: Employee): void {
-  charge(g,order,!employee)
+  if(order.pickupAt===undefined)charge(g,order,!employee)
   consume(g, order.ingredients)
   for (const item of order.items) {
     const product = g.products.find(p => p.id === item.productId)!
@@ -80,7 +82,8 @@ export function startOrder(g: Game, id: string): Result {
 
 function pullPaid(g:Game){
   for(const o of g.orders){
-    if(o.status!=='waiting'||o.paid===undefined||o.batchAt!==undefined||stockIssue(g,o))continue
+    if(o.status!=='waiting'||o.batchAt!==undefined||stockIssue(g,o))continue
+    if(o.pickupAt!==undefined?g.time<prepAt(o):o.paid===undefined)continue
     if(o.till&&g.staff.some(e=>onDuty(g,e)&&!leavingEarly(g,e)))continue
     if(barBlocker(g,o))break
     start(g,o)
@@ -144,7 +147,7 @@ function removeTicket(g: Game, order: Order): void {
   const employee = employeeOn(g, order)
   // A cup on the pass no longer occupies the barista. Overtime ends
   // at the call, even when the guest takes longer to walk over.
-  const finish=order.status==='ready'?order.readyAt:g.time
+  const finish=order.status==='ready'||order.status==='packed'?order.readyAt:g.time
   if (employee && finish > shiftEnd(g,employee)) {
     spend(g, 'wages', ((finish - shiftEnd(g,employee)) / 60) * employee.wage)
   }
@@ -411,6 +414,7 @@ export function ownerUntil(g:Game,o:Order):number|null {
 
 export function teamPickupAt(g:Game,o:Order){
   if(o.checkoutAt!==undefined||o.batchAt!==undefined)return Infinity
+  if(o.pickupAt!==undefined)return prepAt(o)
   if(o.passed||o.paid!==undefined)return o.arrivedAt
   return ownerUntil(g,o)??pickupAt(o)
 }
@@ -466,7 +470,7 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   let waiting=g.orders.filter(o=>o.status==='waiting'&&o.checkoutAt===undefined&&o.batchAt===undefined&&
     (preview?ownerUntil(g,o)===null:teamPickupAt(g,o)<=g.time)&&!stockIssue(g,o))
   if(!waiting.length)return []
-  const slack=(o:Order)=>o.paid===undefined?o.arrivedAt+o.patience-g.time:Infinity
+  const slack=(o:Order)=>o.pickupAt!==undefined?o.pickupAt-g.time:o.paid===undefined?o.arrivedAt+o.patience-g.time:Infinity
   waiting.sort((a,b)=>{
     const eligible=Number(teamPickupAt(g,a)>g.time)-Number(teamPickupAt(g,b)>g.time)
     if(eligible)return eligible
@@ -525,6 +529,7 @@ export function planStaff(g:Game,preview=false):Assignment[] {
 
 export function processOrders(g: Game): void {
   for (const order of [...g.orders]) {
+    if(order.status==='packed'&&!onTheWay(g,order))order.status='ready'
     if(order.checkoutAt!==undefined&&g.time>=order.checkoutAt)charge(g,order,!order.till)
     if(order.batchAt!==undefined&&g.time>=order.batchAt)delete order.batchAt
     if (order.status === 'making' && g.time >= order.readyAt) {
@@ -534,7 +539,7 @@ export function processOrders(g: Game): void {
         if(crewCheck(g,order,employeeOn(g,order)!))continue
         // Pastries, retail and advance pickups go straight into the
         // waiting customer's hands. Drinks get a call at the pass.
-        if(order.preorder||order.patience===48||!Object.keys(order.ingredients).length){
+        if(order.pickupAt===undefined&&(order.preorder||order.patience===48||!Object.keys(order.ingredients).length)){
           serveOrder(g,order.id)
           continue
         }
@@ -543,7 +548,8 @@ export function processOrders(g: Game): void {
         const issue=quickConcern(g,order,lead,character(order)==='particular')
         if(issue)order.concern=issue
       }
-      if(missesCall(g,order,atmosphere(g).noise))order.missedCall=true
+      if(onTheWay(g,order))order.status='packed'
+      else if(missesCall(g,order,atmosphere(g).noise))order.missedCall=true
     }
     if (atRegister(order) && g.time >= order.arrivedAt + order.patience) lose(g, order, false)
     if(order.status==='ready'&&g.time>=repeatAt(order))callAgain(g,order)

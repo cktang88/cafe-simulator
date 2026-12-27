@@ -1,3 +1,4 @@
+import {pickupTime} from './phone'
 import {sickCall} from './callOut'
 import { assignCompanions, hostPortrait } from './party'
 import { assignSeats } from './tables'
@@ -248,7 +249,7 @@ export function chooseEvent(g: Game, index: number): Result {
   if (error) return error
   // The event pauses time. Recheck availability on resume, particularly
   // when a serialized shift is opened with an incident still on screen.
-  if(response.pickup&&!bookPickup(g,response.pickup))return 'The pickup stock is no longer available.'
+  if(response.pickup&&!bookPickup(g,response.pickup,pickupTime(g)))return 'The pickup stock is no longer available.'
   let charge=response.cost
   if(response.resupply){
     const delivery=handDelivery(g,response.resupply)
@@ -286,7 +287,7 @@ export function chooseEvent(g: Game, index: number): Result {
     if(worker.feedback)worker.feedback='I went to the library when the Wi-Fi went down.'
   }
   if (response.patience) {
-    for (const order of g.orders) if(order.status==='waiting'&&order.paid===undefined)order.patience = Math.max(1, order.patience + response.patience)
+    for (const order of g.orders) if(order.status==='waiting'&&order.paid===undefined&&order.pickupAt===undefined)order.patience = Math.max(1, order.patience + response.patience)
   }
   log(g, `${incident.title} · ${response.label}. ${response.detail}`)
   g.event = null

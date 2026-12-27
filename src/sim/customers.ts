@@ -798,7 +798,7 @@ export function pickupProduct(g:Game,kind:Pickup) {
   const listed=g.products.filter(p=>p.enabled&&p.category===kind&&p.price<=1.35*p.suggested&&available(g,p)>=3)
   return listed.find(p=>p.special)??listed[0]
 }
-export function bookPickup(g:Game,kind:Pickup) {
+export function bookPickup(g:Game,kind:Pickup,pickupAt?:number) {
   const main=pickupProduct(g,kind)
   if(!main)return false
   const quote={
@@ -807,10 +807,10 @@ export function bookPickup(g:Game,kind:Pickup) {
     matcha:'The three matchas for our yoga group, please.',
     merch:'I’m picking up the hotel’s welcome gifts.',
   }[kind]
-  return bookGroup(g,main,kind==='matcha'?'Visitor':'Office run',quote)
+  return bookGroup(g,main,kind==='matcha'?'Visitor':'Office run',quote,pickupAt)
 }
 
-export function bookGroup(g:Game,main:Product,persona:'Visitor'|'Office run',quote:string){
+export function bookGroup(g:Game,main:Product,persona:'Visitor'|'Office run',quote:string,pickupAt?:number){
   if(g.house?.service==='here'&&main.category!=='merch'||g.orders.length>=7||
     !main.enabled||!g.products.includes(main)||available(g,main)<3||main.temp&&freeQty(g,'cups')<3)return false
   const onWay=g.approaching?known.get(g.approaching)?.portrait:undefined
@@ -819,6 +819,7 @@ export function bookGroup(g:Game,main:Product,persona:'Visitor'|'Office run',quo
   const contact=pick(g,fresh.length?fresh:free)
   const visitor={...contact,previous:g.visits[contact.name]}
   const pickup=beginTicket(g,visitor,persona,main,3,true,quote,48)
+  if(pickupAt!==undefined)pickup.pickupAt=pickupAt
   queueTicket(g,pickup,main)
   return true
 }

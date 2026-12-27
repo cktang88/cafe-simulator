@@ -1,6 +1,7 @@
 import {ingredients,MINUTES_PER_SECOND} from './catalog'
 import {distribute} from './footfall'
 import {clamp,log,preferenceRoll} from './common'
+import {callTime} from './phone'
 import {atRegister,awaitingPickup,callAgain,collectAt} from './checkout'
 import {scheduled} from './callOut'
 import {freeQty} from './inventory'
@@ -72,12 +73,12 @@ function work(g:Game,eligible:Set<string>,learned:Set<string>,covering:boolean,l
   for(const o of [...g.orders]){
     if(o.assigned==='player'&&awaitingPickup(g,o)){
       if(o.calledBackAt===undefined){
-        const at=o.readyAt+hold
+        const at=callTime(o)+hold
         if(g.time>=at)callAgain(g,o)
         else due=Math.min(due,at)
       }
     }else if(o.status==='ready'&&o.assigned==='player'&&g.time<collectAt(o)&&!remedies(g,o)){
-      const at=o.readyAt+hold
+      const at=callTime(o)+hold
       if(g.time>=at)serveOrder(g,o.id)
       else due=Math.min(due,at)
     }else if(atRegister(o)&&eligible.has(o.id)&&!o.passed&&(covering||limit.orders>0)){
@@ -88,7 +89,7 @@ function work(g:Game,eligible:Set<string>,learned:Set<string>,covering:boolean,l
   }
   if(!limit.handmade)return due
   for(const o of g.orders){
-    if(o.assigned!=='player'||o.status!=='making'||o.remedy||learned.has(o.id))continue
+    if(o.assigned!=='player'||o.status!=='making'||o.pickupAt!==undefined||o.remedy||learned.has(o.id))continue
     learned.add(o.id)
     if(o.precision===null&&pick(o,341)<h.handmade/h.handoffs){
       scorePrep(g,o.id,clamp(h.skill/h.handmade+(pick(o,408)-.5)*.12,0,1))

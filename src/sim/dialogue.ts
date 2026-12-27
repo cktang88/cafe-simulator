@@ -2,7 +2,8 @@ import {missed,waitPressure} from './checkout'
 import {acknowledgment,brief,familiarVoice,firstVoice,particularRequest} from './voice'
 import {lineRequest} from './round'
 import {recognitionLine,remembers} from './familiar'
-import {cents,clamp,log} from './common'
+import {onTheWay} from './phone'
+import {cents,clamp,formatTime,log} from './common'
 import {cupProblem,followUp,spoken} from './cupCheck'
 import {atmosphere,preferenceRoll} from './house'
 import type {Game,Order,Reply,Result} from './types'
@@ -143,6 +144,8 @@ export function prompts(g:Game,o:Order){
 }
 
 export function guestLine(g:Game,o:Order):string{
+  if(onTheWay(g,o))return o.persona==='Visitor'?'We’ll be there at '+formatTime(o.pickupAt!)+'. All three to go, please.':
+    'I’ll be by at '+formatTime(o.pickupAt!)+'. Could you pack them together?'
   if(o.remedy==='remake')return o.status==='ready'?'That looks much better. Thanks for making a fresh one.':
     hurry(o)?'All right. I’ve got a few minutes.':'Thanks. I’ll wait here for the new one.'
   if(o.remedy==='credit')return hurry(o)?'Thanks. I need to get going.':'All right. Thanks for taking something off.'
@@ -170,6 +173,7 @@ export function guestLine(g:Game,o:Order):string{
 // The spoken response survives a second tap on the same ticket. A new
 // question or a thank-you at pickup replaces that earlier response.
 export function counterLine(g:Game,o:Order){
+  if(onTheWay(g,o))return guestLine(g,o)
   if(o.answer&&!o.missedCall&&!o.remedy&&!cupProblem(g,o,character(o)==='particular'))return o.answer
   return guestLine(g,o)
 }

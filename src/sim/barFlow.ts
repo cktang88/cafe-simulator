@@ -29,11 +29,11 @@ export function barBatch(g:Game,o:Order):Order[]{
 // The register is independent of the number of free machines and hands.
 // Only promise what the kitchen can actually supply, including shared bins.
 export function takeLine(g:Game,o:Order):Order[]{
-  if(o.checkoutAt!==undefined||o.paid!==undefined||o.status!=='waiting'||stockIssue(g,o))return []
+  if(o.pickupAt!==undefined||o.checkoutAt!==undefined||o.paid!==undefined||o.status!=='waiting'||stockIssue(g,o))return []
   const tray:Order[]=[],needs:Order['ingredients']={},shelf:Record<string,number>={}
   for(const q of g.orders){
     if(q.passed&&q!==o)continue
-    if(q.checkoutAt!==undefined||q.paid!==undefined||q.status!=='waiting'||stockIssue(g,q))continue
+    if(q.pickupAt!==undefined||q.checkoutAt!==undefined||q.paid!==undefined||q.status!=='waiting'||stockIssue(g,q))continue
     const combined=merge({...needs},q.ingredients)
     if(shortage(g,combined,false))continue
     const pieces=q.items.filter(i=>!g.products.find(p=>p.id===i.productId)!.temp)

@@ -1,8 +1,12 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
+import {atRegister,heldPayments} from './checkout'
+import {prepAt} from './phone'
+import {takeLine} from './barFlow'
+import {MINUTES_PER_SECOND} from './catalog'
 import {triggerIncident} from './events'
 import {bookPickup,customerPortrait} from './customers'
-import {available,buyStock,chooseEvent,createGame,finishOrder,freeQty,openDay,serveOrder,startOrder,tick,
+import {available,buyStock,chooseEvent,closeDay,createGame,finishOrder,freeQty,hire,openDay,serveOrder,startOrder,tick,
   validateGame,type Game} from './index'
 
 function incident(id:string,setup?:(g:Game)=>void) {
@@ -46,9 +50,37 @@ test('a call ahead creates a real ticket with a quoted price, reserved stock and
       assert.equal(o.ingredients.cups,3)
       assert.equal(freeQty(g,'matcha'),freeQty(initial,'matcha')-9)
     }else assert.equal(available(g,product),product.stock-3)
-    assert.equal(startOrder(g,o.id),null)
+    assert.equal(o.pickupAt,435)
+    assert(!atRegister(o))
+    assert.deepEqual(takeLine(g,g.orders[0]),[g.orders[0]])
+    assert.deepEqual(takeLine(g,o),[])
+    assert.equal(heldPayments(g),0)
+    tick(g,.1)
+    if(category==='matcha'){
+      assert.equal(o.status,'waiting')
+      tick(g,(prepAt(o)-g.time+.01)/MINUTES_PER_SECOND)
+    }
+    assert.equal(o.status,'making')
+    assert(validateGame(g))
     assert.equal(finishOrder(g,o.id,.81),null)
-    assert.equal(serveOrder(g,o.id),null)
+    assert.equal(o.status,'packed')
+    for(const invalid of [{status:'ready'},{pickupAt:undefined},{pickupAt:490},{paid:o.total,paidAt:g.time}]){
+      const broken=structuredClone(g)
+      Object.assign(broken.orders[1],invalid)
+      assert(!validateGame(broken))
+    }
+    assert(serveOrder(g,o.id))
+    assert.equal(g.today.sales,0)
+    assert.equal(heldPayments(g),0)
+    assert(validateGame(g))
+    const reload=JSON.parse(JSON.stringify(g))
+    assert(validateGame(reload))
+    for(const day of [g,reload]){
+      tick(day,(o.pickupAt-day.time)/MINUTES_PER_SECOND)
+      assert.equal(day.orders[1].status,'ready')
+      assert.equal(serveOrder(day,o.id),null)
+    }
+    assert.deepEqual(g,reload)
     assert.equal(g.today.served,1)
     assert.equal(g.today.sales,o.total)
     assert.equal(g.today.byProduct[product.id],3)
@@ -59,6 +91,37 @@ test('a call ahead creates a real ticket with a quoted price, reserved stock and
     assert.equal(initial.orders.length,1)
     assert.equal(initial.today.sales,0)
   }
+})
+
+test('a staff member can set down a phone order before arrival, work the next guest and close without a walkout',()=>{
+  const g=createGame(214)
+  hire(g,'jo')
+  openDay(g)
+  for(let i=0;i<200;i++){
+    g.seed=(i*2654435761)>>>0
+    g.recentIncidents=[]
+    triggerIncident(g)
+    if(g.event?.id==='pastry-box')break
+  }
+  assert.equal(g.event?.id,'pastry-box')
+  assert.equal(chooseEvent(g,0),null)
+  const [walk,caller]=g.orders
+  tick(g,.1)
+  assert.equal(caller.assigned,'jo')
+  tick(g,(caller.readyAt-g.time+.5)/MINUTES_PER_SECOND)
+  assert.equal(caller.status,'packed')
+  assert.equal(walk.assigned,'jo')
+  assert.equal(g.today.sales,0)
+  assert.equal(heldPayments(g),walk.total)
+  assert(validateGame(g))
+  assert.equal(closeDay(g),null)
+  tick(g,240)
+  assert.equal(g.phase,'report')
+  assert(g.time>=caller.pickupAt!)
+  assert.equal(g.today.served,2)
+  assert.equal(g.today.sales,walk.total+caller.total)
+  assert.equal(g.today.lost,0)
+  assert(validateGame(g))
 })
 
 test('a pickup cannot be accepted with a changed quote, missing stock or reserved cups',()=>{
