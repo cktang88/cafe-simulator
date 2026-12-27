@@ -306,8 +306,17 @@ function ShapeGrip({focus,onFocus,grip,task,shape}:Pick<PadProps,'focus'|'onFocu
 function QuickBake({quote,bake}:{quote:ProductionQuote;bake:()=>void}){
   const {units,charge,supplierAt,dawn}=quote
   const buy=useQuote([units,charge,supplierAt].join('/'),bake)
-  return <button type="button" className={supplierAt?'boh-buy':'boh-link'} disabled={!!quote.blocked} {...buy}>
-    <Flame size={16}/>{supplierAt?'Book bake':dawn?'Bake now':'Start oven now'}{charge?' · '+money(charge):''}
+  const price=charge?' · '+money(charge):''
+  if(supplierAt&&quote.readyAt){
+    const times='Delivery '+bellTime(supplierAt)+' · Ready '+bellTime(quote.readyAt)
+    return <button type="button" className="boh-buy boh-book" disabled={!!quote.blocked} {...buy}
+      aria-label={'Book bake'+price} aria-description={units+' pieces · '+times}>
+      <span><Flame size={16}/> Book bake{price}</span>
+      <small>{times}</small>
+    </button>
+  }
+  return <button type="button" className="boh-link" disabled={!!quote.blocked} {...buy}>
+    <Flame size={16}/>{dawn?'Bake now':'Start oven now'}{price}
   </button>
 }
 
@@ -434,8 +443,8 @@ function Oven({game:g,focus,onFocus,run,paused,go,grip}:PadProps){
         {!!quote.packs.length && <p>Buy {quote.packs.map(line=>line.packs+' × '+line.name).join(', ')} · {money(quote.charge)}</p>}
         {!quote.blocked&&quote.charge>0&&<Budget game={g} charge={quote.charge}/>}
         {quote.blocked?<p className="boh-alert">{quote.blocked}</p>:<>
-          {bakeNotes(quote)&&<p>{bakeNotes(quote)}</p>}
-          <p>{bakeReady(quote)}{!morning&&!quote.supplierAt&&' · Pull by hand or leave to auto-unload'}</p>
+          {!quote.supplierAt&&bakeNotes(quote)&&<p>{bakeNotes(quote)}</p>}
+          {!quote.supplierAt&&<p>{bakeReady(quote)}{!morning&&' · Pull by hand or leave to auto-unload'}</p>}
         </>}
         <div className="boh-confirm">
           {quote.supplierAt?<QuickBake quote={quote} bake={accept}/>:focus.load?<>

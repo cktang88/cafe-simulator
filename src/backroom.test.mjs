@@ -150,7 +150,10 @@ test('inventory orders, ready trays and quick bake work on desktop, phone and la
     advance(0)
   })
   const bookingVisible=async()=>{
-    const visible=await page.getByRole('button',{name:'Book bake · $1.80',exact:true}).evaluate(el=>{
+    const booking=page.getByRole('button',{name:'Book bake · $1.80',exact:true})
+    assert.equal(await booking.getAttribute('aria-description'),'6 pieces · Delivery 7:30 AM · Ready 7:44 AM')
+    assert.equal(await booking.locator('small').innerText(),'Delivery 7:30 AM · Ready 7:44 AM')
+    const visible=await booking.evaluate(el=>{
       const r=el.getBoundingClientRect(),s=el.closest('.boh-scroll').getBoundingClientRect()
       return r.top>=s.top-1&&r.bottom<=s.bottom+1&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===el
     })
