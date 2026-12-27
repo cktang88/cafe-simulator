@@ -219,13 +219,16 @@ function App(){
    sound.call(o,()=>g.orders.includes(o))
  }
  const take=()=>{
-   if(!ticket||!atRegister(ticket))return
+   if(!ticket)return
+   const taking=atRegister(ticket)
+   const first=taking?ticket:g.orders.find(o=>atRegister(o)&&!o.passed)
+   if(!first)return
    const before=heldPayments(g),waiting=g.orders.filter(atRegister).length
-   if(change(()=>takeOrders(g,ticket.id))){
+   if(change(()=>takeOrders(g,first.id))){
      const count=waiting-g.orders.filter(atRegister).length
      msg(g.orders.some(o=>o.checkoutAt!==undefined)?'Taking '+count+(count===1?' order':' orders')+' at the till':
        count+(count===1?' order':' orders')+' paid · '+money(heldPayments(g)-before),true)
-     select(g.orders.find(atRegister)?.id??ticket.id)
+     select(taking?g.orders.find(atRegister)?.id??ticket.id:ticket.id)
    }
  }
  const quick=(batch=false)=>{

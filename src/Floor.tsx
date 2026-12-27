@@ -267,8 +267,8 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
    o.remedy==='credit'?<span className="adjusted">25% off one · −{money(discount(o))}</span>:
    o.remedy==='remake'?<span>Fresh cup</span>:until&&!decline?
    <button className="pass-ticket" onClick={()=>pass(o)}><Users size={14}/>Pass to team</button>:
-   all&&!full?<button className="take-line" title={takeTitle} aria-keyshortcuts="A" onClick={take}>
-     <Layers size={13}/>Take all {line.length}
+   (!choosing&&line.length>0||all&&!full)?<button className="take-line" title={takeTitle} aria-keyshortcuts="A" onClick={take}>
+     <Layers size={13}/>{line.length===1?'Take order':'Take all '+line.length}
    </button>:o.status==='waiting'&&next?<button className="in-progress" onClick={()=>select(next.id)}
      title={'Next up · '+next.customer} aria-description={'Show '+next.customer+'’s ticket'}>
      <Coffee size={14}/>{making.length} in prep<ChevronRight size={12}/>
@@ -369,7 +369,10 @@ export function Floor(props:Props){
  const preferred=g.orders.find(order=>ownerUntil(g,order)!==null)
  const choosing=floor&&o&&atRegister(o)
  const tray=choosing&&registerLine(g)[0]===o?barBatch(g,o):[]
- const line=choosing?takeLine(g,o):[]
+ // The till stays within reach when the selected ticket is already on
+ // the bar or waiting at pickup. Don't pull work back from a teammate.
+ const head=choosing?o:floor?g.orders.find(q=>atRegister(q)&&!q.passed):undefined
+ const line=head?takeLine(g,head):[]
  const rail=useRef<HTMLDivElement>(null)
  const position=o?g.orders.indexOf(o):-1
  const nextTicket=(delta:number)=>{

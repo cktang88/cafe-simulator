@@ -28,7 +28,7 @@ export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>v
     ],
     Rush:[
       [Layers,'Start a few together','Press B to start the named tickets. More groups let several espressos pull at once.'],
-      [Coffee,'Take the line','Take all (A) collects payment. More tickets start as the bar clears.'],
+      [Coffee,'Take the line','Press A even while pulling shots. The till takes payments in order as the bar catches up.'],
       [BellRing,'Call for pickup','Names are called when ready. R repeats a call. Shift + Enter serves the pinned ticket.'],
     ],
     Floor:[

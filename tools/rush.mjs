@@ -158,6 +158,16 @@ try{
  await page.locator('.in-progress').tap()
  assert.equal(await selected.innerText(),names[0])
  await review('pulling')
+ // Take a new line without taking your eyes off the extraction or
+ // interrupting the two other groups. Both mouse and keyboard work.
+ await button('Take all 5').tap()
+ assert.deepEqual((await read()).orders,full.orders)
+ assert.equal(await selected.innerText(),names[0])
+ await load(started)
+ await page.locator('.in-progress').tap()
+ await page.keyboard.press('a')
+ assert.deepEqual((await read()).orders,full.orders)
+ assert.equal(await selected.innerText(),names[0])
  tick(started,(Math.max(...started.orders.slice(0,3).map(o=>o.readyAt))-started.time)/MINUTES_PER_SECOND+.005)
  await load(started)
  await review('pickup')
