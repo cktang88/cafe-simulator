@@ -165,7 +165,10 @@ test('a cashier can greet the next party while the barista pulls the first shot'
   const g=line(true)
   const [first,second,third]=g.orders
   const cups=g.inventory.cups.qty,base=g.money
-  tick(g,1.5)
+  tick(g,.44/MINUTES_PER_SECOND)
+  assert.equal(g.orders[0].till,undefined)
+  tick(g,.02/MINUTES_PER_SECOND)
+  assert.equal(first.till?.start,first.arrivedAt+.45)
   assert.equal(first.till?.id,'mei')
   assert.equal(first.paid,undefined)
   assert.equal(first.assigned,null)
@@ -292,3 +295,23 @@ test('taking the line dispatches paid work to the bar while a batch keeps its le
     assert(validateGame(g))
   }
 })
+
+test('a faster cashier cannot pull a later walk-in ahead of the opening lesson',()=>{
+  const g=createGame(164)
+  hire(g,'jo')
+  hire(g,'mei')
+  openDay(g)
+  arrive(g)
+  const [first,second]=g.orders
+  tick(g,1)
+  assert(g.orders.every(o=>atRegister(o)))
+  tick(g,.55)
+  assert.equal(first.till?.id,'mei')
+  assert(atRegister(second))
+  tick(g,(first.checkoutAt!-g.time+.01)/MINUTES_PER_SECOND)
+  assert.equal(first.assigned,'jo')
+  assert.equal(second.till?.id,'mei')
+  assert.equal(second.till?.start,first.paidAt)
+  assert(validateGame(g))
+})
+

@@ -6,6 +6,10 @@ Before opening, go to **Office → Team**. If you already have staff, choose **V
 
 **Hire** books the regular shift. **Rush hire** books three consecutive hours when you expect the most parties per person working, including you. You’ll only see it when it shortens the shift. Once someone covers breakfast, the next suggestion might move to lunch.
 
+### Who takes the next order?
+
+A cashier on shift with a barista or all-rounder greets an ordinary walk-in after 27 simulated seconds. A basic card payment takes about another half minute. Orders for several people take longer to read back. A free barista can begin work on the first drink as the next guest pays. The first lesson, solo work and your selected specials or requests leave you more time to take the ticket yourself. Use **A** for the line or **B** to start several together.
+
 ### Can we afford Jo?
 
 On the starting menu, each item leaves about $4.04 on average after supplies. The café owes $52 in rent. Switch between **Wages only** and **Whole café** to see how many items those costs take to cover.

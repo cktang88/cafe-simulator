@@ -54,7 +54,9 @@ function compare(busy:boolean){
   let gain=0,extraSales=0,labor=0,saved=0,soloMissed=0,cashier=0
   // Compare enough mornings to include both heavy office runs and
   // quieter, smaller orders. Small samples swing on one sold-out drink.
-  const seeds=18, days=seeds*3
+  // In ordinary trade one large party can tip the comparison. Triple
+  // the quiet sample to average out the weather and guest mix.
+  const seeds=busy?18:54, days=seeds*3
   for(let i=0;i<seeds;i++){
     const seed=121+i*673
     const solo=shift(seed,busy,false), team=shift(seed,busy,true)

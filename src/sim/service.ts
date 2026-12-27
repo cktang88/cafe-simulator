@@ -435,7 +435,20 @@ export function teamPickupAt(g:Game,o:Order){
   if(o.checkoutAt!==undefined||o.batchAt!==undefined||o.ownerPrep)return Infinity
   if(o.pickupAt!==undefined)return prepAt(o)
   if(o.passed||o.paid!==undefined)return o.arrivedAt
-  return ownerUntil(g,o)??pickupAt(o)
+  const held=ownerUntil(g,o)
+  if(held!==null)return held
+  // A person stationed on the till can greet arrivals while a second
+  // worker handles the bar. Keep the first lesson and solo service open
+  // for a moment so the player can choose to make the drink.
+  if(o.patience!==60&&g.staff.some(e=>e.role==='cashier'&&onDuty(g,e))&&
+    g.staff.some(e=>e.role!=='cashier'&&onDuty(g,e))){
+    // An arrival during the lesson waits their turn. Switching which
+    // ticket the owner is looking at has no effect on the queue.
+    const first=g.orders.find(atRegister)
+    const lesson=first?.patience===60&&!first.passed?pickupAt(first):0
+    return Math.max(lesson,o.arrivedAt+.45)
+  }
+  return pickupAt(o)
 }
 
 export function passToTeam(g:Game,id:string):Result {
