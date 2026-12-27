@@ -11,6 +11,7 @@ import {packingTools} from './packingTools'
 import {carryOrder} from './carryOrder'
 import {StationMotion} from './stationMotion'
 import {OwnerHand} from './ownerHand'
+import {ownerRound} from './ownerRound'
 import {barX,teaX,toolTask} from './servicePoints'
 import {atCase,watchedStep,watchTicket,type ServiceView} from './serviceView'
 
@@ -21,7 +22,7 @@ const ownerView=(view:ServiceView|'')=>view==='groups'||atCase(view)||view==='be
 // Work in the same local frame as staff IK. The moving props and each
 // order's dated machine bookings stay in charge of contact, including
 // on a frozen frame. There is no extra employee or simulated labour.
-function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:ServiceView){
+function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:ServiceView,place?:T.Vector3){
   const task=toolTask(g,o,j,p)
   const camera=station==='groups'?{x:barX,z:.833,yaw:front}:
     atCase(station)?pastryPlace(task):
@@ -34,6 +35,7 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
   const {tool}=j
   if(task?.setup){
     const milk=!!task.setup.milk
+    if(place)task.setup.target=place
     const setup=setupTools(task.setup,milk?'Chilled milk':'Order check')
     root.add(setup)
     const a=new OwnerHand(root,milk?'handle':'glass',1)
@@ -195,7 +197,8 @@ export function awaitGloves(load=loadServiceGrips,ready=hasServiceGrips){
 export function ownerTools(actors:T.Group,g:Game){
   let held:T.Group|undefined,previous='',sample=-1,end=0
   let run:ReturnType<typeof operator>
-  function clear(){
+  const round=ownerRound(actors,g)
+  function release(){
     const visible=!!held
     if(held)dispose(held)
     previous=''
@@ -203,22 +206,27 @@ export function ownerTools(actors:T.Group,g:Game){
     held=run=undefined
     return visible
   }
+  function clear(){
+    const changed=round.clear()
+    return release()||changed
+  }
   function sync(time:number,station:ServiceView|'',selected?:Order){
     if(!station||!ownerView(station)||!hasServiceGrips())return clear()
     const o=watchTicket(g,selected)
-    if(!o||o.assigned!=='player'||!o.bar)return clear()
+    if(!o||o.status!=='making'||o.assigned!=='player'||!o.bar)return clear()
     const j=watchedStep(o,g.time)
-    if(!j||j.tool==='group'||j.tool==='tea'||j.tool==='filter')return clear()
+    const staged=round.sync(o,station,j)
+    if(!j||j.tool==='group'||j.tool==='tea'||j.tool==='filter')return release()||staged
     const key=[o.id,j.from,j.tool,j.lane,j.cup,station].join('/')
-    if(previous===key&&sample===time)return false
+    if(previous===key&&sample===time)return staged
     if(key!==previous){
       const p=cupRecipe(g,o,j.cup)
-      clear()
-      if(!p)return false
+      release()
+      if(!p)return staged
       previous=key
       held=group(actors)
       held.name='Owner hands'
-      run=operator(held,g,o,j,p,station)
+      run=operator(held,g,o,j,p,station,j.tool==='stage'?round.target(j):undefined)
       end=j.to
       if(j.tool==='finish'||j.tool==='pack'){
         end=Math.min(o.readyAt||j.to,j.to+.22)

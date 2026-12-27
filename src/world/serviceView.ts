@@ -1,4 +1,4 @@
-import type {Game,Order} from '../sim'
+import type {Game,Order,Product} from '../sim'
 import type {CrewJob} from './crew'
 import type {Lens} from './lens'
 import {activeCup,cupRecipe} from './activeCup'
@@ -56,6 +56,12 @@ export function watchedStep(o:Order,time:number){
   return last
 }
 
+export function ownerBench(order:Order,cup:number,p:Product){
+  if(usesBlender(p))return 'motor'
+  if(needsWand(p)||assembleAtBar(order,cup,p))return 'groups'
+  return p.base==='filter'||!p.ingredients.beans&&!p.ingredients.decaf?'bench':'groups'
+}
+
 export function serviceView(g:Game,selected:Order|undefined,duty:Duty):ServiceView{
   const order=watchTicket(g,selected)
   const counter=order&&duty(order)
@@ -80,9 +86,8 @@ export function serviceView(g:Game,selected:Order|undefined,duty:Duty):ServiceVi
     }
     if(step&&(step.tool==='grind'||step.tool==='group'||step.tool==='steam'))return 'groups'
     if(owner&&p){
-      if(usesBlender(p))return 'motor'
-      if(needsWand(p)||assembleAtBar(order,cup,p))return 'groups'
-      if(p.base==='filter'||!p.ingredients.beans&&!p.ingredients.decaf)return 'bench'
+      if(step?.tool==='whisk'&&step.lane)return 'bench'
+      return ownerBench(order,cup,p)
     }
     if(p&&usesBlender(p))return 'blender'
     if(step?.tool==='filter'||step?.tool==='tea'||step?.tool==='whisk'||step?.tool==='assemble')return 'tea'

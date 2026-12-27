@@ -79,6 +79,11 @@ export class StationMotion{
       const {grip,cup,axis,pivot}=this.setup
       if(milk){
         this.setup.pour(t,milk)
+        if(target){
+          // Only move a measured pitcher after the stream stops. Keep
+          // the palm on the handle during the short slide into the row.
+          cup.lerp(this.local(target.x,target.y,target.z),smoothstep(t,.802,1))
+        }
         this.lean=.32
         const size=this.setup.size
         left.place('handle',cup.x+.061*size*cos(jugAngle),cup.y+.064*size,cup.z-.061*size*sin(jugAngle))

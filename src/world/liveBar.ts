@@ -106,7 +106,7 @@ function cupLight(wall:T.Group,shell:T.MeshStandardMaterial,lip:number,base:numb
 // A small service mesh per vessel shape. Keep this out of the frozen
 // counter pass so the floor view never needs a new shadow or room bake
 // for each pump stroke. Liquid rises to the shot line before milk goes in.
-function receivingCup(parent:T.Group,g:Game,p:Product,toGo:boolean,single:boolean,seal?:T.MeshStandardMaterial){
+export function receivingCup(parent:T.Group,g:Game,p:Product,toGo:boolean,single:boolean,seal?:T.MeshStandardMaterial){
   const transfer=single||p.temp==='iced'||p.base==='americano'
   const shot=transfer||p.base==='espresso'
   const paper=toGo&&!transfer

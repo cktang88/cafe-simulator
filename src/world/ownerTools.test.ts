@@ -195,3 +195,58 @@ test('the same gloved wrists seat on moving props from measure to pass without c
   }
   dispose()
 })
+
+test('three measured jugs become three separate drinks, even when the room opens mid-order',()=>{
+  for(const level of [0,1,2]){
+    const {g,o,actors,hands,order,draw,dispose}=fixture()
+    g.equipment.espresso.level=level
+    const jobs=order('latte-hot','cortado-hot','cappuccino-hot')
+    const row=()=>actors.children.filter(c=>c.name.startsWith('Counter '))
+    const midway=(tool:string,cup:number,t=.56)=>{
+      const j=jobs.find(k=>k.cup===cup&&k.tool===tool)!
+      g.time=j.from+(j.to-j.from)*t
+      draw()
+      const props=row()
+      for(let i=0;i<props.length;i++){
+        const a=props[i]
+        assert(a.position.z<=.4)
+        assert.equal(a.userData.order,o.id)
+        for(const b of props.slice(i+1))assert(a.position.distanceTo(b.position)>.157)
+      }
+      return props.map(n=>n.name)
+    }
+    assert.deepEqual(midway('stage',0),[])
+    assert.deepEqual(midway('stage',1),['Counter jug'])
+    assert.deepEqual(midway('stage',2),['Counter jug','Counter jug'])
+    const a=row()[0].getObjectByName('Measured milk')!
+    const b=row()[1].getObjectByName('Measured milk')!
+    assert(a.position.y>b.position.y)
+    assert.deepEqual(midway('grind',0),['Counter jug','Counter jug','Counter jug'])
+    assert.deepEqual(midway('group',0),['Counter jug','Counter jug','Counter jug'])
+    assert.deepEqual(midway('steam',0).sort(),['Counter jug','Counter jug','Counter shot'])
+    assert.deepEqual(midway('finish',0,.94),['Counter jug','Counter jug'])
+    const resting=actors.children.filter(c=>c.name==='Drawn shot')
+    assert.equal(resting.length,[1,2,2][level])
+    for(const shot of resting){
+      assert(shot.getObjectByName('Crema'))
+      assert(shot.position.z<.15)
+    }
+    assert.deepEqual(midway('steam',1).sort(),['Counter finished','Counter jug','Counter shot'])
+    assert(row().some(c=>c.getObjectByName('cup-seal')))
+    const ids=row().map(c=>c.userData.cup).sort()
+    assert.deepEqual(ids,[0,1,2])
+    assert(hands.sync(g.time,'',o))
+    assert.equal(row().length,0)
+    draw()
+    assert.deepEqual(row().map(c=>c.userData.cup).sort(),ids)
+    assert.deepEqual(midway('finish',2),['Counter finished','Counter finished'])
+    g.time=o.readyAt-.01
+    assert(draw()?.getObjectByName('brew-cappuccino-hot'))
+    assert.deepEqual(row().map(c=>c.userData.cup).sort(),[0,1])
+    o.status='ready'
+    draw()
+    assert.equal(row().length,0)
+    dispose()
+    assert.equal(actors.children.length,0)
+  }
+})
