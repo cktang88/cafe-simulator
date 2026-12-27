@@ -1,3 +1,4 @@
+import {pickupMark} from './orderView'
 import {planters,type Greenery} from './planting'
 import { benchSpan, local, seating, type Point, type Pose, type Seat, type LayoutTurns } from './seating'
 
@@ -65,6 +66,17 @@ export class FloorRoutes {
     // Only offer approach points reachable from the public aisle.
     this.flood(this.closest(entry),-1,[])
     for(let i=0;i<count;i++) if(this.parent[i]<0)this.free[i]=0
+  }
+
+  // Keep the centre aisle open for people who still need to pay. Narrow
+  // the waiting area if a lounge chair or rotated table faces the pass.
+  atPass(place:number):Pose{
+    if(!place)return pickupMark
+    const z=-1.49-(place-1)*.623
+    for(const x of [1.14,.94,.78,.63,.51,.402]){
+      if(this.clear({x,z},.235))return {x,z,yaw:-.24-.05*(place%3)}
+    }
+    return {x:.34,z,yaw:-.2}
   }
 
   clear(p:Point,r=clearance,slot=-1) {

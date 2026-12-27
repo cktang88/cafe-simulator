@@ -89,3 +89,15 @@ test('pots never overlap a seat or a table, including rotated booths and corner 
     }
   }
 })
+
+test('the collection area fits beside a full queue, including rotated furniture',()=>{
+  for(const piece of decorCatalog)for(const turns of [0,1,2,3]){
+    const room=new FloorRoutes(Array(12).fill(piece.id),Array(12).fill({turns}))
+    for(let i=0;i<8;i++){
+      const p=room.atPass(i)
+      assert(room.clear(p),JSON.stringify({piece:piece.id,turns,p}))
+      for(let j=0;j<8;j++)assert(distance(p,lane(j))>.51)
+      for(let j=0;j<i;j++)assert(distance(p,room.atPass(j))>.5)
+    }
+  }
+})

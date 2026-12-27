@@ -723,3 +723,31 @@ test('a scheduled departure winds up work without needing a new simulation event
   assert.equal(find('Ana').userData.packing,pickup)
   cast.dispose()
 })
+
+test('paid tickets clear the till while several drinks wait for equipment',async()=>{
+  for(const quality of [false,true]){
+    const g=createGame()
+    openDay(g)
+    const first=g.orders[0]
+    Object.assign(first,{takeaway:true,party:1,paid:first.total,paidAt:g.time})
+    for(let i=1;i<6;i++)g.orders.push({...first,customer:'Visitor '+i,id:'o'+i,portrait:(first.portrait+i)%16})
+    const front=g.orders[5]
+    delete front.paid
+    delete front.paidAt
+    const {cast,find,run}=fixture(g,quality)
+    await run(.1,g.orders[1])
+    assert(distance(find(front.customer).position,lane(0))<.02)
+    assert(distance(find(first.customer).position,pickupMark)<.02)
+    for(const o of g.orders.slice(0,-1)){
+      const p=find(o.customer).position
+      assert(p.x>.31)
+      for(const other of g.orders.filter(q=>q!==o))assert(distance(p,find(other.customer).position)>.5)
+    }
+    // Charging another order must move the person even if no machine is free.
+    front.paid=front.total
+    front.paidAt=g.time
+    await run(8,g.orders[1])
+    assert(distance(find(front.customer).position,lane(0))>.6)
+    cast.dispose()
+  }
+})

@@ -1,4 +1,4 @@
-import {waitPressure} from '../sim/checkout'
+import {atRegister,waitPressure} from '../sim/checkout'
 import {onRota} from '../sim/week'
 import {collectAt,stepToPickup} from './collection'
 import {parting} from './goodbye'
@@ -9,7 +9,7 @@ import {dressGuest} from './wardrobe'
 import {resolveDesign} from '../sim/design'
 import * as T from 'three'
 import {onDuty,type Game,type Order,type Activity,type Reply} from '../sim'
-import {MINUTES_PER_SECOND} from '../sim/catalog'
+import {minutesPerSecond} from '../sim/hourClock'
 import {activityNow,preferenceRoll} from '../sim/house'
 import {character,counterLine} from '../sim/dialogue'
 import {cupProblem} from '../sim/cupCheck'
@@ -209,7 +209,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
         if(a.issue!==concern(o))signature=''
       }
     }
-    const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.assigned+(o.reply??'')+(o.remedy??'')+staffStep(o,g.time)),
+    const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.paid+o.assigned+(o.reply??'')+(o.remedy??'')+staffStep(o,g.time)),
       ...coming.map(o=>'next:'+o.customer),
       ...g.guests.map(q=>q.customer+activityNow(g,q)+(q.shortened?'!':'')),...staff.map(e=>e.id+e.role)].join('|')
     if(!initial && current===signature && now<retryAt)return
@@ -227,28 +227,25 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     // the booked chair and wait for it. Legacy bookings must never take
     // that chair as an alternative while the previous guest is rising.
     for(const q of party)for(const id of q.chairs??[])occupied.add(id)
-    const seatLimit=l.quality?(l.software?6:14):4
-    let bookings=[...tables.values()].reduce((sum,s)=>sum+s.length,0)
     for(const q of party) {
-      if(tables.has(q.customer) || bookings+q.party>seatLimit)continue
+      if(tables.has(q.customer))continue
       const booked=(q.chairs??[]).map(id=>seats.find(s=>s.id===id)).filter((s):s is Seat=>!!s)
       const group=booked.length===q.party?booked:chooseSeats(seats.filter(s=>!occupied.has(s.id)),q.party,g,q.activity)
       if(group.length!==q.party)continue
       for(const s of group)occupied.add(s.id)
       tables.set(q.customer,group)
-      bookings+=group.length
     }
 
     // People who have ordered wait to the side when another person needs
     // the register. Picking a ticket changes attention, never queue order.
-    const waiting=line.filter(o=>o.status==='waiting')
-    const preparing=line.filter(o=>o.status!=='waiting')
-    const aside=waiting.length>0||coming.length>0
+    const waiting=line.filter(atRegister)
+    const priority=(o:Order)=>o.status==='ready'?0:o.status==='making'?1:2
+    const preparing=line.filter(o=>!atRegister(o)).sort((a,b)=>priority(a)-priority(b))
+    const aside=waiting.length>0||coming.length>0||preparing.length>1
     let back=0
     for(const [i,o] of line.entries()){
-      if(i>=(l.quality?8:4) && !people.has(o.customer))continue
-      const checkOut=o.status!=='waiting'&&aside&&preparing[0]===o
-      const place=checkOut?pickup.at:lane(back++)
+      const paid=preparing.indexOf(o)
+      const place=paid>=0&&aside?floor.atPass(paid):lane(back++)
       const goal:Goal={kind:'line',at:place}
       const first=!i && !g.today.served && !g.today.lost
       // A call-ahead, a last-second change of menu or an event can produce
@@ -275,7 +272,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       a.ready=o.status==='ready'
       a.main=o===(selected??line[0])
       a.pastime=undefined
-      if(distance(a,lane(0))<.90)a.pickup=true
+      a.pickup=distance(a,lane(0))<.58||distance(a,pickup.at)<.38
     }
     for(const q of coming){
       if(back>=8)break
@@ -381,7 +378,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       nextStage(a,'lowering')
     } else {
       nextStage(a,'waiting')
-      if(a.goal.kind==='line'&&distance(a,lane(0))<.90)a.pickup=true
+      if(a.goal.kind==='line')a.pickup=distance(a,lane(0))<.58||distance(a,pickup.at)<.38
     }
   }
 
@@ -637,11 +634,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       const grace=Math.min(7,span*.24)
       const pace=1+.132*(preferenceRoll(a.name,62+a.member)-.5)
       data.visitProgress=T.MathUtils.clamp((g.time-guest.since-grace)/(span-grace)*pace,0,1)
-      data.visitRate=MINUTES_PER_SECOND*pace/(span-grace)
+      data.visitRate=minutesPerSecond(g)*pace/(span-grace)
     }else data.visitRate=data.visitProgress=undefined
     const leaving=a.goal.kind==='leave'&&!held
     const work=guest?guest.activity:leaving?data.packing?.prop??a.pastime:undefined
-    const left=guest?(guest.until-g.time)/MINUTES_PER_SECOND:0
+    const left=guest?(guest.until-g.time)/minutesPerSecond(g):0
     if((work==='read'||work==='laptop')&&(leaving||guest&&(guest.shortened||left<4.75))){
       // Stop typing with time for a last sip, then fold the cover and
       // gather it before standing. Interrupted guests do this earlier.
@@ -766,7 +763,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       dialogue=spoken=''
       dirty=true
     }
-    dt=elapsed(g.time,dt,playing,speed)
+    dt=elapsed(g.time,dt,playing,speed,minutesPerSecond(g))
     // A saved order can load before its customer. When the view then
     // moves to pickup, aim the held pose once without advancing the clock.
     const refocus=!lastLens.equals(l.camera.position)&&(!!visitor||nearTill(l.camera.position))

@@ -5,8 +5,8 @@ import {MINUTES_PER_SECOND} from '../sim/catalog'
 // only part of that time, especially on a software GL implementation.
 export function castClock(){
   let last=NaN,debt=0,elapsed=0
-  return (minutes:number,dt:number,playing:boolean,speed?:number)=>{
-    const progress=(minutes-last)/MINUTES_PER_SECOND
+  return (minutes:number,dt:number,playing:boolean,speed?:number,rate=MINUTES_PER_SECOND)=>{
+    const progress=(minutes-last)/rate
     last=minutes
     if(!playing||!dt){
       debt=elapsed=0
