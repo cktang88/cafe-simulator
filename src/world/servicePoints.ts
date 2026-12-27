@@ -22,7 +22,7 @@ export function needsWand(p:Product){
   return p.temp==='hot'&&!!(p.ingredients.milk||p.ingredients.oat)
 }
 export function assembleAtBar(o:Order,cup:number,p:Product){
-  return o.assigned!=='player'&&!!o.assigned&&p.base!=='filter'&&!usesBlender(p)
+  return !!o.assigned&&p.base!=='filter'&&!usesBlender(p)
     &&o.bar?.some(k=>k.cup===cup&&(k.tool==='group'||k.tool==='steam'))
 }
 
@@ -31,7 +31,7 @@ export function assembleAtBar(o:Order,cup:number,p:Product){
 // the aisle to add ice after a shot, or walking a smoothie to the motor.
 export function assemblyPoint(o:Order,j:BarJob,p:Product){
   if(assembleAtBar(o,j.cup,p))return {x:barX+.126-.105*j.lane,y:barY,z:.42}
-  if(o.assigned&&o.assigned!=='player'&&usesBlender(p))return {x:teaX-.736+.105*j.lane,y:teaY,z:teaZ-.272}
+  if(o.assigned&&usesBlender(p))return {x:teaX-.736+.105*j.lane,y:teaY,z:teaZ-.272}
   return {x:teaX+.197-.105*j.lane,y:teaY,z:teaZ-.092}
 }
 

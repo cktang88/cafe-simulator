@@ -57,13 +57,19 @@ test('quick prep follows the selected drink, with a clear view of the other shot
   g.time=o.bar.find(j=>j.tool==='group')!.from+.05
   const free=()=>undefined
   assert.equal(serviceView(g,idle,free),'groups')
-  assert.equal(serviceView(g,other,free),'blender')
+  // The second receipt still waits on the first operator's hands.
+  assert.equal(serviceView(g,other,free),'groups')
+  g.time=other.bar.find(j=>j.tool==='blend')!.from+.05
+  assert.equal(serviceView(g,other,free),'motor')
 })
 
 test('work stays clear of the receipt and controls at phone, tablet and desktop sizes',()=>{
   const points:Record<ServiceView,number[][]>={
     espresso:[[-1.585,1.61,.8],[-1.45,1.29,.33],[-1.97,1.16,.32]],
     groups:[[-1.82,1.21,.17],[-1.32,1.21,.17]],
+    bench:[[.14,1.162,3.59],[-.10,1.385,4.03]],
+    motor:[[-.82,1.43,3.94],[-.596,1.065,3.578]],
+    case:[[1.52,1.43,.29],[1.94,1.28,.45]],
     tea:[[.165,1.49,3.215],[.14,1.065,3.575]],
     blender:[[-.765,1.50,3.215],[-.596,1.065,3.578]],
     till:[[.814,1.50,.833],[.98,1.22,.025]],

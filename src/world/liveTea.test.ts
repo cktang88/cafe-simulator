@@ -190,12 +190,12 @@ test('staff chill espresso beside the group and measure smoothies at the motor',
       assert(at.z>.32&&at.z<.43&&Math.abs(at.x+1.57)<.2)
       assert(Math.abs(at.y-1.036)<.001)
     }else assert(at.z>3.52&&at.z<3.62&&Math.abs(at.x+.81)<.26)
-    // Reuse the same cached glass at the manual station for the owner.
+    // Quick preparation uses the same glass beside the same machine.
     o.assigned='player'
     g.time+=.001
     tea.sync()
     const back=point()
-    assert(Math.abs(back.x-.337)<.001&&Math.abs(back.z-3.758)<.001)
+    assert(back.distanceTo(at)<.001)
     tea.dispose()
   }
 })
@@ -222,7 +222,7 @@ test('hot whisked milk drinks stay by the wand when the staff rig leaves the cam
     o.assigned='player'
     g.time+=.01
     assert(tea.sync())
-    assert(at().z>3.55)
+    assert(at().distanceTo(expected)<.002)
     tea.dispose()
   }
 })

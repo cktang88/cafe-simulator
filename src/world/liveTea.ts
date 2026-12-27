@@ -400,7 +400,7 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
         if(kind==='whisk'){
           // If the camera hides the server or the hands are still
           // arriving, keep the bowl on the same worktop as its pour.
-          const front=!!o.assigned&&o.assigned!=='player'&&needsWand(p)&&!j.lane
+          const front=!!o.assigned&&needsWand(p)&&!j.lane
           if(front){
             const right=g.equipment.espresso.level===2&&o.bar.some(k=>k.tool==='steam'&&k.cup===j.cup&&!k.lane)
             const center=right?.305:g.equipment.espresso.level===2?-.222:.008
