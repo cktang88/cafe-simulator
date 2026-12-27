@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import {join} from './join'
 import {rounded} from './rounded'
 import { barFinishes, type Surface } from './barMaterials.ts'
 
@@ -130,7 +130,6 @@ export class Fixture {
     const rgb = new Float32Array(3*count)
     for(let i=0; i<count; i++) color.toArray(rgb,i*3)
     shape.setAttribute('color',new THREE.BufferAttribute(rgb,3))
-    if (!shape.index) shape.setIndex(new THREE.BufferAttribute(Uint16Array.from({length:count}, (_,i)=>i),1))
     if (!this.parts.has(surface)) this.parts.set(surface,[])
     if(this.carried)shape.userData.carried=this.carried
     this.parts.get(surface)!.push(shape)
@@ -171,11 +170,11 @@ export class Fixture {
   batches() {
     const batches = new Map<Surface,THREE.BufferGeometry>()
     for (const [kind,parts] of this.parts) {
-      const geometry = mergeGeometries(parts)!
+      const geometry = join(parts)!
       let offset=0
       for(const part of parts){
         const tool=part.userData.carried as CarriedTool|undefined
-        const end=offset+part.index!.count
+        const end=offset+(part.index??part.attributes.position).count
         if(tool){
           const sets=geometry.userData.carried??={}
           sets[tool]=[sets[tool]?.[0]??offset,end]

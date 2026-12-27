@@ -2,7 +2,7 @@ import {printingSurface,asset,liveAssets} from '../paint'
 import {scan} from './readiness'
 import * as T from 'three'
 import {rounded} from './rounded'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {join} from './join'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 
@@ -140,8 +140,7 @@ export function batchContacts(root:T.Group){
  })
  for(const list of buckets.values()){
    if(list.length<2)continue
-   const pieces=list.map(mesh=>new T.BufferGeometry().copy(mesh.geometry).applyMatrix4(inverse.clone().multiply(mesh.matrixWorld)))
-   const geometry=mergeGeometries(pieces)
+   const geometry=join(list.map(m=>m.geometry),list.map(m=>inverse.clone().multiply(m.matrixWorld)))
    if(geometry){
      const patch=shape(root,geometry,list[0].material)
      patch.receiveShadow=false
@@ -152,7 +151,6 @@ export function batchContacts(root:T.Group){
        if(mesh.material!==patch.material)mesh.material.dispose()
      }
    }
-   for(const piece of pieces)piece.dispose()
  }
 }
 
@@ -169,30 +167,11 @@ export function batch(root:T.Group,withTint=false){
  })
  for(const [m,list] of buckets){
   if(list.length<2)continue
-  const geos=list.map(mesh=>{
-    // BufferGeometry.clone() constructs a fresh procedural primitive
-    // before replacing every attribute. The batch only needs its buffers.
-    const geo=new T.BufferGeometry().copy(mesh.geometry)
-    // Preserve indexed spheres, gridded plaster, floors and counters. Only
-    // non-indexed bevels need a sequential index to share the same draw.
-    if(!geo.index){
-      const n=geo.attributes.position.count
-      const indices=n>65535?new Uint32Array(n):new Uint16Array(n)
-      for(let i=0;i<n;i++)indices[i]=i
-      geo.setIndex(new T.BufferAttribute(indices,1))
-    }
-    for(const attr of Object.keys(geo.attributes)){
-      if(withTint&&attr==='color'&&m.vertexColors)continue
-      if(!['position','normal','uv'].includes(attr))geo.deleteAttribute(attr)
-    }
-    return geo.applyMatrix4(inv.clone().multiply(mesh.matrixWorld))
-  })
-  const joined=mergeGeometries(geos)
+  const joined=join(list.map(o=>o.geometry),list.map(o=>inv.clone().multiply(o.matrixWorld)))
   if(joined){
     const out=shape(root,joined,m);out.castShadow=list.some(o=>o.castShadow);out.receiveShadow=list.some(o=>o.receiveShadow)
     list.forEach(o=>{o.removeFromParent();o.geometry.dispose()})
   }
-  geos.forEach(o=>o.dispose())
  }
  return root
 }
