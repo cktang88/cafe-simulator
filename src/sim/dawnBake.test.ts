@@ -5,6 +5,7 @@ import {
   productionQuote,setHours,setPar,setRefill,tick,upgradeEquipment,validateGame,type Game,
 } from './index'
 import {openingPlan} from './opening'
+import {atBreak,projection,simulate,startShift} from './featured'
 
 test('dawn timers survive a change of hours, move into service and guard against damaged saves',()=>{
   const g=createGame()
@@ -175,5 +176,29 @@ test('early closing wastes only started trays and prepaid flour reaches tomorrow
   assert.equal(g.inventory.flour.qty,1000)
   assert.equal(g.equipment.oven.condition,100)
   assert.equal(g.batches.length,0)
+  assert.ok(validateGame(g))
+})
+
+test('the live-hour forecast and simulated shift honor a prepaid bake due after the break',()=>{
+  const g=createGame(3)
+  g.inventory.flour={qty:0,par:0,lots:[]}
+  assert.equal(startShift(g),null)
+  tick(g,56/MINUTES_PER_SECOND)
+  const quote=prepare(g,'muffin',2)
+  assert.equal(quote.supplierAt,510)
+  assert.equal(quote.readyAt,532)
+  tick(g,4/MINUTES_PER_SECOND)
+  assert.ok(atBreak(g))
+  const saved=structuredClone(g)
+  const forecast=projection(g)
+  assert.equal(forecast.error,null)
+  assert.deepEqual(g,saved)
+  assert.equal(simulate(g),null)
+  assert.equal(g.today.sales,forecast.sales)
+  assert.equal(g.today.served,forecast.served)
+  assert.equal(g.batches.length,0)
+  assert.equal(g.inventory.flour.qty,1000-12*42)
+  assert.equal(g.equipment.oven.condition,95)
+  assert.equal(g.today.supplies,quote.charge)
   assert.ok(validateGame(g))
 })
