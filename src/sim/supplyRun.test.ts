@@ -58,7 +58,8 @@ test('one low balance, full shelf or revised quote cannot pay for a partial orde
   const receipt=supplyQuote(g,cart)
   assert.equal(receipt.packs,2)
   assert.equal(receipt.cost,12.2)
-  for(const invalid of [{...cart,milk:-1},{...cart,milk:55},{cold:.25},{unknown:1},{},{cold:0}]){
+  const cases:Record<string,number>[]=[{...cart,milk:-1},{...cart,milk:55},{cold:.25},{unknown:1},{},{cold:0}]
+  for(const invalid of cases){
     const q=supplyQuote(g,invalid)
     const before=structuredClone(g)
     assert(q.blocked)
