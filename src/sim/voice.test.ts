@@ -122,3 +122,24 @@ test('a caller hears the promised time and can talk in person on arrival',()=>{
     assert.equal(o.patience,48)
   }
 })
+
+test('a lone guest steps aside without talking about an imaginary line',()=>{
+  const g=createGame(42)
+  openDay(g)
+  const o=g.orders[0]
+  assert.equal(startOrder(g,o.id),null)
+  const second={...o,id:'n',customer:'Ivy',paid:undefined,status:'waiting' as const}
+  for(const takeaway of [true,false]){
+    o.takeaway=takeaway
+    const lines=[]
+    for(let visit=1;visit<=6;visit++){
+      g.regulars[o.customer]=visit
+      assert.doesNotMatch(waitingVoice(g,o,false),/the next person|out of the line/)
+      g.orders.push(second)
+      lines.push(waitingVoice(g,o,false))
+      g.orders.pop()
+    }
+    assert.match(lines.join(' '),/the next person|out of the line/)
+  }
+})
+

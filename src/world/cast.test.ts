@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import * as T from 'three'
-import {createGame,hire,openDay,type Game,type Order} from '../sim'
+import {createGame,hire,openDay,startOrder,type Game,type Order} from '../sim'
 import {bookPickup} from '../sim/customers'
 import {tick} from '../sim/game'
 import {resolveDesign} from '../sim/design'
@@ -44,6 +44,21 @@ function fixture(g:Game=createGame(),quality=true,rigs='fmfmfmfmfmfmfmfm') {
   }
   return {cast,g,actors,arrivals,departures,seen,find,run,seats,camera}
 }
+
+test('the first customer clears the till after paying, even on an empty floor',async()=>{
+  const {g,cast,find,run}=fixture(createGame(42))
+  openDay(g)
+  const [o]=g.orders
+  await run(.4,o)
+  const lead=find(o.customer)
+  assert(distance(lead.position,lane(0))<.1)
+  assert.equal(startOrder(g,o.id),null)
+  await run(2.6,o)
+  assert.equal(lead,find(o.customer))
+  assert(distance(lead.position,pickupMark)<.1)
+  assert(distance(lead.position,lane(0))>.57)
+  cast.dispose()
+})
 
 test('a scheduled caller walks to the pass with the same actor while a walk-in stays at the register',async()=>{
   const {g,cast,find,run}=fixture()

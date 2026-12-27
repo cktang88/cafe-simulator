@@ -26,7 +26,7 @@ export function lookAlongPass(actors:Group,customer:string){
 }
 
 // The customer collecting a drink stands one place to the right of the
-// till when someone else is ordering. Use the actual pose, not ticket
+// till after they pay. Use the actual pose, not ticket
 // status. They can still be at the register while the clock is paused.
 // Two fixed views keep the room cache valid through walking and idle poses.
 export function pickupSide(actors:Group,customer:string){

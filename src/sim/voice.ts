@@ -1,4 +1,5 @@
 import {preferenceRoll} from './common'
+import {inLine} from './checkout'
 import type {Game,Order} from './types'
 
 // Rehearse the same words at the till, in subtitles and after a reload.
@@ -223,14 +224,16 @@ export function waitingVoice(g:Game,o:Order,late:boolean){
     'I’ll be right here, thanks.', 'I’ll be right here. Let me check something.',
     'Just letting them know where I am.', 'I’ll listen out for my name.',
   ],815)
+  const others=g.orders.some(q=>q!==o&&inLine(q))
   if(o.takeaway)return wording(g,o,[
     'I’ll be over by the pickup counter.', 'I’ll step out of the way.',
     'Thanks. I’ll listen out for my name.', 'I’ll wait over here.',
-    'Let me get out of the line.', 'Thanks, I’ll keep an eye out.',
+    others?'Let me get out of the line.':'I’ll wait by the counter, thanks.', 'Thanks, I’ll keep an eye out.',
   ],816)
   return wording(g,o,[
     'I’ll keep an eye on my table.', 'I’ll be just over here.', 'Thanks, I’ll wait at the end.',
-    'I’ll come back when you call.', 'I’ll let the next person through.', 'I’ll wait over here, thanks.',
+    'I’ll come back when you call.', others?'I’ll let the next person through.':'I’ll wait for my name.',
+    'I’ll wait over here, thanks.',
   ],817)
 }
 

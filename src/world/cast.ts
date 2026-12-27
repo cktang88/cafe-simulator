@@ -243,16 +243,15 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       tables.set(q.customer,group)
     }
 
-    // People who have ordered wait to the side when another person needs
-    // the register. Picking a ticket changes attention, never queue order.
+    // Paid guests step over to pickup even before the next guest arrives.
+    // Picking a ticket changes attention, never queue order.
     const waiting=registerLine(g)
     const priority=(o:Order)=>o.status==='ready'?0:o.status==='making'?1:2
     const preparing=line.filter(o=>!inLine(o)).sort((a,b)=>priority(a)-priority(b))
-    const aside=waiting.length>0||coming.length>0||preparing.length>1
     let back=waiting.length
     for(const [i,o] of line.entries()){
       const paid=preparing.indexOf(o)
-      const place=paid>=0&&aside?floor.atPass(paid):lane(paid<0?waiting.indexOf(o):back++)
+      const place=paid>=0?floor.atPass(paid):lane(waiting.indexOf(o))
       const goal:Goal={kind:'line',at:place}
       const first=!i && !g.today.served && !g.today.lost
       // A call-ahead, a last-second change of menu or an event can produce
@@ -367,7 +366,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
         a.person.root.add(item)
       }
     }
-    stand.sync(selected,aside?preparing[0]:undefined,paid)
+    stand.sync(selected,preparing[0],paid)
     initial=false
     dirty=true
   }
