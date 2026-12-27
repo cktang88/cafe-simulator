@@ -373,8 +373,8 @@ export function serveOrder(g: Game, id: string): Result {
   settlePickup(g,order,rating)
   if (!order.takeaway) {
     let activity=order.activity??(order.party>1?'chat':'break')
-    const base=seatingTime(order.persona,activity,random(rng))
-    const until=seatUntil(g,order.customer,Math.min(order.tableLimit||180,base*focusSpot(g,order,0).stay))
+    const stay=seatingTime(order.persona,activity,random(rng),order.tableLimit,focusSpot(g,order,0).stay)
+    const until=seatUntil(g,order.customer,stay)
     if(activity==='laptop'&&until-g.time<20||activity==='read'&&until-g.time<12)activity='break'
     const side=product.temp?order.items.slice(1).find(item=>g.products.some(p=>p.id===item.productId&&p.category==='bakery')):undefined
     g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createGame,defaultHouse,setHouse,allowsLaptops,activityNow,atmosphere,validateGame} from './index'
-import {respondToNoise} from './house'
+import {respondToNoise,seatingTime} from './house'
 import type {Guest} from './types'
 
 test('posted rules persist and old saves retain normal service',()=>{
@@ -235,4 +235,12 @@ test('a call ended by the owner cannot resume when posted rules change',()=>{
   assert.equal(atmosphere(g).calls,0)
   setHouse(g,{calls:'inside'})
   assert.equal(activityNow(g,caller),'phone')
+})
+
+test('a short visit includes time to carry a cup, with table limits applied after comfort',()=>{
+  assert.equal(seatingTime('Commuter','break',0,0,.83),15)
+  assert.equal(seatingTime('Shift worker','break',.15),15)
+  assert.equal(seatingTime('Commuter','break',1),14*1.4)
+  assert.equal(seatingTime('Freelancer','laptop',1,45,1.09),45)
+  assert.ok(seatingTime('Student','laptop',.5,90,.62)<seatingTime('Student','laptop',.5,90,1.09))
 })

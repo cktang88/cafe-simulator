@@ -83,12 +83,15 @@ export function intention(g:Game,name:string,persona:string,party:number):Activi
 
 // Guests who came to work care most about conversation volume. Friends
 // usually stay longer than the same people dropping in for a quick cup.
-export function seatingTime(persona:string,activity:Activity,variation:number,tableLimit=0){
+export function seatingTime(persona:string,activity:Activity,variation:number,tableLimit=0,comfort=1){
   const base=activity==='laptop'?(persona==='Freelancer'?98:78):
     activity==='chat'?41:activity==='read'?48:activity==='phone'?23:
     persona==='Commuter'||persona==='Shift worker'?14:31
-  const stay=base*(.65+variation*.75)
-  return Math.min(stay,tableLimit||180)
+  const stay=base*(.65+variation*.75)*comfort
+  // The visit starts at collection. Even a quick break needs time to
+  // carry the tray across a full room, pull out a chair and drink.
+  // Use the same minimum in live play and simulations through closing.
+  return Math.min(Math.max(15,stay),tableLimit||180)
 }
 
 // Allow someone handed a ceramic cup a few minutes to finish it. Otherwise
