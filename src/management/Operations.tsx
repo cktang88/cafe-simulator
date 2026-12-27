@@ -255,7 +255,7 @@ export function Staff({game, change, go}: PanelProps) {
       <strong>{cash(projectedWages(game))} wages</strong>
       <LinkButton onClick={()=>go('hours')}>{timeLabel(game.openHour)} – {timeLabel(game.closeHour)}</LinkButton>
     </div>
-    <p className="mg-copy">{game.phase==='planning' ? 'Daily shifts, paid at close. Staff keep their tips.' :
+    <p className="mg-copy">{game.phase==='planning' ? 'Daily shifts, paid at close. Staff keep tips and earn overtime on late tickets.' :
       'Change shifts and hire before opening. Staff earn overtime to finish tickets.'}</p>
     {remaining!==null && remaining<0 && <button type="button" className="mg-link mg-warn" onClick={()=>go('finance')}>
       {cash(-remaining)} over today’s budget · Review

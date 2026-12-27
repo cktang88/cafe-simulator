@@ -22,7 +22,7 @@
 .mg .applicant-heading{display:flex;flex-wrap:wrap;gap:3px 15px;align-items:baseline;justify-content:space-between}
 .mg .applicant-heading .mg-warn{color:var(--mg-clay)}
 .mg .applicant .hire-options{display:flex;gap:7px;min-width:0;align-self:end}
-.ledger .mg .applicant .hire-options .mg-primary{display:flex;min-width:0;align-self:stretch;flex:1 1 0;flex-direction:column;gap:1px;padding:7px 3px;font-size:12px;line-height:1.26;font-weight:530}
+.ledger .mg .applicant .hire-options .mg-primary{display:flex;min-width:0;align-self:stretch;flex:1 1 0;flex-direction:column;gap:1px;padding:7px 3px;font-size:12px;line-height:1.26;font-weight:530;scroll-margin-block:10px}
 .ledger .mg .applicant .hire-options b{font-size:13px;font-weight:750}
 .ledger .mg .applicant .hire-options [data-rush]{background:#ac6e2710;border-color:#93694488;outline-color:#9b733a3d;color:#6b482b}
 .ledger .mg .applicant .hire-options [data-rush]:hover{color:var(--leaf);background:#7f4b29}
