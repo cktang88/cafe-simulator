@@ -2,6 +2,8 @@
 
 ![Eight real-time Three.js views of the café crew preparing a check](studies/staff.webp)
 
+During service, choose **Watch bar** or press **V**. The camera follows the station working on the selected ticket. If that customer is still in line, it shows a drink in progress. Select another ticket to follow its preparation, or pause for a closer look. Choose **Counter**, press **V** again or press **Esc** to face the guests.
+
 The room follows the active step for each member of staff. A pump, tea basket, filter or blender can run while the operator starts another cup. A free cashier can box a croissant during extraction. Working alone, the barista reserves it before moving to the drinks. Taking payment takes priority over helping at the display. See the [equipment guide](bar.md) for the machine capacities and timings.
 
 ## What to watch
@@ -41,6 +43,8 @@ SHADOWS=1 OUT=frames/room node --import tsx tools/people/work-floor.mjs \
 ```
 
 The bench tool loads the relevant equipment and one actor. The room tool loads the complete café and supports `LOW=1` for the reduced-power path. Both hold a selected point in a scheduled step to let movements settle. Use a running shift to assess the timing between steps.
+
+To test the actual controls, run `npm run build` followed by `PHONE=1 node --import tsx tools/watch-bar.mjs`. This restores two paused shifts, one with a barista steaming milk and one with three shots pulling together, using the worker and main-thread renderers respectively. It switches cameras, changes the selected ticket, checks the saved orders and clock, and writes screenshots to `frames/watch-bar`.
 
 ## Visual references
 
