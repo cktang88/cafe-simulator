@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {barBatch,barBlocker,barStage,espressoHeads,pouring} from './barFlow'
-import {arrive} from './customers'
+import {arrive,bookGroup} from './customers'
 import {defaultHouse,closeDay,createGame,openDay,serveOrder,startBatch,startOrder,validateGame,hire,tick,MINUTES_PER_SECOND} from './index'
 import {processOrders} from './service'
 import type {Game,Order} from './types'
 
 function counter(heads=1){
-  const g=createGame(1)
+  const g=createGame(164) // Three normal espressos, followed by one decaf.
   g.equipment.espresso.level=heads-1
   openDay(g)
   g.orders=[]
@@ -130,5 +130,29 @@ test('a passed check is not grabbed from the team by an owner batch',()=>{
   assert.equal(startBatch(g,a.id),null)
   assert.equal(b.assigned,null)
   assert.equal(b.status,'waiting')
+  saved(g)
+})
+
+test('a red eye reserves a full pour-over and a separate espresso extraction',()=>{
+  const g=createGame(112)
+  openDay(g)
+  const p=g.products.find(p=>p.id==='filter-hot')!
+  p.enabled=true
+  assert(bookGroup(g,p,'Office run','Three red eyes, please.'))
+  const order=g.orders.at(-1)!
+  order.modifier='Extra shot'
+  order.total+=order.party
+  order.ingredients.beans+=9*order.party
+  const beans=g.inventory.beans.qty
+  assert.equal(startOrder(g,order.id),null)
+  assert.equal(beans-g.inventory.beans.qty,75)
+  const jobs=order.bar!
+  for(let cup=0;cup<3;cup++){
+    const work=jobs.filter(j=>j.cup===cup)
+    assert.deepEqual(work.map(j=>j.tool),['grind','filter','grind','group','finish'])
+    assert(work[1].to-work[1].from>=2.39)
+    assert(work[3].to-work[3].from>=.46)
+    assert(work[1].to<=work[2].from)
+  }
   saved(g)
 })

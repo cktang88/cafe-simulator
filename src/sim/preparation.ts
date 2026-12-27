@@ -37,7 +37,7 @@ export function preparation(p:Product, order: Pick<Order,'modifier'|'takeaway'>)
     return s
   }
 
-  const beans=((a.beans||a.decaf)||0)+(modifier==='Extra shot'?9:0)
+  const beans=((a.beans||a.decaf)||0)+(modifier==='Extra shot'&&base!=='filter'?9:0)
   const blended=base==='smoothie'||base==='frappe'
   const milk=a.milk||a.oat
   const dairy=a.oat||modifier==='Oat milk'?'oat milk':'milk'
@@ -45,7 +45,7 @@ export function preparation(p:Product, order: Pick<Order,'modifier'|'takeaway'>)
   const water=(amount:number)=>liquid('water',step('pour','Add water',iced?'Pour cold water slowly and leave room for ice.':'Keep the crema intact as you pour.',amount,'ml',0,amount*1.5,Math.round(amount*.14)))
   if(beans){
     const decaf=a.decaf||modifier==='Decaf'
-    s.push(step('dose',decaf?'Weigh decaf':'Weigh the grounds',base==='filter'?'Use a medium grind for an even drawdown.':modifier==='Extra shot'?'Prepare an extra single shot alongside the double.':'Level the bed, then tamp it flat.',beans,'g',0,Math.round(beans*1.5),1.5))
+    s.push(step('dose',decaf?'Weigh decaf':'Weigh the grounds',base==='filter'?(modifier==='Extra shot'?'Medium grind for the filter. Pull a separate 9 g single.':'Use a medium grind for an even drawdown.'):modifier==='Extra shot'?'Prepare an extra single shot alongside the double.':'Level the bed, then tamp it flat.',beans,'g',0,Math.round(beans*1.5),1.5))
     if(base==='filter'){
       s.push(step('brew','Bloom the coffee','Wet all the grounds to release trapped gas.',35,'s',0,64,6))
       s.push(step('pour','Finish the pour','Pour slowly in circles, working from the center.',255,'ml',80,350,23))

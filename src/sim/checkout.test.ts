@@ -8,7 +8,7 @@ import {closeDay,createGame,defaultHouse,dismissOrder,MINUTES_PER_SECOND,openDay
   serveOrder,startBatch,startOrder,takeOrders,tick,validateGame} from './index'
 
 function line(){
-  const g=createGame(1)
+  const g=createGame(164)
   openDay(g)
   g.orders=[]
   g.house={...defaultHouse,service:'takeaway'}

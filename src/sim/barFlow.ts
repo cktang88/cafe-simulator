@@ -58,7 +58,7 @@ function lanes(g:Game,tool:Tool){
     default:return 1
   }
 }
-function tasks(g:Game,o:Order,replacement:boolean){
+function tasks(g:Game,o:Order,replacement:boolean,legacyFilter=false){
   const steps:Step[]=[]
   let cup=0
   const add=(tool:Tool,minutes:number)=>steps.push({tool,minutes,cup})
@@ -66,7 +66,13 @@ function tasks(g:Game,o:Order,replacement:boolean){
     if(!p.temp){add('pack',.32);return}
     const a=p.ingredients
     if(p.base==='filter'){
-      add('grind',.17);add('filter',.65)
+      // Bloom, slow circular pour, then draw down the entire cone. A red
+      // eye gets a separate, finely ground 9 g single through a group.
+      add('grind',.17);add('filter',legacyFilter?.65:2.4)
+      if(!legacyFilter&&modifier==='Extra shot'){
+        add('grind',.21)
+        add('group',28/60)
+      }
     }else if(a.beans||a.decaf){
       // The menu uses an 18g double. A second check gets a new basket,
       // even on a split-spout portafilter. Extra shot is a separate single.
@@ -182,7 +188,9 @@ export function validBar(g:Game){
   for(const o of g.orders){
     if(o.bar===undefined)continue
     if(o.status!=='making'||!Array.isArray(o.bar))return false
-    const steps=tasks(g,o,o.remedy==='remake')
+    // Do not invalidate a shift saved while a shorter legacy brew was running.
+    const oldFilter=o.bar.some(j=>j?.tool==='filter'&&j.to===j.from+.65)
+    const steps=tasks(g,o,o.remedy==='remake',oldFilter)
     if(steps.length!==o.bar.length)return false
     const ends:number[]=[]
     for(const [i,j] of o.bar.entries()){

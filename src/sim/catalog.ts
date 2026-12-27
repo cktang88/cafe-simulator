@@ -73,7 +73,7 @@ export const bases: Base[] = [
   drink('flat-white', 'Flat white', 'coffee', 4.5, 3.1, {beans:18, milk:140}),
   drink('mocha', 'Mocha', 'coffee', 5.25, 3.8, {beans:18, milk:180, cocoa:12, sugar:8}),
   drink('cortado', 'Cortado', 'coffee', 4, 2.8, {beans:18, milk:55}, hot),
-  drink('filter', 'Filter coffee', 'coffee', 3.25, 1, {beans:16}),
+  drink('filter', 'Filter coffee', 'coffee', 3.25, 2.8, {beans:16}),
   drink('cold-brew', 'Cold brew', 'coffee', 4.75, 1.2, {cold:120}, iced),
   drink('frappe', 'Frappé', 'coffee', 5.75, 4.3, {beans:18, milk:140, syrup:18}, iced),
   drink('matcha', 'Matcha latte', 'matcha', 5.5, 3.7, {matcha:3, milk:190}),

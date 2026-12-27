@@ -19,6 +19,8 @@ test('Every menu variant has a short, achievable preparation with a useful near 
 })
 test('Counter requests affect the actual barista controls',()=>{
   assert.equal(steps('latte-hot','Extra shot')[0].target,27)
+  assert.equal(steps('filter-hot','Extra shot')[0].target,16)
+  assert.match(steps('filter-hot','Extra shot')[0].hint,/separate 9 g/)
   assert.match(steps('latte-hot','Decaf')[0].label,/decaf/i)
   assert.equal(steps('latte-hot','Extra hot')[2].target,70)
   assert.match(steps('latte-hot','Oat milk')[2].label,/oat/)
