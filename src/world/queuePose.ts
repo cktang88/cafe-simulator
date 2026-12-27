@@ -315,7 +315,10 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     listen=listening?listen+dt:0
     const atRest=listening&&(data.holdPose||listen>1.63+habit)
     fold=step(fold,atRest&&pace<.24?1:together&&pace>=.36&&pace<.81?1-released:0)
-    clasp=step(clasp,atRest&&pace>.53?1:together&&pace<.36?1-released:0)
+    // A quieter customer often keeps the same low clasp until they
+    // reach for the drink. Offset one elbow from the counter edge.
+    const collecting=data.atPass&&data.ready&&!data.checking&&pace>.53&&pace<.82&&habit>.25
+    clasp=step(clasp,collecting||atRest&&pace>.53?1:together&&pace<.36?1-released:0)
     pocket=step(pocket,quiet&&pace>=.81?1-released:0)
     speak=step(speak,(1-check)*Math.max(issue,data.reply?engaged?talk:0:speaking))
 
@@ -329,7 +332,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     // A voice at the far end of the pickup shelf draws the shoulders
     // partway around. Leave both feet in line and the next guest clear.
     called=step(called,data.atPass?1:0)
-    const twist=T.MathUtils.lerp(turn,.213,called)
+    const twist=T.MathUtils.lerp(turn,.213+.146*clasp,called)
     shoulders.rotateX(weight*(.053*sin(.627*t)+twist*(1-.52*fold-.65*clasp)*(1-.82*call)+.084*speak*dominant-.107*call))
     const glanceUp=smoothstep(sin(t*(.812+.403*pace)),readingOrder?.944:.72,.984)
     if(call>.001){
