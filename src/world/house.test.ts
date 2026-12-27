@@ -23,6 +23,15 @@ test('Entrance leaf transforms and shop bounce light match every décor palette'
    const g=createGame()
    g.decor.theme=theme
    root.add(architecture(m,dynamic),fixtures(m,g))
+   assert.equal(m.plaster.shadowSide,T.DoubleSide)
+   assert.equal(m.panels.shadowSide,T.DoubleSide)
+   root.updateMatrixWorld(true)
+   for(const x of [-4.55,-1.38,1.38,4.55]){
+     // An exterior sun ray just under the floor must still hit the masonry.
+     const ray=new T.Raycaster(new T.Vector3(x,-.018,-7.8),new T.Vector3(0,0,-1),0,.45)
+     assert(ray.intersectObject(root,true).some(hit=>(hit.object as T.Mesh).material===m.plaster),
+       theme+' has unsealed masonry at x='+x)
+   }
    assert.equal(dynamic.getObjectByName('entrance')?.children.length,2)
    assert.equal(staticMeshes(dynamic).length,0,'hinged objects are not baked')
    assert(applyAOBytes(root,bytes),theme+' bake is stale')

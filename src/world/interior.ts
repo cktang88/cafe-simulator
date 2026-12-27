@@ -88,7 +88,9 @@ function arch(g:T.Group,detail:T.Group,m:Palette,x:number,z:number,w:number,door
  }
  if(!door){
    for(const f of m.design.mullions==='single'?[]:m.design.mullions==='grid'?[.25,.5,.75]:[.4,.765])box(pane,sash,0,sill+(top-sill)*f,0,w,.036,.055)
-   box(a,m.panels,0,sill/2,-.075,w,sill,.24)
+   // Run the panel below the flooring. When the sun is near grazing,
+   // filtered back-face shadow samples can see under a flush wall.
+   box(a,m.panels,0,(sill-.09)/2,-.075,w,sill+.09,.24)
    box(a,m.trim,0,sill,.012,w+.16,.098,.38,.012)
    box(a,m.wood,0,sill+.059,.021,w+.2,.032,.415,.008)
    for(let j=0;j<3;j++)box(a,m.trim,(j-1)*r*.6,.35,.064,r*.55,.51,.034)
@@ -129,6 +131,11 @@ export function doorway(m:Palette){
 
 export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  const g=new T.Group()
+ // Thick masonry occludes from its outside face as well as the room
+ // side. Shadow filtering at a return must not sample sun through a
+ // solid wall onto the top edge of the skirting or sill.
+ m.plaster.shadowSide=T.DoubleSide
+ m.panels.shadowSide=T.DoubleSide
  grid(g,m.floor,0,0,-1.85,10,12.3,-Math.PI/2)
  const ceilingMat=overhead(m.design)
  // Keep separate, identically batched beam profiles across every collection.
@@ -152,18 +159,19 @@ export function architecture(m:Palette,dynamic?:T.Group,brand?:Brand){
  for(const side of [-1,1]){
   arch(front,transoms,m,side*2.9,0,2.4)
   for(const [x,w] of [[1.38,.68],[4.55,.94]]){
-    box(front,m.plaster,side*x,ceiling/2,-.12,w,ceiling,.24)
-    for(const y of [.14,3.64])box(front,m.trim,side*x,y,.015,w+.04,.16,.094)
+    box(front,m.plaster,side*x,(ceiling-.09)/2,-.12,w,ceiling+.09,.24)
+    box(front,m.trim,side*x,.096,.015,w+.04,.248,.094)
+    box(front,m.trim,side*x,3.64,.015,w+.04,.16,.094)
   }
  }
  const win=group(g,5,0,-8,-Math.PI/2),lights=group(details,5,0,-8,-Math.PI/2)
  for(let i=0;i<4;i++){
   const x=i*3.08+1.51
   arch(win,lights,m,x,0,2.54,false,i<2)
-  box(win,m.plaster,x-1.52,ceiling/2,-.1,.53,ceiling,.21)
-  box(win,m.trim,x-1.51,.39,.04,.53,.78,.1)
+  box(win,m.plaster,x-1.52,(ceiling-.09)/2,-.1,.53,ceiling+.09,.21)
+  box(win,m.trim,x-1.51,.376,.04,.53,.808,.1)
  }
- box(win,m.plaster,12.22,ceiling/2,-.09,.38,ceiling,.22)
+ box(win,m.plaster,12.22,(ceiling-.09)/2,-.09,.38,ceiling+.09,.22)
  grid(g,m.plaster,-5,ceiling/2,-1.85,12.3,ceiling,0,Math.PI/2)
  grid(g,m.plaster,0,ceiling/2,4.3,10,ceiling,0,Math.PI)
  box(g,m.panels,-4.94,.52,-1.85,.12,1.04,12.3)

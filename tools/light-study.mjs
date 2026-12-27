@@ -6,11 +6,20 @@ import {createServer} from 'vite'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 
-const {SCHEME='oak',OUT='frames/daylight',SHOTS,FAST,W,H,DESIGN,LOSSLESS}=process.env
+const {SCHEME='oak',OUT='frames/daylight',SHOTS,FAST,DESIGN,LOSSLESS,WALLS}=process.env
+const {W,H}=WALLS?{W:1056,H:660}:process.env
 const shots=SHOTS?JSON.parse(SHOTS):process.argv.slice(2).map(s=>{
   const [hour,weather,angle]=s.split(':')
   return {name:s.replaceAll(':','-'),hour:+hour,weather,angle}
 })
+// WALLS=1 probes the masonry on either side of the doors. A single
+// horizontal line of direct light from below the floor fails this study.
+if(WALLS){
+  const pier={camera:[-.1,1.505,-4.81],look:[-.17,1.167,-8.01],fov:54,sample:[800,510,76,63],maxPeak:.05}
+  shots.push({...pier,name:'dawn'},{...pier,name:'reverse',camera:[.1,1.505,-4.81],
+    look:[.17,1.167,-8.01],sample:[180,510,76,63]},
+    {...pier,name:'rain',weather:'Rain'},{...pier,name:'late',hour:16},{...pier,name:'night',hour:21})
+}
 if(!shots.length)shots.push({name:'opening',hour:7},{name:'noon',hour:12},{name:'evening',hour:19})
 const errors=[]
 mkdirSync(OUT,{recursive:true})
@@ -65,7 +74,7 @@ try{
      await ready()
      prev=''
    }
-   window.run=async({hour=7,day=1,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false,steel,sunBounce=1,air=1})=>{
+   window.run=async({hour=7,day=1,weather='Sunny',angle,position,shadow=true,power,skyPower,fill,exposure=.82,env,hideLeaves=false,fog,tree=true,yaw,pitch,zoom,camera,look,fov,seconds=0,lamps,walk,clearing,plan,scale=1,edge=defaultEdge,reuse=false,steel,sunBounce=1,air=1,sample})=>{
      if(scale!==density){l.resize(innerWidth,innerHeight,scale,Infinity);density=scale}
      if(plan)await refit(plan)
      g.time=hour*60;g.weather=weather;g.day=day
@@ -119,21 +128,57 @@ try{
        if(!r.steel)throw Error('Missing bar reflections')
        r.steel.strength.value=steel
      }
+     const casters=[]
+     if(!shadow)l.scene.traverse(o=>{
+       if(o.isMesh&&o.castShadow){casters.push(o);o.castShadow=false}
+     })
      if(reuse){
        l.pass(l.post,l.raw,l.cached)
        l.render(false,false)
      }else l.render(true,key!==prev)
+     for(const mesh of casters)mesh.castShadow=true
      prev=key
-     return {jpg:l.renderer.domElement.toDataURL(png?'image/png':'image/jpeg',.95),pos:light.position.toArray().map(v=>v.toFixed(2)),intensity:light.intensity}
+     let scan
+     if(sample){
+       const [x,top,width,height]=sample
+       const {DataUtils,HalfFloatType,Raycaster,Vector2}=await import('/node_modules/three/build/three.module.js')
+       const fp=l.raw.texture.type===HalfFloatType
+       const probe=src=>{
+         const pixels=new (fp?Uint16Array:Uint8Array)(width*height*4)
+         l.renderer.readRenderTargetPixels(src,x,src.height-top-height,width,height,pixels)
+         const values=Array.from(pixels,v=>fp?DataUtils.fromHalfFloat(v):v/255)
+         return Array.from({length:height},(_,j)=>{
+           const base=(height-j-1)*width*4
+           return values.slice(base,base+width*4).filter((_,i)=>i%4!==3)
+         })
+       }
+       const ray=new Raycaster()
+       const mid=(x+Math.floor(width/2)+.5)/l.raw.width
+       const hits=Array.from({length:height},(_,j)=>{
+         ray.setFromCamera(new Vector2(mid*2-1,1-2*(top+j+.5)/l.raw.height),l.camera)
+         return ray.intersectObject(l.staticRoot,true).slice(0,3).map(({object,point,distance})=>[
+           object.material?.map?.name||object.material?.name||object.name||object.material?.color?.getHexString(),
+           ...point.toArray().map(v=>+v.toFixed(5)),+distance.toFixed(5)
+         ])
+       })
+       scan={sample,hits,raw:probe(l.raw),cached:probe(l.cached)}
+     }
+     return {scan,jpg:l.renderer.domElement.toDataURL(png?'image/png':'image/jpeg',.95),pos:light.position.toArray().map(v=>v.toFixed(2)),intensity:light.intensity}
    }
  },{theme:SCHEME,fast:!!FAST,png:!!LOSSLESS,design:DESIGN?JSON.parse(DESIGN):{}})
  for(const shot of shots){
    const start=Date.now()
-   const {jpg,pos,intensity}=await page.evaluate(shot=>window.run(shot),shot)
+   const {jpg,pos,intensity,scan}=await page.evaluate(shot=>window.run(shot),shot)
    assert.deepEqual(errors,[])
    const path=OUT+'/'+SCHEME+'-'+shot.name+(LOSSLESS?'.png':'.jpg')
+   if(scan)writeFileSync(path+'.json',JSON.stringify(scan))
    writeFileSync(path,Buffer.from(jpg.split(',')[1],'base64'))
    console.log(path,pos,intensity,(Date.now()-start)+'ms')
+   if(shot.maxPeak!=null){
+     const values=scan.raw.map(row=>row.reduce((sum,v)=>sum+v,0)/row.length)
+     const peak=Math.max(...values.slice(1,-1).map((v,i)=>v-Math.max(values[i],values[i+2])))
+     assert.ok(Number.isFinite(peak)&&peak<=shot.maxPeak,path+' stray light, peak '+peak)
+   }
  }
  assert.deepEqual(errors,[])
 }finally{
