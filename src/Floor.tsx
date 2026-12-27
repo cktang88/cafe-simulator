@@ -228,6 +228,9 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  const queued=o.passed&&g.staff.some(person=>onDuty(g,person))
  const handover=until?Math.ceil((until-g.time)/minutesPerSecond(g)/speed):0
  const worker=g.staff.find(s=>s.id===o.assigned)
+ // At a shared bench the ticket owner can be different from the person
+ // operating the tap or boxing the pastry in the live view.
+ const team=worker&&g.staff.some(s=>s!==worker&&onDuty(g,s))
  const cashier=o.till&&g.staff.find(s=>s.id===o.till?.id)?.name.split(' ')[0]
  const progress=Math.min(100,(g.time-o.startedAt)/o.duration*100)
  const preparationTime=secondsToFinish(g,o,speed)
@@ -314,7 +317,8 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  </button>
  </div></>:
  o.status==='making'?<div className="making">
-   <span><strong>{worker?worker.name+(o.remedy?' is remaking one drink':' is preparing'):o.remedy?'Remaking one drink':stageLabel(g,o)}…</strong>
+   <span><strong>{team?(o.remedy?'Remake':'Lead')+' · '+worker.name:
+     worker?worker.name+(o.remedy?' is remaking one drink…':' is preparing…'):(o.remedy?'Remaking one drink':stageLabel(g,o))+'…'}</strong>
      {paused?<button className="start-clock" aria-label="Resume preparation" onClick={pause}>
        <Play size={11} fill="currentColor"/>Resume
      </button>:<b>{preparationTime}s</b>}

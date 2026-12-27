@@ -67,6 +67,12 @@ try{
       await page.evaluate(()=>document.fonts.ready)
       const name=station?'Back to counter':'Watch bar'
       await page.getByRole('button',{name,exact:true}).waitFor()
+      if(game.orders[0].assigned==='jo'){
+        const line=page.locator('.ticket .making strong')
+        assert.equal(await line.innerText(),'Lead · Jo Silva')
+        assert(await line.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&
+          el.getBoundingClientRect().right<el.nextElementSibling.getBoundingClientRect().left))
+      }
       const collision=await page.evaluate(()=>{
         const tools=document.querySelector('.side-tools').getBoundingClientRect()
         const shift=document.querySelector('.shift-status').getBoundingClientRect()
