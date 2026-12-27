@@ -4,7 +4,7 @@ import {strict as assert} from 'node:assert'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
-import {createGame,openDay,startBatch,takeOrders,tick,upgradeEquipment,validateGame,MINUTES_PER_SECOND} from '../src/sim/index.ts'
+import {createGame,money,openDay,startBatch,takeOrders,tick,upgradeEquipment,validateGame,MINUTES_PER_SECOND} from '../src/sim/index.ts'
 import {arrive,customerPortrait} from '../src/sim/customers.ts'
 import {pouring} from '../src/sim/barFlow.ts'
 import {heldPayments} from '../src/sim/checkout.ts'
@@ -161,13 +161,36 @@ try{
  await review('pulling')
  // Take a new line without taking your eyes off the extraction or
  // interrupting the two other groups. Both mouse and keyboard work.
- await button('Take all 5').tap()
+ const incoming=started.orders.slice(3)
+ const due=money(incoming.reduce((n,o)=>n+o.total,0))
+ const till=page.locator('.ticket .take-next')
+ assert.equal(await till.locator('span').innerText(),'Take all 5')
+ assert.equal(await till.locator('b').innerText(),due)
+ for(const o of incoming)assert((await till.getAttribute('aria-description')).includes(o.customer))
+ await till.tap()
  assert.deepEqual((await read()).orders,full.orders)
  assert.equal(await selected.innerText(),names[0])
  await load(started)
  await page.locator('.in-progress').tap()
  await page.keyboard.press('a')
  assert.deepEqual((await read()).orders,full.orders)
+ assert.equal(await selected.innerText(),names[0])
+ // A single new check while following another party on the bar. Its
+ // amount must be visible before a touch payment, even without a hover.
+ const single=structuredClone(started)
+ single.orders.splice(4)
+ const guest=single.orders[3]
+ Object.assign(guest,{customer:'Jeanette C.',portrait:customerPortrait('Jeanette C.')})
+ await load(single)
+ await page.locator('.in-progress').tap()
+ assert.equal(await selected.innerText(),names[0])
+ assert.equal(await till.locator('span').innerText(),'Take '+guest.customer)
+ assert.equal(await till.locator('b').innerText(),money(guest.total))
+ assert((await page.locator('.ticket .remaining').innerText()).includes(money(single.orders[0].total)))
+ await review('next')
+ await till.tap()
+ assert.equal(takeOrders(single,guest.id),null)
+ assert.deepEqual((await read()).orders,single.orders)
  assert.equal(await selected.innerText(),names[0])
  tick(started,(Math.max(...started.orders.slice(0,3).map(o=>o.readyAt))-started.time)/MINUTES_PER_SECOND+.005)
  await load(started)
@@ -254,11 +277,17 @@ try{
  assert(checking.orders[1].ownerPrep)
  assert.equal(heldPayments(checking),game.orders[0].total)
  assert.equal(await button('Use quick prep').count(),0)
- await button('Resume service').tap()
+ // A slow test device can take longer to tap Pause than the drink takes
+ // to finish. Advance through checkout and hold the first prep frame.
+ await page.clock.install({time:new Date('2026-01-01T07:00:00Z')})
+ await page.clock.pauseAt(new Date('2026-01-01T07:00:02Z'))
+ await button('Resume service').dispatchEvent('click')
+ await page.clock.runFor(Math.ceil(1000*(checking.orders[1].checkoutAt-checking.time)/MINUTES_PER_SECOND)+250)
  await button('Use quick prep').waitFor()
  assert((await page.locator('.prep-ticket').textContent()).includes(names[1]))
- await button('Use quick prep').tap()
- await button('Pause').tap()
+ await button('Use quick prep').dispatchEvent('click')
+ await button('Pause').dispatchEvent('click')
+ await page.clock.resume()
  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
  const handmade=await read()
  assert(validateGame(handmade))
@@ -280,8 +309,7 @@ try{
  assert.deepEqual((await read()).orders,all.orders)
  await load(all)
  assert.equal(await page.locator('.ticket .remaining[data-paid]').count(),1)
- await page.clock.install({time:new Date('2026-01-01T07:00:00Z')})
- await page.clock.pauseAt(new Date('2026-01-01T07:00:02Z'))
+ await page.clock.pauseAt(new Date('2026-01-01T08:00:00Z'))
  await page.locator('.unpause').dispatchEvent('click')
  await page.clock.runFor(17000)
  const collected=await read()

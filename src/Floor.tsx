@@ -226,6 +226,10 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  const recall=awaitingPickup(g,o)
  const returningToBar=recall&&o.calledBackAt!==undefined
  const issue=!recall&&remedies(g,o)
+ // A live till action on a paid slip belongs to someone else. Put its
+ // charge inside the button and keep the current total with its status.
+ const incoming=!choosing&&!issue&&!o.remedy&&line.length>0
+ const lineAmount=incoming?money(line.reduce((sum,q)=>sum+amountDue(q),0)):''
  const until=ownerUntil(g,o)
  const queued=o.passed&&g.staff.some(person=>onDuty(g,person))
  const handover=until?Math.ceil((until-g.time)/minutesPerSecond(g)/speed):0
@@ -249,7 +253,7 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  <div className="remaining" data-paid={paid||undefined} data-late={late||undefined}>
    <span>{phone?'Due '+formatTime(o.pickupAt!):checking?'Checking out':paid?<><Check size={13} strokeWidth={3}/>Paid</>:
      until?<><Star size={12} fill="currentColor"/> Yours{paused?'':' for '+handover+'s'}</>:
-     queued?'Passed to team':choosing?queueLabel(place):'Pay at pickup'}</span>
+     queued?'Passed to team':choosing?queueLabel(place):'Pay at pickup'}{incoming&&' '+money(amountDue(o))}</span>
    <b>{scheduled??(o.status==='making'?'Ready ~'+formatTime(Math.ceil(o.readyAt)):
      o.status==='ready'?issue?'Check the cup':freshness(g,o):
      checking?'In line · '+Math.max(1,Math.ceil((o.checkoutAt!-g.time)/minutesPerSecond(g)/speed))+'s':
@@ -273,14 +277,17 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
    o.remedy==='credit'?<span className="adjusted">25% off one · −{money(discount(o))}</span>:
    o.remedy==='remake'?<span>Fresh cup</span>:until&&!decline?
    <button className="pass-ticket" onClick={()=>pass(o)}><Users size={14}/>Pass to team</button>:
-   (!choosing&&line.length>0||all&&!full)?<button className="take-line" title={takeTitle} aria-keyshortcuts="A" onClick={take}>
+   incoming?<button className="take-line take-next" title={takeTitle} aria-description={takeTitle} aria-keyshortcuts="A" onClick={take}>
+     <Layers size={13}/><span>{line.length===1?'Take '+line[0].customer:'Take all '+line.length}</span>
+     <b>{lineAmount}</b>
+   </button>:all&&!full?<button className="take-line" title={takeTitle} aria-keyshortcuts="A" onClick={take}>
      <Layers size={13}/>{line.length===1?'Take order':'Take all '+line.length}
    </button>:o.status==='waiting'&&next?<button className="in-progress" onClick={()=>select(next.id)}
      title={'Next up · '+next.customer} aria-description={'Show '+next.customer+'’s ticket'}>
      <Coffee size={14}/>{making.length} in prep<ChevronRight size={12}/>
    </button>:<span>Total</span>}
  {choosing&&!decline&&<button className="decline" ref={declineAction} onClick={()=>set(true)}>Decline order</button>}
- <b>{money(amountDue(o))}</b></div>
+ {!incoming&&<b>{money(amountDue(o))}</b>}</div>
  <div className="ticket-buttons">
  {confirm?<div key="confirm-refusal" className="refusal" role="group" aria-labelledby="turn-away">
    <button className="outline" autoFocus onClick={()=>set(false)}>Keep order</button>

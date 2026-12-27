@@ -173,6 +173,11 @@
  font:690 12px/1 var(--sans);color:#225036;white-space:nowrap
 }
 .ticket .take-line:hover{background:#28583719}
+.ticket .take-next{
+ width:100%;padding-inline:7px;border-radius:4px;background:#2858370e
+}
+.ticket .take-next span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ticket .take-next b{font:600 14px/1 var(--mono);letter-spacing:-.04em}
 .ticket .total:has(.take-line){gap:4px}
 .ticket .total:has(.take-line) .decline{padding-inline:2px;margin-left:0}
 @media(max-width:920px),(max-height:665px){
@@ -181,7 +186,7 @@
  .ticket .take-line{min-height:34px;margin-block:-5px}
 }
 @media(max-height:590px) and (orientation:portrait){
- .ticket .remaining[data-paid]{display:flex}
+ .ticket .remaining[data-paid],.ticket:has(.take-next) .remaining{display:flex}
  .ticket .ticket-lines{margin-top:4px}
 }
 @media(max-height:375px) and (orientation:landscape){

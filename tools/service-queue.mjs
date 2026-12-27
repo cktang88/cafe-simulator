@@ -4,7 +4,7 @@ import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {createGame,openDay,startOrder,finishOrder,validateGame} from '../src/sim/index.ts'
+import {createGame,money,openDay,startOrder,finishOrder,validateGame} from '../src/sim/index.ts'
 import {arrive} from '../src/sim/customers.ts'
 import {key} from '../src/state.ts'
 
@@ -78,7 +78,7 @@ try{
  await page.goto(server.resolvedUrls.local[0])
  await button('Dismiss 3D notice').tap()
  assert.equal(await chosen.innerText(),line[1].customer)
- assert.equal(await page.locator('.ticket .remaining[data-paid] span').innerText(),'PAID')
+ assert.equal(await page.locator('.ticket .remaining[data-paid] span').innerText(),'PAID '+money(line[1].total))
  assert.equal(await page.locator('.queue-item[data-state=ready] em').count(),0)
  assert(!/\d+s\b/.test(await page.locator('.ticket .remaining').innerText()))
  for(const [width,height] of sizes){
