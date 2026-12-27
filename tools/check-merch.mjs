@@ -1,6 +1,8 @@
 // Inspect the actual 3D merchandise, independently of the room and people.
 // Set INDIVIDUAL=1 to inspect each material at full size.
 // RACK=1 FAST=1 node tools/check-merch.mjs isolates the actual retail wall.
+// Add PROOFS=1 for a paid second edition and close views of hanging samples.
+// VIEWS=shirt,tote limits isolated renders while refining individual materials.
 // Add WALK=1 to compare the identical camera with the walk renderer.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
@@ -71,14 +73,14 @@ try{
       .composite(photos).jpeg({quality:95}).toFile(OUT+'/goods.jpg')
     console.log(photos.length,'distinct merchandise renders')
   }else{
-    const pictures=await page.evaluate(async({fast,theme,walk})=>{
+    const pictures=await page.evaluate(async({fast,theme,walk,proofs,views})=>{
       const {Lens}=await import('/src/world/lens.ts')
       const {light}=await import('/src/world/light.ts')
       const {relight}=await import('/src/world/daylight.ts')
       const {surfaces}=await import('/src/world/interior.ts')
       const {collections}=await import('/src/sim/design.ts')
       const {edition}=await import('/src/sim/merchPrint.ts')
-      const {setSpotlight}=await import('/src/sim/merchandising.ts')
+      const {displayGoods,setSpotlight}=await import('/src/sim/merchandising.ts')
       const {retail}=await import('/src/world/retail.ts')
       const {ready}=await import('/src/world/readiness.ts')
       const {dispose,plane,box,group,batch}=await import('/src/world/build.ts')
@@ -106,6 +108,19 @@ try{
         p.color=swatches[i]
         p.edition=edition(['label','symbol','letters','label','letters','symbol'][i],m.design,i%2?'#fff1cd':'#23412d','large')
       })
+      let current
+      if(proofs){
+        const {setBranding}=await import('/src/sim/merchRuns.ts')
+        const {reprint,reprintQuote}=await import('/src/sim/reprint.ts')
+        const p=goods[0]
+        p.stock=3
+        p.edition=edition('house',m.design)
+        setBranding(g,{name:'Night Train',logo:'cat',color:'#9f2e46',layout:'arch'})
+        const run=reprintQuote(g,p,3)
+        const error=reprint(g,p.id,3,false,run.confirmation)
+        if(error)throw Error(error)
+        current=g.products.at(-1)
+      }
       const {root,sync}=await retail(m,g)
       l.staticRoot.add(root)
       await ready()
@@ -113,7 +128,14 @@ try{
       lamps.sun.intensity*=.19
       const shots={}
       function shoot(name,eye,target,fov){
+        if(views.length&&!views.includes(name))return
         sync()
+        const rack=displayGoods(g)
+        for(const piece of [...rack.shelves,rack.tote,rack.shirt]){
+          if(!piece)continue
+          const sample=root.getObjectByName('retail-item:'+piece.product.id)
+          if(!sample?.visible||sample.children[0].count!==piece.count)throw Error('Missing stock for '+piece.product.name)
+        }
         simple?.update()
         l.camera.position.set(...eye)
         l.camera.fov=fov
@@ -127,6 +149,9 @@ try{
       const wide=[[-2.76,1.61,-3.215],[-4.889,1.915,-3.215],48]
       shoot('full',...wide)
       setSpotlight(g,'mug',true)
+      sync()
+      // A newly freed display bay can introduce a model built asynchronously.
+      await new Promise(resolve=>requestAnimationFrame(resolve))
       shoot('spotlight',...wide)
       if(walk){
         const {walkView}=await import('/src/world/walkRender/view.ts')
@@ -140,17 +165,30 @@ try{
           shots.walk=document.querySelector('.walk-film').toDataURL('image/jpeg',.968).split(',')[1]
         }finally{view.stop()}
       }
+      if(proofs){
+        if(!root.getObjectByName('retail-item:'+current.id)?.visible||
+           !root.getObjectByName('retail-item:mug')?.visible)throw Error('Missing print')
+        shoot('editions',[-3.4,1.475,-2.949],[-4.85,1.365,-2.949],42)
+        shoot('bags',[-4.08,2.323,-3.418],[-4.85,2.209,-3.29],35)
+        shoot('shirt',[-3.975,2.024,-2.395],[-4.85,1.957,-2.51],54)
+        shoot('tote',[-4.125,2.071,-4.055],[-4.85,2.025,-4.005],54)
+      }
       shoot('close',[-4.04,1.62,-3.175],[-4.85,1.58,-3.3],32)
       goods[0].stock=1
       goods[5].stock=0
       shoot('last',[-3.07,1.642,-2.056],[-4.84,1.84,-3.35],54)
+      if(proofs){
+        for(const p of g.products)if(p.category==='merch')p.enabled=false
+        shoot('packaging',...wide)
+      }
       dispose(root)
       dispose(frame)
       simple?.dispose()
       l.dispose()
       return shots
-    },{fast:!!(process.env.FAST||process.env.WALK),theme:process.env.THEME??'oak',walk:!!process.env.WALK})
-    assert.notEqual(pictures.full,pictures.spotlight)
+    },{fast:!!(process.env.FAST||process.env.WALK),theme:process.env.THEME??'oak',walk:!!process.env.WALK,proofs:!!process.env.PROOFS,views:process.env.VIEWS?.split(',')??[]})
+    assert(Object.keys(pictures).length,'No matching views')
+    if(pictures.full&&pictures.spotlight)assert.notEqual(pictures.full,pictures.spotlight)
     for(const [name,bytes] of Object.entries(pictures)){
       await writeFile(OUT+'/'+name+'.jpg',Buffer.from(bytes,'base64'))
     }
