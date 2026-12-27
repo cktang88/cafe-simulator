@@ -81,3 +81,55 @@ test('a cashier stays at the physical till while a teammate takes a paid drink t
   assert.equal(view.find(a=>a.person.id==='jo')!.order,first)
   assert.equal(view.find(a=>a.person.id==='mei')!.order,second)
 })
+test('a helper works the case as a shot runs and yields to a new till payment',()=>{
+  const g=createGame(164)
+  hire(g,'jo');hire(g,'mei')
+  openDay(g)
+  const o=g.orders[0]
+  g.orders=[o]
+  o.status='making'
+  o.assigned='jo'
+  o.modifier=''
+  o.items=['cappuccino-hot','croissant'].map(productId=>({...o.items[0],productId,qty:1}))
+  o.bar=barPlan(g,o,'jo',4).bar
+  const team=g.staff.filter(e=>e.hired)
+  const jobs=()=>crewJobs(g,team,new Map())
+  const pack=o.bar.find(j=>j.tool==='pack')!
+  g.time=pack.from+.01
+  assert(o.bar.some(j=>j.tool==='group'&&j.from<=g.time&&g.time<j.to))
+  assert(jobs().get('jo')!.at.x< -1)
+  assert.equal(jobs().get('jo')!.product?.id,'cappuccino-hot')
+  assert.equal(jobs().get('mei')!.product?.id,'croissant')
+  assert(jobs().get('mei')!.at.x>1.25)
+  assert.equal(jobs().get('mei')!.work,'tend')
+  arrive(g)
+  const q=g.orders[1]
+  q.till={id:'mei',start:g.time}
+  q.checkoutAt=g.time+.5
+  assert.equal(jobs().get('mei')!.ticket,q.id)
+  assert.equal(jobs().get('mei')!.work,'cash')
+  assert(jobs().get('mei')!.at.x<1)
+  assert(jobs().get('jo')!.at.x< -1)
+  g.time=Math.max(...o.bar.map(j=>j.to))+.01
+  assert(jobs().get('jo')!.at.x>1.25)
+  assert.equal(jobs().get('jo')!.product?.id,'croissant')
+})
+
+test('the three-group operator moves to the wand during extraction',()=>{
+  const g=createGame(4)
+  g.equipment.espresso.level=2
+  openDay(g)
+  const o=g.orders[0]
+  o.status='making'
+  o.assigned='jo'
+  o.modifier=''
+  o.items=[{...o.items[0],productId:'latte-hot',qty:1}]
+  o.bar=barPlan(g,o,'jo',5).bar
+  const x=(tool:string)=>{
+    g.time=o.bar!.find(j=>j.tool===tool)!.from+.01
+    return crewJobs(g,[g.staff.find(e=>e.id==='jo')!],new Map()).get('jo')!.at.x
+  }
+  assert(x('grind')<x('group'))
+  assert.equal(x('group'),x('steam'))
+  assert.equal(x('steam'),x('finish'))
+})
