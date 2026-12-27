@@ -1,6 +1,6 @@
 // Test the production walking captures and wrist solver without the café.
 // Add OUT=frames/carry for an isolated render sheet, FAST=1 for software GL.
-// ROSTER=1 tests each portrait name on the requested rigs. GUEST_NAME=Molly isolates a guest.
+// ROSTER=1 tests all portrait names. GUEST_NAME='Chris B.' selects one later visitor.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -148,8 +148,9 @@ try{
   },{debug:!!process.env.DEBUG_GRIP,pickup:!!process.env.PICKUP,beside:!!process.env.BESIDE,frame:+(process.env.FRAME||17),render:!!dir,fast:!!process.env.FAST,angle:+(process.env.ANGLE||.27),size,zoom:+(process.env.ZOOM||1)})
   const sheets=[],all=[]
   const guests=process.env.ROSTER||process.env.GUEST_NAME?await page.evaluate(async({ids,filter})=>{
-    const {portraitRoster}=await import('/src/sim/customers.ts')
-    return portraitRoster().filter(p=>ids.includes(p.portrait)&&(!filter||p.name===filter))
+    const {portraitRoster,customerPortrait}=await import('/src/sim/customers.ts')
+    const roster=filter?[{name:filter,portrait:customerPortrait(filter)}]:portraitRoster()
+    return roster.filter(p=>ids.includes(p.portrait))
       .sort((a,b)=>a.portrait-b.portrait)
   },{ids,filter:process.env.GUEST_NAME}):ids.map(portrait=>({portrait}))
   assert.ok(guests.length,'No guests matched this name and portrait selection')
