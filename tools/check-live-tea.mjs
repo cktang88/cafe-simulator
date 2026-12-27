@@ -70,15 +70,23 @@ try{
         o.bar=barPlan(g,o,o.assigned,5).bar
         g.orders.push(o)
       }
-      g.time+=bar?(mode==='milk'?1.14:mode==='bar-finish'?.676:.64):offset
+      // Catch the overlap between the last group's initial beads and
+      // the first pump cutting out, including on a three-group bar.
+      const shots=bar?g.orders.map(o=>o.bar.find(job=>job.tool==='group')):[]
+      const simultaneous=shots.length?(shots.at(-1).from+shots[0].to)*.5:start
+      g.time=bar?(mode==='milk'?start+1.14:mode==='bar-finish'?start+.676:simultaneous):start+offset
       if(mode==='drops'||mode==='finish'){
-        const shot=g.orders[level===2?1:0].bar.find(job=>job.tool==='group')
+        const shot=shots[level===2?1:0]
         g.time=shot.from+(shot.to-shot.from)*(mode==='drops'?.021:.985)
       }
       cafe.animate(.04,false)
       const live=lens.actors.getObjectByName(bar?'Running coffee bar':'Running drink station')
       const tools=live.children.filter(c=>c.visible).map(c=>c.name)
       if(!tools.length&&batch.length)throw Error(mode+' did not start')
+      if(mode==='bar'){
+        const flow=live.getObjectByName('Backplate reflections').material.uniforms.flow.value
+        if(shots.some(job=>flow.getComponent(job.lane)<=0))throw Error('Missed overlapping shots')
+      }
       if(bar){
         aim(lens,'bar')
         if(closeups.includes(mode)||mode==='side'||mode==='dials'){

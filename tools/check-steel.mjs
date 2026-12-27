@@ -74,7 +74,7 @@ try{
         shadow=true
         prev=name
         const active=['pulls','dose','milk'].includes(name)
-        g.time=opening+({pulls:.64,dose:.32,milk:1.122}[name]??5)
+        g.time=opening+({pulls:.653,dose:.32,milk:1.122}[name]??5)
         service.sync()
         camera.fov=47
         l.config.aperture.value=1.25
