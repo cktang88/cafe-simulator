@@ -113,7 +113,9 @@ test('iced drinks share the requested milk blend with individual swirls in each 
     assert.equal(columns[0].material,columns[1].material)
     const [first,second]=columns.map(o=>o.geometry.attributes.color)
     assert.notDeepEqual(first.array,second.array)
-    assert.ok(first.getY(0)<first.getY(85),'green tea over milk')
+    const p=columns[0].geometry.attributes.position
+    const floor=Array.from({length:p.count},(_,i)=>i).find(i=>p.getY(i)<-.063)!
+    assert.ok(first.getY(0)<first.getY(floor),'green tea over milk')
     return first.array
   }
   assert.notDeepEqual(show(''),show('Oat milk'))

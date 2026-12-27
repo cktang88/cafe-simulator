@@ -5,7 +5,7 @@ import type {Game,Order,Product} from '../sim'
 import {designForPiece,resolveDesign} from '../sim/design'
 import {lineRequest} from '../sim/round'
 import {stamp} from './brand'
-import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,random,rod,shape,shade} from './build'
+import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,random,shape,shade} from './build'
 import {labelCup} from './cupSeal'
 import {vessel} from './drinkware'
 import {drinkBlend,hex,type Blend} from './drinkLiquid'
@@ -18,7 +18,7 @@ const lid=0x302823
 // Keep the workstation's milk, syrup and tea colors through pickup.
 // Warp five rings instead of baking another liquid map for each order.
 function icedColumn(cup:T.Group,lower:T.MeshStandardMaterial,blend:Blend,base:number,rim:number,copy:number){
-  const slices=16,steps=5
+  const slices=14,steps=5
   const geo=new T.CylinderGeometry(rim,base,.127,slices,steps)
   const {position:p,uv}=geo.attributes
   const tint=new T.BufferAttribute(new Float32Array(p.count*3),3)
@@ -43,6 +43,21 @@ function icedColumn(cup:T.Group,lower:T.MeshStandardMaterial,blend:Blend,base:nu
   shape(cup,geo,lower,0,.068,0).name='cold-blend'
 }
 
+function clearWall(){
+  const shell=glass(.163)
+  shell.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 eye=normalize(vViewPosition);
+      float rim=pow(1.-abs(dot(normal,eye)),3.);
+      float line=1.-smoothstep(.01,.14,abs(reflect(-eye,normal).x-.63));
+      diffuseColor.a+=.35*rim+.09*line;
+      outgoingLight+=vec3(.44,.47,.51)*(rim+.74*line);
+      #include <opaque_fragment>
+    `)
+  }
+  return shell
+}
+
 // Use a single imprint for all copies in an order and keep the counter's
 // cup dimensions. From the aisle, the swirls of milk distinguish iced
 // matcha from the coffee in the next guest's hands.
@@ -55,11 +70,12 @@ function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,s
   // Share the glass, porcelain, paper and lids across different recipes.
   // The tinted liquid and ice belong to just one line of the order.
   const materials=(cold:boolean)=>({
-    shell:cold?glass(.23):mat(toGo?0xfff1dd:style.ceramic,toGo?.75:.235),
-    edge:mat(cold?0xe2e5d9:lid,.32),
+    shell:cold?clearWall():mat(toGo?0xfff1dd:style.ceramic,toGo?.75:.235),
+    edge:mat(cold?0xfffbec:lid,.32),
   })
   let hotCup:ReturnType<typeof materials>|undefined,coldCup:ReturnType<typeof materials>|undefined
   let port:T.MeshStandardMaterial|undefined
+  let ice:T.MeshStandardMaterial|undefined
   for(const {p,modifier,qty} of lines){
     const profile=vessel(p,toGo)
     const cold=p.temp==='iced'
@@ -94,16 +110,25 @@ function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,s
         // meshes would sort against the other drinks on the same tray.
         if(toGo&&cold)wall.push([r+.003,h],[r+.003,h+.003],[r-.007,h+.008],[0,h+.008])
         else wall.push([r-.001,h])
-        lathe(cup,shell,wall,22)
+        lathe(cup,shell,wall,cold?20:22)
         if(cold){
           icedColumn(cup,lower,color,a-.0005,r-.0017,i)
           cyl(cup,top,0,.133,0,r-.0017,.003,r-.0015,19)
-          if(color.ice)for(const k of modifier==='Light ice'?[0]:[-1,0,1])box(cup,edge,.018*k,.135,k?.009:-.014,.017,.012,.016).rotation.set(.39*k,k*.91,.24)
+          if(color.ice)for(const k of modifier==='Light ice'?[0]:[-1,0,1]){
+            // Bevel the exposed corners of three partly submerged cubes.
+            const block=lathe(cup,ice??=mat(0xa7bdb7,.128),[
+              [.012,-.005],[.012,.002],[.008,.005],[0,.005],
+            ],4)
+            block.position.set(.018*k,.133,k?.009:-.014)
+            block.rotation.set(.39*k,k*.91+.63*i,.24)
+          }
         }
         if(toGo){
           seal=labelCup(cup,profile,g.brand,seal)
           if(cold){
-            rod(cup,edge,[0,h-.019,0],[-.014,h+.073,.014],.0037,.0037,9)
+            const straw=lathe(cup,edge,[[.0037,0],[.0037,.094],[.003,.094],[.003,.082]],9)
+            straw.position.y=h-.019
+            straw.rotation.set(.146,0,i%2?-.138:.16)
           }else{
             // Snap rim, raised drinking edge and recessed lid center.
             lathe(cup,edge,[[r+.002,h-.003],[r+.003,h-.002],[r+.003,h+.002],
