@@ -48,3 +48,22 @@ node --import tsx --test tools/bakeField.test.ts tools/bakeBounce.test.ts src/wo
 FIELD=1 FAST=1 ANGLE=.51 HOUR=16 SUN=1 SHADOWS=1 WIDTH=.33 SIZE=257 node tools/people/face-study.mjs guest1 guest2 guest7 guest3 staff0 staff2
 FIELD=1 FAST=1 FACE=2 DESK=read LINE=3 node tools/cast-study.mjs main:4 face:3 laptop:7 in:44 staff:6 tea:6 line:5
 ```
+## Sun on the floor and at the counter
+
+Low morning light enters through the door and high front arches. Near noon the long windows catch the sun. The fixed part of the room is traced at nine headings from 05:30 through 20:00. [The baker](../tools/bakeSolar.mts) sends 512 cosine-weighted rays from each of six sides of 3,933 sample points at each heading. That gives 108,739,584 initial samples with up to two diffuse reflections. The direct sun still uses the live shadow map. Window light, the room bake and sunlight now use [measured texture colors](../tools/bakeReflectance.ts). Averaging after sRGB decoding preserves the warm reflection from a wood floor even when the material was tinted to compensate for its scan.
+
+The 637,146-byte file contains nine sets of RGB values. When the sun moves, the game interpolates two adjacent times into one 94,392-byte 3D texture. A guest moving through the room samples it with the surface normal. For the cached room, depth supplies a plane normal and the surface’s color estimates its diffuse response. Clouds and the seasonal clock change the strength and color of the light. When the field is unavailable, the room keeps the broad fill light.
+
+This is precomputed diffuse light from the original architecture and palette. The geometry and albedo of a new armchair or wall finish do not change the stored bounce, and the nine reference headings use the first day’s sun elevation. The visible furniture, sun position, materials, moving silhouettes and direct shadows still change. Glass and polished metal need their own reflection treatment.
+
+With [bare-three](https://github.com/cktang88/bare-three) on the path and Embree 4 installed, run the following in order. The small image on each bake command initializes the headless renderer. The data used by the game go to `public/mat`. Allow a few minutes for all the sun positions.
+
+```sh
+export BARE_THREE_TIMEOUT=1200000 BARE_THREE_MAXTIME=1260
+bare-three tools/bakeRoom.mts frames/room.png 32 32 --backend=hq --three=core --fresh=1
+bare-three tools/bakePeople.mts frames/daylight.png 32 32 --backend=hq --three=core --fresh=1
+bare-three tools/bakeSolar.mts frames/solar.png 32 32 --backend=hq --three=core --fresh=1
+node --import tsx --test tools/bakeReflectance.test.ts src/world/daylight.test.ts src/world/sunBounce.test.ts
+SOLAR=1 FAST=1 FACE=2 DESK=read LINE=3 node tools/cast-study.mjs main:4 face:3 line:5 staff:6 in:44
+SHOTS='[{"name":"morning"},{"name":"sky","sunBounce":0,"reuse":true},{"name":"afternoon","hour":16}]' FAST=1 node tools/light-study.mjs
+```
