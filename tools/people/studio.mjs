@@ -89,7 +89,11 @@ export async function studio() {
       const warmth = (role === 'staff' ? .53 : outgoing ? .58 : tone === 'reserved' ? .18 : .36)
         + (roll(296)-.5)*.24
       shape[m.smile] = .25 + warmth * .71
-      shape[m.bigSmile] = warmth > .52 ? .88*warmth : .015
+      shape[m.bigSmile] = warmth > .52 ? .88*warmth : 0
+      const side = roll(149) < .5 ? -1 : 1
+      shape[m.cornerLift] = .139 + .51*warmth
+      shape[m.cornerBias] = side * (.038+.12*warmth)
+      shape[m.arch] = side * (.077+.129*roll(234))
       shape[m.ee] = .085 * shape[m.bigSmile]
       shape[m.cheek] = .08 + .08 * roll(277)
       shape[m.cheeks] = .63 * warmth
@@ -101,10 +105,10 @@ export async function studio() {
       const center = eye.getWorldPosition(new T.Vector3())
         .add(rightEye.getWorldPosition(new T.Vector3())).multiplyScalar(.5)
       const hat = role === 'guest' && (id === 10 || id === 13)
-      const distance = hat ? .797 : role === 'guest' && (id === 2 || id === 7) ? .771 : .649
+      const distance = hat ? .76 : role === 'guest' && (id === 2 || id === 7) ? .735 : .62
       const cap = role === 'guest' && id === 10
-      camera.position.set(center.x, center.y + (cap ? -.047 : .01), center.z + distance)
-      camera.lookAt(center.x, center.y - (hat ? .024 : .043), center.z)
+      camera.position.set(center.x, center.y + (cap ? -.026 : .01), center.z + distance)
+      camera.lookAt(center.x, center.y - (hat ? .024 : .035), center.z)
       // The painted pupils lie about six degrees outside the bone axes.
       // Preserve some optical divergence while aiming at the camera.
       for (const bone of [eye, rightEye]) {
