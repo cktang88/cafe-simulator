@@ -37,7 +37,7 @@ const marks={
     ['setSun()\n const outside','visitors',true],
   ],
   'world/lens.ts':[
-    ['if(visible&&shadow)castShadows(r,this.scene,this.camera)','shadows'],
+    ['if(visible&&shadow)castShadows(r,this.scene,this.camera,visible)','shadows'],
     ['visible.trim(this.camera,this.raw.width,this.raw.height)','trim'],
     ['this.projection()\n    this.pass(this.post','room',true],
     ['const live=this.actors.children.length','optics',true],
@@ -56,7 +56,11 @@ function measure(){
       const mark='\nif(globalThis.__times)globalThis.__times.'+label+'??=performance.now()\n'
       // WebGLRenderer resets its draw counts at each render. Sample the
       // static scene before the first full-screen lens pass replaces them.
-      const stats=profile&&label==='room'?`
+      const stats=profile&&label==='shadows'?`
+if(globalThis.__times&&visible&&shadow)globalThis.__shadows??={
+  triangles:r.info.render.triangles,calls:r.info.render.calls
+}
+`:profile&&label==='room'?`
 if(globalThis.__times)globalThis.__room??={
   triangles:r.info.render.triangles,calls:r.info.render.calls,
   programs:r.info.programs.length,textures:r.info.memory.textures,
@@ -135,7 +139,7 @@ try{
     const row=await page.evaluate(()=>{
       const times=Object.fromEntries(Object.entries(window.__times).map(([name,n])=>[name,Math.round(n)]))
       const resources=performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname,Math.round(r.startTime),Math.round(r.responseEnd),r.transferSize,r.decodedBodySize])
-      return {times,pauses:window.__pauses,resources,renderer:window.__renderer,room:window.__room}
+      return {times,pauses:window.__pauses,resources,renderer:window.__renderer,room:window.__room,shadows:window.__shadows}
     })
     if(row.renderer==='worker'){
       const worker=page.workers().find(w=>/\/worker-/.test(w.url()))
@@ -145,16 +149,17 @@ try{
         const start=performance.timeOrigin-origin
         const times=Object.fromEntries(Object.entries(globalThis.__times||{}).map(([name,n])=>[name,Math.round(start+n)]))
         const resources=performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname,Math.round(r.startTime+start),Math.round(r.responseEnd+start),r.transferSize,r.decodedBodySize])
-        return {times,resources,room:globalThis.__room}
+        return {times,resources,room:globalThis.__room,shadows:globalThis.__shadows}
       },timeOrigin)
       row.times={...detail.times,...row.times}
       row.resources.push(...detail.resources)
       row.room=detail.room
+      row.shadows=detail.shadows
     }
     if(after&&(!before||before.id===after.id)){
       row.gpuCpuMs=Math.round(1000*(after.cpuTime-(before?.cpuTime??0)))
     }
-    if(profile)console.log('Static room',row.room,'GPU-process CPU',row.gpuCpuMs,'ms')
+    if(profile)console.log('Shadows',row.shadows,'Static room',row.room,'GPU-process CPU',row.gpuCpuMs,'ms')
     if(errors.length)throw Error(errors.join('\n'))
     report.push(row)
     writeFileSync(join(out,'timing.json'),JSON.stringify(report,null,1))

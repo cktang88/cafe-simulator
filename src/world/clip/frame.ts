@@ -3,6 +3,7 @@ import * as T from 'three'
 type Raster=WebAssembly.Exports&{
   memory:WebAssembly.Memory
   __heap_base:WebAssembly.Global<'i32'>
+  silhouette:(screen:number,items:number,count:number,vertices:number)=>void
   raster:(screen:number,items:number,count:number,vertices:number)=>void
   select:(items:number,size:number)=>number
 }
@@ -37,9 +38,12 @@ function entry(mesh:T.Mesh,heap:Heap){
   if(g.index)idx.set(g.index.array)
   else for(let i=0;i<count;i++)idx[i]=i
   const data=[vertices,indices,n,count,0,0,visible,0]
-  function update(){
+  function update(shadow:boolean){
     const mirrored=mesh.matrixWorld.determinant()<0
-    data[4]=material.side===T.DoubleSide?2:material.side^Number(mirrored)
+    // Three draws the opposite side in a PCF pass unless explicitly
+    // overridden. Mirroring a placement reverses the winding once more.
+    const side=shadow?material.shadowSide??(material.side===T.DoubleSide?2:material.side^1):material.side
+    data[4]=side===T.DoubleSide?2:side^Number(mirrored)
     // Foliage, decals and glass can be hidden by a solid surface. Their
     // own silhouettes never occlude geometry in this conservative pass.
     data[5]=+(material.transparent||!!material.alphaTest||material.polygonOffset||!material.depthWrite)
@@ -101,9 +105,11 @@ export async function cpuMask(root:T.Group,bytes:ArrayBuffer){
   const list:Item[]=[],seen=new Map<T.Mesh,Item>()
   const on=new Set<Item>(),cameraLayers=new T.Layers()
   let capacity=0,cached=0,pixels=0,samples=0
+  let shadow=false
   function prepare(o:T.Object3D){
     if(!(o instanceof T.Mesh)||o instanceof T.SkinnedMesh||o instanceof T.InstancedMesh||
       o instanceof T.BatchedMesh||Array.isArray(o.material)||o.morphTargetInfluences||!o.frustumCulled||
+      (shadow&&(!o.castShadow||o.customDepthMaterial))||
       !o.material.visible||!o.material.depthTest||o.material.isShaderMaterial||
       !cameraLayers.test(o.layers)||o.material.wireframe||
       o.material.polygonOffset||o.material.clippingPlanes?.length||o.material.displacementMap||
@@ -116,12 +122,13 @@ export async function cpuMask(root:T.Group,bytes:ArrayBuffer){
       seen.set(o,item)
       list.push(item)
     }
-    item.update()
+    item.update(shadow)
     on.add(item)
   }
-  function render(camera:T.PerspectiveCamera,w:number,h:number){
+  function render(camera:T.PerspectiveCamera|T.OrthographicCamera,w:number,h:number){
+    shadow=camera instanceof T.OrthographicCamera
     if(on.size)restore()
-    if(w<=0||h<=0||w*h>2800000)throw Error('Unexpected visibility size')
+    if(w<=0||h<=0||w*h>(shadow?4194304:2800000))throw Error('Unexpected visibility size')
     root.updateWorldMatrix(true,true)
     camera.updateMatrixWorld()
     cameraLayers.mask=camera.layers.mask
@@ -132,7 +139,7 @@ export async function cpuMask(root:T.Group,bytes:ArrayBuffer){
     if(list.length>4095)throw Error('Too many meshes')
     const maxVerts=list.reduce((x,item)=>Math.max(x,item.n),0)
     if(capacity<maxVerts){capacity=maxVerts;cached=heap.alloc(maxVerts*16)}
-    if(pixels<w*h){pixels=Math.max(260000,pixels*2,w*h);samples=heap.alloc(pixels*4)}
+    if(!shadow&&pixels<w*h){pixels=Math.max(260000,pixels*2,w*h);samples=heap.alloc(pixels*4)}
     const draws=heap.uint(objects,list.length*8)
     for(const [i,item] of list.entries()){
       draws.set(item.data,i*8)
@@ -140,11 +147,13 @@ export async function cpuMask(root:T.Group,bytes:ArrayBuffer){
     }
     heap.float(mtx,16).set(vp.elements)
     heap.uint(target,4).set([w,h,samples,mtx])
-    api.raster(target,objects,list.length,cached)
+    if(shadow)api.silhouette(target,objects,list.length,cached)
+    else api.raster(target,objects,list.length,cached)
     const keep=api.select(objects,list.length)
     for(const item of on)item.expose()
     return {keep:keep/3,memory:heap.top}
   }
   function restore(){for(const item of on)item.restore();on.clear()}
-  return {render,restore,dispose(){restore();for(const item of list)item.dispose();seen.clear();on.clear()}}
+  // Older cached raster modules can still clip the player camera.
+  return {render,restore,silhouette:!!api.silhouette,dispose(){restore();for(const item of list)item.dispose();seen.clear();on.clear()}}
 }

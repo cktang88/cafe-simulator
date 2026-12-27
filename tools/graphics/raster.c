@@ -44,6 +44,9 @@ static Screen project(V4 a,const Target *frame){
 // An edge test needs to tolerate the subpixel quantization used by
 // different WebGL backends. Any sample on the uncertain strip leaves
 // coverage to the driver. Only the strict interior is an occluder.
+// Orthographic light cameras have constant homogeneous w. Check
+// coverage only and leave depth comparisons to the shadow map.
+enum { OCCLUDER=0, VISIBLE=1, SHADOW=2 };
 static const float slack=.059f;
 static int passes(Target *target,Screen a,Screen b,Screen c,u32 side,int query){
   // For subpixel triangles the WebGL setup stage can quantize a few
@@ -75,21 +78,21 @@ static int passes(Target *target,Screen a,Screen b,Screen c,u32 side,int query){
     float u=edge(xlo+.5f-a.x,y+.5f-a.y,x1,y1)*inv;
     float v=edge(x0,y0,xlo+.5f-a.x,y+.5f-a.y)*inv;
     float z=a.w+u*(b.w-a.w)+v*(c.w-a.w);
-    Sample *p=target->samples+y*w+xlo;
-    for(int x=xlo;x<=xhi;x++,p++,u+=db,v+=dc,z+=dz){
+    Sample *p=query==SHADOW?0:target->samples+y*w+xlo;
+    for(int x=xlo;x<=xhi;x++,u+=db,v+=dc,z+=dz){
       if(u<ub||v<vb||u+v>ab)continue;
+      if(query==SHADOW)return 1;
       if(query) {
-        if(p->z<nearest*1.002f+.00008f)return 1;
-      } else p->z=maxf(z,p->z);
+        if(p[x-xlo].z<nearest*1.002f+.00008f)return 1;
+      } else p[x-xlo].z=maxf(z,p[x-xlo].z);
     }
   }
   return 0;
 }
 
-api(raster)
-void raster(Target *target,const Draw *list,u32 n,Screen *cache){
-  __builtin_memset(target->samples,0,target->w*target->h*sizeof(Sample));
-  for(int query=0;query<=1;query++)for(u32 k=0;k<n;k++){
+static void filter(Target *target,const Draw *list,u32 n,Screen *cache,int shadow){
+  if(!shadow)__builtin_memset(target->samples,0,target->w*target->h*sizeof(Sample));
+  for(int query=shadow?SHADOW:OCCLUDER;query<=(shadow?SHADOW:VISIBLE);query++)for(u32 k=0;k<n;k++){
     const Draw *draw=list+k;
     if(!draw->enabled||(!query&&draw->transparent))continue;
     const Vertex *v=draw->vertices;
@@ -107,6 +110,14 @@ void raster(Target *target,const Draw *list,u32 n,Screen *cache){
       if(passes(target,a,b,c,draw->side,query))mask[j/3]=1;
     }
   }
+}
+api(raster)
+void raster(Target *target,const Draw *list,u32 n,Screen *cache){
+  filter(target,list,n,cache,0);
+}
+api(silhouette)
+void silhouette(Target *target,const Draw *list,u32 n,Screen *cache){
+  filter(target,list,n,cache,1);
 }
 api(select)
 u32 select_visible(const Draw *list,u32 n){

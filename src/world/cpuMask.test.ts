@@ -170,3 +170,70 @@ test('empty draws skip shader work without hiding children or changing shared la
   mask.dispose()
   assert.equal(back.layers,original)
 })
+
+test('directional shadows keep reversed sides, cutout silhouettes and every off-camera light caster',async()=>{
+  const root=new T.Group(),sun=new T.DirectionalLight()
+  sun.position.set(0,0,8)
+  sun.shadow.mapSize.set(2048,2048)
+  const front=plane(.8,0),rear=plane(.8,-.3),both=plane(.8,0,2.9)
+  const custom=plane(.8,0,-1.5),skip=plane(.8,-1)
+  rear.rotation.y=Math.PI
+  both.material.side=T.DoubleSide
+  both.material.alphaTest=.8
+  for(const item of [front,rear,both,custom])item.castShadow=true
+  custom.customDepthMaterial=new T.MeshDepthMaterial()
+  root.add(front,rear,both,custom,skip)
+  const originals=root.children.map(o=>(o as T.Mesh).geometry)
+  const filter=visibleGeometry(root,async()=>moduleBytes)
+  await filter.ready
+  const frame=filter.sunlight(sun)
+  assert.ok(frame&&frame.memory<3000000)
+  assert.equal(front.geometry.drawRange.count,0)
+  assert.equal(rear.geometry.drawRange.count,originals[1].index!.count)
+  assert.equal(both.geometry.drawRange.count,originals[2].index!.count)
+  assert.equal(custom.geometry,originals[3])
+  assert.equal(skip.geometry,originals[4])
+  filter.restore()
+  front.material.shadowSide=T.FrontSide
+  front.scale.x=-1
+  filter.sunlight(sun)
+  assert.equal(front.geometry.drawRange.count,originals[0].index!.count)
+  filter.dispose()
+  root.children.forEach((o,i)=>assert.equal((o as T.Mesh).geometry,originals[i]))
+})
+
+test('the light pass restores the original room after an interrupted draw and skips mixed shadows',async()=>{
+  const {Stage,castShadows}=await import('./lens')
+  const stage=new Stage(),view=camera(),sun=new T.DirectionalLight()
+  const mesh=plane(.8,-3,3),original=mesh.geometry
+  mesh.castShadow=true
+  sun.position.set(0,0,8)
+  sun.castShadow=true
+  stage.scene.add(sun,sun.target)
+  stage.staticRoot.add(mesh)
+  const filter=visibleGeometry(stage.staticRoot,async()=>moduleBytes)
+  await filter.ready
+  let mixed=false
+  const renderer={
+    shadowMap:{type:T.PCFShadowMap},
+    render(){
+      if(mixed)assert.equal(mesh.geometry,original)
+      else assert.equal(mesh.geometry.drawRange.count,0)
+      throw Error('Interrupted')
+    },
+  } as unknown as T.WebGLRenderer
+  for(const another of [false,true]){
+    mixed=another
+    if(mixed){
+      const bulb=new T.PointLight()
+      bulb.castShadow=true
+      stage.scene.add(bulb)
+    }
+    assert.throws(()=>castShadows(renderer,stage.scene,view,filter),/Interrupted/)
+    assert.equal(mesh.geometry,original)
+    assert.equal(mesh.layers.mask,1)
+    assert.equal(view.layers.mask,1)
+    assert.equal(sun.shadow.camera.layers.mask,1)
+  }
+  filter.dispose()
+})

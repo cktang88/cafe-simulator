@@ -13,8 +13,8 @@ function rasterBytes(){
 }
 
 // The software driver still sets up every triangle of any draw touching
-// the frustum. Retain whole draws for shadows. On an ordinary camera pass,
-// only submit triangles that can contribute at least one fragment.
+// the frustum. The view and the sun have independent camera matrices.
+// Each keeps only triangles able to cover one of its own samples.
 type ArrayIndex=Uint16Array|Uint32Array
 
 function filter(index:ArrayIndex|undefined,pos:Float32Array,n:number,matrix:T.Matrix4,
@@ -119,6 +119,17 @@ export function visibleGeometry(root:T.Group,load?:()=>Promise<ArrayBuffer>){
   }
   return {
     ready,
+    sunlight(sun:T.DirectionalLight){
+      if(!optimizer?.silhouette)return
+      const {shadow}=sun
+      const {x:w,y:h}=shadow.mapSize
+      if(w>2048||h>2048||!Number.isInteger(w)||!Number.isInteger(h))return
+      sun.updateWorldMatrix(true,false)
+      sun.target.updateWorldMatrix(true,false)
+      shadow.updateMatrices(sun)
+      try{return optimizer.render(shadow.camera,w,h)}
+      catch{optimizer.restore()}
+    },
     trim(camera:T.PerspectiveCamera,w=0,h=0){
       restore()
       if(optimizer&&w*h>0&&camera.near===.014){
