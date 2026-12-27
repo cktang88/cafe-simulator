@@ -26,7 +26,7 @@ export class OwnerHand{
   }
   // Orient the knuckle line along the implement while keeping the
   // wrist as close as possible to the forearm's direction of approach.
-  grasp(target:T.Vector3,axis=up,offset=0,roll=0){
+  grasp(target:T.Vector3,axis=up,offset=0,roll=0,radius=.04){
     this.approach.set(.24*this.side-target.x,.024,-1)
     this.approach.projectOnPlane(axis).normalize()
     if(roll)this.approach.applyAxisAngle(axis,roll)
@@ -34,7 +34,7 @@ export class OwnerHand{
     this.hand.quaternion.setFromRotationMatrix(this.matrix.makeBasis(this.right,axis,this.approach))
     this.hand.position.copy(target).addScaledVector(axis,offset)
     if(this.pose==='glass'||this.pose==='bottle'){
-      this.hand.position.addScaledVector(this.right,this.side*(this.pose==='glass'?-.015:-.001))
+      this.hand.position.addScaledVector(this.right,this.side*(this.pose==='glass'?.025-radius:-.001))
     }else if(this.pose==='handle'&&offset){
       // A wire pitcher handle or cocoa stirrer sits in the crook of
       // the first finger. The wider bag handles meet at the fist.

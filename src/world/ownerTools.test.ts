@@ -369,6 +369,47 @@ test('three measured jugs become three separate drinks, even when the room opens
   }
 })
 
+test('intermediate drinks meet the counter where the next step leaves them, including their logo and handle',()=>{
+  for(const takeaway of [true,false])for(const items of [
+    ['latte-hot','cortado-hot','cappuccino-hot'],
+    ['espresso-hot','espresso-hot','espresso-hot'],
+    ['lemonade-iced','matcha-iced','cold-brew-iced'],
+    ['smoothie-iced','smoothie-iced','smoothie-iced'],
+  ]){
+    const {g,actors,o,order,draw,dispose}=fixture()
+    const jobs=order(...items)
+    o.takeaway=takeaway
+    const finished=jobs.filter(j=>j.tool==='finish').sort((a,b)=>a.to-b.to)
+    for(const j of finished.slice(0,-1)){
+      const id=items[j.cup],name=(takeaway?'takeaway-':'ceramic-')+id
+      g.time=j.to-.000001
+      const held=draw()!
+      const brew=held.getObjectByName('brew-'+id)!
+      const cup=brew.getObjectByName(name)!
+      assert(!brew.getObjectByName('Bentwood serving tray'))
+      assert.equal(!!brew.getObjectByName('cup-seal'),takeaway)
+      const released=cup.matrixWorld.clone()
+      const hand=held.children.find(c=>c.name.endsWith('glove'))!
+      const bench=serviceView(g,o,()=>undefined)
+      const level=bench==='groups'?barY:teaY
+      const grip=(hand.children[0] as T.Mesh).geometry.attributes.position
+      for(let k=0;k<grip.count;k+=7){
+        p.fromBufferAttribute(grip,k).applyMatrix4(hand.matrixWorld)
+        assert(p.y>level)
+      }
+      g.time=Math.min(...jobs.filter(k=>k.from>=j.to).map(k=>k.from))+.000001
+      draw()
+      const resting=actors.children.find(c=>c.name==='Counter finished'&&c.userData.cup===j.cup)!
+      const waiting=resting.getObjectByName(name)!
+      assert.equal(!!resting.getObjectByName('cup-seal'),takeaway)
+      for(let i=0;i<16;i++){
+        assert(Math.abs(released.elements[i]-waiting.matrixWorld.elements[i])<.00001,id+' moved at release')
+      }
+    }
+    dispose()
+  }
+})
+
 test('a staged pitcher stays planted under the milk stream and survives the change of hands',()=>{
   const {g,o,actors,order,draw,dispose}=fixture()
   const jobs=order('latte-hot','cortado-hot','cappuccino-hot')
@@ -448,7 +489,7 @@ test('the owner pours from the assigned wand, clears neighboring drinks and fill
       const wand=barX+side*(coffeeAnchors(2).jug+.01)
       const id=o.items[j.cup].productId
       const profile=vessel(g.products.find(p=>p.id===id)!,takeaway)
-      const end=Math.min(o.readyAt!,j.to+.22,...jobs.filter(k=>k.from>=j.to).map(k=>k.from))
+      const end=jobs.some(k=>k.from>=j.to)?j.to:Math.min(o.readyAt!,j.to+.22)
       g.time=steam.to-.00001
       draw()
       const counter=actors.children.find(n=>n.name==='Counter shot'&&n.userData.cup===j.cup)!
@@ -497,9 +538,10 @@ test('the owner pours from the assigned wand, clears neighboring drinks and fill
       assert(jets>20)
       assert(Math.abs(depth-barY-profile.level*.001+.001)<1e-5)
       g.time=end-.00001
-      const tray=draw()!
-      assert(tray.getObjectByName((takeaway?'takeaway-':'ceramic-')+id))
-      assert(!tray.getObjectByName('Pouring pitcher'))
+      const served=draw()!
+      assert(served.getObjectByName((takeaway?'takeaway-':'ceramic-')+id))
+      assert(!served.getObjectByName('Pouring pitcher'))
+      assert.equal(!!served.getObjectByName('Bentwood serving tray'),end!==j.to)
     }
     dispose()
     assert.equal(actors.children.length,0)

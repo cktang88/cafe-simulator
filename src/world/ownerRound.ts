@@ -82,6 +82,14 @@ function current(item:Place,now:number,held?:BarJob):State{
   return ''
 }
 
+// The pose at release and the unattended drink on the counter share
+// one recipe, glaze, label orientation and serving footprint.
+export function setDrink(node:T.Group,g:Game,o:Order,product:Product,modifier:string,side:-1|1){
+  finishCup(node,product,{shop:g,request:o,modifier,side})
+  if(o.takeaway)node.rotation.y=(side===1?.18:-.8)-2.145*side
+  if(canPaint())shade(node,.001,0,0,.128,.122,.72,.62)
+}
+
 function vessel(parent:T.Group,g:Game,o:Order,p:Place,state:State){
   const {cup,product}=p
   const modifier=cupRequest(o,cup)
@@ -108,9 +116,8 @@ function vessel(parent:T.Group,g:Game,o:Order,p:Place,state:State){
     ownerBase(node,g,o,product,modifier)
     return node
   }else if(state==='finished'){
-    const side=p.bench==='groups'?1:-1
-    finishCup(node,product,{shop:g,request:o,modifier,side})
-    if(o.takeaway)node.rotation.y=(side===1?.18:-.8)-2.145*side
+    setDrink(node,g,o,product,modifier,p.bench==='groups'?1:-1)
+    return node
   }
   if(canPaint())shade(node,.001,0,0,.128,.122,.72,.62)
   return node
