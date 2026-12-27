@@ -89,7 +89,7 @@ function Workmate({assignment:a,game:g,change,go}:{assignment:Assignment}&Pick<P
 
 export function CounterLink({shift,go}:{shift:ReturnType<typeof liveShift>,go:PanelProps['go']}){
   const {ticket,held,remaining}=shift
-  const heading=ticket?.status==='ready'?'Serve':ticket?.status==='making'?'In prep':ticket===held?'Yours':'Help'
+  const heading=ticket?.status==='ready'?ticket.missedCall?'Call again':ticket.concern&&!ticket.remedy?'Check':'Serve':ticket?.status==='making'?'In prep':ticket===held?'Yours':'Help'
   return ticket?<button className="mg-primary" onClick={()=>go('visit:ticket/'+ticket.id)}>
     <span>{heading} · {ticket.customer}
       {ticket.status==='waiting'&&remaining<=3&&<small>About to leave</small>}

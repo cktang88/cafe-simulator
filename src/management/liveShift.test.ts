@@ -80,3 +80,19 @@ test('On-call staff appear at their exact arrival and leave the roster at the pr
   g.time=840
   assert.equal(liveShift(g).working.length,0)
 })
+
+test('someone still at the till gets help before a staff pickup or someone already on the way',()=>{
+  const g=shop()
+  const [staff,owner]=g.orders
+  Object.assign(staff,{status:'ready',paid:staff.total,assigned:'mei',readyAt:g.time})
+  Object.assign(owner,{status:'ready',paid:owner.total,assigned:'player',readyAt:g.time,missedCall:true})
+  assert.equal(liveShift(g).ticket,owner)
+  owner.calledBackAt=g.time
+  const {ticket,assignments}=liveShift(g)
+  assert.equal(ticket!.status,'waiting')
+  assert.notEqual(ticket,assignments[0].next)
+  g.orders=[staff,owner]
+  assert.equal(liveShift(g).ticket,staff)
+  g.orders.shift()
+  assert.equal(liveShift(g).ticket,undefined)
+})

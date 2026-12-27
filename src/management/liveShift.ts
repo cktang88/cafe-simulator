@@ -1,4 +1,4 @@
-import {atRegister} from '../sim/checkout'
+import {atRegister,collectAt} from '../sim/checkout'
 import {onRota} from '../sim/week'
 import {calledIn,shiftStart,shiftEnd} from '../sim/callOut'
 import {steadyHours} from '../sim/relief'
@@ -9,16 +9,17 @@ export function liveShift(g:Game){
   const waiting=g.orders.filter(atRegister)
   const crew=planStaff(g,true)
   const deadline=(o:Order)=>o.arrivedAt+o.patience
-  const priority=(o:Order)=>deadline(o)-(o.status==='waiting'?o.duration:0)
-  const urgent=(list:Order[])=>list.sort((a,b)=>priority(a)-priority(b))[0] as Order|undefined
-  const ready=urgent(g.orders.filter(o=>o.status==='ready'))
+  // Staff call out their own drinks. Point the owner at unattended
+  // register work before a teammate's cup or a guest already returning.
+  const ready=g.orders.filter(o=>o.status==='ready'&&o.assigned==='player'&&o.calledBackAt===undefined)
+    .sort((a,b)=>Number(!!b.concern)-Number(!!a.concern)||collectAt(a)-collectAt(b))[0] as Order|undefined
   const mine=g.orders.find(o=>o.assigned==='player'&&o.status==='making')
   const held=waiting.find(o=>ownerUntil(g,o)!==null)
   // Do not send the owner to a ticket an idle teammate is already
   // moving to collect while another guest has nobody to help them.
   const solo=!g.staff.some(e=>onDuty(g,e))
-  const help=urgent(waiting.filter(o=>!crew.some(q=>q.order===o)&&(!o.passed||solo)))
-  const ticket=ready??mine??held??help
+  const help=waiting.find(o=>!crew.some(q=>q.order===o)&&(!o.passed||solo))
+  const ticket=ready??mine??held??help??g.orders.find(o=>o.status==='ready'&&o.calledBackAt===undefined)
   const remaining=ticket?Math.ceil(deadline(ticket)-g.time):0
   const assignments=g.staff.filter(p=>onRota(g,p)||calledIn(g,p)).map(person=>{
     const order=g.orders.find(o=>o.assigned===person.id&&o.status==='making'||ringing(o,person.id))
