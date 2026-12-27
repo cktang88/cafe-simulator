@@ -82,7 +82,9 @@ test('compare shifts before hiring and owe the quoted wage once at close',()=>{
   assert.equal(rush.items,Math.ceil(48/tradingTarget(g).average))
   assert.equal(rush.wages,48)
   assert.equal(rush.over,0)
+  assert.equal(rush.breakEven,Math.ceil((RENT+48)/tradingTarget(g).average))
   assert.equal(hireForShift(g,rush),null)
+  assert.equal(rush.breakEven,tradingTarget(g).items)
   assert.equal(g.staff[0].startHour,rush.start)
   assert.equal(g.staff[0].endHour,rush.end)
   assert.equal(projectedWages(g),rush.wages)
@@ -98,6 +100,22 @@ test('compare shifts before hiring and owe the quoted wage once at close',()=>{
   assert.equal(projectedWages(g),93)
   assert.equal(budgetLeft(g),-43)
   assert(validateGame(g))
+})
+
+test('the whole shop target includes running costs and excludes payments on new stock',()=>{
+  const g=createGame(42)
+  for(const promo of campaigns)assert.equal(launchCampaign(g,promo.id),null)
+  hire(g,'jo')
+  g.today.supplies=180
+  const book=hiringPlan(g)!
+  const [regular,short]=book.offers.get('mei')!
+  const margin=book.average
+  assert.equal(book.items,Math.ceil((RENT+128+g.today.advertising)/margin))
+  assert.equal(regular.breakEven,Math.ceil((RENT+128+g.today.advertising+120)/margin))
+  assert.equal(short.breakEven,Math.ceil((RENT+128+g.today.advertising+45)/margin))
+  assert.equal(regular.over,RENT+128+g.today.advertising+120+180-g.budget)
+  assert.equal(hireForShift(g,short),null)
+  assert.equal(tradingTarget(g).items,short.breakEven)
 })
 
 test('a previous shift, a rest day and short opening hours change the offer',()=>{

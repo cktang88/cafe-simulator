@@ -42,14 +42,18 @@ function HourPicker({name, min, max, value, onChange, disabled}: {
 
 type Recruit=(offer:ShiftOffer)=>void
 
-function ShiftChoice({offer:q,person,recruit}:{offer:ShiftOffer;person:Employee;recruit:Recruit}){
+type HiringPlan=NonNullable<ReturnType<typeof hiringPlan>>
+
+function ShiftChoice({offer:q,person,recruit,shop}:{offer:ShiftOffer;person:Employee;recruit:Recruit;shop:boolean}){
   const title=q.rush?'Rush hire':'Hire'
   const hours=timeLabel(q.start)+' – '+timeLabel(q.end)
-  const count=q.items.toLocaleString('en-US')+(q.items===1?' item':' items')
-  const cover=Number.isFinite(q.items)?'~'+count+' to cover':'No margin'
+  const n=shop?q.breakEven:q.items
+  const count=n.toLocaleString('en-US')+(n===1?' item':' items')
+  const cover=Number.isFinite(n)?'~'+count+(shop?' total':' to cover'):'No margin'
+  const note=shop?' to break even today.':' to cover wages.'
   return <button type="button" className="mg-primary" data-purchase data-rush={q.rush||undefined}
     aria-label={title+' '+person.name+' · '+cash(q.wages)+' · '+hours}
-    aria-description={'Hire for a repeating shift. '+(Number.isFinite(q.items)?'About '+count+' to cover wages.':'No margin to cover wages.')+
+    aria-description={'Hire for a repeating shift. '+(Number.isFinite(n)?'About '+count+note:'No margin to cover wages.')+
       (q.over?' '+cash(q.over)+' over today’s budget.':'')}
     onClick={()=>recruit(q)}>
     <b>{title} · {cash(q.wages)}</b>
@@ -59,7 +63,25 @@ function ShiftChoice({offer:q,person,recruit}:{offer:ShiftOffer;person:Employee;
   </button>
 }
 
-function StaffCard({person, game, change, recruit, offers}: Pick<PanelProps,'game'|'change'> & {person: Employee; recruit: Recruit; offers?: ShiftOffer[]}) {
+function ApplicantHeading({plan,shop,setShop}:{plan?:HiringPlan;shop:boolean;setShop:(b:boolean)=>void}){
+  const mix=plan&&(plan.average<.005?'less than 1¢':money(plan.average))
+  return <div className="applicant-heading">
+    <h3>Applicants</h3>
+    {plan&&(Number.isFinite(plan.items)?
+      <div className="quote-match">
+        <span className="mg-copy">{shop?'Before hiring · ~'+plan.items.toLocaleString('en-US')+' items to break even':
+          'About '+mix+' per item after supplies'}</span>
+        <div role="group" aria-label="Compare items needed" className="quote-switch">
+          <button type="button" aria-pressed={!shop} onClick={()=>setShop(false)}>Wages only</button>
+          <button type="button" aria-pressed={shop} onClick={()=>setShop(true)}>Whole café</button>
+        </div>
+      </div>:
+      <span className="mg-copy mg-warn">{plan.available?'Current prices leave no margin for wages.':
+        'No items available to cover wages.'}</span>)}
+  </div>
+}
+
+function StaffCard({person, game, change, recruit, offers, shop=false}: Pick<PanelProps,'game'|'change'> & {person: Employee; recruit: Recruit; offers?: ShiftOffer[];shop?:boolean}) {
   const [confirm, setConfirm] = useState(false)
   const {startHour, endHour, role, hired, name, wage, id} = person
   const previous=game.history.at(-1)
@@ -143,7 +165,7 @@ function StaffCard({person, game, change, recruit, offers}: Pick<PanelProps,'gam
         </div> : <button type="button" className="mg-link mg-warn" onClick={() => setConfirm(true)}>End employment</button>)}
       </>}
     </> : offers?<div className="hire-options">
-      {offers.map(q=><ShiftChoice key={String(q.rush)} offer={q} person={person} recruit={recruit}/>)}
+      {offers.map(q=><ShiftChoice key={String(q.rush)} offer={q} person={person} recruit={recruit} shop={shop}/>)}
     </div>:<button type="button" className="mg-primary" disabled>{full?'Team full':'Tomorrow'}</button>}
   </article>
 }
@@ -219,6 +241,7 @@ export function Staff({game, change, go}: PanelProps) {
   const list = useRef<HTMLDivElement>(null)
   const [selected, select] = useState('')
   const [browse, showApplicants] = useState(false)
+  const [shop,setShop]=useState(false)
   const candidates = useRef<HTMLDivElement>(null)
   const current = hired.find(p=>p.id===selected) ?? hired[0]
   const remaining = budgetLeft(game)
@@ -280,16 +303,10 @@ export function Staff({game, change, go}: PanelProps) {
             showApplicants(!browse)
             requestAnimationFrame(()=>candidates.current?.scrollIntoView({block:'nearest'}))
           }}>{browse?'Back to shift cover':trial?'Review '+trial.name.split(' ')[0]+'’s trial & applicants':'View applicants'}</button> : null}
-        {viewing&&<div className="applicant-heading">
-          <h3>Applicants</h3>
-          {plan&&<span className={plan.average>1e-9?'mg-copy':'mg-copy mg-warn'}>
-            {!plan.available?'No items available to cover wages.':plan.average<=1e-9?'Current prices leave no margin for wages.':
-              'Each item leaves about '+(plan.average<.005?'half a cent or less':money(plan.average))+' toward wages.'}
-          </span>}
-        </div>}
+        {viewing&&<ApplicantHeading plan={plan} shop={shop} setShop={setShop}/>}
         {viewing&&<div className="candidate-list">
           {applicants.map(person => <StaffCard key={person.id} game={game} change={change} person={person} recruit={recruit}
-            offers={plan?.offers.get(person.id)}/>)}
+            offers={plan?.offers.get(person.id)} shop={shop}/>)}
           {cover && <aside className="shift-note">
             <span className="mg-eyebrow">Cover the rush</span>
             <strong>{timeLabel(cover.start)} – {timeLabel(cover.end)}</strong>

@@ -115,6 +115,7 @@ export interface ShiftOffer {
   end:number
   wages:number
   items:number
+  breakEven:number
   over:number
 }
 
@@ -124,7 +125,7 @@ export interface ShiftOffer {
 export function hiringPlan(g:Game){
   if(g.phase!=='planning'||g.staff.filter(p=>p.hired).length>=MAX_STAFF)return
   const rush=rushShift(g,'')
-  const {average,available}=tradingTarget(g)
+  const {average,available,overhead,items}=tradingTarget(g)
   const budget=budgetLeft(g)
   const offers=new Map<string,ShiftOffer[]>()
   for(const p of g.staff){
@@ -132,13 +133,14 @@ export function hiringPlan(g:Game){
     const quote=(start:number,end:number,short:boolean):ShiftOffer=>{
       const wages=(end-start)*p.wage
       return {id:p.id,role:p.role,rush:short,start,end,wages,items:itemsFor(average,wages),
+        breakEven:itemsFor(average,cents(overhead+wages)),
         over:budget===null?0:Math.max(0,cents(wages-budget))}
     }
     const shifts=[quote(p.startHour,p.endHour,false)]
     if(rush.end-rush.start<p.endHour-p.startHour)shifts.push(quote(rush.start,rush.end,true))
     offers.set(p.id,shifts)
   }
-  return {average,available,offers,rush}
+  return {average,available,offers,rush,items}
 }
 
 // Only write through when both the hire and the hours pass the same
@@ -147,7 +149,7 @@ export function hireForShift(g:Game,offer:ShiftOffer){
   const p=g.staff.find(p=>p.id===offer.id)
   const current=hiringPlan(g)?.offers.get(offer.id)?.find(q=>q.rush===offer.rush)
   if(!p||!current||current.start!==offer.start||current.end!==offer.end||current.role!==offer.role||
-    current.wages!==offer.wages||current.items!==offer.items||current.over!==offer.over)
+    current.wages!==offer.wages||current.items!==offer.items||current.breakEven!==offer.breakEven||current.over!==offer.over)
     return 'The shift changed. Check the new offer.'
   const candidate={...p}
   const draft={...g,staff:g.staff.map(e=>e===p?candidate:e)}

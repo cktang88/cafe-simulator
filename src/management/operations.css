@@ -21,6 +21,11 @@
 .mg .applicant{padding:12px 15px;border:1px solid var(--rule);background:linear-gradient(143deg,#fffaf09a,#fffaf02b);box-shadow:0 1px 3px #77563414}
 .mg .applicant-heading{display:flex;flex-wrap:wrap;gap:3px 15px;align-items:baseline;justify-content:space-between}
 .mg .applicant-heading .mg-warn{color:var(--mg-clay)}
+.mg .quote-match{display:flex;align-items:center;gap:3px 13px;flex-wrap:wrap}
+.mg .quote-switch{display:flex;gap:4px}
+.mg .quote-switch button{color:var(--mg-muted);font-size:12px;padding:1px 7px;border-bottom:1px solid var(--rule)}
+.mg .quote-switch button[aria-pressed=true]{color:var(--book);box-shadow:inset 0 -2px var(--book);background-color:#2b4e380a}
+.mg .quote-switch button:hover{background-color:#2b4e3812}
 .mg .applicant .hire-options{display:flex;gap:7px;min-width:0;align-self:end}
 .ledger .mg .applicant .hire-options .mg-primary{display:flex;min-width:0;align-self:stretch;flex:1 1 0;flex-direction:column;gap:1px;padding:7px 3px;font-size:12px;line-height:1.26;font-weight:530;scroll-margin-block:10px}
 .ledger .mg .applicant .hire-options b{font-size:13px;font-weight:750}
@@ -65,6 +70,13 @@
 @container desk (max-width:659px){
   .crew.staffed{grid-template-columns:1fr}
   .crew.staffed .candidate-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container desk (max-width:519px) {
+  .mg .applicant-heading{display:grid;grid-template-columns:auto auto;align-items:center;gap:5px}
+  .mg .applicant-heading .quote-match{display:contents}
+  .mg .applicant-heading .mg-copy{grid-column:1/-1;grid-row:2}
+  .mg .quote-switch{justify-self:end}
+  .mg .quote-switch button{padding-inline:4px}
 }
 @container desk (max-width:519px){
   .applicants .candidate-list,.crew.staffed .candidate-list{grid-template-columns:1fr;gap:0}
