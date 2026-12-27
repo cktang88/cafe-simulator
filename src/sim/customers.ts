@@ -1,4 +1,4 @@
-import {atRegister} from './checkout'
+import {inLine} from './checkout'
 import {outing} from './outing'
 import {drinkIntent} from './drinkIntent'
 import {caffeinated,foodChoices,requiredChoice} from './foodChoices'
@@ -456,7 +456,7 @@ export function arrive(g: Game, tutorial = false): void {
   const previous=last?recall(last):undefined
   const trip=previous&&last?outing(g,name,last,previous):undefined
   const profile=profiles.find(p=>p.name===(trip?.role??previous?.persona))??persona(g)
-  const queue=g.orders.filter(atRegister).length
+  const queue=g.orders.filter(inLine).length
   // An extra person on the register makes the visible queue less
   // daunting. A lone cashier is still handling all of the preparation.
   const cashier=g.staff.some(e=>e.role==='cashier'&&onDuty(g,e))

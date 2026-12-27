@@ -31,7 +31,7 @@ try{
     const {extract}=await import('/src/world/prepEspresso.ts')
     const {lightVessels,clearShot}=await import('/src/world/prepStage.ts')
     const {liveBar}=await import('/src/world/liveBar.ts')
-    const {createGame,openDay,defaultHouse,startBatch}=await import('/src/sim/index.ts')
+    const {createGame,openDay,defaultHouse,startBatch,tick,MINUTES_PER_SECOND}=await import('/src/sim/index.ts')
     const {arrive}=await import('/src/sim/customers.ts')
     const g=createGame(1)
     g.equipment.espresso.level=level
@@ -42,6 +42,7 @@ try{
     for(const p of g.products){p.enabled=p.id==='latte-hot';p.special=false}
     for(let i=0;i<20&&g.orders.length<3;i++)arrive(g)
     startBatch(g,g.orders[0].id)
+    tick(g,(g.orders[0].batchAt-g.time+1e-7)/MINUTES_PER_SECOND)
     const opening=g.time
     g.orders[1].takeaway=false
     const l=new Lens(document.querySelector('canvas'))

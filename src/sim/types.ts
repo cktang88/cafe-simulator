@@ -173,6 +173,8 @@ export interface Order {
   patience: number // minutes willing to wait for someone to take the order
   paid?: number // tender captured at the register, refundable until collection
   paidAt?: number
+  checkoutAt?: number // cashier has acknowledged this guest and will ring them next
+  batchAt?: number // synchronize prep once all the guests in this batch have paid
   precision: number | null // optional manual finish score 0..1
   status: 'waiting' | 'making' | 'ready'
   assigned: string | null // null, 'player', or employee id

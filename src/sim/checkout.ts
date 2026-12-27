@@ -1,8 +1,37 @@
+import {oneHour} from './hourClock'
 import {cents,preferenceRoll} from './common'
 import {amountDue} from './cupCheck'
 import type {Game,Order} from './types'
 
-export const atRegister=(o:Order)=>o.status==='waiting'&&o.paid===undefined
+export const inLine=(o:Order)=>o.status==='waiting'&&o.paid===undefined
+export const atRegister=(o:Order)=>inLine(o)&&o.checkoutAt===undefined
+
+// One click can handle the whole line. Only one payment can be in the
+// terminal at a time. The next party needs room to step up, read back
+// substitutions and tap a card. Longer rounds take a little longer.
+export function tillStep(o:Order){
+  return .47+.1*(o.items.length-1)+.08*(o.party-1)+(o.modifier?.09:0)
+}
+export function checkOut(g:Game,orders:Order[],batch=false){
+  const pace=oneHour(g)?1:2.35
+  let next=g.time
+  for(const o of g.orders){
+    const since=o.checkoutAt??o.paidAt
+    if(since!==undefined)next=Math.max(next,since+tillStep(o)*pace)
+  }
+  let last=next
+  for(const o of orders){
+    delete o.passed
+    last=next
+    if(next<=g.time)charge(g,o,true)
+    else {
+      o.checkoutAt=next
+      acknowledged(g,o,true)
+    }
+    next+=tillStep(o)*pace
+  }
+  if(batch&&last>g.time)for(const o of orders)o.batchAt=last
+}
 
 // Cash committed to open orders isn't available for purchases. On handoff
 // the sale moves into the till exactly once, after any service credit.
@@ -12,8 +41,13 @@ export function heldPayments(g:Game){
 
 export function charge(g:Game,o:Order,owner:boolean){
   if(o.paid!==undefined)return
+  if(o.checkoutAt===undefined)acknowledged(g,o,owner)
+  delete o.checkoutAt
   o.paid=o.total
   o.paidAt=g.time
+}
+
+function acknowledged(g:Game,o:Order,owner:boolean){
   const h=g.today.featured
   if(!h||h.extended||h.simulated)return
   h.taken++
@@ -44,7 +78,7 @@ export function collectAt(o:Order){
 // Waiting for acknowledgement feels longer than watching the barista work.
 // Slow service can influence a review, never cancel an accepted order.
 export function waitPressure(g:Game,o:Order){
-  if(atRegister(o))return (g.time-o.arrivedAt)/o.patience
+  if(inLine(o))return (g.time-o.arrivedAt)/o.patience
   const paid=o.paidAt??o.startedAt
   const line=(paid-o.arrivedAt)/o.patience
   const expected=3+1.25*(o.party-1)+(o.remedy==='remake'?3:0)

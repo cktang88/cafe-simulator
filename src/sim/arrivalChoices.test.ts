@@ -141,7 +141,7 @@ test('the same commuter joins a moving register but balks behind four unpaid cus
   const staffed=structuredClone(g)
   staffed.staff[0].hired=staffed.staff[1].hired=true
   assert.equal(takeOrders(paid,paid.orders[0].id),null)
-  assert.equal(paid.orders.filter(o=>o.paid!==undefined&&o.status==='waiting').length,1)
+  assert.equal(paid.orders.filter(o=>o.checkoutAt!==undefined).length,3)
   g.seed=paid.seed=staffed.seed=1
   arrive(g)
   arrive(paid)

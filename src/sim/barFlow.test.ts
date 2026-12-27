@@ -35,6 +35,8 @@ test('one, two and three groups have real, stable limits including while paused 
     assert.deepEqual(barBatch(g,b),[b,a,c])
     assert.deepEqual(saved(g),before)
     assert.equal(startBatch(g,a.id),null)
+    assert(a.batchAt&&a.batchAt>g.time)
+    tick(g,(a.batchAt-g.time+1e-7)/MINUTES_PER_SECOND)
     assert.equal(g.orders.filter(q=>q.status==='making').length,3)
     assert.equal(g.inventory.beans.qty,before.inventory.beans.qty-54)
     assert.equal(g.inventory.decaf.qty,before.inventory.decaf.qty)
@@ -99,6 +101,7 @@ test('the grinder, group, purge interval and service team are shared across all 
 test('damaged jobs cannot create phantom groups, overlapping tools, spurious work or a second brew',()=>{
   const original=counter(2)
   assert.equal(startBatch(original,original.orders[0].id),null)
+  tick(original,(original.orders[0].batchAt!-original.time+1e-7)/MINUTES_PER_SECOND)
   for(const corrupt of [
     (o:Order)=>extraction(o).lane=1,
     (o:Order)=>extraction(o).lane=2,

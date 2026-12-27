@@ -1,5 +1,5 @@
 import {rememberUsual} from './usual'
-import {atRegister,charge,handedOff,collectAt,waitPressure} from './checkout'
+import {atRegister,charge,checkOut,handedOff,collectAt,waitPressure} from './checkout'
 import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
 import {shiftStart,shiftEnd} from './callOut'
@@ -21,6 +21,7 @@ import { settlePickup } from './preorder'
 import type { Employee, Game, Order, Result } from './types'
 
 export function orderBlocker(g: Game, order: Order): Result {
+  if(order.checkoutAt!==undefined)return 'This guest is already checking out.'
   if (!atRegister(order)) return order.status==='waiting'?'Paid. Prep starts as soon as there’s room.':'Already in progress.'
   if (barBlocker(g,order)) return 'Three tickets in prep. Finish one to start another.'
   return stockIssue(g, order)
@@ -56,6 +57,7 @@ function start(g: Game, order: Order, employee?: Employee): void {
     else product.stock -= item.qty
   }
   delete order.passed
+  delete order.batchAt
   order.status = 'making'
   order.assigned = employee?.id ?? 'player'
   const minutes=employee ? staffMinutes(g,order,employee) : ownerMinutes(g,order)
@@ -76,7 +78,7 @@ export function startOrder(g: Game, id: string): Result {
 
 function pullPaid(g:Game){
   for(const o of g.orders){
-    if(o.status!=='waiting'||o.paid===undefined||stockIssue(g,o))continue
+    if(o.status!=='waiting'||o.paid===undefined||o.batchAt!==undefined||stockIssue(g,o))continue
     if(barBlocker(g,o))break
     start(g,o)
   }
@@ -88,7 +90,7 @@ export function ringUp(g:Game,order:Order):Result{
   if(!atRegister(order)||order.passed)return 'This guest is already being helped.'
   const unavailable=stockIssue(g,order)
   if(unavailable)return unavailable
-  charge(g,order,true)
+  checkOut(g,[order])
   pullPaid(g)
   return null
 }
@@ -100,12 +102,7 @@ export function takeOrders(g:Game,id:string):Result{
   if(!first)return 'This ticket is no longer open.'
   const line=takeLine(g,first)
   if(!line.length)return stockIssue(g,first)??'Already checked out.'
-  for(const o of line){
-    delete o.passed
-    charge(g,o,true)
-  }
-  // Use the selected ticket first when the rail is empty.
-  if(!g.orders.some(q=>q.paid!==undefined&&q.status==='waiting'&&!line.includes(q))&&!barBlocker(g,first))start(g,first)
+  checkOut(g,line)
   pullPaid(g)
   return null
 }
@@ -115,7 +112,8 @@ export function startBatch(g:Game,id:string):Result{
   if(!first)return 'This ticket is no longer open.'
   const batch=barBatch(g,first)
   if(batch.length<2)return orderBlocker(g,first)??'No other orders waiting.'
-  for(const order of batch)start(g,order)
+  checkOut(g,batch,true)
+  pullPaid(g)
   return null
 }
 
@@ -383,6 +381,7 @@ export function ownerUntil(g:Game,o:Order):number|null {
 }
 
 export function teamPickupAt(g:Game,o:Order){
+  if(o.checkoutAt!==undefined||o.batchAt!==undefined)return Infinity
   if(o.passed||o.paid!==undefined)return o.arrivedAt
   return ownerUntil(g,o)??pickupAt(o)
 }
@@ -405,7 +404,7 @@ interface Assignment {employee:Employee;order:Order}
 export function planStaff(g:Game,preview=false):Assignment[] {
   const idle=g.staff.filter(e=>onDuty(g,e)&&!g.orders.some(o=>o.assigned===e.id))
   if(!idle.length)return []
-  const waiting=g.orders.filter(o=>o.status==='waiting'&&
+  const waiting=g.orders.filter(o=>o.status==='waiting'&&o.checkoutAt===undefined&&o.batchAt===undefined&&
     (preview?ownerUntil(g,o)===null:teamPickupAt(g,o)<=g.time)&&!stockIssue(g,o))
   if(!waiting.length)return []
   const slack=(o:Order)=>o.paid===undefined?o.arrivedAt+o.patience-g.time:Infinity
@@ -450,6 +449,8 @@ export function planStaff(g:Game,preview=false):Assignment[] {
 
 export function processOrders(g: Game): void {
   for (const order of [...g.orders]) {
+    if(order.checkoutAt!==undefined&&g.time>=order.checkoutAt)charge(g,order,true)
+    if(order.batchAt!==undefined&&g.time>=order.batchAt)delete order.batchAt
     if (order.status === 'making' && g.time >= order.readyAt) {
       delete order.bar
       order.status = 'ready'

@@ -61,7 +61,7 @@ function print(c:CanvasRenderingContext2D,g:Game,d:InteriorDesign,ticket?:Order)
     c.fillStyle=paper
     c.textAlign='left'
     c.font='640 41px '+sans
-    c.fillText((ticket.paid!==undefined?'Paid · ':'')+({waiting:ticket.paid?'Queued':'Total',making:'In prep',ready:'Ready'})[ticket.status],30,438,330)
+    c.fillText((ticket.paid!==undefined?'Paid · ':'')+({waiting:ticket.paid?'Queued':ticket.checkoutAt!==undefined?'Checking out':'Total',making:'In prep',ready:'Ready'})[ticket.status],30,438,330)
     c.textAlign='right'
     c.font='bold 87px '+sans
     c.fillText(money(amountDue(ticket)),737,452,354)
@@ -77,7 +77,7 @@ export function register(pos:T.Group,g:Game,d:InteriorDesign,live?:T.Group,selec
     return (id&&g.orders.find(o=>o.id===id))||g.orders.find(o=>o.assigned==='player'&&o.status==='ready')
       ||g.orders.find(o=>o.status==='waiting')||g.orders[0]
   }
-  let order=lead(),status=order?.status,remedy=order?.remedy,open=g.openHour,close=g.closeHour
+  let order=lead(),status=order?.status,tender=order?.paid,checkout=order?.checkoutAt,remedy=order?.remedy,open=g.openHour,close=g.closeHour
   const map=canvasTex(768,480,c=>print(c,g,d,order))
   const display=new T.MeshStandardMaterial({map,color:0x1b1c1c,roughness:.21,
     emissive:0xffffff,emissiveMap:map,emissiveIntensity:.82})
@@ -90,8 +90,8 @@ export function register(pos:T.Group,g:Game,d:InteriorDesign,live?:T.Group,selec
   live?.attach(face)
   face.onBeforeRender=()=>{
     const next=lead()
-    if(next===order&&next?.status===status&&next?.remedy===remedy&&(next||g.openHour===open&&g.closeHour===close))return
-    order=next;status=next?.status;remedy=next?.remedy;open=g.openHour;close=g.closeHour
+    if(next===order&&next?.status===status&&next?.checkoutAt===checkout&&next?.paid===tender&&next?.remedy===remedy&&(next||g.openHour===open&&g.closeHour===close))return
+    order=next;status=next?.status;tender=next?.paid;checkout=next?.checkoutAt;remedy=next?.remedy;open=g.openHour;close=g.closeHour
     print((map.image as HTMLCanvasElement).getContext('2d')!,g,d,order)
     map.needsUpdate=true
   }

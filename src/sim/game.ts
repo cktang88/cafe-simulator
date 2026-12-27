@@ -185,6 +185,8 @@ export function nextChange(g: Game, target: number): number {
     if (onRota(g,employee) && employee.startHour * 60 > g.time) at = Math.min(at, employee.startHour*60)
   }
   for (const order of g.orders) {
+    if(order.checkoutAt!==undefined)at=Math.min(at,order.checkoutAt)
+    if(order.batchAt!==undefined)at=Math.min(at,order.batchAt)
     if(atRegister(order))at = Math.min(at, order.arrivedAt + order.patience)
     if(order.status==='ready')at=Math.min(at,collectAt(order))
     if (order.status === 'making') at = Math.min(at,order.readyAt)

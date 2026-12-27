@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Group,Mesh,type ShaderMaterial,type BufferGeometry} from 'three'
-import {createGame,openDay,startBatch,defaultHouse} from '../sim'
+import {createGame,openDay,startBatch,defaultHouse,tick,MINUTES_PER_SECOND} from '../sim'
 import {arrive} from '../sim/customers'
 import {barPlan,espressoHeads,pouring} from '../sim/barFlow'
 import {liveBar} from './liveBar'
@@ -17,6 +17,7 @@ function orders(heads:number,drink='espresso-hot'){
   for(const p of g.products){p.enabled=p.id===drink;p.special=false}
   for(let i=0;i<20&&g.orders.length<3;i++)arrive(g)
   assert.equal(startBatch(g,g.orders[0].id),null)
+  tick(g,(g.orders[0].batchAt!-g.time+1e-7)/MINUTES_PER_SECOND)
   return g
 }
 
