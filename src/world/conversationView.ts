@@ -97,7 +97,10 @@ export function conversationView(l:CameraRig){
    width=w;height=h
    active=true
    const seated=pose==='seated'
-   const narrow=w<741||h<=560
+   // A shallow phone has more usable room beside the slip than above it.
+   // Keep this breakpoint and the receipt width in sync with conversation.css.
+   const shortSide=h<=560&&w>h&&w>=460
+   const narrow=!shortSide&&(w<741||h<=560)
    const tall=actor.userData.rig==='m'
    const fixture=actor.userData.furniture
    const lounge=seated&&(fixture==='bench'||fixture==='sofa')
@@ -129,10 +132,13 @@ export function conversationView(l:CameraRig){
    c.lookAt(target)
    const depth=target.distanceTo(from)
    const halfHeight=lounge?(narrow?1.43:Math.max(.80,1.18*h/w)):
-     seated?(narrow?1.16:Math.max(.641,1.01*h/w)):narrow?.93:.568
+     seated?(narrow?1.16:Math.max(.641,1.01*h/w)):narrow?.93:shortSide?.43:.568
    c.fov=Math.min(seated?92:narrow?72:57,Math.max(31,Math.atan(halfHeight/Math.max(.25,depth))*360/Math.PI))
    // Keep the face in the negative space of the reply slip.
-   const x=narrow?0:seated?Math.min(w*.235,253):Math.min(w*.21,230)
+   // The seated target is over the table, ahead of the guest. Keep the
+   // near end of a long bench away from the left edge of a small phone.
+   const x=shortSide?(Math.min(414,Math.max(270,w*.57))+8)/2-(seated?Math.min(22,w*.035):0):
+     narrow?0:seated?Math.min(w*.235,253):Math.min(w*.21,230)
    const y=narrow?h*(h<=560?.295:.253):h*(seated?.034:.067)
    c.setViewOffset(w,h,x,y,w,h)
    c.updateProjectionMatrix()

@@ -94,7 +94,7 @@ test('a seated guest, laptop and fresh water fit beside the slip from either app
     camera.position.set(player.x,1.615,player.z)
     camera.lookAt(chair.x,1.26,chair.z)
     const original=camera.clone()
-    for(const [w,h] of [[900,600],[393,852],[1280,720],[768,1024],[741,561]]){
+    for(const [w,h] of [[900,600],[393,852],[1280,720],[768,1024],[741,561],[568,320],[667,375],[460,390]]){
      camera.aspect=w/h
      assert(view.frame('Carmen',w,h,true))
      assert.equal(view.speaker,'Carmen')
@@ -109,8 +109,10 @@ test('a seated guest, laptop and fresh water fit beside the slip from either app
       const p=new T.Vector3().copy(point).project(camera)
       const x=(1+p.x)/2,y=(1-p.y)/2
       const note=JSON.stringify({furniture,key,seat:chair.id,w,h,side,x,y})
-      assert(x>.035&&x<(w<741?.965:.522),note)
-      assert(y>.072&&y<(w<741?.52:.958),note)
+      const short=h<=560
+      const right=short?1-(Math.max(270,.57*w)+8)/w:w<741?.965:.522
+      assert(x>.035&&x<right,note)
+      assert(y>.072&&y<(w<741&&!short?.52:.958),note)
      }
     }
     customer.userData.activity='rising'
@@ -189,7 +191,7 @@ test('the barista can address a guest at any place in a busy queue or at pickup'
      extra('Cashier',.805,.994,'m')
      extra('Milk',-.819,.994,'f')
    }
-   for(const guest of line)for(const [w,h] of [[900,600],[393,852],[1280,720],[741,561],[667,375]]){
+   for(const guest of line)for(const [w,h] of [[900,600],[393,852],[1280,720],[741,561],[667,375],[568,320],[460,390]]){
      camera.aspect=w/h
      const who=guest.userData.customer
      assert.ok(view.frame(who,w,h,false))
@@ -215,9 +217,17 @@ test('the barista can address a guest at any place in a busy queue or at pickup'
      for(const side of [-.104,.104]){
        const p=new T.Vector3(start.x+side,eye,start.z+.099).project(camera)
        const x=(p.x+1)*.5,y=(1-p.y)*.5
-       const narrow=w<741||h<=560
-       assert.ok(x>.055&&x<(narrow?.945:.514),reason)
-       assert.ok(y>.095&&y<(narrow?.39:.55),reason)
+       if(h<=560){
+         assert.ok(x>.04&&w*x<w-Math.max(270,.57*w)-8,reason)
+         assert.ok(y>.18&&y<.55,reason)
+         // A bare sliver above the card could pass a collision test.
+         // Require enough detail for the speaking expression to read.
+         const brow=new T.Vector3(start.x+side,eye+.073,start.z+.099).project(camera)
+         assert.ok((brow.y-p.y)*h/2>20,reason)
+       }else{
+         assert.ok(x>.055&&x<(w<741?.945:.514),reason)
+         assert.ok(y>.095&&y<(w<741?.39:.55),reason)
+       }
      }
      if(guest===line[0])assert.ok(Math.abs(at.x)>.289,reason)
      view.restore()

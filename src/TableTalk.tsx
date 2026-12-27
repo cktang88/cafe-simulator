@@ -7,9 +7,9 @@ import type {PanelProps} from './management/common'
 import {sound} from './audio'
 
 const actions={
- water:[GlassWater,'Bring water','Here’s some water and a few fresh napkins.'],
+ water:[GlassWater,'Bring water','Water and fresh napkins for you.'],
  chat:[MessagesSquare,'Small talk',''],
- volume:[Volume1,'Keep it quiet','Could we keep the volume down a little?'],
+ volume:[Volume1,'Keep it quiet','Could we keep it down a bit?'],
  pastry:[Croissant,'Offer pastry',''],
 } as const
 const captions={laptop:'Working',read:'Reading',chat:'Catching up',call:'On a call',phone:'Checking messages',break:'On a break'}
