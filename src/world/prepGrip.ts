@@ -3,11 +3,23 @@ import {asset,liveAssets} from '../paint'
 import {shape} from './build'
 import {spin} from './barGeometry'
 
-type Grip='whisk'|'handle'|'press'
+export type Grip='whisk'|'handle'|'press'|'glass'|'bottle'|'slip'|'tray'|'point'|'clamp'
 const templates=new Map<Grip,T.Group>()
-let once:Promise<void>|undefined
+let once:Promise<void>|undefined,service:Promise<void>|undefined
 
-export const hasGrips=()=>templates.size===3
+export const hasGrips=()=>templates.has('whisk')
+export const hasServiceGrips=()=>hasGrips()&&templates.has('clamp')
+
+// These wider and flatter grips are only needed in the operator's view.
+// Keep them off the loading path of a normal visit or interactive pour.
+export async function loadServiceGrips(){
+  if(hasServiceGrips()||!liveAssets())return
+  service??=fetch(asset('bar/service.mesh')).then(async res=>{
+    if(!res.ok)throw Error('Could not fetch counter grips')
+    decodeServiceGrips(await res.arrayBuffer())
+  }).catch(()=>{service=undefined})
+  await Promise.all([service,loadGrips()])
+}
 
 // A missing model should leave the tools operable at every workstation.
 export async function loadGrips() {
@@ -21,7 +33,9 @@ export async function loadGrips() {
 
 // Three poses from tools/make-grip.ts, stored as compact indexed shells.
 // Vertex records are xyz in 1/64 mm, signed normals and ambient occlusion.
-export function decodeGrips(data:ArrayBuffer) {
+export const decodeGrips=(data:ArrayBuffer)=>decode(data,['whisk','handle','press'])
+export const decodeServiceGrips=(data:ArrayBuffer)=>decode(data,['glass','bottle','slip','tray','point','clamp'])
+function decode(data:ArrayBuffer,keys:Grip[]) {
   const view=new DataView(data)
   let offset=0
   const read=()=>{
@@ -42,11 +56,9 @@ export function decodeGrips(data:ArrayBuffer) {
     offset+=length*2
     return geo
   }
-  const whisk=read(),handle=read(),press=read()
+  const surfaces=keys.map(read)
   if(offset!==data.byteLength)throw Error('Incompatible grip')
-  templates.set('whisk',template(whisk))
-  templates.set('handle',template(handle))
-  templates.set('press',template(press))
+  keys.forEach((name,i)=>templates.set(name,template(surfaces[i])))
 }
 
 function weave() {
@@ -84,7 +96,11 @@ function template(glove:T.BufferGeometry) {
       const d=1+.039*cos(a*9+.22*i)+.053*sin(5*a-.2*i)
       p.x*=d;p.z*=d*1.19;p.y+=2*sin(2*a)
     })
-  for(const [geo,mat] of [[cuff,knit],[sleeve,cloth]] as const)shape(group,geo,mat,45,-3,125).rotation.x=1.23
+  const wrist=shape(group,cuff,knit,45,-3,125)
+  const arm=shape(group,sleeve,cloth,45,-3,125)
+  wrist.name='knit'
+  arm.name='sleeve'
+  wrist.rotation.x=arm.rotation.x=1.23
   group.scale.setScalar(.001)
   for(const o of group.children)o.userData.shared=true
   return group

@@ -3,7 +3,7 @@ import {writeFileSync} from 'node:fs'
 import {MeshoptSimplifier} from 'meshoptimizer'
 
 type Joint=[x:number,y:number,z:number,radius:number]
-type Grip='whisk'|'handle'|'press'
+type Grip='whisk'|'handle'|'press'|'glass'|'bottle'|'slip'|'tray'|'point'|'clamp'
 const {sin,cos,sqrt,min,max,ceil,floor}=Math
 
 // A fitted nitrile glove. Each finger is posed from its own knuckle, with
@@ -46,7 +46,50 @@ function glove(grip:Grip) {
   digit(8,[42,-21,87,20],[43,-14,116,21],[45,-5,136,23])
   digit(8,[42,-2,89,16],[43,7,115,17],[45,15,138,18])
   digit(8,[43,-29,93,14],[43,-22,118,15],[45,-17,138,15])
-  if(grip==='press'){
+  if(grip==='glass'||grip==='bottle'){
+    // Circumferential grip. Reference radius is 40 mm for the glass,
+    // 26 mm for the bottle neck. The metacarpals sit 15 mm outside it.
+    const radius=grip==='glass'?40:26
+    const offset=radius-25
+    for(let f=0;f<4;f++){
+      const level=[8,-11,-30,-44][f]
+      const pad=[9.6,9.3,8.9,7.8][f]
+      const arc=(a:number,j:number):Joint=>{
+        const r=(grip==='bottle'&&f>1?radius+6*(f-1):radius)+pad-1.1
+        return [r*cos(a)-offset,level+j*.3,-r*sin(a),pad-.42*j]
+      }
+      digit(2,[40-1.2*f,level,15+f*2,10-f*.44],arc(.07,0),arc(.48,1),arc(.86,2),
+        arc(1.24-.064*f,3),arc(1.68-.118*f,4))
+    }
+    const thumb=(a:number,y:number,r:number):Joint=>[(radius+r-.2)*cos(a)-offset,y,(radius+r-.2)*sin(a),r]
+    digit(5,[33,-13,61,16],[25,1,59,14],thumb(1.01,11,12),thumb(1.39,18,11),thumb(1.77,19,10),thumb(2,16,9.2))
+  }else if(grip==='slip'||grip==='tray'){
+    // The slip or the serving plate lies flat. The fingers receive its
+    // underside, the thumb pinches the paper or braces the rolled edge.
+    const plate=grip==='tray'
+    for(let f=0;f<4;f++){
+      const x=4+16*f,r=9.25-f*.43
+      const z=plate?-49+f*6:-19+f*4
+      digit(2,[37,-12,58,13.2],[x*.78+7,-14,27,11.5-f*.45],[x,-11,6,9.8-f*.4],
+        [x-2,-r,z*.62,r+.34],[x-4,-r+.2,z,r])
+    }
+    if(plate)digit(5,[29,-4,59,14],[11,8,48,13],[-3,17,32,11.9],[-6,21,21,10.5])
+    else digit(5,[30,-8,59,14],[14,5,48,13],[1,14,31,12],[-6,12,11,11],[-7,10,-8,9.9])
+  }else if(grip==='clamp'){
+    // A longitudinal spring handle between the thumb and fingertips.
+    for(let f=0;f<4;f++){
+      const z=-22+f*18
+      digit(2,[39,-f*7,31+f*11,11],[32,-11,z+11,10.6],[18,-20,z,9.4],
+        [2,-21,z,8.7],[-8,-17,z,8.2])
+    }
+    digit(5,[28,-2,52,15],[20,12,31,12],[11,19,7,10.9],[2,22,-16,9.7])
+  }else if(grip==='point'){
+    digit(2,[41,8,15,10],[40,8,-18,9.4],[39,8,-39,8.6],[38,8,-53,7.4])
+    digit(2,[43,-11,11,10],[38,-11,-13,9.5],[17,-11,-25,9],[-1,-11,-14,8.4],[3,-11,-1,8])
+    digit(2,[40,-30,18,9.4],[34,-30,-7,9],[14,-29,-16,8.7],[-2,-28,-7,8.1],[3,-28,4,7.5])
+    digit(2,[36,-43,23,9],[31,-44,3,8],[18,-45,-7,8],[4,-43,1,7.4],[8,-41,7,7])
+    digit(5,[30,-16,53,14],[16,-1,37,13],[4,5,27,11],[-3,5,18,10],[-4,3,7,9])
+  }else if(grip==='press'){
     // Spread the fingertips over the far side of the cut lemon.
     digit(2,[41,8,15,10],[41,9,-8,9.8],[31,9,-29,9.3],[16,9,-41,8.6],[1,9,-47,8.2])
     digit(2,[43,-11,11,10],[40,-11,-11,9.5],[30,-11,-30,9.1],[14,-12,-42,8.4],[-3,-12,-47,8])
@@ -128,10 +171,10 @@ function glove(grip:Grip) {
 
 // Project the original smooth normals and occlusion onto a low-poly shell.
 // Record positions at 1/64 mm and use one byte per normal component and AO.
-function encode(geo:T.BufferGeometry) {
+function encode(geo:T.BufferGeometry,facesTarget=7800) {
   const {position,normal,color}=geo.attributes
   const indices=new Uint32Array(geo.index!.array)
-  const [faces]=MeshoptSimplifier.simplify(indices,position.array as Float32Array,3,7800*3,.012)
+  const [faces]=MeshoptSimplifier.simplify(indices,position.array as Float32Array,3,facesTarget*3,.012)
   const [order,count]=MeshoptSimplifier.compactMesh(faces)
   if(count>65535||faces.length>65535)throw Error('Unexpected glove complexity')
   const out=Buffer.alloc(4+count*10+faces.length*2)
@@ -152,4 +195,7 @@ function encode(geo:T.BufferGeometry) {
 }
 
 await MeshoptSimplifier.ready
-writeFileSync('public/bar/grip.mesh',Buffer.concat([encode(glove('whisk')),encode(glove('handle')),encode(glove('press'))]))
+if(process.argv.includes('--owner')){
+  const poses:Grip[]=['glass','bottle','slip','tray','point','clamp']
+  writeFileSync('public/bar/service.mesh',Buffer.concat(poses.map(p=>encode(glove(p),4600))))
+}else writeFileSync('public/bar/grip.mesh',Buffer.concat([encode(glove('whisk')),encode(glove('handle')),encode(glove('press'))]))
