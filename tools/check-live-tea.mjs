@@ -44,18 +44,19 @@ try{
       const recipes={
         rush:['black-tea-hot','matcha-hot','filter-hot'],
         taps:['green-tea-hot','lemonade-iced'],
+        ice:['lemonade-iced','lemonade-iced'],
         steep:['herbal-tea-hot','green-tea-hot','black-tea-hot','green-tea-hot','herbal-tea-hot'],
         blend:['smoothie-iced'],filter:['filter-hot'],whisk:['matcha-hot'],
       }
       const people=['player','jo','sam']
-      const offset={rush:.34,taps:.11,steep:1.12,blend:.48,filter:1.23,whisk:.16}[mode]
+      const offset={rush:.34,ice:.478,taps:.11,steep:1.12,blend:.48,filter:1.23,whisk:.16}[mode]
       for(const [i,id] of recipes[mode].entries()){
         const o=structuredClone(ticket)
         o.status='making'
         o.id=mode+i
         o.assigned=people[i%3]
         o.items=[{...o.items[0],productId:id,qty:1,modifier:''}]
-        o.modifier=''
+        o.modifier=mode==='ice'&&i?'Light ice':''
         o.bar=barPlan(g,o,o.assigned,5).bar
         g.orders.push(o)
       }
@@ -65,7 +66,7 @@ try{
       const tools=live.children.filter(c=>c.visible).map(c=>c.name)
       if(!tools.length)throw Error(mode+' did not start')
       aim(lens,'tea')
-      const center={blend:[.961,.259,-.082],filter:[.18,.141,.095],whisk:[0,.064,.274]}[mode]
+      const center={ice:[-.143,.085,.092],blend:[.961,.259,-.082],filter:[.18,.141,.095],whisk:[0,.064,.274]}[mode]
       const [x,y,z]=center??[0,.124,.075]
       camera.position.set(teaX-x-(center?.124:.061),teaY+y+(center?.235:.414),teaZ-z-(center?.49:.748))
       camera.lookAt(teaX-x,teaY+y,teaZ-z)
@@ -82,7 +83,7 @@ try{
     window.quit=()=>{cafe.dispose();optimized?.dispose();lens.dispose()}
   },!!process.env.FAST)
   const modes=process.argv.slice(2)
-  for(const mode of modes.length?modes:['rush','taps','steep','filter','whisk','blend']){
+  for(const mode of modes.length?modes:['rush','taps','steep','filter','whisk','blend','ice']){
     const {tools,data}=await page.evaluate(mode=>window.draw(mode),mode)
     await writeFile(folder+'/'+mode+'.jpg',Buffer.from(data,'base64'))
     console.log(mode,tools.join(' '))

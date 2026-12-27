@@ -123,3 +123,24 @@ test('iced tea and lemonade are dispensed once and finished on ice away from the
     tea.dispose()
   }
 })
+
+test('a shared glass takes the requested ice count for each serving in a mixed round',()=>{
+  const {g,o,actors,tea}=setup(['lemonade-iced','lemonade-iced'])
+  o.items[0].qty=2
+  o.items[1].modifier='Light ice'
+  o.bar=barPlan(g,o,o.assigned!,6).bar
+  const heights=[]
+  for(let cup=0;cup<3;cup++){
+    const done=o.bar.filter(j=>j.cup===cup&&j.tool==='assemble').at(-1)!
+    g.time=done.to-.001
+    assert(tea.sync())
+    const glass=actors.getObjectByName('assemble-0-jug')!
+    const ice=glass.getObjectByName('Ice')!
+    assert(ice.visible)
+    assert.equal((ice.children[0] as T.InstancedMesh).count,cup===2?5:10)
+    heights.push(glass.getObjectByName('Infusion')!.scale.y)
+  }
+  assert.equal(heights[0],heights[1])
+  assert(heights[2]<heights[0])
+  tea.dispose()
+})

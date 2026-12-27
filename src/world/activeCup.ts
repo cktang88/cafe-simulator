@@ -1,13 +1,23 @@
 import type {Game,Order} from '../sim'
 import type {BarJob} from '../sim/barFlow'
+import {lineRequest} from '../sim/round'
 
 // A batch can contain an extra espresso, a second kind of drink and a
 // pastry. The shot ledger counts individual servings in line-item order.
-export function cupRecipe(g:Game,o:Order,cup:number){
-  for(const line of o.items){
-    if(cup<line.qty)return g.products.find(p=>p.id===line.productId)
-    cup-=line.qty
+function cupIndex(o:Order,cup:number){
+  for(let i=0;i<o.items.length;i++){
+    if(cup<o.items[i].qty)return i
+    cup-=o.items[i].qty
   }
+  return -1
+}
+export function cupRecipe(g:Game,o:Order,cup:number){
+  const line=o.items[cupIndex(o,cup)]
+  if(line)return g.products.find(p=>p.id===line.productId)
+}
+export function cupRequest(o:Order,cup:number){
+  const i=cupIndex(o,cup)
+  return i<0?'':lineRequest(o,i)
 }
 
 // Prefer the thing occupying the worker's hands to a basket that is

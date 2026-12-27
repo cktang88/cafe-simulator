@@ -1,18 +1,20 @@
 import * as T from 'three'
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {crystalShape,iceMaterial} from './drinkIce'
 import type {Game,Product} from '../sim'
 import {canPaint} from '../paint'
 import {batch,cyl,dispose,group,lathe,line,mat,place,shade,shape,vec} from './build'
 import {spin} from './barGeometry'
 import {localReflections} from './barLight'
-import {cupRecipe} from './activeCup'
+import {cupRecipe,cupRequest} from './activeCup'
+import {coldLevels} from './coldPour'
 import {drinkBlend,hex} from './drinkLiquid'
 import {steam,stream,vortex} from './prepFlow'
 import {instrument} from './prepTools'
 
 const {sin,cos,PI}=Math
 const smooth=T.MathUtils.smoothstep
-type Animate=(fill:number,recipe:Product,infusing:boolean)=>void
+type Stage='hot water'|'measure'|'finish'|'combine'
+type Animate=(fill:number,recipe:Product,modifier:string,stage:Stage)=>void
 
 // Transfer glass. The column is in front of the counter's frozen glass
 // pass, so this vessel carries its own thin highlight at the lip.
@@ -76,10 +78,10 @@ function steep(root:T.Group,lane:number):Animate{
   const seed=lane*1.42
   const basket=place(root,instrument('infusion'),0,.05,0,1.18)
   const mist=steam(root,.034),surface=vec(0,.097,0)
-  return (t,p)=>{
+  return (t,p,modifier)=>{
     const time=t*12+seed
     const lift=smooth(t,.94,1)
-    glass(.965,hex(drinkBlend(p,true).middle),.48+.49*smooth(t,0,.64))
+    glass(.965,hex(drinkBlend(p,true,modifier).middle),.48+.49*smooth(t,0,.64))
     basket.position.y=.05+.0013*sin(time*3)+lift*.057
     basket.rotation.z=.036*cos(time*3)
     mist(surface,time,.93-.75*t)
@@ -98,28 +100,48 @@ function dose(root:T.Group,lane:number,tap:'hot'|'cold'|'jug'):Animate{
   const tip=vec(0,.254,0),pool=vec(0,0,0)
   const ice=group(root)
   ice.name='Ice'
+  let cubes:T.InstancedMesh<T.BufferGeometry,T.MeshPhysicalMaterial>|undefined
   if(!hot){
-    const cube=mat(0xe5f0ed,.13,.15)
-    cube.opacity=.51
+    const cube=iceMaterial()
+    cube.vertexColors=true
+    cube.opacity=.57
     cube.transparent=true
     cube.depthWrite=false
-    const pieces=new T.InstancedMesh(new RoundedBoxGeometry(.021,.019,.02,1,.0028),cube,5)
-    pieces.renderOrder=5
+    // A rounded 22 mm cube weighs about 9.5 g. Place two loose rings
+    // in the water, one floating and the other below the surface.
+    cubes=new T.InstancedMesh(crystalShape(false).scale(22,22,22),cube,10)
+    cubes.renderOrder=5
     const holder=new T.Object3D()
-    for(let i=0;i<5;i++){
-      const a=i*2.4
-      holder.position.set(.022*sin(a),.003*i,.022*cos(a))
-      holder.rotation.set(i*1.4,a,.36)
+    holder.scale.setScalar(.001)
+    for(let i=0;i<10;i++){
+      const a=(i%5)*2*PI/5+(i>=5?PI/5:0)
+      holder.position.set(.021*sin(a),.0016*(i%5)-(i>=5?.022:0),.021*cos(a))
+      holder.rotation.set(.16*sin(a),a,.17*cos(a))
       holder.updateMatrix()
-      pieces.setMatrixAt(i,holder.matrix)
+      cubes.setMatrixAt(i,holder.matrix)
     }
-    ice.add(pieces)
+    cubes.computeBoundingSphere()
+    ice.add(cubes)
   }
-  return (t,p,clear)=>{
-    const chilled=!clear&&p.temp==='iced'&&!drinkBlend(p).blended
-    const amount=stand?.6+.33*t:smooth(t,.025,.94)
-    pool.y=glass(amount,clear?0xf8eed9:hex(drinkBlend(p,true).high),clear?.17:.92)
-    ice.visible=chilled
+  return (t,p,modifier,stage)=>{
+    const clear=stage==='hot water'
+    const recipe=drinkBlend(p,true,modifier)
+    const chilled=!clear&&recipe.ice
+    let amount=smooth(t,.025,.94)
+    ice.visible=false
+    if(chilled){
+      // A measured drink keeps the same serving of liquid. Fewer cubes
+      // displace less water, leaving more headroom on a light-ice order.
+      const levels=coldLevels(p,{modifier,takeaway:false})
+      const add=stage==='finish'?smooth(t,0,.84):stage==='combine'?smooth(t,.63,.94):0
+      amount=add>0?levels.ice(add):levels.pour(stage==='combine'?smooth(t,0,.63):amount)
+      ice.visible=add>0
+      if(cubes){
+        cubes.count=Math.ceil(add*(modifier==='Light ice'?5:10))
+        cubes.material.color.setHex(hex(recipe.high)).multiplyScalar(.42).addScalar(.059)
+      }
+    }
+    pool.y=glass(amount,clear?0xf8eed9:hex(recipe.high),clear?.17:.92)
     ice.position.y=Math.max(.018,pool.y-.011)
     ice.rotation.y=1.7*t
     pour?.(tip,pool,1.65*t,smooth(t,0,.08)*(1-smooth(t,.88,.98)),amount)
@@ -262,7 +284,7 @@ function blend(root:T.Group,smoothie:boolean):Animate{
     p.x*=d;p.z*=d
   })
   const paint=mat(0xffffff,.32)
-  shape(root,body,paint)
+  const mixture=shape(root,body,paint)
   const cover=place(root,instrument('blender'))
   for(const child of cover.children)child.visible=/glass|crystal|graduation/.test(child.name)
   const foam=vortex(root,.057,smoothie?0xab2152:0xc18853,smoothie?0xffb9cb:0xf3c89e,67)
@@ -270,12 +292,16 @@ function blend(root:T.Group,smoothie:boolean):Animate{
   const pieces=new T.InstancedMesh(new T.OctahedronGeometry(.004),mat(smoothie?0xe76b91:0x8e562a,.61),58)
   const seed=new T.Object3D()
   root.add(pieces)
-  return (t,p)=>{
-    paint.color.setHex(hex(drinkBlend(p).middle))
+  return (t,p,modifier)=>{
+    paint.color.setHex(hex(drinkBlend(p,true,modifier).middle))
+    const scale=modifier==='Light ice'?.85:1
+    mixture.scale.y=scale
+    mixture.position.y=.033*(1-scale)
+    top.y=.033+.124*scale
     const time=3*t
     foam(top,time,1.25-.98*smooth(t,.86,1))
     for(let i=0;i<pieces.count;i++){
-      const y=.061+.088*(.5+.5*sin(time*9+i*6.47))
+      const y=.061+.088*(.5+.5*sin(time*9+i*6.47))*scale
       const a=i*2*PI/9+time*7.4
       const r=(.048+(y-.061)*.118)*(sin(a)**8+cos(a)**8)**(-.125)
       seed.position.set(r*sin(a),y,r*cos(a))
@@ -318,8 +344,10 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
         const tea=mixing&&!!p.ingredients.tea&&o.bar.some(k=>k.cup===j.cup&&k.tool==='tea'&&k.from>=j.to)
         // A second assembly step finishes the drink on ice. It should
         // not start a fresh, empty glass under the metered outlet.
-        const water=mixing&&(p.base==='lemonade'||p.base==='cold-brew'||p.base==='americano')&&
-          !o.bar.some(k=>k.cup===j.cup&&k.tool==='assemble'&&k.from<j.from)
+        const finish=mixing&&o.bar.some(k=>k.cup===j.cup&&(k.tool==='assemble'||k.tool==='tea')&&k.from<j.from)
+        const measure=mixing&&o.bar.some(k=>k.cup===j.cup&&k.tool==='assemble'&&k.from>j.from)
+        const stage=tea?'hot water':finish?'finish':measure?'measure':'combine'
+        const water=mixing&&!finish&&(p.base==='lemonade'||p.base==='cold-brew'||p.base==='americano')
         const tap:'hot'|'cold'|'jug'=server&&tea&&!hot?'hot':server&&water&&!cold&&p.temp==='iced'?'cold':'jug'
         const key=kind+'-'+j.lane+(kind==='assemble'?'-'+tap:kind==='blend'||kind==='whisk'?'-'+p.base:'')
         let booking=cache.get(key)
@@ -339,7 +367,7 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
         booking.tool.visible=true
         booking.tool.userData.order=o.id
         booking.tool.userData.cup=j.cup
-        booking.update((g.time-j.from)/(j.to-j.from),p,tea)
+        booking.update((g.time-j.from)/(j.to-j.from),p,cupRequest(o,j.cup),stage)
       }
     }
     return changed||busy
