@@ -492,19 +492,35 @@ export const ringing=(o:Order,id:string)=>o.till?.id===id&&o.checkoutAt!==undefi
 const baristaWait=1.5
 export const cashierBackupAt=(o:Order)=>o.paidAt===undefined?-Infinity:o.paidAt+baristaWait
 
-// A cashier hears the next order while the bar is still brewing. They
-// need both hands free and a real second worker who can cover drinks.
-// A booking or a simple bakery/retail sale can be handed over directly.
+// Bookings and simple shelf sales can be handed over directly.
+function counterDrink(o:Order){
+  return !o.preorder&&o.patience!==48&&Object.keys(o.ingredients).length>0
+}
+
+// A lone worker can take a pair of payments when the second guest risks
+// leaving. A barista can also clear a slow line this way. A cashier
+// already has a quick readback built into their ordinary prep time.
+function soloPair(g:Game,e:Employee,order:Order,waiting:Order[]){
+  if(leavingEarly(g,e)||g.orders.some(o=>o.status==='waiting'&&o.pickupAt!==undefined))return false
+  const rail=waiting.filter(o=>o.paid!==undefined)
+  if(rail.length)return rail.length===1&&rail[0].till?.id===e.id&&rail[0].paidAt===g.time
+  const next=waiting.find(o=>o!==order&&atRegister(o))
+  if(!next||!counterDrink(next))return false
+  const finish=g.time+staffMinutes(g,order,e)
+  if(finish+staffMinutes(g,next,e)>shiftEnd(g,e))return false
+  return next.arrivedAt+next.patience<=finish+1.5||e.role!=='cashier'&&g.time-order.arrivedAt>=2*soloWait
+}
+
 function splitCounter(g:Game,waiting:Order[],idle:Employee[]):Assignment|undefined{
   const order=waiting.find(atRegister)
-  // A cashier completing a timed transaction can start the next
-  // readback immediately. Its payment will come at the end.
-  const cashierJustPaid=g.orders.some(q=>q.till&&q.paidAt===g.time)
-  if(!order||order.preorder||order.patience===48||!Object.keys(order.ingredients).length||
-    !cashierJustPaid&&terminalAt(g)>g.time||
+  // Someone completing a timed transaction can hear the next order
+  // immediately. Its payment will come at the end.
+  const justPaid=g.orders.some(q=>q.till&&q.paidAt===g.time)
+  if(!order||!counterDrink(order)||!justPaid&&terminalAt(g)>g.time||
     g.orders.some(q=>q.checkoutAt!==undefined))return
-  const employee=idle.find(e=>e.role==='cashier'&&shiftEnd(g,e)>cashierPaymentAt(g,order,e))
-  if(!employee||!g.staff.some(e=>e!==employee&&onDuty(g,e)))return
+  const solo=!g.staff.some(e=>e!==idle[0]&&onDuty(g,e))
+  const employee=idle.find(e=>(solo||e.role==='cashier')&&shiftEnd(g,e)>cashierPaymentAt(g,order,e))
+  if(!employee||solo&&!soloPair(g,employee,order,waiting))return
   return {employee,order,register:true}
 }
 
@@ -541,12 +557,15 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   // while catching a walk-in who would leave during the round.
   const due=waiting.find(o=>o.pickupAt!==undefined&&teamPickupAt(g,o)<=g.time)
   const prep=due?Math.min(...idle.map(e=>staffMinutes(g,due,e))):0
+  // Paid drinks remain in payment order and gain urgency as they wait.
+  // After one long round, a stream of walk-ins cannot keep jumping ahead.
+  const urgent=3.5
   const slack=(o:Order)=>o.pickupAt!==undefined?o.pickupAt-g.time-o.duration:
-    o.paid===undefined?o.arrivedAt+o.patience-g.time-prep:Infinity
+    o.paidAt===undefined?o.arrivedAt+o.patience-g.time-prep:o.paidAt+urgent-g.time
   waiting.sort((a,b)=>{
     const eligible=Number(teamPickupAt(g,a)>g.time)-Number(teamPickupAt(g,b)>g.time)
     if(eligible)return eligible
-    if(Math.min(slack(a),slack(b))<=3.5)return slack(a)-slack(b)
+    if(Math.min(slack(a),slack(b))<=urgent)return slack(a)-slack(b)
     return a.arrivedAt-b.arrivedAt
   })
   const counter=splitCounter(g,waiting,idle)

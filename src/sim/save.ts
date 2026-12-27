@@ -420,7 +420,8 @@ function validTicket(g: Game, o: Order): boolean {
     const pay=o.checkoutAt??o.paidAt
     if(!plain(o.till)||!drinks||o.preorder||o.batchAt!==undefined||!pay||
       !numeric(o.till.start,o.arrivedAt,g.time)||!numeric(pay,o.till.start+.1,o.till.start+2)||
-      !g.staff.some(e=>e.id===o.till!.id&&e.role==='cashier'&&scheduled(g,e,o.till!.start)&&scheduled(g,e,pay-1e-6)))return false
+      !g.staff.some(e=>e.id===o.till!.id&&scheduled(g,e,o.till!.start)&&scheduled(g,e,pay-1e-6)&&
+        (e.role==='cashier'||!g.staff.some(other=>other!==e&&scheduled(g,other,o.till!.start)))))return false
   }
   if(o.checkoutAt!==undefined&&(o.status!=='waiting'||o.paid!==undefined||o.passed||
     !numeric(o.checkoutAt,g.time,g.time+22)))return false
