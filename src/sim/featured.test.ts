@@ -1,10 +1,10 @@
 import {triggerIncident} from './events'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,skipLull,startShift,stockRisk} from './featured'
+import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,skipLull,startShift,stockRisk,withDelivery} from './featured'
 import {atRegister} from './checkout'
 import {bookPickup} from './customers'
-import {campaigns,cashChange,chooseEvent,closeDay,createGame,defaultHouse,editProduct,finishLead,forecast,hire,launchCampaign,
+import {buyStock,campaigns,margin,cashChange,chooseEvent,closeDay,createGame,defaultHouse,editProduct,finishLead,forecast,hire,launchCampaign,
   MINUTES_PER_SECOND,nextDay,openDay,schedule,serveOrder,setHours,startOrder,takeOrders,tick,validateGame,type Game} from './index'
 import {cents} from './common'
 
@@ -482,4 +482,38 @@ test('a change to real stock after preview invalidates the cached afternoon',()=
   assert.equal(g.today.sales,after.sales)
   assert.equal(g.today.lost,after.lost)
   assert(validateGame(g))
+})
+
+test('previewing a delivery at the break is free and the accepted receipt reproduces its forecast',()=>{
+  const g=createGame(42)
+  assert.equal(hire(g,'jo'),null)
+  for(const c of campaigns)assert.equal(launchCampaign(g,c.id),null)
+  workHour(g)
+  const baseline=projection(g)
+  const snapshot=structuredClone(g)
+  assert.equal(withDelivery(g,'milk',0,'route'),undefined)
+  assert.equal(withDelivery(g,'milk',4,'courier'),undefined)
+  for(const method of ['route','courier'] as const){
+    const tried=withDelivery(g,'milk',2,method)
+    assert(tried&&!tried.error)
+    assert.deepEqual(g,snapshot)
+    const shop=structuredClone(g)
+    assert.equal(buyStock(shop,'milk',2,method),null)
+    assert.equal(shop.money,cents(g.money-7.6-(method==='courier'?4.6:0)))
+    assert.equal(shop.inventory.milk.qty,g.inventory.milk.qty)
+    assert(validateGame(shop))
+    const saving=JSON.parse(JSON.stringify(shop))
+    assert.deepEqual(projection(saving),tried)
+    assert.equal(simulate(saving),null)
+    assert.equal(saving.money,tried.cash)
+    assert.equal(margin(saving.today),tried.profit)
+    assert.equal(saving.today.sales,tried.sales)
+    assert.equal(saving.today.served,tried.served)
+    assert.equal(saving.today.lost-g.today.lost,tried.reasons.reduce((n,r)=>n+r.more,0))
+    assert(validateGame(saving))
+  }
+  assert.equal(simulate(g),null)
+  assert.equal(margin(g.today),baseline.profit)
+  assert.equal(g.money,baseline.cash)
+  assert.equal(withDelivery(g,'milk',1,'route'),undefined)
 })

@@ -1,6 +1,7 @@
 import {ingredients,MINUTES_PER_SECOND} from './catalog'
 import {distribute} from './footfall'
-import {clamp,log,preferenceRoll} from './common'
+import {clamp,log,margin,preferenceRoll} from './common'
+import {buyStock,stockQuote,type Dispatch} from './deliveries'
 import {callTime} from './phone'
 import {atRegister,awaitingPickup,callAgain,collectAt} from './checkout'
 import {scheduled} from './callOut'
@@ -218,7 +219,26 @@ export function projection(g:Game){
   if(copy!==g&&!error)previews.set(g,{input:inputs(g),copy})
   const {served,lost,sales}=copy.today
   const coverage=coverageForecast(g,copy)
-  return {served,lost,sales,stock,extra:Math.max(0,g.closeHour*60-g.time),error,...coverage}
+  const reasons=Object.entries(copy.today.lostByReason).flatMap(([reason,n])=>{
+    const more=n-(g.today.lostByReason[reason]??0)
+    return more>0?[{reason,more}]:[]
+  }).sort((a,b)=>b.more-a.more)
+  return {served,lost,sales,stock,profit:margin(copy.today),cash:copy.money,reasons,extra:Math.max(0,g.closeHour*60-g.time),error,...coverage}
+}
+
+// Try one supplier order in a separate copy. Using the real delivery
+// and receipt path matters when a truck arrives after the rush, or a
+// pack pushes a shortage from beans to milk. Leave today's forecast
+// intact until a purchase actually appears in the ledger.
+export function withDelivery(g:Game,id:string,count:number,method:Dispatch){
+  const item=ingredients.find(i=>i.id===id)
+  if(!item||!atBreak(g))return
+  const quote=stockQuote(g,item,count,method)
+  if(quote.blocked||quote.due===null)return
+  const cart=structuredClone({...g,history:[] as Game['history']})
+  cart.history=g.history.slice()
+  if(buyStock(cart,id,count,method))return
+  return projection(cart)
 }
 
 // Surface future coverage gaps in the decision before the player accepts.
