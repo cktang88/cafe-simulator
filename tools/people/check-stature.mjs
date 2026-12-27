@@ -27,7 +27,7 @@ try{
       return {camera,height}
     })
     const {x,z}=lane(0)
-    const mid=new Vector3(),other=new Vector3(),projected=new Vector3()
+    const mid=new Vector3(),other=new Vector3(),projected=new Vector3(),vertex=new Vector3()
     const median=a=>{
       a.sort((a,b)=>a-b)
       return (a[37]+a[38])/2
@@ -40,10 +40,27 @@ try{
       Object.assign(root.userData,{customer:name,main:true,activity:'waiting',task:'line',atTill:true,
         ownerPoint:cameras[0].camera.position.clone().sub(root.position)})
       const left=root.getObjectByName('LEye'),right=root.getObjectByName('REye')
+      // A shorter reach can drop a fingertip below the counter during
+      // the greeting. Check the deformed skin, including the fingertips.
+      const body=root.getObjectByName('actor_body')
+      const {skinIndex,skinWeight}=body.geometry.attributes
+      const hand=[]
+      for(let i=0;i<skinIndex.count;i++)for(let j=0;j<4;j++){
+        if(skinWeight.getComponent(i,j)<.15)continue
+        const bone=body.skeleton.bones[skinIndex.getComponent(i,j)]
+        if(!/Hand|Finger/.test(bone.name))continue
+        hand.push(i)
+        break
+      }
       const heights=[],pixels=[]
-      let clip=0
+      let clip=0,clearance=Infinity
       for(let i=1;i<=76;i++){
         guest.update(.05,false,i<=53)
+        root.updateMatrixWorld(true)
+        for(const index of hand){
+          body.getVertexPosition(index,vertex).applyMatrix4(body.matrixWorld)
+          clearance=Math.min(clearance,Math.max(-.48-vertex.z,vertex.y-1.036))
+        }
         left.getWorldPosition(mid).lerp(right.getWorldPosition(other),.5)
         heights.push(Math.round(1000*mid.y))
         for(const {camera,height} of cameras){
@@ -52,12 +69,15 @@ try{
           if(camera===cameras[0].camera)pixels.push(Math.round(height*(1-projected.y)/2))
         }
       }
-      rows.push({name,portrait,rig:root.userData.rig,mm:median(heights),y:median(pixels),clip})
+      rows.push({name,portrait,rig:root.userData.rig,mm:median(heights),y:median(pixels),clip,clearance})
       guest.dispose()
     }
     return rows
   })
   if(process.env.DETAIL)console.table(rows)
+  const closest=rows.reduce((a,b)=>a.clearance<b.clearance?a:b)
+  assert(Number.isFinite(closest.clearance)&&closest.clearance>.002,JSON.stringify(closest))
+  console.log(closest.name,'minimum counter clearance',Math.round(closest.clearance*1000),'mm')
   assert(rows.every(r=>r.clip<.9),'A guest’s eyes left the inner 90% of an order camera')
   for(const rig of ['f','m']){
     const group=rows.filter(r=>r.rig===rig)
