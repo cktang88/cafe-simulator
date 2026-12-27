@@ -34,28 +34,34 @@ export function hourCount(g:Game,extra=0){
 export function hourArrival(g:Game,offset=0){
   if(g.phase!=='open'||!oneHour(g))return
   const h=g.today.featured!
-  const salt=47419*g.day
-  const count=hourCount(g)
-  const i=(h.slot??1)+offset
+  const slot=(h.slot??1)+offset
+  // An ad can change the rest of the hour. Treat the last guest already
+  // walking in as the start of that stretch, keeping the sidewalk intact.
+  const wave=h.wave&&slot>=h.wave.slot?h.wave:undefined
+  const from=wave?.from??h.start
+  const committed=(wave?.slot??1)-1
+  const count=hourCount(g)-committed
+  const i=slot-committed
   if(i>=count)return h.end
-  const jitter=preferenceRoll(g.brand.name,salt+132*i)-.5
-  if(h.wave&&i>=h.wave.slot){
-    const {from,slot}=h.wave
-    const space=(h.end-from)/(count-slot+1)
-    return from+space*(i-slot+1+.6*jitter)
-  }
-  const spacing=60/count
-  // Commuters can walk in from the same bus. Keep one pair close
-  // together, or two pairs in a busy shift, without inventing extra sales.
+  const spacing=(h.end-from)/count
+  const salt=47419*g.day
+  // Give two parties arriving together a chance to order on the same
+  // round. Busy mornings sometimes bring a third, then a looser pair
+  // who can reach the till while the previous drink is already in prep.
   if(count>=4){
     const first=1+Math.floor(preferenceRoll(g.brand.name,salt+72)*Math.max(1,Math.floor(count/2)-1))
     const second=count>=9?Math.ceil(count*.7):0
-    for(const pair of [first,second]){
-      if(!pair||i<pair||i>pair+1)continue
-      const center=spacing*(pair+.25+.5*preferenceRoll(g.brand.name,salt+pair+313))
-      const offset=Math.min(spacing*.29,.36+.31*preferenceRoll(g.brand.name,salt+pair+176))
-      return h.start+center+(i===pair?-offset:offset)
+    const trio=second>0&&preferenceRoll(g.brand.name,salt+937)<.72
+    for(const start of [first,second]){
+      const last=start+(start===first&&trio?2:1)
+      if(!start||i<start||i>last)continue
+      const middle=(start+last)/2
+      const center=spacing*(middle-.25+.5*preferenceRoll(g.brand.name,salt+start+313))
+      const roll=preferenceRoll(g.brand.name,salt+start+176)
+      const gap=start===second?.72+.62*roll:trio?.25+.04*roll:.31+.12*roll
+      return from+center+(i-middle)*Math.min(spacing*.58,gap)
     }
   }
-  return h.start+spacing*(i+.64*jitter)
+  const jitter=preferenceRoll(g.brand.name,salt+132*slot)-.5
+  return from+spacing*(i+(wave?.6:.64)*jitter)
 }

@@ -2,6 +2,8 @@
 
 **One hour** gives you a typical hour's traffic when you unlock the door. In the starting shop, 7 AM to 3 PM, plan on six to eight orders before the break. A family ordering three drinks counts as one order. At normal speed the live hour takes two minutes. Reading the book, talking to customers and taking a pause all stop the clock. **Skip** advances a quiet stretch until the next arrival, decision or break.
 
+Some parties walk in together. **Start 2** or **Start 3** (**B**) takes their payments in turn, then starts the round. With free group heads, espresso shots for different customers can run at the same time. Use **A** to take the next orders while you work. The checks wait for space on the bar.
+
 **Speed up quiet time** in Settings runs an empty counter at 4×. The last few seconds before a guest arrives, a decision or closing play at the speed you chose. Tap **Auto 4×** to turn it off. Half speed, walks around the shop and receipts take priority. This preference stays on the device. The normal **Skip** button is still available with automatic speedup off.
 
 **Full day** follows the street's actual morning, lunch and afternoon peaks. At normal speed an eight-hour shift in this mode takes 5 minutes 20 seconds before pauses. For a shop that only opens for one hour, either choice plays that hour through to closing.

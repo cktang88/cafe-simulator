@@ -3,9 +3,11 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,skipLull,startShift,stockRisk,withDelivery} from './featured'
 import {atRegister} from './checkout'
+import {barBatch,pouring} from './barFlow'
+import {hourArrival,hourCount} from './hourClock'
 import {bookPickup} from './customers'
 import {buyStock,campaigns,margin,cashChange,chooseEvent,closeDay,createGame,defaultHouse,editProduct,finishLead,forecast,hire,launchCampaign,
-  MINUTES_PER_SECOND,nextDay,openDay,schedule,serveOrder,setHours,setHouse,startOrder,takeOrders,tick,validateGame,type Game} from './index'
+  borrow,MINUTES_PER_SECOND,nextDay,openDay,schedule,serveOrder,setHours,setHouse,startBatch,startOrder,takeOrders,tick,upgradeEquipment,validateGame,type Game,type Order} from './index'
 import {cents} from './common'
 
 function workHour(g:Game,delay=1,manual=false){
@@ -289,10 +291,75 @@ test('a shared bus brings a pair of arrivals without inflating the forecast',()=
       times.push(next)
       tick(g,(next-g.time+.0001)/MINUTES_PER_SECOND)
     }
-    assert(times.some((t,i)=>i&&t-times[i-1]<1.5))
+    assert(times.some((t,i)=>i&&t-times[i-1]<minutesPerSecond(g)))
     assert(times.every((t,i)=>!i||t>times[i-1]))
     assert(Math.abs(times.length-hourPlan(g).expected)<1)
   }
+})
+
+for(const size of [2,3])test('a normal opening can put '+size+' different checks on the bar together',()=>{
+  const g=createGame(4)
+  if(size===3){
+    g.brand.name='Monday 4'
+    for(const offer of campaigns)assert.equal(launchCampaign(g,offer.id),null)
+    assert.equal(borrow(g,1500),null)
+    for(let i=0;i<2;i++)assert.equal(upgradeEquipment(g,'espresso'),null)
+  }
+  assert.equal(startShift(g),null)
+  // Play the actual arrivals. Allow one second to read a ticket in the
+  // starter café, or 2½ seconds in a busy, promoted shop. Never park a
+  // lone ticket at the register waiting for another person to come in.
+  const lag=minutesPerSecond(g)*(size===2?1:2.5)
+  const advance=()=>tick(g,.1/MINUTES_PER_SECOND)
+  let batch:Order[]=[]
+  while(!atBreak(g)&&!g.event&&!batch.length){
+    const first=g.orders.find(atRegister)
+    if(first&&g.time-first.arrivedAt>=lag-1e-6){
+      const eligible=barBatch(g,first)
+      if(eligible.length>1){
+        batch=eligible
+        assert.equal(startBatch(g,first.id),null)
+        break
+      }
+      assert.equal(takeOrders(g,first.id),null)
+    }
+    for(const o of [...g.orders])if(o.status==='ready'&&g.time-o.readyAt>=.225)assert.equal(serveOrder(g,o.id),null)
+    advance()
+  }
+  assert.equal(batch.length,size)
+  assert.equal(batch[0].paidAt,g.time)
+  assert(batch.slice(1).every(o=>o.checkoutAt!>g.time&&o.paid===undefined))
+  assert(validateGame(g))
+  const loaded:Game=JSON.parse(JSON.stringify(g))
+  const start=g.time
+  let simultaneous=0
+  while(g.time<start+10&&!g.event&&batch.some(o=>o.status!=='ready')){
+    advance()
+    tick(loaded,.1/MINUTES_PER_SECOND)
+    simultaneous=Math.max(simultaneous,new Set(pouring(g).filter(Boolean)).size)
+  }
+  assert(batch.every((o,i)=>o.status==='ready'&&o.paid===o.total&&(!i||o.paidAt!>batch[i-1].paidAt!)))
+  assert.equal(simultaneous,size===2?1:2)
+  assert.deepEqual(loaded.orders,g.orders)
+  assert.equal(loaded.nextArrival,g.nextArrival)
+  assert.deepEqual(loaded.walkIns,g.walkIns)
+})
+
+test('a mid-hour promotion can still bring a group without moving or rerolling the sidewalk',()=>{
+  const g=createGame(14)
+  setHours(g,8,9)
+  startShift(g)
+  const queued=structuredClone([g.nextArrival,g.approaching,g.walkIns])
+  for(const offer of campaigns)assert.equal(launchCampaign(g,offer.id),null)
+  const h=g.today.featured!
+  const saved=JSON.stringify(g)
+  const remaining=hourCount(g)-h.wave!.slot
+  const times=Array.from({length:remaining},(_,i)=>hourArrival(g,(g.walkIns?.length??0)+i)!)
+  assert(times[0]>h.wave!.from&&times.at(-1)!<h.end)
+  assert(times.every((t,i)=>!i||t>times[i-1]))
+  assert(times.some((t,i)=>i&&t-times[i-1]<minutesPerSecond(g)))
+  assert.deepEqual([g.nextArrival,g.approaching,g.walkIns],queued)
+  assert.equal(JSON.stringify(g),saved)
 })
 
 test('a partly filled jug can block the board, while overnight expiry alone is not a stockout',()=>{

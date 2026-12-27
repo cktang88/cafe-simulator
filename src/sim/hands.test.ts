@@ -1,11 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {bookGroup,bookPickup} from './customers'
+import {collectAt} from './checkout'
 import {preparation} from './preparation'
 import {createGame,finishLead,finishOrder,openDay,serveOrder,startOrder,tick,validateGame,MINUTES_PER_SECOND} from './index'
 
-test('finishing one drink leaves the rest of a round on the clock and other tickets keep moving',()=>{
-  const g=createGame(0)
+for(const [seed,collected] of [[0,true],[1,false]] as const)
+test('one drink can finish '+(collected?'after':'before')+' another party collects while the rest of a round stays on the clock',()=>{
+  const g=createGame(seed)
   openDay(g)
   const first=g.orders[0]
   assert.equal(startOrder(g,first.id),null)
@@ -24,7 +26,9 @@ test('finishing one drink leaves the rest of a round on the clock and other tick
   assert.equal(o.precision,1)
   assert.ok(finishLead(g,o.id,1,measurements))
   assert.ok(serveOrder(g,o.id))
-  assert.equal(g.today.sales,0)
+  assert.equal(g.time>=collectAt(first),collected)
+  assert.equal(g.orders.includes(first),!collected)
+  assert.equal(g.today.sales,collected?first.total:0)
   const after:typeof g=JSON.parse(JSON.stringify(g))
   assert.ok(validateGame(after))
   tick(after,(o.readyAt-after.time+.001)/MINUTES_PER_SECOND)
