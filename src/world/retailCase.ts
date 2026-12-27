@@ -63,7 +63,7 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
       labels.mount(root,i,x,y+(guest?.031:.008),end+sign*.015,guest?.92:.79,guest?Math.PI:0,-.19)
     }
   }
-  const fillStands=cakeStands(root,m,goods,paper)
+  const fillStands=cakeStands(root,m,goods,paper,labels)
   batch(root)
 
   return (plan:DisplayPlan)=>{
@@ -90,6 +90,6 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
         })
       }
     })
-    return {...plan,trays}
+    return {...plan,trays,stands}
   }
 }

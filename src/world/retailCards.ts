@@ -5,7 +5,7 @@ import type {InteriorDesign} from '../sim/design'
 import {stamp} from './brand'
 import {box,canvasTex,cyl,group,plane} from './build'
 import type {Palette} from './interior'
-import type {DisplayPlan} from './retailPlan'
+import type {DisplayPlan,Facing} from './retailPlan'
 
 export function lettering(d:InteriorDesign) {
   return d.lettering==='script' ? '"Caveat Variable", cursive' :
@@ -16,7 +16,9 @@ export function lettering(d:InteriorDesign) {
 // It is redrawn only if the type, price or sold-out state actually changes.
 export function labels(m:Palette,brand:Brand) {
   const {design:d}=m
-  const tex=canvasTex(1536,1000,()=>{})
+  const rows=6
+  const tex=canvasTex(1536,200*rows,()=>{})
+  tex.name='Retail price tickets'
   const paper=new T.MeshStandardMaterial({map:tex,roughness:.84,emissive:0x150b05})
   function mount(parent:T.Group,slot:number,x:number,y:number,z:number,scale=1,yaw=0,lean=-.13){
     const g=group(parent,x,y,z,yaw)
@@ -28,7 +30,7 @@ export function labels(m:Palette,brand:Brand) {
     card.castShadow=false
     const uv=card.geometry.getAttribute('uv')
     for(let i=0;i<uv.count;i++){
-      uv.setXY(i,(slot%3+.006+uv.getX(i)*.988)/3, (4-Math.floor(slot/3)+.015+uv.getY(i)*.97)/5)
+      uv.setXY(i,(slot%3+.006+uv.getX(i)*.988)/3, (rows-1-Math.floor(slot/3)+.015+uv.getY(i)*.97)/rows)
     }
     return g
   }
@@ -46,8 +48,8 @@ export function labels(m:Palette,brand:Brand) {
     return sign
   }
   let previous=''
-  function print(plan:DisplayPlan){
-    const parts=[...plan.trays,...plan.shelves,plan.shirt,plan.tote]
+  function print(plan:DisplayPlan&{stands:(Facing|null)[]}){
+    const parts=[...plan.trays,...plan.shelves,plan.shirt,plan.tote,null,...plan.stands]
     const signature=JSON.stringify([brand,parts.map(o=>o&&[o.product.name,o.product.price,o.product.special,o.product.spotlight,!o.count])])
     if(previous===signature)return
     previous=signature
@@ -64,6 +66,7 @@ export function labels(m:Palette,brand:Brand) {
     c.fillText('House pick',256,129,377)
     c.restore()
     parts.forEach((o,i)=>{
+      if(i===13)return // leave the movable house pick in the atlas
       c.save()
       c.translate((i%3)*512,Math.floor(i/3)*200)
       const picked=o?.product.spotlight

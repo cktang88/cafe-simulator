@@ -1,7 +1,8 @@
 import * as T from 'three'
-import {group,lathe,shade,shape,type Point} from './build'
+import {batchContacts,box,group,lathe,shade,shape,type Point} from './build'
 import type {Palette} from './interior'
 import type {Goods} from './retailGoods'
+import type {Labels} from './retailCards'
 import type {Facing} from './retailPlan'
 import {registerPosition} from './places'
 
@@ -28,10 +29,10 @@ function cloche(){
   return glass
 }
 
-export function cakeStands(root:T.Group,m:Palette,goods:Goods,liner:T.Material){
+export function cakeStands(root:T.Group,m:Palette,goods:Goods,liner:T.Material,labels:Labels){
   const surface=registerPosition[1]
   const glass=cloche()
-  for(const [x,y,z] of locations){
+  for(const [i,[x,y,z]] of locations.entries()){
     const g=group(root,x,surface,z)
     shade(g,0,0,0,.213,.211,.78,.64)
     // A waisted porcelain foot, weighted bottom ring and rolled edge.
@@ -43,6 +44,11 @@ export function cakeStands(root:T.Group,m:Palette,goods:Goods,liner:T.Material){
     foot.scale.y=(y-.011)/.151
     lathe(g,m.brass,[[.067,.001],[.071,0],[.072,.003],[.071,.005],[.069,.006]],36)
     const plate=group(g,0,y,0)
+    const clip=group(plate,0,0,0,i?-.24:.19)
+    for(const side of [-1,1]){
+      box(clip,m.brass,0,-.015,.117*side,.018,.024,.003)
+      labels.mount(clip,14+i,0,-.039,.122*side,.92,side>0?0:Math.PI,-.18)
+    }
     lathe(plate,m.ceramic,[
       [0,-.014],[.08,-.014],[.123,-.011],[.129,-.008],[.132,-.002],[.132,.003],
       [.131,.005],[.128,.006],[.125,.005],[.124,0],[0,0],
@@ -61,6 +67,7 @@ export function cakeStands(root:T.Group,m:Palette,goods:Goods,liner:T.Material){
     dome.receiveShadow=false
     lathe(plate,m.brass,[[.018,.131],[.019,.132],[.019,.135],[.016,.137],[.012,.138]],24)
   }
+  batchContacts(root)
 
   return (stands:(Facing|null)[])=>{
     stands.forEach((line,i)=>{
