@@ -2,13 +2,14 @@ import * as T from 'three'
 import type {Game,Order,Product} from '../sim'
 import {pouring,type BarJob} from '../sim/barFlow'
 import {canPaint} from '../paint'
-import {cupRecipe} from './activeCup'
+import {cupRecipe,cupRequest} from './activeCup'
+import {jugSize,pitcherBase,steamDose,steamLevel,type MilkDose} from './milkLevel'
 import {panelReflection,type MirrorCup} from './liveReflection'
 import {batch,box,cyl,dispose,group,lathe,line,mat,place,shade,shape,vec} from './build'
 import {barLayout,coffeeAnchors} from './barLayout'
-import {pitcherY,pitcherZ,pitcherX,pitcherYaw,pitcherRoll} from './stationMotion'
+import {pitcherZ,pitcherX,pitcherYaw,pitcherRoll} from './stationMotion'
 import {espressoSpout,espressoTrayY} from './barMachine'
-import {espressoTint,grains,steam} from './prepFlow'
+import {espressoTint,grains,steam,vortex} from './prepFlow'
 import {instrument} from './prepTools'
 import {labelCup} from './cupSeal'
 import {vessel} from './drinkware'
@@ -211,19 +212,26 @@ function pump(root:T.Group,g:Game,x:number){
 }
 
 function milkWand(parent:T.Group,x:number){
-  const root=group(parent,x,pitcherY,pitcherZ)
+  const root=group(parent,x,.084,pitcherZ)
   root.name='Steam milk'
   root.visible=false
-  place(root,instrument('pitcher'),0,0,0,pitcherYaw(x))
-  const milk=cyl(root,mat(0xfff8e6,.39),0,.055,0,.035,.004,.035,28)
+  const jug=place(root,instrument('pitcher'),0,0,0,pitcherYaw(x))
+  jug.rotation.order='ZXY'
+  const swirl=vortex(root,.04,0xf1dfc5,0xfffaf3,24,24,5)
   const haze=steam(root,.041),surface=new T.Vector3()
-  return (progress:number)=>{
-    root.visible=progress>=0
-    if(!root.visible)return
-    milk.position.y=.054+.025*progress
-    root.position.x=pitcherX(x,progress)
-    root.rotation.z=pitcherRoll(progress)
-    haze(surface.set(0,milk.position.y,0),progress*3.1,1.7)
+  return (progress:number,dose?:MilkDose)=>{
+    root.visible=progress>=0&&!!dose
+    if(!root.visible||!dose)return
+    const size=jugSize(dose.ml),height=steamLevel(dose,progress)
+    const tilt=pitcherRoll(progress),time=progress*3.1
+    root.position.set(pitcherX(x,progress),pitcherBase(dose,progress),pitcherZ)
+    jug.rotation.z=tilt
+    jug.scale.setScalar(size)
+    surface.set(-height*Math.sin(tilt),height*Math.cos(tilt),0)
+    // Keep the free surface horizontal even as the pitcher rolls.
+    const finish=T.MathUtils.smoothstep(progress,.78,1)
+    swirl(surface,time,1-.95*finish,size-.118*height/.062,dose.oat?0xf6d6ab:0xffffff)
+    haze(surface,time,(.31+1.34*progress)*(1-.76*finish))
   }
 }
 
@@ -257,7 +265,7 @@ export function liveBar(actors:T.Group,g:Game,x:number,y:number){
   const heads=barLayout(level).groups.map(mm=>pump(root,g,mm*.001))
   const steamers=level?[milkWand(root,jug),milkWand(root,-jug)]:[milkWand(root,jug)]
   const grind=mill(root,grinder)
-  const milk=[-1,-1]
+  const milk=[-1,-1],doses:MilkDose[]=[]
   let busy=false,previous=-1,sample=-1,previousTickets=''
   function sync(time=g.time){
     // Another ticket can be started, refunded or abandoned while paused.
@@ -274,14 +282,20 @@ export function liveBar(actors:T.Group,g:Game,x:number,y:number){
     for(const o of g.orders)if(o.status==='making'&&o.bar){
       for(const j of o.bar){
         if(g.time<j.from||g.time>=j.to)continue
-        if(j.tool==='steam')milk[j.lane]=fraction(j,time)
+        if(j.tool==='steam'){
+          const recipe=cupRecipe(g,o,j.cup)
+          if(recipe){
+            doses[j.lane]=steamDose(recipe,cupRequest(o,j.cup),doses[j.lane])
+            milk[j.lane]=fraction(j,time)
+          }
+        }
         if(j.tool==='grind'){dose=fraction(j,time);single=extraShot(o,j)}
       }
     }
     const running=dose>=0||lanes.some(Boolean)||milk.some(p=>p>=0)
     if(!running&&!busy)return false
     heads.forEach((draw,i)=>reflect(i,draw(lanes[i],i,time)))
-    steamers.forEach((draw,i)=>draw(milk[i]))
+    steamers.forEach((draw,i)=>draw(milk[i],doses[i]))
     grind(dose,single)
     busy=running
     return true

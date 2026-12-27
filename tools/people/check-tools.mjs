@@ -19,6 +19,7 @@ try{
     const {createGame,openDay}=await import('/src/sim/index.ts')
     const {barPlan}=await import('/src/sim/barFlow.ts')
     const {StationMotion}=await import('/src/world/stationMotion.ts')
+    const {jugSize}=await import('/src/world/milkLevel.ts')
     const {crewJobs,beginDuty,equipDuty}=await import('/src/world/crew.ts')
     const {makePerson}=await import('/src/world/people.ts')
     const {dispose}=await import('/src/world/build.ts')
@@ -77,8 +78,10 @@ try{
             const a=[[-.39],[-.25,.25],[-.25,-.39,.25]][level][lane]
             axis.set(sin(a)*cos(.195),-sin(.195),cos(a)*cos(.195))
           }else axis.copy(motion.cold.axis).applyQuaternion(root.quaternion)
-          const radius=grip==='handle'?6:tool==='grind'?13:tool==='group'?15.5:9
-          return p=>max(v.crossVectors(p,axis).length()-radius,abs(p.dot(axis))-(grip==='handle'?32:41))
+          const {setup,steam}=root.userData.handTask
+          const size=steam?jugSize(steam.ml):setup?jugSize(setup.milk):1
+          const radius=grip==='handle'?6*size:tool==='grind'?13:tool==='group'?15.5:9
+          return p=>max(v.crossVectors(p,axis).length()-radius,abs(p.dot(axis))-(grip==='handle'?32*size:41))
         }
       }
     }
@@ -87,6 +90,7 @@ try{
       ['till','latte-hot',0,0,.27],['till','latte-hot',0,0,.65],
       ['blend','smoothie-iced',0,0,.5],
       ...[.08,.22,.43,.62,.83,.98].flatMap(t=>[
+        ['stage','cortado-hot',0,0,t],['steam','cortado-hot',0,0,t],['steam','cappuccino-hot',2,0,t],
         ['stage','latte-hot',0,0,t],['stage','latte-iced',0,0,t],['stage','smoothie-iced',0,0,t],
         ['pack','croissant',0,0,t],['assemble','smoothie-iced',0,0,t],
         ['assemble','latte-iced',0,0,t],['assemble','chai-hot',0,0,t],

@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Group,Mesh,type ShaderMaterial,type BufferGeometry} from 'three'
+import {Group,Mesh,Vector3,type MeshStandardMaterial,type ShaderMaterial,type BufferGeometry} from 'three'
 import {createGame,openDay,startBatch,defaultHouse,tick,MINUTES_PER_SECOND} from '../sim'
 import {arrive} from '../sim/customers'
 import {barPlan,espressoHeads,pouring} from '../sim/barFlow'
 import {liveBar} from './liveBar'
 import {barLayout} from './barLayout'
+import {SetupMotion} from './setupMotion'
+import {StationMotion} from './stationMotion'
+import {crewJobs} from './crew'
+import {barX,barY} from './servicePoints'
 
 function orders(heads:number,drink='espresso-hot'){
   const g=createGame(1)
@@ -194,4 +198,51 @@ test('render samples advance an active stream without starting a waiting head or
   assert(bar.sync(g.time))
   assert(heads[0].visible&&heads[1].visible)
   bar.dispose()
+})
+
+test('small and large milk measures stay on the actual wand with the hand on the moving handle',()=>{
+  for(const [drink,ml] of [['cortado-hot',55],['cappuccino-hot',125],['latte-hot',210]] as const){
+    const g=orders(2,drink)
+    const o=g.orders[0],employee=g.staff[0]
+    g.orders=[o]
+    o.assigned=employee.id
+    o.modifier=ml===210?'Oat milk':''
+    const actors=new Group(),root=new Group(),motion=new StationMotion()
+    const bar=liveBar(actors,g,barX,barY)
+    const step=o.bar!.find(j=>j.tool==='steam')!
+    const wand=actors.getObjectByName('Steam milk')!
+    const pitcher=wand.getObjectByName('prep-pitcher')!
+    const foam=wand.getObjectByName('microfoam')!
+    const liquid=foam.children[0] as Mesh<BufferGeometry,MeshStandardMaterial>
+    const prep=new SetupMotion()
+    prep.pour(1,ml)
+    let start=0
+    for(const t of [0,.26,.51,.93]){
+      g.time=step.from+t*(step.to-step.from)
+      assert(bar.sync())
+      assert(wand.visible)
+      const {at,task}=crewJobs(g,[employee],new Map()).get(employee.id)!
+      assert.equal(task?.steam?.ml,ml)
+      root.position.set(at.x,0,at.z)
+      root.rotation.y=at.yaw
+      motion.at(root,task!,t,0)
+      const handle=pitcher.localToWorld(new Vector3(.061,.064,0))
+      const grip=root.localToWorld(motion.right.target)
+      assert(handle.distanceTo(grip)<.00001)
+      assert.equal(pitcher.scale.x,prep.size)
+      const depth=foam.position.length()
+      if(!t){
+        start=depth
+        assert(Math.abs(depth-prep.level)<.00001)
+      }else assert(depth>start)
+      // The nozzle is 114 mm above the counter. The bottom of the
+      // lifted jug must still clear the 80 mm tray below.
+      assert(wand.position.y>=.083)
+      assert(wand.position.y+foam.position.y>.117)
+      assert(wand.position.y+foam.position.y<.147)
+      assert.equal(liquid.material.color.getHex(),ml===210?0xf6d6ab:0xffffff)
+      assert(liquid.geometry.attributes.position.array.every(Number.isFinite))
+    }
+    bar.dispose()
+  }
 })

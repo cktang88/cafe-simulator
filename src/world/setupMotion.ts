@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {barY,teaY} from './servicePoints'
+import {jugSize,milkLevel} from './milkLevel'
 
 const {smoothstep:s}=T.MathUtils
 export const jugAngle=.41
@@ -13,6 +14,7 @@ export class SetupMotion{
   phase=0
   flow=0
   level=0
+  size=1
 
   pour(t:number,ml:number){
     this.phase=t
@@ -21,7 +23,8 @@ export class SetupMotion{
     this.flow=s(t,.307,.416)*(1-s(t,.697,.79))
     // A 210 mL latte fills the 82 mm foot by about 43 mm before
     // aeration. Leave less for a cortado and room for the vortex.
-    this.level=.003+Math.min(.067,ml/4900)*s(t,.317,.808)
+    this.size=jugSize(ml)
+    this.level=milkLevel(ml*s(t,.317,.808),this.size)
     this.cup.set(.04,barY,.438)
     const tip=.18+1.26*lift+.22*s(t,.41,.75)-1.42*lower
     // The right corner of the foot is lowest while the bottle lifts.

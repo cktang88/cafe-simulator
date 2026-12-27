@@ -131,10 +131,9 @@ export function steam(parent:T.Group,radius=.044) {
 }
 
 /** A shallow moving whirlpool with small aeration bubbles around the rim. */
-export function vortex(parent:T.Group,radius:number,color:number,froth:number,bubbleCount=105) {
+export function vortex(parent:T.Group,radius:number,color:number,froth:number,bubbleCount=105,n=58,rows=17) {
   const root=group(parent)
   root.name='microfoam'
-  const n=58, rows=17
   const geo=new T.RingGeometry(.00001,radius,n,rows)
   const pos=geo.attributes.position
   const shade=new Float32Array(pos.count*3)
@@ -165,7 +164,8 @@ export function vortex(parent:T.Group,radius:number,color:number,froth:number,bu
     return {x:radius*r*cos(a),z:-radius*r*sin(a),r,u:a,size}
   })
   root.add(beads)
-  return (center:T.Vector3,time:number,energy:number,span=1)=>{
+  return (center:T.Vector3,time:number,energy:number,span=1,tint?:number)=>{
+    if(tint!==undefined)paint.color.setHex(tint)
     root.position.copy(center)
     root.scale.set(span,1,span)
     root.rotation.y=time*energy*3.46

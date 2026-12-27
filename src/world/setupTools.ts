@@ -33,13 +33,14 @@ function dairy(root:T.Group,{oat}:Setup){
   const jug=place(root,instrument('pitcher'),0,0,0,jugAngle)
   const liquid=lathe(root,mat(whole,.22),[[.041,0],[.041,.0016],[.038,.0004],[.014,0],[0,0]],30)
   const pour=stream(root,whole,.006)
-  return ({cup,pivot,rotation,phase,level,flow}:SetupMotion)=>{
+  return ({cup,pivot,rotation,phase,level,flow,size}:SetupMotion)=>{
     jug.position.copy(cup)
+    jug.scale.setScalar(size)
     bottle.position.copy(pivot)
     bottle.quaternion.copy(rotation)
     liquid.position.copy(cup)
     liquid.position.y+=level
-    liquid.scale.x=liquid.scale.z=1-.084*level/.06
+    liquid.scale.x=liquid.scale.z=size-.084*level/.06
     pour(pivot,liquid.position,2*phase,flow,phase)
   }
 }

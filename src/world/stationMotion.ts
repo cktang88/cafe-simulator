@@ -4,11 +4,12 @@ import {registerPosition} from './places'
 import {packingHeight,PackingMotion} from './packingMotion'
 import {ColdMotion} from './coldMotion'
 import {SetupMotion,jugAngle} from './setupMotion'
+import {jugSize,pitcherBase} from './milkLevel'
 import {barX,barY,teaX,teaY,teaZ,type ToolTask} from './servicePoints'
 
 // Pitcher motion in the machine's frame. The same small rocking motion
 // drives the visible steel jug, its milk surface and the operator's grip.
-export const pitcherY=.084,pitcherZ=.206
+export const pitcherZ=.206
 export const pitcherYaw=(x:number)=>x<0?Math.PI+.78:-.78
 export const pitcherX=(x:number,t:number)=>x+.002*Math.cos(t*Math.PI*8)
 export const pitcherRoll=(t:number)=>.025*Math.sin(t*Math.PI*8)
@@ -79,7 +80,8 @@ export class StationMotion{
       if(milk){
         this.setup.pour(t,milk)
         this.lean=.32
-        left.place('handle',cup.x+.061*cos(jugAngle),cup.y+.064,cup.z-.061*sin(jugAngle))
+        const size=this.setup.size
+        left.place('handle',cup.x+.061*size*cos(jugAngle),cup.y+.064*size,cup.z-.061*size*sin(jugAngle))
           .shaft(-.28,-.22,1,0,-1,0)
         right.place('shot',grip.x,grip.y,grip.z).shaft(.24,.25,1,axis.x,axis.y,axis.z)
         gaze.set(cup.x,cup.y+.12,cup.z)
@@ -135,8 +137,9 @@ export class StationMotion{
       const side=lane?-1:1,x=coffeeAnchors(level).jug*side
       const jug=side>0?right:left,dial=side>0?left:right
       const yaw=pitcherYaw(x),a=pitcherRoll(t),dx=.061*cos(yaw)
-      const p=this.local(barX+pitcherX(x,t)+dx*cos(a)-.064*sin(a),
-        barY+pitcherY+.064*cos(a)+dx*sin(a),pitcherZ-.061*sin(yaw))
+      const size=task.steam?jugSize(task.steam.ml):1,base=task.steam?pitcherBase(task.steam,t):.084
+      const p=this.local(barX+pitcherX(x,t)+size*(dx*cos(a)-.064*sin(a)),
+        barY+base+size*(.064*cos(a)+dx*sin(a)),pitcherZ-size*.061*sin(yaw))
       this.lateral=T.MathUtils.clamp(.77*p.x,-.49,.49)
       this.lean=.488
       jug.place('handle',p.x,p.y,p.z).shaft(.35*side,-.12,1,-side*sin(a),side*cos(a),0)
@@ -146,7 +149,7 @@ export class StationMotion{
         dial.place('shot',valve.x,valve.y,valve.z+.004)
           .axes(-side*.43,.29,1,-side*(.66+turn),-.78,-.18)
       }
-      gaze.copy(this.local(barX+x,barY+.184,.206))
+      gaze.copy(this.local(barX+x,barY+base+size*.1,pitcherZ))
     }else if(tool==='blend'){
       const x=teaX-.961,z=teaZ+.088
       this.lean=.531
