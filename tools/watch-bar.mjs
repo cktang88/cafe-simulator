@@ -6,7 +6,7 @@ import {resolve} from 'node:path'
 import {preview} from 'vite'
 import {chromium} from 'playwright'
 import {fresh,key,decodeSave} from '../src/state.ts'
-import {hire,openDay,tick,upgradeEquipment,startBatch,startOrder,validateGame,MINUTES_PER_SECOND} from '../src/sim/index.ts'
+import {hire,openDay,tick,editProduct,upgradeEquipment,startBatch,startOrder,validateGame,MINUTES_PER_SECOND} from '../src/sim/index.ts'
 import {startShift} from '../src/sim/featured.ts'
 import {arrive} from '../src/sim/customers.ts'
 import {pouring} from '../src/sim/barFlow.ts'
@@ -24,14 +24,21 @@ function steamed(){
   return g
 }
 
-function owner(seed,tool,phase){
+function owner([seed,tool,phase,station,cup]){
   const g=fresh(seed).game
+  if(station==='motor'){
+    for(const p of g.products)assert.equal(editProduct(g,p.id,{enabled:p.id==='smoothie-iced'}),null)
+  }else if(cup!==undefined){
+    g.money=3500
+    for(let i=0;i<2;i++)assert.equal(upgradeEquipment(g,'espresso'),null)
+  }
   assert.equal(startShift(g),null)
   if(seed)arrive(g)
   const o=g.orders.at(-1)
   assert.equal(startOrder(g,o.id),null)
   assert.equal(o.assigned,'player')
-  const j=o.bar.findLast(k=>k.tool===tool)
+  if(cup!==undefined)assert.equal(o.party,3)
+  const j=o.bar.findLast(k=>k.tool===tool&&(cup===undefined||k.cup===cup))
   tick(g,(j.from+(j.to-j.from)*phase-g.time)/MINUTES_PER_SECOND)
   return g
 }
@@ -64,8 +71,9 @@ try{
     const firstPerson={
       croissant:[44,'pack',.54,'case'],cookie:[9,'pack',.64,'middle'],
       milk:[0,'stage',.61,'groups'],ice:[5,'assemble',.49,'bench'],
+      round:[80,'steam',.43,'groups',1],smoothie:[88,'stage',.4,'motor',2],
     }[name]
-    const game=firstPerson?owner(...firstPerson):name==='rush'?rush():steamed()
+    const game=firstPerson?owner(firstPerson):name==='rush'?rush():steamed()
     assert(validateGame(game))
     const station=firstPerson?firstPerson[3]:name==='rush'?'groups':'espresso'
     const page=await browser.newPage({viewport:{width:1000,height:620}})
@@ -95,6 +103,14 @@ try{
         return tools.left<shift.right&&shift.left<tools.right&&shift.top<tools.bottom&&tools.top<shift.bottom
       })
       assert(!collision,'The clock and camera controls must stay separate')
+      if(station&&page.viewportSize().width<761&&await page.locator('.ticket .start-clock').isVisible()){
+        const resume=page.getByRole('button',{name:'Resume preparation',exact:true})
+        assert(await resume.evaluate(el=>{
+          const r=el.getBoundingClientRect()
+          return r.height>=40&&el.contains(document.elementFromPoint(r.left+.5*r.width,r.top+.5*r.height))
+        }),'Keep the direct Resume action in the receipt')
+        assert(!await page.locator('.unpause').isVisible(),'The duplicate shortcut would cover the blender')
+      }
       const conversation=page.locator('.dialogue .invite')
       if(await conversation.isVisible()){
         assert(await conversation.evaluate(el=>{
@@ -114,6 +130,11 @@ try{
     })
     await page.goto(server.resolvedUrls.local[0]+'?renderer='+mode)
     await check(name+'-arrival','')
+    if(name==='round'||name==='smoothie'){
+      const ticket=page.locator('.queue-item').nth(1)
+      await ticket.click()
+      await ticket.and(page.locator('[aria-pressed=true]')).waitFor()
+    }
     await page.getByRole('button',{name:'Watch bar',exact:true}).click()
     await check(name+'-watch',station)
     if(firstPerson)assert.equal(gripFiles.size,2,'Operator grips loaded on demand')
