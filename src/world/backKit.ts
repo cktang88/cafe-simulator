@@ -133,7 +133,9 @@ export class Shop {
   motion(read:()=>number,move:(initial:number,value:number)=>T.Matrix4,draw:()=>void){
     const space=this.pose.clone(),local=space.clone().invert(),initial=read()
     const previous=this.bind
-    this.bind=(geo,start,count)=>{
+    this.bind=(geo,start,count,offset,length)=>{
+      // A tray can slide while its rail is gated by an oven upgrade.
+      previous?.(geo,start,count,offset,length)
       const pos=geo.attributes.position as T.BufferAttribute
       const normal=geo.attributes.normal as T.BufferAttribute
       const first=pos.array.slice(start*3,(start+count)*3)
@@ -160,7 +162,8 @@ export class Shop {
 
   indicator(read:()=>number,draw:(color:number)=>void){
     const previous=this.bind
-    this.bind=(geo,start,count)=>{
+    this.bind=(geo,start,count,offset,length)=>{
+      previous?.(geo,start,count,offset,length)
       this.watch(read,(value,old)=>{
         // Preserve the current light multiplier if a bake arrived in between.
         const rgb=geo.attributes.color as T.BufferAttribute

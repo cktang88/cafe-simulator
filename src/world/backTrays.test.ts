@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
-import { createGame, openDay } from '../sim'
+import { createGame, openDay, upgradeEquipment, serviceEquipment } from '../sim'
 import { loadOven, pullTray } from '../sim/oven'
 import { bakeryRack, ovens } from './backAppliances'
 import { Shop } from './backKit'
@@ -59,4 +59,46 @@ test('door opens, sheet extends, dough rises and the sold pieces disappear indiv
   assert.ok(root.userData.syncBack())
   assert.equal(quantity(),0)
   assert.equal(pastry.visible,false)
+})
+
+test('oven upgrades fit the actual trays, fan and slides, and service restores the illuminated chamber',()=>{
+  const g=createGame(),b=new Shop('kitchen')
+  g.money=1600
+  const trays=trayMotion(b,g)
+  ovens(b,g,trays)
+  const root=b.finish()
+  const mesh=(finish:string)=>(root.getObjectByName('kitchen · '+finish) as T.Mesh).geometry
+  const hidden=(finish:string)=>{
+    const index=mesh(finish).index!.array
+    let skipped=0
+    for(let i=0;i<index.length;i+=3)if(index[i]===index[i+1]&&index[i]===index[i+2])skipped++
+    return skipped
+  }
+  const extra=root.getObjectByName('back · extra rails') as T.InstancedMesh
+  const starter=hidden('steel')
+  assert(starter>100)
+  assert(hidden('iron')>0)
+  assert(!extra.visible)
+  assert.equal(upgradeEquipment(g,'oven'),null)
+  assert(root.userData.syncBack())
+  assert.equal(hidden('steel'),0)
+  assert.equal(hidden('iron'),0)
+  assert(!extra.visible)
+  assert.equal(upgradeEquipment(g,'oven'),null)
+  assert(root.userData.syncBack())
+  assert(extra.visible)
+  assert.equal(extra.count,8)
+  const metal=mesh('steel').attributes.color
+  const light=mesh('heat').attributes.color
+  const clean=metal.array.slice(),lit=light.array.slice()
+  g.equipment.oven.condition=35
+  assert(root.userData.syncBack())
+  assert(!root.userData.syncBack())
+  assert.notDeepEqual(metal.array,clean)
+  assert.notDeepEqual(light.array,lit)
+  assert.equal(serviceEquipment(g,'oven'),null)
+  assert(root.userData.syncBack())
+  assert(!root.userData.syncBack())
+  assert(metal.array.every((x,i)=>Math.abs(x-clean[i])<1e-6))
+  assert(light.array.every((x,i)=>Math.abs(x-lit[i])<1e-6))
 })

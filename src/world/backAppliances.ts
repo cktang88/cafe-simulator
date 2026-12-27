@@ -28,9 +28,12 @@ function convectionFan(b:Shop) {
 }
 
 function chamber(b:Shop,top:boolean,game?:Game,trays?:TrayMotion) {
+  const convection=()=>(game?.equipment.oven.level??2)>0
+  const condition=()=>game?.equipment.oven.condition??100
+  const patina=()=>condition()<=35?0x875134:condition()<50?0xa27252:condition()<75?0xbf9061:0xd6aa75
+  const lamp=()=>condition()<=35?0xff2011:condition()<50?0xff8120:0xffffff
   const angle=trays?.door(top)
   const door=(draw:()=>void)=>angle ? b.hinge(.57,.43,1.67,angle,draw) : draw()
-  const inner:Surface=['steel',0xd6aa75]
   const metal:Surface=['chrome',0xdebea1]
   const base:Surface=['steel',0x857361]
   const dark:Surface=['iron',0x514a41]
@@ -44,10 +47,10 @@ function chamber(b:Shop,top:boolean,game?:Game,trays?:TrayMotion) {
       b.box([.104,.382*side,.46],[.86,.027,.019],dark,.005)
     })
   }
-  b.box([.092,0,-.32],[.902,.84,.02],inner)
-  b.at([.074,.213,-.298],0,()=>convectionFan(b))
+  b.indicator(patina,tint=>b.box([.092,0,-.32],[.902,.84,.02],['steel',tint]))
+  b.reveal(convection,()=>b.at([.074,.213,-.298],0,()=>convectionFan(b)))
   for(const x of [-.325,.515]) {
-    b.box([x,0,.035],[.034,.828,.741],inner)
+    b.indicator(patina,tint=>b.box([x,0,.035],[.034,.828,.741],['steel',tint]))
     door(()=>{
       b.box([x,0,.423],[.092,.833,.071],'steel',.009)
       b.box([x+(x<0?.045:-.045),0,.455],[.027,.771,.025],dark,.006)
@@ -55,16 +58,21 @@ function chamber(b:Shop,top:boolean,game?:Game,trays?:TrayMotion) {
   }
   for(let row=0;row<3;row++) {
     const y=-.284+row*.213
-    for(const x of [-.284,.478]) {
-      b.box([x,y-.022,.024],[.023,.027,.697],metal)
-      b.box([x,y-.043,.026],[.049,.013,.681],brushed)
-    }
-    const move=(draw:()=>void)=>trays ? trays.tray(row+(top?3:0),draw) : draw()
-    move(()=>{
-      b.box([.101,y,.013],[.744,.021,.599],inner,.007)
-      b.box([.101,y+.019,.31],[.765,.032,.014],metal,.005)
+    // The first four trays in trayPlan occupy the bottom two rails per
+    // door. Keep the upper slides and sheet in their baked vertex ranges.
+    const fitted=()=>row<2||convection()
+    b.reveal(fitted,()=>{
+      for(const x of [-.284,.478]) {
+        b.box([x,y-.022,.024],[.023,.027,.697],metal)
+        b.box([x,y-.043,.026],[.049,.013,.681],brushed)
+      }
+      const move=(draw:()=>void)=>trays ? trays.tray(row+(top?3:0),draw) : draw()
+      move(()=>{
+        b.indicator(patina,tint=>b.box([.101,y,.013],[.744,.021,.599],['steel',tint],.007))
+        b.box([.101,y+.019,.31],[.765,.032,.014],metal,.005)
+      })
     })
-    b.reveal(()=>!trays,()=>{
+    b.reveal(()=>!trays&&fitted(),()=>{
       for(let i=0;i<3;i++) {
         b.at([-.154+i*.238,y+.01,.19],(b.rand()-.5)*.23,
           ()=>croissant(b,[0,0,0],0,true),[1.021,1.17,1.032])
@@ -83,7 +91,7 @@ function chamber(b:Shop,top:boolean,game?:Game,trays?:TrayMotion) {
   for(let i=0;i<3;i++) {
     const x=-.548+i*.034
     const on=()=>(game?.equipment.oven.level??2)>=i
-    b.indicator(()=>on()?0xffffff:0x371708,tint=>b.box([x,.313,.489],[.021,.007,.006],['heat',tint]))
+    b.indicator(()=>on()?lamp():0x371708,tint=>b.box([x,.313,.489],[.021,.007,.006],['heat',tint]))
     b.indicator(()=>on()?0xe4814c:0x351c0e,tint=>b.box([x,.286,.489],[.016,.007,.006],tint))
   }
   for(const y of [.124,-.058]) {
@@ -105,7 +113,7 @@ function chamber(b:Shop,top:boolean,game?:Game,trays?:TrayMotion) {
     b.cyl([-.354,0,.563],.021,.717,'chrome',.021,17)
     b.cyl([-.354,0,.563],.025,.53,'rubber',.025,17)
   })
-  b.ball([-.277,.286,.151],[.022,.036,.035],'heat',10)
+  b.indicator(lamp,tint=>b.ball([-.277,.286,.151],[.022,.036,.035],['heat',tint],10))
 }
 
 export function ovens(b:Shop,game?:Game,trays?:TrayMotion) {
