@@ -168,10 +168,8 @@ export class Fixture {
     this.put(rect?'footprint':'contact',0xffffff,new THREE.PlaneGeometry(width,depth),pos,[-right,0,0])
   }
 
-  finish(name:string) {
-    const group = new THREE.Group()
-    group.name = name
-    const palette = barFinishes()
+  batches() {
+    const batches = new Map<Surface,THREE.BufferGeometry>()
     for (const [kind,parts] of this.parts) {
       const geometry = mergeGeometries(parts)!
       let offset=0
@@ -185,18 +183,36 @@ export class Fixture {
         offset=end
       }
       geometry.scale(.001,.001,.001)
-      const material = palette[kind]
-      const mesh = new THREE.Mesh(geometry,material)
-      mesh.name = name+' / '+kind
-      const shadow = kind==='contact' || kind==='footprint'
-      mesh.castShadow = !material.transparent && kind!=='light'
-      mesh.receiveShadow = !shadow && kind!=='light'
-      mesh.renderOrder = shadow ? -2 : 0
-      group.add(mesh)
+      batches.set(kind,geometry)
     }
     this.parts.clear()
-    return group
+    return batches
   }
+
+  finish(name:string) {
+    return stationGroup(name,this.batches())
+  }
+}
+
+export type Batches=ReturnType<Fixture['batches']>
+
+// Paint and name tools on the renderer that owns the shop fonts and
+// material maps. Assembly can happen separately from the 3D transforms.
+export function stationGroup(name:string,batches:Batches) {
+  const group = new THREE.Group()
+  group.name = name
+  const palette = barFinishes()
+  for (const [kind,geometry] of batches) {
+    const material = palette[kind]
+    const mesh = new THREE.Mesh(geometry,material)
+    mesh.name = name+' / '+kind
+    const shadow = kind==='contact' || kind==='footprint'
+    mesh.castShadow = !material.transparent && kind!=='light'
+    mesh.receiveShadow = !shadow && kind!=='light'
+    mesh.renderOrder = shadow ? -2 : 0
+    group.add(mesh)
+  }
+  return group
 }
 
 export const steel = 0xdbe0e0

@@ -1,11 +1,7 @@
 import {liveAssets} from '../paint'
 import type { Group } from 'three'
-import { coffeeTools } from './barCoffee.ts'
-import { blendTools } from './barBlend.ts'
-import { teaTools } from './barTea.ts'
-import { matchaTools } from './barMatcha.ts'
-import { Fixture } from './barGeometry.ts'
-import { espressoMachine } from './barMachine.ts'
+import { stationGroup } from './barGeometry'
+import { buildStation } from './stationBuild'
 import { stationFile, type StationName } from './barLayout.ts'
 import { applyAO } from './backAO.ts'
 
@@ -15,14 +11,12 @@ export { espressoSpout, espressoTrayY } from './barMachine.ts'
 // static tool meshes once. Clones share geometry, materials and the same
 // incoming AO update, but retain independent transforms. Offline bakes use
 // fresh geometry and keep all meshes available to the ray tracer.
-function station(name:string,id:StationName,base:number,...parts:Array<(kit:Fixture,level:number)=>void>) {
+function station(name:string,id:StationName,base:number) {
   const templates=new Map<number,Group>()
   return (level=base)=>{
     let template=templates.get(level)
     if (!template) {
-      const kit = new Fixture()
-      for (const part of parts) part(kit,level)
-      const group = kit.finish(name)
+      const group = stationGroup(name,buildStation(id,level))
       group.userData.level=level
       group.userData.bake=stationFile(id,level)
       if (!liveAssets() || !import.meta.env?.BASE_URL) return group
@@ -36,5 +30,5 @@ function station(name:string,id:StationName,base:number,...parts:Array<(kit:Fixt
   }
 }
 
-export const makeBar = station('Espresso bar','espresso',1,espressoMachine,coffeeTools)
-export const makeTea = station('Tea station','tea',0,matchaTools,teaTools,blendTools)
+export const makeBar = station('Espresso bar','espresso',1)
+export const makeTea = station('Tea station','tea',0)
