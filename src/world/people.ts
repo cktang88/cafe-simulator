@@ -12,6 +12,7 @@ import {handTone} from './handTone'
 import {workPose} from './workPose'
 import {seatPose} from './seatPose'
 import {guestPose} from './guestPose'
+import {settle} from './guestMotion'
 import {wardrobe} from './wardrobe'
 import {wovenPanels} from './dyes'
 import {apronFabric, knit} from './textiles'
@@ -516,6 +517,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   const pastime = role==='guest' ? guestPose(root,actor,rig,index,seed) : undefined
   const animateFace = expression(actor, role, rig, seed, key)
   let age = 0, speech = 0, step = 0, done = false
+  const gait=role==='guest'?settle(16):undefined
 
   function blend(action: T.AnimationAction, weight: number) {
     if (weight < .001) {
@@ -533,7 +535,8 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   function update(dt: number, walking: boolean, talking: boolean) {
     if (done) return
     age += dt
-    step = T.MathUtils.damp(step, walking && role !== 'seated' ? 1 : 0, 14, dt)
+    // Let the last walking arm swing finish as the guest stops to order.
+    if(dt)step=gait?gait(step,+walking,dt):T.MathUtils.damp(step,walking&&role!=='seated'?1:0,14,dt)
     if(root.userData.waitingPhone&&!root.userData.reply)talking=false
     // A paused refocus can land in the middle of a syllable and show it
     // for several seconds. Settle the lips and arm together for listening.

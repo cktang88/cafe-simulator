@@ -1,7 +1,26 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {inputBurst,partnerAngle,readAcross,speaker,speechAt,turnToward} from './guestMotion'
+import {inputBurst,partnerAngle,readAcross,settle,speaker,speechAt,turnToward} from './guestMotion'
 import {seating} from './seating'
+
+test('a mid-gesture interruption keeps momentum at any actor update rate',()=>{
+  const frame=settle(9),crowd=settle(9)
+  let a=0,b=0
+  for(const target of [1,1,0,0,1,0,0,0]){
+    for(let i=0;i<6;i++){
+      a=frame(a,target,1/60)
+      assert(a>=0&&a<=1)
+    }
+    b=crowd(b,target,.1)
+    assert(Math.abs(a-b)<1e-10)
+  }
+  // A held refocus resolves to the requested pose, clearing any
+  // remaining momentum before the player resumes service.
+  a=frame(a,1,0)
+  assert.equal(a,1)
+  assert.equal(frame(a,0,.05),settle(9)(1,0,.05))
+  assert.equal(frame(.5,0,0),0)
+})
 
 test('each member of a party gets a turn, even with staggered arrival and private blink clocks',()=>{
   for(const count of [2,3,4]){

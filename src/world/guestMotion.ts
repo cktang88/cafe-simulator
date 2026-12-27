@@ -2,6 +2,21 @@ import type {Activity,Reply} from '../sim/types'
 import {MathUtils,type Group,type Vector3} from 'three'
 import type {Seat} from './seating'
 
+// A wrist needs time to accelerate when the guest changes their mind.
+// Use the exact critically damped step so a sparse crowd update covers
+// the same arc as foreground frames. A paused refocus snaps into place.
+export function settle(rate:number){
+  let speed=0
+  return (value:number,target:number,dt:number)=>{
+    if(!dt){speed=0;return target}
+    if(value===0||value===1)speed=0
+    const offset=value-target
+    const drag=Math.exp(-rate*dt),change=(speed+rate*offset)*dt
+    speed=(speed-rate*change)*drag
+    return target+(offset+change)*drag
+  }
+}
+
 export type TableMoment={
   drink?:Group
   snack?:import('./snack').Snack
