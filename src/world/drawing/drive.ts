@@ -114,7 +114,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     if(lastView!==newView){
       conversation.restore()
       aim(l,v,!free&&!!o,w,h)
-      if(station)watchService(l,station,w,h)
+      if(station)watchService(l,station,w,h,g.equipment.espresso.level)
       if(aside)l.camera.position.x+=pickupMark.x
       if(pass){
         const eye=l.camera.position

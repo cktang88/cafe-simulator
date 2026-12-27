@@ -16,7 +16,7 @@ export const atCase=(station:ServiceView|'')=>station==='case'||station==='middl
 // lets the renderer reuse the depth of the stationary counter and glass.
 const angles={
   espresso:{eye:[barX-1.263,1.85,1.445],target:[barX,1.296,.408],fov:48},
-  groups:{eye:[barX-.208,1.608,1.313],target:[barX-.028,1.272,.177],fov:48},
+  groups:{eye:[barX-.208,1.608,1.313],target:[barX-.028,1.164,.177],fov:49},
   bench:{eye:[teaX+.081,1.581,teaZ-.962],target:[teaX+.052,1.174,teaZ-.142],fov:54},
   motor:{eye:[teaX-.84,1.587,teaZ-1.036],target:[teaX-.852,1.194,teaZ-.145],fov:52},
   case:display(1.448),middle:display(1.798),far:display(1.953),
@@ -93,18 +93,36 @@ export function serviceView(g:Game,selected:Order|undefined,duty:Duty):ServiceVi
 }
 
 type CameraRig=Pick<Lens,'camera'|'config'>
-export function watchService(l:CameraRig,station:ServiceView,w:number,h:number){
+export function watchService(l:CameraRig,station:ServiceView,w:number,h:number,level=0){
   const c=l.camera
   const {eye,target,fov}:Angle=angles[station]
   const slipBelow=w<=760&&(h>560||w<h)
   // On phones both the caption and the ticket sit below the work.
   // Widen vertically to preserve both hands in the narrower crop.
-  const x=slipBelow?-.024:w<=760?.188:w<=920?.126:.058
-  const y=slipBelow?Math.min(.192,Math.max(atCase(station)?.15:.118,.386-154/h)):w<=760&&(station==='bench'||station==='motor')?-.061:0
+  let x=slipBelow?-.024:w<=760?.188:w<=920?.126:.058
+  let y=slipBelow?Math.min(.192,Math.max(atCase(station)?.15:.118,.386-154/h)):0
+  let zoom=1
+  if(station==='groups'){
+    // Include both the grinder fork and the steam jug on all three
+    // machine widths. Leave the fixed receipt rail outside that span.
+    const rail=slipBelow?0:w<761?262:w<=920?290:w<=1070?321:Math.min(442,Math.max(355,w*.3))
+    const guests=w<=920||h<=560?63:203+.0345*w
+    const span=.623+.168*level
+    zoom=Math.max(1,span*h/Math.max(w-rail-guests-32,.41*w))
+    x=(rail-guests)/(2*w)+.02
+    y=slipBelow?Math.max(.153,y-.022):h<=560?.047:.055
+  }else if(atCase(station)&&!slipBelow){
+    zoom=1.134
+    y=h>560?.069:.047
+  }else if((station==='motor'||station==='bench')&&!slipBelow){
+    zoom=h>560?1.132:1.31
+    y=h>560?.047:0
+  }
   c.position.set(...eye)
   c.lookAt(...target)
-  const vertical=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.22/c.aspect))*180/Math.PI
-  c.fov=slipBelow?Math.min(90,Math.max(66,51/c.aspect)):vertical
+  const expanded=(scale:number)=>2*Math.atan(Math.tan(fov*Math.PI/360)*scale)*180/Math.PI
+  c.fov=slipBelow?Math.max(expanded(zoom),Math.min(90,Math.max(66,51/c.aspect))):
+    expanded(Math.max(zoom,1.22/c.aspect))
   c.setViewOffset(w,h,w*x,h*y,w,h)
   c.updateProjectionMatrix()
   l.config.focus.value=Math.hypot(eye[0]-target[0],eye[1]-target[1],eye[2]-target[2])

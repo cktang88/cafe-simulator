@@ -4,6 +4,8 @@ import {PerspectiveCamera,Vector3} from 'three'
 import {createGame,hire,openDay,tick,MINUTES_PER_SECOND} from '../sim'
 import {barPlan} from '../sim/barFlow'
 import {crewJobs} from './crew'
+import {coffeeAnchors} from './barLayout'
+import {barX,barY} from './servicePoints'
 import {serviceView,watchService,type ServiceView} from './serviceView'
 import type {Lens} from './lens'
 
@@ -95,4 +97,25 @@ test('work stays clear of the receipt and controls at phone, tablet and desktop 
     }
   }
   assert.deepEqual(problems,[])
+})
+
+test('owner grips clear the guest queue and receipt on single, double and triple machines',()=>{
+  for(const [w,h] of [[1440,966],[1280,760],[1000,620],[930,694],[768,1024],[390,844],[320,568],[667,375]]){
+    const camera=new PerspectiveCamera(54,w/h,.014,70)
+    const lens={camera,config:{focus:{value:1},aperture:{value:1}}} as Lens
+    const phone=w<=760&&h>560
+    const right=phone?w:w-(w<761?262:w<=920?290:w<=1070?321:Math.max(355,.29*w))
+    const left=w<=920?62:.026*w+198
+    for(const level of [0,1,2]){
+      const {grinder,jug}=coffeeAnchors(level)
+      watchService(lens,'groups',w,h,level)
+      camera.updateMatrixWorld()
+      for(const [x,y,z] of [[grinder+.094,.1166,.19],[jug+.047,.148,.25],[.2,.2,.52],[-.04,0,.46]]){
+        const p=new Vector3(barX+x,barY+y,z).project(camera)
+        const px=(1+p.x)*w/2,py=(1-p.y)*h/2
+        assert(px>left&&px<right&&py>95&&py<h*(phone?.48:.71),
+          [w,h,level,x,y,z,Math.round(px),Math.round(py)].join(' '))
+      }
+    }
+  }
 })
