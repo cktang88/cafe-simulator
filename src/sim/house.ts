@@ -66,9 +66,10 @@ export function atmosphere(g:Game){
   // Soft music retains the original room balance. Keep the player's
   // personal listening preferences entirely separate from guest comfort.
   const music=g.house?.music==='lively'?.105:g.house?.music==='off'?-.035:0
-  const noise=clamp((.16*seated+.44*queue+1.5*voices+1.34*prep*reflect+.23*laptops)/9+music*reflect,0,1)
+  const level=(.16*seated+.44*queue+1.5*voices+1.34*prep*reflect+.23*laptops)/9+music*reflect
+  const noise=clamp(level,0,1)
   const label=noise<.18?'Quiet':noise<.4?'Low hum':noise<.71?'Lively':'Loud'
-  return {seated,queue,voices,conversations,laptops,calls,prep,noise,label}
+  return {seated,queue,voices,conversations,laptops,calls,prep,level,noise,label}
 }
 
 export function intention(g:Game,name:string,persona:string,party:number):Activity{
@@ -133,6 +134,10 @@ export function lastCall(g:Game){
   }
 }
 
+function distracted(g:Game,guest:Guest,noise:number){
+  return noise>=.51&&focusSpot(g,guest,noise).noise>=.66+.26*preferenceRoll(guest.customer,52)
+}
+
 // Give a table time to recover after grinding or a loud call. A change
 // in house rules during this interval can still save the visit.
 export function respondToNoise(g:Game){
@@ -142,8 +147,7 @@ export function respondToNoise(g:Game){
     const activity=activityNow(g,guest)
     const working=activity==='laptop'||activity==='read'
     if(!working&&guest.noiseAt===undefined)continue
-    const tolerance=.66+.26*preferenceRoll(guest.customer,52)
-    if(!working||g.today.lastCall!==undefined||noise<.51||focusSpot(g,guest,noise).noise<tolerance){
+    if(!working||g.today.lastCall!==undefined||!distracted(g,guest,noise)){
       delete guest.noiseAt
       continue
     }
@@ -164,6 +168,37 @@ export function respondToNoise(g:Game){
       'I had to find a quieter spot to work.':'The room filled up. I couldn’t hear myself think.')
     log(g,guest.customer+(activity==='laptop'?' starts packing up. “I need a quieter place to work.”':' closes their book. “It’s hard to read in here.”'))
   }
+}
+
+// A check-in can change the posted rules, just as the sound controls do.
+// Preview only the affected part of the room mix. Moving calls outside
+// goes through activityNow, so a preview never hangs up a real call.
+const quieter=[
+  {id:'soft',rule:{music:'soft'},label:'Soft music',offer:'I’ll turn the café speakers down.'},
+  {id:'quiet',rule:{sound:'quiet'},label:'Quiet voices',offer:'I’ll ask everyone to keep it down.'},
+  {id:'off',rule:{music:'off'},label:'Music off',offer:'I’ll switch the speakers off.'},
+  {id:'outside',rule:{calls:'outside'},label:'Calls outside',offer:'I’ll ask people to take calls outside.'},
+] as const
+type QuietChoice=typeof quieter[number]
+
+export function quieterRoom(g:Game,guest:Guest):QuietChoice|undefined{
+  if(guest.noiseAt===undefined||g.event||g.phase!=='open'||!g.guests.includes(guest))return
+  const house={...defaultHouse,...g.house}
+  // Compare levels before clipping to the meter. During a rush it
+  // can take more than one change to bring a table back into range.
+  const current=atmosphere(g).level
+  let best:QuietChoice|undefined,lowest=current
+  for(const choice of quieter){
+    if(choice.id==='soft'&&house.music!=='lively')continue
+    const preview={...g,house:{...house,...choice.rule}}
+    const {noise,level}=atmosphere(preview)
+    if(level>=current)continue
+    // Prefer the first small change that works. When the room is
+    // still busy, offer the largest single improvement honestly.
+    if(!distracted(preview,guest,noise))return choice
+    if(level<lowest){best=choice;lowest=level}
+  }
+  return best
 }
 
 // Process departures once, including guests still in their seats when a

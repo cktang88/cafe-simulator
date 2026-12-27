@@ -1,5 +1,5 @@
 import {adjustReputation,cents,log,money} from './common'
-import {activityNow,preferenceRoll,respondToNoise} from './house'
+import {activityNow,preferenceRoll,quieterRoom,respondToNoise,setHouse} from './house'
 import {rememberTableChat,tableContext} from './tableVoice'
 import {available} from './products'
 import {forEveryone} from './foodChoices'
@@ -25,6 +25,21 @@ export function tableOffer(g:Game,q:Guest){
  return g.products.filter(p=>p.enabled&&p.category==='bakery'&&available(g,p)>0&&fits(p))
    .sort((a,b)=>Number(a.price>(q.mealLeft??Infinity))-Number(b.price>(q.mealLeft??Infinity))||
      Number(b.special)-Number(a.special)||b.stock-a.stock)[0]
+}
+
+// Following through on a request uses the same visit. Keep any service
+// already recorded (e.g. water glasses have to be cleared later).
+export function quietForGuest(g:Game,q:Guest,id:string):Result{
+ const choice=quieterRoom(g,q)
+ if(!choice||choice.id!==id)return 'The room has changed. Check with the guest again.'
+ const issue=setHouse(g,choice.rule)
+ if(issue)return issue
+ const {say,activity}=tableContext(g,q)
+ const line=q.noiseAt!==undefined?'That helps a little. It’s still pretty loud.':
+   activity==='laptop'?say('Thank you. I can get back to work now.', 'Much better. I can finish this here.'):
+   say('That’s better. Now, where was I?', 'Thanks. I can hear myself think again.')
+ q.attention={kind:q.attention?.kind??'chat',line}
+ return null
 }
 
 // A single optional visit to a table. The check was settled at the register.

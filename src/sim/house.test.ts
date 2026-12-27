@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createGame,defaultHouse,setHouse,allowsLaptops,activityNow,atmosphere,validateGame} from './index'
 import {MINUTES_PER_SECOND,tick} from './index'
-import {attend,tableContext,tableOffer} from './tableTalk'
-import {respondToNoise,seatingTime} from './house'
+import {attend,quietForGuest,tableContext,tableOffer} from './tableTalk'
+import {quieterRoom,respondToNoise,seatingTime} from './house'
 import type {Guest} from './types'
 
 test('posted rules persist and old saves retain normal service',()=>{
@@ -53,7 +53,24 @@ test('house music is saved, with the original room balance for legacy shops and 
   assert.ok(reader.noiseAt)
   const pending=JSON.parse(JSON.stringify(g))
   assert.ok(validateGame(pending))
+  const asked=structuredClone(g)
+  const guest=asked.guests[0]
+  assert.equal(attend(asked,guest.customer,'chat'),null)
+  assert.match(tableContext(asked,guest).line,/trying to read/)
+  assert.equal(quieterRoom(asked,guest)?.id,'soft')
+  assert.equal(quietForGuest(asked,guest,'soft'),null)
+  assert.equal(guest.noiseAt,undefined)
+  assert.equal(guest.until,reader.until)
+  assert.equal(asked.today.ratings[0],before)
+  assert.equal(asked.money,g.money)
+  assert.ok(attend(asked,guest.customer,'water'))
+  const saved=JSON.parse(JSON.stringify(asked))
+  assert.ok(validateGame(saved))
+  assert.match(tableContext(saved,saved.guests[0]).line,/better|think again/)
   assert.equal(setHouse(pending,{music:'soft'}),null)
+  const changed=structuredClone(pending)
+  assert.ok(quietForGuest(pending,pending.guests[0],'soft'))
+  assert.deepEqual(pending,changed)
   assert.equal(pending.guests[0].noiseAt,undefined)
   assert.equal(pending.today.ratings[0],before)
   const at=reader.noiseAt
@@ -61,12 +78,52 @@ test('house music is saved, with the original room balance for legacy shops and 
   delete g.approaching
   tick(g,(at-g.time+.1)/MINUTES_PER_SECOND)
   assert.equal(reader.shortened,true)
+  assert.equal(quieterRoom(g,reader),undefined)
   assert.equal(g.today.ratings[0],before-1)
   const restored=JSON.parse(JSON.stringify(g))
   assert.ok(validateGame(restored))
   assert.equal(restored.house?.music,'lively')
   assert.equal(setHouse(restored,{music:'lively'}),null)
   assert.equal(restored.today.ratings[0],before-1)
+})
+
+test('a full room may need more than one change, without restarting the grace period or hanging up on previews',()=>{
+  const g=createGame(7)
+  setHouse(g,{service:'here',music:'lively'})
+  openDay(g)
+  const ticket=g.orders[0]
+  ticket.activity='read'
+  serve(g,ticket)
+  const reader=g.guests[0]
+  assert.equal(attend(g,reader.customer,'water'),null)
+  const caller:Guest={customer:'Vera',portrait:4,activity:'call',party:1,since:g.time,until:g.time+30}
+  g.guests.push(caller,...['Amy','Grace','Lisa'].map((customer,i):Guest=>({
+    customer,portrait:i,activity:'chat',party:3,until:g.time+45,
+  })))
+  respondToNoise(g)
+  const at=reader.noiseAt
+  assert.ok(at)
+  const before=structuredClone(g)
+  assert.equal(quieterRoom(g,reader)?.id,'quiet')
+  assert.deepEqual(g,before)
+  assert.equal(quietForGuest(g,reader,'quiet'),null)
+  assert.equal(atmosphere(g).noise,1)
+  assert.equal(reader.noiseAt,at)
+  assert.match(tableContext(g,reader).line,/still pretty loud/)
+  assert.equal(quieterRoom(g,reader)?.id,'outside')
+  assert.equal(caller.activity,'call')
+  assert.equal(quietForGuest(g,reader,'outside'),null)
+  assert.equal(caller.activity,'phone')
+  assert.equal(reader.noiseAt,at)
+  assert.equal(quieterRoom(g,reader)?.id,'off')
+  assert.equal(quietForGuest(g,reader,'off'),null)
+  assert.equal(reader.attention?.kind,'water')
+  assert.equal(reader.noiseAt,undefined)
+  assert.equal(reader.until,before.guests[0].until)
+  assert.equal(quieterRoom(g,reader),undefined)
+  assert.equal(g.money,before.money)
+  assert.deepEqual(g.today,before.today)
+  assert.ok(validateGame(g))
 })
 
 test('a call ends and conversations shorten a reader’s stay once',()=>{

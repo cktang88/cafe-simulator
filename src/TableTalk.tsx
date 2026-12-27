@@ -2,7 +2,8 @@ import {guestPhoto} from './guestPhoto'
 import {ReplyList} from './ReplyList'
 import {ArrowRight,Clock3,Croissant,GlassWater,MessagesSquare,Volume1} from 'lucide-react'
 import {money,type Game} from './sim'
-import {attend,tableContext,tableOffer,type TableReply} from './sim/tableTalk'
+import {attend,quietForGuest,tableContext,tableOffer,type TableReply} from './sim/tableTalk'
+import {quieterRoom} from './sim/house'
 import type {PanelProps} from './management/common'
 import {sound} from './audio'
 
@@ -19,6 +20,7 @@ export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Ga
  const guest=g.guests.find(q=>q.customer===name)
  if(!guest)return <button className="solid wide" onClick={close}>{back}</button>
  const {activity,line,chat}=tableContext(g,guest)
+ const soundRule=quieterRoom(g,guest)
  const pastry=tableOffer(g,guest)
  const options:TableReply[]=['water']
  if(activity!=='call')options.push('chat')
@@ -31,8 +33,12 @@ export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Ga
        <h2 id="counter-speaker">{name}{guest.party>1?' + '+(guest.party-1):''}</h2></div>
    </div>
    <blockquote aria-live="polite">“{line}”</blockquote>
-   {guest.attention?<button className="solid wide" autoFocus onClick={close}>{back} <ArrowRight size={18}/></button>:<>
-    <ReplyList>{options.map(id=>{
+   {(!guest.attention||soundRule)&&<ReplyList>
+    {soundRule&&<button key={soundRule.id} aria-label={soundRule.label} aria-description={'House rule · '+soundRule.offer}
+       onClick={()=>change(()=>quietForGuest(g,guest,soundRule.id))}>
+      <Volume1 size={19} strokeWidth={1.6}/><span><b>House rule · {soundRule.label}</b>{soundRule.offer}</span><ArrowRight size={15}/>
+    </button>}
+    {!guest.attention&&options.map(id=>{
       const [Icon,caption,copy]=actions[id]
       const prompt=id==='pastry'&&pastry?pastry.name+' · '+money(pastry.price):id==='chat'?chat.question:copy
       return <button key={id} aria-label={caption} aria-description={prompt} onClick={()=>change(()=>{
@@ -43,10 +49,11 @@ export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Ga
       })}>
         <Icon size={19} strokeWidth={1.6}/><span><b>{caption}</b>{prompt}</span><ArrowRight size={15}/>
       </button>
-    })}</ReplyList>
+    })}</ReplyList>}
+   {guest.attention?<button className="solid wide" autoFocus onClick={close}>{back} <ArrowRight size={18}/></button>:
     <div className="talk-pause"><Clock3 size={14}/> Time held <i/>
       <button onClick={close}>Give them space</button>
     </div>
-   </>}
+   }
  </div>
 }
