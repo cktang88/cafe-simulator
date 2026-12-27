@@ -1,0 +1,90 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {PerspectiveCamera,Vector3} from 'three'
+import {createGame,hire,openDay,tick,MINUTES_PER_SECOND} from '../sim'
+import {barPlan} from '../sim/barFlow'
+import {crewJobs} from './crew'
+import {serviceView,watchService,type ServiceView} from './serviceView'
+import type {Lens} from './lens'
+
+test('a busy register leads to the actual barista station without a change to service',()=>{
+  const g=createGame(42)
+  for(const id of ['jo','mei'])hire(g,id)
+  openDay(g)
+  const ticket=g.orders[0]
+  const views=new Set<string>()
+  while(g.time<ticket.arrivedAt+5){
+    const jobs=crewJobs(g,g.staff.filter(e=>e.hired),new Map())
+    const before=JSON.stringify(g)
+    const station=serviceView(g,ticket,o=>jobs.get((o.assigned??o.till?.id)!))
+    if(ticket.checkoutAt!==undefined)assert.equal(station,'till')
+    if(ticket.status==='making')assert.equal(station,'espresso')
+    assert.equal(JSON.stringify(g),before)
+    views.add(station)
+    tick(g,.07/MINUTES_PER_SECOND)
+  }
+  assert.deepEqual(views,new Set(['espresso','till']))
+})
+
+test('hot matcha stays at the milk wand and iced tea and smoothies stay at the back bench',()=>{
+  for(const [id,station] of [['matcha-hot','espresso'],['matcha-iced','tea'],['smoothie-iced','blender'],['cookie','pastry']]){
+    const g=createGame(42)
+    hire(g,'jo')
+    openDay(g)
+    const o=g.orders[0]
+    o.status='making'
+    o.assigned='jo'
+    o.items=[{...o.items[0],productId:id,qty:1}]
+    o.bar=barPlan(g,o,'jo',4).bar
+    for(const step of o.bar){
+      g.time=(step.from+step.to)/2
+      const crew=crewJobs(g,[g.staff.find(e=>e.id==='jo')!],new Map())
+      assert.equal(serviceView(g,o,()=>crew.get('jo')),station,id+' '+step.tool)
+    }
+  }
+})
+
+test('quick prep follows the selected drink, with a clear view of the other shots',()=>{
+  const g=createGame(42)
+  openDay(g)
+  const o=g.orders[0]
+  o.status='making';o.assigned='player'
+  o.bar=barPlan(g,o,'player',3).bar
+  const other={...o,id:'iced',items:[{...o.items[0],productId:'smoothie-iced'}]}
+  other.bar=barPlan(g,other,'player',3).bar
+  const idle={...other,id:'waiting',status:'waiting' as const}
+  g.orders=[idle,o,other]
+  g.time=o.bar.find(j=>j.tool==='group')!.from+.05
+  const free=()=>undefined
+  assert.equal(serviceView(g,idle,free),'groups')
+  assert.equal(serviceView(g,other,free),'blender')
+})
+
+test('work stays clear of the receipt and controls at phone, tablet and desktop sizes',()=>{
+  const points:Record<ServiceView,number[][]>={
+    espresso:[[-1.585,1.61,.8],[-1.45,1.29,.33],[-1.97,1.16,.32]],
+    groups:[[-1.82,1.21,.17],[-1.32,1.21,.17]],
+    tea:[[.165,1.49,3.215],[.14,1.065,3.575]],
+    blender:[[-.765,1.50,3.215],[-.596,1.065,3.578]],
+    till:[[.814,1.50,.833],[.98,1.22,.025]],
+    pastry:[[1.448,1.50,.833],[1.448,1.25,.371]],
+  }
+  const problems:string[]=[]
+  for(const [w,h] of [[1280,760],[1000,620],[768,1024],[390,844],[320,568],[667,375]]){
+    const camera=new PerspectiveCamera(54,w/h,.014,70)
+    const l={camera,config:{focus:{value:1},aperture:{value:1}}} as Lens
+    for(const id of Object.keys(points) as ServiceView[]){
+      watchService(l,id,w,h)
+      camera.updateMatrixWorld()
+      for(const [x,y,z] of points[id]){
+        const p=new Vector3(x,y,z).project(camera)
+        const px=(1+p.x)*w/2,py=(1-p.y)*h/2
+        const split=w<=760&&h>560
+        const edge=split?w:w-(w<761?262:w<=920?290:w<=1070?321:355)
+        if(!(px>24&&px<edge&&py>95&&py<(split?.478:.84)*h))problems.push(
+          [id,w,h,x,y,z,Math.round(px),Math.round(py)].join(' '))
+      }
+    }
+  }
+  assert.deepEqual(problems,[])
+})

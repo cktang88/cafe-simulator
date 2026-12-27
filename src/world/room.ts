@@ -140,7 +140,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  }
  const service=back?undefined:liveBar(l.actors,g,barX,barY)
  const cast=back
-   ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{},stirring:(_id:string)=>false}
+   ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{},stirring:(_id:string)=>false,duty:(_o:Order)=>undefined}
    :createCast(l,g,seats,undefined,field)
  const infusions=back?undefined:liveTea(l.actors,g,teaX,teaY,teaZ,cast.stirring)
  function setSun(hour=g.time/60){
@@ -168,5 +168,5 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    selected=order?.id
    cast.sync(order)
  }
- return {sync,animate,dispose,colliders,setSun,syncDisplays,field,steel}
+ return {sync,animate,dispose,colliders,setSun,syncDisplays,field,steel,duty:cast.duty}
 }

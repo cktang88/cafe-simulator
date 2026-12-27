@@ -835,5 +835,11 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     }
     return false
   }
-  return {sync,animate,dispose,stirring}
+  // Use the same assignment as the rig, even while a worker is
+  // walking to the next station or their model is still loading.
+  function duty(o:Order){
+    const job=people.get('staff:'+(o.assigned??o.till?.id))?.job
+    if(job?.ticket===o.id)return job
+  }
+  return {sync,animate,dispose,stirring,duty}
 }
