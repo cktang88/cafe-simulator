@@ -298,6 +298,7 @@ export interface Game {
   reputation: number // 1..5
   products: Product[]
   inventory: Record<string, Stock>
+  deliveries?: import('./deliveries').Delivery[]
   autoRestock: boolean
   equipment: Record<Station,{level:number; condition:number}>
   autoService: boolean

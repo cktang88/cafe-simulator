@@ -1,3 +1,4 @@
+import {carryDeliveries,nextDelivery,receiveDue} from './deliveries'
 import {hourArrival,oneHour,rememberHour} from './hourClock'
 import {atRegister,collectAt} from './checkout'
 import {onRota} from './week'
@@ -76,6 +77,7 @@ export function planNextWalkIn(g:Game){
 
 function settle(g: Game): void {
   rememberHour(g)
+  carryDeliveries(g)
   const beforeClose = g.today.waste
   expireBakery(g)
   const afterBakery = g.today.waste
@@ -129,6 +131,7 @@ export function nextDay(g: Game, holds?: ReadonlySet<string>, repeats?: Readonly
   g.today = ledger(g.day)
   g.campaigns = g.campaigns.filter(c => c.untilDay >= g.day)
   g.delay = g.demand = 1
+  receiveDue(g)
   if (g.autoRestock && !holds?.has('pantry') && restock(g)) log(g, 'Automatic order skipped. Not enough cash to refill to par.', 'loss')
   if (!holds?.has('service')) maintainEquipment(g)
   prepareMorning(g,holds)
@@ -138,7 +141,7 @@ export function nextDay(g: Game, holds?: ReadonlySet<string>, repeats?: Readonly
 // Jump directly between timestamps when something in the world changes. No
 // simulation step depends on the frame interval, even at accelerated speed.
 function nextChange(g: Game, target: number): number {
-  let at = target
+  let at = nextDelivery(g,target)
   if (g.phase === 'open') at = Math.min(at, g.nextArrival, g.nextIncident, g.closeHour * 60)
   for (const batch of g.batches) at = Math.min(at,unloadAt(g,batch))
   for (const guest of g.guests) at = Math.min(at,guest.until)
@@ -167,6 +170,7 @@ export function tick(g: Game, seconds: number, beforeClose?: (shop:Game)=>void):
   if(g.time>=boundary)return
   const target = Math.min(boundary,g.time + seconds * MINUTES_PER_SECOND)
   while (true) {
+    receiveDue(g)
     finishBatches(g)
     leaveTables(g)
     processOrders(g)

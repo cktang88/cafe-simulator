@@ -1,3 +1,4 @@
+import {validDeliveries} from './deliveries'
 import {validBar} from './barFlow'
 import {resting} from './week'
 import {accepts,lineRequest,portionsFor,upcharge} from './round'
@@ -468,7 +469,7 @@ export function validateGame(data: unknown): data is Game {
   if (!Array.isArray(g.products) || g.products.length > MAX_PRODUCTS || !g.products.every(p => validProduct(g,p)) ||
       !distinct(g.products.map(p => p.id)) || !distinct(g.products.map(p => p.name.toLowerCase())) ||
       g.products.filter(p=>p.rotation).length>1 || g.products.filter(p=>p.spotlight).length>1 ||
-      g.products.filter(p => p.special).length > MAX_SPECIALS || !validPantry(g) || !validBusiness(g) || !validService(g)) return false
+      g.products.filter(p => p.special).length > MAX_SPECIALS || !validPantry(g) || !validBusiness(g) || !validDeliveries(g) || !validService(g)) return false
   const recommendation=g.today.referral
   if(recommendation?.ticket){
     const o=g.orders.find(order=>order.id===recommendation.ticket)
