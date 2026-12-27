@@ -79,11 +79,14 @@ test('metered dispensers, filter bed and blade follow independent timelines and 
     const pour=source.getObjectByName('pour-stream')
     if(tool==='assemble'||tool==='filter')assert(pour?.visible)
     if(tool==='filter'){
-      const surface=visible.getObjectByName('Infusion')!
-      const height=surface.position.y
+      const surface=visible.getObjectByName('Coffee surface')!
+      const height=surface.position.y,radius=surface.scale.x
       g.time=j.to-.08
       assert(tea.sync())
       assert(surface.position.y>height)
+      assert(surface.scale.x<radius)
+      const volume=Math.PI*(.045**3-surface.scale.x**3)/(.21*3)*1e6
+      assert(volume>250&&volume<=255)
       assert(!pour?.visible)
       const drip=visible.getObjectByName('Drawdown')!.getObjectByName('pour-stream')!
       assert(drip.visible,'The filter keeps draining after the water shuts off')

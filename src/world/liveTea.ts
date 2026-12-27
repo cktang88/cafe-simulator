@@ -16,7 +16,7 @@ type Animate=(fill:number,recipe:Product,infusing:boolean)=>void
 
 // Transfer glass. The column is in front of the counter's frozen glass
 // pass, so this vessel carries its own thin highlight at the lip.
-function beaker(root:T.Group,height:number,radius=.04){
+function thinGlass(){
   const glass=localReflections(mat(0xd0dad7,.094,.049),'glass')
   const glaze=glass.onBeforeCompile
   glass.onBeforeCompile=(shader,renderer)=>{
@@ -30,7 +30,11 @@ function beaker(root:T.Group,height:number,radius=.04){
   glass.transparent=true
   glass.depthWrite=false
   glass.opacity=.139
-  const r=radius
+  return glass
+}
+
+function beaker(root:T.Group,height:number){
+  const r=.04,glass=thinGlass()
   const shell=lathe(root,glass,[[0,0],[r-.005,0],[r-.003,.006],[r,height-.003],
     [r,height],[r-.002,height],[r-.002,height-.006],[r-.005,.01],[0,.01]],28)
   shell.renderOrder=6
@@ -144,6 +148,60 @@ function whisk(root:T.Group,lane:number,cocoa:boolean):Animate{
   }
 }
 
+// The glass pot widens toward its foot. Integrate a frustum in metres
+// so the rising surface crosses the graduations at the marked volume.
+function filterServer(root:T.Group){
+  const foot=.045,base=.01,slope=.21
+  const radius=(ml:number)=>Math.cbrt(foot**3-ml*1e-6*3*slope/PI)
+  const elevation=(r:number)=>base+(foot-r)/slope
+  const shell=lathe(root,thinGlass(),[[0,0],[.04,0],[.045,.002],[.047,.006],[.047,.01],
+    [.0319,.082],[.032,.091],[.036,.102],[.036,.104],[.034,.104],[.03,.091],
+    [.0299,.082],[.045,.01],[.043,.007],[0,.007]],40)
+  shell.renderOrder=6
+  if(canPaint())shade(root,0,0,0,.137,.137,.94,.68)
+  const hardware=group(root),clip=mat(0x221b16,.37)
+  const trim=localReflections(mat(0xe1be85,.19,.84))
+  lathe(hardware,clip,[[.03,.074],[.035,.074],[.036,.076],[.035,.09],[.033,.092],[.03,.092]],32)
+  lathe(hardware,trim,[[.0354,.078],[.036,.079],[.036,.082],[.0354,.083]],32)
+  lathe(hardware,trim,[[.036,.102],[.036,.104],[.034,.104]],32)
+  line(hardware,clip,[[.032,.084,0],[.056,.084,0],[.068,.076,0],[.07,.053,0],
+    [.064,.031,0],[.045,.02,0],[.04,.02,0]],.006,8,22)
+  cyl(hardware,trim,.048,.09,0,.003,.001,.003,14)
+  const milkGlass=mat(0xf3e6d3,.53)
+  for(let ml=100;ml<=350;ml+=50){
+    const r=radius(ml)
+    const length=ml%100?.19:.41
+    const tick=shape(hardware,new T.TorusGeometry(r+.00225,.00062,4,8,length),milkGlass)
+    tick.rotation.x=PI/2
+    tick.rotation.z=1.49-length
+    tick.position.y=elevation(r)
+  }
+  batch(hardware)
+  const liquid=localReflections(mat(0x461807,.19),'syrup')
+  liquid.transparent=true
+  liquid.opacity=.983
+  liquid.depthWrite=false
+  const column=lathe(root,liquid,[[foot,base],[radius(255),elevation(radius(255))]],32)
+  column.name='Infusion'
+  column.renderOrder=4
+  const geo=column.geometry
+  geo.computeBoundingSphere()
+  const pos=geo.attributes.position
+  const rim=cyl(root,mat(0x391406,.112),0,base,0,1,.001,1,32)
+  rim.name='Coffee surface'
+  return (amount:number)=>{
+    const r=radius(255*amount),y=elevation(r)
+    for(let i=1;i<pos.count;i+=2){
+      const a=(i-1)*PI/32
+      pos.setXYZ(i,sin(a)*r,y,cos(a)*r)
+    }
+    pos.needsUpdate=true
+    rim.position.y=y
+    rim.scale.x=rim.scale.z=r
+    return y+.0005
+  }
+}
+
 function filter(root:T.Group):Animate{
   // A benchtop spiral dripper and glass server. A cantilevered head
   // follows the bed with a metered bloom, pour, then a dry drawdown.
@@ -165,7 +223,7 @@ function filter(root:T.Group):Animate{
   cyl(stand,light,0,.296,0,.004,.001,.004,12)
   batch(stand)
   const server=group(root,0,.01,0)
-  const coffee=beaker(server,.104,.049)
+  const coffee=filterServer(server)
   place(root,instrument('filterCone'),0,.114,0,-.79)
   const nozzle=cyl(root,stainless,0,.263,0,.004,.013,.006,14)
   const drain=group(root)
@@ -186,7 +244,7 @@ function filter(root:T.Group):Animate{
     start.z=end.z=nozzle.position.z=radius*sin(4*time)
     run(start,end,time,amount,t)
     const volume=.09*smooth(t,.03,.22)+.91*smooth(t,.225,.99)
-    landing.y=.01+coffee(volume,0x451806)
+    landing.y=.01+coffee(volume)
     drip(exit,landing,time,smooth(t,.02,.07)*(1-smooth(t,.91,.99)),volume)
     haze(steamAt,time,.74-.41*t)
     bed(end.set(0,.175+.002*amount,0),time,.54*amount)
