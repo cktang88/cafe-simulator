@@ -135,16 +135,18 @@ test('waiting reservations, manual timing, locked prices and one-time handoff', 
   assert.equal(g.today.costOfGoods,cents(latte.cost+(order.takeaway ? .17 : 0)))
 })
 
-test('timed prep continues until ready and rejects overlapping owner jobs', () => {
+test('timed prep lets the owner work another ticket and finish in either order', () => {
   const g = createGame()
   success(openDay(g))
   tick(g,20)
   const [a,b] = g.orders
   success(startOrder(g,a.id))
-  reject(g,() => startOrder(g,b.id))
+  success(startOrder(g,b.id))
+  assert.equal(b.status,'making')
+  assert.ok(validateGame(g))
   tick(g,a.duration / MINUTES_PER_SECOND)
   assert.equal(a.status,'ready')
-  success(startOrder(g,b.id))
+  reject(g,() => startOrder(g,b.id))
   success(serveOrder(g,a.id))
   stop(g)
   assert.equal(g.today.served,1)

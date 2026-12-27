@@ -1,0 +1,193 @@
+import {merge,shortage} from './inventory'
+import {lineRequest} from './round'
+import type {Game,Order,Product,Result} from './types'
+
+// One person can have up to three live checks on the bar. Physical work
+// still needs free hands and a free tool. A finished tray frees both.
+export const barLimit=3
+export function espressoHeads(g:Game){return 1+g.equipment.espresso.level}
+export function barBlocker(g:Game,o:Order):Order|null{
+  const live=g.orders.filter(q=>q!==o&&q.assigned==='player'&&q.status==='making')
+  return live.length<barLimit?null:live.reduce((a,b)=>a.readyAt<=b.readyAt?a:b)
+}
+export function stockIssue(g:Game,o:Order):Result{
+  for(const item of o.items){
+    const p=g.products.find(p=>p.id===item.productId)
+    if(!p||(!p.temp&&p.stock<item.qty))return item.name+' is out of stock.'
+  }
+  return shortage(g,o.ingredients,false)
+}
+
+// Preview and execution use the same list. A voluntary pass stays with
+// the crew. No tapping a batch to silently dismiss an unavailable order.
+export function barBatch(g:Game,o:Order):Order[]{
+  if(o.status!=='waiting'||stockIssue(g,o))return []
+  const room=barLimit-g.orders.filter(q=>q.assigned==='player'&&q.status==='making').length
+  const tray:Order[]=[],needs:Order['ingredients']={},shelf:Record<string,number>={}
+  for(const q of [o,...g.orders.filter(a=>a!==o&&!a.passed)]){
+    if(tray.length>=room)break
+    if(q.status!=='waiting'||stockIssue(g,q))continue
+    const combined=merge({...needs},q.ingredients)
+    if(shortage(g,combined,false))continue
+    const pieces=q.items.filter(i=>!g.products.find(p=>p.id===i.productId)!.temp)
+    if(pieces.some(i=>(shelf[i.productId]??0)+i.qty>g.products.find(p=>p.id===i.productId)!.stock))continue
+    for(const item of pieces)shelf[item.productId]=(shelf[item.productId]??0)+item.qty
+    merge(needs,q.ingredients)
+    tray.push(q)
+  }
+  return tray
+}
+
+type Tool='grind'|'group'|'steam'|'filter'|'tea'|'whisk'|'blend'|'assemble'|'pack'|'finish'
+export type BarJob={tool:Tool;lane:number;from:number;to:number;cup:number}
+type Step={tool:Tool;minutes:number;cup:number}
+const hands=(tool:Tool)=>tool!=='group'&&tool!=='tea'&&tool!=='filter'&&tool!=='blend'
+function lanes(g:Game,tool:Tool){
+  switch(tool){
+    case 'group':return espressoHeads(g)
+    case 'steam':return Math.min(2,espressoHeads(g))
+    case 'tea':return 3+g.equipment.prep.level
+    case 'whisk':case 'assemble':return 1+g.equipment.prep.level
+    case 'pack':case 'finish':return 4
+    default:return 1
+  }
+}
+function tasks(g:Game,o:Order,replacement:boolean){
+  const steps:Step[]=[]
+  let cup=0
+  const add=(tool:Tool,minutes:number)=>steps.push({tool,minutes,cup})
+  function drink(p:Product,modifier:string){
+    if(!p.temp){add('pack',.32);return}
+    const a=p.ingredients
+    if(p.base==='filter'){
+      add('grind',.17);add('filter',.65)
+    }else if(a.beans||a.decaf){
+      // The menu uses an 18g double. A second check gets a new basket,
+      // even on a split-spout portafilter. Extra shot is a separate single.
+      for(let j=0;j<(modifier==='Extra shot'?2:1);j++){
+        add('grind',.21)
+        add('group',28/60)
+      }
+    }else if(a.tea){
+      add('assemble',.19)
+      add('tea',p.base==='green-tea'?2:p.base==='black-tea'?3.5:5)
+    }else if(a.matcha||a.cocoa)add('whisk',.42)
+    else add('assemble',.31)
+    if(p.base==='frappe'||p.base==='smoothie')add('blend',.45)
+    else if((a.milk||a.oat)&&p.temp==='hot')add('steam',modifier==='Extra hot'?.61:.5)
+    else if(p.temp==='iced')add('assemble',.19)
+    add('finish',.15)
+  }
+  for(const [i,item] of o.items.entries()){
+    const p=g.products.find(p=>p.id===item.productId)!
+    for(let n=0;n<item.qty;n++){
+      drink(p,lineRequest(o,i))
+      if(replacement)return steps
+      cup++
+    }
+  }
+  return steps
+}
+
+// Group purge time is reserved after the pump stops. It never extends
+// the visible stream. Half-open intervals let a job start on the exact
+// frame another one ends. Each booking is stable across save/reload.
+const reset=(job:BarJob)=>job.tool==='group'?.14:0
+type Held={job:BarJob;person:string}
+function heldBy(g:Game,except?:Order){
+  const held:Held[]=[]
+  for(const q of g.orders)if(q!==except&&q.status==='making'&&q.bar){
+    for(const job of q.bar)held.push({job,person:q.assigned!})
+  }
+  return held
+}
+function conflicts(held:Held,tool:Tool,lane:number,person:string){
+  return (held.job.tool===tool&&held.job.lane===lane)||(person===held.person&&hands(held.job.tool)&&hands(tool))
+}
+function slot(list:Held[],step:Step,person:string,lane:number,earliest:number){
+  const clean=step.tool==='group'?.14:0
+  let at=earliest
+  for(const held of list){
+    const j=held.job
+    if(j.from>=at+step.minutes+clean)break
+    if(conflicts(held,step.tool,lane,person))at=Math.max(at,j.to+reset(j))
+  }
+  return at
+}
+export function barPlan(g:Game,o:Order,person:string,minutes:number,replacement=false){
+  const jobs:BarJob[]=[],held=heldBy(g,o)
+  const steps=tasks(g,o,replacement)
+  const ends:number[]=[]
+  let end=g.time
+  // Work on the next cup while this basket draws down or tea steeps.
+  // Different people can use different tools at the very same instant.
+  for(const step of steps){
+    const earliest=ends[step.cup]??g.time
+    held.sort((a,b)=>a.job.from-b.job.from)
+    let lane=0,from=slot(held,step,person,0,earliest)
+    for(let i=1;i<lanes(g,step.tool);i++){
+      const t=slot(held,step,person,i,earliest)
+      if(t<from){lane=i;from=t}
+    }
+    const to=from+step.minutes
+    const job={tool:step.tool,cup:step.cup,lane,from,to}
+    jobs.push(job)
+    held.push({job,person})
+    ends[step.cup]=to
+    end=Math.max(end,to)
+  }
+  // Recipe time includes all the quieter work between operations. Keep
+  // its margin for lids, garnishes and handoff after the last machine.
+  const ideal=steps.reduce((t,s)=>s.cup===0?t+s.minutes:t,g.time)
+  const lag=Math.max(0,ends[0]-ideal)
+  const duration=Math.max(minutes+lag,end-g.time+.1)
+  return {bar:jobs,duration}
+}
+
+export function pouring(g:Game):(Order|null)[]{
+  const result=Array<Order|null>(espressoHeads(g)).fill(null)
+  for(const o of g.orders)if(o.status==='making'&&o.bar){
+    for(const j of o.bar)if(j.tool==='group'&&g.time>=j.from&&g.time<j.to)result[j.lane]=o
+  }
+  return result
+}
+const labels:Record<Tool,string>={
+  grind:'Grinding',group:'Pulling',steam:'Steaming',filter:'Brewing',tea:'Steeping',
+  whisk:'Whisking',blend:'Blending',assemble:'Mixing',pack:'Packing',finish:'Finishing',
+}
+export function barStage(g:Game,o:Order){
+  if(o.status!=='making')return o.status==='waiting'?'Waiting':'Ready'
+  if(!o.bar)return 'In prep'
+  const active=o.bar.filter(j=>j.from<=g.time&&j.to>g.time)
+  const group=active.find(j=>j.tool==='group')
+  if(group)return 'Group '+(group.lane+1)
+  if(active.length)return labels[active[0].tool]
+  const next=o.bar.find(j=>j.from>g.time)
+  return !next?'Finishing':next.tool==='group'?'Next on '+(next.lane+1):'In prep'
+}
+
+export function validBar(g:Game){
+  // A legacy shift has no operation records. Old versions only allowed one
+  // owner ticket at a time. Keep those jobs on their original timers.
+  const making=g.orders.filter(o=>o.status==='making')
+  const owner=making.filter(o=>o.assigned==='player')
+  if(owner.length>barLimit||owner.filter(o=>!o.bar).length>1)return false
+  const busy:Held[]=[]
+  for(const o of g.orders){
+    if(o.bar===undefined)continue
+    if(o.status!=='making'||!Array.isArray(o.bar))return false
+    const steps=tasks(g,o,o.remedy==='remake')
+    if(steps.length!==o.bar.length)return false
+    const ends:number[]=[]
+    for(const [i,j] of o.bar.entries()){
+      const s=steps[i]
+      if(!j||j.tool!==s.tool||s.cup!==j.cup||!Number.isInteger(j.lane)||j.lane<0||j.lane>=lanes(g,j.tool)||
+        !Number.isFinite(j.from)||j.from<(ends[j.cup]??o.startedAt)||j.to!==j.from+s.minutes||j.to>o.readyAt)return false
+      if(busy.some(b=>conflicts(b,j.tool,j.lane,o.assigned!)&&
+        b.job.to+reset(b.job)>j.from&&b.job.from<j.to+reset(j)))return false
+      ends[j.cup]=j.to
+      busy.push({job:j,person:o.assigned!})
+    }
+  }
+  return true
+}

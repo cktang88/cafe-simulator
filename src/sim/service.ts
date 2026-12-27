@@ -1,3 +1,4 @@
+import {barBatch,barBlocker,barPlan,stockIssue} from './barFlow'
 import {portionsFor,recordRound} from './round'
 import {shiftStart,shiftEnd} from './callOut'
 import {steadyHours} from './relief'
@@ -13,21 +14,13 @@ import { atmosphere, respondToNoise, seatingTime } from './house'
 import { comfort, onDuty } from './business'
 import { adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
 import { drinkStation, useEquipment } from './equipment'
-import { consume, ingredientCost, shortage } from './inventory'
+import { consume, ingredientCost } from './inventory'
 import { settlePickup } from './preorder'
 import type { Employee, Game, Order, Result } from './types'
 
-function stockIssue(g: Game, order: Order): Result {
-  for (const item of order.items) {
-    const product = g.products.find(p => p.id === item.productId)
-    if (!product || (!product.temp && product.stock < item.qty)) return `${item.name} is out of stock.`
-  }
-  return shortage(g, order.ingredients, false)
-}
-
 export function orderBlocker(g: Game, order: Order): Result {
   if (order.status !== 'waiting') return 'Already in progress.'
-  if (g.orders.some(o => o.assigned === 'player' && o.status === 'making')) return 'Finish your current order first.'
+  if (barBlocker(g,order)) return 'Three tickets in prep. Finish one to start another.'
   return stockIssue(g, order)
 }
 
@@ -62,7 +55,8 @@ function start(g: Game, order: Order, employee?: Employee): void {
   delete order.passed
   order.status = 'making'
   order.assigned = employee?.id ?? 'player'
-  order.duration = employee ? staffMinutes(g,order,employee) : ownerMinutes(g,order)
+  const minutes=employee ? staffMinutes(g,order,employee) : ownerMinutes(g,order)
+  Object.assign(order,barPlan(g,order,order.assigned,minutes))
   order.startedAt = g.time
   order.readyAt = g.time + order.duration
   respondToNoise(g)
@@ -77,6 +71,15 @@ export function startOrder(g: Game, id: string): Result {
   return null
 }
 
+export function startBatch(g:Game,id:string):Result{
+  const first=g.orders.find(q=>q.id===id)
+  if(!first)return 'This ticket is no longer open.'
+  const batch=barBatch(g,first)
+  if(batch.length<2)return orderBlocker(g,first)??'No other orders waiting.'
+  for(const order of batch)start(g,order)
+  return null
+}
+
 export function finishOrder(g: Game, id: string, accuracy: number, readings?: readonly number[]): Result {
   const order = g.orders.find(o => o.id === id)
   if (!order || order.assigned !== 'player' || order.status !== 'making' || order.remedy) return 'No active prep for this ticket.'
@@ -86,6 +89,7 @@ export function finishOrder(g: Game, id: string, accuracy: number, readings?: re
     const concern=taste(p,order,readings,character(order)==='particular')
     if(concern)order.concern=concern
   }
+  delete order.bar
   order.precision = accuracy
   order.readyAt = g.time
   order.status = 'ready'
@@ -401,6 +405,7 @@ export function planStaff(g:Game,preview=false):Assignment[] {
 export function processOrders(g: Game): void {
   for (const order of [...g.orders]) {
     if (order.status === 'making' && g.time >= order.readyAt) {
+      delete order.bar
       order.status = 'ready'
       if (order.assigned !== 'player') {
         if(!crewCheck(g,order,employeeOn(g,order)!))serveOrder(g,order.id)

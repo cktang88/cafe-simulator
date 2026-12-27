@@ -118,7 +118,7 @@ test('a credit adjusts one cup, including its surcharge, while keeping food, gif
   assert(validateGame(replay))
 })
 
-test('an out-of-stock remake honors reservations, customer deadlines and the owner’s current cup',()=>{
+test('remakes share the bar and still honor reservations and deadlines',()=>{
   const {g,o}=missedCup()
   assert(bookPickup(g,'matcha'))
   const reserved=g.orders[1]
@@ -136,8 +136,11 @@ test('an out-of-stock remake honors reservations, customer deadlines and the own
   unavailable()
   milk.qty=milk.lots[0].qty=1000
   assert.equal(startOrder(g,reserved.id),null)
-  assert.match(remedies(g,o)!.blocked!,/progress/)
-  unavailable()
+  const alongside=structuredClone(g)
+  assert.equal(remedies(alongside,alongside.orders[0])!.blocked,null)
+  assert.equal(makeRight(alongside,o.id,'remake'),null)
+  assert.equal(alongside.orders.filter(q=>q.status==='making').length,2)
+  assert.ok(validateGame(alongside))
   assert.equal(finishOrder(g,reserved.id,1),null)
   o.patience=4
   assert.match(remedies(g,o)!.blocked!,/leave/)

@@ -1,3 +1,4 @@
+import {validBar} from './barFlow'
 import {resting} from './week'
 import {accepts,lineRequest,portionsFor,upcharge} from './round'
 import {reliefPay,scheduled,travel} from './callOut'
@@ -396,7 +397,7 @@ function validPreorder(g:Game){
 function validService(g: Game): boolean {
   if (!Array.isArray(g.orders) || g.orders.length > 8 || !g.orders.every(o => validTicket(g,o)) ||
       !distinct(g.orders.map(o => o.id)) || !distinct(g.orders.map(o => o.customer)) ||
-      !distinct(g.orders.filter(o => o.status === 'making').map(o => o.assigned))) return false
+      !distinct(g.orders.filter(o => o.status === 'making' && o.assigned!=='player').map(o => o.assigned)) || !validBar(g)) return false
   if (!Array.isArray(g.guests) || g.guests.length > 48 || !g.guests.every(s =>
     plain(s) && validCheckIn(s) && validCompanions(s) && (s.lowVoices===undefined||s.lowVoices===true&&s.attention?.kind==='volume'&&s.activity==='chat') &&
     (s.activity===undefined||activities.includes(s.activity)) &&

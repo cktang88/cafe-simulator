@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {barBatch,barBlocker,barStage,espressoHeads,pouring} from './barFlow'
+import {arrive} from './customers'
+import {defaultHouse,closeDay,createGame,openDay,serveOrder,startBatch,startOrder,validateGame,hire,tick,MINUTES_PER_SECOND} from './index'
+import {processOrders} from './service'
+import type {Game,Order} from './types'
+
+function counter(heads=1){
+  const g=createGame(1)
+  g.equipment.espresso.level=heads-1
+  openDay(g)
+  g.orders=[]
+  g.house={...defaultHouse,service:'takeaway'}
+  delete g.approaching
+  for(const p of g.products){p.enabled=p.id==='espresso-hot';p.special=false}
+  for(let i=0;i<4;i++)arrive(g)
+  assert.equal(g.orders.length,4)
+  assert.ok(g.orders.every(o=>o.party===1))
+  assert.ok(validateGame(g))
+  return g
+}
+function saved(g:Game):Game{
+  const copy=JSON.parse(JSON.stringify(g))
+  assert.ok(validateGame(copy))
+  return copy
+}
+const extraction=(o:Order)=>o.bar!.find(j=>j.tool==='group')!
+
+test('one, two and three groups have real, stable limits including while paused or reloaded',()=>{
+  for(const heads of [1,2,3]){
+    const g=counter(heads),[a,b,c,d]=g.orders
+    assert.equal(espressoHeads(g),heads)
+    const before=saved(g)
+    assert.deepEqual(barBatch(g,b),[b,a,c])
+    assert.deepEqual(saved(g),before)
+    assert.equal(startBatch(g,a.id),null)
+    assert.equal(g.orders.filter(q=>q.status==='making').length,3)
+    assert.equal(g.inventory.beans.qty,before.inventory.beans.qty-54)
+    assert.equal(g.inventory.decaf.qty,before.inventory.decaf.qty)
+    assert.equal(g.inventory.cups.qty,before.inventory.cups.qty-3)
+    assert.equal(g.today.sales,0)
+    const loaded=saved(g)
+    assert.strictEqual(barBlocker(g,d),a)
+    assert.ok(startOrder(g,d.id))
+    assert.ok(startBatch(g,d.id))
+    assert.deepEqual(saved(g),loaded)
+    tick(g,.64/MINUTES_PER_SECOND)
+    assert.deepEqual(pouring(g),[a,b,c].slice(0,heads))
+    assert.equal(barStage(g,a),'Group 1')
+    assert.deepEqual(pouring(saved(g)).map(o=>o?.id),pouring(g).map(o=>o?.id))
+    tick(g,.05/MINUTES_PER_SECOND)
+    assert.equal(pouring(g)[0],null)
+    assert.equal(barStage(g,a),'Finishing')
+    assert.deepEqual([extraction(a),extraction(b),extraction(c)].map(j=>j.lane),[0,1%heads,2%heads])
+    tick(g,(a.readyAt-g.time+.001)/MINUTES_PER_SECOND)
+    assert.equal(a.status,'ready')
+    assert.equal(startOrder(g,d.id),null)
+    assert.equal(g.inventory.decaf.qty,before.inventory.decaf.qty-18)
+    assert.equal(g.inventory.beans.qty,before.inventory.beans.qty-54)
+    assert.equal(closeDay(g),null)
+    tick(g,3)
+    saved(g)
+    for(const order of [d,b,a,c])assert.equal(serveOrder(g,order.id),null)
+    assert.equal(g.today.served,4)
+    assert.equal(g.today.sales,12)
+    assert.equal(g.today.dining?.cups,4)
+    tick(g,1)
+    assert.equal(g.phase,'report')
+    saved(g)
+  }
+})
+
+test('the grinder, group, purge interval and service team are shared across all tickets',()=>{
+  const g=counter(),[a,b,c,d]=g.orders
+  g.phase='planning'
+  assert.equal(hire(g,'jo'),null)
+  assert.equal(hire(g,'mei'),null)
+  g.phase='open'
+  g.time+=2.25
+  assert.equal(startOrder(g,a.id),null)
+  processOrders(g)
+  assert.ok(b.assigned&&c.assigned&&b.assigned!==c.assigned&&b.assigned!=='player'&&c.assigned!=='player')
+  assert.deepEqual(barBatch(g,d),[d])
+  assert.equal(startOrder(g,d.id),null)
+  const jobs=g.orders.map(extraction).sort((x,y)=>x.from-y.from)
+  for(const [i,j] of jobs.entries()){
+    if(i)assert.ok(j.from>=jobs[i-1].to+.14)
+    assert.ok(j.to<=g.orders[i].readyAt)
+  }
+  const loaded=saved(g)
+  tick(loaded,5)
+  assert.equal(loaded.today.served,2)
+  assert.equal(loaded.orders.length,2)
+  assert.equal(loaded.orders[0].status,'ready')
+  saved(loaded)
+})
+
+test('damaged jobs cannot create phantom groups, overlapping tools, spurious work or a second brew',()=>{
+  const original=counter(2)
+  assert.equal(startBatch(original,original.orders[0].id),null)
+  for(const corrupt of [
+    (o:Order)=>extraction(o).lane=1,
+    (o:Order)=>extraction(o).lane=2,
+    (o:Order)=>extraction(o).from=0,
+    (o:Order)=>extraction(o).to+=.01,
+    (o:Order)=>extraction(o).cup=4,
+    (o:Order)=>o.bar!.push(extraction(o)),
+    (o:Order)=>o.bar!.pop(),
+  ]){
+    const g=saved(original)
+    corrupt(g.orders[0])
+    assert.ok(!validateGame(g))
+  }
+  const legacy=counter()
+  assert.equal(startOrder(legacy,legacy.orders[0].id),null)
+  delete legacy.orders[0].bar
+  saved(legacy)
+  assert.equal(startOrder(legacy,legacy.orders[1].id),null)
+  saved(legacy)
+  delete legacy.orders[1].bar
+  assert.ok(!validateGame(legacy))
+})
+
+test('a passed check is not grabbed from the team by an owner batch',()=>{
+  const g=counter()
+  const [a,b,c,d]=g.orders
+  b.passed=true
+  assert.deepEqual(barBatch(g,a),[a,c,d])
+  assert.equal(startBatch(g,a.id),null)
+  assert.equal(b.assigned,null)
+  assert.equal(b.status,'waiting')
+  saved(g)
+})

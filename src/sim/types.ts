@@ -138,6 +138,7 @@ export interface Preorder {
   until:number // last collection day, inclusive
 }
 export interface Order {
+  bar?: import('./barFlow').BarJob[] // reserved operations on this ticket
   preorder?:true
   concern?: import('./cupCheck').Concern
   remedy?: import('./cupCheck').Remedy
