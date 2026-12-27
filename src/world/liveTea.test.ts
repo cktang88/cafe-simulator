@@ -144,3 +144,29 @@ test('a shared glass takes the requested ice count for each serving in a mixed r
   assert(heights[2]<heights[0])
   tea.dispose()
 })
+
+test('a rolled glass carries a raised meniscus and only builds condensation below the iced pour',()=>{
+  const {g,o,actors,tea}=setup(['lemonade-iced'])
+  const j=o.bar!.find(k=>k.tool==='assemble')!
+  g.time=j.from+.005
+  tea.sync()
+  const glass=actors.getObjectByName('assemble-0-cold')!
+  const beads=glass.getObjectByName('Condensation') as T.InstancedMesh
+  const initial=beads.count
+  const top=glass.getObjectByName('Meniscus') as T.Mesh
+  top.geometry.computeBoundingBox()
+  assert(top.geometry.boundingBox!.max.y>.001)
+  const height=top.position.y
+  g.time=j.to-.01
+  tea.sync()
+  assert(top.position.y>height)
+  assert(beads.count>initial)
+  const cold=beads.count
+  const blank=actors.getObjectByName('assemble-0-hot')
+  assert(!blank?.visible)
+  g.orders=[]
+  assert(tea.sync())
+  assert(!glass.visible)
+  assert(cold<=56)
+  tea.dispose()
+})

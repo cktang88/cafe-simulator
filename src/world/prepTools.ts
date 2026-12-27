@@ -43,10 +43,46 @@ function filterCone(k:Fixture) {
   })
   k.put('glaze',vanilla,ribs)
   k.tube('glaze',vanilla,[[51,76,0],[70,77,0],[77,67,0],[73,47,0],[57,35,0],[30,32,0]],5,22,8)
-  k.put('dry',0xe8c698,spin([[14,11],[55,91],[53,91],[12,11]],64,(p,a,i)=>{
+  k.put('dry',0xe8c698,spin([[14,11],[55,91],[53,91],[50,85],[43,72],[37,61],[12,11]],96,(p,a,i)=>{
     if(i===1||i===2)p.y+=1.3*Math.sin(9*a)+2.6*Math.cos(4*a+.31)
+    if(i>=2){
+      const crease=1+.007*Math.cos(16*a+.8*p.y/100)
+      p.x*=crease;p.z*=crease
+    }
   }))
   k.lathe('powder',0x502b16,origin,[[39,63],[34,61],[24,59],[17,58],[0,56]],48)
+}
+
+// Water carries a dark line up the paper by capillary action. Keep a
+// strip of dry fibres above it. The cone can stay in the cached frame
+// while only its small paper insert follows the current pour.
+export function filterPaper(cone:T.Group,animated=cone){
+  const paper=cone.getObjectByName('prep-filterCone / dry') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+  if(animated!==cone)animated.attach(paper)
+  const wet={value:0}
+  const material=paper.material=paper.material.clone()
+  paper.userData.localPaint=true
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.wetting=wet
+    shader.vertexShader='varying vec3 filterPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nfilterPosition=position;')
+    shader.fragmentShader='varying vec3 filterPosition;uniform float wetting;\n'+shader.fragmentShader
+      .replace('#include <opaque_fragment>',`
+        float angle=atan(filterPosition.z,filterPosition.x);
+        float groove=.5+.5*cos(angle*16.+filterPosition.y*5.);
+        float capillary=.0019*sin(7.*angle)+.0023*cos(11.*angle)+.0009*sin(36.*angle);
+        float height=.057+.021*wetting+capillary+.0024*groove;
+        float y=filterPosition.y-height;
+        float water=(1.-smoothstep(-.003,.003,y))*smoothstep(.0,.14,wetting);
+        float tide=(1.-smoothstep(.0004,.0029,abs(y+.0018)))*wetting;
+        float fibre=.93+.072*sin(29321.*filterPosition.y+17.*angle);
+        outgoingLight*=mix(vec3(.96+.04*groove),vec3(.43,.281,.135)*(.76+.44*groove),water)
+          *fibre*(1.-tide*.39);
+        #include <opaque_fragment>
+      `)
+  }
+  material.customProgramCacheKey=()=>'brewing-paper'
+  return (t:number)=>{wet.value=T.MathUtils.clamp(t,0,1)}
 }
 
 function infusion(k:Fixture) {

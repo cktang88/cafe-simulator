@@ -1,15 +1,17 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {crystalShape,iceMaterial} from './drinkIce'
 import type {Game,Product} from '../sim'
 import {canPaint} from '../paint'
 import {batch,cyl,dispose,group,lathe,line,mat,place,shade,shape,vec} from './build'
 import {spin} from './barGeometry'
+import {seeded} from './barMaterials'
 import {localReflections} from './barLight'
 import {cupRecipe,cupRequest} from './activeCup'
 import {coldLevels} from './coldPour'
 import {drinkBlend,hex} from './drinkLiquid'
 import {steam,stream,vortex} from './prepFlow'
-import {instrument} from './prepTools'
+import {filterPaper,instrument} from './prepTools'
 
 const {sin,cos,PI}=Math
 const smooth=T.MathUtils.smoothstep
@@ -35,38 +37,113 @@ function thinGlass(){
   return glass
 }
 
-function beaker(root:T.Group,height:number){
+// Curved meniscus, with a 1.5 mm rise where water climbs clean glass.
+// Keep the narrow, polished edge in the liquid's own draw. Sizing the
+// ring radially also fits the conical server as its coffee level rises.
+function meniscus(root:T.Group,r:number,skin:T.MeshStandardMaterial){
+  const disk=lathe(root,skin,[[1,-.0016],[1,.00137],[.993,.0016],[.976,.00064],
+    [.926,.00019],[.885,0],[.28,0],[0,-.00006]],40)
+  disk.name='Meniscus'
+  disk.scale.x=disk.scale.z=r
+  disk.renderOrder=5
+  return disk
+}
+
+function beaker(root:T.Group,height:number,lane:number){
+  // Slight tool marks on the glass, most visible as the overhead strip
+  // refracts along the heavier foot and under the rolled edge.
   const r=.04,glass=thinGlass()
-  const shell=lathe(root,glass,[[0,0],[r-.005,0],[r-.003,.006],[r,height-.003],
-    [r,height],[r-.002,height],[r-.002,height-.006],[r-.005,.01],[0,.01]],28)
+  const seed=4.43*lane
+  const warp=(p:T.Vector3,a:number)=>{
+    const d=1+.0023*cos(a*3+seed)+.0017*sin(a*6-seed+p.y*42)
+    p.x*=d;p.z*=d
+    if(p.y>height-.008)p.y+=.00047*sin(a*2+seed)+.00023*cos(a*5-seed)
+  }
+  const shell=shape(root,spin([[0,0],[r-.009,0],[r-.005,.0003],[r-.003,.0025],[r-.0027,.005],
+    [r-.0025,.011],[r,height-.003],[r,height],[r-.002,height],[r-.002,height-.006],
+    [r-.0047,.014],[r-.006,.009],[0,.009]],40,warp),glass)
   shell.renderOrder=6
-  const silver=localReflections(mat(0xe2dbca,.13,.87))
-  const rim=lathe(root,silver,[[r-.0002,height-.001],[r,height],[r-.001,height+.0005],[r-.002,height]],28)
-  rim.name='Rolled rim'
-  if(canPaint())shade(root,.003,0,-.004,r*3.42,r*3.12,.91,.63)
+  const thick=thinGlass()
+  thick.opacity=.42
+  const lip=spin([[r-.0006,height-.0019],[r+.00034,height-.0014],
+    [r+.0002,height-.00019],[r-.00071,height+.00058],[r-.00153,height+.00045],
+    [r-.0022,height-.0002],[r-.0022,height-.0015]],40,warp)
+  // The thickened edges share one transparent draw after the liquid.
+  const foot=spin([[.029,.0002],[.034,.0002],[.037,.0024],[.03743,.005],
+    [.03621,.0067],[.0348,.0085],[.0324,.009],[.028,.009]],36,warp)
+  const roll=shape(root,mergeGeometries([foot,lip]),thick)
+  foot.dispose();lip.dispose()
+  roll.name='Rolled rim'
+  roll.renderOrder=7
+  if(canPaint())shade(root,.0012,0,-.002,r*2.74,r*2.48,.44,.54)
   const fluid=localReflections(mat(0xe0b176,.18),'syrup')
   fluid.transparent=true
   fluid.depthWrite=false
-  const column=cyl(root,fluid,0,0,0,r-.0053,1,r-.0023,28)
+  // A ray near the wall travels through less tea. Brighten just that
+  // edge and let light in through the base, with a little amber bounce.
+  const look=fluid.onBeforeCompile
+  fluid.onBeforeCompile=(shader,renderer)=>{
+    look.call(fluid,shader,renderer)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float footLight=1.-smoothstep(-.5,-.23,P.y);
+      float path=clamp(abs(dot(N,E)),0.,1.);
+      float transmitted=1.-smoothstep(.04,.62,path);
+      outgoingLight+=diffuseColor.rgb*(.78*footLight+.67*transmitted);
+      outgoingLight+=vec3(.081,.045,.021)*footLight;
+      diffuseColor.a*=1.-.21*transmitted;
+      #include <opaque_fragment>
+    `)
+  }
+  fluid.customProgramCacheKey=()=>'infusion-transmission'
+  const column=shape(root,new T.CylinderGeometry(r-.0023,r-.0053,1,36,1,true),fluid)
   column.name='Infusion'
   column.renderOrder=4
   const water=new T.Color(0xe6c38e)
-  const skin=mat(0x7c4317,.083,.15)
+  const skin=mat(0x7c4317,.088,.055)
   skin.transparent=true
   skin.opacity=.61
   skin.depthWrite=false
-  const disk=cyl(root,skin,0,0,0,r-.002,.0012,r-.002,30)
-  disk.renderOrder=5
+  const disk=meniscus(root,r-.002,skin)
   return (amount:number,color:number,strength=1)=>{
     const depth=.001+amount*(height-.021)
     column.scale.y=depth
     column.position.y=.009+depth/2
-    fluid.color.setHex(color).lerp(water,1-strength).multiplyScalar(.4)
+    fluid.color.setHex(color).lerp(water,1-strength).multiplyScalar(.46)
     fluid.opacity=.06+.92*strength
-    skin.opacity=.15+.72*strength
+    skin.opacity=.15+.65*strength
     skin.color.copy(fluid.color)
     disk.position.y=depth+.009
     return depth+.009
+  }
+}
+
+// Tiny held beads on the colder part of the tumbler. The height mask
+// follows the pour so a freshly placed glass is clear above the liquid.
+function condensation(root:T.Group,height:number,lane:number){
+  const glass=mat(0xb1bdac,.061,.5)
+  glass.transparent=true
+  glass.depthWrite=false
+  glass.opacity=.63
+  const drops=new T.InstancedMesh(new T.SphereGeometry(1,6,4),glass,56)
+  drops.renderOrder=8
+  drops.name='Condensation'
+  const random=seeded(4466+lane)
+  const t=new T.Object3D()
+  for(let i=0;i<drops.count;i++){
+    const a=random()*2*PI,y=.013+(i+random())/drops.count*(height-.024)
+    const r=.0375+.0025*y/height
+    const d=.00039+.00098*random()**2
+    t.position.set(r*sin(a),y,r*cos(a))
+    t.rotation.y=a
+    t.scale.set(d,d*(1.02+random()**3*.91),d*.48)
+    t.updateMatrix()
+    drops.setMatrixAt(i,t.matrix)
+  }
+  root.add(drops)
+  drops.computeBoundingSphere()
+  return (depth:number)=>{
+    drops.count=Math.floor(56*T.MathUtils.clamp((depth-.013)/(height-.024),0,1))
+    drops.visible=drops.count>0
   }
 }
 
@@ -74,7 +151,7 @@ function steep(root:T.Group,lane:number):Animate{
   // Five baskets just clear the ice rail, with space to lift the handles
   // individually. They all start on their own booked steeping time.
   root.position.set((lane-2)*.099,0,-.054)
-  const glass=beaker(root,.106)
+  const glass=beaker(root,.106,lane)
   const seed=lane*1.42
   const basket=place(root,instrument('infusion'),0,.05,0,1.18)
   const mist=steam(root,.034),surface=vec(0,.097,0)
@@ -95,7 +172,8 @@ function dose(root:T.Group,lane:number,tap:'hot'|'cold'|'jug'):Animate{
   if(stand)root.position.set(-.197+lane*.105,0,.092)
   else root.position.set(hot?.242:.122,.121,-.185)
   const height=hot?.106:.131
-  const glass=beaker(root,height)
+  const glass=beaker(root,height,lane)
+  const beads=hot?undefined:condensation(root,height,lane)
   const pour=stand?undefined:stream(root,0xdcecee,.0043,true)
   const tip=vec(0,.254,0),pool=vec(0,0,0)
   const ice=group(root)
@@ -142,6 +220,7 @@ function dose(root:T.Group,lane:number,tap:'hot'|'cold'|'jug'):Animate{
       }
     }
     pool.y=glass(amount,clear?0xf8eed9:hex(recipe.high),clear?.17:.92)
+    beads?.(chilled?pool.y:0)
     ice.position.y=Math.max(.018,pool.y-.011)
     ice.rotation.y=1.7*t
     pour?.(tip,pool,1.65*t,smooth(t,0,.08)*(1-smooth(t,.88,.98)),amount)
@@ -209,7 +288,7 @@ function filterServer(root:T.Group){
   const geo=column.geometry
   geo.computeBoundingSphere()
   const pos=geo.attributes.position
-  const rim=cyl(root,mat(0x391406,.112),0,base,0,1,.001,1,32)
+  const rim=meniscus(root,foot,mat(0x391406,.112))
   rim.name='Coffee surface'
   return (amount:number)=>{
     const r=radius(255*amount),y=elevation(r)
@@ -246,7 +325,8 @@ function filter(root:T.Group):Animate{
   batch(stand)
   const server=group(root,0,.01,0)
   const coffee=filterServer(server)
-  place(root,instrument('filterCone'),0,.114,0,-.79)
+  const cone=place(root,instrument('filterCone'),0,.114,0,-.79)
+  const wet=filterPaper(cone)
   const nozzle=cyl(root,stainless,0,.263,0,.004,.013,.006,14)
   const drain=group(root)
   drain.name='Drawdown'
@@ -259,6 +339,7 @@ function filter(root:T.Group):Animate{
   const haze=steam(root,.03)
   const bed=vortex(root,.033,0x49210b,0xc58f56,45)
   return t=>{
+    wet(.54*smooth(t,0,.19)+.46*smooth(t,.19,.68))
     const time=10*t
     const amount=smooth(t,0,.03)*(1-smooth(t,.67,.74))*(1-.95*smooth(t,.095,.145)*(1-smooth(t,.19,.23)))
     const radius=.019*(1-.68*smooth(t,.64,.71))

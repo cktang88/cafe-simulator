@@ -7,7 +7,7 @@ import {coldLevels,coldLayers,transfer} from './coldPour'
 import {group,mat,place,shade,shape,vec} from './build'
 import {dial} from './prepDial'
 import {spin} from './barGeometry'
-import {instrument} from './prepTools'
+import {filterPaper,instrument} from './prepTools'
 import {hold} from './prepGrip'
 import {steam,stream,vortex} from './prepFlow'
 import {serving,shot,prepSunDirection,type PrepRecipe,type PrepShot,type PrepStep} from './prepStage'
@@ -171,12 +171,14 @@ export const dripper:PrepStep=(r,step)=>{
   const height=y+cup.userData.rim
   const bloom=step.action==='brew'
   const cone=place(s.still,instrument('filterCone'),x,height,z,.12)
+  const wet=filterPaper(cone,s.live)
   const tip=vec(x,.251,z),impact=vec(x,height+.06,z)
   const tool=pourTool(s,true,0xd5e9de)
   const run=stream(s.live,0xdce6de,.00365,true)
   const mist=steam(s.live,.04)
   const foam=vortex(s.live,.033,0x532610,0xcea76c,74)
   s.pose=({time,fill,flow,finish})=>{
+    wet(bloom?.54*fill:.54+.46*fill)
     updateDrink(cup,bloom?.13*fill:.14+.86*fill,finish>.62,time)
     const r=.019*(1-finish)
     impact.set(x+r*sin(time*4),height+.061,z+r*cos(time*4))
