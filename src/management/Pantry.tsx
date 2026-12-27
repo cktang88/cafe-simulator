@@ -1,7 +1,8 @@
 import { ArrowRight, Boxes, Check, ChevronDown, Search, ShoppingBasket, X } from 'lucide-react'
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
-import { buyStock, restock, restockQuote, setAutoRestock, setPar, type Result } from '../sim'
-import { cents } from '../sim/common'
+import { restock, restockQuote, setAutoRestock, setPar, type Result } from '../sim'
+import { deliveryTime, eta, manifest } from '../sim/deliveries'
+import { DeliveryChoice, usePackOrder } from './PackOrder'
 import { overBudget } from './shiftPlan'
 import { prepCue } from '../audio'
 import { clearSearch, money, Stepper, useQuote, type PanelProps } from './common'
@@ -17,20 +18,14 @@ interface SlipProps extends PanelProps {
 }
 
 function OrderSlip({game:g,change,go,line,close,receive,setup}:SlipProps){
-  const {stock,item,held,free,short}=line
-  const [packs,setPacks]=useState(1)
-  const [bought,mark]=useState(0)
+  const {stock,item,held,free,short,incoming}=line
+  const order=usePackOrder(g,item)
+  const {planning,packs,adjust,receipt,confirmation,quote:{cost,limit,blocked,due}}=order
   const slip=useRef<HTMLDivElement>(null)
   const inMenu=g.products.filter(p=>p.enabled&&(p.ingredients[item.id]||
     item.id==='cups'&&p.temp&&g.house?.service!=='here'))
-  const cost=cents(item.cost*packs)
   const excess=overBudget(g,cost)
-  const adjust=(n:number)=>{setPacks(n);mark(0)}
-  const buy=useQuote(cost,()=>receive(()=>{
-    const issue=buyStock(g,item.id,packs)
-    if(!issue){mark(packs);setPacks(1)}
-    return issue
-  },'Received '+packs+' × '+item.name+' · '+money(cost)))
+  const buy=useQuote(cost+'@'+due,()=>receive(order.order,confirmation))
   useLayoutEffect(()=>{
     const el=slip.current!
     const book=el.closest('.mg')!
@@ -48,20 +43,26 @@ function OrderSlip({game:g,change,go,line,close,receive,setup}:SlipProps){
       </div>
       <button type="button" className="slip-close" onClick={close} aria-label="Close order"><X size={19}/></button>
     </div>
+    {(!receipt||incoming.length>1)&&incoming.map(d=><p className="slip-inbound" key={d.due}>Paid · {qty(item.pack*d.count,item)} due {deliveryTime(d.due)}</p>)}
     {!setup&&<ShelfSpecial game={g} item={item} change={change}/>}
     <div className="slip-actions">
       <div className="order-supply">
-        <div className="slip-caption"><strong>Packs</strong><small>{qty(item.pack,item)} · {money(item.cost)} each</small></div>
-        <div className="buy-size">
-          <Stepper name={item.name+' packs'} value={packs} min={1} max={100} onChange={adjust}/>
-          {bought?<button className="mg-button" onClick={()=>mark(0)}><Check size={16}/>Order again</button>:
-            <button className="mg-primary" aria-label={'Buy '+packs+' pack'+(packs===1?'':'s')+' of '+item.name+' for '+money(cost)}
-              data-purchase disabled={cost>g.money} {...buy}>Buy · {money(cost)}</button>}
-        </div>
-        {bought?<small className="mg-green">Received {qty(item.pack*bought,item)} · {money(item.cost*bought)}</small>:
+        <div className="slip-caption"><strong>{limit?'Packs · '+limit+' max':'Shelf full'}</strong><small>{qty(item.pack,item)} · {money(item.cost)} each</small></div>
+        {limit>0&&<>
+          <DeliveryChoice game={g} order={order}/>
+          <div className="buy-size">
+            <Stepper name={item.name+' packs'} value={packs} min={1} max={limit} onChange={adjust}/>
+            {receipt?<button className="mg-button" onClick={()=>adjust(1)}><Check size={16}/>Order again</button>:
+              <button className="mg-primary" aria-label={'Buy '+packs+' pack'+(packs===1?'':'s')+' of '+item.name+' for '+money(cost)}
+                data-purchase disabled={!!blocked} {...buy}>{planning?'Buy':'Order'} · {money(cost)}</button>}
+          </div>
+        </>}
+        {receipt?<small className="mg-green">{receipt}</small>:
+          !limit?<small>Incoming packs count toward shelf space.</small>:
           cost>g.money?<small className="mg-warn">Need {money(cost-g.money)} more cash</small>:
+          blocked?<small className="mg-warn">{blocked}</small>:
           excess>0?<small className="mg-warn">Would put spending {money(excess)} over budget</small>:
-          <small>Receive {qty(item.pack*packs,item)} · {money(g.money-cost)} cash left</small>}
+          <small>{planning?'Receive ':'Order '}{qty(item.pack*packs,item)} · {money(g.money-cost)} cash left</small>}
       </div>
       <div className="supply-target">
         <div className="slip-caption"><strong>Target · {item.unit}</strong>
@@ -71,13 +72,13 @@ function OrderSlip({game:g,change,go,line,close,receive,setup}:SlipProps){
           <Stepper name={item.name+' target'} value={stock.par} step={item.pack} max={item.pack*10}
             onChange={n=>change(()=>setPar(g,item.id,n))}/>
           {short!==packs&&short>0?
-            <button className="mg-link" onClick={()=>adjust(short)}>Set {short} {short===1?'pack':'packs'}<ArrowRight size={14}/></button>:
-            <small>{short?short+(short===1?' pack':' packs')+' short':stock.par?'At target':'No target'}</small>}
+            <button className="mg-link" onClick={()=>{order.choose('route');adjust(short)}}>Set {short} {short===1?'pack':'packs'}<ArrowRight size={14}/></button>:
+            <small>{short?short+(short===1?' pack':' packs')+' short':stock.par?incoming.length?'On order':'At target':'No target'}</small>}
         </div>
         <small>Set to zero to skip refills.</small>
       </div>
     </div>
-    {held>0&&<p className="slip-note">{qty(held,item)} reserved for tickets.</p>}
+    {held>0&&<p className="slip-note">{qty(held,item)} reserved for {g.batches.some(b=>b.supplierAt)?'orders and baking':'tickets'}.</p>}
     {item.id==='cups'&&<p className="slip-note">One cup and lid per takeaway drink.</p>}
     <div className="slip-foot">
       {item.shelfLife>0&&<details>
@@ -109,6 +110,8 @@ export default function Pantry(props:PanelProps){
   const groups=shelfGroups(lines,filter,query)
   const group=groups.find(s=>s.items.some(l=>l.item.id===selected))?.label
   const quote=restockQuote(g)
+  const booked=manifest(g)
+  const arrival=g.phase==='planning'?'':' · '+deliveryTime(eta(g))
   const low=lines.filter(l=>l.low)
   const manual=low.filter(l=>!l.stock.par)
   const soon=lines.filter(l=>l.soon)
@@ -141,8 +144,8 @@ export default function Pantry(props:PanelProps){
       return issue
     })
   }
-  const refill=useQuote(quote,()=>receive(()=>restock(g),
-    'Refilled '+short.length+(short.length===1?' supply':' supplies')+' · '+money(quote)))
+  const refill=useQuote(quote+arrival,()=>receive(()=>quote===restockQuote(g)?restock(g):'The supply quote changed. Check your order.',
+    (arrival?'Ordered ':'Refilled ')+short.length+(short.length===1?' supply':' supplies')+' · '+money(quote)+arrival))
   return <div className="pantry" onKeyDown={event=>{
     if(event.key==='Escape'&&selected&&!event.defaultPrevented){
       event.preventDefault();event.stopPropagation();close()
@@ -155,8 +158,9 @@ export default function Pantry(props:PanelProps){
       </div>
       <div className="refill">
         <button className={quote?'mg-primary':'stocked'} data-purchase disabled={!quote||quote>g.money} {...refill}>
-          {quote?<><ShoppingBasket size={17}/>Refill all · {money(quote)}</>:<><Check size={16}/>All at target</>}
+          {quote?<><ShoppingBasket size={17}/>Refill all · {money(quote)}</>:<><Check size={16}/>{booked.length?'On order':'All at target'}</>}
         </button>
+        {quote>0&&arrival&&<small className="slip-route">Regular{arrival}</small>}
         <label className="mg-check">
           <input type="checkbox" checked={g.autoRestock} aria-label="Refill automatically overnight"
             onChange={()=>change(()=>setAutoRestock(g,!g.autoRestock))}/>Refill overnight
@@ -165,6 +169,10 @@ export default function Pantry(props:PanelProps){
     </div>
     <div className="supply-receipt" role="status" ref={status}>
       {receipt&&<p><Check size={15}/>{receipt}</p>}
+      {booked.length>0&&<details className="slip-tracking">
+        <summary>Paid · {booked.reduce((sum,line)=>sum+line.count,0)} {booked.length===1&&booked[0].count===1?'pack':'packs'} · next delivery {deliveryTime(booked[0].due)}</summary>
+        {booked.map(d=><p key={d.id+'-'+d.due}>{deliveryTime(d.due)} · {d.count} × {lines.find(l=>l.item.id===d.id)!.item.name}</p>)}
+      </details>}
       {quote>g.money?<p className="mg-warn">Short by {money(quote-g.money)}. Order individual packs below.</p>:
         excess>0&&<p className="mg-warn">A full refill would put spending {money(excess)} over budget.</p>}
       {manual.length>0&&<p className="mg-warn">{manual.map(l=>l.item.name).join(', ')} · Low with no refill target</p>}

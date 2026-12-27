@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,ingredients,openDay,restockQuote,setPar} from '../sim'
+import {buyStock,createGame,ingredients,openDay,restock,restockQuote,setPar,tick} from '../sim'
 import {inventoryLines,shelfGroups,supplyAlert} from './shelves'
 import {cents} from '../sim/common'
 
@@ -37,4 +37,26 @@ test('the held amount is not available to new guests or an accidental extra case
   assert.equal(setPar(g,'beans',0),null)
   assert.equal(item().low,true)
   assert.equal(item().short,0)
+})
+
+test('paid packs reduce the order shortfall, leaving the low warning until arrival',()=>{
+  const g=createGame()
+  assert.equal(openDay(g),null)
+  g.inventory.oat={qty:0,par:3000,lots:[]}
+  assert.equal(buyStock(g,'oat',1,'courier'),null)
+  assert.equal(restockQuote(g),6.8)
+  assert.equal(restock(g),null)
+  assert.equal(restockQuote(g),0)
+  assert.equal(restock(g),null)
+  assert.equal(g.today.supplies,10.2)
+  const row=()=>inventoryLines(g).find(i=>i.item.id==='oat')!
+  assert.equal(supplyAlert(row(),g.day),'Empty · Due 7:08 AM')
+  assert.equal(row().short,0)
+  assert.deepEqual(row().incoming.map(d=>d.count),[1,2])
+  tick(g,6)
+  assert.equal(row().free,1000)
+  assert.equal(supplyAlert(row(),g.day),'Due 7:30 AM')
+  tick(g,14)
+  assert.equal(row().free,3000)
+  assert.equal(supplyAlert(row(),g.day),'')
 })

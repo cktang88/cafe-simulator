@@ -1,4 +1,5 @@
 import {BATCH_SIZE,freeQty,ingredients,type Game,type Ingredient} from '../sim'
+import {deliveryTime,manifest,packsShort} from '../sim/deliveries'
 import {stockBays,type StockBay} from '../world/backView'
 
 export const areas:Record<StockBay,string>={
@@ -21,8 +22,9 @@ function count(game:Game,item:Ingredient,bay:StockBay) {
     if(item.id==='cups')return !!p.temp&&game.house?.service!=='here'&&free<1
     return (p.ingredients[item.id]||0)*(p.temp?1:BATCH_SIZE)>free
   })
-  const short=Math.max(0,Math.ceil((stock.par-stock.qty)/item.pack))
-  return {item,bay,stock,free,held,low,short,due,soon}
+  const short=packsShort(game,item)
+  const incoming=manifest(game,item.id)
+  return {item,bay,stock,free,held,low,short,due,soon,incoming}
 }
 
 export type Count=ReturnType<typeof count>
@@ -44,10 +46,11 @@ export function shelfGroups(lines:Count[],filter:Filter,query:string){
 }
 
 export const qty=(n:number,i:Ingredient)=>Number(n.toFixed(2)).toLocaleString('en-US')+' '+i.unit
-export function supplyAlert({stock,free,low,soon,due,held,short}:Count,day:number){
+export function supplyAlert({stock,free,low,soon,due,held,short,incoming}:Count,day:number){
   const notices=[]
   if(low)notices.push(!stock.qty?'Empty':!free?'Reserved':'Low')
   if(soon)notices.push(due===day+1?'Use today':'Use tomorrow')
+  if(incoming.length)notices.push('Due '+deliveryTime(incoming[0].due))
   if(notices.length)return notices.join(' · ')
   return held?'Some reserved':short?'Below target':!stock.par?'Manual':''
 }

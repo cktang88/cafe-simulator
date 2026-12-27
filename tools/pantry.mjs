@@ -4,7 +4,7 @@ import {mkdirSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
-import {createGame,ingredients,openDay,validateGame} from '../src/sim/index.ts'
+import {createGame,ingredients,openDay,tick,validateGame} from '../src/sim/index.ts'
 const server=await createServer({cacheDir:'node_modules/.vite-pantry',logLevel:'error',
   // Keep the real routing, inventory and back-room controls. Avoid importing
   // the renderer and its assets in this fast, screen-size-specific check.
@@ -216,9 +216,36 @@ try{
   await shot('held')
   await metrics()
   await click(/^Refill all/)
-  assert.equal((await state()).inventory.beans.qty,2000+held)
-  assert.equal((await state()).money,rush.money-44)
-  assert.ok(validateGame(await state()))
+  const inbound=await state()
+  assert.equal(inbound.inventory.beans.qty,held)
+  assert.equal(inbound.money,rush.money-44)
+  assert.ok(validateGame(inbound))
+  assert.equal(inbound.deliveries[0].count,2)
+  await page.getByText('Paid · 2 packs · next delivery 7:30 AM').click()
+  await page.getByText('7:30 AM · 2 × Espresso beans').waitFor()
+  await shot('regular')
+  tick(inbound,20)
+  assert.equal(inbound.inventory.beans.qty,2000+held)
+  assert.ok(validateGame(inbound))
+  for(const [w,h] of [[390,844],[320,568],[667,375],[1300,754]]){
+    await size(w,h)
+    await load(rush)
+    await click(/^Oat milk/)
+    await click(/^Courier/)
+    await metrics()
+    await shot('courier-'+w)
+    await click('Buy 1 pack of Oat milk for $8.00')
+    const quick=await state()
+    assert.ok(validateGame(quick))
+    assert.equal(quick.money,rush.money-8)
+    assert.equal(quick.today.other,4.6)
+    assert.equal(quick.inventory.oat.qty,rush.inventory.oat.qty)
+    assert.equal(quick.deliveries[0].due,quick.openHour*60+8)
+    tick(quick,8/1.5)
+    assert.equal(quick.inventory.oat.qty,rush.inventory.oat.qty+1000)
+    await metrics()
+    await shot('paid-'+w)
+  }
   const safe=createGame(371)
   safe.inventory.beans.par=2000
   safe.budget=20

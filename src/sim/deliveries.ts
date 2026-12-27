@@ -22,6 +22,19 @@ export function inbound(g:Game,id:string,kind:'stock'|'merch'='stock'){
   return g.deliveries?.reduce((n,d)=>d.id===id&&(d.kind==='print')===(kind==='merch')?n+d.count:n,0)??0
 }
 
+/** One line per item and arrival window, whether a single case was
+ * ordered or several customers used the same reserve. */
+export function manifest(g:Game,id?:string){
+  const rows:{id:string;due:number|null;count:number}[]=[]
+  for(const d of g.deliveries??[]){
+    if(d.kind==='print'||id&&d.id!==id)continue
+    const prior=rows.find(r=>r.due===d.due&&r.id===d.id)
+    if(prior)prior.count+=d.count
+    else rows.push({id:d.id,due:d.due,count:d.count})
+  }
+  return rows.sort((a,b)=>(a.due??Infinity)-(b.due??Infinity))
+}
+
 export function packSpace(g:Game,i:Ingredient){
   const used=Math.ceil(g.inventory[i.id].qty/i.pack)+inbound(g,i.id)
   return Math.max(0,shelfPacks-used)
