@@ -2,6 +2,7 @@ import {faceCurve} from './faceCurve'
 import {expressionLight,expressionLighting} from './expressionLight'
 import {asset} from '../paint'
 import {hairLight,scalpWeight} from './hair'
+import {fitCrown,fringeDepth} from './hairFit'
 import {flyaways} from './flyaways'
 import {featureTargets,reactionTargets} from './features'
 import * as T from 'three'
@@ -350,7 +351,12 @@ function faceProfile(scene:T.Group,key:string) {
   const eyes=scene.getObjectByName('actor_eyes') as T.SkinnedMesh
   eyes.geometry.computeBoundingBox()
   const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
-  faceCurve(head.geometry,center)
+  const crown=!!fringeDepth(key)
+  faceCurve(head.geometry,center,crown)
+  if(crown){
+    const cards=scene.getObjectByName('actor_opacity') as T.SkinnedMesh|undefined
+    if(cards)fitCrown(head.geometry,cards.geometry,center,key)
+  }
   scalpWeight(head,center,key)
   flyaways(scene,key,center)
   if(key.startsWith('guest'))featureTargets(head,center,Number(key.slice(5)))

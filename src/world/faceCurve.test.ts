@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {faceCurve} from './faceCurve'
+import {fitCrown,fringeDepth} from './hairFit'
 import {expressionLight} from './expressionLight'
 import {wrapPanel} from './headscarf'
 
@@ -26,7 +27,7 @@ async function readHead(id:string){
   const data=Buffer.concat([header,json,Buffer.alloc(size-json.length,32),b.subarray(20+n)])
   const {scene}=await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'')
   const part=(name:string)=>(scene.getObjectByName('actor_'+name) as T.SkinnedMesh).geometry
-  return {g:part('head'),eyes:part('eyes').boundingBox!.getCenter(new T.Vector3())}
+  return {g:part('head'),cards:()=>part('opacity'),eyes:part('eyes').boundingBox!.getCenter(new T.Vector3())}
 }
 
 test('capture refinement keeps the geometry sealed and the joint and expression controls attached',async()=>{
@@ -37,10 +38,10 @@ test('capture refinement keeps the geometry sealed and the joint and expression 
     const initial=g.attributes.position.count,faces=g.index!.count/3
     const before=g.attributes.position.array
     const names=g.morphAttributes.position!.map(m=>m.name)
-    faceCurve(g,eyes)
+    faceCurve(g,eyes,!!fringeDepth(id))
     const {position,normal,skinIndex,skinWeight,clothPanel}=g.attributes
     const count=position.count
-    assert(count>initial+90&&count<initial+420,id)
+    assert(count>initial+90&&count<initial+(fringeDepth(id)?460:420),id)
     assert.equal(g.index!.count/3-faces,(count-initial)*2,id)
     assert.deepEqual(before,position.array.subarray(0,before.length),id)
     assert.deepEqual(g.morphAttributes.position!.map(m=>m.name),names)
@@ -84,7 +85,7 @@ test('blinking and smiling rotate authored normals toward the measured change on
   const ids=[...Array.from({length:16},(_,i)=>'guest'+i),...Array.from({length:5},(_,i)=>'staff'+i)]
   for(const id of ids){
     const {g,eyes}=await readHead(id)
-    faceCurve(g,eyes)
+    faceCurve(g,eyes,!!fringeDepth(id))
     const {position,normal,uv}=g.attributes
     const source=normal.array.slice()
     expressionLight(g)
@@ -122,6 +123,40 @@ test('blinking and smiling rotate authored normals toward the measured change on
         after+=n.addScaledVector(d,weight).angleTo(desired)
       }
       assert(samples>45&&after<before*.25,id+' '+attribute+' angle error '+after+'/'+before)
+    }
+  }
+})
+
+test('fitted hair keeps card pairs together and preserves eyelash positions and triangle winding',async()=>{
+  for(const id of ['guest5','guest11','guest0']){
+    const {g,eyes,cards}=await readHead(id)
+    const mesh=cards(),p=mesh.attributes.position,old=p.clone()
+    const base=g.clone()
+    faceCurve(base,eyes)
+    faceCurve(g,eyes,true)
+    const extra=g.attributes.position.count-base.attributes.position.count
+    assert(extra>90&&extra<200,id+' crown budget')
+    fitCrown(g,mesh,eyes,id)
+    const matched=new Map<string,T.Vector3>()
+    const a=new T.Vector3(),b=a.clone()
+    let moved=0
+    for(let i=0;i<p.count;i++){
+      a.fromBufferAttribute(old,i)
+      b.fromBufferAttribute(p,i)
+      const key=a.toArray().join()
+      if(matched.has(key))assert(b.equals(matched.get(key)!))
+      else matched.set(key,b.clone())
+      const shift=a.distanceTo(b)
+      if(id==='guest0'?a.z>eyes.z-.17:a.y<eyes.y+.01)assert.equal(shift,0)
+      assert(shift<.015)
+      if(shift>.002)moved++
+    }
+    assert(moved>25,id)
+    const t=new T.Triangle(),idx=mesh.index!.array
+    for(let i=0;i<idx.length;i+=3){
+      t.setFromAttributeAndIndices(p,idx[i],idx[i+1],idx[i+2]).getNormal(a)
+      t.setFromAttributeAndIndices(old,idx[i],idx[i+1],idx[i+2]).getNormal(b)
+      assert(a.dot(b)>0,id+' hair face '+i/3)
     }
   }
 })

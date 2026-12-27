@@ -6,7 +6,7 @@ type Midpoint={a:number;b:number;offset:T.Vector3}
 // Adaptive midpoint refinement on the captured, indexed skin. This is
 // the edge restriction of Phong tessellation (Boubekeur & Alexa, 2008).
 // Work once per loaded actor, before any instance shares the geometry.
-function midpoints(g:T.BufferGeometry,eyes:T.Vector3){
+function midpoints(g:T.BufferGeometry,eyes:T.Vector3,cap:boolean){
   const {position,normal,tangent,clothPanel}=g.attributes
   const faces=g.index!.array,count=position.count
   const ids=new Map<number,number>()
@@ -30,22 +30,25 @@ function midpoints(g:T.BufferGeometry,eyes:T.Vector3){
     p.fromBufferAttribute(position,a)
     q.fromBufferAttribute(position,b)
     const x=Math.abs((p.x+q.x)*.5-eyes.x),down=eyes.y-(p.y+q.y)*.5,z=(p.z+q.z)*.5-eyes.z
-    // Leave eye contact, the mouth opening, earring holes and hair cards alone.
-    if(x>.074||down<-.076||down>.118||z<-.065)continue
+    // Preserve all the facial cuts. Only refine the coarser, exposed
+    // crown and temples on styles with strips that closely hug the scalp.
+    const face=x<=.074&&down>=-.076&&down<=.118&&z>=-.065
+    const crown=cap&&!face&&down<-.022&&(down<-.07||x>.071&&z<-.034)
+    if(!face&&!crown)continue
     if(Math.abs(down)<.017&&Math.abs(x-.031)<.024)continue
     if(down>.039&&down<.084&&x<.032)continue
     d.subVectors(p,q)
     const l=d.lengthSq()
-    if(l<.007**2||l>.033**2)continue
+    if(crown?l<.0195**2||l>.057**2:l<.007**2||l>.033**2)continue
     na.fromBufferAttribute(normal,a)
     nb.fromBufferAttribute(normal,b)
     if(na.dot(nb)<.58)continue
     const u=d.dot(na),v=-d.dot(nb)
-    if(u<0||v<0||u+v<.0024)continue
+    if(u<0||v<0||u+v<(crown?.0048:.0024))continue
     // Halfway to the average of both tangent-plane projections fits a
     // circular edge. A narrow cap protects collars, glasses and props.
     const offset=na.clone().multiplyScalar(u).addScaledVector(nb,v).multiplyScalar(.125)
-    offset.clampLength(0,.00085)
+    offset.clampLength(0,crown?.00215:.00085)
     ids.set(edge,count+mids.length)
     mids.push({a,b,offset})
   }
@@ -113,9 +116,9 @@ function bind(g:T.BufferGeometry,mids:Midpoint[]){
   g.setAttribute('skinWeight',weights)
 }
 
-export function faceCurve(g:T.BufferGeometry,eyes:T.Vector3){
+export function faceCurve(g:T.BufferGeometry,eyes:T.Vector3,cap=false){
   if(!g.index||!g.morphTargetsRelative||!g.attributes.skinIndex||!g.attributes.skinWeight)return
-  const {mids,between}=midpoints(g,eyes)
+  const {mids,between}=midpoints(g,eyes,cap)
   if(!mids.length)return
   splitFaces(g,between)
   bind(g,mids)
