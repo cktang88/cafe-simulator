@@ -129,6 +129,8 @@ test('a call across the room cannot give a small talk or readback bonus until th
   assert.doesNotMatch(counterLine(g,o),/on my phone/)
   assert.equal(respond(g,o.id,'quick'),null)
   assert.equal(counterLine(g,o,true),o.answer)
+  assert.notEqual(o.answer,guestLine(g,o))
+  assert.doesNotMatch(o.answer!,/listen|wait|nearby/)
 })
 test('the service choice follows all items when the barista reads back a mixed order',()=>{
   const {g,o}=fixture()
@@ -142,6 +144,20 @@ test('the service choice follows all items when the barista reads back a mixed o
   assert.equal(prompts(g,o).confirm,'Matcha latte, light ice, 2 × Cookie, and Ceramic mug. All to go, right?')
   o.takeaway=false
   assert.match(prompts(g,o).confirm,/All for here, right\?$/)
+})
+test('an iced house blend keeps its temperature alongside the milk request',()=>{
+  const {g,o}=fixture()
+  assert.ok(g.products.some(p=>p.id==='matcha-iced'&&p.temp==='iced'))
+  o.modifier='Oat milk'
+  o.takeaway=true
+  o.items=[{productId:'matcha-iced',name:'Spiced honey matcha',qty:1,price:5.5}]
+  assert.equal(prompts(g,o).confirm,'Spiced honey matcha, oat milk, over ice. To go, right?')
+  o.items[0].name='Iced honey matcha'
+  assert.equal(prompts(g,o).confirm,'Iced honey matcha, oat milk. To go, right?')
+  o.party=2
+  o.items[0].name='Spiced honey matcha'
+  o.items.push({...o.items[0],modifier:'Light ice'})
+  assert.equal(prompts(g,o).confirm,'One iced Spiced honey matcha with oat milk and one Spiced honey matcha with light ice. All to go, right?')
 })
 test('a guest remembers how a drink was handled without losing an unfinished story',()=>{
   const {g,o}=fixture()

@@ -27,9 +27,12 @@ function readBack(g:Game,o:Order){
   const items=o.items.map((item,i)=>{
     const p=g.products.find(product=>product.id===item.productId)
     const request=lineRequest(o,i).toLowerCase()
+    // A house name can hide the temperature. “Spiced” isn't “iced”,
+    // and asking for oat milk doesn't imply which cup to use.
+    const overIce=p?.temp==='iced'&&!/\b(?:iced|cold brew|over ice)\b/i.test(item.name)
     const preparation=[request,p?.decaf&&request!=='decaf'&&'decaf',
       p?.milk==='oat'&&request!=='oat milk'&&'oat milk',
-      !request&&p?.temp==='iced'&&!/iced|cold brew/i.test(item.name)&&'over ice'].filter(Boolean).join(', ')
+      request!=='light ice'&&overIce&&'over ice'].filter(Boolean).join(', ')
     const count=item.qty>1?item.qty+' × ':mixed?(i?'one ':'One '):''
     const sharing=p?.category==='bakery'&&item.qty===1&&o.party>1&&i>0&&!o.takeaway
     if(mixed){
@@ -37,7 +40,7 @@ function readBack(g:Game,o:Order){
       const standard=duplicate&&!request?'regular ':''
       const decaf=request==='decaf'||p?.decaf?'decaf ':''
       const heat=request==='extra hot'||request==='half sweet'?request+' ':''
-      const ice=p?.temp==='iced'&&!/iced|cold brew/i.test(item.name)?'iced ':''
+      const ice=overIce&&request!=='light ice'?'iced ':''
       const extras=[request==='oat milk'||p?.milk==='oat'?'oat milk':'',
         request==='extra shot'?'an extra shot':request==='light ice'?'light ice':''].filter(Boolean)
       return count+standard+heat+decaf+ice+item.name+(extras.length?' with '+extras.join(' and '):'')+(sharing?' to share':'')
@@ -172,7 +175,10 @@ export function respond(g:Game,id:string,reply:Reply):Result{
       'Yes, thanks for remembering. I appreciate you checking.':
       other??acknowledgment(g,o,trait==='particular')
   }else{
-    answer=brief(g,o,hurry(o)||urgent,trait==='reserved')
+    answer=o.status!=='ready'?brief(g,o,hurry(o)||urgent,trait==='reserved'):
+      o.party>1?(o.takeaway?'Got them all. Thanks!':'Thanks. I’ll take these to the table.'):
+      urgent||hurry(o)?'Thanks, I’d better get going.':
+      o.takeaway?'Thank you. Have a good one!':'Thanks. I’ll find my seat.'
   }
   o.reply=reply
   o.answer=answer
