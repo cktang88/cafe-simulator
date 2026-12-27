@@ -18,7 +18,7 @@ const angles={
   espresso:{eye:[barX-1.263,1.85,1.445],target:[barX,1.296,.408],fov:48},
   groups:{eye:[barX-.208,1.608,1.313],target:[barX-.028,1.164,.177],fov:49},
   bench:{eye:[teaX+.081,1.581,teaZ-.962],target:[teaX+.052,1.174,teaZ-.142],fov:54},
-  motor:{eye:[teaX-.84,1.587,teaZ-1.036],target:[teaX-.852,1.194,teaZ-.145],fov:52},
+  motor:{eye:[teaX-.672,1.72,teaZ-1.12],target:[teaX-.708,1.164,teaZ-.178],fov:52},
   case:display(1.448),middle:display(1.798),far:display(1.953),
   tea:{eye:[teaX-1.222,1.784,teaZ-1.18],target:[teaX+.036,1.203,teaZ-.273],fov:47},
   blender:{eye:[teaX+.33,1.84,teaZ-1.315],target:[teaX-.903,1.242,teaZ-.312],fov:47},
@@ -113,21 +113,29 @@ export function watchService(l:CameraRig,station:ServiceView,w:number,h:number,l
   let x=slipBelow?-.024:w<=760?.188:w<=920?.126:.058
   let y=slipBelow?Math.min(.192,Math.max(atCase(station)?.15:.118,.386-154/h)):0
   let zoom=1
-  if(station==='groups'){
-    // Include both the grinder fork and the steam jug on all three
-    // machine widths. Leave the fixed receipt rail outside that span.
+  if(station==='groups'||station==='motor'){
+    // Fit the span from the grinder fork to the steam jug, or the
+    // staggered smoothie glasses to the motor. Leave the receipt
+    // and the guest portraits outside that span.
     const rail=slipBelow?0:w<761?262:w<=920?290:w<=1070?321:Math.min(442,Math.max(355,w*.3))
     const guests=w<=920||h<=560?63:203+.0345*w
-    const span=.623+.168*level
-    zoom=Math.max(1,span*h/Math.max(w-rail-guests-32,.41*w))
-    x=(rail-guests)/(2*w)+.02
-    y=slipBelow?Math.max(.153,y-.022):h<=560?.047:.055
+    const motor=station==='motor'
+    // On a two- or one-group machine the leftmost measured pitcher
+    // sits further out than the grinder handle.
+    const span=motor?.965:Math.max(.819,.623+.168*level)
+    zoom=Math.max(motor&&h<=560?1.332:1,span*h/Math.max(w-rail-guests-32,(motor?.374:.41)*w))
+    x=(rail-guests)/(2*w)+(motor?-.032:level===2?.02:-.006)
+    y=motor?(slipBelow?Math.max(.158,y):h<=560?-.022:.029):
+      slipBelow?Math.max(.153,y-.022):h<=560?.047:.055
   }else if(atCase(station)&&!slipBelow){
     zoom=1.134
     y=h>560?.069:.047
-  }else if((station==='motor'||station==='bench')&&!slipBelow){
-    zoom=h>560?1.132:1.31
-    y=h>560?.047:0
+  }else if(station==='bench'){
+    if(slipBelow)y=Math.max(.154,y)
+    else{
+      zoom=h>560?1.132:1.31
+      y=h>560?.047:0
+    }
   }
   c.position.set(...eye)
   c.lookAt(...target)
