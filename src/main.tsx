@@ -17,7 +17,8 @@ import {preference,setPreference} from './preferences'
 import {sound,prepCue} from './audio'
 import {advanceMorning} from './sim/opening'
 import {remedies} from './sim/remake'
-import {tick,openDay,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishOrder,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
+import {barBlocker} from './sim/barFlow'
+import {startBatch,tick,openDay,openingHelp,closeDay,fixedCosts,serveOrder,startOrder,finishOrder,ownerUntil,passToTeam,formatTime,money,type Order} from './sim'
 import {BrandEditor} from './Brand'
 import {clearSketch} from './identity/sketch'
 import {clearRecipe,recoverRecipe} from './management/recipeDraft'
@@ -202,11 +203,17 @@ function App(){
      if(order.id===selected)select('')
    }
  }
- const quick=()=>{
+ const call=(o:Order)=>{
+   if(o.status!=='ready'||!g.orders.includes(o))return
+   msg(o.customer+'!  ·  '+(o.party>1?'Your order is ready':o.items[0].name),true)
+   sound.ready(o)
+ }
+ const quick=(batch=false)=>{
    if(!ticket)return
    if(ticket.status==='ready')handoff(ticket)
-   else if(ticket.status==='waiting'&&change(()=>startOrder(g,ticket.id))){
-      select(ticket.id)
+   else if(ticket.status==='waiting'&&change(()=>batch?startBatch(g,ticket.id):startOrder(g,ticket.id))){
+      const next=g.orders.find(q=>q.status==='waiting'&&!q.passed&&!barBlocker(g,q))
+      select(next?.id??ticket.id)
       const items=ticket.items.map(item=>g.products.find(p=>p.id===item.productId)!)
       const drink=items.find(p=>p.temp)
       prepCue(!drink?items[0].category==='bakery'&&!ticket.takeaway?'plate':'pack':
@@ -236,12 +243,13 @@ function App(){
      const now=performance.now()
      if(document.hidden){last=now;return}
      const seq=g.sequence,served=g.today.served,lost=g.today.lost,away=g.today.dining?.away??0
-     const working=g.orders.find(o=>o.assigned==='player'&&o.status==='making')
+     const working=g.orders.filter(o=>o.status==='making')
      tick(g,Math.min(.5,(now-last)/1000)*speed);last=now
      if(g.sequence!==seq&&speed<=2&&g.orders.some(o=>o.arrivedAt>=g.time-1))sound.arrival()
-     if(working&&working.status==='ready'&&g.orders.includes(working)){
-       sound.stopPrep()
-       sound.ready(working)
+     const ready=working.filter(o=>o.status==='ready'&&g.orders.includes(o))
+     if(ready.length){
+       if(!g.orders.some(o=>o.status==='making'&&o.assigned==='player'))sound.stopPrep()
+       for(const order of ready)sound.ready(order)
      }
      if(g.today.served!==served&&speed<=2)sound.handoff((g.today.dining?.away??0)>away,true)
      if(lost!==g.today.lost)msg(g.log.find(x=>x.kind==='loss')?.text||'A guest left',true)
@@ -344,7 +352,7 @@ function App(){
  <BrandEditor initial={g.brand} seed={g.seed} edit={edit} save={b=>{g.brand=b;if(!edit){save.stage='menu';setTab('menu')}setEdit(false);persist();draw()}}/>
  </>}
  {(playing||setup)&&<div className={"world"+(prep?" making-by-hand":"")} inert={setup||!!tab||!!prep}>
- <Floor game={g} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} quick={quick} manual={()=>{
+ <Floor game={g} setup={setup} notice={toast?.service&&live&&!locked&&room==='floor'?toast:undefined} speaker={popup==='talk'?ticket?.customer:tableTalk?popup.slice(6):undefined} go={go} change={change} tab={tab} quality={quality} visit={visit} room={visibleRoom} back={back} setBack={setBack} edit={()=>{setBack(null);setEdit(true)}} select={select} ticket={ticket} handoff={handoff} pass={pass} call={call} batch={()=>quick(true)} quick={()=>quick()} manual={()=>{
  if(change(()=>startOrder(g,ticket.id))){select(ticket.id);make(ticket.id)}
  }} pause={()=>pause(!paused)} paused={paused||!!prep||blocked} speed={speed} setSpeed={setSpeed}
  open={()=>{
