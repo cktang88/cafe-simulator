@@ -6,6 +6,7 @@ import {Mesh,PerspectiveCamera,Float32BufferAttribute} from 'three'
 import {makeBar,makeTea} from './bar'
 import {stationFile} from './barLayout'
 import {stationLevels} from './stationLOD'
+import {LOD_HEADER,packIndices,readIndices} from './stationIndex'
 
 for(const [kind,level,make] of [['espresso',0,makeBar],['espresso',1,makeBar],['espresso',2,makeBar],['tea',0,makeTea],['tea',1,makeTea],['tea',2,makeTea]] as const){
   const id=stationFile(kind,level)
@@ -51,3 +52,23 @@ for(const [kind,level,make] of [['espresso',0,makeBar],['espresso',1,makeBar],['
     assert.equal(size(),far)
   })
 }
+
+test('mixed station indices round trip across material boundaries, wrap and empty ranges',()=>{
+  const first=new Uint16Array([65534,0,32769,4,4,5]),last=new Uint16Array([2,1,0])
+  const header=[LOD_HEADER,3,65535,12,6,5,6,0,7,6,3]
+  const old=new Uint8Array(header.length*4+18)
+  new Uint32Array(old.buffer,0,header.length).set(header)
+  new Uint16Array(old.buffer,header.length*4).set([...first,...last])
+  const bytes=packIndices(header,[first,last])
+  const original=readIndices(old.buffer,3)!
+  const packed=readIndices(bytes.buffer,3)!
+  assert.deepEqual(packed.indices,original.indices)
+  assert.deepEqual(packed.header.subarray(1),original.header.subarray(1))
+  assert.equal(readIndices(bytes.buffer,2),undefined)
+  assert.equal(readIndices(bytes.buffer.slice(0,-2),3),undefined)
+  const wrong=bytes.slice()
+  wrong[0]=0
+  assert.equal(readIndices(wrong.buffer,3),undefined)
+  new Uint32Array(bytes.buffer,0,header.length)[4]=7
+  assert.equal(readIndices(bytes.buffer,3),undefined)
+})

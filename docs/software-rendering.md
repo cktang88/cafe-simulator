@@ -49,7 +49,7 @@ The procedural builders retain the vertex order used for baked bounce light, dis
 
 ## Camera movement and shadow updates
 
-A moving software camera can use a reduced index for the two rigid drink stations. It shares the detailed model's normals, UVs, vertex colors and material controls. A static camera switches back to the near model at the workstation. Rebuild the two indices with `node --import tsx tools/station-lod.ts` after changing appliance geometry.
+A moving software camera can use a reduced index for the two rigid drink stations. It shares the detailed model's normals, UVs, vertex colors and material controls. A static camera switches back to the near model at the workstation. The LOD2 payload stores the difference between successive vertex numbers and separates low and high bytes before compression. The opening espresso bar and tea station transfer 82,593 bytes combined, down from 245,881, with the same vertex sequences. Existing LOD1 caches still load. Rebuild all equipment levels with `node --import tsx tools/station-lod.ts` after changing appliance geometry.
 
 The software room pass rejects out-of-view triangles in JavaScript. Where WebAssembly is available, a conservative depth pass also drops occluded and subpixel triangles. It keeps uncertain edges, near-plane crossings and alpha-tested silhouettes. Glass cannot hide the furniture behind it. Each instance keeps its own index stream, sharing the original vertex attributes. An invalid module, missing response, unexpected viewport or exhausted 64 MiB scratch budget leaves the JavaScript path available.
 

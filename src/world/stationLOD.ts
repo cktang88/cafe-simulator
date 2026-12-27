@@ -1,5 +1,5 @@
 import {liveAssets,asset} from '../paint'
-export const LOD_HEADER=0x31444f4c // LOD1
+import {readIndices} from './stationIndex'
 import * as T from 'three'
 import type {Lens} from './lens'
 import {loading} from './readiness'
@@ -26,23 +26,21 @@ function indices(id:string){
 // attribute on the shared object and both detail levels see the same light.
 export function stationLevels(group:T.Group,bytes:ArrayBuffer){
   const n=group.children.length
-  const headerSize=(2+3*n)*4
-  if(bytes.byteLength<headerSize || bytes.byteLength%2)return
-  const header=new Uint32Array(bytes,0,2+3*n)
-  if(header[0]!==LOD_HEADER||header[1]!==n)return
-  let cursor=headerSize
+  const index=readIndices(bytes,n)
+  if(!index)return
+  const {header,indices}=index
+  let cursor=0
   const pairs:{mesh:T.Mesh;near:Geometry;far:Geometry}[]=[]
   for(let i=0;i<n;i++){
     const mesh=group.children[i]
     if(!(mesh instanceof T.Mesh))return
     const near=mesh.geometry as Geometry
     const v=header[2+i*3],count=header[3+i*3],size=header[4+i*3]
-    if(near.attributes.position.count!==v||near.index?.count!==count||
-      size>count||size%3||cursor+size*2>bytes.byteLength)return
+    if(near.attributes.position.count!==v||near.index?.count!==count)return
     if(!size)continue
     let far=reduced.get(near)
     if(!far){
-      const array=new Uint16Array(bytes,cursor,size)
+      const array=indices.subarray(cursor,cursor+size)
       if(array.some(j=>j>=v))return
       far=new T.BufferGeometry()
       far.attributes=near.attributes
@@ -50,9 +48,8 @@ export function stationLevels(group:T.Group,bytes:ArrayBuffer){
       reduced.set(near,far)
     }
     pairs.push({mesh,near,far})
-    cursor+=size*2
+    cursor+=size
   }
-  if(cursor!==bytes.byteLength)return
   let close=true,displayed=true
   return (camera:T.PerspectiveCamera,travel=false)=>{
     // Stations are rigid, centered on their worktops. Zooming the studio

@@ -5,7 +5,7 @@ import {gzipSync} from 'node:zlib'
 import {Mesh} from 'three'
 import {MeshoptSimplifier as simplify} from 'meshoptimizer'
 import {stations} from './stations'
-import {LOD_HEADER} from '../src/world/stationLOD'
+import {LOD_HEADER,packIndices} from '../src/world/stationIndex'
 
 await simplify.ready
 for(const {id,station} of stations(process.argv[2])){
@@ -31,7 +31,7 @@ for(const {id,station} of stations(process.argv[2])){
     max=Math.max(error,max)
     if(process.env.VERBOSE)console.log(child.name,triangles,indices.length/3,error)
   }
-  const encoded=gzipSync(Buffer.concat([Buffer.from(new Uint32Array(header).buffer),...parts.map(a=>Buffer.from(a.buffer))]),{level:9})
+  const encoded=gzipSync(packIndices(header,parts),{level:9})
   writeFileSync('public/bar/'+id+'.lod',encoded)
   console.log(id,{full,reduced,max,bytes:encoded.length})
 }
