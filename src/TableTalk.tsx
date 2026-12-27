@@ -8,7 +8,7 @@ import {sound} from './audio'
 
 const actions={
  water:[GlassWater,'Bring water','Here’s some water and a few fresh napkins.'],
- chat:[MessagesSquare,'Small talk','How’s your day going?'],
+ chat:[MessagesSquare,'Small talk',''],
  volume:[Volume1,'Keep it quiet','Could we keep the volume down a little?'],
  pastry:[Croissant,'Offer pastry',''],
 } as const
@@ -18,13 +18,13 @@ export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Ga
  const back=fromBook?'Back to the tables':'Back to the floor'
  const guest=g.guests.find(q=>q.customer===name)
  if(!guest)return <button className="solid wide" onClick={close}>{back}</button>
- const {activity,line}=tableContext(g,guest)
+ const {activity,line,chat}=tableContext(g,guest)
  const pastry=tableOffer(g,guest)
  const options:TableReply[]=['water']
+ if(activity!=='call')options.push('chat')
  if(activity==='call'||activity==='chat')options.push('volume')
- else options.push('chat')
  if(pastry)options.push('pastry')
- return <div className="counter-talk">
+ return <div className="counter-talk table-visit">
    <div className="caller">
      <img loading="lazy" src={guestPhoto(guest.portrait,guest.customer)} alt=""/>
      <div><span className="eyebrow">{guest.shortened?'Packing up':captions[activity]}</span>
@@ -34,14 +34,14 @@ export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Ga
    {guest.attention?<button className="solid wide" autoFocus onClick={close}>{back} <ArrowRight size={18}/></button>:<>
     <ReplyList>{options.map(id=>{
       const [Icon,caption,copy]=actions[id]
-      return <button key={id} aria-label={caption} aria-description={id==='pastry'&&pastry?pastry.name+' · '+money(pastry.price):copy} onClick={()=>change(()=>{
+      const prompt=id==='pastry'&&pastry?pastry.name+' · '+money(pastry.price):id==='chat'?chat.question:copy
+      return <button key={id} aria-label={caption} aria-description={prompt} onClick={()=>change(()=>{
         const error=attend(g,name,id,pastry)
         if(!error&&id==='water')sound.effect('water')
         if(!error&&id==='pastry'&&pastry&&guest.pastry===pastry.id)sound.effect('plate',.76)
         return error
       })}>
-        <Icon size={19} strokeWidth={1.6}/><span><b>{caption}</b>{id==='pastry'&&pastry?
-          pastry.name+' · '+money(pastry.price):copy}</span><ArrowRight size={15}/>
+        <Icon size={19} strokeWidth={1.6}/><span><b>{caption}</b>{prompt}</span><ArrowRight size={15}/>
       </button>
     })}</ReplyList>
     <div className="talk-pause"><Clock3 size={14}/> Time held <i/>

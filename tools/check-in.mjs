@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {createGame,openDay,validateGame,setHouse,finishOrder,startOrder,serveOrder} from '../src/sim/index.ts'
-import {attend,tableOffer} from '../src/sim/tableTalk.ts'
+import {attend,tableContext,tableOffer} from '../src/sim/tableTalk.ts'
 import {arrive} from '../src/sim/customers.ts'
 const live=!!process.env.WEBGL
 const dir=process.env.FRAMES??'frames/check-in'
@@ -40,17 +40,18 @@ function service(seed,partyCount){
   })
   if(!other)return
   const solo=g.guests.find(q=>q!==other&&q.party===1&&!q.pastry)
-  const friends=g.guests.find(q=>q!==other&&q.party>1)
-  if(solo&&friends)return {g,solo,friends,other}
+  const social=live?undefined:g.guests.find(q=>q!==other&&q.party>1&&tableOffer(g,q)&&tableContext(g,q).chat.topic!==undefined)
+  const friends=g.guests.find(q=>q!==other&&q!==social&&q.party>1)
+  if(solo&&friends&&(live||social))return {g,solo,friends,other,social}
 }
 try{
   // Changes to arrivals can affect which guests want a pastry. Search a
   // bounded, reproducible set of visits instead of forcing a guest to buy.
   const partyCount=live?6:10
   let fixture
-  for(let seed=702;!fixture&&seed<734;seed++)fixture=service(seed,partyCount)
+  for(let seed=702;!fixture&&seed<866;seed++)fixture=service(seed,partyCount)
   assert.ok(fixture,'Expected a solo guest, a group and a separate pastry buyer')
-  const {g,solo,friends,other}=fixture
+  const {g,solo,friends,other,social}=fixture
   const offer=tableOffer(g,other)
   solo.activity='laptop'
   solo.until=g.time+154
@@ -89,6 +90,7 @@ try{
   if(live)await page.locator('.viewport .shown').waitFor()
   await first()
   const who=page.getByRole('group',{name:'Seated guests'})
+  await who.waitFor()
   assert.equal(await who.getByRole('button').count(),partyCount)
   const layout=live?[[980,660]]:[[1290,800],[960,630],[768,1024],[390,844],[320,568],[667,375],[568,320]]
   for(const [width,height] of layout){
@@ -98,6 +100,25 @@ try{
       document.querySelector('.who').scrollTop=0
     })
     await shot('tables-'+width)
+    if(social){
+      await visit(social).tap()
+      await modal.waitFor()
+      const chat=tableContext(g,social).chat
+      assert.equal(await action('Small talk').getAttribute('aria-description'),chat.question)
+      assert.equal(await modal.locator('.replies button').count(),4)
+      await shot('group-'+width)
+      for(const [i,tap] of (await modal.locator('.replies button').all()).entries()){
+        const visible=await tap.evaluate(b=>{
+          const {x,y,width,height}=b.getBoundingClientRect()
+          return b.contains(document.elementFromPoint(x+width/2,y+height/2))
+        })
+        if(!visible)errors.push(['group-'+width,'Blocked reply '+i])
+      }
+      await page.keyboard.press('Escape')
+      await who.waitFor()
+      await page.waitForFunction(()=>document.activeElement?.closest('.who'))
+      assert.equal(await visit(social).evaluate(b=>b===document.activeElement),true)
+    }
     await visit(solo).scrollIntoViewIfNeeded()
     await visit(solo).tap()
     await modal.waitFor()
@@ -124,6 +145,13 @@ try{
   await stayed(solo).click()
   assert.equal(await action('Bring water').count(),0)
   await action('Back to the tables').click()
+  if(social){
+    await visit(social).click()
+    await action('Small talk').click()
+    await action('Back to the tables').waitFor()
+    assert.equal(await modal.locator('blockquote').innerText(),'“'+tableContext(g,social).chat.answer+'”')
+    await action('Back to the tables').click()
+  }
   await visit(friends).click()
   await action('Keep it quiet').click()
   await action('Back to the tables').click()
@@ -148,6 +176,14 @@ try{
   if(!live){
     await page.reload()
     await first()
+    await stayed(social).click()
+    await modal.waitFor()
+    const chat=tableContext(g,social).chat
+    assert.equal(await modal.locator('blockquote').innerText(),'“'+chat.answer+'”')
+    assert.equal(await action('Small talk').count(),0)
+    assert.equal(result.visits[social.customer].topic,chat.topic)
+    assert.equal(result.visits[social.customer].conversations,1)
+    await action('Back to the tables').click()
     await stayed(solo).click()
     assert.equal(await action('Offer pastry').count(),0)
     await action('Back to the tables').click()
@@ -166,7 +202,7 @@ try{
     await page.waitForFunction(held=>JSON.parse(localStorage.getItem('cafedays.state.v1')).game.time>held,start)
   }
   assert.deepEqual(errors,[])
-  console.log('All parties accessible. Water, volume, pastry, return focus, clock and single-visit limits passed.',layout.length,live?'live WebGL view.':'fallback sizes.')
+  console.log('All parties accessible. Water, conversation, volume, pastry, return focus, clock and single-visit limits passed.',layout.length,live?'live WebGL view.':'fallback sizes.')
 }finally{
   await browser.close()
   await app.close()
