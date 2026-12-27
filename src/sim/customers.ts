@@ -333,21 +333,27 @@ function preference(g: Game, profile: Persona, product: Product, favorite?: stri
 }
 
 function customize(g:Game,order:Order,drink:Product):string {
-  const qty=order.items[0].qty
-  const a=portionsFor(drink,'',qty),roll=random(g)
+  const a=drink.ingredients,roll=random(g)
   const left=(id:string)=>freeQty(g,id)-(order.ingredients[id]??0)
   if(a.milk&&!a.cream&&roll<.16&&left('oat')>=a.milk)return 'Oat milk'
   if(a.beans&&!caffeinated(drink)&&roll<.24&&left('decaf')>=a.beans)return 'Decaf'
-  if(a.beans&&roll<.35&&left('beans')>=9*qty)return 'Extra shot'
+  if(a.beans&&roll<.35&&left('beans')>=9)return 'Extra shot'
   if(drink.temp==='iced'&&roll<.49)return 'Light ice'
   if(a.syrup&&roll<.6)return 'Half sweet'
   if(a.milk&&drink.temp==='hot'&&roll<.56)return 'Extra hot'
   return ''
 }
 
-function request(order:Order,product:Product,modifier:string){
+function request(order:Order,product:Product,modifier:string,personal=false){
   if(!modifier)return
-  const qty=order.items[0].qty
+  const first=order.items[0]
+  // A new "mine decaf" at the till doesn't change the other two
+  // espressos. Break the batch without reserving or billing twice.
+  if(personal&&first.qty>1){
+    order.items.splice(1,0,{...first,qty:first.qty-1})
+    first.qty=1
+  }
+  const qty=first.qty
   order.modifier=modifier
   // A new request changes only the cups on the lead's line. Preserve
   // milk, coffee and packaging already reserved for everyone else.
@@ -448,7 +454,11 @@ export function arrive(g: Game, tutorial = false): void {
   const trip=previous&&last?outing(g,name,last,previous):undefined
   const profile=profiles.find(p=>p.name===(trip?.role??previous?.persona))??persona(g)
   const queue=g.orders.filter(atRegister).length
-  if (g.orders.length >= 8 || (!tutorial && queue >= 4 && profile.patience < 20)) {
+  // An extra person on the register makes the visible queue less
+  // daunting. A lone cashier is still handling all of the preparation.
+  const cashier=g.staff.some(e=>e.role==='cashier'&&onDuty(g,e))
+  const staffed=cashier&&g.staff.filter(e=>onDuty(g,e)).length>1
+  if (g.orders.length >= 8 || (!tutorial && queue >= (staffed?6:4) && profile.patience < 20)) {
     walkAway(g, name, 'Long line', 'saw the line and kept walking.')
     return
   }
@@ -703,13 +713,13 @@ export function arrive(g: Game, tutorial = false): void {
     }
   }
   if (!tutorial) {
-    const cashier = g.staff.some(e => e.role === 'cashier' && onDuty(g,e))
     if (main.temp) {
       const picked=previous?.base||modifier?modifier:customize(g,order,main)
       // Keep this round distinct if a companion has already requested
       // this exact variation. Remembered drinks were grouped earlier.
       const duplicate=order.items.slice(1).some(i=>i.productId===main.id&&i.modifier===picked)
-      request(order,main,duplicate||cents(main.price+upcharge(picked))>limit?modifier:picked)
+      const personal=picked!==modifier&&!duplicate&&cents(main.price+upcharge(picked))<=limit
+      request(order,main,personal?picked:modifier,personal)
       const pastry = choose(food)
       if (pastry && random(g) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
         const share=party>1&&!takeaway&&preferenceRoll(name,g.day+330)<(profile.name==='Family'?.55:.39)

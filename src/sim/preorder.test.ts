@@ -239,7 +239,8 @@ test('preorder saves reject altered identity, product, modifier, quantity and da
   const g=tuesday()
   ok(nextDay(g,undefined,undefined,true))
   reload(g)
-  for(const patch of [{price:999},{customer:'No guest'},{modifier:'Oat milk'},{until:15},{productId:'mug'}]){
+  const changed=g.preorder!.modifier==='Oat milk'?'Decaf':'Oat milk'
+  for(const patch of [{price:999},{customer:'No guest'},{modifier:changed},{until:15},{productId:'mug'}]){
     assert.equal(validateGame({...g,preorder:{...g.preorder,...patch}}),false)
   }
   ok(openDay(g))
