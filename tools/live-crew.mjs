@@ -18,9 +18,15 @@ for(const [id,start,end,role] of [['jo',7,10,'barista'],['mei',10,13,'cashier'],
 for(const c of ['office','social','flyers'])assert.equal(launchCampaign(g,c),null)
 assert.equal(setHouse(g,{sharing:'open'}),null)
 assert.equal(openDay(g),null)
-while(g.time<546){
+// Use the first real rush in Jo's final hour with a request the owner
+// can claim. The exact minute shifts with the receipt and dialogue mix.
+while(g.time<599){
   if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
   tick(g,.7)
+  if(g.time<540||g.event)continue
+  const live=liveShift(g)
+  if(live.waiting.length>=3&&live.ticket&&live.assignments[0].order&&live.assignments[0].quote&&
+    liveShift({...g,ownerFocus:'requests'}).held)break
 }
 assert.ok(validateGame(g))
 const {waiting,assignments,ticket}=liveShift(g)
