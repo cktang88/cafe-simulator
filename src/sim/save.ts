@@ -289,7 +289,9 @@ function validCompanions(q:Pick<Order,'companions'|'party'|'portrait'>){
 }
 
 function validTicket(g: Game, o: Order): boolean {
-  if (!plain(o) || !validIntent(o) || (o.passed!==undefined && (o.passed!==true || o.status!=='waiting')) || (o.takeaway ? o.companions!==undefined : !validCompanions(o)) ||
+  if (!plain(o) || !validIntent(o) ||
+      (o.substitute!==undefined&&(o.substitute!==true||!o.regular||o.preorder||!g.visits?.[o.customer])) ||
+      (o.passed!==undefined && (o.passed!==true || o.status!=='waiting')) || (o.takeaway ? o.companions!==undefined : !validCompanions(o)) ||
       (o.reply===undefined)!==(o.answer===undefined) ||
       (o.answer!==undefined&&!named(o.answer,200)) ||
       (o.engaged!==undefined&&(o.engaged!==true||o.reply!=='chat')) ||
@@ -351,6 +353,12 @@ function validIntent(v:Order|Visit){
 
 function validVisit(g:Game,v:Visit,count:number):boolean{
   if(!plain(v)||!validIntent(v)||!integer(v.day,1,g.day)||!productId(g,v.favorite)||!integer(v.rating,1,5))return false
+  if(v.habit!==undefined){
+    const h=v.habit
+    if(!plain(h)||count<2||!v.base||!h.temp||h.day>v.day||
+      Object.keys(h).some(k=>!['day','favorite','itemName','base','temp','modifier','persona','party','takeaway','wantsSeat','oat','decaf','round'].includes(k))||
+      !validVisit(g,{...h,rating:v.rating},1))return false
+  }
   if(v.hosts!==undefined&&(!plain(v.hosts)||
     !Object.entries(v.hosts).every(([id,h])=>knownStaff(id)&&plain(h)&&integer(h.day,1,v.day)&&
       productId(g,h.item)&&integer(h.meetings,1,count)&&request(h.modifier)&&(h.check===undefined||h.check===true))||

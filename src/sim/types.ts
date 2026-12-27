@@ -138,6 +138,7 @@ export interface Preorder {
   until:number // last collection day, inclusive
 }
 export interface Order {
+  substitute?: true // accepted a different order when the usual wasn't available
   bar?: import('./barFlow').BarJob[] // reserved operations on this ticket
   preorder?:true
   concern?: import('./cupCheck').Concern
@@ -312,6 +313,7 @@ export interface CompanionCup {
   modifier:string
 }
 export interface Visit {
+  habit?: import('./usual').Habit
   round?: CompanionCup[] // excludes the lead, absent for identical rounds
   hosts?: Record<string,import('./familiar').Encounter>
   concern?: import('./cupCheck').Concern

@@ -1,3 +1,4 @@
+import {recall} from './usual'
 import {chooseRound,groupMinutes,portionsFor,upcharge} from './round'
 import {icedPreference,seasonalTaste} from './seasons'
 import { assignCompanions, departing, facePriority } from './party'
@@ -429,7 +430,8 @@ export function arrive(g: Game, tutorial = false): void {
   const onWay=g.approaching&&known.get(g.approaching)
   delete g.approaching
   const visitor=onWay ? {...onWay,previous:g.visits[onWay.name]} : customer(g)
-  const {name,previous}=visitor
+  const {name,previous:last}=visitor
+  const previous=last?recall(last):undefined
   const profile=profiles.find(p=>p.name===previous?.persona)??persona(g)
   if (g.orders.length >= 8 || (!tutorial && g.orders.length >= 4 && profile.patience < 20)) {
     walkAway(g, name, 'Long line', 'saw the line and kept walking.')
@@ -567,6 +569,8 @@ export function arrive(g: Game, tutorial = false): void {
       familiar&&previous.takeaway!==undefined&&previous.takeaway!==takeaway?
         (takeaway?'I’ll get it to go this time.':'I can stay for a bit today.'):
       changedRound?'My usual for me. We’ll change the other drinks today.':
+      familiar&&last?.habit&&last.favorite!==main.id?'Glad you’ve got the '+main.name+' again.':
+      familiar&&last?.habit?'Back to my regular order today.':
       familiar&&modifier===previous.modifier?'The usual, please!':
       regular?pick(g,['Good to see you again!','I’ll try something different today.','Back for another visit!']):
       main.category==='merch' ? pick(g,['This is a gift for a friend.', 'Could you leave the price off the gift?',
@@ -577,6 +581,7 @@ export function arrive(g: Game, tutorial = false): void {
       pick(g,profile.quotes)
   const patience=tutorial ? 60 : cents((profile.patience + (regular ? 3 : 0)) * (.87 + random(g)*.35))
   const order=beginTicket(g,visitor,profile.name,main,party,takeaway,quote,patience,round?.[0].qty)
+  if(changing||changedRound)order.substitute=true
   if(round)for(const line of round.slice(1))addLine(order,line.product,line.qty,line.modifier)
   order.wantsSeat=wantsSeat
   if(!takeaway){

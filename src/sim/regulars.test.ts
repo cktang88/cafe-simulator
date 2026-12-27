@@ -223,3 +223,48 @@ test('loading an old in-progress group ticket keeps the assigned guest’s perso
   assert.deepEqual(restored.visits.Ivy,{...prior,day:2,rating:restored.today.ratings[0]})
   assert(validateGame(restored))
 })
+
+test('a sold-out usual survives a fallback receipt, a reload and the next opening',()=>{
+  const g=regular('Decaf')
+  const latte=g.products.find(p=>p.id==='latte-hot')!
+  const alternative=g.products.find(p=>p.id==='lemonade-iced')!
+  latte.enabled=false
+  alternative.enabled=true
+  for(let day=2;day<=3;day++){
+    g.phase='open'
+    g.nextArrival=g.time+45
+    g.nextIncident=g.time+60
+    g.approaching='Ivy'
+    arrive(g)
+    const o=g.orders[0]
+    assert.equal(o.customer,'Ivy')
+    assert.equal(o.substitute,true)
+    assert.equal(o.items[0].productId,alternative.id)
+    assert(validateGame(g))
+    assert.equal(startOrder(g,o.id),null)
+    assert.equal(finishOrder(g,o.id,1),null)
+    assert.equal(serveOrder(g,o.id),null)
+    assert.equal(g.visits.Ivy.favorite,alternative.id)
+    assert.equal(g.visits.Ivy.habit?.favorite,'latte-hot')
+    assert.equal(g.visits.Ivy.habit?.modifier,'Decaf')
+    assert.equal(g.visits.Ivy.habit?.day,1)
+    assert(validateGame(g))
+    assert.equal(closeDay(g),null)
+    assert.equal(nextDay(g),null)
+  }
+  const copy=JSON.parse(JSON.stringify(g))
+  assert(validateGame(copy))
+  for(const bad of [{habit:{}},{day:99},{party:0},{favorite:'milk'},{temp:'iced'},{oat:'yes'}]){
+    const forged=structuredClone(copy)
+    Object.assign(forged.visits.Ivy.habit!,bad)
+    assert(!validateGame(forged))
+  }
+  for(const p of copy.products)p.enabled=p.id===latte.id
+  copy.seed=1
+  copy.approaching='Ivy'
+  arrive(copy)
+  assert.equal(copy.orders[0].items[0].productId,latte.id)
+  assert.equal(copy.orders[0].modifier,'Decaf')
+  assert.equal(copy.orders[0].substitute,undefined)
+  assert.doesNotMatch(copy.orders[0].quote,/usual, please|same again/i)
+})

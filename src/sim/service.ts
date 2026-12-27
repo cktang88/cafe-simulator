@@ -1,3 +1,4 @@
+import {rememberUsual} from './usual'
 import {barBatch,barBlocker,barPlan,stockIssue} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
 import {shiftStart,shiftEnd} from './callOut'
@@ -273,9 +274,12 @@ export function serveOrder(g: Game, id: string): Result {
     ...(order.concern?{concern:order.concern,remedy:order.remedy}:{}),
     topic:order.engaged?order.topic:prior?.topic,
     // Drink preferences outlast a visit for a pastry, souvenir or lemonade.
-    oat:!!own.oat||!!(prior?.oat&&!own.milk),
-    decaf:!!own.decaf||!!(prior?.decaf&&!own.beans),
+    // A signature drink may combine oat milk with whipped cream, or
+    // decaf beans with matcha. Don't infer a restriction from those.
+    oat:!!(own.oat&&(!own.cream||order.modifier==='Oat milk'))||!!(prior?.oat&&!own.milk),
+    decaf:!!(own.decaf&&(!own.matcha||order.modifier==='Decaf'))||!!(prior?.decaf&&!own.beans),
   }
+  if(!oldPickup)rememberUsual(order,prior,g.visits[order.customer])
   adjustReputation(g, (rating - g.reputation) * .024)
   settlePickup(g,order,rating)
   if (!order.takeaway) {
