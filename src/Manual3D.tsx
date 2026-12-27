@@ -67,7 +67,7 @@ export function Manual3D(props:Props) {
       }
       const release=()=>{if(lease)lease.release();else canvas.remove()}
       cleanup=release
-      const preview=prepViewport(canvas,props.quality,props.g.decor,lease?.renderer)
+      const preview=prepViewport(canvas,props.quality,props.g.decor,lease?.renderer,props.g.equipment)
       const lost=()=>fail()
       lease?.signal.addEventListener('abort',lost,{once:true})
       canvas.addEventListener('webglcontextlost',lost)
@@ -85,7 +85,7 @@ export function Manual3D(props:Props) {
       }
       let requested=-1,staged=-1,visible=-1,lastFrame=0,settled=false
       const prepare=async({product,order,g,index,step}:Props)=>{
-        const setup=await prepStep({product,order,brand:g.brand,detail:props.quality&&!preview.software},step)
+        const setup=await prepStep({product,order,brand:g.brand,equipment:g.equipment,detail:props.quality&&!preview.software},step)
         if(closed||requested!==index){clearShot(setup);return}
         await preview.stage(setup)
         if(closed||requested!==index)return

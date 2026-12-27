@@ -88,7 +88,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    const baking=applyAO(building,'mat/house.ao').catch(()=>false)
    block=street(g.day)
    root.add(waterStand(m,g,signs.watch),block,storefront(m,g,signs.watch),dressedShelves(m,g.brand))
-   const machine=place(root,enamel(stationLOD(l,makeBar(),'espresso'),m.design),barX,barY,0)
+   const machine=place(root,enamel(stationLOD(l,makeBar(g.equipment.espresso.level),'espresso'),m.design),barX,barY,0)
    place(root,stationLOD(l,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
    const [decor,small,display,windows,finish]=await Promise.all([furnish(g.decor.layout,m,g.decor.pieces,false,g.brand),props(m),retail(m,g),readWindows(),polish(machine,l.config),baking])
    steel=finish

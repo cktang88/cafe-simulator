@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {coffeeAnchors} from './barLayout'
 import {espressoSpout,espressoTrayY} from './barMachine'
 import {place,vec} from './build'
 import {updateDrink,drinkSurface} from './drink'
@@ -18,7 +19,7 @@ function teaTray(s:PrepShot,z:number,matcha=true) {
 }
 
 export const weigh:PrepStep=r=>{
-  const x=-.481,y=.108,z=.064
+  const x=coffeeAnchors(r.equipment?.espresso.level).grinder,y=.108,z=.064
   const s=shot('bar',[x,.145,z],[.088,.226,.273],[.214,.151])
   const basket=place(s.still,instrument('basket'),x,y,z)
   const ground=r.order.modifier==='Decaf'?0x703518:0x371b0a
@@ -27,7 +28,7 @@ export const weigh:PrepStep=r=>{
   bed.position.y+=.003
   const fall=grains(s.live,ground,298,.00084,.008)
   const source=vec(x,.144,.04)
-  s.dial=dial(s.still,'grinder',-.4805,.218,.0724)
+  s.dial=dial(s.still,'grinder',x+.0005,.218,.0724)
   s.pose=({time,fill,flow})=>{
     bed.scale.y=.12+.94*fill
     fall(source,bed.position.y+.012*bed.scale.y,time,flow)
@@ -36,7 +37,8 @@ export const weigh:PrepStep=r=>{
 }
 
 export const extract:PrepStep=r=>{
-  const {x,y,z}=espressoSpout
+  const {y,z}=espressoSpout
+  const x=coffeeAnchors(r.equipment?.espresso.level).group
   const p=r.product
   const shotOnly=p.temp==='iced'||p.base==='americano'
   const demitasse=shotOnly||p.base==='espresso'
@@ -65,7 +67,7 @@ export const extract:PrepStep=r=>{
 }
 
 export const steamMilk:PrepStep=r=>{
-  const x=.329,z=.206
+  const x=coffeeAnchors(r.equipment?.espresso.level).jug,z=.206
   const s=shot('bar',[x,.165,z],[.074,.282,.253],[.231,.174])
   s.carried='pitcher'
   const jug=place(s.live,instrument('pitcher'),x,.087,z,-.78)

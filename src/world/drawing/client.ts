@@ -8,8 +8,11 @@ import {walkInput} from '../walkInput'
 export type Properties=Frame & {
   g:Game;quality:boolean;onSpot:(target:Spot|null)=>void;setUnavailable:(value:boolean)=>void
 }
-function signature({view,g}:Properties){
-  return JSON.stringify(view==='stock'||view==='kitchen'?[g.decor.theme,g.decor.design,g.brand]:[g.decor,g.brand])
+// A machine installation changes the static meshes. Maintenance, orders
+// and stock change in place, so they must not discard the whole room.
+export function roomSignature({view,g}:Pick<Properties,'view'|'g'>){
+  return JSON.stringify(view==='stock'||view==='kitchen'?[g.decor.theme,g.decor.design,g.brand]:
+    [g.decor,g.brand,g.equipment.espresso.level,g.equipment.prep.level])
 }
 
 // One simulation in the browser. The renderer can skip intermediate
@@ -46,7 +49,7 @@ export function background(canvas:HTMLCanvasElement,current:()=>Properties,fallb
     try{
       const p=current(),view=p.view
       const newZone=view==='stock'||view==='kitchen'?view:'shop'
-      const stamp=signature(p)
+      const stamp=roomSignature(p)
       const frame=framing(p.g,p)
       const key=JSON.stringify([frame.view,frame.focus?.bay,frame.focus?.item,(frame.focus?.tray??-1)>=0,frame.explore,frame.speaker])
       if(zone!==newZone||setting!==stamp||position!==key){

@@ -84,7 +84,7 @@ function workbench(l:Lens,decor:Game['decor']) {
 
 // The static color and depth are photographed once per angle. During a
 // timing pass the GPU shades only the liquid, moving tool and active cup.
-export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game['decor'],renderer?:T.WebGLRenderer) {
+export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game['decor'],renderer?:T.WebGLRenderer,equipment?:Game['equipment']) {
   const l=new Lens(canvas,quality,renderer)
   let shot:PrepShot|undefined,disposed=false
   let mirror:Promise<Steel|undefined>|undefined
@@ -146,7 +146,7 @@ export function prepViewport(canvas:HTMLCanvasElement,quality:boolean,decor:Game
     shot=next
     const name=next.station
     if(name!=='wrap'&&!stations.has(name)){
-      const bar=name==='bar'?enamel(makeBar(),resolveDesign(decor.theme,decor.design)):makeTea()
+      const bar=name==='bar'?enamel(makeBar(equipment?.espresso.level),resolveDesign(decor.theme,decor.design)):makeTea()
       if(name==='bar')mirror=polish(bar,l.config)
       stations.set(name,bar)
       closeups.set(name,trimStation(bar,!l.software))

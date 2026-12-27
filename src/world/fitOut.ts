@@ -55,7 +55,7 @@ export function fitOut(lens:Lens,g:Game){
   const building=group(root)
   const shell=group(building),bar=group(building)
   const pantry=group(root),seats=group(root),plants=group(root),display=group(root),facade=group(root)
-  const machine=place(root,stationLOD(lens,makeBar(),'espresso'),barX,barY,0)
+  const machine=place(root,stationLOD(lens,makeBar(g.equipment.espresso.level),'espresso'),barX,barY,0)
   place(root,stationLOD(lens,makeTea(),'tea'),teaX,teaY,teaZ,Math.PI)
   let mirror:ReturnType<typeof polish>|undefined
   root.add(street(g.day))

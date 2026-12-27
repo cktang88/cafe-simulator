@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {Brand,Order,Product} from '../sim'
+import type {Brand,Game,Order,Product} from '../sim'
 import type {Step} from '../sim/preparation'
 import {dispose,shade,type Point} from './build'
 import type {CarriedTool} from './barGeometry'
@@ -14,6 +14,7 @@ export interface PrepRecipe {
   product:Product
   brand:Brand
   order:Pick<Order,'takeaway'|'modifier'>
+  equipment?:Game['equipment']
   detail:boolean
 }
 export interface Motion {

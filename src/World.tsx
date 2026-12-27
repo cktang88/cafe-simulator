@@ -1,7 +1,7 @@
 import {useRef,useEffect,useState} from 'react'
 import {MoveHorizontal} from 'lucide-react'
 import {sound} from './audio'
-import {background,type Properties as WorldProps} from './world/drawing/client'
+import {background,roomSignature,type Properties as WorldProps} from './world/drawing/client'
 import {art,Logo} from './Art'
 import type {Brand} from './sim'
 import type {venue} from './world/venue'
@@ -106,7 +106,7 @@ function LocalWorld(props:WorldProps){
  const current=useRef(props);current.current=props
  const owner=useRef<Promise<Venue|null>|null>(null)
  const zone=view==='stock'||view==='kitchen'?view:'shop'
- const stamp=JSON.stringify(zone==='shop'?[g.decor,g.brand]:[g.decor.theme,g.decor.design,g.brand])
+ const stamp=roomSignature(props)
  useEffect(()=>{
    const el=canvas.current!
    let closed=false
