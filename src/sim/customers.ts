@@ -1,3 +1,4 @@
+import {caffeinated,foodChoices,requiredChoice} from './foodChoices'
 import {recall} from './usual'
 import {chooseRound,groupMinutes,portionsFor,upcharge} from './round'
 import {icedPreference,seasonalTaste} from './seasons'
@@ -328,8 +329,8 @@ function customize(g:Game,order:Order,drink:Product):string {
   const qty=order.items[0].qty
   const a=portionsFor(drink,'',qty),roll=random(g)
   const left=(id:string)=>freeQty(g,id)-(order.ingredients[id]??0)
-  if(a.milk&&roll<.16&&left('oat')>=a.milk)return 'Oat milk'
-  if(a.beans&&roll<.24&&left('decaf')>=a.beans)return 'Decaf'
+  if(a.milk&&!a.cream&&roll<.16&&left('oat')>=a.milk)return 'Oat milk'
+  if(a.beans&&!caffeinated(drink)&&roll<.24&&left('decaf')>=a.beans)return 'Decaf'
   if(a.beans&&roll<.35&&left('beans')>=9*qty)return 'Extra shot'
   if(drink.temp==='iced'&&roll<.49)return 'Light ice'
   if(a.syrup&&roll<.6)return 'Half sweet'
@@ -426,6 +427,11 @@ function walkAway(g: Game, name: string, reason: LossReason, cause: string): voi
   recordLoss(g, reason, `${name} ${cause}`)
 }
 
+// Final seating leaves time to order, collect and have a short break.
+// Existing tables keep their original stay. The front door still takes
+// takeaway orders, pastries and retail through the posted closing time.
+export function lastSeating(g:Game){return g.closeHour*60-15}
+
 export function arrive(g: Game, tutorial = false): void {
   const onWay=g.approaching&&known.get(g.approaching)
   delete g.approaching
@@ -433,11 +439,19 @@ export function arrive(g: Game, tutorial = false): void {
   const {name,previous:last}=visitor
   const previous=last?recall(last):undefined
   const profile=profiles.find(p=>p.name===previous?.persona)??persona(g)
-  if (g.orders.length >= 8 || (!tutorial && g.orders.length >= 4 && profile.patience < 20)) {
+  const queue=g.orders.filter(o=>o.status==='waiting'&&o.paid===undefined).length
+  if (g.orders.length >= 8 || (!tutorial && queue >= 4 && profile.patience < 20)) {
     walkAway(g, name, 'Long line', 'saw the line and kept walking.')
     return
   }
-  const choice=(p:Product)=>previous?returningChoice(p,previous):''
+  // The opening lesson always uses a guest who can order the first
+  // listed recipe. Normal visits honor individual ingredient choices.
+  const diet=tutorial?undefined:foodChoices(name,previous)
+  const choice=(p:Product)=>{
+    const required=diet?requiredChoice(p,diet):''
+    if(required!=='')return required
+    return previous?returningChoice(p,previous):''
+  }
   const quantity=(p:Product)=>servings(g,p,choice(p))
   const menu=distinctRecipes(g.products.filter(p=>p.enabled&&quantity(p)>0),previous?.favorite)
   const drinks = menu.filter(p => p.temp)
@@ -453,7 +467,12 @@ export function arrive(g: Game, tutorial = false): void {
     if(reason==='Sold out')missedDrink(g,profile,previous,tolerance)
     walkAway(g,name,reason,changing?'left. “'+changing+'”':cause)
   }
-  if(!menu.length)return leave('Sold out','found the menu sold out.')
+  if(!menu.length){
+    if(g.products.some(p=>p.enabled&&choice(p)===null&&available(g,p)>0))
+      return leave('No drinks',diet?.skipNuts?'needed a choice without nuts.':diet?.skipDairy?
+        'needed a choice without dairy.':diet?.decaf?'couldn’t find a suitable decaf.':'couldn’t get an oat drink.')
+    return leave('Sold out','found the menu sold out.')
+  }
   if(!options.length)return leave('High prices','found the menu too expensive.')
 
   const partyRoll = random(g)
@@ -492,10 +511,15 @@ export function arrive(g: Game, tutorial = false): void {
   const count=familiar?previous.party??group:group
   const modifier=choice(main)!
   // One person can have the last matcha while their friend takes a latte.
-  // Decide the actual number of cups before booking adjacent chairs.
+  // Check every drink before booking any adjacent chairs.
   const round=main.temp&&count>1?chooseRound(g,name,profile.name,{product:main,modifier},count,
     distinctRecipes(g.products.filter(p=>p.enabled&&p.temp&&affordable(p)),previous?.favorite),p=>preference(g,profile,p),familiar?previous:undefined):undefined
-  const party=round?round.reduce((n,c)=>n+c.qty,0):main.category==='merch'?1:Math.min(count,quantity(main))
+  // Decide who is here before checking how many cups can be made. A
+  // group can switch drinks but never shrink to fit remaining stock.
+  if(round&&!round.length||main.category==='bakery'&&quantity(main)<count){
+    return leave('Sold out','couldn’t get enough for everyone.')
+  }
+  const party=main.category==='merch'?1:count
   const wantsSeat=main.category!=='merch'&&(familiar&&previous.takeaway!==undefined?
     previous.wantsSeat??!previous.takeaway:random(g)<profile.dineIn)
   const rule=g.house??defaultHouse
@@ -503,9 +527,37 @@ export function arrive(g: Game, tutorial = false): void {
   let seat=wantsSeat
   let context=''
   let action=intention(g,name,profile.name,party)
+  const minutes=g.closeHour*60-g.time
+  const tablesClosed=g.time>=lastSeating(g)
   const places=(room=g)=>assignSeats(room,party,action,'ordinary',sharesSmallTable(name,action))
   let chairs:string[]=[]
   if(main.category!=='merch'){
+    if(tablesClosed&&rule.service==='here')return walkAway(g,name,'No seating','arrived after the last seating.')
+    if(rule.service==='both'&&seat){
+      // The kiosk is visible from outside. A quick break can move to
+      // the sidewalk. Work sessions and friends looking to sit may pass.
+      const kiosk=!seats(g)
+      const shortVisit=minutes<(action==='laptop'?45:action==='read'?32:party>1?24:15)
+      if(tablesClosed||kiosk||shortVisit){
+        const firm=action==='laptop'?.68:action==='read'?.42:party>1?.28:.1
+        const stays=preferenceRoll(name,6021+g.day)
+        if(tablesClosed||kiosk){
+          if(!tutorial&&stays<firm)return walkAway(g,name,'No seating',tablesClosed?
+            'needed a table after the last seating.':'was looking for somewhere to sit.')
+          context=tablesClosed?'Closing soon? To go is fine.':'I’ll take it with me, then.'
+          seat=false
+        }else if(stays<firm){
+          action='break'
+          context='I’ll just stay a few minutes before you close.'
+        }else{
+          seat=false
+          context='No time to settle in. Could I get it to go?'
+        }
+      }
+    }else if(rule.service==='here'&&action==='laptop'&&minutes<45){
+      action='break'
+      context='I’ll keep my laptop packed. Just a quick break today.'
+    }
     if(rule.service==='takeaway'&&seat){
       if(!tutorial&&random(g)<(action==='laptop'?.89:party>1?.64:.46))
         return walkAway(g,name,'To go only',party>1?'wanted a table for the group.':'wanted to stay for a while.')
@@ -550,7 +602,7 @@ export function arrive(g: Game, tutorial = false): void {
     if(action==='laptop'&&!allowsLaptops(g))action='read'
     if(action==='call'&&rule.calls==='outside')action='phone'
     chairs=places()
-    if(!chairs.length||rule.service==='takeaway'||!tutorial&&random(g)<(inAHurry?.93:.54)){
+    if(tablesClosed||!chairs.length||rule.service==='takeaway'||!tutorial&&random(g)<(inAHurry?.93:.54)){
       missedStock(g,'cups')
       return walkAway(g,name,'No cups','needed a takeaway cup.')
     }
@@ -613,11 +665,11 @@ export function arrive(g: Game, tutorial = false): void {
   if (!tutorial) {
     const cashier = g.staff.some(e => e.role === 'cashier' && onDuty(g,e))
     if (main.temp) {
-      const picked=previous?.base?modifier:customize(g,order,main)
+      const picked=previous?.base||modifier?modifier:customize(g,order,main)
       // Keep this round distinct if a companion has already requested
       // this exact variation. Remembered drinks were grouped earlier.
       const duplicate=order.items.slice(1).some(i=>i.productId===main.id&&i.modifier===picked)
-      request(order,main,duplicate?'':picked)
+      request(order,main,duplicate?modifier:picked)
       const pastry = choose(food)
       if (pastry && random(g) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
         const share=party>1&&!takeaway&&preferenceRoll(name,g.day+330)<(profile.name==='Family'?.55:.39)

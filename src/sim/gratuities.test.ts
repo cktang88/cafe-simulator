@@ -4,7 +4,7 @@ import {decodeSave} from '../state'
 import {tradingTarget} from './business'
 import {cents} from './common'
 import {
-  cashChange, closeDay, createGame, finishOrder, hire, margin, nextDay,
+  cashChange, chooseEvent, closeDay, createGame, finishOrder, hire, margin, nextDay,
   openDay, serveOrder, spending, startOrder, teamTips, tick, validateGame, type Game,
 } from './index'
 
@@ -22,7 +22,12 @@ function breakfast() {
   assert.ok(owner>0)
   assert.equal(teamTips(g.today),0)
   assert.equal(g.money,cents(start+g.today.sales+owner))
-  tick(g,40)
+  // Tips are voluntary. Observe both workers serving tipped guests
+  // instead of binding either one's earnings to a particular walk-in.
+  for(let i=0;i<120&&!(g.today.staffTips?.jo&&g.today.staffTips?.mei);i++){
+    if(g.event)assert.equal(chooseEvent(g,g.event.options.findIndex(o=>!o.cost)),null)
+    tick(g,1)
+  }
   return {g,owner,start}
 }
 

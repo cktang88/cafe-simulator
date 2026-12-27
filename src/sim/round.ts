@@ -1,3 +1,4 @@
+import {caffeinated,foodChoices,requiredChoice} from './foodChoices'
 import {preferenceRoll,cents} from './common'
 import {bases} from './catalog'
 import {drinkStation,timeFactor} from './equipment'
@@ -41,14 +42,14 @@ export function portionsFor(p:Product,modifier:string,n=1){
 
 type Cup={product:Product; modifier:string}
 type Line=Cup & {qty:number}
-const forFamily=(p:Product)=>['lemonade','smoothie','herbal-tea','cocoa'].includes(p.base)
+const forFamily=(p:Product)=>['lemonade','smoothie','herbal-tea','cocoa'].includes(p.base)&&!caffeinated(p)
 
 // Use the same preference on later visits. Keep separate draws for the
 // choice of drink, strength and milk; no change to the next walk-in.
 function friendRequest(customer:string,member:number,p:Product){
   const r=preferenceRoll(customer,1459+member)
-  if(r<.11&&p.ingredients.beans)return 'Decaf'
-  if(r<.27&&p.ingredients.milk)return 'Oat milk'
+  if(r<.11&&p.ingredients.beans&&!caffeinated(p))return 'Decaf'
+  if(r<.27&&p.ingredients.milk&&!p.ingredients.cream)return 'Oat milk'
   if(r>.92&&p.ingredients.beans)return 'Extra shot'
   if(r>.82&&p.temp==='iced')return 'Light ice'
   if(r>.78&&p.ingredients.syrup)return 'Half sweet'
@@ -59,7 +60,7 @@ function friendRequest(customer:string,member:number,p:Product){
 // A single-person order never reaches this path. No phantom reservations
 // are visible to other tickets while a group is still deciding.
 export function chooseRound(g:Game,customer:string,persona:string,lead:Cup,party:number,
-  options:Product[],weight:(p:Product)=>number,usual?:Visit):Line[] {
+  options:Product[],weight:(p:Product)=>number,usual?:Visit,limit=Infinity):Line[] {
   const same=()=>[{...lead,qty:party}]
   if(party===1)return same()
   // "Two of my usual" stays a standing request. If a friend changes a
@@ -72,6 +73,7 @@ export function chooseRound(g:Game,customer:string,persona:string,lead:Cup,party
   const left=(id:string)=>stock[id]??=freeQty(g,id)
   const lines:Line[]=[]
   function canMake({product,modifier}:Cup,take=false){
+    if(product.price+upcharge(modifier)>limit)return false
     const existing=lines.find(c=>c.product===product&&c.modifier===modifier)
     const amounts=portionsFor(product,modifier)
     // Rounding an odd syrup dose happens once per batch.
@@ -88,21 +90,36 @@ export function chooseRound(g:Game,customer:string,persona:string,lead:Cup,party
   for(let member=1;member<party;member++){
     const previous=repeat?usual.round?.[member-1]:undefined
     const known=previous&&options.find(p=>p.id===previous.favorite)
-    if(previous&&known&&accepts(known,previous.modifier)&&canMake({product:known,modifier:previous.modifier},true))continue
-    if(together&&canMake(lead,true))continue
+    const old=previous&&g.products.find(p=>p.id===previous.favorite)
+    const food=foodChoices(customer+'#'+member,previous)
+    // A legacy receipt may predate per-cup preferences. An actual
+    // earlier purchase takes precedence over a generated trait.
+    if(old){
+      const bought=portionsFor(old,previous!.modifier)
+      if(bought.milk||bought.cream||bought.chips){
+        food.skipDairy=false
+        food.oat=previous?.modifier==='Oat milk'
+      }
+      if(bought.nuts||old.flavor==='hazelnut')food.skipNuts=false
+      if(bought.oat&&!bought.cream)food.oat=true
+      if(bought.decaf&&!bought.matcha)food.decaf=true
+    }
     const childChoice=family&&member===party-1
+    const fits=({product,modifier}:Cup)=>{
+      const need=requiredChoice(product,food)
+      return (need===''||need===modifier)&&(!childChoice||modifier!=='Extra hot')
+    }
+    if(previous&&known&&accepts(known,previous.modifier)){
+      const cup={product:known,modifier:previous.modifier}
+      if(fits(cup)&&canMake(cup,true))continue
+    }
+    if(together&&fits(lead)&&canMake(lead,true))continue
     const cups:Cup[]=[]
     for(const product of options){
-      const a=product.ingredients
-      let modifier=friendRequest(customer,member,product)
-      // An unavailable decaf or oat usual is not permission to swap in
-      // caffeine or dairy. A non-coffee or milk-free alternative is fine.
-      if(previous?.modifier==='Decaf'){
-        if(a.cold||a.chai||a.matcha||a.tea&&product.base!=='herbal-tea')continue
-        if(a.beans)modifier='Decaf'
-      }
-      if(previous?.modifier==='Oat milk'&&a.milk)modifier='Oat milk'
-      if(childChoice&&modifier==='Extra hot')modifier=''
+      const need=requiredChoice(product,food)
+      if(need===null)continue
+      let modifier=need||friendRequest(customer,member,product)
+      if(childChoice&&modifier==='Extra hot'||food.decaf&&modifier==='Extra shot')modifier=''
       if(canMake({product,modifier}))cups.push({product,modifier})
       else if(modifier&&modifier!=='Oat milk'&&modifier!=='Decaf'&&canMake({product,modifier:''}))
         cups.push({product,modifier:''})
@@ -119,9 +136,9 @@ export function chooseRound(g:Game,customer:string,persona:string,lead:Cup,party
     const choice=menu.find((_,i)=>(pick-=weights[i])<0)??menu[0]
     canMake(choice,true)
   }
-  if(!repeat&&lines.reduce((n,c)=>n+c.qty,0)<party&&
-     Object.entries(portionsFor(lead.product,lead.modifier,party)).every(([id,n])=>freeQty(g,id)>=n))return same()
-  return lines
+  // A companion can order something else. They cannot disappear or
+  // be handed an unsuitable drink when the last portion runs out.
+  return lines.reduce((n,c)=>n+c.qty,0)===party?lines:[]
 }
 
 export function recordRound(g:Game,o:Order):CompanionCup[]|undefined{
