@@ -1,5 +1,5 @@
 import {missed,waitPressure} from './checkout'
-import {acknowledgment,brief,familiarVoice,firstVoice,particularRequest} from './voice'
+import {acknowledgment,brief,familiarVoice,firstVoice,inPassing,particularRequest,pickupVoice,waitingVoice} from './voice'
 import {lineRequest} from './round'
 import {recognitionLine,remembers} from './familiar'
 import {onTheWay} from './phone'
@@ -157,16 +157,19 @@ export function guestLine(g:Game,o:Order):string{
   const concern=cupProblem(g,o,character(o)==='particular')
   if(concern)return spoken(concern)
   const elapsed=waitPressure(g,o)
-  if(elapsed>.86&&o.status==='ready')return 'Is that mine? I really need to get going.'
-  if(elapsed>.77)return o.takeaway?'Any idea how much longer?':'I’ve been waiting a while. Did my order go through?'
-  if(o.status==='ready')return o.party>1?'Is that everything for us?':'That’s me!'
-  if(o.status==='making'&&elapsed>.38)return o.takeaway?'I’ll wait by the pickup counter.':'I’ll just check on my table.'
+  if(o.status==='ready')return pickupVoice(g,o,elapsed>.86)
+  if(elapsed>.77)return waitingVoice(g,o,true)
+  if(o.pickupAt!==undefined)return o.answer??o.quote
   if(o.reply)return o.answer??o.quote
   if(o.status==='making'&&o.regular){
     const e=g.staff.find(p=>p.id===(o.till?.id??o.assigned))
     const kind=e&&remembers(g,o,e)
     if(e&&kind)return recognitionLine(e,kind,o)
   }
+  // Keep the words at the point of sale briefly. Once a guest has
+  // stepped aside, don't ask for payment or repeat the order again.
+  if(o.checkoutAt!==undefined||o.paid!==undefined&&g.time-o.paidAt!>=.85||
+      o.status==='making'&&elapsed>.38)return waitingVoice(g,o,false)
   return o.regular&&o.status==='waiting'?familiarVoice(g,o):o.quote
 }
 
@@ -191,15 +194,14 @@ export function satisfaction(o:Order):number{
 
 export function respond(g:Game,id:string,reply:Reply):Result{
   const o=g.orders.find(p=>p.id===id)
-  if(!o||o.reply||o.remedy||g.event||!replies.includes(reply))return 'This conversation has ended.'
+  if(!o||o.reply||o.remedy||onTheWay(g,o)||g.event||!replies.includes(reply))return 'This conversation has ended.'
   const trait=character(o)
   if(cupProblem(g,o,trait==='particular'))return 'The guest has a question about their drink.'
   const urgent=waitPressure(g,o)>.59
   let answer=''
   if(reply==='chat'){
-    if(urgent)answer='Sorry, I’m running out of time.'
-    else if(trait==='reserved')answer='I’m keeping to myself today, thanks.'
-    else if(hurry(o)&&trait!=='chatty'&&!o.regular)answer='I’d love to talk another time. I’m in a rush.'
+    if(urgent||trait==='reserved'||o.activity==='call'||hurry(o)&&trait!=='chatty'&&!o.regular)
+      answer=inPassing(g,o,urgent,trait==='reserved')
     else {
       const topic=subject(g,o)
       answer=topic[1]
@@ -225,7 +227,7 @@ export function respond(g:Game,id:string,reply:Reply):Result{
   o.answer=answer
   const response=urgent&&reply==='chat'?0:satisfaction(o)
   // Keep the absolute time to hand an introductory ticket to staff.
-  if(o.patience<52&&response>0)o.patience=cents(clamp(o.patience+response*7,1,52))
+  if(o.status==='waiting'&&o.paid===undefined&&o.checkoutAt===undefined&&o.patience<48&&response>0)o.patience=cents(clamp(o.patience+response*7,1,47.99))
   log(g,o.customer+' · “'+answer+'”')
   return null
 }

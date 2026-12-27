@@ -156,6 +156,137 @@ export function brief(g:Game,o:Order,hurried:boolean,reserved:boolean){
   return wording(g,o,lines,243)
 }
 
+
+// Immediacy depends on the situation, not just the guest's usual pace.
+// A quick exchange still has a natural ending when they have their hands
+// full or a phone to their ear.
+export function inPassing(g:Game,o:Order,urgent:boolean,reserved:boolean){
+  if(urgent&&o.status==='ready')return wording(g,o,[
+    'I’ve got to run. Thanks for this.', 'Can I grab mine? I’m cutting it close.',
+    'Thanks, I’ll catch you next time.', 'I’m late. Is that everything?',
+  ],716)
+  if(urgent)return wording(g,o,[
+    'Sorry, I’m running out of time.', 'I’m a little pressed for time, sorry.',
+    'Could we get my order sorted first?', 'Sorry, I’m watching the clock.',
+    'I’m running late. Another time?', 'Just the order for now, please.',
+  ],715)
+  if(o.activity==='call')return wording(g,o,[
+    'Sorry, I’ve got someone on the line.', 'One second, I’m still on this call.',
+    'I’d better get back to my call.', 'Sorry, can I catch you another time?',
+  ],714)
+  if(reserved)return wording(g,o,[
+    'I’m keeping to myself today, thanks.', 'I think I’ll have a quiet one today.',
+    'I’m a little talked out, if that’s okay.', 'Sorry, my mind’s somewhere else today.',
+    'I’ll let you get on. Thank you.', 'Another day, maybe. Thanks.',
+  ],628)
+  if(o.persona==='Commuter'&&o.takeaway)return wording(g,o,[
+    'Can I tell you next time? I’ve got a bus to catch.', 'I’ll fill you in on my way back.',
+    'I’m in a rush. My ride’s almost here.', 'Sorry, I’m watching for my bus.',
+    'I’ve got to make a connection. Next time?', 'I’m running for the train today, sorry.',
+  ],628)
+  if(o.persona==='Office run'&&o.party>1)return wording(g,o,[
+    'I’ve got a roomful of people waiting for these.', 'I’m due back at the meeting, sorry.',
+    'The group chat’s already asking where I am.', 'Sorry, I’m on coffee duty today.',
+    'I’m trying to get these back before the break ends.', 'I can tell you when I’m here on my own.',
+  ],739)
+  if(o.persona==='Shift worker')return wording(g,o,[
+    'I’m halfway through my break already.', 'Next time. Someone’s covering for me.',
+    'I’ve got to clock back in, sorry.', 'I’ll have more time on my day off.',
+  ],717)
+  return wording(g,o,[
+    'I’d love to talk another time. I’m in a rush.', 'Sorry, I’m just passing through.',
+    'I’m in a rush. Another time?', 'I can’t stop today, sorry.',
+    'I’m running between things today.', 'I’ll have to tell you next time.',
+  ],628)
+}
+
+export function waitingVoice(g:Game,o:Order,late:boolean){
+  if(o.checkoutAt!==undefined)return wording(g,o,o.party>1?[
+    'All together, please.', 'I’ll get this one.', 'Just one payment for us.',
+  ]:[
+    'I’ve got my card here.', 'Let me get my wallet.', 'Can I tap here?', 'One second, I’m getting my card.',
+  ],812)
+  if(o.paid===undefined&&o.pickupAt===undefined&&o.status==='waiting'){
+    if(late)return wording(g,o,[
+      'Any idea how much longer?', 'I’ve been waiting a while. Am I next?',
+      'How much longer is the wait?', 'Is this where I should be waiting to order?',
+    ],813)
+    return o.quote
+  }
+  if(o.pickupAt!==undefined&&!late)return o.quote
+  if(late)return wording(g,o,[
+    'Do you know how far back my order is?', 'Could you check on mine when you get a second?',
+    'I’ve been waiting here a while. Is mine coming up?', 'How much longer do you think it’ll be?',
+    'I just wanted to check I didn’t miss my name.', 'Could you see where mine is in the queue?',
+  ],814)
+  if(o.activity==='phone'||o.activity==='call')return wording(g,o,[
+    'I’ll be right here, thanks.', 'I’ll be right here. Let me check something.',
+    'Just letting them know where I am.', 'I’ll listen out for my name.',
+  ],815)
+  if(o.takeaway)return wording(g,o,[
+    'I’ll be over by the pickup counter.', 'I’ll step out of the way.',
+    'Thanks. I’ll listen out for my name.', 'I’ll wait over here.',
+    'Let me get out of the line.', 'Thanks, I’ll keep an eye out.',
+  ],816)
+  return wording(g,o,[
+    'I’ll keep an eye on my table.', 'I’ll be just over here.', 'Thanks, I’ll wait at the end.',
+    'I’ll come back when you call.', 'I’ll let the next person through.', 'I’ll wait over here, thanks.',
+  ],817)
+}
+
+export function pickupVoice(g:Game,o:Order,late:boolean){
+  const p=g.products.find(p=>p.id===o.items[0].productId)
+  if(o.pickupAt!==undefined){
+    if(p?.category==='merch')return 'I’m here for the three gifts. Where do I pay?'
+    if(p?.category==='bakery')return 'Those are our three from the phone order. Thanks!'
+    return 'I called about three matchas. Can I pay here?'
+  }
+  if(late)return wording(g,o,[
+    'That’s mine. I was starting to worry.', 'Thanks, I thought I’d missed the call.',
+    'That’s me. It’s been a bit of a wait.', 'Yes, I’ve been waiting over there.',
+  ],842)
+  if(o.preorder)return wording(g,o,[
+    'The three for our meeting? Thank you.', 'Great. The team will be happy.',
+    'That’s my morning pickup.', 'All three. Wonderful, thank you.',
+  ],843)
+  if(p?.category==='merch')return wording(g,o,[
+    'Perfect, I love that print.', 'I can carry that. Thank you.', 'That’s mine, thanks.',
+    'I’m glad I came in today.', 'I’ve had my eye on that design.',
+  ],844)
+  if(p?.category==='bakery')return wording(g,o,[
+    'That smells lovely.', 'That’s mine. Thank you!', 'I’m going to enjoy this.',
+    'Thank you, it looks even better up close.',
+  ],845)
+  if(o.party>1){
+    if(o.items[0].qty<o.party){
+      const mod=o.modifier||o.items.find(item=>item.modifier)?.modifier
+      const detail=mod==='Decaf'?'Which one is the decaf?':mod==='Oat milk'?'Which one has oat milk?':
+        mod==='Extra shot'?'Which one has the extra shot?':mod==='Half sweet'?'Which is the half-sweet one?':
+        mod==='Extra hot'?'Which one is extra hot?':undefined
+      if(detail&&preferenceRoll(o.customer,g.day+142)<.51)return detail
+    }
+    return wording(g,o,o.takeaway?[
+      'That’s us. I’ve got them.', 'Give me a second to pick these up.',
+      'I’ll take the whole order. Thanks.', 'Is that everything for us?', 'Thanks, they’re waiting on me.',
+    ]:[
+      'That’s our table, thanks.', 'I’ll take these over.', 'That’s us!', 'Is that everything for us?',
+      'I’ll let them know it’s ready.', 'Here, I can take those.',
+    ],846)
+  }
+  if(o.regular&&o.modifier&&preferenceRoll(o.customer,g.day+341)<.44){
+    if(o.modifier==='Decaf')return 'Mine’s decaf, right? Thanks.'
+    if(o.modifier==='Oat milk')return 'The oat one? That’s mine.'
+  }
+  if(o.activity==='phone'||o.activity==='call')return wording(g,o,[
+    'Sorry, yes! That’s me.', 'Hang on, my order’s up.', 'Thanks, I heard you.', 'Just a sec. That’s mine.',
+  ],847)
+  if(p?.temp==='iced'&&g.weather==='Heat')return 'Oh, that looks good. Thank you.'
+  return wording(g,o,[
+    'That’s me!', 'Right here. Thanks!', 'Oh, lovely. That’s mine.', 'Yes, thank you.',
+    'That’s mine, thanks.', 'Here I am.', 'I’ve got it. Thanks!', 'Right here.',
+  ],848)
+}
+
 export function particularRequest(g:Game,o:Order):string|undefined{
   if(requests[o.modifier])return wording(g,o,requests[o.modifier],39)
   const here=!o.takeaway
