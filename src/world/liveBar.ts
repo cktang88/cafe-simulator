@@ -50,6 +50,28 @@ function ribbons(parent:T.Group){
   }
 }
 
+// Amber light bounces off the crema onto the inside of the shell.
+// Bake the gradients into the vessel vertices when its profile first
+// appears, including the small pocket where the cup meets its saucer.
+function cupLight(wall:T.Group,shell:T.MeshStandardMaterial,lip:number,base:number,saucer:boolean){
+  shell.vertexColors=true
+  wall.traverse(m=>{
+    if(!(m instanceof T.Mesh)||m.material!==shell)return
+    const {position:p,normal:n}=m.geometry.attributes
+    const tint=new T.Float32BufferAttribute(new Float32Array(p.count*3),3)
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+      const radius=Math.hypot(x,z)
+      const inward=-(x*n.getX(i)+z*n.getZ(i))/Math.max(.001,radius)
+      const warmth=T.MathUtils.smoothstep(inward,.08,.66)*(.29+.71*(1-y/lip))
+      const occluded=saucer&&y<.012?1-T.MathUtils.smoothstep(radius,base,base+.036):0
+      const light=(1-.53*occluded)*(1-.55*warmth)
+      tint.setXYZ(i,light,light*(1-.43*warmth),light*(1-.71*warmth))
+    }
+    m.geometry.setAttribute('color',tint)
+  })
+}
+
 // A small service mesh per vessel shape. Keep this out of the frozen
 // counter pass so the floor view never needs a new shadow or room bake
 // for each pump stroke. Liquid rises to the shot line before milk goes in.
@@ -65,29 +87,34 @@ function receivingCup(parent:T.Group,g:Game,p:Product,toGo:boolean,single:boolea
   const lip=profile.rim*.001,floor=profile.floor*.001
   if(paper){
     // Keep the paper taper inside the 0.83 mm offset of the printed seal.
-    lathe(wall,shell,[[0,.001],[base,0],[base+.00045,floor],[rim+.00045,lip],
-      [rim+.002,lip-.002],[rim+.002,lip-.0008],[rim,lip],[rim,lip-.004],[base,floor],[0,floor]],32)
+    lathe(wall,shell,[[0,.001],[base,0],[base+.00045,floor],[rim+.00045,lip-.003],
+      [rim+.002,lip-.003],[rim+.0026,lip-.0014],[rim+.002,lip],[rim+.0007,lip+.0003],
+      [rim,lip-.001],[rim,lip-.004],[(rim+base)*.5,(lip+floor)*.5],[base,floor],[0,floor]],36)
     seal=labelCup(root,profile,g.brand,seal)
   }else{
     const edge=profile.saucer*.001
-    if(edge)lathe(wall,shell,[[0,0],[base+.006,0],[edge,.012],[edge-.002,.016],
-      [edge*.65,.007],[base+.004,.005],[0,.005]],28)
+    if(edge)lathe(wall,shell,[[0,.002],[base+.006,.002],[base+.007,0],[base+.012,0],
+      [base+.013,.002],[edge*.78,.006],[edge-.005,.011],[edge-.001,.013],[edge,.014],
+      [edge-.001,.016],[edge-.003,.016],[edge*.76,.009],[base+.013,.007],
+      [base+.009,.007],[base+.007,.005],[0,.005]],40)
     lathe(wall,shell,[[0,edge?.004:0],[base+.002,edge?.004:0],[base+.004,floor],
       [profile.radius(.46)*.001+.004,lip*.51],[rim+.004,lip-.009],[rim+.003,lip],
-      [rim+.001,lip+.0006],[rim,lip-.004],[base,floor],[0,floor]],28)
+      [rim+.001,lip+.0006],[rim,lip-.004],[(rim+base)*.5,(lip+floor)*.5],[base,floor],[0,floor]],36)
     line(wall,shell,[[rim,.8*lip,0],[rim+.017,.82*lip,0],[rim+.022,.61*lip,0],
-      [rim+.016,.4*lip,0],[base+.002,.33*lip,0]],.004,6,9)
+      [rim+.016,.4*lip,0],[base+.002,.33*lip,0]],.0043,8,19)
     batch(wall)
   }
+  cupLight(wall,shell,lip,base,!!profile.saucer)
   if(canPaint()){
     // At a shallow camera angle the foot can hide the center of the
     // shadow. Block the LED pool right up to the actual saucer rim and
     // soften its edge over the surrounding slats.
     const span=Math.max(profile.saucer*.001,base+.004)
-    const shadow=shade(root,.002,.00023,-.002,2.97*span,2.79*span,.94,.73)
+    const foot=profile.saucer?base+.017:base+.007
+    const shadow=shade(root,.002,.00023,-.002,3.14*foot,2.98*foot,.95,.72)
     shadow.name='Tray contact'
     const reach=span+.044
-    shade(root,.006,.00008,.003,reach*2.52,reach*2.27,.57,.52)
+    shade(root,.006,.00008,.003,reach*2.41,reach*2.18,.63,.48)
   }
   root.name=paper?'Branded takeaway':transfer?'Transfer cup':'Porcelain'
   const crema=mat(0xb05b26,.32)

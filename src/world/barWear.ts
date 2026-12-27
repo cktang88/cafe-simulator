@@ -36,6 +36,30 @@ function residue(){
       pixels[index]=Math.max(pixels[index],Math.round(255*Math.max(fill,ring)*strength))
     }
   }
+  // The fourth channel is a single 19 cm patch of splashback. Coffee
+  // spits in fans around the spout, with a few fine trails dragged down
+  // by gravity. A wiped area separates the denser small islands.
+  for(let i=3;i<pixels.length;i+=4)pixels[i]=0
+  for(let group=0;group<9;group++){
+    const x=46+random()*154,y=21+random()**2*129
+    const angle=(x-123)*.0022
+    const count=5+Math.floor(11*random())
+    for(let drop=0;drop<count;drop++){
+      const a=x+33*(random()-.5),b=y+38*(random()-.5)
+      const size=.38+random()**3*1.97
+      const trail=drop===0?2+13*random():.82*random()
+      const opacity=.33+random()*.51
+      for(let j=-Math.ceil(trail+size+1);j<=size+1;j++)for(let k=-5;k<=5;k++){
+        const z=Math.min(0,Math.max(j,-trail))
+        const r=Math.sqrt((k-angle*z)**2+(j-z)**2)
+        const duty=trail>3?.19+.81*Math.min(1,1+z/trail)**4:.96
+        const u=Math.floor(a)+k,v=Math.floor(b)+j
+        const d=(u+v*n)*4+3
+        const bead=1-T.MathUtils.smoothstep(r,.6*size*duty,size*duty+.84)
+        if(d>0&&d<pixels.length)pixels[d]=Math.max(pixels[d],Math.round(bead*opacity*255))
+      }
+    }
+  }
   const texture=new T.DataTexture(pixels,n,n)
   texture.magFilter=T.LinearFilter
   texture.minFilter=T.LinearMipmapLinearFilter
@@ -76,7 +100,7 @@ const surface=/* glsl */`
         chalk=.29+.88*cup;
         dust=.57*center;
       }else if(abs(s.z)<.009&&s.y>.08&&s.y<.29&&across<.334+serviceState.y){
-        stain=.57*center*(1.-smoothstep(.084,.186,s.y));
+        stain=.68*center*(1.-smoothstep(.115,.234,s.y));
         chalk=.21*(1.-smoothstep(.109,.212,s.y));
       }else if(s.y>.211&&s.y<.295&&s.z>.061&&s.z<.193){
         stain=center*.61;
@@ -93,11 +117,12 @@ const surface=/* glsl */`
     // Droplets bead on horizontal steel. A faint tail stretches the
     // wet ones down the rear panel under the spouts.
     bool rear=serviceState.w<.5&&abs(s.z)<.009&&s.y>.084;
-    if(rear)uv*=vec2(1.43,1.18);
-    vec3 marks=texture2D(servicePattern,uv/.19).rgb;
+    if(rear)uv=vec2(s.x*.86,s.y-.076+.011*cos(s.x*19.));
+    vec4 pattern=texture2D(servicePattern,uv/.19);
+    vec3 marks=pattern.rgb;
     if(rear&&stain>.0){
-      float trail=texture2D(servicePattern,(uv+vec2(.0002,.0022))/.19).r;
-      marks.r=max(marks.r,.32*trail);
+      float streak=smoothstep(.025,.18,abs(s.x+.13));
+      marks.r=mix(.18*marks.r,.03*marks.r,streak)+.96*pattern.a;
     }
     float site=clamp(marks.r*stain*1.48+marks.b*dust*.75,0.,1.);
     float scale=clamp(chalk*(.11+marks.g*1.45),0.,1.);
