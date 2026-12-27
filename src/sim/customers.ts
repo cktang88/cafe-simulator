@@ -1,3 +1,4 @@
+import {drinkIntent} from './drinkIntent'
 import {caffeinated,foodChoices,requiredChoice} from './foodChoices'
 import {recall} from './usual'
 import {chooseRound,groupMinutes,portionsFor,upcharge} from './round'
@@ -219,8 +220,11 @@ function persona(g: Game): Persona {
   const office = g.campaigns.some(c => c.id === 'office')
   const morning = hour < 10
   const weekend = (g.day - 1) % 7 >= 5
-  return weighted(g, profiles, profile => {
-    switch (profile.name) {
+  // People can see a walk-up counter from the street. More trade is
+  // from passers-by, fewer visits are planned around a long stay.
+  const kiosk=!seats(g)
+  const weight=(name:string)=>{
+    switch (name) {
       case 'Commuter': return morning && !weekend ? 5 : .45
       case 'Office run': return (office ? (officeHour(hour) ? 4 : 1.7) : 1) * (weekend || hour > 17 ? .2 : 1)
       case 'Family': return weekend || hour >= 14 ? 1.6 : .5
@@ -229,7 +233,8 @@ function persona(g: Game): Persona {
       case 'Shift worker': return hour < 8 || hour >= 17 ? 1.5 : .6
       default: return 1
     }
-  })!
+  }
+  return weighted(g,profiles,p=>weight(p.name)*(kiosk?1-.9*p.dineIn:1))!
 }
 
 function customer(g: Game, at=g.time) {
@@ -374,10 +379,10 @@ function servings(g:Game,p:Product,modifier:string|null){
   return Math.min(...Object.entries(a).map(([id,qty])=>Math.floor(freeQty(g,id)/qty+1e-7)))
 }
 
-function usualProblem(g:Game,v:Visit,tolerance:number){
+function usualProblem(g:Game,v:Visit,affordable:(p:Product)=>boolean){
   const p=g.products.find(p=>p.id===v.favorite)
   if(!p?.enabled)return 'My usual is off the menu.'
-  if(p.price>p.suggested*tolerance)return 'My usual is over budget today.'
+  if(!affordable(p))return 'My usual is over budget today.'
   if(v.oat&&freeQty(g,'oat')<(p.ingredients.oat||p.ingredients.milk||0))return 'No oat milk today?'
   if(v.decaf&&freeQty(g,'decaf')<(p.ingredients.decaf||p.ingredients.beans||0))return 'No decaf today?'
   return 'My usual sold out already?'
@@ -403,13 +408,13 @@ function missedStock(g:Game,id:string){
 // The guest never placed a ticket. Record a bottleneck only where one
 // pack would actually restore an affordable option. Prefer a usual order
 // and use the same preferences as the menu without another random draw.
-function missedDrink(g:Game,profile:Persona,previous:Visit|undefined,tolerance:number){
+function missedDrink(g:Game,profile:Persona,previous:Visit|undefined,choice:(p:Product)=>string|null,wants:(p:Product)=>boolean){
   const needsCup=g.house?.service==='takeaway'||!seats(g)
   if(needsCup&&!freeQty(g,'cups'))return
   let best=0,item=''
   for(const p of g.products){
-    if(!p.enabled||!p.temp||p.price>p.suggested*tolerance)continue
-    const modifier=previous?returningChoice(p,previous):''
+    if(!p.enabled||!p.temp||!wants(p))continue
+    const modifier=choice(p)
     if(modifier===null)continue
     const recipe=portionsFor(p,modifier)
     const missing=Object.entries(recipe).filter(([id,qty])=>freeQty(g,id)<qty)
@@ -452,28 +457,41 @@ export function arrive(g: Game, tutorial = false): void {
     if(required!=='')return required
     return previous?returningChoice(p,previous):''
   }
+  // This visitor's reason for stopping and spending limit are independent
+  // of stock. Selling out of coffee won't turn the whole line into tea drinkers.
+  const tolerance=Math.max(tutorial?1.16:0,priceTolerance(profile.budget,random(g)))
+  const intent=drinkIntent(g,name,profile.name,tolerance)
+  const limit=tutorial?Infinity:intent.drink
+  const affordable=(p:Product)=>{
+    if(p.price/p.suggested>tolerance)return false
+    if(tutorial)return true
+    if(!p.temp)return p.price<=(p.category==='merch'?intent.gift:intent.meal)
+    return cents(p.price+upcharge(choice(p)??''))<=limit
+  }
+  const interest=(p:Product)=>tutorial||!p.temp||p.id===previous?.favorite?1:
+    p.id===last?.favorite&&last.rating>=4?.8:intent.interest(p)
+  const wants=(p:Product)=>affordable(p)&&interest(p)>0
   const quantity=(p:Product)=>servings(g,p,choice(p))
   const menu=distinctRecipes(g.products.filter(p=>p.enabled&&quantity(p)>0),previous?.favorite)
   const drinks = menu.filter(p => p.temp)
   const bakes = menu.filter(p => p.category === 'bakery')
   const merch = menu.filter(p => p.category === 'merch')
-  // The opening visitor gives a new café some leeway, but still has a budget.
-  const tolerance = Math.max(tutorial?1.16:0,priceTolerance(profile.budget,random(g)))
-  const affordable = (p: Product) => p.price / p.suggested <= tolerance
-  const options = menu.filter(affordable)
-  const favorite=options.find(p=>p.id===previous?.favorite)
-  const changing=previous&&!favorite?usualProblem(g,previous,tolerance):''
+  const favorite=menu.find(p=>p.id===previous?.favorite&&affordable(p))
+  const changing=previous&&!favorite?usualProblem(g,previous,affordable):''
   const leave=(reason:LossReason,cause:string)=>{
-    if(reason==='Sold out')missedDrink(g,profile,previous,tolerance)
+    if(reason==='Sold out')missedDrink(g,profile,previous,choice,wants)
     walkAway(g,name,reason,changing?'left. “'+changing+'”':cause)
   }
+  const unsuitable=()=>leave('No drinks',diet?.skipNuts?'needed a choice without nuts.':diet?.skipDairy?
+    'needed a choice without dairy.':diet?.decaf?'couldn’t find a suitable decaf.':'couldn’t get an oat drink.')
   if(!menu.length){
-    if(g.products.some(p=>p.enabled&&choice(p)===null&&available(g,p)>0))
-      return leave('No drinks',diet?.skipNuts?'needed a choice without nuts.':diet?.skipDairy?
-        'needed a choice without dairy.':diet?.decaf?'couldn’t find a suitable decaf.':'couldn’t get an oat drink.')
+    if(g.products.some(p=>p.enabled&&choice(p)===null&&available(g,p)>0))return unsuitable()
+    const wanted=g.products.filter(p=>p.enabled&&p.temp&&interest(p)>0&&choice(p)!==null)
+    if(!wanted.length&&g.products.some(p=>p.enabled&&p.temp))return leave('No drinks',intent.reason)
+    if(wanted.length&&!wanted.some(affordable))return leave('High prices','found the menu too expensive.')
     return leave('Sold out','found the menu sold out.')
   }
-  if(!options.length)return leave('High prices','found the menu too expensive.')
+  if(!menu.some(affordable))return leave('High prices','found the menu too expensive.')
 
   const partyRoll = random(g)
   const group = tutorial ? 1 : partyRoll < profile.group ? (partyRoll < profile.group*.25 ? 3 : 2) : 1
@@ -481,10 +499,10 @@ export function arrive(g: Game, tutorial = false): void {
   // before choosing a product so a long drink menu doesn't crowd out
   // people buying a gift, picking up breakfast or returning for a pastry.
   const food=bakes.filter(affordable),gifts=merch.filter(affordable)
-  const beverages=drinks.filter(affordable)
+  const beverages=drinks.filter(wants)
   const rack=giftDisplay(g,gifts)
   const choose = (options: Product[]) => weighted(g,options,p=>
-    preference(g,profile,p,previous?.favorite)*(p.category==='merch'?rack.attention(p):1))
+    preference(g,profile,p,previous?.favorite)*(p.category==='merch'?rack.attention(p):interest(p)))
   function purpose() {
     if(tutorial)return beverages.find(p=>p.id==='latte-hot')??choose(beverages)??choose(food)??choose(gifts)
     if(favorite&&random(g)<(favorite.temp?.71:favorite.category==='bakery'?.52:.16))return favorite
@@ -503,9 +521,13 @@ export function arrive(g: Game, tutorial = false): void {
   }
   const main=purpose()
   if(!main){
-    if(drinks.length)return leave('High prices','decided the drinks were outside their budget.')
-    if(g.products.some(p=>p.enabled&&p.temp))return leave('Sold out','couldn’t get a drink before they sold out.')
-    return leave('No drinks','wanted a drink, but none were on the menu.')
+    if(drinks.some(p=>interest(p)>0))return leave('High prices','decided the drink was outside their budget.')
+    const offered=g.products.filter(p=>p.enabled&&p.temp)
+    if(!offered.length)return leave('No drinks','wanted a drink, but none were on the menu.')
+    if(offered.some(p=>wants(p)&&choice(p)!==null))return leave('Sold out','found their drink sold out.')
+    if(offered.some(p=>interest(p)>0&&choice(p)===null&&available(g,p)>0))return unsuitable()
+    if(!drinks.length)return leave('Sold out','couldn’t get a drink before they sold out.')
+    return leave('No drinks',intent.reason)
   }
   const familiar=previous?.favorite===main.id
   const count=familiar?previous.party??group:group
@@ -513,7 +535,8 @@ export function arrive(g: Game, tutorial = false): void {
   // One person can have the last matcha while their friend takes a latte.
   // Check every drink before booking any adjacent chairs.
   const round=main.temp&&count>1?chooseRound(g,name,profile.name,{product:main,modifier},count,
-    distinctRecipes(g.products.filter(p=>p.enabled&&p.temp&&affordable(p)),previous?.favorite),p=>preference(g,profile,p),familiar?previous:undefined):undefined
+    distinctRecipes(g.products.filter(p=>p.enabled&&p.temp&&p.price/p.suggested<=tolerance),previous?.favorite),
+    p=>preference(g,profile,p),previous,limit):undefined
   // Decide who is here before checking how many cups can be made. A
   // group can switch drinks but never shrink to fit remaining stock.
   if(round&&!round.length||main.category==='bakery'&&quantity(main)<count){
@@ -669,11 +692,13 @@ export function arrive(g: Game, tutorial = false): void {
       // Keep this round distinct if a companion has already requested
       // this exact variation. Remembered drinks were grouped earlier.
       const duplicate=order.items.slice(1).some(i=>i.productId===main.id&&i.modifier===picked)
-      request(order,main,duplicate?modifier:picked)
+      request(order,main,duplicate||cents(main.price+upcharge(picked))>limit?modifier:picked)
       const pastry = choose(food)
       if (pastry && random(g) < profile.pastry + (cashier ? .1 : 0) + (pastry.special ? .12 : 0)) {
         const share=party>1&&!takeaway&&preferenceRoll(name,g.day+330)<(profile.name==='Family'?.55:.39)
-        addLine(order, pastry, share?1:Math.min(available(g,pastry), party))
+        const affordable=Math.floor((party*intent.meal-order.total+1e-7)/pastry.price)
+        const count=Math.min(affordable,available(g,pastry),share?1:party)
+        if(count>0)addLine(order,pastry,count)
       }
     }
     const souvenir = choose(gifts)

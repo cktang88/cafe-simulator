@@ -40,14 +40,16 @@ test('a guest after final seating can collect a drink but cannot book a table',(
 
 test('a group either gets a whole round or goes elsewhere when stock runs low',()=>{
   const g=createGame(53)
-  for(const p of g.products)editProduct(g,p.id,{enabled:p.id==='espresso-hot'})
+  // Walt comes in for tea in this neighborhood. Give his family
+  // enough for two cups in one shop, but just one cup in its twin.
+  for(const p of g.products)editProduct(g,p.id,{enabled:p.id==='black-tea-hot'})
   openDay(g)
   const first=g.orders[0]
   assert.equal(startOrder(g,first.id),null)
   assert.equal(finishOrder(g,first.id,1),null)
   assert.equal(serveOrder(g,first.id),null)
   const short=structuredClone(g)
-  consume(short,{beans:short.inventory.beans.qty-18,decaf:short.inventory.decaf.qty})
+  consume(short,{tea:short.inventory.tea.qty-4})
   tick(g,20.01)
   tick(short,20.01)
   assert.equal(g.orders[0].customer,'Walt')
@@ -56,7 +58,7 @@ test('a group either gets a whole round or goes elsewhere when stock runs low',(
   assert.equal(short.orders.length,0)
   assert.equal(short.today.lostByReason['Sold out'],1)
   assert.match(short.log[0].text,/Walt .*everyone/)
-  assert.equal(short.inventory.beans.qty,18)
+  assert.equal(short.inventory.tea.qty,4)
   assert.ok(validateGame(short))
 })
 

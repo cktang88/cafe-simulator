@@ -21,10 +21,16 @@ test('a sole blocker on a stocked board records one possible recovery per lost o
   for(let i=0;i<5;i++)arrive(g)
   assert.notEqual(g.seed,seed)
   assert.equal(g.today.lost,5)
-  assert.deepEqual(g.today.stockMisses,{milk:5})
+  // A guest seeking a different drink would still have left with
+  // fresh milk. Only shortages that cost a plausible sale count.
+  const missed=g.today.lostByReason['Sold out']!
+  const passed=g.today.lostByReason['No drinks']!
+  assert.ok(missed>0&&passed>0)
+  assert.equal(missed+passed,g.today.lost)
+  assert.deepEqual(g.today.stockMisses,{milk:missed})
   assert.ok(validateGame(g))
   assert.ok(validateGame({...g,today:{...g.today,stockMisses:undefined}}))
-  for(const bad of [{milk:6},{milk:1.3},{cups:1},{flour:3,milk:4},{imaginary:1},[]]){
+  for(const bad of [{milk:missed+1},{milk:6},{milk:1.3},{cups:1},{flour:3,milk:4},{imaginary:1},[]]){
     assert.equal(validateGame({...g,today:{...g.today,stockMisses:bad}}),false)
   }
 })
