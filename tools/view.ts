@@ -22,6 +22,11 @@ async function inspect(){
    const view=['bar','tea','stock','kitchen'].includes(mode)?mode as View:'floor'
    if(['fern','walnut'].includes(mode))g.decor.theme=mode
    if(mode in collections)g.decor.design=collections[mode as keyof typeof collections].design
+   if((view==='bar'||view==='tea')&&['1','2','3'].includes(angle)){
+     const machine=g.equipment[view==='bar'?'espresso':'prep']
+     machine.level=Number(angle)-1
+     if(slot==='service')machine.condition=28
+   }
    if(service)openDay(g)
    const r=await room(lens,g,view)
    aim(lens,view,service)

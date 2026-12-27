@@ -62,6 +62,12 @@ export function CupPreview({brand}:{brand:Brand}){
      </span>}
  </div>
 }
+function stillFor({view,g}:WorldProps){
+ if(view==='floor')return art(g.decor.theme)
+ const level=view==='bar'?g.equipment.espresso.level:view==='tea'?g.equipment.prep.level:0
+ return art(level?view+'-'+(level+1):view)
+}
+
 // A canvas transferred to a worker cannot acquire another GL context.
 // Remount a fresh canvas for quality changes or a fallback on context loss.
 export function World(props:WorldProps){
@@ -72,7 +78,7 @@ export function World(props:WorldProps){
  const {setUnavailable}=props
  useEffect(()=>{if(!enabled)setUnavailable(true)},[enabled,setUnavailable])
  if(!enabled){
-   const still=art(props.view==='floor'?props.g.decor.theme:props.view)
+   const still=stillFor(props)
    return <div className="viewport" style={{backgroundImage:'url('+still+')'}}/>
  }
  return inline?<LocalWorld {...props}/>:<RemoteWorld key={String(props.quality)} {...props} fallback={()=>local(true)}/>
@@ -93,7 +99,7 @@ function RemoteWorld(props:WorldProps & {fallback:()=>void}){
    return ()=>{render.current?.close();render.current=undefined}
  },[props.g])
  useEffect(()=>render.current?.update())
- const still=art(props.view==='floor'?props.g.decor.theme:props.view)
+ const still=stillFor(props)
  return <div className={'viewport'+(props.explore?' exploring':'')} style={{backgroundImage:'url('+still+')'}}>
    <canvas ref={canvas} data-renderer="worker"/>
  </div>
@@ -178,6 +184,6 @@ function LocalWorld(props:WorldProps){
      cleanup()
    }
  },[g,zone,stamp,quality,restore])
- const still=art(view==='floor'?g.decor.theme:view)
+ const still=stillFor(props)
  return <div className={'viewport'+(explore?' exploring':'')} style={{backgroundImage:'url('+still+')'}}><canvas ref={canvas} data-renderer="local"/></div>
 }
