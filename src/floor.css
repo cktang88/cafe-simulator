@@ -88,6 +88,12 @@
 .queue-item b{font:650 21px/1 var(--display);display:block;letter-spacing:-.01em}
 .queue-item small{display:block;font-size:11.5px;margin-top:4px;font-weight:580;color:#f9d59e}
 .portrait{flex-shrink:0;display:block;width:46px;height:47px;background-color:#655246;background-size:cover;border:1px solid #fff5ddad;box-shadow:0 2px 9px #1d0e0569;transform:rotate(-3deg)}
+/* Keep the guest identifiable while the first portrait is in flight. */
+.queue-item .portrait::before{
+ content:attr(data-initial);position:absolute;inset:0;display:grid;place-items:center;
+ color:#ffebca;font:620 23px/1 var(--display)
+}
+.queue-item .portrait img{display:block;position:relative;width:100%;height:100%;object-fit:cover}
 .queue-item[aria-pressed=true] .portrait{border-color:#ffe0a8}
 .next,.unpause{gap:10px;color:var(--light);font-weight:630;font-size:15px}
 .next{right:var(--edge);bottom:calc(3.7vh + 12px);color:var(--amber)}

@@ -85,7 +85,9 @@ function Hour({value}:{value:number}){
 }
 
 export function Face({id,name}:{id:number;name:string}){
- return <span className="portrait"><img loading="lazy" src={guestPhoto(id,name)} alt="" style={{display:'block',width:'100%',height:'100%',objectFit:'cover'}}/></span>
+ return <span className="portrait" aria-hidden="true" data-initial={name[0]}>
+   <img src={guestPhoto(id,name)} alt=""/>
+ </span>
 }
 // Time spent in the line is different from time spent on the bar. A
 // guest who has paid can collect at their own pace, even on a busy day.
@@ -267,9 +269,10 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  const request=mixed?lineRequest(o,index):''
  const shared=p.category==='bakery'&&o.party>1&&item.qty===1&&!o.takeaway
  const kind=p.temp==='iced'?'Iced':p.temp?'Hot':shared?'To share':p.category==='bakery'?'Bakery':'Retail'
- const details=[kind,p.milk==='oat'&&'Oat milk',p.decaf&&'Decaf',p.flavor,p.topping].filter(Boolean).join(' · ')
+ const details=[request!=='Extra hot'&&kind,p.milk==='oat'&&request!=='Oat milk'&&'Oat milk',
+   p.decaf&&request!=='Decaf'&&'Decaf',p.flavor,p.topping].filter(Boolean).join(' · ')
  return <div key={p.id+'/'+request} className="ordered" role="listitem"><ProductArt product={p} brand={g.brand} size={48}/><div><strong>{item.qty>1?item.qty+' × ':''}{item.name}</strong>
- <small>{request&&<><b>{request}</b> · </>}{details}</small></div>
+ <small>{request&&<b>{request}</b>}{request&&details&&' · '}{details}</small></div>
  <span className="price">{money((item.price+upcharge(request))*item.qty)}</span></div>})}</div>
  </div>
  {overflow&&<button className="ticket-more" onClick={()=>lines.current?.scrollBy({top:lines.current.clientHeight*.75,behavior:'smooth'})}>More items below ↓</button>}
