@@ -205,7 +205,9 @@ export function queuePose(actor:T.Group,rig:string,id:number){
         target.lerp(local.set(.13*s,1.204+lift,.247),issue)
         pole.lerp(gesturingElbow,emphasis)
         goal.lerp(target,emphasis)
-        goal.z+=.183*emphasis*(1-emphasis)*(1-issue)
+        // The middle fingertip sweeps closest to the counter halfway up.
+        // Keep some arc while the fingers are still below the worktop.
+        goal.z+=.137*emphasis*(1-emphasis)*(1-issue)
         angle.copy(inward?close:open).slerp(accent,inflection).slerp(offer,issue)
         hand.slerp(angle,emphasis+.54*emphasis*(1-emphasis))
         shape='chat'
