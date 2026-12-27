@@ -98,20 +98,22 @@ try{
     if(!only.length||only.some(v=>v.startsWith('pass'))){
       const {pickupStand}=await import('/src/world/pickup.ts')
       const stand=pickupStand(l.actors,shop)
-      const show=(id,productId,name,qty=1)=>({...shop.orders[0],id,customer:id,status:'ready',takeaway:true,
+      const show=(id,productId,name,qty=1,takeaway=true)=>({...shop.orders[0],id,customer:id,status:'ready',takeaway,
         items:[{productId,name,price:5,qty}],total:5*qty})
       shop.orders=[show('Maya','matcha-iced','Iced matcha'),show('Wes','mug','Mug')]
       stand.sync()
       photograph('pass',[.304,1.455,.465],[.322,1.141,-.298],37)
       photograph('pass-reverse',[.276,1.53,-1.14],[.321,1.121,-.32],36)
-      shop.orders=[show('Jade','latte-hot','Latte',3),show('Nora','espresso-hot','Espresso',2)]
-      shop.orders[1].takeaway=false
+      shop.orders=[show('Jade','latte-hot','Latte',3),show('Nora','espresso-hot','Espresso',2,false)]
       stand.sync()
       photograph('pass-tray',[.261,1.61,.44],[.264,1.126,-.256],36)
-      shop.orders[1].items[0]={productId:'latte-hot',name:'Latte',price:5,qty:2}
-      shop.orders[1]={...shop.orders[1]}
+      photograph('pass-carrier',[.033,1.427,-.007],[.014,1.092,-.306],40)
+      shop.orders[1]=show('Nora','latte-hot','Latte',2,false)
       stand.sync()
       photograph('pass-latte',[.401,1.419,-.017],[.448,1.107,-.292],32)
+      shop.orders.push(show('Sam','matcha-iced','Iced matcha',2))
+      stand.sync()
+      photograph('pass-three',[-.03,1.658,.91],[.17,1.147,-.172],43)
       stand.dispose()
     }
     quick?.dispose()

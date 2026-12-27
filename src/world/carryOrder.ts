@@ -31,6 +31,7 @@ function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,s
     edge:mat(cold?0xe2e5d9:lid,.32),
   })
   let hotCup:ReturnType<typeof materials>|undefined,coldCup:ReturnType<typeof materials>|undefined
+  let port:T.MeshStandardMaterial|undefined
   for(const {p,modifier,qty} of lines){
     const profile=vessel(p,toGo)
     const cold=p.temp==='iced'
@@ -72,8 +73,12 @@ function cups(parent:T.Group,g:Game,order:Order,lines:DrinkLine[],count:number,s
             lathe(cup,shell,[[r+.003,h-.002],[r+.003,h+.003],[r-.007,h+.008],[0,h+.008]],22)
             rod(cup,edge,[0,h-.019,0],[-.014,h+.073,.014],.0037,.0037,9)
           }else{
-            lathe(cup,edge,[[r+.003,h-.003],[r+.003,h+.003],[r-.001,h+.005],
-              [r-.004,h+.014],[r-.011,h+.014],[r-.013,h+.007],[0,h+.007]],24)
+            // Snap rim, raised drinking edge and recessed lid center.
+            lathe(cup,edge,[[r+.002,h-.003],[r+.003,h-.002],[r+.003,h+.002],
+              [r-.001,h+.004],[r-.003,h+.013],[r-.004,h+.014],
+              [r-.011,h+.014],[r-.013,h+.007],[r-.014,h+.006],[0,h+.006]],24)
+            const opening=cyl(cup,port??=mat(0x100905,.93),0,h+.0141,r-.0074,.0023,.00032,.0023,10)
+            opening.scale.x=2.83
           }
         }
       }else{
@@ -189,6 +194,18 @@ function parcel(root:T.Group,g:Game,gift:boolean){
   }
 }
 
+// A pressed paper ring locates each cup on a takeaway carrier. The
+// opening follows the cup foot, including the smaller single shots.
+function cupCollars(root:T.Group,pulp:T.Material){
+  for(const cup of root.children.slice()){
+    const r=cup.userData.foot
+    if(!r)continue
+    const collar=lathe(root,pulp,[[r+.012,0],[r+.009,.004],[r+.007,.015],
+      [r+.006,.016],[r+.004,.016],[r+.0025,.013],[r+.001,.001]],14)
+    collar.position.set(cup.position.x,0,cup.position.z)
+  }
+}
+
 // The lead carries the order from pickup. Additional pastries and gifts
 // use a folded packet on the carrier. Guests collecting several drinks get
 // a pulp tray. At a table the party gets individual cups and place settings.
@@ -214,6 +231,7 @@ export function carryOrder(g:Game,o:Order):Parcel|undefined{
     if(tray){
       const d=resolveDesign(g.decor.theme,g.decor.design)
       const pulp=mat(o.takeaway?0xc09761:d.wood,.72)
+      if(o.takeaway)cupCollars(root,pulp)
       box(root,pulp,0,-.009,0,.294,.018,.251,.008)
       for(const side of [-1,1]){
         box(root,pulp,0,.003,side*.12,.291,.017,.009,.003)
