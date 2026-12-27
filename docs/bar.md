@@ -12,9 +12,31 @@ An accurate pour dials in one recipe per station until two hours after opening o
 
 Run the two-station scenario with `node --import tsx tools/check-test-pour.mjs`. Set `WEBGL=1` to exercise the live renderer. Set `FRAMES` to an output folder for screenshots.
 
+## Equipment and service
+
+In **Office → Gear**, tap an upgrade thumbnail to compare the installed station with the next model. Previewing is free. Installing is available before opening and restores condition. The illustrations are renders of the default café with each equipment set installed.
+
+| Level | Espresso bar | Drinks bench | Bakery oven |
+| --- | --- | --- | --- |
+| 1 | 508 mm, one group and one steam wand | Hand tools, three infusers and one mixing spot | Two sheets per chamber, four total |
+| 2 | 724 mm, two groups and two wands | Chilled rail, four infusers and two mixing spots | Convection fans and six sheets |
+| 3 | 940 mm, three groups and two wands | Metered water, five infusers and three mixing spots | Extra runners and eight sheets |
+
+One portafilter splits its 18 g double through two spouts into one cup. A second ticket can grind while the first extracts. Independent work such as the tea basket and filter cone can keep running while a staff member works on a different cup. The barista, vessels and drink colors follow the active line item. The full manual station has its own close-up tools and hand poses.
+
+The coffee bar accumulates fines, splash marks and water deposits. The kettle skirt and ice rail collect scale. The oven darkens with use. Below 50% condition the pilot lights turn amber and Gear shows the extra time from wear. At 35% or less the warning turns red. Auto-service, when enabled and affordable, pays the fee overnight. Manual service clears the warning and removes residue without rebuilding the room.
+
+### Construction references
+
+- [La Marzocco Linea Classic S](https://lamarzoccousa.com/commercial-products/espresso-machines/linea-classic-s/) shows the relationship between frame width, number of groups, steam fittings and the high cup rail. The game draws its own fixtures and controls. Single and triple widths approximate 20 and 37 inches. The two-group machine retains the original 724 mm frame.
+- [Marco POUR'D](https://marcobeveragesystems.com/us/products/pourd-con-3b/) informed the overhanging outlet and three dose buttons. The game's separate hot and cold fonts sit on the same rail with a grated drain under each outlet.
+- [Choice ninth-size steam table pan](https://www.webstaurantstore.com/choice-1-9-size-standard-weight-anti-jam-stainless-steel-steam-table-hotel-pan-4-deep/4070949.html) shows the rolled edge, rounded corners and inset walls used in the two garnish wells.
+- [Hario ceramic dripper](https://global.hario.com/product/coffee/dripper/VDC.html), [Poursteady](https://poursteady.com/) and [Hiroia](https://www.hiroia.com/) show the filter cone, grip at the server neck, water clearance and one- and multi-cup installations. The automatic brewer has a custom cantilevered head. In manual prep, bloom for 35 seconds and finish a 255 ml pour in circles with the gooseneck kettle.
+- [Field photos](visual-references.md#espresso-equipment) 04-055, 04-000, 04-168 and 26-008 show cup stacks, hardware, control spacing and grinder residue.
+
 ## Placement
 
-Call `makeBar()` or `makeTea()` from `src/world/bar.ts`. Coordinates are meters with +Y up, +Z facing the operator and the counter top at Y = 0. The caller supplies the counter. The espresso station exports `espressoTrayY` and `espressoSpout` for the left group. Its two outlets sit 25 mm to either side of the center point.
+Call `makeBar(g.equipment.espresso.level)` or `makeTea(g.equipment.prep.level)` from `src/world/bar.ts`. The simulation stores levels 0 through 2. Coordinates are meters with +Y up, +Z facing the operator and the counter top at Y = 0. The caller supplies the counter. Get the horizontal group position from `coffeeAnchors(level,lane).group`. The two outlets sit 25 mm to either side of this center, at the height and depth given by `espressoSpout`. The grate is at `espressoTrayY`.
 
 Geometry is dimensioned internally in millimeters and merged by material. Browser instances share immutable geometry and materials. Each station receives independent transforms. Baked vertex occlusion is combined with the scene's HDR environment and shadows. The shader approximates local window reflections, task-light streaks, glass edges and syrup absorption. It does not trace reflections of moving characters.
 
@@ -24,28 +46,46 @@ After changing geometry, rebake from the repository root with the Embree develop
 
 ```sh
 node --import tsx tools/bake-bar.ts
+node --import tsx tools/station-lod.ts
 node --import tsx tools/check-bar.ts
 ```
 
-Use `espresso` or `tea` as the last argument to the bake command for a single station. The second command can run without Embree. It checks both files against the mesh layout, verifies finite vertex attributes and counter clearances, and enforces the station budgets of 200,000 triangles and 40 material batches each. Run it before committing updated geometry and its corresponding file under `public/bar/`.
+Use `espresso` or `tea` as the last argument to the bake command for a single station. The last command can run without Embree. It checks all six stations against the mesh layout, verifies finite vertex attributes and counter clearances, and enforces the station budgets of 200,000 triangles and 40 material batches each. Run it before committing updated geometry and its corresponding file under `public/bar/`.
 
 ## The group head and tray
 
-In [field photograph 04-066](https://commons.wikimedia.org/wiki/File:Espresso_making_on_Faema_espresso_machine_in_Brno%2C_Brno-City_District.jpg), the cup and steel grate catch much more light than the body of the machine. Four under-hood pools brighten the slats, with an interruption under the saucer. Glossy surfaces use two prefiltered cubemaps made in the actual 3D shop. One records the room in front of the operator. The other records the chamber, including the drain slots, side plates and underside of the group. Each has six faces at four sizes from 64 to 8 pixels. The 208 KiB download is shared by the live shop, design studio and preparation screen.
+In [field photograph 04-066](https://commons.wikimedia.org/wiki/File:Espresso_making_on_Faema_espresso_machine_in_Brno%2C_Brno-City_District.jpg), the cup and steel grate catch much more light than the body of the machine. Two or four under-hood pools brighten the slats, with an interruption under the saucer. Glossy surfaces use two prefiltered cubemaps made in the actual 3D shop. One records the room in front of the operator. The other records the chamber, including the drain slots, side plates and underside of the group. Each has six faces at four sizes from 64 to 8 pixels. The 209–211 KiB download for the installed machine is shared by the live shop, design studio and preparation screen.
 
-The shader intersects a reflected ray with the chamber and room bounds. Under the active group, it also intersects a simplified profile of the current vessel, saucer and handle. This approximates a soft reflection in brushed steel without rendering another camera during play. The maps represent the default shop. Machine enamel, the active vessel and night tint change live. Furniture edits, people and individual letters on paper cups do not appear in the reflection.
+In manual prep, the shader intersects a reflected ray with the chamber and room bounds. Under the active group, it also intersects a simplified profile of the current vessel, saucer and handle. This approximates a soft reflection in brushed steel without rendering another camera during play. Live service draws the cups with contact shadows over the saved room image, so a new cup can appear without redrawing the entire counter. The maps represent the default shop. Machine enamel, the active vessel and night tint change live. Furniture edits, people and individual letters on paper cups do not appear in the reflection.
 
 Coffee accelerates under gravity. Air and syrup streaks travel down each strand according to their time of flight, becoming lighter towards the end of the pull. The camera looks over the high rim of a latte cup and drops a little for espresso in a demitasse.
 
 Rebuild the station maps after changing the chamber. Check the real material, its base lighting and the panel without a cup at the same pose. The checker also accepts `FAST=1` for the software shader.
 
 ```sh
-node tools/bakeSteel.mjs
-node --import tsx --test src/world/{probe,steel,prepFlow}.test.ts
+for level in 0 1 2
+do
+  LEVEL=$level node tools/bakeSteel.mjs
+done
+node --import tsx --test src/world/{probe,steel,prepFlow,barWear,liveBar,liveTea,crew,backTrays}.test.ts
 node tools/check-steel.mjs full side latte small paper splash
 FILL=.35 FLOW=.76 SEC=1.4 node tools/check-steel.mjs latte small
 node tools/check-prep.mjs latte-hot espresso-hot cortado-hot
 ```
+
+### Live and still renders
+
+Use `LEVEL=2` for three groups and `CONDITION=25` for overdue maintenance. The `pulls` study uses a real ticket batch, with branded takeaway cups and a porcelain cup. The drinks study includes the metered hot and cold taps, steeping, whisking, spinning blender and filter bed.
+
+```sh
+LEVEL=2 CONDITION=25 node tools/check-steel.mjs dose pulls milk
+node tools/check-live-tea.mjs
+NATIVE=1 STILLS=1 node tools/check.mjs bar bar-2 bar-3 tea tea-2 tea-3
+node tools/station-cards.mjs
+node --import tsx tools/check-gear.mjs
+```
+
+The two asset generation commands update the room loading images and the installed and service-due illustrations in Gear. Use `FRAMES=frames/gear` with the last command to save each purchase state at desktop and phone widths.
 
 ## Milk art and iced drinks
 
