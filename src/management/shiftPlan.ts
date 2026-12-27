@@ -1,7 +1,7 @@
 import {committedThrough,distribute,openingLift} from '../sim/footfall'
 import {oneHour} from '../sim/hourClock'
 import {scheduled} from '../sim/callOut'
-import {fixedCosts,forecast,MAX_HOUR,MIN_HOUR,spending,type Campaign,type Game} from '../sim'
+import {fixedCosts,forecast,hire,MAX_HOUR,MAX_STAFF,MIN_HOUR,schedule,spending,type Campaign,type Game,type Role} from '../sim'
 import {remainingArrivals} from '../sim/customers'
 import {tradingTarget} from '../sim/business'
 import {cents} from '../sim/common'
@@ -64,7 +64,10 @@ export function overBudget(g: Game, cost: number) {
 }
 
 export function extraItems(g: Game, cost: number) {
-  const {average} = tradingTarget(g)
+  return itemsFor(tradingTarget(g).average,cost)
+}
+
+function itemsFor(average:number,cost:number){
   return average > 1e-9 ? Math.ceil(cost / average - 1e-9) : Infinity
 }
 
@@ -102,4 +105,53 @@ export function rushShift(game: Game, employeeId: string) {
   for(let i=1;i<=hours.length-length;i++)if(score(i)>score(first))first=i
   const start = hours[first].hour
   return {start, end:start+length}
+}
+
+export interface ShiftOffer {
+  id:string
+  role:Role
+  rush:boolean
+  start:number
+  end:number
+  wages:number
+  items:number
+  over:number
+}
+
+// Everyone applying is off the current rota. A single forecast gives
+// them the same busiest uncovered window. A returning employee keeps
+// their previous hours as their standard offer.
+export function hiringPlan(g:Game){
+  if(g.phase!=='planning'||g.staff.filter(p=>p.hired).length>=MAX_STAFF)return
+  const rush=rushShift(g,'')
+  const {average,available}=tradingTarget(g)
+  const budget=budgetLeft(g)
+  const offers=new Map<string,ShiftOffer[]>()
+  for(const p of g.staff){
+    if(p.hired)continue
+    const quote=(start:number,end:number,short:boolean):ShiftOffer=>{
+      const wages=(end-start)*p.wage
+      return {id:p.id,role:p.role,rush:short,start,end,wages,items:itemsFor(average,wages),
+        over:budget===null?0:Math.max(0,cents(wages-budget))}
+    }
+    const shifts=[quote(p.startHour,p.endHour,false)]
+    if(rush.end-rush.start<p.endHour-p.startHour)shifts.push(quote(rush.start,rush.end,true))
+    offers.set(p.id,shifts)
+  }
+  return {average,available,offers,rush}
+}
+
+// Only write through when both the hire and the hours pass the same
+// checks as edits to an existing shift. Payroll is settled at close.
+export function hireForShift(g:Game,offer:ShiftOffer){
+  const p=g.staff.find(p=>p.id===offer.id)
+  const current=hiringPlan(g)?.offers.get(offer.id)?.find(q=>q.rush===offer.rush)
+  if(!p||!current||current.start!==offer.start||current.end!==offer.end||current.role!==offer.role||
+    current.wages!==offer.wages||current.items!==offer.items||current.over!==offer.over)
+    return 'The shift changed. Check the new offer.'
+  const candidate={...p}
+  const draft={...g,staff:g.staff.map(e=>e===p?candidate:e)}
+  const error=hire(draft,p.id)??schedule(draft,p.id,current.start,current.end,current.role)
+  if(!error)Object.assign(p,candidate)
+  return error
 }

@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {campaigns,createGame,extendShift,extensionQuote,forecast,hire,launchCampaign,openDay,RENT,schedule,setHours,TRAIN_COST,train} from '../sim'
+import {campaigns,createGame,extendShift,extensionQuote,fire,forecast,hire,launchCampaign,openDay,projectedWages,RENT,schedule,setDaysOff,setHours,TRAIN_COST,train,validateGame} from '../sim'
 import {tradingTarget} from '../sim/business'
-import {budgetLeft,overBudget,campaignEstimate,extraItems,hoursForecast,nextHandoff,rushShift} from './shiftPlan'
+import {budgetLeft,overBudget,campaignEstimate,extraItems,hoursForecast,nextHandoff,rushShift,hiringPlan,hireForShift} from './shiftPlan'
 
 const office=campaigns.find(c=>c.id==='office')!
 test('office demand follows time of day and existing ads without touching the save',()=>{
@@ -68,6 +68,101 @@ test('rush cover favors understaffed hours and stays inside the opening window',
   assert.deepEqual(rushShift(g,'jo'),{start:12,end:15})
   setHours(g,21,23)
   assert.deepEqual(rushShift(g,'jo'),{start:21,end:23})
+})
+
+test('compare shifts before hiring and owe the quoted wage once at close',()=>{
+  const g=createGame(42)
+  g.budget=RENT+50
+  const before=structuredClone(g)
+  const [standard,rush]=hiringPlan(g)!.offers.get('jo')!
+  assert.deepEqual(g,before)
+  assert.equal(standard.wages,128)
+  assert.equal(standard.over,78)
+  assert.equal(standard.items,Math.ceil(128/tradingTarget(g).average))
+  assert.equal(rush.items,Math.ceil(48/tradingTarget(g).average))
+  assert.equal(rush.wages,48)
+  assert.equal(rush.over,0)
+  assert.equal(hireForShift(g,rush),null)
+  assert.equal(g.staff[0].startHour,rush.start)
+  assert.equal(g.staff[0].endHour,rush.end)
+  assert.equal(projectedWages(g),rush.wages)
+  assert.equal(budgetLeft(g),2)
+  assert.equal(g.money,before.money)
+  assert.deepEqual(g.today,before.today)
+  const plan=hiringPlan(g)!
+  assert(!plan.offers.has('jo'))
+  const next=plan.offers.get('mei')![1]
+  assert.equal(next.start,12)
+  assert.equal(next.over,43)
+  assert.equal(hireForShift(g,next),null)
+  assert.equal(projectedWages(g),93)
+  assert.equal(budgetLeft(g),-43)
+  assert(validateGame(g))
+})
+
+test('a previous shift, a rest day and short opening hours change the offer',()=>{
+  const g=createGame(42)
+  hire(g,'jo')
+  schedule(g,'jo',7,10,'cashier')
+  setDaysOff(g,'jo',[0])
+  const [standard,rush]=hiringPlan(g)!.offers.get('mei')!
+  assert.equal(rush.start,7)
+  assert.equal(hireForShift(g,standard),null)
+  assert.equal(projectedWages(g),120)
+  assert.equal(fire(g,'jo'),null)
+  const offers=hiringPlan(g)!.offers.get('jo')!
+  assert.equal(offers.length,1)
+  assert.equal(offers[0].role,'cashier')
+  assert.equal(offers[0].wages,48)
+  assert.equal(setHours(g,21,23),null)
+  const short=hiringPlan(g)!.offers.get('jo')!
+  assert.equal(short.length,1)
+  assert.equal(short[0].wages,32)
+  assert.equal(hireForShift(g,short[0]),null)
+  assert(validateGame(g))
+})
+
+test('expired quotes cannot hire someone, move the rota or duplicate wages',()=>{
+  const g=createGame(42)
+  const offer=hiringPlan(g)!.offers.get('jo')![1]
+  for(const spoiled of [{start:4},{end:23},{wages:0},{over:9999},{id:'unknown'}]){
+    const before=structuredClone(g)
+    assert(hireForShift(g,{...offer,...spoiled}))
+    assert.deepEqual(g,before)
+  }
+  setHours(g,6,8)
+  const revised=structuredClone(g)
+  assert(hireForShift(g,offer))
+  assert.deepEqual(g,revised)
+  const latest=hiringPlan(g)!.offers.get('jo')![0]
+  assert.equal(hireForShift(g,latest),null)
+  const hired=structuredClone(g)
+  assert(hireForShift(g,latest))
+  assert.deepEqual(g,hired)
+  hire(g,'ria')
+  hire(g,'sam')
+  assert.equal(hiringPlan(g),undefined)
+  fire(g,'ria')
+  openDay(g)
+  assert.equal(hiringPlan(g),undefined)
+})
+
+test('an empty or loss-making menu never promises that sales can fund wages',()=>{
+  const g=createGame()
+  g.budget=0
+  for(const p of g.products)p.enabled=false
+  const empty=hiringPlan(g)!
+  assert(!empty.available)
+  assert.equal(empty.offers.get('jo')![0].items,Infinity)
+  const latte=g.products.find(p=>p.id==='latte-hot')!
+  latte.enabled=true
+  latte.price=.05
+  const loss=hiringPlan(g)!
+  assert(loss.available&&loss.average<0)
+  const [standard,rush]=loss.offers.get('jo')!
+  assert.equal(standard.items,Infinity)
+  assert.equal(rush.items,Infinity)
+  assert.equal(standard.over,0)
 })
 
 test('a new order includes closing costs once and honors the budget switch',()=>{
