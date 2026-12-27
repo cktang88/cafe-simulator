@@ -2,10 +2,12 @@ import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {createGame,openDay,closeDay,nextDay,tick} from './game'
 import {openingPlan} from './opening'
-import {dismissOrder,orderMerch,removeProduct,editProduct,setRefill} from './index'
+import {atBreak,projection,simulate,startShift} from './featured'
+import {displayGoods} from './merchandising'
+import {dismissOrder,orderMerch,removeProduct,editProduct,setRefill,freeQty,prepareStock,productionQuote,restockQuote} from './index'
 import {validateGame} from './save'
 import {ingredients} from './catalog'
-import {buyStock,eta,handDelivery,inbound,packSpace,printGoods,stockQuote} from './deliveries'
+import {buyStock,eta,handDelivery,inbound,packSpace,printGoods,stockQuote,type Delivery} from './deliveries'
 
 const oat=ingredients.find(i=>i.id==='oat')!
 
@@ -115,4 +117,112 @@ test('the print shop reserves physical space and standing orders fill only the r
   assert.equal(g.products.find(p=>p.id==='shirt')?.stock,2)
   assert.equal(g.money,forecast.balance)
   assert.ok(validateGame(g))
+})
+
+test('a paid courier can supply multiple queued trays, with no duplicate purchase or premature wear',()=>{
+  const g=createGame()
+  g.inventory.flour={qty:0,par:1000,lots:[]}
+  assert.equal(openDay(g),null)
+  const before=g.inventory.butter.qty
+  assert.equal(buyStock(g,'flour',1,'courier'),null)
+  const expected=structuredClone(g.today)
+  for(const id of ['cookie','muffin']){
+    const pastry=g.products.find(p=>p.id===id)!
+    const quote=productionQuote(g,pastry)
+    assert.equal(quote.supplierAt,428)
+    assert.equal(quote.charge,0)
+    assert.equal(prepareStock(g,id,1,quote.charge),null)
+    assert.ok(validateGame(g))
+  }
+  assert.equal(restockQuote(g),0)
+  assert.equal(freeQty(g,'flour'),0)
+  assert.equal(freeQty(g,'butter'),before-6*(22+16))
+  assert.equal(g.inventory.butter.qty,before)
+  assert.equal(g.equipment.oven.condition,100)
+  const unsafe=structuredClone(g)
+  unsafe.inventory.butter={qty:0,par:1000,lots:[]}
+  assert.equal(validateGame(unsafe),false)
+  tick(g,8/1.5)
+  assert.equal(g.inventory.flour.qty,1000-6*(35+42))
+  assert.equal(g.inventory.butter.qty,before-6*(22+16))
+  assert.ok(g.equipment.oven.condition<100)
+  assert.ok(g.batches.every(b=>b.startedAt===428&&b.supplierAt===undefined))
+  assert.equal(g.today.supplies,expected.supplies)
+  assert.equal(g.today.other,expected.other)
+  assert.ok(validateGame(g))
+})
+
+test('at last call, only orders that can arrive in time may promise a ready tray',()=>{
+  const g=createGame()
+  g.inventory.flour={qty:0,par:1000,lots:[]}
+  assert.equal(openDay(g),null)
+  g.time=g.closeHour*60-29
+  g.nextArrival=g.time+10
+  g.nextIncident=1441
+  const p=g.products.find(p=>p.id==='cookie')!
+  const earlier=structuredClone(g)
+  assert.match(prepareStock(g,p.id,1,1.8)!,/closing/)
+  assert.deepEqual(g,earlier)
+  assert.equal(buyStock(g,'flour',1,'courier'),null)
+  assert.equal(productionQuote(g,p).readyAt,g.time+8+14)
+  assert.equal(prepareStock(g,p.id,1,0),null)
+  assert.ok(validateGame(g))
+  const late=structuredClone(earlier)
+  late.time=late.closeHour*60-8
+  late.nextArrival=late.time+1
+  assert.ok(buyStock(late,'flour',1,'courier'))
+  assert.equal(buyStock(late,'flour',1),null)
+  assert.equal(late.deliveries?.[0].due,null)
+  assert.ok(validateGame(late))
+})
+
+test('retail limits cover every design and the display stays empty until a print arrives',()=>{
+  const g=createGame()
+  g.money=5000
+  assert.equal(orderMerch(g,'mug',96),null)
+  assert.equal(editProduct(g,'shirt',{enabled:true}),null)
+  assert.equal(openDay(g),null)
+  assert.equal(orderMerch(g,'shirt',20),null)
+  const full=structuredClone(g)
+  assert.ok(orderMerch(g,'hat',1))
+  assert.ok(orderMerch(g,'mug',1))
+  assert.deepEqual(g,full)
+  assert.equal(displayGoods(g).shirt,null)
+  assert.ok(validateGame(g))
+  for(const mutate of [
+    (d:Delivery)=>{d.due=g.time+30},
+    (d:Delivery)=>{d.id='coffee'},
+    (d:Delivery)=>{d.count=21},
+  ]){
+    const bad=structuredClone(g)
+    mutate(bad.deliveries![0])
+    assert.equal(validateGame(bad),false)
+  }
+  for(const o of [...g.orders])assert.equal(dismissOrder(g,o.id),null)
+  assert.equal(closeDay(g),null)
+  assert.equal(nextDay(g),null)
+  assert.equal(displayGoods(g).shirt?.product.stock,20)
+  assert.ok(validateGame(g))
+})
+
+test('orders at the hour break survive save and projection without moving stock or charging twice',()=>{
+  const g=createGame(17)
+  assert.equal(startShift(g),null)
+  tick(g,90)
+  assert.ok(atBreak(g))
+  const start=g.inventory.flour.qty
+  assert.equal(buyStock(g,'flour',1),null)
+  assert.equal(orderMerch(g,'mug',2),null)
+  const saved=structuredClone(g)
+  const estimate=projection(g)
+  assert.equal(estimate.error,null)
+  assert.deepEqual(g,saved)
+  assert.ok(validateGame(saved))
+  assert.equal(simulate(saved),null)
+  assert.equal(saved.phase,'report')
+  assert.equal(saved.today.sales,estimate.sales)
+  assert.equal(saved.today.supplies,g.today.supplies)
+  assert.equal(saved.inventory.flour.qty,start+1000)
+  assert.equal(inbound(saved,'mug','merch'),2)
+  assert.ok(validateGame(saved))
 })
