@@ -56,7 +56,7 @@ try{
   const floor=new Group()
   l.staticRoot.add(floor)
   camera.clearViewOffset()
-  window.work=async([kind,index='0',tier='0',percent='50',view='left',side='0',requested='',toGo='1'])=>{
+  window.work=async([kind,index='0',tier='0',percent='50',view='left',side='0',requested='',toGo='1',request=''])=>{
     const g=createGame(4)
     const id=+index,level=+tier,progress=+percent/100
     g.equipment.espresso.level=g.equipment.prep.level=level
@@ -71,8 +71,8 @@ try{
       kind==='assemble'||kind==='ice'?'lemonade-iced':kind==='filter'?'filter-hot':kind==='pack'?'croissant':'latte-hot'
     const productId=g.products.find(p=>p.id===(requested||info)).id
     o.takeaway=toGo==='1'
-    o.modifier=''
-    o.items=[{...o.items[0],productId,qty:1}]
+    o.modifier=request.replaceAll('_',' ')
+    o.items=[{...o.items[0],productId,qty:1,name:g.products.find(p=>p.id===productId).name}]
     o.status='making'
     o.assigned=employee.id
     Object.assign(o,barPlan(g,o,employee.id,5))

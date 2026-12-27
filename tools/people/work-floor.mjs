@@ -66,7 +66,7 @@ try{
       overview:[[.422,1.704,2.787],[-.233,1.28,-.212],65]
     }
     let serial=0
-    window.frame=async([kind,percent='50',view,person,recipe,toGo='1'])=>{
+    window.frame=async([kind,percent='50',view,person,recipe,toGo='1',request=''])=>{
       const productId=recipe||({ice:'lemonade-iced',pack:'croissant',blend:'smoothie-iced',whisk:'matcha-hot',
         filter:'filter-hot',assemble:'latte-iced',tea:'green-tea-hot'})[kind]||'latte-hot'
       const p=g.products.find(item=>item.id===productId)
@@ -74,7 +74,7 @@ try{
       const o=structuredClone(template)
       g.time=481+serial*5
       Object.assign(o,{id:'study'+serial++,status:'making',assigned:worker.id,startedAt:g.time,
-        takeaway:toGo==='1',party:1,modifier:'',items:[{...o.items[0],productId,qty:1,name:p.name,price:p.price}]})
+        takeaway:toGo==='1',party:1,modifier:request.replaceAll('_',' '),items:[{...o.items[0],productId,qty:1,name:p.name,price:p.price}]})
       g.orders=[o]
       Object.assign(o,barPlan(g,o,worker.id,4))
       o.readyAt=g.time+o.duration
@@ -119,7 +119,7 @@ try{
     assert.deepEqual(errors,[])
     assert.equal(report.activity,'waiting',id)
     assert(report.visible,id+' outside the frame')
-    if(!['stage','whisk','filter','tea'].includes(report.kind)){
+    if(!['whisk','filter','tea'].includes(report.kind)){
       assert.equal(report.task,report.kind==='ice'?'assemble':report.kind,id)
       assert(report.handBlend>.9,id+' missed the grip')
     }

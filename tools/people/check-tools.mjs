@@ -34,6 +34,19 @@ try{
     const {abs,hypot,max,min,cos,sin}=Math
     const frame=(root,p)=>root.localToWorld(p.clone())
     function surface(tool,grip,level,lane,root){
+      if(tool==='stage'){
+        if(grip==='shot'){
+          axis.copy(motion.setup.axis).applyQuaternion(root.quaternion)
+          return p=>max(v.crossVectors(p,axis).length()-26,abs(p.dot(axis))-21)
+        }
+        if(grip==='carry'){
+          q.copy(root.quaternion).multiply(motion.setup.rotation).invert()
+          return p=>{
+            const {x,y,z}=v.copy(p).applyQuaternion(q)
+            return max(abs(x)-39.5,abs(z)-48,5-y)
+          }
+        }
+      }
       switch(grip){
         case 'cup':return ({x,y,z})=>max(hypot(x,z)-37,abs(y+18)-66)
         case 'shot':return ({x,y,z})=>max(hypot(x,y)-30,abs(z+3)-13)
@@ -58,7 +71,7 @@ try{
           }
         }
         default:{
-          if(tool==='steam')axis.set(0,1,0)
+          if(tool==='steam'||tool==='stage')axis.set(0,1,0)
           else if(tool==='grind')axis.set(.754,-.008,.657).normalize()
           else if(tool==='group'){
             const a=[[-.39],[-.25,.25],[-.25,-.39,.25]][level][lane]
@@ -74,6 +87,7 @@ try{
       ['till','latte-hot',0,0,.27],['till','latte-hot',0,0,.65],
       ['blend','smoothie-iced',0,0,.5],
       ...[.08,.22,.43,.62,.83,.98].flatMap(t=>[
+        ['stage','latte-hot',0,0,t],['stage','latte-iced',0,0,t],['stage','smoothie-iced',0,0,t],
         ['pack','croissant',0,0,t],['assemble','smoothie-iced',0,0,t],
         ['assemble','latte-iced',0,0,t],['assemble','chai-hot',0,0,t],
         ['ice','lemonade-iced',0,0,t],
@@ -125,7 +139,7 @@ try{
         root.userData.holdPose=false
         for(let n=0;n<21;n++)person.update(.05,false,false)
         const held=equipDuty(root,job)
-        if((task.cup||task.pack)&&!held)throw Error('Missing held tool '+tool)
+        if((task.cup||task.pack||task.setup)&&!held)throw Error('Missing held tool '+tool)
         root.updateMatrixWorld(true)
         if(!motion.at(root,task,t,0))throw Error('Missing task '+tool)
         const goal=frame(root,motion.gaze)
