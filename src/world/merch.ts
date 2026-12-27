@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Brand, ProductDesign} from '../sim'
 import type {PrintBrand} from '../identity/merchPrint'
+import {productBrand} from '../sim/merchPrint'
 import {ball, mat} from './build'
 import {hat, shirt, tote} from './merchFabric'
 import {decorate, finishGrain, panel, tau, type Sample} from './merchSurface'
@@ -117,7 +118,7 @@ export async function makeMerch(p:ProductDesign, brand:Brand, detail = true):Pro
   g.scale.setScalar(.001)
   root.add(g)
   const color = p.color || '#efe4ce'
-  const print={...brand,edition:p.edition}
+  const print={...productBrand(p,brand),edition:p.edition}
   switch (p.base) {
     case 'mug': mug(g, color, print, detail); break
     case 'bottle': bottle(g, color, print, detail); break

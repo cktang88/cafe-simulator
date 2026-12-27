@@ -14,7 +14,7 @@ type Pose = {
 }
 
 function signature(p:Product,b:Brand) {
-  return JSON.stringify([p.id,p.base,p.flavor,p.topping,p.color,p.edition,(p.category==='merch'||p.base==='bread') && b])
+  return JSON.stringify([p.id,p.base,p.flavor,p.topping,p.color,p.edition,p.category==='merch'?p.printed??b:p.base==='bread'&&b])
 }
 
 // Each product is authored at real size. Retain its material layers (including

@@ -1,6 +1,7 @@
 import {seasonalPhotos} from './sim/seasons'
 import {housePour} from './sim/pours'
 import {merchPrint} from './identity/merchPrint'
+import {productBrand} from './sim/merchPrint'
 import {Turntable} from './Turntable'
 import {underprint} from './identity/paper'
 import {emblem,imprint} from './identity/print'
@@ -41,8 +42,9 @@ function remember(signature:string,url:string){
  if(catalogue.size>=90)catalogue.delete(catalogue.keys().next().value!)
  catalogue.set(signature,url)
 }
-export function ProductArt({product:p,brand,size=56}:{product:ProductDesign,brand:Brand,size?:number}){
+export function ProductArt({product:p,brand:shop,size=56}:{product:ProductDesign,brand:Brand,size?:number}){
  const merch=goods.has(p.base)
+ const brand=merch?productBrand(p,shop):shop
  const signature=JSON.stringify([p.base,p.temp,p.milk,p.flavor,p.topping,p.pour,merch&&p.color,p.edition,(merch||p.base==='bread')&&brand])
  const cached=catalogue.get(signature)
  const src=cached??productImage(p)

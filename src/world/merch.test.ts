@@ -114,3 +114,25 @@ test('all pieces carry the same plate in the studio and on the shelf, respecting
     assert.equal(proofs.size,4)
   }
 })
+
+test('the same custom artwork reaches the inspection model and aisle after a rebrand',async t=>{
+  Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Path2D})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document');Reflect.deleteProperty(globalThis,'Path2D')})
+  const drawing={name:'Night Train',logo:'drawing',strokes:[[0,10,99,80,75,9]],color:'#741525'}
+  const proof=async(p:ProductDesign,b:typeof brand,detail:boolean)=>{
+    const root=await makeMerch(p,b,detail)
+    let data=''
+    root.traverse(o=>{if(o instanceof T.Mesh&&o.material.map)data=o.material.map.image.toDataURL()})
+    dispose(root)
+    assert(data)
+    return data
+  }
+  for(const detail of [true,false]){
+    const old=await proof(design,drawing,detail)
+    for(const base of Object.keys(dimensions)){
+      const printed={...design,base,printed:drawing}
+      assert.equal(await proof(printed,brand,detail)===old,true,base+' uses the original print')
+      assert.equal(await proof({...design,base},brand,detail)===old,false,base+' allows a new run')
+    }
+  }
+})

@@ -662,7 +662,7 @@ function Design(props: ProductProps & {existing?: Product; copy: boolean; create
         </div>
         <div className="mg-stack mg-preview">
           <div className="mg-art-stage">
-            <ProductArt brand={game.brand} product={item} size={154}/>
+            <ProductArt brand={locked?existing.printed??game.brand:game.brand} product={item} size={154}/>
             <div className="mg-stack mg-tight">
               <h3>{item.name || generated}</h3>
               <p>{money(item.price)}</p>

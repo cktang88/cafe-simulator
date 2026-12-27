@@ -53,3 +53,15 @@ test('new merchandise and low stock change the display, excess back stock does n
   assert.equal(count(planDisplay(game,'none'),'shirt'),0)
   assert.equal(count(planDisplay(game,'none'),'cookie'),6)
 })
+
+test('even a single print change invalidates the visible rack, while a change off display does not',()=>{
+  const g=createGame(375)
+  const seen=()=>visibleStock(planDisplay(g,'pegboard'))
+  const mug=item(g,'mug')
+  mug.printed={...g.brand}
+  const first=seen()
+  item(g,'hat').printed={...g.brand,name:'Print in progress'}
+  assert.equal(seen(),first)
+  mug.printed={...g.brand,name:'Older mark'}
+  assert.notEqual(seen(),first)
+})

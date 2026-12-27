@@ -1,8 +1,10 @@
+import {previousPrint} from '../sim/merchPrint'
 import type {Game} from '../sim'
 import {displayGoods,stocked,type Facing,type Rack,type RackStyle} from '../sim/merchandising'
 export type {Facing,RackStyle} from '../sim/merchandising'
 
 export interface DisplayPlan extends Rack {
+  shop:Game['brand']
   trays:(Facing|null)[]
 }
 
@@ -33,7 +35,7 @@ export function planDisplay(g:Game,style:RackStyle):DisplayPlan {
     }
   }
 
-  return {trays,...displayGoods(g,style)}
+  return {shop:g.brand,trays,...displayGoods(g,style)}
 }
 
 // Only identify changes which require rendering the static scene again.
@@ -42,6 +44,6 @@ export function visibleStock(plan:DisplayPlan) {
   return JSON.stringify([...plan.trays,...plan.shelves,plan.shirt,plan.tote].map(line=>{
     if(!line)return null
     const {product:p,count}=line
-    return [p.id,p.base,p.color,p.name,p.price,p.special,p.spotlight,p.flavor,p.topping,p.edition,count]
+    return [p.id,p.base,p.color,p.name,p.price,p.special,p.spotlight,p.flavor,p.topping,p.edition,previousPrint(p,plan.shop)?p.printed:null,count]
   }))
 }
