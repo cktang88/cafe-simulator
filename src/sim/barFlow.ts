@@ -45,7 +45,7 @@ export function takeLine(g:Game,o:Order):Order[]{
   return tray
 }
 
-type Tool='grind'|'group'|'steam'|'filter'|'tea'|'whisk'|'blend'|'assemble'|'pack'|'finish'
+type Tool='stage'|'grind'|'group'|'steam'|'filter'|'tea'|'whisk'|'blend'|'assemble'|'pack'|'finish'
 export type BarJob={tool:Tool;lane:number;from:number;to:number;cup:number}
 type Step={tool:Tool;minutes:number;cup:number}
 const hands=(tool:Tool)=>tool!=='group'&&tool!=='tea'&&tool!=='filter'&&tool!=='blend'
@@ -55,7 +55,7 @@ function lanes(g:Game,tool:Tool){
     case 'steam':return capacity.wands(g.equipment.espresso.level)
     case 'tea':return capacity.infusions(g.equipment.prep.level)
     case 'whisk':case 'assemble':return capacity.mixing(g.equipment.prep.level)
-    case 'pack':case 'finish':return 4
+    case 'stage':case 'pack':case 'finish':return 4
     default:return 1
   }
 }
@@ -132,9 +132,32 @@ function slot(list:Held[],step:Step,person:string,lane:number,earliest:number){
   }
   return at
 }
+// A shop’s quoted time includes measuring, setting out cups, fetching
+// chilled ingredients, plating and labelling. Do this work before starting
+// the drink. Never stretch the pump, steep or blender to fill the quote.
+function prepare(recipe:Step[],minutes:number){
+  const groups:Step[][]=[]
+  for(const step of recipe)(groups[step.cup]??=[]).push(step)
+  // A straight espresso goes directly from the grinder to the group.
+  // Leave room to stage the next dose while this one runs.
+  const staging=groups.map(cup=>cup.at(-1)?.tool==='finish'&&
+    cup.some(j=>j.tool==='steam'||j.tool==='whisk'||j.tool==='assemble'||j.tool==='blend'))
+  const base=recipe.reduce((sum,j)=>sum+j.minutes,0)
+  const count=staging.filter(Boolean).length
+  const handoff=Math.max(.1,Math.min(.22,minutes-base))
+  const steps:Step[]=[]
+  const margin=Math.max(.09,Math.min(1.06,(minutes-base-handoff)/Math.max(1,count)))
+  for(const [cup,jobs] of groups.entries()){
+    if(staging[cup])steps.push({tool:'stage',cup,minutes:margin})
+    steps.push(...jobs)
+  }
+  return {steps,handoff}
+}
+
 export function barPlan(g:Game,o:Order,person:string,minutes:number,replacement=false){
   const jobs:BarJob[]=[],held=heldBy(g,o)
-  const steps=tasks(g,o,replacement)
+  const recipe=tasks(g,o,replacement)
+  const {steps,handoff}=prepare(recipe,minutes)
   const ends:number[]=[]
   let end=g.time
   // Work on the next cup while this basket draws down or tea steeps.
@@ -154,11 +177,8 @@ export function barPlan(g:Game,o:Order,person:string,minutes:number,replacement=
     ends[step.cup]=to
     end=Math.max(end,to)
   }
-  // Recipe time includes all the quieter work between operations. Keep
-  // its margin for lids, garnishes and handoff after the last machine.
-  const ideal=steps.reduce((t,s)=>s.cup===0?t+s.minutes:t,g.time)
-  const lag=Math.max(0,ends[0]-ideal)
-  const duration=Math.max(minutes+lag,end-g.time+.1)
+  // Nothing else waits behind the final drink except the call at the pass.
+  const duration=Math.round((end-g.time+handoff)*1e8)/1e8
   return {bar:jobs,duration}
 }
 
@@ -170,7 +190,7 @@ export function pouring(g:Game):(Order|null)[]{
   return result
 }
 const labels:Record<Tool,string>={
-  grind:'Grinding',group:'Pulling',steam:'Steaming',filter:'Brewing',tea:'Steeping',
+  stage:'Setting up',grind:'Grinding',group:'Pulling',steam:'Steaming',filter:'Brewing',tea:'Steeping',
   whisk:'Whisking',blend:'Blending',assemble:'Mixing',pack:'Packing',finish:'Finishing',
 }
 export function barStage(g:Game,o:Order){
@@ -181,7 +201,7 @@ export function barStage(g:Game,o:Order){
   if(group)return 'Group '+(group.lane+1)
   if(active.length)return labels[active[0].tool]
   const next=o.bar.find(j=>j.from>g.time)
-  return !next?'Finishing':next.tool==='group'?'Next on '+(next.lane+1):'In prep'
+  return !next?'Calling out':next.tool==='group'?'Next on '+(next.lane+1):'In prep'
 }
 
 export function validBar(g:Game){
@@ -197,13 +217,17 @@ export function validBar(g:Game){
     // Do not invalidate a shift saved while a shorter legacy brew was running.
     const oldFilter=o.bar.some(j=>j?.tool==='filter'&&j.to===j.from+.65)
     const oldDose=o.bar.some(j=>j?.tool==='grind'&&j.to===j.from+.21)
-    const steps=tasks(g,o,o.remedy==='remake',oldFilter,oldDose)
+    const recipe=tasks(g,o,o.remedy==='remake',oldFilter,oldDose)
+    // Existing checks predating staging retain their published times.
+    const stage=o.bar.find(j=>j?.tool==='stage')
+    const steps=stage?prepare(recipe,0).steps:recipe
     if(steps.length!==o.bar.length)return false
     const ends:number[]=[]
     for(const [i,j] of o.bar.entries()){
       const s=steps[i]
       if(!j||j.tool!==s.tool||s.cup!==j.cup||!Number.isInteger(j.lane)||j.lane<0||j.lane>=lanes(g,j.tool)||
-        !Number.isFinite(j.from)||j.from<(ends[j.cup]??o.startedAt)||j.to!==j.from+s.minutes||j.to>o.readyAt)return false
+        !Number.isFinite(j.from)||j.from<(ends[j.cup]??o.startedAt)||!Number.isFinite(j.to)||j.to>o.readyAt||
+        (s.tool==='stage'?j.to-j.from<.089999||j.to-j.from>1.060001:j.to!==j.from+s.minutes))return false
       if(busy.some(b=>conflicts(b,j.tool,j.lane,o.assigned!)&&
         b.job.to+reset(b.job)>j.from&&b.job.from<j.to+reset(j)))return false
       ends[j.cup]=j.to
