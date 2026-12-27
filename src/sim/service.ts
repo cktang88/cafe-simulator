@@ -447,14 +447,26 @@ export function teamPickupAt(g:Game,o:Order){
   // worker handles the bar. Keep the first lesson and solo service open
   // for a moment so the player can choose to make the drink.
   const wait=registerWait(g)
+  let at=pickupAt(o)
   if(o.patience!==60&&wait<soloWait){
     // An arrival during the lesson waits their turn. Switching which
     // ticket the owner is looking at has no effect on the queue.
     const first=g.orders.find(atRegister)
     const lesson=first?.patience===60&&!first.passed?pickupAt(first):0
-    return Math.max(lesson,o.arrivedAt+wait)
+    at=Math.max(lesson,o.arrivedAt+wait)
   }
-  return pickupAt(o)
+  // A free closer can still greet someone who joined before the doors
+  // shut. Keep first refusal with the owner until the final few seconds.
+  // Compute the cutoff from arrival so pausing or taking a smaller tick
+  // never moves it closer to closing time.
+  const close=g.closeHour*60
+  if(at<close||g.time>=close||o.arrivedAt>=close)return at
+  // In a simulated shift a player who took every payment is already
+  // coming to the till and can finish the final transaction after close.
+  const h=g.today.featured
+  if(h?.simulated&&h.owner>0&&h.owner===h.taken)return at
+  if(!g.staff.some(e=>scheduled(g,e)&&shiftEnd(g,e)===close))return at
+  return close-Math.min(.1,(close-o.arrivedAt)/2)
 }
 
 export function passToTeam(g:Game,id:string):Result {
