@@ -6,7 +6,7 @@ The [photographic study](visual-references.md) informed equipment proportions, i
 
 ## Running the rooms
 
-The **Receiving desk** lists shortfalls and lots that expire at closing. Choose a line to inspect its shelf. Each dry bin or chilled product also has a physical label. Hover or focus a product to check what's free after waiting tickets. Select the product to see its dated lots, buy packs or set the morning target. A target of zero skips automatic orders. One supplier order fills every shortfall. The clipboard warns when a purchase would exceed the daily budget including closing bills. It blocks a cash shortfall.
+The **Receiving desk** lists shortfalls and lots that expire at closing. Choose a line to inspect its shelf. Each dry bin or chilled product also has a physical label. Hover or focus a product to check what's free after waiting tickets. Select the product to see its dated lots, buy packs or set the morning target. A target of zero skips automatic orders. One supplier order covers all the remaining shortfalls on the [regular route](#receiving-orders). The clipboard warns when a purchase would exceed the daily budget including closing bills. It blocks a cash shortfall.
 
 When a lot needs using today, the clipboard can offer **Use … for …**. That link prepares one candidate tray for review. It leaves cash and inventory untouched. It looks for an enabled, profitable recipe with two or fewer pieces available and no batch already baking. The oldest lot must have enough left after waiting tickets. Other ingredients must be available without a purchase. The tray needs at least an hour to sell after baking. These limits only affect suggestions. The player can always choose another recipe.
 
@@ -15,6 +15,25 @@ The [one-day special](trading.md#short-dates-and-specials) is also available fro
 Open the **Prep bench** from the workroom, by approaching the worktop in walk mode, or through **Shape by hand** in the bakery book. Select a pastry and up to four trays. Each gesture shapes all six portions on the representative tray. Tap, drag in the indicated direction or use the named action with the keyboard. A partial or reversed stroke resets the shape. Carry the tray to the oven, review the ingredients and push it in. **Bake now** and **Start oven now** skip the gesture. Cash, supplies and equipment change at the same point for both routes.
 
 The clock holds during inspection, shaping and cooling. During service, the clock runs at the oven unless paused. The bell switches the heat off and allows a manual pull for up to fifteen game minutes, capped by closing. The simulation transfers an unattended tray to the rack automatically. Check reserved portions or put an off-menu batch on sale at the cooling rack.
+
+## Receiving orders
+
+At 7 AM, a liter of oat milk costs $3.40 on the 7:30 truck. Need it for the next few orders? A courier can bring it at 7:08 for $8 total. During the **Last oat carton** incident, a supplier already on the block can deliver immediately for the same $8. Declining that offer leaves a choice of the two scheduled services in **Stock**.
+
+| When you order | When it is usable | Delivery terms |
+| --- | --- | --- |
+| Before opening | During morning prep | Included with the morning order |
+| Regular | On the hour or half hour | Order at least ten game minutes ahead. No delivery charge. |
+| Courier | Eight game minutes after the next whole-minute mark | Up to three packs of one item per trip, plus $4.60 per trip |
+| [Printed goods](merchandise.md#a-first-small-run) during service | At the next opening | Prepaid at wholesale |
+
+The regular truck takes orders until 7:20 for a 7:30 stop. An order at 7:21 goes on the 8 AM truck. A truck that would reach the café at or after closing comes at the next opening. The courier is unavailable when there is too little time. Early closure carries any undelivered packs to the next morning. All these times use the café clock, including when you simulate the hours after the first one.
+
+**Stock** and the **Receiving desk** show the same paid orders. Open the order summary to see individual arrival times. The paper docket beside the twine and the receiving tablet also update. Parcels count toward shelf capacity right away. Ingredients only enter the dated lots at delivery. The available amount excludes supplies reserved by waiting guests or booked bakes. A later delivery can supply a queued tray, freeing more of the current lot for drinks.
+
+Each ingredient has room for twelve packs, counting open stock and incoming orders. A target can cover up to ten. Ten full packs and a partially used pack leave one space for an emergency top-up. The morning order and **Refill all** account for everything already paid. Setting a target to zero keeps purchased stock, including any outstanding deliveries.
+
+The game uses whole packs, earlier expiries first and a target level, informed by the BC Cook Articulation Committee’s [inventory procedures](https://opentextbc.ca/basickitchenandfoodservicemanagement/chapter/basic-inventory-procedures/). Prices, lead times and capacities are gameplay assumptions for a café with a local supplier. The [operations study](research.md) explains the distinction between paying for stock and consuming it.
 
 ## Morning bake
 
@@ -81,7 +100,11 @@ ROOM=kitchen node --import tsx "$BARE_THREE/bin/shot.mjs" tools/backPreview.mts 
 ROOM=stock node --import tsx "$BARE_THREE/bin/shot.mjs" tools/backPreview.mts stock.png 960 540 --backend=hq --three=core --tm=aces --exposure=1.05
 ~~~
 
-The optional `EYE` and `TARGET` variables accept comma-separated XYZ values in metres.
+The optional `EYE` and `TARGET` variables accept comma-separated XYZ values in metres. Set `DELIVERIES=1` in a stockroom preview to put an express carton, a regular delivery and a mug order on the actual desk pad.
+
+~~~sh
+ROOM=stock DELIVERIES=1 EYE=-.59,1.222,-1.788 TARGET=-.595,.962,-1.916 node --import tsx "$BARE_THREE/bin/shot.mjs" tools/backPreview.mts docket.png 814 458 --backend=hq --three=core --tm=aces --exposure=1.05
+~~~
 
 ## Interaction checks and visual studies
 
@@ -89,6 +112,10 @@ Run these commands from the repository root. The first check covers the physical
 
 ~~~sh
 node --import tsx --test --test-concurrency=2 src/world/back*.test.ts src/world/places.test.ts src/backroomAdvice.test.ts src/backroom.test.mjs
+node --import tsx --test src/sim/{deliveries,incidents,production,opening}.test.ts src/management/shelves.test.ts
+node --import tsx tools/deliveries.mjs
+node --import tsx tools/pantry.mjs
+node --import tsx tools/situations.mjs
 npm run build
 WEBGL=1 node --import tsx tools/workrooms.mjs
 ~~~
