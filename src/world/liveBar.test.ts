@@ -15,7 +15,7 @@ function orders(heads:number,drink='espresso-hot'){
   g.house={...defaultHouse,service:'takeaway'}
   delete g.approaching
   for(const p of g.products){p.enabled=p.id===drink;p.special=false}
-  for(let i=0;i<3;i++)arrive(g)
+  for(let i=0;i<20&&g.orders.length<3;i++)arrive(g)
   assert.equal(startBatch(g,g.orders[0].id),null)
   return g
 }
@@ -73,4 +73,21 @@ test('an active steam booking lifts a pitcher to the correct side and shuts off 
   assert(bar.sync())
   assert(wands.every(w=>!w.visible))
   bar.dispose()
+})
+
+test('a ticket change at a frozen time only releases the affected head',()=>{
+  const actors=new Group(),g=orders(3)
+  const service=liveBar(actors,g,0,0)
+  g.time+=.64
+  const heads=actors.children[0].children.filter(m=>m.name==='Extraction')
+  assert(service.sync())
+  assert(heads.every(h=>h.visible))
+  const removed=g.orders.splice(1,1)[0]
+  assert(service.sync())
+  assert.deepEqual(heads.map(h=>h.visible),[true,false,true])
+  assert(!service.sync())
+  g.orders.push(removed)
+  assert(service.sync())
+  assert(heads.every(h=>h.visible))
+  service.dispose()
 })

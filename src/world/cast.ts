@@ -19,6 +19,7 @@ import {footContact} from './footContact'
 import {castClock} from './castClock'
 import {approaches} from './entrances'
 import {crewJobs,crewVessel,type CrewJob} from './crew'
+import {staffStep} from './activeCup'
 import {dirtyTables} from './usedDishes'
 import {placeSetting} from './placeSetting'
 import {mealStage} from './snack'
@@ -208,7 +209,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
         if(a.issue!==concern(o))signature=''
       }
     }
-    const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.assigned+(o.reply??'')+(o.remedy??'')),
+    const current=[g.day,g.phase,selected?.id,...line.map(o=>o.id+o.status+o.assigned+(o.reply??'')+(o.remedy??'')+staffStep(o,g.time)),
       ...coming.map(o=>'next:'+o.customer),
       ...g.guests.map(q=>q.customer+activityNow(g,q)+(q.shortened?'!':'')),...staff.map(e=>e.id+e.role)].join('|')
     if(!initial && current===signature && now<retryAt)return
@@ -831,5 +832,13 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     resets.dispose()
     stand.dispose()
   }
-  return {sync,animate,dispose}
+  // The operator camera hides a nearby staff member. In that view
+  // the station supplies its own whisk instead of losing the bowl too.
+  function stirring(ticket:string){
+    for(const a of people.values()){
+      if(a.job?.ticket===ticket&&a.job.work==='mix'&&a.held&&a.person?.root.visible)return true
+    }
+    return false
+  }
+  return {sync,animate,dispose,stirring}
 }

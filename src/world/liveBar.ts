@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Game,Order,Product} from '../sim'
 import {pouring,type BarJob} from '../sim/barFlow'
 import {canPaint} from '../paint'
+import {cupRecipe} from './activeCup'
 import {batch,box,cyl,dispose,group,lathe,line,mat,place,shade,shape,vec} from './build'
 import {barLayout,coffeeAnchors} from './barLayout'
 import {espressoSpout,espressoTrayY} from './barMachine'
@@ -12,13 +13,6 @@ import {vessel} from './drinkware'
 
 const {clamp}=T.MathUtils
 const fraction=(job:BarJob,time:number)=>clamp((time-job.from)/(job.to-job.from),0,1)
-
-function recipe(g:Game,o:Order,cup:number){
-  for(const line of o.items){
-    if(cup<line.qty)return g.products.find(p=>p.id===line.productId)
-    cup-=line.qty
-  }
-}
 
 // Both outlets share one shaded buffer. Only the lower rings bend inward
 // on a demitasse. The fixed upper vertices stay inside the real outlets.
@@ -114,7 +108,7 @@ function pump(root:T.Group,g:Game,x:number){
   led.castShadow=false
   return (o:Order|null,lane:number,time:number)=>{
     const j=o?.bar?.find(j=>j.tool==='group'&&j.lane===lane&&j.from<=time&&j.to>time)
-    const p=o&&j?recipe(g,o,j.cup):undefined
+    const p=o&&j?cupRecipe(g,o,j.cup):undefined
     if(!p||!j||!o){head.visible=false;return}
     head.visible=true
     head.userData.order=o.id
@@ -184,11 +178,15 @@ export function liveBar(actors:T.Group,g:Game,x:number,y:number){
   const steamers=level?[milkWand(root,jug),milkWand(root,-jug)]:[milkWand(root,jug)]
   const grind=mill(root,grinder)
   const milk=[-1,-1]
-  let busy=false,previous=-1
+  let busy=false,previous=-1,previousTickets=''
   function sync(){
-    const working=g.orders.some(o=>o.status==='making'&&o.bar)
-    if(!working&&!busy)return false
-    if(working&&previous===g.time&&busy)return false
+    // Another ticket can be started, refunded or abandoned while paused.
+    let tickets=''
+    for(const o of g.orders)if(o.status==='making'&&o.bar)tickets+=o.id+'/'
+    if(!tickets&&!busy)return false
+    if(previous===g.time&&previousTickets===tickets)return false
+    previous=g.time
+    previousTickets=tickets
     const lanes=pouring(g)
     let dose=-1
     milk.fill(-1)
@@ -204,10 +202,8 @@ export function liveBar(actors:T.Group,g:Game,x:number,y:number){
     heads.forEach((draw,i)=>draw(lanes[i],i,g.time))
     steamers.forEach((draw,i)=>draw(milk[i]))
     grind(dose)
-    const changed=busy!==running||previous!==g.time
-    previous=g.time
     busy=running
-    return changed
+    return true
   }
   return {sync,dispose(){
     root.traverse(m=>{if(m instanceof T.InstancedMesh)m.dispose()})

@@ -183,9 +183,9 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     if (role === 'staff') {
       const greet = mood.work === 'cash' || mood.work === 'idle'
       attention = T.MathUtils.damp(attention, greet ? .83 : 0, 9, dt)
-      const active=mood.work==='brew'||mood.work==='mix'
+      const active=mood.work==='brew'||mood.work==='mix'||mood.work==='tend'
       task=T.MathUtils.damp(task,active?1-step:0,9,dt)
-      if(active)station=T.MathUtils.damp(station,mood.work==='mix'?1:0,9,dt)
+      if(active)station=T.MathUtils.damp(station,mood.work==='mix'?1:mood.work==='tend'?.63:0,9,dt)
     }
     if(desk)task=desk.down*(1-contact)
     const call=desk?.call??0
@@ -270,6 +270,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       // converging on the liquid even when the capture leans over the bowl.
       aim.copy(tray).lerp(bowl,station)
       aim.y+=.067+.011*station
+      if(mood.work==='tend')aim.z+=.25
       aim.x+=.004*Math.tanh(5*Math.sin(time*1.73))
       aim.z+=.003*Math.sin(time*1.04)
       if(mood.whiskOffset)aim.addScaledVector(mood.whiskOffset,.4*station)

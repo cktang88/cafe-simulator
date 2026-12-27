@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Employee,Game,Product} from '../sim'
 import {drinkStation} from '../sim/equipment'
 import {planStaff} from '../sim/service'
+import {activeCup,cupRecipe} from './activeCup'
 import {batch,cyl,lathe,line,mat,rod} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
 import type {Work} from './people'
@@ -13,7 +14,7 @@ const front=(x:number,yaw=0):Pose=>({x,z:.994,yaw:Math.PI+yaw})
 const till=front(.805,.48),milk=front(-.819,-.23),grinder=front(-2.856,-.37)
 const coffee=[front(-1.57),front(-2.24),milk]
 // The bowl rests on the 94 cm bench, clear of its front edge by 24 mm.
-const tea=[{x:.165,z:3.215,yaw:0},{x:.876,z:2.99,yaw:0},{x:-.574,z:2.99,yaw:0}]
+const tea=[{x:.165,z:3.215,yaw:0},{x:.876,z:2.99,yaw:0},{x:-.739,z:2.99,yaw:-.16}]
 
 // Walk to the right station as the owner considers a ticket. A forecast
 // never takes stock or starts service. The actual assignment has priority.
@@ -30,11 +31,26 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   active.sort((a,b)=>Number(!!b.order?.assigned)-Number(!!a.order?.assigned))
   for(const {employee,order} of active){
     if(!order)continue
-    const product=g.products.find(p=>p.id===order.items[0].productId)
-    const rear=product?.temp&&(drinkStation(product)==='prep'||product.base==='frappe')
-    const places=rear?tea:product?.temp?coffee:[till,milk,grinder]
+    const job=activeCup(order,g.time)
+    const product=cupRecipe(g,order,job?.cup??0)
+    let places:Pose[]
+    switch(job?.tool){
+      case 'grind':places=[coffee[1],grinder,coffee[0]];break
+      case 'group':places=coffee;break
+      case 'steam':places=job.lane?[coffee[1],coffee[0],milk]:[milk,coffee[0],coffee[1]];break
+      case 'blend':places=[tea[2],tea[0],tea[1]];break
+      case 'assemble':case 'filter':case 'whisk':case 'tea':places=tea;break
+      default:{
+        const rear=product?.temp&&(drinkStation(product)==='prep'||product.base==='frappe')
+        places=rear?tea:product?.temp?coffee:[till,milk,grinder]
+      }
+    }
     const at=places.find(p=>!taken.has(p))!
-    const work:Work=!product?.temp?'cash':!order.assigned?'idle':at===tea[0]?'mix':'brew'
+    // A running machine already has its own vessel. Only a finishing
+    // gesture carries a tray. Legacy jobs retain their original poses.
+    const mixing=at===tea[0]&&(job?.tool==='whisk'&&!job.lane||!order.bar)
+    const work:Work=!product?.temp?'cash':!order.assigned?'idle':mixing?'mix':
+      job&&job.tool!=='finish'?'tend':'brew'
     jobs.set(employee.id,{at,work,product,ticket:order.id})
     taken.add(at)
   }

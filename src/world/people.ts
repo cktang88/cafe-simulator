@@ -16,7 +16,7 @@ import {wovenPanels} from './dyes'
 import {apronFabric, knit} from './textiles'
 
 export type Role = 'guest' | 'staff' | 'seated'
-export type Work = 'idle' | 'cash' | 'brew' | 'mix'
+export type Work = 'idle' | 'cash' | 'brew' | 'mix' | 'tend'
 export interface Person {
   root: T.Group
   update(dt: number, walking: boolean, talking: boolean): void
@@ -492,7 +492,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     const planted = (1 - step) * standing
     if (duties) {
       const mode: Work = root.userData.work ?? duties.fallback
-      const job = mode === 'brew' ? 2 : mode === 'mix' ? 3 : 0
+      const job = mode === 'brew' || mode === 'tend' ? 2 : mode === 'mix' ? 3 : 0
       const speak = mode === 'cash' ? .16 + .67 * gesture : mode === 'idle' ? .48 * gesture : 0
       const t = age === 0 ? 1 : 1 - Math.exp(-5.9 * dt)
       // A default portrait capture has no equipment in hand. Only reach

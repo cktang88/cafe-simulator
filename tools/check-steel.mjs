@@ -40,7 +40,7 @@ try{
     g.house={...defaultHouse,service:'takeaway'}
     delete g.approaching
     for(const p of g.products){p.enabled=p.id==='latte-hot';p.special=false}
-    for(let i=0;i<3;i++)arrive(g)
+    for(let i=0;i<20&&g.orders.length<3;i++)arrive(g)
     startBatch(g,g.orders[0].id)
     const opening=g.time
     g.orders[1].takeaway=false
