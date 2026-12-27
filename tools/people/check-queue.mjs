@@ -155,12 +155,13 @@ try{
       // Fingers can extend beyond the last joint. Sample the actual
       // skinned hand as the guest greets the cashier and queries a cup.
       const {skinIndex,skinWeight}=body.geometry.attributes
-      const hand=[]
+      const hand=[],touch=[]
       for(let i=0;i<skinIndex.count;i++)for(let j=0;j<4;j++){
         if(skinWeight.getComponent(i,j)<.33)continue
         const bone=body.skeleton.bones[skinIndex.getComponent(i,j)]
         if(!/Hand|Finger/.test(bone.name))continue
         hand.push(i)
+        if(/^RFinger[02]2$/.test(bone.name))touch.push({index:i,thumb:bone.name==='RFinger02'})
         break
       }
       const edge=-.48-lane(0).z
@@ -231,14 +232,32 @@ try{
       const owner=u.clone().set(-.31,1.62,1.52)
       const face=root.getObjectByName('actor_head')
       const weight=name=>face.morphTargetInfluences[face.morphTargetDictionary[name]]
-      const row={id,readingPaid:0,heard:false,back:0,heldBend:0,reply:0}
+      const row={id,readingPaid:0,heard:false,back:0,heldBend:0,reply:0,
+        phoneBend:0,taps:0,raised:0,grip:0,screen:1}
       Object.assign(root.userData,{customer:'Ian',main:true,waitingPhone:true,ownerPoint:owner,atTill:true})
       for(let i=0;i<138;i++){
         if(i===111)Object.assign(root.userData,{waitingPhone:false,ready:true})
         person.update(.05,false,i<10)
         root.updateMatrixWorld(true)
         const device=root.getObjectByName('line-phone')
-        if(i>14&&i<111&&device?.visible&&aimError(point(device))<9&&weight('aa')<.001)row.readingPaid++
+        if(i>14&&i<111&&device?.visible){
+          if(aimError(point(device))<9&&weight('aa')<.001)row.readingPaid++
+          row.phoneBend=Math.max(row.phoneBend,ang(...arm[1].slice(1)))
+          // In phone space, a tap reaches the illuminated glass while
+          // the other side stays balanced on the middle fingertip.
+          const center=point(device)
+          device.getWorldQuaternion(q).invert()
+          let pad=1,support=1
+          for(const {index,thumb} of touch){
+            body.getVertexPosition(index,v).sub(center).applyQuaternion(q)
+            if(thumb&&v.z<0&&Math.abs(v.x)<.033&&Math.abs(v.y)<.071)pad=Math.min(pad,-v.z-.0056)
+            if(!thumb&&Math.abs(v.x)<.037&&Math.abs(v.y)<.077)support=Math.min(support,v.z-.005)
+          }
+          if(pad<.001)row.taps++
+          if(pad>.0014)row.raised++
+          row.screen=Math.min(row.screen,pad)
+          row.grip=Math.max(row.grip,Math.abs(support))
+        }
         if(i>130&&!device?.visible&&aimError(owner)<4)row.heard=true
       }
       // Capture a real speaking pose, then reframe without advancing
@@ -281,6 +300,8 @@ try{
     const reason=JSON.stringify(row)
     if('readingPaid' in row){
       assert(row.readingPaid>68&&row.heard,reason)
+      assert(row.phoneBend<35&&row.taps>6&&row.raised>12,reason)
+      assert(row.grip<.003&&row.screen>-.0025,reason)
       assert(row.voicing<.001&&row.hands<.052&&row.hands>.034,reason)
       assert(row.heldBend<30&&row.reply>1.09&&row.back<.99,reason)
       continue

@@ -11,17 +11,35 @@ export function handAxes(x:T.Vector3,y:T.Vector3){
   return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))
 }
 
+// The two bind poses have different thumb lengths. Fit the same 74 mm
+// handset against the pads of the index and middle fingers on each rig.
+// Seated and standing readers share the grip when they take a call.
+const narrow={
+  grip:handAxes(new T.Vector3(.2133,.9625,-.1677),new T.Vector3(.1628,-.2043,-.9653)),
+  offset:new T.Vector3(-.04,-.10,.0459),
+  thumb:[97.2,43.9,-24.4,49.7,44.2],
+  flex:1.73
+}
+const broad={
+  grip:handAxes(new T.Vector3(.3151,.9346,-.1648),new T.Vector3(.1663,-.2253,-.96)),
+  offset:new T.Vector3(-.0415,-.092,.0492),
+  thumb:[87.6,44.9,-33,54.1,42],
+  flex:.7
+}
+export const phoneGrip=(tall:boolean)=>tall?broad:narrow
+
 export function fingers(actor:T.Group,side:string,sign:number){
+  const phone=phoneGrip(actor.parent?.userData.rig==='m')
   const bones:T.Object3D[]=[]
   for(let f=0;f<5;f++)for(let j=0;j<3;j++){
     bones.push(actor.getObjectByName(side+'Finger'+f+(j?j:''))!)
   }
   const rotation=new T.Quaternion(),angle=new T.Euler()
   return (weight:number,grip:'phone'|'type'|'rest'|'chat'|'page'|'handle'|'shot'|'cup'|'support'|'drape'|'clasp',time:number,hold=0,pinch=0,pocket=0,hook=0)=>{
+    const touch=grip==='phone'?smoothstep(Math.sin(time*6.71+.43*Math.sin(time*3.1)),.17,.93):0
     for(let f=0;f<5;f++){
       const beat=time*(15.7+f*.728)+f*2.143+sign
-      const tap=smoothstep(Math.sin(beat),-.53,.81)*smoothstep(Math.sin(time*1.7),-.9,.32)
-      const tick=smoothstep(Math.sin(time*4.22),-.76,.72)
+      const tap=grip==='type'?smoothstep(Math.sin(beat),-.53,.81)*smoothstep(Math.sin(time*1.7),-.9,.32):0
       for(let j=0;j<3;j++){
         let x=0,y=0,z=0
         if(f===0){
@@ -29,13 +47,15 @@ export function fingers(actor:T.Group,side:string,sign:number){
           y=j?0:-4
           z=j===0?-29:j===1?16:11
           if(grip==='phone'){
-            x=j?0:78
-            y=j?0:39
-            z=j===0?-36+tick*6:j===1?45:28
+            // A small intermittent thumb tap on the message display.
+            // Keep the heel of the palm and all four fingers planted.
+            x=j?0:phone.thumb[0]
+            y=j?0:phone.thumb[1]
+            z=phone.thumb[2+j]-(j?0:5.2*(1-touch))
           }
         }else{
           y=j?0:2-f
-          if(grip==='phone')z=(j===0?1:j===1?9:13)+(f-2)*1.23
+          if(grip==='phone')z=(j===0?1:j===1?9:13)+(f-2)*1.23+phone.flex*(j?1:.19)*(f-1)
           if(grip==='type')z=(j===0?4+tap*4:j===1?22+tap*5:9+tap*9)-(f-2)*.4
           if(grip==='page'||grip==='rest')z=j===0?7:j===1?10:9
           if(grip==='chat')z=(j===0?9:j===1?16:6)+(f-1)*2.6

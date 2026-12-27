@@ -3,7 +3,7 @@ import * as T from 'three'
 import {character} from '../sim/dialogue'
 import {preferenceRoll} from '../sim/house'
 import {batch,box,cyl,mat} from './build'
-import {fingers,handAxes,sleeve} from './guestHands'
+import {fingers,handAxes,phoneGrip,sleeve} from './guestHands'
 import type {TableMoment} from './guestMotion'
 import type {GuestLook} from './guestPose'
 import {guestProp} from './guestProps'
@@ -43,8 +43,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   const hook=[46,48,40,44,28,36,33,29,32,37,28,38,40,30,28,36][id]
   const pelvis=actor.getObjectByName('Pelvis')!
   const screen=v(0,0,0),rotation=new T.Quaternion(),euler=new T.Euler()
-  const grip=handAxes(v(.301,.96,-.204),v(.203,0,-1))
-  const offset=v(-.042,-.105,tall?.055:.0505)
+  const {grip,offset}=phoneGrip(tall)
   let visitor='',tone:ReturnType<typeof character>='easygoing',phase=0
   let weight=0,check=0,call=0,speak=0,fold=0,turn=0,dominant=1,habit=0,shift=0,glance=0
   let speakingFor=0,issue=0,wait=0,pace=0,clasp=0,pocket=0,listen=0
@@ -339,8 +338,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       // Lower the phone with the wrist when looking back at the line.
       const drop=.087*glanceUp
       screen.set(-.147+.076*pace+.009*sin(1.82*t)-.52*drop,
-        (tall?1.374:1.308)+.087*(pace-.5)-drop,.31+.008*cos(1.17*t)-.104*drop)
-      rotation.setFromEuler(euler.set(.872+.055*cos(t*1.3)+1.31*drop,-.067,.056,'YXZ'))
+        (tall?1.395:1.347)+.051*(pace-.5)-drop,.31+.008*cos(1.17*t)-.104*drop)
+      rotation.setFromEuler(euler.set(.983+.034*cos(t*1.3)+1.96*drop,-.276,-.143,'YXZ'))
       look.target.copy(screen)
     }else if(check>.001)look.target.set(.107,tall?1.259:1.206,.235)
     const reading=1-.65*glanceUp

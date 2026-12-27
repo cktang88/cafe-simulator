@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {fingers,handAxes,sleeve} from './guestHands'
+import {fingers,handAxes,phoneGrip,sleeve} from './guestHands'
 import {queuePose} from './queuePose'
 import {limb} from './limb'
 import {atTable,deskHeight,deskReach,inputBurst,readAcross,speechAt,turnToward,type TableMoment} from './guestMotion'
@@ -50,6 +50,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
   let stool=false,oval=false,folded=false
   let stance=0,rail=0
   const tall=rig==='m'
+  const {grip,offset}=phoneGrip(tall)
   const packingUp=packing(tall,id)
   let hinged:ReturnType<typeof foldingProp>|undefined
 
@@ -192,7 +193,6 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
     const over=handAxes(new T.Vector3(-sign*.74,-.195,.63),new T.Vector3(-sign*.49,-.79,-.39))
     const drinking=handAxes(new T.Vector3(-.29,.302,.92),new T.Vector3(-.95,0,-.31))
     const cupPosition=new T.Vector3(),cupAngle=new T.Quaternion()
-    const grip=handAxes(new T.Vector3(.301,.96,-.204),new T.Vector3(.203,0,-1))
     return (time:number)=>{
       let pose:Parameters<typeof curl>[1]='rest'
       if(typing){
@@ -208,7 +208,7 @@ export function guestPose(root:T.Group,actor:T.Group,rig:string,id:number,seed:n
         hand.copy(flat)
         pose='page'
       }else if(i&&mobile){
-        aiming.set(-.042,-.105,tall?.055:.0505).applyQuaternion(rotation).add(phone)
+        aiming.copy(offset).applyQuaternion(rotation).add(phone)
         hand.multiplyQuaternions(rotation,grip)
         pose='phone'
       }else{
