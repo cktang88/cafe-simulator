@@ -12,19 +12,29 @@ export function lettering(d:InteriorDesign) {
     d.lettering==='sans' ? '"DM Sans Variable", sans-serif' : '"Cormorant Garamond Variable", Georgia, serif'
 }
 
+// Split the customer's recipe name at the space nearest its middle.
+// The chalk board and price ticket keep the same two lines.
+export function ticketLines(name:string){
+  if(name.length<=16||!name.includes(' '))return [name]
+  const spaces=Array.from(name.matchAll(/ /g),s=>s.index)
+  const split=spaces.sort((a,b)=>Math.abs(a-name.length/2)-Math.abs(b-name.length/2))[0]
+  return [name.slice(0,split),name.slice(split+1)]
+}
+
 // One atlas covers the price tickets facing staff, guests and the retail aisle.
 // It is redrawn only if the type, price or sold-out state actually changes.
 export function labels(m:Palette,brand:Brand) {
   const {design:d}=m
-  const rows=6
-  const tex=canvasTex(1536,200*rows,()=>{})
+  const columns=4,rows=4
+  const tex=canvasTex(512*columns,200*rows,()=>{})
   tex.name='Retail price tickets'
   const paper=new T.MeshStandardMaterial({map:tex,roughness:1})
   // Uncoated paper scatters the shelf light. Preserve the ink value even
   // where the low morning sun also falls directly on the tilted card.
   paper.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      outgoingLight=mix(outgoingLight,diffuseColor.rgb*.91,.52);
+      vec3 paperLight=min(outgoingLight,diffuseColor.rgb*1.52);
+      outgoingLight=mix(paperLight,diffuseColor.rgb*.88,.4);
       #include <opaque_fragment>
     `)
   }
@@ -38,7 +48,7 @@ export function labels(m:Palette,brand:Brand) {
     card.castShadow=false
     const uv=card.geometry.getAttribute('uv')
     for(let i=0;i<uv.count;i++){
-      uv.setXY(i,(slot%3+.006+uv.getX(i)*.988)/3, (rows-1-Math.floor(slot/3)+.015+uv.getY(i)*.97)/rows)
+      uv.setXY(i,(slot%columns+.006+uv.getX(i)*.988)/columns, (rows-1-Math.floor(slot/columns)+.015+uv.getY(i)*.97)/rows)
     }
     return g
   }
@@ -63,7 +73,7 @@ export function labels(m:Palette,brand:Brand) {
     previous=signature
     const c=(tex.image as HTMLCanvasElement).getContext('2d')!
     c.save()
-    c.translate(512,800)
+    c.translate(512,600)
     c.fillStyle=d.accent
     c.fillRect(0,0,512,200)
     c.fillStyle=c.strokeStyle=readable(d.accent,d.paper)
@@ -76,7 +86,7 @@ export function labels(m:Palette,brand:Brand) {
     parts.forEach((o,i)=>{
       if(i===13)return // leave the movable house pick in the atlas
       c.save()
-      c.translate((i%3)*512,Math.floor(i/3)*200)
+      c.translate((i%columns)*512,Math.floor(i/columns)*200)
       const picked=o?.product.spotlight
       const back=picked?d.ink:d.paper,ink=picked?d.paper:d.ink
       c.fillStyle=back
@@ -88,21 +98,18 @@ export function labels(m:Palette,brand:Brand) {
         stamp(c,{...brand,color:readable(d.paper,brand.color)},256,100,73)
       }else{
         c.textAlign='center'
-        c.fillStyle=readable(back,ink)
-        const name=o.product.name
-        const wrap=name.length>16&&name.includes(' ')
-        if(wrap){
-          const spaces=Array.from(name.matchAll(/ /g),s=>s.index)
-          const j=spaces.sort((a,b)=>Math.abs(a-name.length/2)-Math.abs(b-name.length/2))[0]
-          c.font='700 52px '+lettering(d)
-          c.fillText(name.slice(0,j),256,66,441)
-          c.fillText(name.slice(j+1),256,115,441)
-        }else{
-          c.font='700 72px '+lettering(d)
-          c.fillText(name,256,92,439)
-        }
+        c.fillStyle=c.strokeStyle=readable(back,ink)
+        const lines=ticketLines(o.product.name)
+        const wrap=lines.length>1
+        c.font=(wrap?'700 54px ':'700 72px ')+lettering(d)
+        c.lineWidth=d.lettering==='sans'?.65:1.65
+        lines.forEach((name,line)=>{
+          const y=wrap?66+49*line:92
+          c.strokeText(name,256,y,441)
+          c.fillText(name,256,y,441)
+        })
         c.fillStyle=readable(back,o.count?ink:d.accent)
-        c.font='800 48px "DM Sans Variable", sans-serif'
+        c.font='800 50px "DM Sans Variable", sans-serif'
         c.fillText(o.count?(o.product.special?'★  ':'')+money(o.product.price):'Sold out',256,wrap?163:153,414)
       }
       c.restore()

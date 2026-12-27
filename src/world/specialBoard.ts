@@ -5,7 +5,7 @@ import type {InteriorDesign} from '../sim/design'
 import {box,canvasTex,cyl,group,plane,random,shade} from './build'
 import type {Palette} from './interior'
 import {registerPosition,specialBoard} from './places'
-import {lettering} from './retailCards'
+import {lettering,ticketLines} from './retailCards'
 import {boardCopy,sketch} from './storefrontSigns'
 
 function offer(g:Game){
@@ -50,14 +50,12 @@ function write(c:CanvasRenderingContext2D,g:Game,d:InteriorDesign,p?:Product){
   c.restore()
   c.fillStyle=ink
   c.font='700 80px '+hand
-  const name=p?.name
-  if(name&&name.length>16&&name.includes(' ')){
-    const split=Array.from(name.matchAll(/ /g),m=>m.index)
-      .sort((a,b)=>Math.abs(a-name.length/2)-Math.abs(b-name.length/2))[0]
+  const [first,second]=ticketLines(p?.name??'Shop hours')
+  if(second){
     c.font='700 59px '+hand
-    c.fillText(name.slice(0,split),288,352,524)
-    c.fillText(name.slice(split+1),288,402,524)
-  }else c.fillText(name??'Open daily',288,382,524)
+    c.fillText(first,288,352,524)
+    c.fillText(second,288,402,524)
+  }else c.fillText(first,288,382,524)
   c.font='800 58px "DM Sans Variable", sans-serif'
   c.fillStyle=accent
   c.fillText(p?money(p.price):boardCopy(g).hours,288,481,460)

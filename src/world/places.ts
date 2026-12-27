@@ -15,7 +15,7 @@ type Actor={visible:boolean,position:Point,userData:{
 }}
 export const waterPoint=[2.943,.92,.005] as const
 export const registerPosition=[.98,1.036,.025] as const
-// x, plate height above the worktop, z. Keep the two handoff lanes clear.
+// x, plate height above the worktop, z. Keep all three handoff spots clear.
 export const pastryStands=[[-.67,.171,-.329],[.844,.146,-.308]] as const
 export const specialBoard=[-.372,.27,-.345] as const
 export const serviceDoorPosition=[-4.814,1.35,2.661] as const
