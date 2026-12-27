@@ -117,7 +117,8 @@ function tasks(g:Game,o:Order,replacement:boolean,legacyFilter=false,legacyDose=
 // Group purge time is reserved after the pump stops. It never extends
 // the visible stream. Half-open intervals let a job start on the exact
 // frame another one ends. Each booking is stable across save/reload.
-const reset=(job:BarJob)=>job.tool==='group'?.14:0
+const purge=.14
+const reset=(job:BarJob)=>job.tool==='group'?purge:0
 type Held={job:BarJob;person:string}
 function heldBy(g:Game,except?:Order){
   const held:Held[]=[]
@@ -130,7 +131,7 @@ function conflicts(held:Held,tool:Tool,lane:number,person:string){
   return (held.job.tool===tool&&held.job.lane===lane)||(person===held.person&&hands(held.job.tool)&&hands(tool))
 }
 function slot(list:Held[],step:Step,person:string,lane:number,earliest:number){
-  const clean=step.tool==='group'?.14:0
+  const clean=step.tool==='group'?purge:0
   let at=earliest
   for(const held of list){
     const j=held.job
@@ -139,6 +140,30 @@ function slot(list:Held[],step:Step,person:string,lane:number,earliest:number){
   }
   return at
 }
+function firstSlot(g:Game,held:Held[],step:Step,person:string,earliest:number){
+  let lane=0,from=slot(held,step,person,0,earliest)
+  for(let i=1;i<lanes(g,step.tool);i++){
+    const t=slot(held,step,person,i,earliest)
+    if(t<from){lane=i;from=t}
+  }
+  return {lane,from}
+}
+
+// A dose is only useful when a head is about to be free. If the group
+// still has a whole shot to pull, wait and check the grinder again nearer
+// the time. The next basket can be ready during the brief rinse. Every
+// retry moves beyond a booked extraction, never shifting another ticket.
+function doseSlot(g:Game,held:Held[],dose:Step,shot:Step,person:string,earliest:number){
+  let start=earliest
+  while(true){
+    const grind=firstSlot(g,held,dose,person,start)
+    const end=grind.from+dose.minutes
+    const group=firstSlot(g,held,shot,person,end)
+    if(group.from-end<=purge+1e-8)return grind
+    start=group.from-purge-dose.minutes
+  }
+}
+
 // A shop’s quoted time includes measuring, setting out cups, fetching
 // chilled ingredients, plating and labelling. Do this work before starting
 // the drink. Never stretch the pump, steep or blender to fill the quote.
@@ -180,14 +205,12 @@ export function barPlan(g:Game,o:Order,person:string,minutes:number,replacement=
   let end=g.time
   // Work on the next cup while this basket draws down or tea steeps.
   // Different people can use different tools at the very same instant.
-  for(const step of queue){
+  for(const [index,step] of queue.entries()){
     const earliest=ends[step.cup]??(step.tool==='pack'?g.time:counter)
     held.sort((a,b)=>a.job.from-b.job.from)
-    let lane=0,from=slot(held,step,person,0,earliest)
-    for(let i=1;i<lanes(g,step.tool);i++){
-      const t=slot(held,step,person,i,earliest)
-      if(t<from){lane=i;from=t}
-    }
+    const next=queue[index+1]
+    const {from,lane}=step.tool==='grind'&&next?.tool==='group'&&step.cup===next.cup?
+      doseSlot(g,held,step,next,person,earliest):firstSlot(g,held,step,person,earliest)
     const to=from+step.minutes
     const job={tool:step.tool,cup:step.cup,lane,from,to}
     if(prepack&&step.tool==='pack')counter=to+.85

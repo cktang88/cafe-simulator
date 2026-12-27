@@ -44,6 +44,12 @@ test('one, two and three groups have real, stable limits including while paused 
     assert.equal(g.inventory.cups.qty,before.inventory.cups.qty-3)
     assert.equal(g.today.sales,0)
     const loaded=saved(g)
+    for(const ticket of [a,b,c]){
+      const grind=ticket.bar!.find(j=>j.tool==='grind')!
+      const shot=extraction(ticket)
+      assert(grind.to<=shot.from&&shot.from-grind.to<=.14+1e-8,
+        'the basket can wait for the rinse, never for another extraction')
+    }
     assert.strictEqual(barBlocker(g,d),a)
     assert.ok(startOrder(g,d.id))
     assert.ok(startBatch(g,d.id))

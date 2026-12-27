@@ -30,7 +30,7 @@ The coffee bar accumulates fines, splash marks and water deposits. The kettle sk
 
 ### Timing the rush
 
-Each espresso station combines the listed machine with a grinder. Its 18 g dose, distribution, tamp and lock take about 12.6, 10.7 or 8.8 seconds with successive upgrades. The [Mahlkönig E80S](https://www.mahlkoenig.com/en-de/products/e80s-grinder) and [E80W](https://www.mahlkoenig.com/en-de/products/e80w-grind-by-sync) list grinding speeds of 6–7 g/s at 50 Hz or 7–8 g/s at 60 Hz under their test conditions. The handling times are game estimates. The pump still runs 28 seconds at every tier. At the top tier this leaves over ten seconds of simultaneous extraction for a batch of three espressos. A finished basket needs 8.4 seconds for a purge before its group can take a new shot.
+Each espresso station combines the listed machine with a grinder. Its 18 g dose, distribution, tamp and lock take about 12.6, 10.7 or 8.8 seconds with successive upgrades. The [Mahlkönig E80S](https://www.mahlkoenig.com/en-de/products/e80s-grinder) and [E80W](https://www.mahlkoenig.com/en-de/products/e80w-grind-by-sync) list grinding speeds of 6–7 g/s at 50 Hz or 7–8 g/s at 60 Hz under their test conditions. The handling times are game estimates. The pump still runs 28 seconds at every tier. At the top tier this leaves over ten seconds of simultaneous extraction for a batch of three espressos. A finished basket needs 8.4 seconds for a purge before its group can take a new shot. With a line of drinks, the game checks the head and the barista’s hands before booking a grind. It leaves a fresh dose waiting at most the length of the purge. You can keep taking orders or work another station during extraction.
 
 ### Construction references
 
