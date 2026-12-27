@@ -19,7 +19,7 @@ Open the local URL printed by Vite. The first visit loads the café and the cast
 
 1. Name the café and pick a motif or draw your own. Choose the ink and lettering, then turn the preview cup to see the print. Set up the opening menu and enter the café.
 2. Try a test pour at **Espresso bar** or **Tea station**. **Design** opens the room editor before service. Use **Office** to change hours, gear, finances, advertising and house rules.
-3. Leave **One hour** selected and open. Play a representative hour with about seven orders in the starting shop. The clock stops for a forecast. **Simulate to close** continues service at your pace with the same stock, crew and equipment. **Keep playing** lets you finish the day yourself. Choose **Full day** before opening for the entire shift with its usual peaks.
+3. Leave **One hour** selected and open. Play a representative hour with about seven orders in the starting shop. The clock stops for a forecast. If stock runs low, **Review stock** lets you price a delivery and see how many extra orders it could save. **Simulate to close** continues service at your pace with the same stock, crew and equipment. **Keep playing** lets you finish the day yourself. Choose **Full day** before opening for the entire shift with its usual peaks.
 4. Choose **Quick prep** or **Make by hand** for your own ticket. **A** takes the line and sends paid orders to free employees. **B** batches several orders on the bar. You can take the rest of the line while drinks are brewing. A guest who has paid waits for their order. A long wait can hurt a review. Names are called automatically and customers can collect on their own.
 5. Review sales, cash and bills at close. Choose tomorrow's deliveries and baking, and check coverage for the next shift. The owner can work alone or bring in a team.
 
@@ -43,7 +43,7 @@ Touch and pointer controls appear on the order slip, portraits and clock. Keyboa
 
 ### Behind the counter
 
-- [The live hour](docs/hour.md) and [daily trading](docs/trading.md) explain forecasts, budgets, employee cover, recurring orders and receipts.
+- [The live hour](docs/hour.md), [your first hire](docs/hiring.md) and [daily trading](docs/trading.md) explain forecasts, budgets, employee cover, recurring orders and receipts.
 - [Guests](docs/guests.md), [dining](docs/dining.md) and [the register](docs/register.md) cover takeout, groups, regulars, noise, cup issues and seating.
 - [Drinks and equipment](docs/bar.md), [pastries](docs/pastries.md), [bread displays](docs/bread-displays.md), [kitchen and stockroom](docs/back.md) and [merchandise](docs/merchandise.md) follow the products from prep through collection.
 

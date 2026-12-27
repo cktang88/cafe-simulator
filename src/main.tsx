@@ -427,7 +427,7 @@ function App(){
  {blocked&&<div className="overlay modal" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}}>
  {sheet?<section className="paper sheet" role="dialog" aria-modal="true" aria-labelledby={popup==='closing'?'close-early-title':popup==='guide'?'shift-guide-title':popup==='talk'||tableTalk?'counter-speaker':popup==='journal'||popup==='reviews'?'shift-journal-title':popup==='settings'?'settings-title':undefined}>
  <button className="round dismiss" autoFocus onClick={cancel} aria-label="Close"><X size={19}/></button>{sheet}
- </section>:g.event?<Situation game={g} change={change}/>:hourBreak?<HourBreak game={g} simulate={()=>{
+ </section>:g.event?<Situation game={g} change={change}/>:hourBreak?<HourBreak game={g} change={change} simulate={()=>{
  if(change(()=>simulate(g))){select('');visit('floor');flash(null)}
  }} keep={()=>{if(change(()=>keepPlaying(g)))pause(false)}}/>:<Report game={g} advance={(holds,repeats,pickup,pack)=>{if(!change(()=>advanceMorning(g,holds,repeats,pickup,pack)))return;visit('floor');setSpeed(1);pause(false);select('')}}/>}
  </div>}

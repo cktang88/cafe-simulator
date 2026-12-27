@@ -1,8 +1,9 @@
-import {useMemo} from 'react'
+import {useMemo,useState} from 'react'
 import {ArrowRight,Clock3,FastForward,PackageOpen,Sun} from 'lucide-react'
 import {formatTime,money,type Game} from './sim'
 import {hourPlan,oneHour,projection,setPace} from './sim/featured'
 import type {PanelProps} from './management/common'
+import {HourDelivery} from './HourDelivery'
 import {Logo} from './Art'
 
 function stamp(minute:number){
@@ -12,8 +13,8 @@ function interval(start:number,end:number){
  const a=stamp(start),b=stamp(end)
  return (a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+'–'+b
 }
-function orders(value:number){
- return value+(value===1?' order':' orders')
+function orders(value:number,more=false){
+ return value+(more?' more':'')+(value===1?' order':' orders')
 }
 
 export function PlayLength({game:g,change}:Pick<PanelProps,'game'|'change'>){
@@ -55,19 +56,23 @@ export function HourProgress({game:g}:{game:Game}){
  </span>
 }
 
-export function HourBreak({game:g,simulate,keep}:{
+export function HourBreak({game:g,simulate,keep,change}:Pick<PanelProps,'change'>&{
  game:Game;simulate:()=>void;keep:()=>void
 }){
  // The preview runs a copy of today's service exactly once per break.
  // No clock, stock or register changes until the player commits.
- const estimate=useMemo(()=>projection(g),[g])
+ const [buying,shop]=useState(false)
+ const [receipt,note]=useState('')
+ const estimate=useMemo(()=>projection(g),[g,g.money,g.today.supplies,g.today.other])
+ if(buying)return <HourDelivery game={g} forecast={estimate} change={change}
+   back={text=>{if(text)note(text);shop(false)}}/>
  const {start,end}=g.today.featured??hourPlan(g)
  const rest=estimate.served-g.today.served
- const extraSales=estimate.sales-g.today.sales
  const missed=estimate.lost-g.today.lost
  const due=g.orders.length
  const stock=estimate.stock
- const label=stock.length?stock.slice(0,2).join(' and '):''
+ const reason=estimate.reasons[0]
+ const label=stock[0]
  return <section className="sheet paper hour-break" role="dialog" aria-modal="true" aria-labelledby="hour-break-title">
    <header>
      <Logo brand={g.brand} size={49} paper="#faf7ef"/>
@@ -87,18 +92,24 @@ export function HourBreak({game:g,simulate,keep}:{
      </div>
    </div>
    <div className="to-close">
-     <h3>Until {stamp(g.closeHour*60)}</h3>
+     <div className="earnings">
+       <h3>Until {stamp(g.closeHour*60)}</h3>
+       {!estimate.error&&<b data-loss={estimate.profit<0||undefined}>{money(Math.abs(estimate.profit))} {estimate.profit<0?'loss':'profit'}</b>}
+     </div>
      {estimate.error?<p role="alert">{estimate.error}</p>:<>
-     <p>{rest?orders(rest)+' more for '+money(extraSales)+'.':'No more sales expected.'}
-       {!!due&&<> {orders(due)} still open.</>}
+     <p>{rest?orders(rest,true):'No more orders expected'}
+       {!!due&&<> · {due} still open</>}
      </p>
      {estimate.cover&&<p className="pressure">You’ll cover for {estimate.cover.name} from {stamp(estimate.cover.from)} until {stamp(estimate.cover.until)}.</p>}
      {estimate.empty!==undefined&&<p className="pressure">No one on the till at {stamp(estimate.empty)}. Keep playing to take over.</p>}
-     {stock.length>0&&<p className="pressure"><PackageOpen size={16}/><span>
-       {label}{stock.length>2?' and '+(stock.length-2)+' more':''} may run short.
-     </span></p>}
-     {missed>0&&<p className="pressure">{missed===1?'1 party may leave':missed+' parties may leave'} without ordering.</p>}
-     <small>{g.today.featured?.owner||estimate.cover?'Based on your pace.':'Only staff will take orders.'} No extra purchases.</small>
+     {missed>0&&<p className="pressure">{missed} may pass
+       {reason&&' · '+reason.reason+(reason.more<missed?' ('+reason.more+')':'')}</p>}
+     {stock.length>0&&<button className="break-stock" onClick={()=>shop(true)} aria-label="Review stock">
+       <PackageOpen size={17}/><span>{stock.length>1?stock.length+' items':label} may run short</span>
+       <b>Review</b><ArrowRight size={14}/>
+     </button>}
+     {receipt&&<small className="arrival-note" role="status">{receipt}</small>}
+     <small>{g.today.featured?.owner||estimate.cover?'Based on your pace.':'Only staff will take orders.'} No automatic restocks.</small>
      </>}
    </div>
    <footer>

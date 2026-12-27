@@ -6,10 +6,13 @@
 
 ## What happens at 8 AM
 
-If you opened at 7 AM, the game pauses at 8. The slip compares sales so far with the forecast through closing. It also flags threatened recipes and gaps in staffing. An order being prepared at the break stays on the bar. An unpaid guest keeps their place. You can close the game and come back to this decision.
+If you opened at 7 AM, the game pauses at 8. The slip compares sales so far with the forecast through closing. It also shows projected trading profit and flags ingredients that may run out, visitors who may pass and gaps in staffing. An order being prepared at the break stays on the bar. An unpaid guest keeps their place. You can close the game and come back to this decision.
 
+- **Review stock** appears if the forecast shows a shortage. Choose an ingredient and compare a regular delivery with a courier. Look at orders served, day profit and closing cash as you adjust the pack count. Back out for free or place the order to book the delivery and update the forecast. The clock stays paused. You can check another ingredient before deciding how to finish the day.
 - **Keep playing** lets you take over for the remaining hours. The street gets busier and quieter throughout the day. You can stop early in **Office → Hours**.
 - **Simulate to close** finishes the same shift at your observed pace. The receipt splits the live hour from the rest of the day. Tips and expenses are separate from sales.
+
+Trading profit counts what you use or waste today, plus operating expenses such as payroll, rent and courier fees. Paying for a large pack reduces cash now. Anything that carries over stays in inventory. A delivery can cut closing cash and still increase profit if you sell enough extra drinks.
 
 Suppose you serve six customers and a seventh is waiting on three teas. The six sales are final. The teas are already reserved or in prep. They bring in one sale at handoff. Later customers can still order something else when the tea runs out. If they came specifically for that tea they may leave. Ordering extra stock, booking another worker or changing the hours affects this result.
 

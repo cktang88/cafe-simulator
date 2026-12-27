@@ -169,3 +169,87 @@
  .ticket .remaining{margin-top:3px;font-size:10px}
  .ticket .remaining b{font-size:10px}
 }
+
+.hour-break .earnings{
+ display:flex;align-items:baseline;gap:4px 8px;justify-content:space-between;flex-wrap:wrap
+}
+.earnings b{font:640 14px/1.25 var(--sans);color:#1d4633}
+.earnings b[data-loss]{color:#863717}
+.break-stock{
+ display:flex;align-items:center;width:100%;gap:7px;min-height:45px;padding:7px 0;
+ color:#793b19;border-block:1px dashed var(--impression);margin-top:9px;
+ font:650 13.5px/1.3 var(--sans);text-align:left
+}
+.break-stock:hover,.back-hour:hover,.delivery-packs button:enabled:hover{background:#6e49210d}
+.break-stock svg{flex:none}
+.break-stock b{flex:none;margin-left:auto;color:#244937;text-decoration:underline;text-underline-offset:3px}
+.hour-break .to-close .arrival-note{color:#1d4633}
+@media(max-width:380px),(max-height:500px){
+ .hour-break .earnings b{font-size:12px}
+ .hour-break .break-stock{font-size:12px;gap:4px;margin-top:6px}
+}
+
+.modal .sheet.hour-delivery{padding:19px 27px 27px;width:min(405px,94vw)}
+.hour-delivery header,.hour-delivery .back-hour,.delivery-packs,.order-supply{
+ display:flex;align-items:center;gap:7px
+}
+.hour-delivery header,.delivery-packs{justify-content:space-between}
+.hour-delivery header{
+ font:600 13px/1.3 var(--sans);color:#66452d;
+ border-bottom:1px dashed var(--impression);margin-bottom:16px;padding-bottom:6px
+}
+.hour-delivery .back-hour{color:#204738;min-height:40px;font-weight:730}
+.modal .sheet.hour-delivery h2{font-size:30px;letter-spacing:-.025em}
+.hour-delivery .order-supply{position:relative;color:#244937;margin-top:12px}
+.order-supply svg{position:absolute;right:9px;pointer-events:none}
+.order-supply svg:first-child{left:7px}
+.order-supply select{
+ width:100%;height:44px;appearance:none;font:650 15px/1.25 var(--sans);
+ padding:0 26px 0 33px;border:1px solid var(--impression);color:inherit;
+ background-color:#fff8e240;border-radius:2px
+}
+.hour-delivery .on-hand{font:600 12px/1.3 var(--sans);margin-top:7px;color:#65472b}
+.delivery-packs{margin:10px 0 12px;font:650 14px/1.3 var(--sans);color:#1d4633}
+.delivery-packs button{width:46px;height:42px;border:1px solid var(--impression)}
+.modal .sheet.hour-delivery button:disabled{opacity:.45}
+.hour-delivery .delivery-choice button{
+ display:flex;flex-direction:column;gap:2px;
+ min-height:56px;border:1px solid var(--impression);color:#633a1f;font-size:14px
+}
+.hour-delivery .delivery-choice button[aria-pressed=true]{
+ color:#204c37;background:#225f3e0e;border-color:currentColor;box-shadow:inset 3px 0
+}
+.hour-delivery .delivery-choice button:hover:enabled{background:#77532b12}
+.pack-compare{
+ margin-top:15px;border-top:1px dashed var(--impression);padding-top:12px;
+ color:#254739;font:600 13px/1.55 var(--sans);font-variant-numeric:tabular-nums
+}
+.pack-compare>div{display:grid;grid-template-columns:1.12fr 1fr 1fr;text-align:right}
+.pack-compare span{text-align:left}
+.pack-compare .original{text-decoration:none;color:#7b6853}
+.pack-compare .original:after{content:' →';font-weight:400}
+.pack-compare small,.modal .sheet .pack-compare p{
+ display:block;color:#843e1f;margin-top:5px;font:620 13px/1.3 var(--sans)
+}
+.hour-delivery .buy-pack{margin-top:18px;min-height:46px;width:100%}
+@media(max-width:390px),(max-height:575px){
+ .modal .sheet.hour-delivery{padding:11px 15px 15px}
+ .hour-delivery header{margin-bottom:9px}
+ .delivery-packs,.hour-delivery .order-supply{margin:8px 0}
+ .modal .sheet.hour-delivery h2{font-size:25px}
+ .order-supply select{font-size:13px}
+ .delivery-choice span{font-size:11px}
+ .pack-compare{font-size:12px;padding-top:8px;margin-top:9px}
+ .hour-delivery .buy-pack{margin-top:13px}
+}
+@media(max-height:470px) and (orientation:landscape){
+ .modal .sheet.hour-delivery{
+   width:min(95vw,650px);display:grid;grid-template-columns:1fr 1fr;column-gap:17px
+ }
+ .hour-delivery header{grid-area:1/1}
+ .choose-restock{grid-area:2/1}
+ .hour-delivery .delivery-packs{grid-area:3/1;margin-bottom:0;font-size:13px}
+ .choose-method{grid-area:1/2/3/3}
+ .hour-delivery .delivery-choice{margin:0}
+ .hour-delivery .buy-pack{grid-area:3/2;margin-top:8px}
+}

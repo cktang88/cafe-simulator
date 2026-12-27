@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
-import {createGame,chooseEvent,money,MINUTES_PER_SECOND,takeOrders,tick,validateGame} from '../src/sim/index.ts'
+import {createGame,chooseEvent,ingredients,margin,money,MINUTES_PER_SECOND,takeOrders,tick,validateGame} from '../src/sim/index.ts'
 import {atRegister} from '../src/sim/checkout.ts'
-import {atBreak,projection} from '../src/sim/featured.ts'
+import {atBreak,projection,withDelivery} from '../src/sim/featured.ts'
 import {key} from '../src/state.ts'
 
 const {FRAMES}=process.env
@@ -130,6 +130,46 @@ try{
  assert.equal((await read()).time,end)
  assert(await button('Keep playing').evaluate(b=>document.activeElement===b))
  await review('decision','.hour-break,.hour-compare,.hour-break button')
+ // Preview a new quote, back out without spending, then actually order.
+ const item=ingredients.find(i=>i.name===forecast.stock[0])
+ const future=withDelivery(edge,item.id,2,'courier')
+ assert(future&&!future.error)
+ const before=await read()
+ const supplier=page.getByRole('dialog',{name:'Stock for today'})
+ const preview=async()=>{
+   await button('Review stock').tap()
+   await supplier.waitFor()
+   await button('One more pack').tap()
+   await page.getByRole('button',{name:/^Courier/}).tap()
+   await page.locator('.buy-pack:enabled').waitFor()
+   assert.deepEqual(await page.locator('.pack-compare b').allTextContents(),[money(future.profit),money(future.cash)])
+   assert.deepEqual(await read(),before)
+ }
+ await preview()
+ await review('delivery','.hour-delivery,.hour-delivery button,.hour-delivery select')
+ await page.keyboard.press('Escape')
+ await dialog.waitFor()
+ assert.deepEqual(await read(),before)
+ await preview()
+ await page.locator('.buy-pack').tap()
+ await dialog.waitFor()
+ assert((await dialog.getByRole('status').innerText()).includes(item.name))
+ await review('ordered','.hour-break,.hour-compare,.hour-break button')
+ const paid=await read()
+ assert(paid.money<before.money)
+ assert(validateGame(paid))
+ await page.reload()
+ await dialog.waitFor()
+ assert.deepEqual(await read(),paid)
+ assert.deepEqual(await dialog.locator('.hour-compare strong').allTextContents(),[money(edge.today.sales),money(future.sales)])
+ await button('Simulate to close').tap()
+ await page.getByRole('dialog',{name:'Closing time'}).waitFor()
+ const supplied=await read()
+ assert.equal(supplied.money,future.cash)
+ assert.equal(supplied.today.served,future.served)
+ assert.equal(margin(supplied.today),future.profit)
+ assert(validateGame(supplied))
+ await load(edge)
  await page.reload()
  await dialog.waitFor()
  await button('Keep playing').tap()
