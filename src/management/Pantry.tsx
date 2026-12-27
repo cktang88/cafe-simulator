@@ -9,6 +9,7 @@ import { clearSearch, money, Stepper, useQuote, type PanelProps } from './common
 import { inventoryLines, qty, shelfGroups, supplyAlert, type Count, type Filter } from './shelves'
 import { SupplyArt } from './SupplyArt'
 import { ShelfSpecial } from '../ShelfSpecial'
+import {RefillReview} from './RefillReview'
 import './pantry.css'
 
 interface SlipProps extends PanelProps {
@@ -177,6 +178,7 @@ export default function Pantry(props:PanelProps){
         excess>0&&<p className="mg-warn">A full refill would put spending {money(excess)} over budget.</p>}
       {manual.length>0&&<p className="mg-warn">{manual.map(l=>l.item.name).join(', ')} · Low with no refill target</p>}
     </div>
+    {!setup&&<RefillReview game={g} change={change}/>}
     <div className="stock-tools">
       <div className="supply-tabs" role="group" aria-label="Pantry filter">
         {filters.map(([id,name])=><button key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{name}</button>)}

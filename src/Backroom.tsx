@@ -20,6 +20,7 @@ import { benchRecipe, benchStroke, benchTask } from './world/backBench'
 import { loadOven, pullTray } from './sim/oven'
 import { unloadAt } from './sim/products'
 import { stockBays, stockFocus, type BackBay, type BackFocus, type StockBay, type ShelfZone } from './world/backView'
+import { RefillReview } from './management/RefillReview'
 import './backroom.css'
 
 interface Props {
@@ -130,11 +131,12 @@ function Supplies({game:g,focus,onFocus,run,go,change}:PadProps) {
       <Count name="target packs" value={stock.par} min={0} step={item.pack} max={item.pack*10}
         set={n=>run(()=>setPar(g,id,n),'Target set to '+qty(n,item))}/>
     </div>
+    <RefillReview key={id} game={g} item={id} change={change}/>
     <button type="button" className="boh-link" onClick={()=>go('stock')}>Full inventory <ArrowRight size={14}/></button>
   </>
 }
 
-function Receiving({game:g,run,go,onFocus}:PadProps) {
+function Receiving({game:g,run,go,onFocus,change}:PadProps) {
   const due=ingredients.filter(i=>packsShort(g,i)>0)
   const booked=manifest(g)
   const arrival=g.phase==='planning'?'':'Due '+deliveryTime(eta(g))
@@ -154,6 +156,7 @@ function Receiving({game:g,run,go,onFocus}:PadProps) {
         <span>{d.count} × {byId.get(d.id)!.name}</span><b>{deliveryTime(d.due)}</b>
       </button>)}</div>
     </>}
+    <RefillReview game={g} change={change}/>
     <div className="boh-line"><strong>Supplier order</strong><b>{money(quote)}</b></div>
     {due.length?<div className="boh-list">{due.map(item=>{
       const packs=packsShort(g,item)

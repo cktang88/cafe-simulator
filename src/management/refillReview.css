@@ -1,0 +1,34 @@
+.target-review{
+  --ink-forest:#234638;color:var(--ink-forest);font:620 13px/1.34 var(--sans);
+  container:target-note / inline-size;min-width:0
+}
+.mg .pantry>.target-review{margin:5px 0 9px}
+.target-review details{border-block:1px dashed #8662427a}
+.target-review summary,.target-review .target-done,.target-slip,.target-foot{display:flex;align-items:center;gap:9px}
+.target-review summary{padding:5px 2px;cursor:pointer;min-height:43px;list-style:none}
+.target-review summary::-webkit-details-marker{display:none}
+.target-review summary:hover,.target-foot button:hover{color:#893717}
+.target-review summary span:first-child{flex:1;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
+.target-review summary span:nth-child(2){font:550 12px var(--mono)}
+.target-review summary svg,.target-review .target-done svg{flex:none}
+.target-review details[open] summary svg{transform:rotate(180deg)}
+.target-review .target-done{padding:6px 0}
+.target-review small{font:560 12px/1.35 var(--sans);color:#674c33}
+.target-review strong,.boh-pad .target-review strong{font:680 15px/1.25 var(--sans)}
+.target-slip{justify-content:space-between;gap:8px;padding:5px 0}
+.target-facts{display:grid;gap:3px}
+.target-review .target-facts strong,.boh-pad .target-facts strong{font:610 14px/1.35 var(--mono)}
+.target-review .target-slip button,.target-review .target-foot button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font:670 13px/1.3 var(--sans);min-height:40px;padding:5px 12px;color:var(--ink-forest)
+}
+.target-review .target-slip button{border:1px solid #48684d85;white-space:nowrap}
+.target-review .target-slip button:hover,.target-review .target-foot button:hover{background:#37513416}
+.target-review .target-foot{gap:3px;padding:3px 0}
+.target-review .target-foot small{flex:1}
+.target-review .target-foot button{min-width:39px;padding-inline:5px}
+@container target-note (max-width:390px){
+  .target-slip{flex-direction:column;align-items:stretch}
+  .target-review summary span:first-child{display:grid}
+  .target-review .target-foot small{font-size:11.5px}
+}
