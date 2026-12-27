@@ -25,7 +25,7 @@ import { cents, lossReasons, teamTips } from './common'
 import { knownCustomer, knownPersona, returningChoice, walkInName } from './customers'
 import { drinkStation, equipmentCatalog, ovenCapacity } from './equipment'
 import { matchesIncident, validIncidentId } from './events'
-import { freeQty, merge } from './inventory'
+import { freeQty, ingredientCost, merge } from './inventory'
 import { available, designProduct, unloadAt } from './products'
 import type { Game, Ledger, Order, Product, Visit } from './types'
 
@@ -234,8 +234,20 @@ function validOwnerShift(g:Game,l:Ledger){
   return l.day<g.day||g.phase==='report'&&shift.from===g.openHour*60&&shift.until===g.time
 }
 
+function validStockFlow(g:Game,l:Ledger){
+  const flow=l.stockFlow
+  if(flow===undefined)return true
+  if(!plain(flow)||!plain(flow.used)||
+    !Object.entries(flow.used).every(([id,n])=>stockIds.includes(id)&&integer(n,1)))return false
+  const {expired}=flow
+  if(expired===undefined)return !l.wasteAtClose?.pantry
+  return (l.day<g.day||g.phase==='report')&&plain(expired)&&
+    Object.entries(expired).every(([id,n])=>ingredients.some(i=>i.id===id&&i.shelfLife)&&integer(n,1))&&
+    (!l.wasteAtClose||ingredientCost(expired)===l.wasteAtClose.pantry)
+}
+
 function validLedger(g: Game, l: Ledger, day: number): boolean {
-  return plain(l) && l.day === day && validOwnerShift(g,l) && validHour(g,l) && validReferral(g,l) && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+  return plain(l) && l.day === day && validStockFlow(g,l) && validOwnerShift(g,l) && validHour(g,l) && validReferral(g,l) && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     (l.power===undefined||dollars(l.power,.01,Math.min(l.other,(MAX_HOUR-MIN_HOUR-includedHours)*utilityRate))&&
       (day<g.day||g.phase==='report'&&l.power===utilities(g)))&&
     (l.lastCall===undefined||numeric(l.lastCall,MIN_HOUR*60,MAX_HOUR*60)&&

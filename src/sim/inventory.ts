@@ -96,6 +96,8 @@ export function consume(g: Game, amounts: Amounts): void {
       if (first.qty <= 0) stock.lots.shift()
     }
     stock.qty = roundQty(stock.qty - amount)
+    const used=g.today.stockFlow?.used
+    if(used&&amount>0)used[id]=roundQty((used[id]??0)+amount)
   }
 }
 
@@ -145,6 +147,7 @@ export function expireInventory(g: Game): void {
       wasted[id] = (wasted[id] || 0) + expired
     }
   }
+  if(g.today.stockFlow&&Object.keys(wasted).length)g.today.stockFlow.expired=wasted
   const cost = ingredientCost(wasted)
   if (cost) log(g, `Discarded ${money(cost)} of expired stock.`, 'loss')
   g.today.waste = cents(g.today.waste + cost)

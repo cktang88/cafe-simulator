@@ -296,6 +296,9 @@ export interface Ledger {
   // One ingredient per lost order, only when one pack would have put a
   // suitable drink back on the board. Earlier ledgers lack this detail.
   stockMisses?: Record<string,number>
+  // Count physical quantities removed from lots, including preparation
+  // and remakes. A missing record means an older, unobserved shift.
+  stockFlow?: {used:Record<string,number>; expired?:Record<string,number>}
 }
 export interface Entry { day: number; time: number; text: string; kind: 'sale'|'loss'|'info'|'review' }
 export type Station = 'espresso' | 'prep' | 'oven'
