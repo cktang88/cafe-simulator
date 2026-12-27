@@ -164,7 +164,7 @@ test('fitted hair keeps card pairs together and preserves eyelash positions and 
 })
 
 test('crown locks join the original strip buffers without creating another skin or material slot',async()=>{
-  for(const id of ['guest11','guest5','guest0']){
+  for(const id of ['guest11','guest5','guest0','guest9','staff1']){
     const {eyes,cards}=await readHead(id)
     const mesh=cards(),bind=mesh.attributes.skinIndex.getX(0)
     const hair=crownLocks(mesh,eyes,id,bind)
@@ -183,10 +183,43 @@ test('crown locks join the original strip buffers without creating another skin 
       assert.equal(b.normalized,a.normalized)
       assert.deepEqual(b.array.subarray(0,a.array.length),a.array)
     }
+    const guide=hair.attributes.lockGuide
+    const swept=id==='staff1'||id==='guest9'
+    assert.equal(!!guide,swept)
+    if(swept){
+      // Eyelid motion remains on its original vertices. New hair never
+      // moves when the actor squints. The root fade skips both eyes.
+      assert.equal(hair.morphTargetsRelative,true)
+      assert.equal(guide.array.byteLength,position.count*2)
+      const moving=mesh.morphAttributes.position!
+      assert.equal(moving.length,3)
+      assert.equal(hair.morphAttributes.position!.length,moving.length)
+      for(const [i,original] of moving.entries()){
+        const out=hair.morphAttributes.position![i]
+        assert.equal(out.count,position.count)
+        assert.equal(out.name,original.name)
+        assert.deepEqual(out.array.subarray(0,base*3),original.array)
+        assert(out.array.subarray(base*3).every(n=>n===0))
+      }
+      let roots=0
+      for(let i=0;i<base;i++){
+        assert.equal(guide.getX(i),0)
+        if(!guide.getY(i))continue
+        roots++
+        assert.equal(guide.getY(i),-1)
+        assert(position.getY(i)>eyes.y+.018)
+        for(const m of moving)assert.equal(new T.Vector3().fromBufferAttribute(m,i).length(),0)
+      }
+      assert.equal(roots,id==='staff1'?22:0)
+    }
     for(let i=base;i<position.count;i++){
       assert.equal(skinIndex.getX(i),bind)
       assert.equal(skinWeight.getX(i),1)
-      assert(position.getY(i)-eyes.y>.07||position.getX(i)-eyes.x<-.08)
+      if(swept){
+        assert.equal(Math.abs(guide.getX(i)),1)
+        assert(guide.getY(i)>=0&&guide.getY(i)<=1)
+        assert(position.getY(i)-eyes.y>.033||Math.abs(position.getX(i)-eyes.x)>.057)
+      }else assert(position.getY(i)-eyes.y>.07||position.getX(i)-eyes.x<-.08)
       assert(Math.abs(new T.Vector3().fromBufferAttribute(normal,i).length()-1)<1e-5)
       assert(uv.getX(i)>0&&uv.getX(i)<1&&uv.getY(i)>0&&uv.getY(i)<1)
     }

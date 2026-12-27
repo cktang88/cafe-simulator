@@ -4,7 +4,7 @@ import {expressionLight,expressionLighting} from './expressionLight'
 import {asset} from '../paint'
 import {hairLight,scalpWeight} from './hair'
 import {fitCrown,fringeDepth,roundCrown} from './hairFit'
-import {crownLocks} from './hairLocks'
+import {crownLocks,lockCoverage} from './hairLocks'
 import {flyaways} from './flyaways'
 import {featureTargets,reactionTargets} from './features'
 import * as T from 'three'
@@ -333,11 +333,21 @@ function groom(scene:T.Group,key:string){
   strands.side=T.FrontSide
   strands.opacity=key==='staff0'?.39:key==='guest7'?.52:.74
   if(key==='staff0')strands.color.setRGB(.91,1,1.32)
+  const swept=mesh.geometry.hasAttribute('lockGuide')
+  if(swept)strands.customProgramCacheKey=()=>'swept locks'
   strands.onBeforeCompile=shader=>{
+    if(swept){
+      shader.vertexShader='in vec2 lockGuide; varying vec2 lockUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        lockUV=lockGuide;
+      `)
+      shader.fragmentShader='varying vec2 lockUV;\n'+shader.fragmentShader
+    }
     shader.fragmentShader=hairLight+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 fibers=max(outgoingLight-totalSpecular,vec3(0.));
       outgoingLight=fiberLight(diffuseColor.rgb,fibers,totalSpecular,normal,
                                normalize(vViewPosition),viewMatrix[1].xyz);
+      ${swept?lockCoverage:''}
       #include <opaque_fragment>
     `)
   }
@@ -355,7 +365,7 @@ function faceProfile(scene:T.Group,key:string) {
   const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
   addHoops(scene,head,key)
   faceCurve(head.geometry,center,roundCrown(key))
-  if(fringeDepth(key)){
+  if(fringeDepth(key)||key==='staff1'||key==='guest9'){
     const cards=scene.getObjectByName('actor_opacity') as T.SkinnedMesh|undefined
     if(cards){
       fitCrown(head.geometry,cards.geometry,center,key)
