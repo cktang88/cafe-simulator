@@ -7,7 +7,7 @@ import {panelReflection,type MirrorCup} from './liveReflection'
 import {batch,box,cyl,dispose,group,lathe,line,mat,place,shade,shape,vec} from './build'
 import {barLayout,coffeeAnchors} from './barLayout'
 import {espressoSpout,espressoTrayY} from './barMachine'
-import {grains,steam} from './prepFlow'
+import {espressoTint,grains,steam} from './prepFlow'
 import {instrument} from './prepTools'
 import {labelCup} from './cupSeal'
 import {vessel} from './drinkware'
@@ -15,38 +15,67 @@ import {vessel} from './drinkware'
 const {clamp}=T.MathUtils
 const fraction=(job:BarJob,time:number)=>clamp((time-job.from)/(job.to-job.from),0,1)
 
-// Both outlets share one shaded buffer. Only the lower rings bend inward
-// on a demitasse. The fixed upper vertices stay inside the real outlets.
+// Two outlets share one draw, even when the first and last drops are
+// falling. The same rings close into a bead when the pump loses pressure.
 function ribbons(parent:T.Group){
-  const segments=7,rows=8
-  const mesh=new T.BufferGeometry(),indexes:number[]=[],positions:number[]=[]
-  const samples:{sign:number;t:number;u:number;v:number}[]=[]
-  for(const sign of [-1,1])for(let row=0;row<=rows;row++)for(let i=0;i<segments;i++){
-    const a=i*Math.PI*2/segments
-    const j=samples.length,k=i===segments-1?j+1-segments:j+1
-    if(row)indexes.push(j,k,j-segments,k,k-segments,j-segments)
-    samples.push({sign,t:row/rows,u:Math.sin(a),v:Math.cos(a)})
-    positions.push(0,0,0)
+  const {sin,cos,PI,sqrt}=Math
+  const {smoothstep}=T.MathUtils
+  const segments=8,rows=13
+  const mesh=new T.BufferGeometry(),indexes:number[]=[]
+  const points=2*segments*(rows+1)
+  const angles=Array.from({length:segments},(_,i)=>{
+    const a=i*PI*2/segments
+    return {a,u:sin(a),v:cos(a)}
+  })
+  for(let side=0;side<2;side++)for(let row=1;row<=rows;row++)for(let i=0;i<segments;i++){
+    const j=(side*(rows+1)+row)*segments+i,k=i===segments-1?j+1-segments:j+1
+    indexes.push(j,k,j-segments,k,k-segments,j-segments)
   }
-  const pos=new T.Float32BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage)
+  const pos=new T.BufferAttribute(new Float32Array(points*3),3).setUsage(T.DynamicDrawUsage)
+  const tint=new T.BufferAttribute(new Float32Array(points*3),3).setUsage(T.DynamicDrawUsage)
   mesh.setIndex(indexes)
   mesh.setAttribute('position',pos)
-  const paint=mat(0x8a3711,.11)
+  mesh.setAttribute('color',tint)
+  const paint=mat(0xffffff,.118)
+  paint.vertexColors=true
   const stream=shape(parent,mesh,paint)
   stream.name='Split extraction'
   stream.castShadow=false
   mesh.boundingSphere=new T.Sphere(vec(0,.073,0),.081)
   const high=espressoSpout.y-espressoTrayY
-  const dark=new T.Color(0x803516),blonde=new T.Color(0xf2943b)
   return (height:number,progress:number,narrow:boolean)=>{
-    paint.color.copy(dark).lerp(blonde,progress**2)
-    for(const [i,{sign,t,u,v}] of samples.entries()){
-      const radius=.00245*(1-.34*t)*(1+.08*Math.sin(progress*41-t*3+sign))
-      const x=sign*(.025-(narrow?.012:.005)*t*t)
-      pos.setXYZ(i,x+u*radius,high+(height-high-.001)*t,v*radius)
+    const ending=progress>.96
+    const drop=progress<.043||ending
+    const pressure=smoothstep(progress,.027,.115)*(1-smoothstep(progress,.913,.978))
+    const speed=.24+.35*pressure
+    const flight=(sqrt(speed*speed+19.62*(high-height))-speed)/9.81
+    const inward=narrow?.012:.005
+    let i=0
+    for(let sign=-1;sign<2;sign+=2){
+      const time=5*progress+sign*.177
+      const phase=ending?(progress-.96)/.04:progress/.043
+      const distance=clamp(phase+(sign<0?-.09:.08),0,1)**2
+      for(let row=0;row<=rows;row++){
+        const t=row/rows,dt=t*flight
+        const then=time-dt
+        const pulse=1+.087*sin(39*then)+.053*cos(23*then)
+        const w=drop?distance:t
+        const r=drop?.00242*sin(PI*t):.00246*pulse*sqrt(pressure*speed/(speed+9.81*dt))
+        const y=drop?high-(high-height)*distance-.0037+.0046*cos(PI*t)
+          :high-dt*(speed+4.905*dt)-t*.0004
+        const x=sign*(.025-inward*w)+.00041*sin(PI*w)*cos(17*then)
+        const z=.00067*sin(PI*w)*sin(29*then)
+        const streak=.62*sin(11.2*then)+.27*sin(42*then+.7)+.29*t
+        const blond=smoothstep(progress-.21*dt,.12,.95)
+        for(const {a,u,v} of angles){
+          pos.setXYZ(i,x+u*r,y,z+v*r)
+          espressoTint(tint,i++,a,then,streak,blond)
+        }
+      }
     }
-    pos.needsUpdate=true
+    pos.needsUpdate=tint.needsUpdate=true
     mesh.computeVertexNormals()
+    return drop?0:pressure
   }
 }
 
@@ -132,7 +161,7 @@ function receivingCup(parent:T.Group,g:Game,p:Product,toGo:boolean,single:boolea
     return h+.001
   }
   const reflection:MirrorCup={foot:base,rim,height:lip,dish:profile.saucer*.001,
-    handle:!paper&&profile.handled,glaze:profile.glaze}
+    handle:!paper&&profile.handled,glaze:profile.glaze,flow:0}
   return {root,fill,shot,seal,reflection}
 }
 
@@ -175,7 +204,7 @@ function pump(root:T.Group,g:Game,x:number){
       next.root.visible=true
     }
     const f=fraction(j,time)
-    jet(next.fill(f),f,next.shot)
+    next.reflection.flow=jet(next.fill(f),f,next.shot)
     return next.reflection
   }
 }

@@ -132,3 +132,41 @@ test('an extra shot and a red eye pull a separate 18 ml single for the correct g
     bar.dispose()
   }
 })
+
+test('the split starts and ends in independent beads, with continuous narrowing jets in between',()=>{
+  const g=orders(1,'latte-hot'),actors=new Group()
+  const bar=liveBar(actors,g,0,0)
+  const job=g.orders[0].bar!.find(j=>j.tool==='group')!
+  const jet=actors.getObjectByName('Split extraction') as Mesh<BufferGeometry>
+  const panel=actors.getObjectByName('Backplate reflections') as Mesh<BufferGeometry,ShaderMaterial>
+  const {position:p,color:c}=jet.geometry.attributes
+  const sample=(phase:number)=>{
+    g.time=job.from+(job.to-job.from)*phase
+    assert(bar.sync())
+    assert.equal(jet.geometry.attributes.position,p)
+    assert.equal(jet.geometry.attributes.color,c)
+    for(const attr of Object.values(jet.geometry.attributes))assert(attr.array.every(Number.isFinite))
+    return panel.material.uniforms.flow.value.x
+  }
+  const edge=p.count/2-1
+  assert.equal(sample(.02),0)
+  assert(p.getY(0)-p.getY(edge)<.012)
+  assert(p.getY(0)>p.getY(edge+1))
+  assert.equal(sample(.4),1)
+  assert(p.getY(0)-p.getY(edge)>.086)
+  assert(p.getZ(0)>p.getZ(edge-7))
+  const early=c.array.slice()
+  assert.equal(sample(.83),1)
+  const sum=()=>Array.from(c.array).reduce((a,b)=>a+b)
+  const late=sum()
+  sample(.4)
+  assert.deepEqual(c.array,early)
+  assert(sum()<late)
+  assert.equal(sample(.989),0)
+  assert(p.getY(0)-p.getY(edge)<.012)
+  g.time=job.to
+  assert(bar.sync())
+  assert(!jet.parent!.visible)
+  assert(!panel.visible)
+  bar.dispose()
+})

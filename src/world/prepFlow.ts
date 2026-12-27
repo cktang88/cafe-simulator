@@ -5,6 +5,17 @@ const {sin,cos,sqrt,PI}=Math
 const tau=2*PI
 const {clamp}=T.MathUtils
 
+// A narrow ribbon of task light is broken up by the aerated surface.
+// Shared by the hand-held view and the lighter paired jets in the shop.
+export function espressoTint(tint:T.BufferAttribute,index:number,angle:number,then:number,streak:number,blond:number){
+  const thread=(.5+.5*cos(angle*3+streak*3.8))**4
+  const film=.54+.42*sin(55*then+angle*2+.54*sin(17*then))
+  const cream=(.15+.64*blond)*(.34+.63*thread+.29*film)
+  const sparkle=(.5+.5*cos(angle-.87-streak*.49))**27*(.06+.68*film)
+  tint.setXYZ(index,.126+.966*cream+sparkle,.024+.38*cream*cream+.76*sparkle,
+    .004+.062*cream*cream+.49*sparkle)
+}
+
 /** The strand accelerates under gravity. Its cross section narrows so
  * the volume passing through each ring per second remains constant. */
 export function stream(parent:T.Group,color:number,radius:number,finish:boolean|'espresso'=false) {
@@ -58,17 +69,7 @@ export function stream(parent:T.Group,color:number,radius:number,finish:boolean|
         const index=i*(sides+1)+j
         const [ux,uz]=angles[j]
         pos.setXYZ(index,x+r*ux,y,z+r*uz)
-        if(tint){
-          const angle=tau*j/sides
-          const thread=(.5+.5*cos(angle*3+streak*3.8))**4
-          const film=.54+.42*sin(55*then+angle*2+.54*sin(17*then))
-          // Dark mahogany runs to honey as the shot blondes. A narrow
-          // ribbon of task light is broken up by the aerated surface.
-          const cream=(.15+.64*blond)*(.34+.63*thread+.29*film)
-          const sparkle=(.5+.5*cos(angle-.87-streak*.49))**27*(.06+.68*film)
-          tint.setXYZ(index,.126+.966*cream+sparkle,.024+.38*cream*cream+.76*sparkle,
-            .004+.062*cream*cream+.49*sparkle)
-        }
+        if(tint)espressoTint(tint,index,tau*j/sides,then,streak,blond)
       }
     }
     if(tint)tint.needsUpdate=true

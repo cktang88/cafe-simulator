@@ -7,7 +7,7 @@ import {espressoTrayY,espressoSpout} from './barMachine'
 // in the actor pass. The cached frame, probes and shadow map stay valid.
 export type MirrorCup={
   foot:number;rim:number;height:number;dish:number
-  handle:boolean;glaze:number
+  handle:boolean;glaze:number;flow:number
 }
 const vertexShader=/* glsl */`
   varying vec3 reflected;
@@ -26,6 +26,7 @@ const fragmentShader=/* glsl */`
   uniform vec4 cups[3];   // group x, foot radius, rim radius, height
   uniform vec4 finish[3]; // ceramic / paper tint, saucer radius
   uniform vec3 handles;
+  uniform vec3 flow;
   uniform vec2 spout;
   uniform float grate;
   void main(){
@@ -75,7 +76,7 @@ const fragmentShader=/* glsl */`
         light=mix(light,finish[i].rgb*vec3(.395,.346,.285),plate*(1.-body));
         body=max(body,plate);
       }
-      float jet=1.-smoothstep(.0,blur,abs(r-.025));
+      float jet=flow[i]*(1.-smoothstep(.0,blur,abs(r-.025)));
       jet*=smoothstep(profile.w-.003,profile.w+.009,y)*(1.-smoothstep(spout.x-grate-.01,spout.x-grate,y));
       light=mix(light,vec3(.061,.019,.006),jet*(1.-body));
       float density=max(body,jet*.26);
@@ -91,9 +92,9 @@ export function panelReflection(root:T.Group,level:number){
   const {offset,groups}=barLayout(level)
   const cups=Array.from({length:3},()=>new T.Vector4(0,0,0,0))
   const finish=Array.from({length:3},()=>new T.Vector4())
-  const handles=new T.Vector3(),glaze=new T.Color()
+  const handles=new T.Vector3(),flow=new T.Vector3(),glaze=new T.Color()
   const paint=new T.ShaderMaterial({
-    uniforms:{cups:{value:cups},finish:{value:finish},handles:{value:handles},
+    uniforms:{cups:{value:cups},finish:{value:finish},handles:{value:handles},flow:{value:flow},
       spout:{value:new T.Vector2(espressoSpout.y,espressoSpout.z)},grate:{value:espressoTrayY}},
     vertexShader,fragmentShader,transparent:true,depthWrite:false,
   })
@@ -109,6 +110,7 @@ export function panelReflection(root:T.Group,level:number){
       glaze.setHex(cup.glaze)
       finish[lane].set(glaze.r,glaze.g,glaze.b,cup.dish)
       handles.setComponent(lane,+cup.handle)
+      flow.setComponent(lane,cup.flow)
     }else cups[lane].w=0
     reflection.visible=cups.some(c=>c.w>0)
   }

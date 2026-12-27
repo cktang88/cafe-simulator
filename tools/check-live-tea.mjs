@@ -41,7 +41,8 @@ try{
     await ready()
     const optimized=fast?(await import('/src/world/fast.ts')).fast(lens.scene):null
     const gl=renderer.getContext()
-    const barNames=['bar','side','close','dials','idle','clear','bar-finish','milk']
+    const closeups=['close','drops','finish']
+    const barNames=['bar','side','dials','idle','clear','bar-finish','milk',...closeups]
     const coffees=Array(level+1).fill('latte-hot')
     let last=''
     window.draw=(mode)=>{
@@ -70,13 +71,17 @@ try{
         g.orders.push(o)
       }
       g.time+=bar?(mode==='milk'?1.14:mode==='bar-finish'?.676:.64):offset
+      if(mode==='drops'||mode==='finish'){
+        const shot=g.orders[level===2?1:0].bar.find(job=>job.tool==='group')
+        g.time=shot.from+(shot.to-shot.from)*(mode==='drops'?.021:.985)
+      }
       cafe.animate(.04,false)
       const live=lens.actors.getObjectByName(bar?'Running coffee bar':'Running drink station')
       const tools=live.children.filter(c=>c.visible).map(c=>c.name)
       if(!tools.length&&batch.length)throw Error(mode+' did not start')
       if(bar){
         aim(lens,'bar')
-        if(mode==='close'||mode==='side'||mode==='dials'){
+        if(closeups.includes(mode)||mode==='side'||mode==='dials'){
           const side=mode==='side',dial=mode==='dials'
           camera.position.set(barX+(side?.392:dial?.054:.022),barY+(side?.33:dial?.45:.257),side?.67:dial?.643:.712)
           camera.lookAt(barX,barY+(dial?.369:.182),.107)
@@ -96,7 +101,7 @@ try{
         config.aperture.value=1.36
         camera.updateProjectionMatrix()
       }
-      const angle=bar?(['side','dials','close'].includes(mode)?mode:'bar'):['rush','taps','steep'].includes(mode)?'wide':mode
+      const angle=bar?(closeups.includes(mode)?'close':['side','dials'].includes(mode)?mode:'bar'):['rush','taps','steep'].includes(mode)?'wide':mode
       const refresh=angle!==last
       lens.render(refresh,refresh)
       last=angle
