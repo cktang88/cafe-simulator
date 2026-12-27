@@ -37,6 +37,7 @@ try{
  }
  async function review(label,selector){
    const sizes=[[1440,900],[1024,660],[768,561],[390,844],[360,740],[320,568],[667,375],[568,320]]
+   if(label.startsWith('handover-'))sizes.push([320,480],[480,320],[768,501])
    for(const [width,height] of sizes){
      await page.setViewportSize({width,height})
      await page.evaluate(async()=>{
@@ -74,8 +75,9 @@ try{
        if(!items.length)problems.push('missing '+selector)
        return problems
      },selector)
-     if(issues.length)errors.push([label,width,...issues])
-     if(FRAMES)await page.screenshot({path:FRAMES+'/'+label+'-'+width+'.jpg',quality:93})
+     if(issues.length)errors.push([label,width,height,...issues])
+     const size=height===480||height===501?width+'x'+height:width
+     if(FRAMES)await page.screenshot({path:FRAMES+'/'+label+'-'+size+'.jpg',quality:93})
    }
    console.log(label,'in',sizes.length,'sizes')
  }

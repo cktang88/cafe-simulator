@@ -114,7 +114,7 @@ export function HourBreak({game:g,simulate,keep,change}:Pick<PanelProps,'change'
        <b>Review</b><ArrowRight size={14}/>
      </button>}
      {receipt&&<small className="arrival-note" role="status">{receipt}</small>}
-     <small>{solo?.taking?'You’ll take over when the team is off.':
+     <small>{solo?.taking?'No extra wages.':
        solo&&estimate.empty!==undefined?'Till unattended at '+stamp(estimate.empty)+'.':
        g.today.featured?.owner||estimate.cover?'Based on your pace.':'Only staff will take orders.'} No automatic restocks.</small>
      </>}
