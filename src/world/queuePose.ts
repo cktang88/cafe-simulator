@@ -4,7 +4,7 @@ import {character} from '../sim/dialogue'
 import {preferenceRoll} from '../sim/house'
 import {batch,box,cyl,mat} from './build'
 import {fingers,handAxes,phoneGrip,sleeve} from './guestHands'
-import type {TableMoment} from './guestMotion'
+import {settle,type TableMoment} from './guestMotion'
 import type {GuestLook} from './guestPose'
 import {guestProp} from './guestProps'
 import {limb} from './limb'
@@ -50,7 +50,9 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   let visitor='',tone:ReturnType<typeof character>='easygoing',phase=0
   let weight=0,check=0,call=0,speak=0,fold=0,turn=0,dominant=1,habit=0,shift=0,glance=0
   let speakingFor=0,issue=0,wait=0,pace=0,clasp=0,pocket=0,listen=0
-  let inflection=0,emphatic=false,called=0
+  let inflection=0,emphatic=false,called=0,glanceUp=0
+  const arrive=settle(8.8),readPhone=settle(9.6),checkWatch=settle(11)
+  const grasp=settle(9),join=settle(9),restThumb=settle(10)
   const sleevePoint=v(0,0,0),joint=new T.Quaternion(),local=v(0,0,0)
   let device:T.Group|undefined,watch:T.Group|undefined
   // Three skips writing a captured track if consecutive samples match.
@@ -178,7 +180,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
         pole.lerp(target.set(-.32,-1,-.16),call)
         shape='phone'
       }
-      if(device)device.visible=call*weight>.28
+      if(device)device.visible=call*weight>.13
       if(emphasis>.001){
         const inward=tone==='reserved'||tone==='particular'
         const width=emphatic?.052:.024
@@ -233,14 +235,14 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   function pose(dt:number,time:number,data:Waiting,look:GuestLook){
     const waitingHere=data.task==='line'&&data.activity==='waiting'
     const step=(value:number,target:number)=>dt?damp(value,target,7.2,dt):target
-    weight=step(weight,waitingHere?1:0)
+    weight=arrive(weight,waitingHere?1:0,dt)
     if(data.carry){
       // Save the mixer pose just as for the line gestures. This also lets
       // a diner put the carrier down without retaining a locked wrist.
       capture()
       if(device)device.visible=false
       if(watch)watch.visible=false
-      weight=check=call=speak=fold=clasp=pocket=glance=speakingFor=issue=wait=listen=inflection=0
+      weight=check=call=speak=fold=clasp=pocket=glance=speakingFor=issue=wait=listen=inflection=called=0
       carry??=carryPose(actor,rig)
       const handoff=data.carry.userData.collect
       if(handoff){
@@ -258,10 +260,10 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       }
       return
     }
-    if(!data.customer||weight<.012||data.activity==='lowering'||data.activity==='seated'){
+    if(!data.customer||!waitingHere&&weight<.012||data.activity==='lowering'||data.activity==='seated'){
       if(device)device.visible=false
       if(watch)watch.visible=false
-      weight=check=call=speak=fold=clasp=pocket=glance=speakingFor=issue=wait=listen=inflection=0
+      weight=check=call=speak=fold=clasp=pocket=glance=speakingFor=issue=wait=listen=inflection=called=0
       return
     }
     if(visitor!==data.customer){
@@ -304,8 +306,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     emphatic=!!engaged||tone==='chatty'
     inflection=step(inflection,Math.max(point,emphatic?.56:.24)*smoothstep(speak,.33,.93))
     issue=step(issue,data.checking?(data.cupGlance??0):0)
-    check=step(check,checkTime)
-    call=step(call,mobile?1:0)
+    check=checkWatch(check,checkTime,dt)
+    call=readPhone(call,mobile?1:0,dt)
     // A person shifts their grip during a long wait. Vary the onset
     // and duration so neighboring guests rarely release in unison.
     const rest=(wait+12*(1-pace))%(18+3*pace)
@@ -315,12 +317,12 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const listening=present&&data.atTill&&voice<.024&&!talk&&check<.01
     listen=listening?listen+dt:0
     const atRest=listening&&(data.holdPose||listen>1.63+habit)
-    fold=step(fold,atRest&&pace<.24?1:together&&pace>=.36&&pace<.81?1-released:0)
+    fold=grasp(fold,atRest&&pace<.24?1:together&&pace>=.36&&pace<.81?1-released:0,dt)
     // A quieter customer often keeps the same low clasp until they
     // reach for the drink. Offset one elbow from the counter edge.
     const collecting=data.atPass&&data.ready&&!data.checking&&pace>.53&&pace<.82&&habit>.25
-    clasp=step(clasp,collecting||atRest&&pace>.53?1:together&&pace<.36?1-released:0)
-    pocket=step(pocket,quiet&&pace>=.81?1-released:0)
+    clasp=join(clasp,collecting||atRest&&pace>.53?1:together&&pace<.36?1-released:0,dt)
+    pocket=restThumb(pocket,quiet&&pace>=.81?1-released:0,dt)
     speak=step(speak,(1-check)*Math.max(issue,data.reply?engaged?talk:0:speaking))
 
     const t=time+phase
@@ -335,7 +337,8 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     called=step(called,data.atPass?1:0)
     const twist=T.MathUtils.lerp(turn,.213+.146*clasp,called)
     shoulders.rotateX(weight*(.053*sin(.627*t)+twist*(1-.52*fold-.65*clasp)*(1-.82*call)+.084*speak*dominant-.107*call))
-    const glanceUp=smoothstep(sin(t*(.812+.403*pace)),readingOrder?.944:.72,.984)
+    const glanceBeat=smoothstep(sin(t*(.812+.403*pace)),readingOrder?.944:.72,.984)
+    glanceUp=call>.001&&dt?damp(glanceUp,glanceBeat,21,dt):glanceBeat
     if(call>.001){
       // Lower the phone with the wrist when looking back at the line.
       const drop=.087*glanceUp

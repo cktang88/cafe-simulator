@@ -517,7 +517,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   const pastime = role==='guest' ? guestPose(root,actor,rig,index,seed) : undefined
   const animateFace = expression(actor, role, rig, seed, key)
   let age = 0, speech = 0, step = 0, done = false
-  const gait=role==='guest'?settle(16):undefined
+  const gait=role==='guest'?settle(12):undefined
 
   function blend(action: T.AnimationAction, weight: number) {
     if (weight < .001) {
