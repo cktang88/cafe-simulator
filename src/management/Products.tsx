@@ -1,3 +1,4 @@
+import {distinctRecipes} from '../sim/market'
 import {housePour,pours} from '../sim/pours'
 import {listedPortions} from './sellable'
 import {ingredientCost} from '../sim/inventory'
@@ -135,6 +136,7 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
   // a listing. Keep that item in place until the user changes the filter.
   const [touched,keep]=useState<Set<string>>(new Set())
   const listed = game.products.filter(p => p.enabled)
+  const drinks=distinctRecipes(listed.filter(p=>p.temp))
   const soldOut=listed.filter(p=>!listedPortions(game,p))
   const specials = listed.filter(p => p.special)
   const query=search.toLowerCase().trim()
@@ -203,6 +205,8 @@ function Menu(props: ProductProps & {filter: string; search: string; setFilter: 
           </button>
         </div>
         <div ref={list} className={'mg-card mg-menu-list' + (showBoard ? ' mg-previewing' : '')}>
+          {drinks.length===1&&!query&&filter==='listed'&&
+            <p className="mg-copy">One drink can build a following. Add {drinks[0].temp==='hot'?'an iced option':'a hot option'} to reach more guests.</p>}
           {setup&&filter==='ready'&&products.length>0&&listed.length===soldOut.length&&
             <p role="status" className="stock-hint">Check a box to add an item to your menu.</p>}
           {products.map(product => <MenuRow key={product.id} {...props} product={product}
