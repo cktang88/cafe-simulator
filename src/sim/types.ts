@@ -237,6 +237,7 @@ export interface FeaturedHour {
   lost: number
   sales: number
   owner: number
+  personal?: number // owner also chose to prepare this many checks
   wait: number
   taken: number
   handoffs: number

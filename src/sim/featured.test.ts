@@ -409,7 +409,7 @@ test('leaving only a mug or pastry on the board after two orders cannot finance 
   }
 })
 
-test('a fast owner beats an idle employee to the till during both halves of service',()=>{
+test('a fast owner can run the till and send the paid tickets to a free barista all day',()=>{
   const g=createGame(123)
   assert.equal(hire(g,'jo'),null)
   workHour(g,1.5)
@@ -418,7 +418,8 @@ test('a fast owner beats an idle employee to the till during both halves of serv
   assert.equal(h.taken,7)
   assert.equal(simulate(g),null)
   assert(g.today.served>=30)
-  assert((g.today.byEmployee?.jo??0)<4)
+  assert((g.today.byEmployee?.jo??0)>g.today.served/2)
+  assert.equal(h.personal,undefined)
   assert(validateGame(g))
 })
 

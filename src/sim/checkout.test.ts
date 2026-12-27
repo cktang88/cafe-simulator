@@ -269,3 +269,26 @@ test('removing the last receipt does not reset the payment terminal on reload',(
   assert.equal(heldPayments(copy),0)
   assert(validateGame(copy))
 })
+
+test('taking the line dispatches paid work to the bar while a batch keeps its lead',()=>{
+  for(const mode of ['line','batch','quick']){
+    const g=line(true),[o,b,c]=g.orders
+    if(mode==='line'){
+      assert.equal(takeOrders(g,o.id),null)
+      assert.equal(o.assigned,'jo')
+      assert.equal(b.paid,undefined)
+      assert.equal(c.assigned,null)
+    }else if(mode==='batch'){
+      assert.equal(startBatch(g,o.id),null)
+      assert(o.ownerPrep)
+      assert(validateGame(g))
+      tick(g,(o.batchAt!-g.time+.001)/MINUTES_PER_SECOND)
+      assert.equal(o.assigned,'player')
+      assert.deepEqual(new Set([b.assigned,c.assigned]),new Set(['jo','mei']))
+    }else{
+      assert.equal(startOrder(g,o.id),null)
+      assert.equal(o.assigned,'player')
+    }
+    assert(validateGame(g))
+  }
+})

@@ -202,6 +202,7 @@ function validHour(g:Game,l:Ledger){
       !numeric(h.wave.rate,0,500)||!numeric(h.boost!,0,500)):h.wave!==undefined||h.boost!==undefined)||
     !numeric(h.expected,1,500)||!integer(h.served,0,l.served)||!integer(h.lost,0,l.lost)||
     !dollars(h.sales,0,l.sales)||!integer(h.taken,0,10000)||!integer(h.owner,0,h.taken)||
+    h.personal!==undefined&&!integer(h.personal,0,h.owner)||
     !numeric(h.wait,0,h.owner*160)||!integer(h.handoffs,0,h.owner)||
     !numeric(h.hold,0,h.handoffs*160)||!integer(h.handmade,0,h.handoffs)||!numeric(h.skill,0,h.handmade)||
     h.simulated!==undefined&&(h.simulated!==true||h.extended!==undefined)||

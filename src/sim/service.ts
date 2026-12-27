@@ -47,12 +47,15 @@ function staffMinutes(g: Game, order: Order, employee: Employee, at = g.time): n
   const readback=recognition==='usual'?-.18:recognition?.14:0
   const station=employee.practice&&workStation(g,order)
   const making=station&&trained(employee,station)?prep*.88:prep
-  const till=order.till?.24+.1*(order.items.length-1):trained(employee,'counter')?handling*checkout*.76:handling*checkout
+  const paid=order.till||order.paid!==undefined
+  const till=paid?.24+.1*(order.items.length-1):trained(employee,'counter')?handling*checkout*.76:handling*checkout
   const rehearsal=practicing(g,order,employee)?.55:0
-  return cents((making+till+(order.till?0:readback)+rehearsal)*fatigue)
+  return cents((making+till+(paid?0:readback)+rehearsal)*fatigue)
 }
 
 function start(g: Game, order: Order, employee?: Employee): void {
+  // An employee taking over from the register needn't repeat a readback.
+  const quote=employee?staffMinutes(g,order,employee):undefined
   if(order.pickupAt===undefined)charge(g,order,!employee)
   consume(g, order.ingredients)
   for (const item of order.items) {
@@ -65,7 +68,7 @@ function start(g: Game, order: Order, employee?: Employee): void {
   delete order.ownerPrep
   order.status = 'making'
   order.assigned = employee?.id ?? 'player'
-  const minutes=employee ? staffMinutes(g,order,employee) : ownerMinutes(g,order)
+  const minutes=quote??ownerMinutes(g,order)
   Object.assign(order,barPlan(g,order,order.assigned,minutes))
   order.startedAt = g.time
   order.readyAt = g.time + order.duration
@@ -77,9 +80,9 @@ export function startOrder(g: Game, id: string): Result {
   if (!order) return 'This ticket is no longer open.'
   const error = orderBlocker(g, order)
   if (error) return error
+  order.ownerPrep=true
   checkOut(g,[order])
   if(order.paid!==undefined)start(g,order)
-  else order.ownerPrep=true
   return null
 }
 
@@ -95,11 +98,13 @@ function pullPaid(g:Game){
 
 // Take just this guest's payment, even if every active station is busy.
 // Replaying the owner's choices must leave other tickets for the crew.
-export function ringUp(g:Game,order:Order):Result{
+export function ringUp(g:Game,order:Order,personal:boolean):Result{
   if(!atRegister(order)||order.passed)return 'This guest is already being helped.'
   const unavailable=stockIssue(g,order)
   if(unavailable)return unavailable
+  if(personal||matchesOwner(g,order))order.ownerPrep=true
   checkOut(g,[order])
+  workLine(g)
   pullPaid(g)
   return null
 }
@@ -111,7 +116,11 @@ export function takeOrders(g:Game,id:string):Result{
   if(!first)return 'This ticket is no longer open.'
   const line=takeLine(g,first)
   if(!line.length)return stockIssue(g,first)??'Already checked out.'
+  // The owner is at the register. Give the team first refusal on
+  // paid tickets, except for the owner's chosen specials or requests.
+  for(const q of line)if(matchesOwner(g,q))q.ownerPrep=true
   checkOut(g,line)
+  workLine(g)
   pullPaid(g)
   return null
 }
@@ -121,6 +130,9 @@ export function startBatch(g:Game,id:string):Result{
   if(!first)return 'This ticket is no longer open.'
   const batch=barBatch(g,first)
   if(batch.length<2)return orderBlocker(g,first)??'No other orders waiting.'
+  // Start together always includes the owner's drink. Teammates can
+  // share the rest of the round when the final payment clears.
+  for(const q of batch)if(q===first||matchesOwner(g,q))q.ownerPrep=true
   checkOut(g,batch,true)
   pullPaid(g)
   return null
@@ -498,7 +510,8 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   if(!waiting.length||!idle.length)return atTill
   // The barista will take a lone drink. When more tickets pile up a
   // free cashier can help make them between payments.
-  if(waiting.length===1&&waiting[0].till&&g.time-waiting[0].paidAt!<1.5){
+  if(waiting.length===1&&waiting[0].paid!==undefined&&
+    Object.keys(waiting[0].ingredients).length&&g.time-waiting[0].paidAt!<1.5){
     const backup=idle.filter(e=>e.role!=='cashier')
     if(backup.length||g.staff.some(e=>onDuty(g,e)&&e.role!=='cashier'&&
       g.orders.some(o=>o.assigned===e.id&&o.status==='making'&&o.readyAt<=g.time+1.5)))idle=backup

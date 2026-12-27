@@ -69,6 +69,7 @@ export function acknowledged(g:Game,o:Order,owner:boolean){
   h.taken++
   if(owner){
     h.owner++
+    if(o.ownerPrep)h.personal=(h.personal??0)+1
     h.wait+=g.time-o.arrivedAt
   }
 }

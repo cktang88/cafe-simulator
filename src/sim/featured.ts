@@ -84,7 +84,10 @@ function work(g:Game,eligible:Set<string>,learned:Set<string>,covering:boolean,l
     }else if(atRegister(o)&&eligible.has(o.id)&&!o.passed&&(covering||limit.orders>0)){
       const at=o.arrivedAt+wait
       if(g.time<at)due=Math.min(due,at)
-      else if(!ringUp(g,o)&&!covering)limit.orders--
+      else {
+        const own=h.owner===0||pick(o,914)<(h.personal??0)/h.owner
+        if(!ringUp(g,o,own)&&!covering)limit.orders--
+      }
     }
   }
   if(!limit.handmade)return due

@@ -20,7 +20,7 @@ Open the local URL printed by Vite. The first visit loads the café and the cast
 1. Name the café and pick a motif or draw your own. Choose the ink and lettering, then turn the preview cup to see the print. Set up the opening menu and enter the café.
 2. Try a test pour at **Espresso bar** or **Tea station**. **Design** opens the room editor before service. Use **Office** to change hours, gear, finances, advertising and house rules.
 3. Leave **One hour** selected and open. Play a representative hour with about seven orders in the starting shop. The clock stops for a forecast. **Simulate to close** continues service at your pace with the same stock, crew and equipment. **Keep playing** lets you finish the day yourself. Choose **Full day** before opening for the entire shift with its usual peaks.
-4. Choose **Quick prep** or **Make by hand**. You can take the rest of the line while drinks are brewing. A guest who has paid waits for their order. A long wait can hurt a review. Names are called automatically and customers can collect on their own.
+4. Choose **Quick prep** or **Make by hand** for your own ticket. **A** takes the line and sends paid orders to free employees. **B** batches several orders on the bar. You can take the rest of the line while drinks are brewing. A guest who has paid waits for their order. A long wait can hurt a review. Names are called automatically and customers can collect on their own.
 5. Review sales, cash and bills at close. Choose tomorrow's deliveries and baking, and check coverage for the next shift. The owner can work alone or bring in a team.
 
 ### Counter controls

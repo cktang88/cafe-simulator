@@ -34,7 +34,7 @@ Tap a guest’s name or their words, or press **T**. Service pauses while you ta
 
 If you switch tickets during prep, tap the button marked **In prep** or **Prep paused** to return to your order. **Resume** restarts the clock. When several drinks are ready, the slip above the portraits keeps the most urgent other handoff in reach. You can serve it without losing the order you were reading.
 
-**A** takes the line in order while your current drink stays selected. **B** starts the named tickets together after their payments clear. An espresso machine with several groups pulls simultaneous shots, while grinding and steaming still need their own equipment. You can come back to a finished cup with **Shift + Enter**.
+**A** takes the line in order while your current drink stays selected. Available staff start paid checks while you take the next payment. You cover overflow and anything reserved under your chosen role. **Quick prep** and **Make by hand** keep that drink with you. **B** starts the named tickets together after their payments clear. You take the lead and staff can help with the rest. An espresso machine with several groups pulls simultaneous shots, while grinding and steaming still need their own equipment. You can come back to a finished cup with **Shift + Enter**.
 
 ## At pickup
 
