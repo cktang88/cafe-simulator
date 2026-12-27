@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {batch,box,cyl,group,plane,type Point} from './build'
+import {batch,box,cyl,group,plane,texture,type Point} from './build'
 import {StreetMesh} from './streetMesh'
 import type {Palette} from './interior'
 import {paneGlass} from './windowGlass'
@@ -15,9 +15,19 @@ export function doorStops(parent:T.Group,m:Palette){
   const frame=group(parent,0,0,-8)
   for(const side of [-1,1]){
     // A deep rebate covers the slit at the edge of the existing jamb.
-    box(frame,m.trim,side*.99,1.422,.06,.192,2.812,.04)
-    box(frame,m.iron,side*.91,1.413,.04,.027,2.778,.013)
-    box(frame,m.trim,side*.945,1.413,.087,.026,2.778,.019,.003)
+    // The exposed return is splayed, as on the window casings. A square
+    // return here would catch the full sun in a closed door's shadow.
+    const stop=box(frame,m.trim,side*.988,1.422,.061,.19,2.812,.04)
+    const p=stop.geometry.attributes.position
+    for(let i=0;i<p.count;i++){
+      if(p.getX(i)*side<0&&p.getZ(i)>0)p.setX(i,p.getX(i)+.035*side)
+    }
+    stop.geometry.computeVertexNormals()
+    box(frame,m.iron,side*.91,1.413,.038,.023,2.778,.006)
+    const trim=box(frame,m.trim,side*.945,1.413,.087,.033,2.778,.018)
+    const q=trim.geometry.attributes.position
+    for(let i=0;i<q.count;i++)if(q.getZ(i)>0)q.setX(i,q.getX(i)*.34)
+    trim.geometry.computeVertexNormals()
     for(const y of [.033,2.797]){
       box(frame,m.iron,side*.904,y,0,.093,.015,.082)
       cyl(frame,m.brass,side*pivot,y,0,.016,.012,.016,10)
@@ -67,17 +77,27 @@ function timber(root:T.Group,wood:T.MeshStandardMaterial,side:number){
   // Compressible sweeps at the stone threshold and meeting edges.
   // Only the flexible overlap reaches the centre of the opening.
   limb(0,.029,0,width,.011,.033,.17)
-  limb(-side*(width/2+.0035),mid-.005,0,.0095,high-low+.01,.014,.075)
+  limb(-side*(width/2+.0035),mid-.005,side*.00025,.0095,high-low+.01,.014,.075)
   limb(-side*(width/2-.001),mid,0,.009,high-low,.031,.2)
   // Stepped glazing beads, lapped at the corners. Join the two lower
   // shoulders to the panel instead of leaving an unglazed slot below.
+  // Splay the exposed edges of each moulding back towards the stile.
+  const mould=(mesh:T.Mesh,axis:'x'|'y',sign:number,face:number)=>{
+    const p=mesh.geometry.attributes.position
+    const dimension=axis==='x'?0:1
+    for(let i=0;i<p.count;i++){
+      const u=p.getComponent(i,dimension)
+      if(sign*u<0&&face*p.getZ(i)>0)p.setComponent(i,dimension,u+sign*.011)
+    }
+    mesh.geometry.computeVertexNormals()
+  }
   for(const [sill,head] of [[bottom,bar-halfBar],[bar+halfBar,top]]){
     for(const face of [-1,1]){
       for(const sign of [-1,1]){
-        limb(sign*(edge-.009),(head+sill)/2,face*.018,.024,head-sill+.002,.028,.78)
+        mould(limb(sign*(edge-.009),(head+sill)/2,face*.018,.024,head-sill+.002,.028,.78),'x',sign,face)
         limb(sign*(edge-.021),(head+sill)/2,face*.01,.005,head-sill+.002,.012,.28)
         const y=sign<0?sill:head
-        limb(0,y-sign*.009,face*.018,2*edge-.042,.024,.028,.79)
+        mould(limb(0,y-sign*.009,face*.018,2*edge-.02,.024,.028,.79),'y',sign,face)
         limb(0,y-sign*.021,face*.01,2*edge-.047,.005,.012,.28)
       }
     }
@@ -117,7 +137,10 @@ function hardware(root:T.Group,metal:T.MeshStandardMaterial,side:number,bend:num
     // Sweep the elbow as a continuation of the grip. A tighter bend
     // matches squarer interiors. Keep finger clearance at every setting.
     const path:Point[]=[],radii:number[]=[]
-    const add=(y:number,z:number,r:number)=>{path.push([x,y,z]);radii.push(r)}
+    function add(y:number,z:number,r:number){
+      path.push([x,y,z])
+      radii.push(r)
+    }
     const radius=.021+.00017*bend
     function elbow(y:number,dir:number){
       for(let i=0;i<=4;i++){
@@ -153,9 +176,16 @@ function hardware(root:T.Group,metal:T.MeshStandardMaterial,side:number,bend:num
       }
     }
     // The foot plate lies on the lower rail, just shy of its shoulders.
-    cast.box(shadow,0,.155,.0415,.662,.185,.0024)
-    cast.box(satin,0,.155,.043,.658,.181,.0026)
-    for(const s of [-1,1])for(const i of [-1,0,1])screw(i*.313,.155+s*.076,.0443,3*s+i*2)
+    cast.box(shadow,0,.155,.0414,.662,.185,.0025)
+    // Rolled lips around a very slightly crowned sheet. The rolled edge
+    // catches the floor and the sky even in the shade of the inner door.
+    cast.loft(bright,[.33,.328,.216,0,-.216,-.328,-.33].map(dx=>{
+      const a=Math.abs(dx)
+      const z=.0453-.0025*Math.pow(a/.33,4)-(a>.329?.001:0)
+      return [[dx,.247,z-.001],[dx,.245,z+.001],[dx,.221,z+.001],
+        [dx,.089,z+.001],[dx,.065,z+.001],[dx,.063,z-.001]]
+    }),[.68,1.68,1.27,.92,.81,.55])
+    for(const s of [-1,1])for(const i of [-1,0,1])screw(i*.313,.155+s*.076,.0463-.0025*Math.pow(i*.313/.33,4),3*s+i*2)
   }
   if(side>0){
     cast.frame(-width/2,0,-Math.PI/2)
@@ -186,7 +216,11 @@ export function doorway(m:Palette){
     batch(hinge,true)
   }
   metal.fog=m.brass.fog
-  metal.envMapIntensity=1.5
+  metal.envMapIntensity=2.05
+  // The fine horizontal variation in this greyscale scan breaks up
+  // straight highlights. Normalize the source around its 49% mean.
+  metal.roughnessMap=texture('oak-r')
+  metal.roughness*=2.03
   entrance.traverse(o=>{o.userData.noBake=true})
   return entrance
 }

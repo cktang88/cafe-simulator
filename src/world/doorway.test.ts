@@ -104,3 +104,27 @@ test('all finishes share three moving draws per side and keep out of the baked l
     dispose(room)
   }
 })
+
+test('turned pulls, plate faces and a single lock stay with the leaf on both sides',()=>{
+  const {room,m,leaves}=build()
+  const ray=new T.Raycaster()
+  for(const [i,leaf] of leaves.children.entries()){
+    const side=i?1:-1
+    const hardware=leaf.getObjectByName('door fittings') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    assert(hardware)
+    assert(hardware.material.color.equals(m.brass.color))
+    assert.equal(hardware.material.metalness,m.brass.metalness)
+    for(const face of [-1,1]){
+      function surface(x:number,y:number){
+        ray.set(new T.Vector3(side*x,y,-8+face*.44),new T.Vector3(0,0,-face))
+        const hit=ray.intersectObject(hardware)[0]
+        return hit?(hit.point.z+8)*face:0
+      }
+      assert(surface(.069,1.125)>.145,'pull should project from the glazing')
+      assert(surface(.091,.93)>.053,'mounting screw')
+      assert(surface(.461,.18)>.045,'kick plate must face the viewer')
+      assert.equal(surface(.069,.809)>.062,side===1,'one lock')
+    }
+  }
+  dispose(room)
+})
