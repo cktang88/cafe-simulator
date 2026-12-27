@@ -171,3 +171,44 @@
  .ticket .order-id,.ticket .first-tip{display:none}
  .ticket .ticket-lines{margin-top:4px}
 }
+
+/* A brass mark connects the optional shared start to the extra checks.
+   The selected ticket always stays first, including after arrow navigation. */
+.queue-item .with-ticket{
+ position:absolute;top:3px;left:5px;padding:1px;
+ color:#392a11;background:#ffda99;outline:1px solid #785331
+}
+.queue-item[data-linked] .portrait{border-color:#ffd68b}
+@media(max-width:920px),(max-height:560px){
+ .queue-item .with-ticket{left:1px;right:auto;top:1px;bottom:auto}
+}
+.ticket .prep-options .short{display:none}
+.prep-options[data-batch]{display:grid;grid-template-columns:1fr 1fr;column-gap:6px}
+.ticket .prep-options[data-batch] button.wide{gap:6px;padding-inline:6px;width:100%;margin-left:0}
+.ticket .prep-options[data-batch] .outline{grid-column:1/-1}
+.ticket .prep-options[data-batch] .batch{
+ flex-direction:column;gap:2px;min-width:0;padding-block:4px;
+ color:#462b0e;background:#e6bb77;outline-color:#7343136b
+}
+.ticket .batch span{display:flex;align-items:center;gap:5px}
+.ticket .batch small{
+ display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ font:640 11px/1.2 var(--sans);letter-spacing:-.01em
+}
+.ticket .prep-options .batch:hover{background:#edc88c}
+.ticket .prep-options[data-batch] .wide:has(.dialed){flex-direction:column;gap:0;padding-block:3px}
+.ticket .prep-options[data-batch] .wide:has(.dialed) svg{display:none}
+@media(max-width:760px),(max-height:560px){
+ .prep-options[data-batch]{grid-template-columns:1fr 1.2fr 1.17fr;column-gap:4px}
+ .ticket .prep-options[data-batch] button.wide{gap:2px;padding-inline:3px}
+ .ticket .prep-options[data-batch] .outline{grid-column:auto}
+ .ticket .prep-options[data-batch] button.wide svg{display:none}
+ .ticket .prep-options[data-batch] button.wide.batch svg{display:block}
+}
+@media(max-width:360px),(max-height:560px) and (orientation:landscape){
+ .prep-options[data-batch]{grid-template-columns:1fr 1.38fr .87fr}
+ .ticket .prep-options[data-batch] .outline span{display:none}
+ .ticket .prep-options[data-batch] .outline .short{display:inline}
+ .ticket .prep-options[data-batch] button.wide{padding-block:4px}
+ .ticket .batch small{font-size:10px}
+}
