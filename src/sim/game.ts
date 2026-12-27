@@ -10,7 +10,7 @@ import { fixedCosts, makeStaff } from './business'
 import { cashChange, cents, ledger, log, money, pick, spend, spending } from './common'
 import { arrive, followWalkIn, nextArrival, setWalkIn } from './customers'
 import { maintainEquipment, makeEquipment } from './equipment'
-import { lastCall, leaveTables } from './house'
+import { lastCall, leaveTables, respondToNoise } from './house'
 import { scheduleIncident, triggerIncident } from './events'
 import { expireInventory, makeInventory, restock } from './inventory'
 import { expireBakery, finishBatches, makeProducts, prepareMorning, repeatCandidates, restoreSpecial, setRefill, unloadAt } from './products'
@@ -198,7 +198,13 @@ export function nextChange(g: Game, target: number): number {
   if(g.tillFreeAt&&g.tillFreeAt>g.time&&g.orders.some(atRegister))at=Math.min(at,g.tillFreeAt)
   if (g.phase === 'open') at = Math.min(at, g.nextArrival, g.nextIncident, g.closeHour * 60)
   for (const batch of g.batches) at = Math.min(at,unloadAt(g,batch))
-  for (const guest of g.guests) at = Math.min(at,guest.until)
+  for (const guest of g.guests) {
+    at=Math.min(at,guest.until,guest.noiseAt??Infinity)
+    if(guest.activity==='call'&&guest.since!==undefined){
+      const end=guest.since+6+guest.portrait%5
+      if(end>g.time)at=Math.min(at,end)
+    }
+  }
   for (const reset of g.clearing??[]) at = Math.min(at,reset.due)
   const arrival=g.today.sick?.relief?.start
   if(arrival&&arrival>g.time)at=Math.min(at,arrival)
@@ -237,6 +243,8 @@ export function tick(g: Game, seconds: number, beforeClose?: (shop:Game)=>void):
     finishBatches(g)
     leaveTables(g)
     processOrders(g)
+    // A call can end or a party can leave while a reader waits.
+    if(g.guests.some(q=>q.noiseAt!==undefined))respondToNoise(g)
     if (g.phase === 'open' && g.time >= g.closeHour*60) {
       g.phase = 'closing'
       delete g.approaching

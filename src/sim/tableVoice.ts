@@ -102,6 +102,9 @@ function atTable(g:Game,q:Guest,s:Setting){
   const {activity,visit:v,crowded,elapsed,say}=s
   if(q.shortened)return q.activity==='laptop'?'I’m saving my work. It got a bit loud for me.':
     'It’s hard to concentrate with all the noise.'
+  if(q.noiseAt!==undefined)return activity==='laptop'?
+    say('It’s getting a bit loud. I’ll give it a few minutes.', 'I’m hoping it quiets down. I need to finish this today.'):
+    say('I’ve read this line three times now.', 'It’s hard to follow the story over the noise.')
   if(s.earlyClose)return s.activity==='laptop'?'I thought I had more time to finish this.':'Oh, are you closing early?'
   if(s.leaving)return q.party>1?'We’re heading out in a minute.':'I should get going in a minute.'
   if(activity==='call')return say('Hang on, I’m losing you…', 'Can you hear me now?',
@@ -137,6 +140,8 @@ function talk(g:Game,q:Guest,s:Setting):Chat{
   const {activity,tone,say,visit:v,crowded}=s
   if(q.shortened)return {question:'Sorry about the noise. How are you doing?',
     answer:q.activity==='laptop'?'I’ll finish this at home. Thanks for asking.':'I’ll try coming in earlier next time.'}
+  if(q.noiseAt!==undefined)return {question:'Would it help if I quieted things down?',
+    answer:activity==='laptop'?'Yes, please. I’d love to finish this here.':'That would be lovely. I’m trying to read.'}
   if(s.leaving)return {question:'All set before you go?',answer:s.earlyClose?'I’ll gather my things.':
     q.party>1?'Yes, we should get moving. Thanks!':'I really do have to run. Take care!'}
   if(activity==='call')return {question:'Have a moment?',answer:'Sorry, can we talk after this call?',reaction:'interrupted'}

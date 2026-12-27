@@ -523,6 +523,8 @@ function validService(g: Game): boolean {
     (s.pastry===undefined?s.portions===undefined:
       productId(g,s.pastry)&&s.portions!==undefined&&integer(s.portions,1,s.party)&&
       (!starterIds.has(s.pastry)||bases.some(b=>b.id===s.pastry&&b.category==='bakery'))) &&
+    (s.noiseAt===undefined||!s.shortened&&(s.activity==='read'||s.activity==='laptop')&&
+      numeric(s.noiseAt,g.time,Math.min(g.time+7.5,s.until))) &&
     (s.shortened===undefined||typeof s.shortened==='boolean') && named(s.customer,32) && integer(s.portrait,0,15) && integer(s.party,1,4) && numeric(s.until,g.time,g.time+180)
   ) || occupied(g) > seats(g) || !validReservations(g) ||
     !distinct([...g.orders,...g.guests].map(q=>q.customer))) return false

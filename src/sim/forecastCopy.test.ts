@@ -16,6 +16,10 @@ test('a preview can change a seated reader’s review without changing the real 
   const before=structuredClone(g)
   const forecast=forecastCopy(g,'service')
   respondToNoise(forecast)
+  assert.equal(forecast.visits.Pearl.rating,5)
+  assert.ok(forecast.guests[0].noiseAt)
+  forecast.time=forecast.guests[0].noiseAt
+  respondToNoise(forecast)
   assert.equal(forecast.visits.Pearl.rating,4)
   assert.equal(forecast.today.ratings[0],4)
   assert.deepEqual(g,before)

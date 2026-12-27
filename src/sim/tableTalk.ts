@@ -1,5 +1,5 @@
 import {adjustReputation,cents,log,money} from './common'
-import {activityNow,preferenceRoll} from './house'
+import {activityNow,preferenceRoll,respondToNoise} from './house'
 import {rememberTableChat,tableContext} from './tableVoice'
 import {available} from './products'
 import {forEveryone} from './foodChoices'
@@ -15,7 +15,7 @@ export function validCheckIn(q:Guest){
 }
 
 export function tableOffer(g:Game,q:Guest){
- if(q.attention||q.pastry||q.shortened||g.today.lastCall!==undefined||g.phase!=='open'||g.time+4>=Math.min(g.closeHour*60,q.until))return
+ if(q.attention||q.pastry||q.shortened||q.noiseAt!==undefined||g.today.lastCall!==undefined||g.phase!=='open'||g.time+4>=Math.min(g.closeHour*60,q.until))return
  const visit=g.visits[q.customer]
  if(!visit?.temp||visit.day!==g.day||visit.takeaway||activityNow(g,q)==='call')return
  if(visit.concern&&visit.remedy!=='remake')return
@@ -102,6 +102,7 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
    }
  }
  q.attention={kind,line}
+ if(kind==='volume')respondToNoise(g)
  // A glass of water doesn't fix a bad drink or reverse an early close.
  if(delta>0&&(g.today.lastCall!==undefined||visit?.concern&&visit.remedy!=='remake'))delta=0
  if(delta&&q.ratingIndex!==undefined){

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createGame,defaultHouse,setHouse,allowsLaptops,activityNow,atmosphere,validateGame} from './index'
+import {MINUTES_PER_SECOND,tick} from './index'
+import {attend,tableContext,tableOffer} from './tableTalk'
 import {respondToNoise,seatingTime} from './house'
 import type {Guest} from './types'
 
@@ -46,6 +48,18 @@ test('house music is saved, with the original room balance for legacy shops and 
   const before=g.today.ratings[0]
   assert.equal(setHouse(g,{music:'lively'}),null)
   assert.ok(atmosphere(g).noise>usual.noise)
+  assert.ok(!reader.shortened)
+  assert.equal(g.today.ratings[0],before)
+  assert.ok(reader.noiseAt)
+  const pending=JSON.parse(JSON.stringify(g))
+  assert.ok(validateGame(pending))
+  assert.equal(setHouse(pending,{music:'soft'}),null)
+  assert.equal(pending.guests[0].noiseAt,undefined)
+  assert.equal(pending.today.ratings[0],before)
+  const at=reader.noiseAt
+  g.nextArrival=g.time+30
+  delete g.approaching
+  tick(g,(at-g.time+.1)/MINUTES_PER_SECOND)
   assert.equal(reader.shortened,true)
   assert.equal(g.today.ratings[0],before-1)
   const restored=JSON.parse(JSON.stringify(g))
@@ -72,6 +86,10 @@ test('a call ends and conversations shorten a reader’s stay once',()=>{
   const quieter=atmosphere(g).noise
   assert.ok(quieter<1)
   assert.equal(setHouse(g,{sound:'social'}),null)
+  respondToNoise(g)
+  assert.ok(reader.noiseAt)
+  assert.equal(reader.shortened,undefined)
+  g.time=reader.noiseAt
   respondToNoise(g)
   assert.ok(reader.until<g.time+18)
   assert.equal(g.log.length,1)
@@ -211,6 +229,11 @@ test('dine-in reviews wait for departure and update once for guests who cannot w
     customer,portrait:i,activity:'chat',party:3,until:g.time+45,
   })))
   respondToNoise(g)
+  assert.ok(g.guests[0].noiseAt)
+  assert.equal(g.guests[0].shortened,undefined)
+  g.nextArrival=g.time+30
+  delete g.approaching
+  tick(g,(g.guests[0].noiseAt-g.time+.1)/MINUTES_PER_SECOND)
   assert.ok(g.guests[0].shortened)
   assert.ok(validateGame(JSON.parse(JSON.stringify(g))))
   respondToNoise(g)
@@ -243,4 +266,54 @@ test('a short visit includes time to carry a cup, with table limits applied afte
   assert.equal(seatingTime('Commuter','break',1),14*1.4)
   assert.equal(seatingTime('Freelancer','laptop',1,45,1.09),45)
   assert.ok(seatingTime('Student','laptop',.5,90,.62)<seatingTime('Student','laptop',.5,90,1.09))
+})
+
+test('a reader stays after a noisy group settles, and a later interruption gets its own time',()=>{
+  const g=createGame(7)
+  setHouse(g,{service:'here'})
+  openDay(g)
+  const first=g.orders[0]
+  first.activity='read'
+  serve(g,first)
+  g.nextArrival=g.time+30
+  delete g.approaching
+  const reader=g.guests[0]
+  const end=reader.until,stars=g.today.ratings[0]
+  g.guests.push(...['Guest1','Guest2'].map((customer,i):Guest=>({
+    customer,portrait:i,activity:'chat',party:i===0?3:2,until:g.time+45,
+  })))
+  setHouse(g,{music:'lively'})
+  assert.ok(reader.noiseAt)
+  const at=reader.noiseAt
+  assert.ok(at-g.time>=4.5&&at-g.time<7.5)
+  assert.equal(tableOffer(g,reader),undefined)
+  assert.match(tableContext(g,reader).chat.question,/quiet/)
+  assert(validateGame(g))
+  const saved=JSON.parse(JSON.stringify(g)) as Game
+  for(const bad of [g.time-1,g.time+8,'450',null]) {
+    const damaged=structuredClone(g)
+    Object.assign(damaged.guests[0],{noiseAt:bad})
+    assert(!validateGame(damaged))
+  }
+  tick(g,(at-g.time-.05)/MINUTES_PER_SECOND)
+  assert.equal(reader.noiseAt,at)
+  assert.equal(attend(g,'Guest1','volume'),null)
+  assert.equal(reader.noiseAt,undefined)
+  tick(g,1/MINUTES_PER_SECOND)
+  assert.equal(reader.shortened,undefined)
+  assert.equal(reader.until,end)
+  assert.equal(g.today.ratings[0],stars)
+  g.guests.push({customer:'Guest3',portrait:7,activity:'chat',party:3,until:g.time+45})
+  respondToNoise(g)
+  assert.ok(Number(reader.noiseAt)>g.time+4)
+  // A long skip and many regular ticks must agree on the outcome.
+  const skip=structuredClone(saved)
+  tick(skip,9/MINUTES_PER_SECOND)
+  for(let i=0;i<90;i++)tick(saved,.1/MINUTES_PER_SECOND)
+  assert.deepEqual(skip.guests,saved.guests)
+  assert.deepEqual(skip.today.ratings,saved.today.ratings)
+  assert.equal(skip.today.ratings[0],stars-1)
+  assert.equal(skip.guests[0].noiseAt,undefined)
+  assert.equal(skip.guests[0].shortened,true)
+  assert(validateGame(skip))
 })

@@ -139,6 +139,10 @@ test('concealed acoustic lining affects voices and a worker packing up stops typ
   g.guests.push(worker,...['Mina','Jade','Sue'].map(name=>({...g.guests[0],customer:name})))
   assert.equal(atmosphere(g).laptops,1)
   respondToNoise(g)
+  assert.equal(activityNow(g,worker),'laptop')
+  assert(worker.noiseAt!==undefined)
+  g.time=worker.noiseAt
+  respondToNoise(g)
   assert.equal(activityNow(g,worker),'break')
   assert.equal(atmosphere(g).laptops,0)
 })

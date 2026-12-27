@@ -216,6 +216,7 @@ export interface Guest {
   activity?: Activity
   since?: number
   shortened?: boolean
+  noiseAt?: number // when a guest will reconsider a loud table
   customer: string
   portrait: number
   party: number

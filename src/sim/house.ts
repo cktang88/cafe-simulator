@@ -32,7 +32,7 @@ export function setHouse(g:Game,patch:Partial<House>):Result{
   if(next.calls==='outside'){
     for(const q of [...g.guests,...g.orders])if(q.activity==='call')q.activity='phone'
   }
-  if(before<1&&atmosphere(g).noise>before)respondToNoise(g)
+  if(g.phase==='open'&&(before!==atmosphere(g).noise||g.guests.some(q=>q.noiseAt!==undefined)))respondToNoise(g)
   return null
 }
 
@@ -45,7 +45,7 @@ export function activityNow(g:Game,guest:Guest):Activity{
   if(guest.shortened)return 'break'
   const activity=guest.activity??(guest.party>1?'chat':'break')
   if((activity==='laptop'||activity==='read')&&guest.until-g.time<3)return 'break'
-  if(activity==='call'&&(g.house?.calls==='outside'||g.time-(guest.since??g.time)>6+(guest.portrait%5)))return 'phone'
+  if(activity==='call'&&(g.house?.calls==='outside'||g.time>=(guest.since??g.time)+6+guest.portrait%5))return 'phone'
   return activity
 }
 
@@ -120,6 +120,7 @@ function cutShort(g:Game,guest:Guest,reason:string){
 export function lastCall(g:Game){
   g.today.lastCall=g.time
   for(const guest of g.guests){
+    delete guest.noiseAt
     const until=seatUntil(g,guest.customer,guest.until-g.time)
     if(!guest.shortened&&guest.until>until+12){
       const working=guest.activity==='laptop'
@@ -132,18 +133,31 @@ export function lastCall(g:Game){
   }
 }
 
-// Only react at events that change the state of the room. A background
-// frame, an opened menu or a change of clock speed must not end a visit.
+// Give a table time to recover after grinding or a loud call. A change
+// in house rules during this interval can still save the visit.
 export function respondToNoise(g:Game){
+  if(!g.guests.length)return
   const {noise}=atmosphere(g)
-  if(noise<.51)return
   for(const guest of g.guests){
     const activity=activityNow(g,guest)
-    if(guest.shortened||activity!=='laptop'&&activity!=='read')continue
+    const working=activity==='laptop'||activity==='read'
+    if(!working&&guest.noiseAt===undefined)continue
     const tolerance=.66+.26*preferenceRoll(guest.customer,52)
-    if(focusSpot(g,guest,noise).noise<tolerance)continue
-    const packUp=g.time+8+9*preferenceRoll(guest.customer,54)
-    if(guest.until<packUp+4)continue
+    if(!working||g.today.lastCall!==undefined||noise<.51||focusSpot(g,guest,noise).noise<tolerance){
+      delete guest.noiseAt
+      continue
+    }
+    const at=guest.noiseAt??g.time+4.5+3*preferenceRoll(guest.customer,53)
+    const packUp=Math.max((guest.since??0)+15,at+8+9*preferenceRoll(guest.customer,54))
+    if(guest.until<packUp+4){
+      delete guest.noiseAt
+      continue
+    }
+    if(g.time<at){
+      guest.noiseAt=at
+      continue
+    }
+    delete guest.noiseAt
     guest.until=packUp
     guest.shortened=true
     cutShort(g,guest,activity==='laptop'?

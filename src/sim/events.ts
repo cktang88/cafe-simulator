@@ -282,6 +282,7 @@ export function chooseEvent(g: Game, index: number): Result {
   }
   if(incident.id==='wifi'&&index===1){
     const worker=offline(g)!
+    delete worker.noiseAt
     worker.until=g.time+4
     worker.activity='break'
     if(worker.feedback)worker.feedback='I went to the library when the Wi-Fi went down.'
