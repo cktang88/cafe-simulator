@@ -1,5 +1,4 @@
 import {callTime} from './phone'
-import {oneHour} from './hourClock'
 import {cents,preferenceRoll} from './common'
 import {amountDue} from './cupCheck'
 import type {Game,Order} from './types'
@@ -22,14 +21,13 @@ export function queueLabel(position:number){
 export function tillStep(o:Order){
   return .47+.1*(o.items.length-1)+.08*(o.party-1)+(o.modifier?.09:0)
 }
-const step=(g:Game,o:Order)=>tillStep(o)*(oneHour(g)?1:2.35)
 export function terminalAt(g:Game){
   let next=Math.max(g.time,g.tillFreeAt??0)
   for(const o of g.orders){
     // A scheduled payment owns the terminal. The paid receipt fallback
     // also covers saves made before the register kept its own clock.
     const since=o.checkoutAt??(g.tillFreeAt===undefined?o.paidAt:undefined)
-    if(since!==undefined)next=Math.max(next,since+step(g,o))
+    if(since!==undefined)next=Math.max(next,since+tillStep(o))
   }
   return next
 }
@@ -43,7 +41,7 @@ export function checkOut(g:Game,orders:Order[],batch=false){
       o.checkoutAt=next
       acknowledged(g,o,true)
     }
-    next+=step(g,o)
+    next+=tillStep(o)
   }
   if(batch&&last>g.time)for(const o of orders)o.batchAt=last
 }
@@ -60,7 +58,7 @@ export function charge(g:Game,o:Order,owner:boolean){
   delete o.checkoutAt
   o.paid=o.total
   o.paidAt=g.time
-  g.tillFreeAt=g.time+step(g,o)
+  g.tillFreeAt=g.time+tillStep(o)
 }
 
 export function acknowledged(g:Game,o:Order,owner:boolean){

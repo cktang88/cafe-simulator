@@ -315,3 +315,17 @@ test('a faster cashier cannot pull a later walk-in ahead of the opening lesson',
   assert(validateGame(g))
 })
 
+
+test('the terminal keeps its real payment cadence when the clock speeds up',()=>{
+  const g=line(),[a,b,c]=g.orders
+  assert.equal(takeOrders(g,a.id),null)
+  assert.equal(a.paidAt,g.time)
+  assert.equal(b.checkoutAt,g.time+.47)
+  assert.equal(c.checkoutAt,b.checkoutAt!+.47)
+  const saved=JSON.parse(JSON.stringify(g))
+  assert(validateGame(saved))
+  tick(saved,(c.checkoutAt!-g.time+.0001)/MINUTES_PER_SECOND)
+  assert.equal(saved.orders[2].paidAt,c.checkoutAt)
+  assert.equal(saved.orders[3].paidAt,undefined)
+  assert(validateGame(saved))
+})
