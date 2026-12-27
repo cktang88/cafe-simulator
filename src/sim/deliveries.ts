@@ -1,5 +1,5 @@
 import {ingredients} from './catalog'
-import {printProof} from './merchPrint'
+import {previousPrint,printProof} from './merchPrint'
 import {canSpend,cents,formatTime,log,money,spend} from './common'
 import type {Game,Ingredient,Product,Result} from './types'
 
@@ -47,7 +47,10 @@ export function packsShort(g:Game,i:Ingredient){
 }
 
 export function printLocked(g:Game,p:Product){
+  // A standing order for an older design keeps that exact ink even
+  // when the last piece sells the evening before replenishment.
   return p.category==='merch'&&!!(p.stock||inbound(g,p.id,'merch')||
+    p.refill&&previousPrint(p,g.brand)||
     g.orders.some(o=>o.items.some(line=>line.productId===p.id)))
 }
 

@@ -64,6 +64,7 @@ export function reprint(g:Game,id:string,quantity:number,move:boolean,confirmati
   if(move){
     target.refill=source.refill
     source.refill=0
+    if(!printLocked(g,source))delete source.printed
   }
   log(g,'New print · '+quantity+' × '+target.name+' · '+money(quote.cost)+'.'+(move?' Morning refill moved.':''))
   return null

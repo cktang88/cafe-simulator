@@ -258,6 +258,7 @@ export function setRefill(g: Game, productId: string, qty: number): Result {
   const max = product.category === 'merch' ? 100 : 4
   if (!Number.isInteger(qty) || qty < 0 || qty > max) return `Choose a refill amount from 0 to ${max}.`
   product.refill = qty
+  if(!qty&&product.printed&&!printLocked(g,product))delete product.printed
   return null
 }
 

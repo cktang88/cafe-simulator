@@ -148,3 +148,30 @@ test('a full design book refuses a new plate but a matching line still accepts a
     assert.deepEqual(g,before)
   }
 })
+
+test('a standing order survives selling the final piece and can move without recreating old stock',()=>{
+  const g=start()
+  mug(g).stock=3
+  assert.equal(openDay(g),null)
+  assert.equal(dismissOrder(g,g.orders[0].id),null)
+  assert(bookPickup(g,'merch'))
+  const id=g.orders[0].id
+  assert.equal(startOrder(g,id),null)
+  assert.equal(finishOrder(g,id,1),null)
+  assert.equal(serveOrder(g,id),null)
+  assert.equal(mug(g).stock,0)
+  assert(previousPrint(mug(g),g.brand))
+  const rollover=structuredClone(g)
+  closeDay(rollover)
+  nextDay(rollover)
+  assert.equal(mug(rollover).stock,8)
+  assert(previousPrint(mug(rollover),rollover.brand))
+  const p=run(g,2,true)
+  assert(!mug(g).printed)
+  closeDay(g)
+  nextDay(g)
+  assert.equal(p.stock,8)
+  assert(!previousPrint(p,g.brand))
+  assert.equal(mug(g).stock,0)
+  assert(validateGame(g))
+})
