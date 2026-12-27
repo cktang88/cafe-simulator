@@ -124,7 +124,7 @@ function cornea(mat: T.MeshStandardMaterial) {
 function complexion(mat: T.MeshStandardMaterial,key:string) {
   const face=mat.name==='head'
   mat.normalScale.multiplyScalar(face?.99:.77)
-  if(face)mat.customProgramCacheKey=()=>'complexion-4'
+  if(face)mat.customProgramCacheKey=()=>'complexion-5'
   mat.onBeforeCompile = shader => {
     const physical = T.ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
@@ -140,11 +140,22 @@ function complexion(mat: T.MeshStandardMaterial,key:string) {
       // the two materials by the contrast at each model's hairline.
       shader.uniforms.rootContrast={value:key==='staff2'?.33:key==='guest7'?.69:1}
       shader.uniforms.hairTone={value:new T.Color()}
-      shader.vertexShader='in float scalp; varying float hairZone;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader='in float scalp; in float oral; varying float hairZone; varying vec2 mouthDetail;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         hairZone=scalp;
+        mouthDetail=vec2(0.);
+        #if defined(USE_MORPHTARGETS) && MORPHTARGETS_COUNT >= 10
+          // The first ten shape keys have the same order on both rigs.
+          // Estimate the aperture in millimetres from the displacement
+          // of the lip centre for a smile, aa, ee and oh respectively.
+          float grin=morphTargetInfluences[2];
+          float gap=6.7*grin+22.6*morphTargetInfluences[7]
+                    +6.3*morphTargetInfluences[8]+10.*morphTargetInfluences[9];
+          mouthDetail.x=oral*(1.-smoothstep(.38,4.8,gap));
+          mouthDetail.y=clamp(.45*morphTargetInfluences[1]+.79*grin,0.,1.);
+        #endif
       `)
-      shader.fragmentShader='#define FACE_PROFILE\nuniform float rootContrast;\nuniform vec3 hairTone;\nvarying float hairZone;\n'+hairLight+shader.fragmentShader
+      shader.fragmentShader='#define FACE_PROFILE\nuniform float rootContrast;\nuniform vec3 hairTone;\nvarying float hairZone;\nvarying vec2 mouthDetail;\n'+hairLight+shader.fragmentShader
     }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', 'float faceSkin;\n' + skinLight + physical)
@@ -226,6 +237,9 @@ function complexion(mat: T.MeshStandardMaterial,key:string) {
         #ifdef FACE_PROFILE
           vec3 hair=fiberLight(albedo*hairTone,skin*hairTone,totalSpecular,normal,normalize(vViewPosition),viewMatrix[1].xyz);
           outgoingLight=mix(outgoingLight,hair,scalpMask);
+          // Light reaches the teeth as the mouth opens. Shading after the
+          // specular pass keeps a highlight from leaking through closed lips.
+          outgoingLight*=1.-vec3(.952,.978,.984)*mouthDetail.x;
         #endif
         #include <opaque_fragment>
       `)
@@ -313,11 +327,13 @@ function faceProfile(scene:T.Group,key:string) {
   if(key.startsWith('guest'))featureTargets(head,center,Number(key.slice(5)))
   reactionTargets(head,center)
   const {position,normal,uv}=head.geometry.attributes
+  const oral=new T.Uint8BufferAttribute(new Uint8Array(position.count),1,true)
   const shade=new T.Uint8BufferAttribute(new Uint8Array(position.count*3),3,true)
   const smooth=T.MathUtils.smoothstep
   // These two necklines are always covered by wool or a rolled collar.
   // Shade the recess where the fabric meets the neck in either outfit.
   const covered=key==='guest0'||key==='guest2'
+  const wide=center.z>.08
   for(let i=0;i<position.count;i++){
     const drop=center.y-position.getY(i)
     const depth=center.z-position.getZ(i)
@@ -332,14 +348,16 @@ function faceProfile(scene:T.Group,key:string) {
     // Restrict bounce inside the mouth using both UV and skull position.
     const u=uv.getX(i),v=uv.getY(i)
     if(u<.198 && v>.638 && width<.042 && drop>.033 && drop<.103 && depth<.064){
+      oral.setX(i,1)
       shadow=.31+.47*smooth(width,.006,.025)+.19*smooth(depth,-.016,.009)
     }
     // Close the sub-millimetre gap in the neutral lip seam. Preserve all
     // relative shape keys for speech, broad smiles and eating.
-    const seal=(1-smooth(Math.abs(v-.4045),.002,.007))*(1-smooth(width,.012,.021))
-    if(seal && Math.abs(u-.5)<.056)position.setY(i,position.getY(i)+.000518*normal.getY(i)*seal)
+    const seal=(1-smooth(Math.abs(v-(wide?.4037:.4045)),.002,.006))*(1-smooth(width,.013,.021))
+    if(seal && Math.abs(u-.5)<.056)position.setY(i,position.getY(i)+(wide?.00062:.00056)*normal.getY(i)*seal)
     shade.setXYZ(i,1-shadow*.95,1-shadow,1-shadow)
   }
+  head.geometry.setAttribute('oral',oral)
   head.geometry.setAttribute('color',shade)
   materialOf(head).vertexColors=true
 }

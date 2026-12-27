@@ -12,6 +12,32 @@ try {
   const page=await browser.newPage()
   await page.route('**/__expressions',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Expressions</title>'}))
   await page.goto(new URL('/__expressions',server.resolvedUrls.local[0]).href)
+  const seals=await page.evaluate(async()=>{
+    const {makePerson}=await import('/src/world/people.ts')
+    const errors=[]
+    for(const role of ['guest','staff'])for(let id=0;id<(role==='guest'?16:5);id++){
+      const person=await makePerson(id,role),key=role+id
+      const head=person.root.getObjectByName('actor_head')
+      const eye=person.root.getObjectByName('actor_eyes').geometry.boundingBox.getCenter(head.position.clone())
+      const {oral,position,clothPanel}=head.geometry.attributes
+      const controls=head.morphTargetDictionary
+      // The shader derives mouth opening from the captured displacements.
+      if(controls.bigSmile!==2||controls.aa!==7||controls.ee!==8||controls.oh!==9)
+        errors.push(key+' aperture controls')
+      let inside=0
+      for(let i=0;i<position.count;i++){
+        if(!oral.getX(i))continue
+        const drop=eye.y-position.getY(i)
+        if(drop<.044||drop>.094||clothPanel?.getX(i))errors.push(key+' mask outside mouth')
+        inside++
+      }
+      if(inside<300||inside>350)errors.push(key+' oral vertex count '+inside)
+      person.dispose()
+    }
+    return errors
+  })
+  assert.deepEqual(seals,[])
+  console.log('Verified oral shading masks and aperture controls on all 21 rigs')
   const rows=await page.evaluate(async()=>{
     const {makePerson}=await import('/src/world/people.ts')
     const results=[]
