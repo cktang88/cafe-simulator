@@ -65,6 +65,18 @@ test('quick prep follows the selected drink, with a clear view of the other shot
   assert.equal(serviceView(g,other,free),'motor')
 })
 
+test('an idle operator faces the next scheduled step even when the first line is later',()=>{
+  const g=createGame(11)
+  openDay(g)
+  const o=g.orders[0]
+  o.status='making';o.assigned='player'
+  o.items=['latte-hot','green-tea-hot'].map(productId=>({...o.items[0],productId,qty:1}))
+  o.bar=barPlan(g,o,'player',4).bar
+  assert.equal(o.bar[0].cup,0)
+  g.time=Math.min(...o.bar.map(j=>j.from))-.01
+  assert.equal(serviceView(g,o,()=>undefined),'bench')
+})
+
 test('work stays clear of the receipt and controls at phone, tablet and desktop sizes',()=>{
   const points:Record<ServiceView,number[][]>={
     espresso:[[-1.585,1.61,.8],[-1.45,1.29,.33],[-1.97,1.16,.32]],

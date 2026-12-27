@@ -77,7 +77,13 @@ export function serviceView(g:Game,selected:Order|undefined,duty:Duty):ServiceVi
   if(order){
     const owner=order.assigned==='player'
     const step=watchedStep(order,g.time)
-    const cup=step?.cup??order.bar?.find(j=>j.from>g.time)?.cup??0
+    // Bookings on a mixed round retain the receipt's line order.
+    // In a gap, face the first step to start, even on another line.
+    let next
+    if(!step&&order.bar)for(const j of order.bar){
+      if(j.from>g.time&&(!next||j.from<next.from))next=j
+    }
+    const cup=step?.cup??next?.cup??0
     const p=cupRecipe(g,order,cup)
     if(step?.tool==='pack'||p&&!p.temp){
       if(!owner)return 'pastry'
