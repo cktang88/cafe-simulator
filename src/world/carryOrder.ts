@@ -7,13 +7,41 @@ import {lineRequest} from '../sim/round'
 import {stamp} from './brand'
 import {batch,box,canvasTex,cyl,glass,group,lathe,line,mat,plane,random,shape,shade} from './build'
 import {labelCup} from './cupSeal'
-import {vessel} from './drinkware'
+import {vessel,type Vessel} from './drinkware'
 import {drinkBlend,hex,type Blend} from './drinkLiquid'
 import {surfaceMap} from './drinkFoam'
 
 export type CarryKind='cup'|'bag'|'tray'
 export type Parcel=T.Group&{userData:{kind:CarryKind;radius:number;grip:number;gifts:boolean;collect?:import('./collection').Collection}}
-const lid=0x302823
+const lid=0x322e2b
+
+// The folded foot, heat sleeve and line below the lid all travel with the
+// original shell. All sizes share one paper material on a multi-cup carrier.
+function paperCup(cup:T.Group,shell:T.MeshStandardMaterial,v:Vessel){
+  const a=v.radius(0),r=v.radius(1),h=v.rim
+  const rings=[
+    [0,0,0x89705b],[a,0,0xbda088],[a+.33,1.25,0xe9d2b8],[a+.36,v.floor,0xffffff],
+  ]
+  if(h>70){
+    const edge=(t:number)=>v.floor+(v.rim-v.floor)*t
+    rings.push(
+      [v.radius(.27)+.32,edge(.27)-.45,0xfef4e1],[v.radius(.27)+.71,edge(.27),0x7d533a],
+      [v.radius(.28)+.64,edge(.28),0xc09268],[v.radius(.76)+.64,edge(.76),0xd7ab7e],
+      [v.radius(.77)+.7,edge(.77),0x875832],[v.radius(.77)+.3,edge(.77)+.28,0xfff9f1],
+    )
+  }
+  rings.push([r-.7,h-7,0xfff7ec],[r+2.2,h-2,0xa68669])
+  const body=lathe(cup,shell,rings.map(([x,y])=>[x*.001,y*.001]),20)
+  body.name='Folded paper cup'
+  const tint=new T.BufferAttribute(new Uint8Array(body.geometry.attributes.position.count*3),3,true)
+  const colors=rings.map(([,,c])=>new T.Color(c))
+  for(let i=0;i<tint.count;i++){
+    const c=colors[i%rings.length]
+    tint.setXYZ(i,c.r,c.g,c.b)
+  }
+  body.geometry.setAttribute('color',tint)
+  shell.vertexColors=true
+}
 
 // Keep the workstation's milk, syrup and tea colors through pickup.
 // Warp five rings instead of baking another liquid map for each order.
@@ -83,7 +111,7 @@ function cups(parent:T.Group,g:Shop,order:Request,lines:DrinkLine[],count:number
   // The tinted liquid and ice belong to just one line of the order.
   const materials=(cold:boolean)=>({
     shell:cold?clearWall():mat(toGo?0xfff1dd:style.ceramic,toGo?.75:.235),
-    edge:mat(cold?0xfffbec:lid,.32),
+    edge:mat(cold?0xfffbec:lid,cold?.32:.41),
   })
   let hotCup:ReturnType<typeof materials>|undefined,coldCup:ReturnType<typeof materials>|undefined
   let port:T.MeshStandardMaterial|undefined
@@ -118,13 +146,14 @@ function cups(parent:T.Group,g:Shop,order:Request,lines:DrinkLine[],count:number
       cup.userData.foot=espresso?.038:a
       cup.name=(toGo?'takeaway-':'ceramic-')+p.id
       if(toGo||cold){
-        const wall=[[0,0],[a,0],[a+.0006,.005],[r+.0007,h-.003],[r+.002,h]]
-        // Spin a clear press-on lid with its shell. Separate transparent
-        // meshes would sort against the other drinks on the same tray.
-        if(toGo&&cold)wall.push([r+.003,h],[r+.003,h+.003],[r-.007,h+.008],[0,h+.008])
-        else wall.push([r-.001,h])
-        lathe(cup,shell,wall,cold?20:22)
-        if(cold){
+        if(!cold)paperCup(cup,shell,profile)
+        else{
+          const wall=[[0,0],[a,0],[a+.0006,.005],[r+.0007,h-.003],[r+.002,h]]
+          // Spin a clear press-on lid with its shell. Separate transparent
+          // meshes would sort against the other drinks on the same tray.
+          if(toGo)wall.push([r+.003,h],[r+.003,h+.003],[r-.007,h+.008],[0,h+.008])
+          else wall.push([r-.001,h])
+          lathe(cup,shell,wall,20)
           icedColumn(cup,lower,color,a-.0005,r-.0017,i)
           cyl(cup,top,0,.133,0,r-.0017,.003,r-.0015,19)
           if(color.ice)for(const k of modifier==='Light ice'?[0]:[-1,0,1]){
@@ -144,9 +173,9 @@ function cups(parent:T.Group,g:Shop,order:Request,lines:DrinkLine[],count:number
             straw.rotation.set(.146,0,i%2?-.138:.16)
           }else{
             // Snap rim, raised drinking edge and recessed lid center.
-            lathe(cup,edge,[[r+.002,h-.003],[r+.003,h-.002],[r+.003,h+.002],
+            lathe(cup,edge,[[r-.001,h-.0028],[r+.003,h-.002],[r+.003,h+.002],
               [r-.001,h+.004],[r-.003,h+.013],[r-.004,h+.014],
-              [r-.011,h+.014],[r-.013,h+.007],[r-.014,h+.006],[0,h+.006]],24)
+              [r-.011,h+.014],[r-.013,h+.007],[r-.014,h+.006],[0,h+.006]],22)
             const opening=cyl(cup,port??=mat(0x100905,.93),0,h+.0141,r-.0074,.0023,.00032,.0023,10)
             opening.scale.x=2.83
           }
@@ -157,7 +186,8 @@ function cups(parent:T.Group,g:Shop,order:Request,lines:DrinkLine[],count:number
           lathe(cup,shell,[[0,-.005],[.029,-.005],[.04,-.002],[.052,.003],
             [.053,.005],[.052,.007],[.049,.007],[.036,.002],[.029,0],[0,0]],23)
         }
-        lathe(cup,shell,[[0,0],[a,0],[a+.004,h*.135],[r-.003,h*.44],[r,h-.002],
+        lathe(cup,shell,[[0,0],[a,0],[a+.0006,.0004],[a+.00085,.0025],[a+.002,.0038],
+          [a+.004,h*.135],[r-.003,h*.44],[r,h-.002],
           [r-.0005,h],[r-.002,h+.0004],[r-.0035,h-.001],[r-.004,h*.78]],24)
         line(cup,shell,[[-r+.003,h*.84,0],[-r-.018,h*.88,0],[-r-.023,h*.623,0],[-r-.014,h*.344,0],[-r+.005,h*.331,0]],.0046,6,9)
         const liquid=cyl(cup,top,0,h-.01,0,r-.005,.004,r-.0035,24)

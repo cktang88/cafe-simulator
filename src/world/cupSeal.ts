@@ -20,7 +20,9 @@ export function labelCup(cup:T.Group,v:Vessel,brand:Brand,reuse?:T.MeshStandardM
     })
     label.alphaTest=.48
   }
-  const spot=panel(cup,label,26,5,(u,w)=>{
+  // A straight paper taper only needs two strips along its height.
+  // Keep the clear cup's curved graphics at their original resolution.
+  const spot=panel(cup,label,v.clear?26:18,v.clear?5:2,(u,w)=>{
     const y=v.floor+(v.rim-v.floor)*.52+size*(w-.5)
     const r=v.radius((y-v.floor)/(v.rim-v.floor))+(v.clear?1.1:.83)
     const a=(u-.5)*size/r
