@@ -1,7 +1,7 @@
 import {useMemo,useState} from 'react'
 import {ArrowRight,Check,Clock3,FastForward,PackageOpen,Sun} from 'lucide-react'
 import {formatTime,money,type Game} from './sim'
-import {hourPlan,oneHour,projection,setOwnerCover,setPace} from './sim/featured'
+import {hourPlan,minutesPerSecond,oneHour,projection,setOwnerCover,setPace} from './sim/featured'
 import type {PanelProps} from './management/common'
 import {HourDelivery} from './HourDelivery'
 import {Logo} from './Art'
@@ -22,6 +22,10 @@ export function PlayLength({game:g,change}:Pick<PanelProps,'game'|'change'>){
  const {start,end,expected}=hourPlan(g)
  const single=g.closeHour-g.openHour===1
  const shift=interval(60*g.openHour,60*g.closeHour)
+ // The clock runs at different rates in the two modes. Show the
+ // uninterrupted duration before asking the player to open the doors.
+ const seconds=Math.round((short?end-start:60*(g.closeHour-g.openHour))/minutesPerSecond(g))
+ const duration=Math.floor(seconds/60)+(seconds%60?'m '+seconds%60+'s':' min')
  return <div className="play-length">
    {!single&&<div role="group" aria-label="Play time">
      <button aria-pressed={short} onClick={()=>change(()=>setPace(g,'hour'))}
@@ -33,9 +37,9 @@ export function PlayLength({game:g,change}:Pick<PanelProps,'game'|'change'>){
        <Sun size={15}/>Full day
      </button>
    </div>}
-   <small aria-live="polite">{short&&!single?
-     <>{interval(start,end)} · ~{orders(Math.round(expected))}</>:
-     <>{shift} · {single?'One-hour shift':'Until close'}</>}
+   <small aria-live="polite">
+     <span>{short?interval(start,end)+' · ~'+orders(Math.round(expected)):shift}</span>
+     <b>{duration} at 1×</b>
    </small>
  </div>
 }

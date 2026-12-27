@@ -14,9 +14,11 @@
  color:var(--amber);border-color:currentColor;box-shadow:inset 0 -1px currentColor
 }
 .play-length small{
- display:block;padding:6px 0 3px;font:620 12px/1.2 var(--sans);
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 9px;
+ padding:6px 0 3px;font:620 12px/1.2 var(--sans);
  color:#ffefd7;font-variant-numeric:tabular-nums
 }
+.play-length small b{font-weight:620;color:var(--amber);white-space:nowrap}
 @media(max-width:1070px){
  .play-length{min-width:199px}
 }
@@ -25,7 +27,7 @@
  .play-length{min-width:149px}
  .play-length button{min-height:35px;font-size:12px;gap:0}
  .play-length button svg{display:none}
- .play-length small{font-size:11px;padding-top:5px}
+ .play-length small{flex-direction:column;font-size:11px;padding-top:5px}
 }
 @media(max-width:360px){
  .play-length{min-width:129px}
@@ -110,6 +112,14 @@
  .hour-break .to-close small{margin-top:5px}
  .modal .sheet.hour-break h3{margin-top:10px}
  .modal .sheet.hour-break footer{margin-top:9px}
+}
+/* Short phones must fit the supply confirmation alongside the cover
+   decision and the full pair of closing actions. */
+@media(max-height:500px) and (orientation:portrait){
+ .modal .sheet.hour-break .hour-compare{padding-block:5px}
+ .hour-break .hour-compare>div{gap:3px}
+ .modal .sheet.hour-break h3{margin-top:6px}
+ .modal .sheet.hour-break p,.hour-break .to-close small{margin-top:3px}
 }
 @media(max-height:500px) and (min-width:460px) and (orientation:landscape){
  .modal .sheet.hour-break{
