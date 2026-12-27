@@ -94,9 +94,10 @@ export function HourBreak({game:g,simulate,keep}:{
      </p>
      {estimate.cover&&<p className="pressure">You’ll cover for {estimate.cover.name} from {stamp(estimate.cover.from)} until {stamp(estimate.cover.until)}.</p>}
      {estimate.empty!==undefined&&<p className="pressure">No one on the till at {stamp(estimate.empty)}. Keep playing to take over.</p>}
-     {stock.length>0?<p className="pressure"><PackageOpen size={16}/><span>
+     {stock.length>0&&<p className="pressure"><PackageOpen size={16}/><span>
        {label}{stock.length>2?' and '+(stock.length-2)+' more':''} may run short.
-     </span></p>:missed>0&&<p className="pressure">About {orders(missed)} may be missed.</p>}
+     </span></p>}
+     {missed>0&&<p className="pressure">{missed===1?'1 party may leave':missed+' parties may leave'} without ordering.</p>}
      <small>{g.today.featured?.owner||estimate.cover?'Based on your pace.':'Only staff will take orders.'} No extra purchases.</small>
      </>}
    </div>
