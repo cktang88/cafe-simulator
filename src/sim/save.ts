@@ -211,6 +211,11 @@ function validHour(g:Game,l:Ledger){
     !numeric(h.hold,0,h.handoffs*160)||!integer(h.handmade,0,h.handoffs)||!numeric(h.skill,0,h.handmade)||
     h.simulated!==undefined&&(h.simulated!==true||h.extended!==undefined)||
     h.extended!==undefined&&h.extended!==true)return false
+  const focus=h.focus
+  if(focus!==undefined&&(!plain(focus)||focus.role!=='specials'&&focus.role!=='requests'||
+    !integer(focus.taken,0,h.taken)||!integer(focus.owner,0,Math.min(focus.taken,h.personal??0))||
+    focus.taken-focus.owner>h.taken-h.owner||!integer(focus.passed,0,h.taken+l.lost+8)||
+    !numeric(focus.passWait,0,focus.passed*10.5)))return false
   if(l.day!==g.day)return true
   if(g.phase==='planning'||g.pace==='day'&&g.closeHour!==g.openHour+1||h.start!==g.openHour*60||h.end>g.closeHour*60)return false
   if(h.soloCover!==undefined&&(h.extended||g.time<h.end))return false

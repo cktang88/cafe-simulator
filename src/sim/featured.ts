@@ -3,7 +3,7 @@ import {distribute} from './footfall'
 import {clamp,log,margin,preferenceRoll} from './common'
 import {buyStock,stockQuote,type Dispatch} from './deliveries'
 import {callTime} from './phone'
-import {atRegister,awaitingPickup,callAgain,collectAt} from './checkout'
+import {atRegister,matchesOwner,awaitingPickup,callAgain,collectAt} from './checkout'
 import {scheduled,shiftEnd} from './callOut'
 import {freeQty} from './inventory'
 import {forecast} from './customers'
@@ -11,7 +11,7 @@ import {chooseEvent} from './events'
 import {nextChange,openDay,planNextWalkIn,stageWalkIns,tick} from './game'
 import {atBreak,minutesPerSecond,oneHour,rememberHour} from './hourClock'
 import {remedies} from './remake'
-import {registerWait,ringUp,scorePrep,serveOrder} from './service'
+import {ownerUntil,passToTeam,registerWait,ringUp,scorePrep,serveOrder} from './service'
 import type {Game,Order,Result} from './types'
 
 export {atBreak,oneHour,minutesPerSecond} from './hourClock'
@@ -62,14 +62,20 @@ export function keepPlaying(g:Game):Result{
   return null
 }
 
+type WorkPlan={
+  eligible:Set<string>; pass:Set<string>; learned:Set<string>
+  limit:{orders:number;handmade:number}; personal:number
+}
+
 // Respond on the cadence actually observed at the bar. A staffed hour in
 // which the owner did no service stays staff-only. No sales are invented if
 // nobody worked. The projected handoffs still consume real ingredients,
 // tie up the fitted machines, occupy tables and earn tips at the usual rates.
-function work(g:Game,eligible:Set<string>,learned:Set<string>,covering:boolean,limit:{orders:number;handmade:number}){
+function work(g:Game,plan:WorkPlan,covering:boolean){
+  const {eligible,pass,learned,limit,personal}=plan
   let due=Infinity
   const h=g.today.featured!
-  if(!h.owner&&!covering)return due
+  if(!h.owner&&!covering&&!pass.size)return due
   const wait=h.owner?h.wait/h.owner:1.5
   const hold=h.handoffs?h.hold/h.handoffs:Infinity
   const pick=(o:Order,salt:number)=>preferenceRoll(o.id+' '+o.customer,salt+g.day)
@@ -84,11 +90,16 @@ function work(g:Game,eligible:Set<string>,learned:Set<string>,covering:boolean,l
       const at=callTime(o)+hold
       if(g.time>=at)serveOrder(g,o.id)
       else due=Math.min(due,at)
+    }else if(pass.has(o.id)&&!covering&&ownerUntil(g,o)!==null){
+      const focus=h.focus!
+      const at=o.arrivedAt+focus.passWait/focus.passed
+      if(g.time>=at)passToTeam(g,o.id)
+      else due=Math.min(due,at)
     }else if(atRegister(o)&&eligible.has(o.id)&&!o.passed&&(covering||limit.orders>0)){
       const at=o.arrivedAt+wait
       if(g.time<at)due=Math.min(due,at)
       else {
-        const own=h.owner===0||pick(o,914)<(h.personal??0)/h.owner
+        const own=h.owner===0||pick(o,914)<personal
         if(!ringUp(g,o,own)&&!covering)limit.orders--
       }
     }
@@ -155,7 +166,7 @@ export function setOwnerCover(g:Game,taking:boolean):Result{
 function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   rememberHour(g)
   const h=g.today.featured!
-  const {representative,share}=participation(g)
+  const {representative,share,unserved}=participation(g)
   const solo=ownerCover(g)?.taking===true
   h.simulated=true
   g.afternoon={seed:g.seed,entered:0}
@@ -163,7 +174,17 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   const limit={orders:representative?Infinity:Math.ceil(hours*h.owner*1.2),
     handmade:Math.ceil(hours*h.handmade*1.2)}
   const eligible=new Set<string>(),observed=new Set<string>(),learned=new Set<string>(g.orders.map(o=>o.id))
+  // Replay the chosen kind of work. Making every special while leaving
+  // regular orders to a barista is different from taking every third check.
+  const samples=h.focus?.role===g.ownerFocus?h.focus:undefined
+  const focus=samples&&(samples.owner||samples.passed)&&
+    (representative&&!unserved||!h.owner)?samples:undefined
+  const regular=focus&&h.taken>focus.taken?(h.owner-focus.owner)/(h.taken-focus.taken):0
+  const personal=((h.personal??0)-(focus?.owner??0))/Math.max(1,h.owner-(focus?.owner??0))
+  const pass=new Set<string>()
+  const plan={eligible,pass,learned,limit,personal}
   let fraction=preferenceRoll(g.brand.name,g.day+4901)
+  let preferred=preferenceRoll(g.brand.name,g.day+4902)
   const through=g.closeHour*60+100
   while(g.phase!=='report'){
     if(g.event){
@@ -175,19 +196,31 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
     // Take every ticket in a promised solo interval. While a teammate
     // is on the clock the owner still works their share of the line.
     const leave=g.today.sick
-    const covering=(solo||!!leave&&g.time<leave.until)&&!g.staff.some(e=>scheduled(g,e))
+    const team=g.staff.some(e=>scheduled(g,e))
+    const covering=(solo||!!leave&&g.time<leave.until)&&!team
     for(const o of g.orders){
       if(!atRegister(o))continue
-      if(covering){eligible.add(o.id);continue}
+      if(covering){
+        // The last shift may end before a passed ticket reaches the till.
+        delete o.passed
+        eligible.add(o.id)
+        continue
+      }
       if(observed.has(o.id))continue
       observed.add(o.id)
-      fraction+=share
+      if(focus&&team&&matchesOwner(g,o)){
+        preferred+=focus.owner/(focus.owner+focus.passed)
+        if(preferred>=1){preferred--;eligible.add(o.id)}
+        else pass.add(o.id)
+        continue
+      }
+      fraction+=team&&focus?regular:share
       if(fraction>=1){
         fraction--
         eligible.add(o.id)
       }
     }
-    const due=work(g,eligible,learned,covering,limit)
+    const due=work(g,plan,covering)
     const now=g.time
     // Stop at a clock-out even when the owner had no turn on the till.
     // A long tick would otherwise skip the entire unstaffed interval.
@@ -195,7 +228,7 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
     if(solo||leave)for(const e of g.staff){
       if(scheduled(g,e))until=Math.min(until,shiftEnd(g,e))
     }
-    const next=h.owner||covering?nextChange(g,Math.min(until,due)):until
+    const next=h.owner||covering||focus?.passed?nextChange(g,Math.min(until,due)):until
     tick(g,Math.max(1e-8,(next-now)/MINUTES_PER_SECOND),beforeClose)
     if(!g.event&&(g.phase as string)!=='report'&&(g.time<=now||g.time>through))return 'Keep playing to finish the open orders.'
   }

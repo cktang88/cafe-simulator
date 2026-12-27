@@ -63,10 +63,29 @@ export function charge(g:Game,o:Order,owner:boolean){
   g.tillFreeAt=g.time+tillStep(o)
 }
 
+export function matchesOwner(g:Game,o:Order){
+  if(g.ownerFocus==='requests')return !!o.modifier||o.items.some(item=>!!item.modifier)
+  return g.ownerFocus==='specials'&&o.items.some(line=>g.products.some(p=>p.id===line.productId&&p.special))
+}
+
+// Only measure actions while a particular role is selected. A pass
+// happens before the cashier can accept that ticket, possibly minutes later.
+export function focusSample(g:Game){
+  const h=g.today.featured,role=g.ownerFocus
+  if(!h||h.extended||h.simulated||!role||role==='shared')return
+  if(h.focus?.role!==role)h.focus={role,taken:0,owner:0,passed:0,passWait:0}
+  return h.focus
+}
+
 export function acknowledged(g:Game,o:Order,owner:boolean){
   const h=g.today.featured
   if(!h||h.extended||h.simulated)return
   h.taken++
+  if(matchesOwner(g,o)){
+    const focus=focusSample(g)!
+    focus.taken++
+    if(owner)focus.owner++
+  }
   if(owner){
     h.owner++
     if(o.ownerPrep)h.personal=(h.personal??0)+1

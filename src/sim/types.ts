@@ -242,6 +242,7 @@ export interface FeaturedHour {
   owner: number
   personal?: number // owner also chose to prepare this many checks
   wait: number
+  focus?: {role:'specials'|'requests'; taken:number; owner:number; passed:number; passWait:number}
   soloCover?: boolean // cover the register during gaps in the team rota
   taken: number
   handoffs: number

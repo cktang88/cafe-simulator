@@ -2,7 +2,7 @@ import {rememberUsual} from './usual'
 import {releasePrints,returnGifts} from './merchRuns'
 import {previousPrint} from './merchPrint'
 import {onTheWay,prepAt} from './phone'
-import {acknowledged,atRegister,callAgain,repeatAt,charge,checkOut,terminalAt,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
+import {matchesOwner,focusSample,acknowledged,atRegister,callAgain,repeatAt,charge,checkOut,terminalAt,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
 import {barBatch,barBlocker,barPlan,stockIssue,takeLine} from './barFlow'
 import {portionsFor,recordRound,upcharge} from './round'
 import {scheduled,shiftStart,shiftEnd} from './callOut'
@@ -405,13 +405,6 @@ export function registerWait(g:Game,at=g.time){
     g.staff.some(e=>e.role!=='cashier'&&scheduled(g,e,at))
   return split?.45:soloWait
 }
-// A preferred ticket stays unclaimed just long enough to check the
-// request. All deadlines use shift time and the original arrival. Opening
-// the book, changing the speed or reloading never restarts the window.
-function matchesOwner(g:Game,o:Order){
-  if(g.ownerFocus==='requests')return !!o.modifier||o.items.some(item=>!!item.modifier)
-  return g.ownerFocus==='specials'&&o.items.some(line=>g.products.some(p=>p.id===line.productId&&p.special))
-}
 
 // An agreed early departure is a firm handoff. Don't assign a new
 // ticket expected to run past it. Unexpected remakes are still paid.
@@ -422,6 +415,10 @@ function leavingEarly(g:Game,e:Employee){
 
 export function ownerUntil(g:Game,o:Order):number|null {
   if(!atRegister(o)||o.passed||!matchesOwner(g,o)||g.phase!=='open')return null
+  // A staff-only forecast has nobody waiting to claim a preferred
+  // ticket. A pass the owner demonstrated still needs its usual time.
+  const h=g.today.featured
+  if(h?.simulated&&!h.owner&&!(h.focus?.role===g.ownerFocus&&h.focus?.passed))return null
   // Hold at most one ticket. Help with the rest of the line while the
   // owner works the bar or has a finished order on the pass.
   if(g.orders.some(q=>q.assigned==='player'||q.ownerPrep)||
@@ -463,6 +460,11 @@ export function teamPickupAt(g:Game,o:Order){
 export function passToTeam(g:Game,id:string):Result {
   const order=g.orders.find(o=>o.id===id)
   if(!order||g.event||ownerUntil(g,order)===null)return 'This ticket is no longer held for you.'
+  const focus=focusSample(g)
+  if(focus){
+    focus.passed++
+    focus.passWait+=g.time-order.arrivedAt
+  }
   order.passed=true
   // A busy crew will get the passed ticket at the next opening. Only
   // start() consumes its reserved stock, no matter who takes it first.
