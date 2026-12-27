@@ -534,8 +534,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       if(a.stage==='outside' && p.z> -9.17 && Math.abs(p.x-exit.x)>Math.max(.14,Math.abs(a.x-exit.x)))continue
       if(a.staff && (p.x< -4.17||p.x>1.97||p.z<.825||p.z>3.226))continue
       if(neighbors.some(b=>{
+        // Two friends abreast can reach the narrowing at the same time.
+        // Let the one slightly ahead turn a shoulder and file through.
+        const paired=crossing&&b.stage===a.stage&&Math.abs(p.x-b.x)>.29&&
+          (a.stage==='entering'?a.z>=b.z:a.z<=b.z)
         const separation=crossing&&b.stage!==a.stage?
-          Math.max(.33,gap-Math.min(1,a.blocked*2)*.11):gap
+          Math.max(.33,gap-Math.min(1,a.blocked*2)*.11):paired?.367:gap
         return distance(p,b)<Math.min(separation,distance(a,b)-.0001)
       }))continue
       a.yaw=turned(a.yaw,crossing?heading:desired+.51*angle,dt)

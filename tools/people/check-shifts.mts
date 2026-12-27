@@ -1,10 +1,13 @@
-// node --import tsx tools/people/check-shifts.mts [seeds] [normal|busy|fast|here|owner]
-// FROM=13 DETAIL=1 TRAFFIC=1 node --import tsx tools/people/check-shifts.mts 13 owner
+// node --import tsx tools/people/check-shifts.mts [seeds] [normal|busy|fast|here|owner|solo|hour]
+// FROM=5 DETAIL=1 TRAFFIC=1 node --import tsx tools/people/check-shifts.mts 5 owner
+// LEGACY=1 checks old saves without a reserved queue. FOLLOW='Jane,Deb' traces the named guests.
 // Advance the actual shop and cast with empty skeleton roots. This measures
 // timing, bookings and routing, including substeps at the highest game speed.
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {fresh} from '../../src/state.ts'
+import {startShift,atBreak,minutesPerSecond} from '../../src/sim/featured.ts'
+import {MINUTES_PER_SECOND} from '../../src/sim/catalog.ts'
 import {campaigns,chooseEvent,hire,launchCampaign,openDay,serveOrder,setHouse,startOrder,tick} from '../../src/sim/index.ts'
 import {createCast} from '../../src/world/cast.ts'
 import {distance,lane} from '../../src/world/castPath.ts'
@@ -23,22 +26,34 @@ const load=async(id:number,role:Role)=>{
 
 for(const mode of modes.length?modes:['normal','busy','fast','here']){
  const speed=mode==='fast'?4:1
- const totals={mode,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,friends:0,sat:0,wrongChair:0,peak:0}
+ const hour=mode==='hour'||mode==='solo'
+ const owner=mode==='owner'||mode==='solo'
+ const totals={mode,doorSamples:0,closest:1,contact:0,sales:0,atCounter:0,absent:0,wrongPortrait:0,covers:0,friends:0,sat:0,wrongChair:0,peak:0}
  for(let seed=+(process.env.FROM||1);seed<=count;seed++){
   const game=fresh(seed).game
-  if(mode!=='owner')for(const id of ['jo','mei'])hire(game,id)
+  if(!owner)for(const id of ['jo','mei'])hire(game,id)
   if(mode!=='normal')for(const ad of campaigns)launchCampaign(game,ad.id)
   if(mode==='here')setHouse(game,{service:'here'})
   const actors=new T.Group(),camera=new T.PerspectiveCamera()
   camera.position.set(0,1.5,.89)
   camera.lookAt(0,1.3,-5)
   const chairs=seating(game.decor.layout,game.decor.pieces).flatMap(f=>f.seats)
+  const leaves=['arrivals','departures'].map((name,i)=>{
+    const hinge=new T.Group()
+    hinge.name=name
+    actors.add(hinge)
+    return {hinge,side:i?1:-1}
+  })
   const cast=createCast({actors,camera,software:!!process.env.SOFTWARE,quality:true},game,chairs,load)
   const arrived=new Set<string>(),seated=new Set<string>(),mismatch=new Set<string>(),switched=new Set<string>()
   const known=new Map<string,string>()
   const nearest=new Map<string,number>()
-  assert.equal(openDay(game),null)
+  game.pace=hour?'hour':'day'
+  // Start through the player's action. The lower-level openDay has no
+  // reserved walk-ins and is only representative of older saved games.
+  assert.equal(process.env.LEGACY?openDay(game):startShift(game),null)
   for(let i=0;i<6000&&game.phase!=='report';i++){
+   if(atBreak(game))break
    if(game.event)assert.equal(chooseEvent(game,0),null)
    cast.sync(game.orders.find(o=>o.status==='waiting')??game.orders[0])
    await Promise.resolve()
@@ -46,6 +61,35 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
    const find=(name:string,member=0)=>actors.children.find(a=>a.userData.customer===name&&a.userData.member===member)
    const describe=(actor?:T.Object3D)=>actor?[actor.userData.activity,actor.position.x.toFixed(2),actor.position.z.toFixed(2)].join(' '):'missing'
    const live=actors.children.filter(a=>a.userData.family==='guest')
+   for(const a of live){
+    if(!a.visible)continue
+    const {x,z}=a.position
+    if(Math.abs(z+8)>1.26||Math.abs(x)>1.28)continue
+    totals.doorSamples++
+    for(const {side,hinge} of leaves){
+      const r=hinge.rotation.y,dx=x-side*.914,dz=z+8
+      const along=-side*(dx*Math.cos(r)-dz*Math.sin(r)),normal=dx*Math.sin(r)+dz*Math.cos(r)
+      const timber=Math.hypot(along-T.MathUtils.clamp(along,0,.906),normal)-.052
+      const grip=Math.hypot(along-.845,normal-T.MathUtils.clamp(normal,-.133,.133))-.017
+      const closest=Math.min(timber,grip)
+      totals.closest=Math.min(closest,totals.closest)
+      if(closest<.19){
+        if(totals.contact<8||detail)console.log(mode,seed,i,a.userData.customer,a.userData.member,describe(a),side,r.toFixed(3),timber.toFixed(3),grip.toFixed(3))
+        totals.contact++
+      }
+    }
+   }
+   if(process.env.FOLLOW&&i%4===0){
+     for(const name of process.env.FOLLOW.split(',')){
+       const target=find(name)
+       if(!target)continue
+       const ticket=game.orders.find(o=>o.customer===name)
+       const q=ticket?.status??(game.approaching===name?'next':'-')
+       const near=live.filter(a=>a!==target&&a.visible&&distance(a.position,target.position)<.9)
+       console.log(game.time.toFixed(1),name,q,ticket?.paidAt?.toFixed(1)??'-',describe(target),
+         near.map(a=>[a.userData.customer,a.userData.member,describe(a)].join(' ')).join(', '))
+     }
+   }
    if(process.env.TRAFFIC&&i%50===0&&live.length>9){
     const line=live.map(p=>[p.userData.customer,p.userData.member,p.userData.activity,p.userData.task,
       p.position.x.toFixed(2),p.position.z.toFixed(2),p.userData.carry?.userData.kind].join(' '))
@@ -80,11 +124,11 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
     if(q.chairs&&q.chairs[j]!==seat)switched.add(key)
    }
    const before=game.orders.slice()
-   if(mode==='owner'){
+   if(owner){
     for(const order of before)if(order.status==='ready')assert.equal(serveOrder(game,order.id),null)
     for(const order of before)if(order.status==='waiting'&&!startOrder(game,order.id))break
    }
-   tick(game,speed*.1)
+   tick(game,speed*.1*minutesPerSecond(game)/MINUTES_PER_SECOND)
    for(const order of before){
     if(game.orders.includes(order)||!game.visits[order.customer])continue
     totals.sales++
@@ -97,7 +141,8 @@ for(const mode of modes.length?modes:['normal','busy','fast','here']){
     }
    }
   }
-  assert.equal(game.phase,'report')
+  if(hour)assert.ok(atBreak(game))
+  else assert.equal(game.phase,'report')
   totals.covers+=known.size
   totals.sat+=seated.size
   totals.wrongChair+=switched.size
