@@ -1,5 +1,6 @@
 // Test the production walking captures and wrist solver without the café.
 // Add OUT=frames/carry for an isolated render sheet, FAST=1 for software GL.
+// ROSTER=1 tests each portrait name on the requested rigs. GUEST_NAME=Molly isolates a guest.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -45,8 +46,10 @@ try{
       if(fast)(await import('/src/world/fast.ts')).fast(lens.scene)
       lens.resize(size,size)
     }
-    window.person=async id=>{
+    const {dressGuest}=await import('/src/world/wardrobe.ts')
+    window.person=async({portrait:id,name})=>{
       const person=await makePerson(id,'guest'),root=person.root
+      if(name)dressGuest(root,id,name,0)
       lens?.actors.add(root)
       const arm=['L','R'].map(side=>['UpperArm','Forearm','Hand','Finger2','Finger21','Finger22'].map(n=>root.getObjectByName(side+n)))
       const v=root.position.clone()
@@ -54,7 +57,7 @@ try{
       const angleAt=(a,b,c)=>pos(b).sub(pos(a)).angleTo(pos(c).sub(pos(b)))*180/Math.PI
       const pictures=[],rows=[]
       for(const [productId,qty,takeaway] of [['latte-hot',1,true],['matcha-iced',3,true],['mug',1,true],['espresso-hot',1,false]]){
-        Object.assign(root.userData,{customer:'Eli',activity:'waiting',task:'line',main:true})
+        Object.assign(root.userData,{customer:name??'Eli',activity:'waiting',task:'line',main:true})
         for(let n=0;n<12;n++)person.update(.05,false,true)
         const order={...g.orders[0],takeaway,items:[{productId,qty}]}
         const stance=beside?{x:.624,z:-.91,yaw:-.16}:{x:0,z:-.88,yaw:0}
@@ -74,7 +77,7 @@ try{
         const kind=item.userData.kind
         Object.assign(root.userData,{carry:item,activity:'moving',task:takeaway?'leave':'seat',main:false})
         root.add(item)
-        const row={id,productId,elbow:0,bend:0,miss:0,slip:0,low:Infinity,high:-Infinity,roll:0,shoulder:0,arm:0,hip:0,z:0}
+        const row={id,name,productId,elbow:0,bend:0,miss:0,slip:0,low:Infinity,high:-Infinity,roll:0,shoulder:0,arm:0,hip:0,z:0}
         const previous=[]
         for(let f=0;f<48;f++){
           const collecting=pickup&&stepToPickup(stance,item,.05)
@@ -144,8 +147,15 @@ try{
     }
   },{debug:!!process.env.DEBUG_GRIP,pickup:!!process.env.PICKUP,beside:!!process.env.BESIDE,frame:+(process.env.FRAME||17),render:!!dir,fast:!!process.env.FAST,angle:+(process.env.ANGLE||.27),size,zoom:+(process.env.ZOOM||1)})
   const sheets=[],all=[]
-  for(const [index,id] of ids.entries()){
-    const {rows,pictures}=await page.evaluate(id=>window.person(id),id)
+  const guests=process.env.ROSTER||process.env.GUEST_NAME?await page.evaluate(async({ids,filter})=>{
+    const {portraitRoster}=await import('/src/sim/customers.ts')
+    return portraitRoster().filter(p=>ids.includes(p.portrait)&&(!filter||p.name===filter))
+      .sort((a,b)=>a.portrait-b.portrait)
+  },{ids,filter:process.env.GUEST_NAME}):ids.map(portrait=>({portrait}))
+  assert.ok(guests.length,'No guests matched this name and portrait selection')
+  for(const [index,guest] of guests.entries()){
+    const id=guest.name?guest.portrait+'-'+guest.name:guest.portrait
+    const {rows,pictures}=await page.evaluate(person=>window.person(person),guest)
     for(const [i,photo] of pictures.entries()){
       const input=Buffer.from(photo,'base64')
       sheets.push({input,left:i*size,top:index*size})
@@ -156,11 +166,11 @@ try{
     console.log(id,rows[2].shoulder,rows[2].arm,rows[2].hip,rows[2].z,...rows.map(({elbow,bend,miss,slip,low,high,roll})=>[elbow,bend,miss,slip,low,high,roll].join('/')))
     assert.deepEqual(errors,[])
   }
-  if(dir)await sharp({create:{width:4*size,height:ids.length*size,channels:3,background:'black'}})
+  if(dir)await sharp({create:{width:4*size,height:guests.length*size,channels:3,background:'black'}})
      .composite(sheets).png().toFile(dir+'/all.png')
   for(const key of ['elbow','bend','miss','slip','roll']){
     const worst=all.sort((a,b)=>b[key]-a[key])[0]
-    console.log(key,worst[key],worst.id,worst.productId)
+    console.log(key,worst[key],worst.id,worst.productId,worst.name??'')
   }
   if(process.env.PICKUP)assert.ok(all.every(row=>row.miss<3&&row.slip<99&&row.elbow<167&&row.bend<73))
   else assert.ok(all.every(row=>row.miss<3&&row.slip<46&&row.elbow<148&&row.bend<65))
