@@ -6,7 +6,7 @@ import {resolve} from 'node:path'
 import {preview} from 'vite'
 import {chromium} from 'playwright'
 import {fresh,key,decodeSave} from '../src/state.ts'
-import {hire,openDay,tick,upgradeEquipment,startBatch,validateGame,MINUTES_PER_SECOND} from '../src/sim/index.ts'
+import {hire,openDay,tick,upgradeEquipment,startBatch,startOrder,validateGame,MINUTES_PER_SECOND} from '../src/sim/index.ts'
 import {startShift} from '../src/sim/featured.ts'
 import {arrive} from '../src/sim/customers.ts'
 import {pouring} from '../src/sim/barFlow.ts'
@@ -21,6 +21,18 @@ function steamed(){
   assert.equal(o.assigned,'jo')
   const j=o.bar.find(j=>j.tool==='steam')
   tick(g,((j.from+j.to)/2-g.time)/MINUTES_PER_SECOND)
+  return g
+}
+
+function owner(seed,tool,phase){
+  const g=fresh(seed).game
+  assert.equal(startShift(g),null)
+  if(seed)arrive(g)
+  const o=g.orders.at(-1)
+  assert.equal(startOrder(g,o.id),null)
+  assert.equal(o.assigned,'player')
+  const j=o.bar.findLast(k=>k.tool===tool)
+  tick(g,(j.from+(j.to-j.from)*phase-g.time)/MINUTES_PER_SECOND)
   return g
 }
 
@@ -47,11 +59,15 @@ const browser=await chromium.launch({executablePath:CHROME||'/usr/bin/chromium',
   args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
 const errors=[]
 try{
-  for(const name of SCENE?[SCENE]:['steamed','rush']){
+  for(const name of SCENE?SCENE.split(','):['steamed','rush']){
     const mode=MODE||(name==='rush'?'local':'worker')
-    const game=name==='rush'?rush():steamed()
+    const firstPerson={
+      croissant:[44,'pack',.54,'case'],cookie:[9,'pack',.64,'middle'],
+      milk:[0,'stage',.61,'groups'],ice:[5,'assemble',.49,'bench'],
+    }[name]
+    const game=firstPerson?owner(...firstPerson):name==='rush'?rush():steamed()
     assert(validateGame(game))
-    const station=name==='rush'?'groups':'espresso'
+    const station=firstPerson?firstPerson[3]:name==='rush'?'groups':'espresso'
     const page=await browser.newPage({viewport:{width:1000,height:620}})
     page.setDefaultTimeout(120000)
     page.on('pageerror',e=>errors.push(e.message))
@@ -85,10 +101,15 @@ try{
       await page.screenshot({path:resolve(out,mode+'-'+station+'-'+label+'.jpg'),quality:94})
       console.log(mode,label,station||'counter',((Date.now()-start)/1000).toFixed(1))
     }
+    const gripFiles=new Set()
+    page.on('response',r=>{
+      if(r.ok()&&/\/bar\/(grip|service)\.mesh$/.test(r.url()))gripFiles.add(r.url())
+    })
     await page.goto(server.resolvedUrls.local[0]+'?renderer='+mode)
     await check(name+'-arrival','')
     await page.getByRole('button',{name:'Watch bar',exact:true}).click()
     await check(name+'-watch',station)
+    if(firstPerson)assert.equal(gripFiles.size,2,'Operator grips loaded on demand')
     if(name==='rush'){
       await page.locator('.queue-item').nth(2).click()
       await page.locator('.queue-item').nth(2).and(page.locator('[aria-pressed=true]')).waitFor()
@@ -96,7 +117,7 @@ try{
     }
     await page.keyboard.press('Escape')
     await check(name+'-restored','')
-    if(PHONE&&name==='steamed'){
+    if(PHONE&&(name==='steamed'||firstPerson)){
       await page.setViewportSize({width:390,height:844})
       await page.keyboard.press('v')
       await check(name+'-phone',station)

@@ -16,6 +16,7 @@ import {atCase,watchedStep,watchTicket,type ServiceView} from './serviceView'
 
 const {smoothstep:s,clamp}=T.MathUtils
 const front=Math.PI
+const ownerView=(view:ServiceView|'')=>view==='groups'||atCase(view)||view==='bench'||view==='motor'
 
 // Work in the same local frame as staff IK. The moving props and each
 // order's dated machine bookings stay in charge of contact, including
@@ -165,10 +166,25 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
   }
 }
 
+// Avoid presenting a bare station on the initial operator frame. Only
+// this view requests the meshes. A slow or offline asset cannot lock
+// the player in place and subsequent frames can still pick up the hands.
+export function awaitGloves(load=loadServiceGrips,ready=hasServiceGrips){
+  let until:number|undefined
+  return (view:ServiceView|'',now:number)=>{
+    if(!ownerView(view)||ready())return false
+    if(until===undefined){
+      until=now+250
+      void load().then(()=>{until=0})
+    }
+    return now<until
+  }
+}
+
 // The fixed bar cameras are the only viewpoints in which the operator's
 // sleeves can be seen. Release on dialogue, walking, staff work or leave.
 export function ownerTools(actors:T.Group,g:Game){
-  let loading=false,held:T.Group|undefined,previous='',sample=-1
+  let held:T.Group|undefined,previous='',sample=-1
   let run:ReturnType<typeof operator>
   function clear(){
     const visible=!!held
@@ -179,13 +195,9 @@ export function ownerTools(actors:T.Group,g:Game){
     return visible
   }
   function sync(time:number,station:ServiceView|'',selected?:Order){
-    if(station!=='groups'&&!atCase(station)&&station!=='bench'&&station!=='motor')return clear()
+    if(!station||!ownerView(station)||!hasServiceGrips())return clear()
     const o=watchTicket(g,selected)
     if(!o||o.assigned!=='player'||!o.bar)return clear()
-    if(!hasServiceGrips()){
-      if(!loading){loading=true;void loadServiceGrips()}
-      return false
-    }
     const j=watchedStep(o,g.time)
     if(!j||j.tool==='group'||j.tool==='tea'||j.tool==='filter')return clear()
     const key=[o.id,j.from,j.tool,j.lane,j.cup,station].join('/')

@@ -496,3 +496,15 @@
  }
  .service .side-tools:has(.watch-bar)~.unpause{left:max(234px,calc(50% - 90px))}
 }
+
+/* In the operator view, use the free space immediately above the actual
+   receipt. The caption and its conversation target clear the hands. */
+@supports (bottom:anchor(top)){
+ @media(max-width:760px) and (orientation:portrait){
+   .service:has(.watch-bar[data-watching]) .order-slip{anchor-name:--watch-ticket}
+   .service:has(.watch-bar[data-watching]) .dialogue{
+     position-anchor:--watch-ticket;
+     bottom:calc(anchor(top) + 27px)
+   }
+ }
+}

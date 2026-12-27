@@ -587,8 +587,8 @@ export function Floor(props:Props){
      {making&&!urgent&&<i><span style={{width:Math.min(100,(g.time-q.startedAt)/q.duration*100)+'%'}}/></i>}
    </button>
  })}</div></div>
- {o.id!==props.opening&&<CounterCaption key={'caption-'+o.id} game={g} order={o} open={()=>show('talk')}/>}
  <Ticket key={o.id} {...props} ticket={o} tray={tray} line={line}/>
+ {o.id!==props.opening&&<CounterCaption key={'caption-'+o.id} game={g} order={o} open={()=>show('talk')}/>}
  </>:<NextArrival {...props}/>}
  {paused&&<button className="unpause" onClick={pause}><Play size={18}/>Resume</button>}
  </>}

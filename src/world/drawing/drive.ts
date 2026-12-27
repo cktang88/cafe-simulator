@@ -9,6 +9,7 @@ import type {ShowMovement} from '../walkRender/view'
 import {aim,type View} from '../room'
 import {conversationView} from '../conversationView'
 import {serviceView,watchService} from '../serviceView'
+import {awaitGloves} from '../ownerTools'
 import {lookAlongPass,passLens,passEyeX,pickupMark,pickupSide} from '../orderView'
 import {makePicker,type Spot} from '../places'
 import {focusBack} from '../backView'
@@ -44,6 +45,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
   const onFoot=()=>host.frame().explore&&!host.frame().speaker&&!host.hidden()&&!host.blocked()
   const controls=host.controls(l,view,r.colliders,onFoot)
   const conversation=conversationView(l)
+  const loadingGrips=awaitGloves()
   const entrance=l.actors.getObjectByName('arrivals')
   sound.watchDoor(entrance?.rotation.y)
   const picker=makePicker(view,g)
@@ -105,6 +107,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     r.sync(o)
     const counter=!free&&v==='floor'
     const station=counter&&watch&&!speaker?serviceView(g,o,r.duty):''
+    if(loadingGrips(station,ms))return
     const aside=counter&&!station&&!!o&&pickupSide(l.actors,o.customer)
     const pass=counter&&!station&&o&&lookAlongPass(l.actors,o)
     const newView=station?'watch/'+station:[v,!free&&!!o,aside,pass&&o?.id,free,JSON.stringify(host.frame().backFocus)].join()
