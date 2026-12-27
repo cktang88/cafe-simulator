@@ -28,7 +28,7 @@ Spring returns on day 57. Weather still matters. For example, a wet summer morni
 Choose **Stock → Expiring** or inspect a shelf in the stockroom. For goods that need using today or tomorrow, the café can suggest a recipe, including one currently off the menu.
 
 - **Feature today** lists the drink at its current price and uses a special slot until close. Stock is consumed during preparation. The count respects reserved ingredients and mandatory takeaway cups.
-- **Bake 6 & feature today** makes one tray immediately before opening or starts it in the oven during service. There must be enough ingredients on hand, enough of the oldest lot and at least an hour left to sell the finished tray.
+- **Bake 6 & feature today** books one tray in the [morning bake](back.md#morning-bake) or starts it in the oven during service. There must be enough ingredients on hand, enough of the oldest lot and at least an hour left to sell the finished tray.
 - **End special** restores the prior listing. The tray and its ingredient costs remain. Editing a price does not extend a feature. Removing a star or disabling a product manually takes precedence at close.
 - The café leaves existing specials alone and never buys extra packs for this shortcut. It checks the sale price against ingredient costs, cup cost where applicable and the most flexible guest budget. For a more permanent change, use the star in **Menu**.
 

@@ -14,7 +14,23 @@ The [one-day special](trading.md#short-dates-and-specials) is also available fro
 
 Open the **Prep bench** from the workroom, by approaching the worktop in walk mode, or through **Shape by hand** in the bakery book. Select a pastry and up to four trays. Each gesture shapes all six portions on the representative tray. Tap, drag in the indicated direction or use the named action with the keyboard. A partial or reversed stroke resets the shape. Carry the tray to the oven, review the ingredients and push it in. **Bake now** and **Start oven now** skip the gesture. Cash, supplies and equipment change at the same point for both routes.
 
-The clock holds during inspection, shaping and cooling. Morning prep produces saleable stock immediately. During service, the clock runs at the oven unless paused. The bell switches the heat off and allows a manual pull for up to fifteen game minutes, capped by closing. The simulation transfers an unattended tray to the rack automatically. Check reserved portions or put an off-menu batch on sale at the cooling rack.
+The clock holds during inspection, shaping and cooling. During service, the clock runs at the oven unless paused. The bell switches the heat off and allows a manual pull for up to fifteen game minutes, capped by closing. The simulation transfers an unattended tray to the rack automatically. Check reserved portions or put an off-menu batch on sale at the cooling rack.
+
+## Morning bake
+
+**Bakery** shows a two-hour prep shift just before opening. The owner works this shift, so it uses time without increasing staff payroll. The first 15 minutes also preheat the oven. A bake sheet quotes hands-on prep, rest and oven time. There is no need to play through those two hours or watch the proofing clock.
+
+- Each six-piece tray uses real pantry stock. A single prep action covers one to four trays. A flavor or topping adds one minute per tray for each extra. Dough that ferments or chills overnight is assumed to be ready for final shaping.
+- The owner can portion cookies while croissants rise. Every load needs enough free rails for the entire bake. The starter oven has four. Convection has six, and the double deck has eight. Service restores speed and a fully worn oven needs service before the next booking.
+- A tray still in the oven at opening gets a live timer. Ingredients and wear are already accounted for. It moves to the rack at the bell. Changing the café's hours shifts the whole prep window with it.
+- **Morning batches** sets a daily target. The baker starts slow dough first, then fits shorter bakes into available time. The closing slip shows how much fits, what needs supplies, and when any late batch will finish. Uncheck a bake to free its time and pantry stock for one morning. Tomorrow's target stays intact.
+- During service, **Book bake** reserves oven space if a supplier still has to arrive. The oven stays empty until delivery. Closing first cancels the waiting bake. The prepaid cartons carry forward to the next morning. Leftover finished pastries and started batches count toward waste.
+
+For example, with a 7 AM opening, four croissant trays take 26 minutes of work, 60 minutes to rise and 24 minutes to bake. They come out at 6:50 AM. A second four-tray load finishes at 7:16 AM. The owner can still use a free interval for one tray of muffins at 6:03 AM, ready by 6:25 AM.
+
+The recipe study used Sally McKenney's [croissants](https://sallysbakingaddiction.com/homemade-croissants/) for overnight lamination and the final room-temperature rise, [country bread](https://sallysbakingaddiction.com/homemade-artisan-bread/) for a 45-minute rest after shaping, [bagels](https://sallysbakingaddiction.com/homemade-bagels/) for a short rest and kettle boil, and [chocolate chip cookies](https://sallysbakingaddiction.com/chewy-chocolate-chip-cookies/) for chilled dough and a 14-minute bake. The game estimates commercial prep rates, groups portions by sheet and compresses cooling. In-service orders use the existing bake times and assume prepared dough is on hand.
+
+Run `node --import tsx --test src/sim/dawnBake.test.ts src/world/backTrayPlan.test.ts` to check the schedule and rack positions. Run `node --import tsx tools/dawn-bake.mjs` for the book, kitchen and closing slip at desktop and phone widths without WebGL.
 
 ## Design continuity
 
