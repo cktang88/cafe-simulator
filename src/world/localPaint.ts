@@ -17,6 +17,8 @@ export function localMaterial(mesh:T.SkinnedMesh<T.BufferGeometry,T.MeshStandard
 // Alpha cards use the first slot for fringe or hair. The second slot
 // can carry eyelashes. Never recolor those along with the garment.
 export function tintStrands(root:T.Group,pigment:T.Color){
+  const loose=root.getObjectByName('temple hair') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>|undefined
+  if(loose)localMaterial(loose).color.multiply(pigment)
   const cards=root.getObjectByName('actor_opacity') as T.SkinnedMesh|undefined
   if(!cards)return
   const set=cards.material=Array.isArray(cards.material)?cards.material.map(copy):copy(cards.material)

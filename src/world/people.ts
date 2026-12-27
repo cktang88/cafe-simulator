@@ -1,5 +1,6 @@
 import {asset} from '../paint'
 import {hairLight,scalpWeight} from './hair'
+import {flyaways} from './flyaways'
 import {featureTargets,reactionTargets} from './features'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -308,6 +309,7 @@ function faceProfile(scene:T.Group,key:string) {
   eyes.geometry.computeBoundingBox()
   const center=eyes.geometry.boundingBox!.getCenter(new T.Vector3())
   scalpWeight(head,center,key)
+  flyaways(scene,key,center)
   if(key.startsWith('guest'))featureTargets(head,center,Number(key.slice(5)))
   reactionTargets(head,center)
   const {position,normal,uv}=head.geometry.attributes
@@ -348,7 +350,8 @@ function prepare(scene: T.Group, key: string) {
   scene.traverse(mesh => {
     if (!skinned(mesh)) return
     mesh.userData.shared = true
-    mesh.castShadow = mesh.receiveShadow = true
+    mesh.castShadow = mesh.name !== 'temple hair'
+    mesh.receiveShadow = true
     // Pose-independent bounds keep sitting and reaching hands from clipping.
     mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 1.25)
     const mat = materialOf(mesh)
