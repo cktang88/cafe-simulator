@@ -1,6 +1,7 @@
-import {useRef,useEffect,useState} from 'react'
+import {useRef,useEffect,useState,useMemo} from 'react'
 import {MoveHorizontal} from 'lucide-react'
 import {sound} from './audio'
+import {firstPortrait} from './sim/game'
 import {background,roomSignature,type Properties as WorldProps} from './world/drawing/client'
 import {art,Logo} from './Art'
 import type {Brand} from './sim'
@@ -75,13 +76,15 @@ export function World(props:WorldProps){
    !HTMLCanvasElement.prototype.transferControlToOffscreen||
    new URLSearchParams(location.search).get('renderer')==='local')
  const [enabled]=useState(graphicsEnabled)
- const {setUnavailable}=props
+ const {setUnavailable,g}=props
+ const morningGuest=useMemo(()=>enabled?firstPortrait(g):undefined,
+   [enabled,g,g.phase,g.day,g.seed,g.openHour,g.closeHour,g.preorder])
  useEffect(()=>{if(!enabled)setUnavailable(true)},[enabled,setUnavailable])
  if(!enabled){
    const still=stillFor(props)
    return <div className="viewport" style={{backgroundImage:'url('+still+')'}}/>
  }
- return inline?<LocalWorld {...props}/>:<RemoteWorld key={String(props.quality)} {...props} fallback={()=>local(true)}/>
+ return inline?<LocalWorld {...props} morningGuest={morningGuest}/>:<RemoteWorld key={String(props.quality)} {...props} morningGuest={morningGuest} fallback={()=>local(true)}/>
 }
 
 function RemoteWorld(props:WorldProps & {fallback:()=>void}){

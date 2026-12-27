@@ -461,6 +461,16 @@ function release(model: Entry) {
   }
 }
 
+// Parse one likely morning guest while the room is already visible.
+// Share source meshes and clips with makePerson and the same small LRU.
+// A failed hint is optional. The actual visit gets its own attempt.
+export function warmGuest(portrait:number) {
+  const index=Math.abs(Math.trunc(portrait))%rigs.guest.length
+  const model=acquire('guest'+index)
+  void Promise.all([model.ready,motionSet(rigs.guest[index])])
+    .then(()=>release(model),()=>release(model))
+}
+
 export async function makePerson(id: number, role: Role): Promise<Person> {
   const family = role === 'staff' ? 'staff' : 'guest'
   const index = Math.abs(Math.trunc(id)) % rigs[family].length

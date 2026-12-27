@@ -60,6 +60,17 @@ export function openDay(g: Game, lessonTime=30): Result {
   return null
 }
 
+// Load the first walk-in's model while the player is still setting up.
+// Use the real ticket generator on a private copy. A later menu change
+// can alter who comes in, so this hint must never reserve a guest.
+export function firstPortrait(g:Game){
+  if(g.phase!=='planning')return
+  const copy=structuredClone({...g,history:[] as Game['history']})
+  copy.history=g.history.slice()
+  if(openDay(copy))return
+  return copy.orders[0]?.portrait
+}
+
 // Reserve a short section of the sidewalk. Store gaps instead of
 // timestamps so weather or a promotion can move the whole group together.
 // A new order, a handoff or a save can't replace someone mid-stride.

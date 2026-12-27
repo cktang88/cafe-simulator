@@ -95,14 +95,14 @@ export function subscriber(){
 }
 
 export type Frame={
-  watch?:boolean;speaker?:string;speed:number;paused:boolean;explore:boolean;view:View
+  morningGuest?:number;watch?:boolean;speaker?:string;speed:number;paused:boolean;explore:boolean;view:View
   ticket?:Order;backFocus:BackFocus|null
 }
 export function framing(g:Game,p:Frame){
   const b=p.backFocus
   const focus=b?{bay:b.bay,item:b.item,drag:b.drag,shaped:b.shaped,load:b.load,
     tray:b.pull?g.batches.indexOf(b.pull):-1,grip:!!b.grip,shelves:!!b.shelves}:null
-  return {view:p.view,watch:p.watch,speed:p.speed,paused:p.paused,speaker:p.speaker,explore:p.explore,ticket:p.ticket?.id,focus}
+  return {morningGuest:p.morningGuest,view:p.view,watch:p.watch,speed:p.speed,paused:p.paused,speaker:p.speaker,explore:p.explore,ticket:p.ticket?.id,focus}
 }
 export type Framing=ReturnType<typeof framing>
 export function bind(g:Game,f:Framing,grip:BackFocus['grip'],shelves:BackFocus['shelves']):Frame{

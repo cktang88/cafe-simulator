@@ -45,17 +45,24 @@ try{
    const read=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,key)
    const button=name=>page.getByRole('button',{name,exact:true})
    const shot=name=>page.screenshot({path:out+'/'+mode+'-'+name+'.jpg',quality:94})
-   let admit,requested=false
+   let admit,loaded,requested=false
+   const hint=new Promise(r=>{loaded=r})
    const ok=new Promise(r=>{admit=r})
    // Deliberately delay just the first rig, allowing all room assets through.
    delay={pattern:new RegExp('/people/guest'+o.portrait+'\\.glb'),accept:async()=>{
      requested=true
-     log('visitor requested')
+     log('visitor requested');loaded()
      await ok
    }}
    await page.goto(server.resolvedUrls.local[0]+'?renderer='+mode,{waitUntil:'domcontentloaded'})
    await page.locator('.viewport canvas.shown').waitFor()
    log('room ready')
+   const impatient=new Promise((_,reject)=>{
+     const timer=setTimeout(()=>reject(new Error('first guest was never prefetched')),20000)
+     hint.then(()=>clearTimeout(timer))
+   })
+   await Promise.race([hint,impatient])
+   assert.equal((await read()).phase,'planning')
    // Pause on the first caption inside the render turn. A frame readback
    // on CPU-only Chromium can take longer than a whole order.
    await page.evaluate(()=>{

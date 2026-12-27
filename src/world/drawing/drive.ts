@@ -1,4 +1,5 @@
 import type {Lens} from '../lens'
+import {warmGuest} from '../people'
 import type {venue} from '../venue'
 import type {walk} from '../walk'
 import type {Game} from '../../sim'
@@ -49,6 +50,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
   const heading=l.camera.position.clone()
   let previousSpot:Spot|null=null
   let resized=true,dead=false,shown=false,raf=0
+  let warmed:number|undefined
   let last=0,rainDraw=0,voiceSample=0,refresh=true,lastView='',lit='',w=0,h=0
   let shadows=true,walking=false,settle=0
   let swap=false,pendingActors=false
@@ -64,6 +66,13 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     if(!free||host.hidden())travel.leave()
     else if(!active||host.borrowed()||resized)travel.hide()
     if(host.borrowed()||host.hidden())return
+    // Start this only after the cold room GPU work is complete, so
+    // prefetching an optional person never delays the first paint.
+    const hint=host.frame().morningGuest
+    if(shown&&g.phase==='planning'&&v==='floor'&&hint!==undefined&&hint!==warmed){
+      warmed=hint
+      warmGuest(hint)
+    }
     const request=host.request?.()??0
     const fast=active&&travel.ready
     if(fence){

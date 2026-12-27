@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {firstPortrait} from '../../sim/game'
+import {startShift} from '../../sim/featured'
 import {strict as assert} from 'node:assert'
 import {createGame,openDay,setHouse,startOrder,finishOrder,serveOrder,hire,tick,chooseEvent,nextDay} from '../../sim/index'
 import {publisher,subscriber,bind,framing} from './state'
@@ -82,4 +84,25 @@ test('watching the selected drink crosses the worker boundary independently of w
   assert.equal(bound.view,'floor')
   assert(!('watch' in copy))
   assert.equal(framing(g,{...p,watch:false}).watch,false)
+})
+
+test('warming the expected first walk-in across renderers cannot change the live guest list',()=>{
+  for(let seed=1;seed<=48;seed++){
+    const g=createGame(83*seed)
+    if(seed%3)hire(g,'jo')
+    if(seed%2)g.pace='day'
+    if(seed%4)g.openHour=6
+    const pristine=structuredClone(g)
+    const morningGuest=firstPortrait(g)
+    const p={view:'floor' as const,speed:1,paused:false,explore:false,morningGuest,backFocus:null}
+    const frame=structuredClone(framing(g,p))
+    const copy=subscriber()(structuredClone(publisher()(g)))
+    const bound=bind(copy,frame,undefined,undefined)
+    assert.deepEqual(g,pristine)
+    assert.equal(startShift(g),null)
+    assert.equal(g.orders[0]?.portrait,bound.morningGuest)
+    assert.equal(firstPortrait(g),undefined)
+    assert(!('morningGuest' in g))
+    assert(!('morningGuest' in copy))
+  }
 })
