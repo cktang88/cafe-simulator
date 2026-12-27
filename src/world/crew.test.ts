@@ -317,7 +317,11 @@ test('set out the ordered milk before steaming or put the empty transfer glass o
     assert.equal(root.userData.handTask?.tool,'stage')
     const motion=new StationMotion()
     motion.at(root,work.task!,1,0)
-    g.time=j.to
+    // The beaker may be staged alongside other drinks. Check the
+    // handoff at the start of this particular cup's measured pour.
+    const pour=o.bar.find(step=>step.cup===j.cup&&step.tool==='assemble')!
+    assert(pour.from>=j.to)
+    g.time=pour.from
     const measure=job().task!.cup!
     const pass=root.localToWorld(motion.setup.cup)
     assert(pass.distanceTo(new T.Vector3(measure.x,measure.y,measure.z))<.00001)

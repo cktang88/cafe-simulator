@@ -216,6 +216,22 @@ function prepare(recipe:Step[],minutes:number){
   return {steps,handoff}
 }
 
+// Set out a round of cups, ingredients and labels together. Start long
+// infusions early so the pour-over can draw down during that setup.
+// The line on the receipt still identifies every cup after scheduling.
+function roundSteps(steps:Step[],prepack:boolean,owner:boolean){
+  const drinks=steps.filter(step=>step.tool==='finish')
+  if(drinks.length<2&&!prepack)return steps
+  const brews=new Set(steps.filter(j=>j.tool==='filter'||j.tool==='tea').map(j=>j.cup))
+  const first=prepack||owner
+  function rank(j:Step){
+    if(j.tool==='pack')return first?0:4
+    if(brews.has(j.cup))return 1
+    return j.tool==='stage'?2:3
+  }
+  return [...steps].sort((a,b)=>rank(a)-rank(b))
+}
+
 export function barPlan(g:Game,o:Order,person:string,minutes:number,replacement=false){
   const jobs:BarJob[]=[],held=heldBy(g,o)
   const recipe=tasks(g,o,replacement)
@@ -226,7 +242,7 @@ export function barPlan(g:Game,o:Order,person:string,minutes:number,replacement=
   const mixed=steps.some(j=>j.tool==='pack')&&steps.some(j=>j.tool!=='pack')
   const prepack=mixed&&person!=='player'&&!g.staff.some(e=>e.id!==person&&scheduled(g,e)&&
     !g.orders.some(q=>q.status==='making'&&q.assigned===e.id||q.till?.id===e.id&&q.checkoutAt!==undefined))
-  const queue=prepack?[...steps.filter(j=>j.tool==='pack'),...steps.filter(j=>j.tool!=='pack')]:steps
+  const queue=roundSteps(steps,prepack,person==='player')
   let counter=g.time
   let end=g.time
   // Work on the next cup while this basket draws down or tea steeps.
@@ -247,7 +263,7 @@ export function barPlan(g:Game,o:Order,person:string,minutes:number,replacement=
   }
   // Keep the receipt's cup numbers and ingredient order stable, even
   // if a side item was ready before the first drink.
-  if(prepack)jobs.sort((a,b)=>a.cup-b.cup)
+  if(queue!==steps)jobs.sort((a,b)=>a.cup-b.cup)
   // Nothing else waits behind the final drink except the call at the pass.
   const duration=Math.round((end-g.time+handoff)*1e8)/1e8
   return {bar:jobs,duration}
@@ -271,7 +287,10 @@ export function barStage(g:Game,o:Order){
   const group=active.find(j=>j.tool==='group')
   if(group)return 'Group '+(group.lane+1)
   if(active.length)return labels[active[0].tool]
-  const next=o.bar.find(j=>j.from>g.time)
+  // Jobs are stored in receipt order. After a round is staged the next
+  // action can belong to a later cup or a different station.
+  let next:BarJob|undefined
+  for(const j of o.bar)if(j.from>g.time&&(!next||next.from>j.from))next=j
   return !next?'Calling out':next.tool==='group'?'Next on '+(next.lane+1):'In prep'
 }
 

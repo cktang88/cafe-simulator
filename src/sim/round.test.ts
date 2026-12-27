@@ -131,3 +131,23 @@ test('the first drink cools while the rest of the tray is made, even across a re
   assert(tray.bar!.every(j=>j.cup===0))
 })
 
+
+test('a mixed round is staged together before the first grind without mixing up the tickets',()=>{
+  const g=office()
+  arrive(g)
+  const [o]=g.orders
+  assert.equal(startOrder(g,o.id),null)
+  const jobs=o.bar!
+  const stage=jobs.filter(j=>j.tool==='stage')
+  assert.deepEqual(stage.map(j=>j.cup),[0,1,2])
+  const first=jobs.find(j=>j.tool==='grind')!
+  assert(stage.every(j=>j.to<=first.from))
+  const shots=jobs.filter(j=>j.tool==='group')
+  assert.deepEqual(shots.map(j=>j.cup),[0,0,2])
+  for(const j of shots)assert(Math.abs((j.to-j.from)*60-28)<1e-8)
+  const finished=jobs.filter(j=>j.tool==='finish').map(j=>j.to)
+  assert.equal(finished.length,3)
+  assert(o.readyAt-Math.min(...finished)<2.5,'first drink left on the pass')
+  g.time=stage[2].from
+  assert.deepEqual(reload(g).orders[0].bar,jobs)
+})
