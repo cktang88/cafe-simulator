@@ -2,6 +2,17 @@ import type {Group} from 'three'
 
 export const pickupMark={x:.624,z:-.91,yaw:-.16}
 
+// A sight line just outside the pastry case clears its brass frame.
+// The camera and the guest's attention use the same point, including
+// at a narrower pass beside a table.
+export const passLens={y:1.69,z:-.589}
+export function passEyeX({x,z}:{x:number,z:number}){
+  return x+Math.max(.79,(passLens.z-z)*.91)
+}
+export function facingPass(eye:{x:number,y:number,z:number}){
+  return eye.x>1.08&&Math.abs(eye.y-passLens.y)<.001&&Math.abs(eye.z-passLens.z)<.001
+}
+
 // The front of the line and the pickup queue can both be full.
 // From directly behind the till the guest in front masks their
 // neighbor. Move across the bar to look down the open side instead.

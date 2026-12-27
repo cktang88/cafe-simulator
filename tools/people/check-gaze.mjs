@@ -12,8 +12,10 @@ try{
  await page.goto(new URL('/__look',app.resolvedUrls.local[0]).href)
  const results=await page.evaluate(async()=>{
   const {makePerson}=await import('/src/world/people.ts')
-  const {pickupMark}=await import('/src/world/orderView.ts')
-  const {lane}=await import('/src/world/castPath.ts')
+  const {pickupMark,passEyeX,passLens}=await import('/src/world/orderView.ts')
+  const {lane,FloorRoutes}=await import('/src/world/castPath.ts')
+  const {createGame}=await import('/src/sim/index.ts')
+  const floor=new FloorRoutes(createGame().decor.layout)
   const result=[]
   for(let id=0;id<16;id++){
    const p=await makePerson(id,'guest'),{root}=p
@@ -39,9 +41,25 @@ try{
     const [left,right]=eyes.map(angleToLens)
     poses.push([task,(left+right)*.5,Math.max(left,right)])
    }
+   // The camera now sights along the pickup lane for people behind
+   // the first cup. Assert the angle on the paused, then the live pose.
+   Object.assign(root.userData,{atPass:true,task:'line',customer:'Peter'})
+   for(const row of [1,2,4]){
+    const place=floor.atPass(row)
+    root.position.set(place.x,0,place.z)
+    root.rotation.y=place.yaw
+    target.set(passEyeX(place),passLens.y,passLens.z)
+    root.userData.ownerPoint=root.worldToLocal(target.clone())
+    for(const dt of [0,.05]){
+     root.userData.holdPose=!dt
+     p.update(dt,false,false)
+     const [left,right]=eyes.map(angleToLens)
+     poses.push(['pass-'+row+'-'+dt,(left+right)*.5,Math.max(left,right)])
+    }
+   }
    root.position.set(0,0,0)
    root.rotation.y=0
-   Object.assign(root.userData,{atTill:false,holdPose:false})
+   Object.assign(root.userData,{atTill:false,atPass:false,holdPose:false,task:undefined,customer:undefined})
    for(const task of ['waiting','laptop','read','chat','phone','call','break']){
     let total=0,max=0,samples=0
     for(const sign of [-1,1]){

@@ -4,7 +4,7 @@ import * as T from 'three'
 import {createGame,hire,openDay,type Game,type Order} from '../sim'
 import {resolveDesign} from '../sim/design'
 import {createCast} from './cast'
-import {pickupMark} from './orderView'
+import {passEyeX,passLens,pickupMark} from './orderView'
 import {distance,lane} from './castPath'
 import type {Role} from './people'
 import {seating} from './seating'
@@ -150,6 +150,32 @@ test('a paused ticket keeps eye contact after the camera moves from the till to 
     assert.equal(other.userData.dt,-1)
     assert.deepEqual(person.position,pose)
     assert.equal(cast.animate(.05,false),false)
+    cast.dispose()
+  }
+})
+
+test('the selected guest looks along the pass without turning the rest of a paused queue',async()=>{
+  for(const quality of [true,false]){
+    const {cast,g,find,run,camera}=fixture(createGame(262),quality)
+    openDay(g)
+    const first=g.orders[0]
+    Object.assign(first,{status:'ready',party:1,takeaway:true})
+    g.orders.push({...first,id:'second',customer:'Peter'},{...first,id:'third',customer:'Marco'})
+    await run(.25,first,false)
+    for(const order of [g.orders[2],g.orders[1]]){
+      await run(.25,order,false)
+      const guest=find(order.customer),pose=guest.position.clone()
+      assert(pose.z<=-1.3&&!guest.userData.atTill)
+      camera.position.set(passEyeX(pose),passLens.y,passLens.z)
+      camera.lookAt(pose.x,1.486,pose.z)
+      assert(cast.animate(.05,false))
+      const data=guest.userData
+      assert(data.atTill&&data.atPass&&data.holdPose)
+      assert(data.lastGaze.distanceTo(guest.worldToLocal(camera.position.clone()))<1e-6)
+      for(const other of g.orders)if(other!==order)assert(!find(other.customer).userData.atPass)
+      assert.deepEqual(guest.position,pose)
+      assert(!cast.animate(.05,false))
+    }
     cast.dispose()
   }
 })

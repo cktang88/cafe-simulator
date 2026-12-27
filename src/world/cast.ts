@@ -3,7 +3,7 @@ import {onRota} from '../sim/week'
 import {collectAt,stepToPickup} from './collection'
 import {parting} from './goodbye'
 import {pickupStand} from './pickup'
-import {pickupMark} from './orderView'
+import {facingPass,passEyeX,pickupMark} from './orderView'
 import {carryOrder,type Parcel} from './carryOrder'
 import {dressGuest} from './wardrobe'
 import {resolveDesign} from '../sim/design'
@@ -619,8 +619,9 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     // The normal ticket view is also off axis. A guest at the front of
     // the queue follows the cashier until they turn to another task.
     const collecting=!!a.parcel?.userData.collect&&!!data.parting
-    const ordering=a.main&&a.stage==='waiting'&&!a.staff&&a.goal.kind==='line'&&a.z> -1.3
-    data.atTill=(ordering||collecting)&&nearTill(camera)
+    const selected=a.main&&a.stage==='waiting'&&!a.staff&&a.goal.kind==='line'
+    data.atPass=selected&&data.ready&&a.z<=-1.3&&facingPass(camera)&&Math.abs(passEyeX(a)-camera.x)<.01
+    data.atTill=data.atPass||(selected&&a.z> -1.3||collecting)&&nearTill(camera)
     if(talkingTo||data.atTill||interrupted){
       // Lens position relative to the pelvis in the actor's space. A guest
       // leaning over a book and a standing customer have different eye lines.
@@ -769,7 +770,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     dt=elapsed(g.time,dt,playing,speed,minutesPerSecond(g))
     // A saved order can load before its customer. When the view then
     // moves to pickup, aim the held pose once without advancing the clock.
-    const refocus=!lastLens.equals(l.camera.position)&&(!!visitor||nearTill(l.camera.position))
+    const refocus=!lastLens.equals(l.camera.position)&&(!!visitor||nearTill(l.camera.position)||facingPass(l.camera.position))
     if(!playing)reducedClock=0
     if(!l.quality){
       reducedClock+=dt

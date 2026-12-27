@@ -3,6 +3,7 @@
 // FAST=1 MODE=pickup node tools/people/till-study.mjs 5:Ethan:18:5:remake 5:Ethan:18:2
 // MODE=exchange FIELD=1 node tools/people/till-study.mjs 1:Jane:10:1 1:Jane:10:1:held 1:Jane:26:1:chat 4:Ian:28:0:phone
 // MODE=exchange CROP=.34 node tools/people/till-study.mjs 1:Jane:22:1:declined 1:Jane:23:0:ready 1:Jane:26:0:issue
+// MODE=pass ROW=2 node tools/people/till-study.mjs 4:Marco:0:0 4:Marco:0:0:called 4:Marco:20:0:called
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {strict as assert} from 'node:assert'
@@ -31,7 +32,8 @@ try{
     const {aim}=await import('/src/world/room.ts')
     const {conversationView}=await import('/src/world/conversationView.ts')
     const {makePerson}=await import('/src/world/people.ts')
-    const {lane}=await import('/src/world/castPath.ts')
+    const {lane,FloorRoutes}=await import('/src/world/castPath.ts')
+    const {passLens,passEyeX}=await import('/src/world/orderView.ts')
     const {collectAt,stepToPickup}=await import('/src/world/collection.ts')
     const {parting}=await import('/src/world/goodbye.ts')
     const {pickupStand}=await import('/src/world/pickup.ts')
@@ -62,7 +64,7 @@ try{
       if(!map)throw Error('Missing daylight field')
       grid=roomDaylight(map,l.config)
     }
-    const position=lane(row)
+    const position=mode==='pass'?new FloorRoutes(createGame().decor.layout).atPass(row||1):lane(row)
     const talk=conversationView(l)
     window.render=async([id,name,ticks='24',voice='1',remedy])=>{
       const a=await makePerson(+id,'guest'),{root}=a
@@ -75,7 +77,16 @@ try{
       Object.assign(data,{customer:name,member:0,main:!row,activity:'waiting',task:'line',checking:!standing,ready:false})
       l.resize(size,size)
       aim(l,'floor',true)
-      if(mode==='till'||mode==='pickup'){
+      if(mode==='pass'){
+        camera.position.set(passEyeX(position),passLens.y,passLens.z)
+        camera.lookAt(position.x,1.46,position.z)
+        const focus=l.config.focus.value=Math.hypot(camera.position.x-position.x,camera.position.z-position.z)
+        camera.fov=360*Math.atan(.523/focus)/Math.PI
+        camera.clearViewOffset()
+        camera.updateProjectionMatrix()
+        const called=remedy==='called'
+        Object.assign(data,{main:true,ready:true,checking:false,atTill:called,atPass:called,holdPose:!+ticks})
+      }else if(mode==='till'||mode==='pickup'){
         camera.position.set(-.326,1.60,.822)
         camera.lookAt(position.x,1.298,position.z)
         camera.fov=38;camera.clearViewOffset();camera.updateProjectionMatrix()
@@ -127,6 +138,7 @@ try{
           if(data.reply)data.replyAge=(data.replyAge??0)+.05
           a.update(.05,false,!!+voice)
         }
+        if(mode==='pass'&&!+ticks)a.update(0,false,false)
         for(let i=0;i<+ticks;i++)step()
         if(remedy==='held'){
           data.holdPose=true

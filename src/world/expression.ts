@@ -78,7 +78,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const collected=mood.carry?.userData.collect?.age
     const finishing=parting&&collected!==undefined?collected:0
     const hurry=parting?.impatient?smooth(finishing,.737,1.087):0
-    const address=mood.checking?1:mood.atTill?.87*(1-(desk?.down??0))*(1-hurry):mood.attentionToOwner??0
+    const address=mood.checking||mood.atPass?1:mood.atTill?.87*(1-(desk?.down??0))*(1-hurry):mood.attentionToOwner??0
     listening=dt?T.MathUtils.damp(listening,address,10,dt):address
     const contact=listening*(1-sip)*(1-(desk?.call??0)*.84)
     const visiting=contact>.001?mood.ownerPoint:undefined
@@ -235,6 +235,8 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     let elevation=pitch*(1-company)+nodAtTable-.17*scan+.089*call+sip*(.524-.47*lift)
     if(bite?.reach)aside+=bite.side*.263*bite.reach*(1-bite.lift)
     if(talking)neck?.rotateX(.16*partner*talking)
+    const called=mood.atPass?contact:0
+    if(called)neck?.rotateX(.19*called)
     const tracking=task>.001||visiting||mood.company
     if(focus>.001||tracking){
       origin.set(0,0,0)
@@ -292,12 +294,12 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
       const nod = speech * .032 * Math.sin(time * 4.66)+assent+goodbye+acknowledge
         + .037*listen-.05*reluctant
       target.set(.8 * elevation + .014 * Math.sin(time * 1.6) + nod,
-        .065 * Math.sin(.79 * time) + (.72+.22*talking) * aside,
+        .065 * Math.sin(.79 * time) + (.72+.22*talking+.15*called) * aside,
         side*(.081*pleased-.066*reluctant+.064*listen+.032*notice)
           + .025 * Math.cos(.86 * time) + speech * .016 * Math.sin(2.14 * time)
           + contact*(.032+.021*sociable+.057*concern)*Math.cos(.61*time+4.3*seed), 'YXZ')
       look.setFromEuler(target).multiply(restHead).premultiply(neckInverse)
-      head.quaternion.slerp(look, (.793 + .067 * speech + .127*(company+call+sip)) * focus)
+      head.quaternion.slerp(look, (.793 + .067 * speech + .127*(company+call+sip)+.117*called) * focus)
       headInverse.copy(head.quaternion).invert().multiply(neckInverse)
     }
     if(task>.001){
@@ -370,7 +372,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
         axis.set(1,0,0).applyQuaternion(eyeRest[i])
         correction.setFromUnitVectors(axis,point).multiply(eyeRest[i])
         look.copy(eyeRest[i]).rotateTowards(correction,.51)
-        eye.slerp(look,contact*.93)
+        eye.slerp(look,contact*(.93+.041*called))
       }
       if(task>.001){
         point.copy(aim).sub(origin).applyQuaternion(headInverse).sub(eyes[i].position).normalize()

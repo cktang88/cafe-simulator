@@ -48,7 +48,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   let visitor='',tone:ReturnType<typeof character>='easygoing',phase=0
   let weight=0,check=0,call=0,speak=0,fold=0,turn=0,dominant=1,habit=0,shift=0,glance=0
   let speakingFor=0,issue=0,wait=0,pace=0,clasp=0,pocket=0,listen=0
-  let inflection=0,emphatic=false
+  let inflection=0,emphatic=false,called=0
   const sleevePoint=v(0,0,0),joint=new T.Quaternion(),local=v(0,0,0)
   let device:T.Group|undefined,watch:T.Group|undefined
   // Three skips writing a captured track if consecutive samples match.
@@ -326,7 +326,11 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const sway=.04*sin(.82*t)+.037*dominant+.035*weight*sin(.53*t+phase)
     shift=.305*sway
     spine.rotateY(weight*sway)
-    shoulders.rotateX(weight*(.053*sin(.627*t)+turn*(1-.52*fold-.65*clasp)*(1-.82*call)+.084*speak*dominant-.107*call))
+    // A voice at the far end of the pickup shelf draws the shoulders
+    // partway around. Leave both feet in line and the next guest clear.
+    called=step(called,data.atPass?1:0)
+    const twist=T.MathUtils.lerp(turn,.213,called)
+    shoulders.rotateX(weight*(.053*sin(.627*t)+twist*(1-.52*fold-.65*clasp)*(1-.82*call)+.084*speak*dominant-.107*call))
     const glanceUp=smoothstep(sin(t*(.812+.403*pace)),readingOrder?.944:.72,.984)
     if(call>.001){
       // Lower the phone with the wrist when looking back at the line.
