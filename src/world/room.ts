@@ -18,6 +18,8 @@ import {architecture,surfaces,street} from './interior'
 import {makeBar,makeTea} from './bar'
 import {liveBar} from './liveBar'
 import {liveTea} from './liveTea'
+import {ownerTools} from './ownerTools'
+import type {ServiceView} from './serviceView'
 import {applyAO} from './backAO'
 import {furnish,type Seat} from './furnish'
 import {place,vec,group,warmModel} from './build'
@@ -152,14 +154,17 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  setSun()
  const outside=back?null:passers(l,g)
  const sample=toolClock()
- function animate(dt:number,playing=true,speed?:number,visitor?:string,refresh=false){
+ const owner=back?undefined:ownerTools(l.actors,g)
+ function animate(dt:number,playing=true,speed?:number,visitor?:string,refresh=false,station:ServiceView|''=''){
    const time=sample(g.time,dt,playing,l.quality?speed:undefined,minutesPerSecond(g))
    const active=service?.sync(time)
    const changed=cast.animate(dt,playing,speed,visitor,time)||!!active
    const cold=infusions?.sync(time)
-   return outside?.animate(dt,playing,speed,refresh)||changed||!!cold
+   const hands=owner?.sync(time,station,station?g.orders.find(o=>o.id===selected):undefined)
+   return outside?.animate(dt,playing,speed,refresh)||changed||!!cold||!!hands
  }
  function dispose(){
+   owner?.dispose()
    service?.dispose()
    infusions?.dispose()
    outside?.dispose()

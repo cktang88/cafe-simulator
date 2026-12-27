@@ -1,0 +1,210 @@
+import * as T from 'three'
+import type {Game,Order,Product} from '../sim'
+import type {BarJob} from '../sim/barFlow'
+import {group,dispose} from './build'
+import {cupRecipe,cupRequest} from './activeCup'
+import {crewVessel,pastryPlace} from './crew'
+import {hasServiceGrips,loadServiceGrips} from './prepGrip'
+import {setupTools} from './setupTools'
+import {coldTools} from './coldTools'
+import {packingTools} from './packingTools'
+import {carryOrder} from './carryOrder'
+import {StationMotion} from './stationMotion'
+import {OwnerHand} from './ownerHand'
+import {barX,teaX,toolTask} from './servicePoints'
+import {watchedStep,watchTicket,type ServiceView} from './serviceView'
+
+const {smoothstep:s,clamp}=T.MathUtils
+const front=Math.PI
+
+// Work in the same local frame as staff IK. The moving props and each
+// order's dated machine bookings stay in charge of contact, including
+// on a frozen frame. There is no extra employee or simulated labour.
+function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:ServiceView){
+  const task=toolTask(g,o,j,p)
+  const camera=station==='groups'?{x:barX,z:.833,yaw:front}:
+    station==='case'?pastryPlace(task):
+    {x:station==='motor'?teaX-.906:teaX+.025,z:3.215,yaw:0}
+  root.position.set(camera.x,0,camera.z)
+  root.rotation.y=camera.yaw
+  const point=new T.Vector3()
+  const motion=new StationMotion()
+  const {left,right}=motion
+  const {tool}=j
+  if(task?.setup){
+    const milk=!!task.setup.milk
+    const setup=setupTools(task.setup,milk?'Chilled milk':'Order check')
+    root.add(setup)
+    if(!milk)setup.children[0].rotation.y=front
+    const a=new OwnerHand(root,milk?'handle':'glass',1)
+    const b=new OwnerHand(root,milk?'bottle':'slip',-1)
+    return (t:number)=>{
+      motion.at(root,task,t,t)
+      const m=motion.setup
+      setup.userData.follow(m)
+      if(milk){
+        a.grasp(left.target,undefined,.012)
+        b.grasp(m.grip,m.axis,.018)
+      }else{
+        a.grasp(left.target)
+        // The thermal slip is 79 by 96 mm. Bring the edge to the
+        // index pad while the other hand sets out the empty glass.
+        setup.children[0].rotateY(front)
+        point.set(-.016,0,-.043).applyQuaternion(m.rotation).add(m.pivot)
+        b.support(point,m.rotation)
+      }
+    }
+  }
+  if(task?.pack){
+    const tools=packingTools(p,g.brand,o.takeaway)
+    root.add(tools)
+    const a=new OwnerHand(root,'tray',1)
+    const b=new OwnerHand(root,'clamp',-1)
+    return (t:number)=>{
+      motion.at(root,task,t,t)
+      const m=motion.pastry
+      tools.userData.follow(m)
+      point.copy(m.tray)
+      point.x+=.064
+      point.z-=.051
+      a.support(point)
+      b.support(right.target,m.rotation)
+    }
+  }
+  if(tool==='finish'){
+    const tray=crewVessel(p,{shop:g,request:o,modifier:cupRequest(o,j.cup),side:1})
+    root.add(tray)
+    const a=new OwnerHand(root,'tray',1)
+    const b=new OwnerHand(root,'tray',-1)
+    return (t:number)=>{
+      const lift=s(t,0,.63),offer=s(t,.33,1)
+      tray.position.set(.042-.062*offer,1.14+.078*lift,.307+.062*offer)
+      tray.rotation.y=(-.38+.47*offer)
+      for(const hand of [a,b]){
+        point.copy(tray.position)
+        point.x+=hand.side*.079
+        point.z-=.032
+        hand.support(point)
+      }
+    }
+  }
+  if(task?.cup){
+    const tools=coldTools(task,task.ice?'Ice scoop':'Mixing jug')
+    root.add(tools)
+    const a=new OwnerHand(root,'glass',1)
+    const b=new OwnerHand(root,task.ice?'whisk':'handle',-1)
+    return (t:number)=>{
+      motion.at(root,task,t,t)
+      const m=motion.cold
+      tools.userData.follow(m)
+      a.grasp(left.target)
+      b.grasp(m.grip,m.axis,.012)
+    }
+  }
+  if(task?.tap){
+    const b=new OwnerHand(root,'point',-1)
+    return (t:number)=>{
+      motion.at(root,task,t,t)
+      b.point(right.target,-.12)
+    }
+  }
+  if(task&&tool==='grind'){
+    const a=new OwnerHand(root,'clamp',1)
+    const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),.864)
+    return (t:number)=>{
+      motion.at(root,task,t,t)
+      a.support(left.target,turn)
+    }
+  }
+  if(task&&tool==='steam'){
+    const handle=task.lane?left:right
+    const hand=new OwnerHand(root,'handle',handle===left?1:-1)
+    return (t:number)=>{
+      motion.at(root,task,t,t)
+      hand.grasp(handle.target,undefined,.012)
+    }
+  }
+  if(tool==='whisk'){
+    const b=new OwnerHand(root,p.base==='cocoa'?'handle':'whisk',-1)
+    const station=root.parent!.getObjectByName('Running drink station')!
+    const stick=station.getObjectByName('whisk-'+j.lane+'-'+p.base)?.getObjectByName('Whisk grip')
+    const inverse=new T.Quaternion(),axis=new T.Vector3()
+    return ()=>{
+      if(!stick)return
+      root.updateWorldMatrix(true,false)
+      inverse.copy(root.quaternion).invert()
+      stick.getWorldQuaternion(b.hand.quaternion)
+      axis.set(0,1,0).applyQuaternion(b.hand.quaternion).applyQuaternion(inverse)
+      root.worldToLocal(stick.getWorldPosition(point))
+      b.grasp(point,axis,.151)
+    }
+  }
+  if(tool==='blend'&&task){
+    const a=new OwnerHand(root,'point',1)
+    const b=new OwnerHand(root,'press',-1)
+    return (t:number)=>{
+      motion.at(root,task,t,t)
+      a.point(left.target,.076)
+      b.hand.position.copy(right.target)
+      b.hand.position.y+=.031
+      b.hand.rotation.set(-.14,front,-Math.PI/2,'YXZ')
+      b.elbow()
+    }
+  }
+  if(tool==='pack'){
+    const parcel=carryOrder(g,o)
+    if(!parcel||parcel.userData.kind!=='bag'){if(parcel)dispose(parcel);return}
+    root.add(parcel)
+    const b=new OwnerHand(root,'handle',-1)
+    const axis=new T.Vector3(1,0,0)
+    parcel.rotation.y=Math.PI/2
+    return (t:number)=>{
+      parcel.position.set(-.136+.155*s(t,.17,.91),1.377+.071*Math.sin(t*Math.PI),.326+.044*t)
+      b.grasp(parcel.position,axis)
+    }
+  }
+}
+
+// The fixed bar cameras are the only viewpoints in which the operator's
+// sleeves can be seen. Release on dialogue, walking, staff work or leave.
+export function ownerTools(actors:T.Group,g:Game){
+  let loading=false,held:T.Group|undefined,previous='',sample=-1
+  let run:ReturnType<typeof operator>
+  function clear(){
+    const visible=!!held
+    if(held)dispose(held)
+    previous=''
+    sample=-1
+    held=run=undefined
+    return visible
+  }
+  function sync(time:number,station:ServiceView|'',selected?:Order){
+    if(station!=='groups'&&station!=='case'&&station!=='bench'&&station!=='motor')return clear()
+    const o=watchTicket(g,selected)
+    if(!o||o.assigned!=='player'||!o.bar)return clear()
+    if(!hasServiceGrips()){
+      if(!loading){loading=true;void loadServiceGrips()}
+      return false
+    }
+    const j=watchedStep(o,g.time)
+    if(!j||j.tool==='group'||j.tool==='tea'||j.tool==='filter')return clear()
+    const key=[o.id,j.from,j.tool,j.lane,j.cup,station].join('/')
+    if(previous===key&&sample===time)return false
+    const begin=key!==previous
+    if(begin){
+      const p=cupRecipe(g,o,j.cup)
+      clear()
+      if(!p)return false
+      previous=key
+      held=group(actors)
+      held.name='Owner hands'
+      run=operator(held,g,o,j,p,station)
+    }
+    sample=time
+    const end=j.tool==='finish'||j.tool==='pack'?Math.min(o.readyAt||j.to,j.to+.22,
+      ...o.bar.filter(k=>k.from>=j.to).map(k=>k.from)):j.to
+    run?.(clamp((time-j.from)/(end-j.from),0,1))
+    return true
+  }
+  return {sync,dispose:clear}
+}

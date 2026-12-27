@@ -22,7 +22,7 @@ const till=near(front(.814,-.11))
 // pickup to the right to reach the tray beside the end glazing.
 const shelves=[front(1.448,.114),front(1.798,.114),front(1.953,-.137)].map(near)
 const pastry=shelves[0]
-const pick=(task?:ToolTask)=>task?.pack?shelves[task.pack.slot%3]:pastry
+export const pastryPlace=(task?:ToolTask)=>task?.pack?shelves[task.pack.slot%3]:pastry
 // On the single and double machines the grinder and wand are only
 // 594 and 810 mm apart. Dose, pull and steam from one stance. On the
 // triple, take half a step over to the far wand.
@@ -75,7 +75,7 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>,posi
   const pack=mixed?.bar?.find(j=>j.tool==='pack'&&j.to>g.time)??mixed?.bar?.findLast(j=>j.tool==='pack')
   if(free&&mixed&&pack){
     const product=cupRecipe(g,mixed,pack.cup)
-    const task=toolTask(g,mixed,pack,product),at=pick(task)
+    const task=toolTask(g,mixed,pack,product),at=pastryPlace(task)
     jobs.set(free.employee.id,{at,work:'tend',product,ticket:mixed.id,task})
     taken.add(at)
   }
@@ -139,7 +139,7 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>,posi
     const pouring=wand?[coffee[2],coffee[0],coffee[1]]:coffee
     const hot=product&&needsWand(product)&&(!order.assigned||!!order.bar)
     switch(job?.tool){
-      case 'pack':places=[pick(packing),till,coffee[1]];break
+      case 'pack':places=[pastryPlace(packing),till,coffee[1]];break
       case 'grind':places=coffee;break
       case 'group':case 'steam':places=pouring;break
       case 'blend':places=blending;break

@@ -151,7 +151,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     const quick=active&&(moved||ms<settle)
     if(r.syncDisplays()){l.forgetRoom();travel.leave();refresh=shadows=true}
     if(active)travel.enter()
-    const moving=r.animate(dt,!paused,speed,speaker,refresh)||pendingActors
+    const moving=r.animate(dt,!paused,speed,speaker,refresh,station)||pendingActors
     if(entrance)sound.watchDoor(entrance.rotation.y,!paused&&speed<=2)
     // Pan around the actual view, including the angle used for a table
     // visit. No renderer or game state is retained by the audio system.

@@ -195,6 +195,7 @@ function whisk(root:T.Group,lane:number,cocoa:boolean):Animate{
   root.position.set([0,-.187,.187][lane],0,.275)
   place(root,instrument('bowl'))
   const stick=group(root)
+  stick.name='Whisk grip'
   if(cocoa){
     const wood=mat(0xc98242,.39)
     cyl(stick,wood,0,.108,0,.007,.173,.006,12)
@@ -419,7 +420,7 @@ export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirrin
         booking.tool.visible=true
         booking.tool.userData.order=o.id
         booking.tool.userData.cup=j.cup
-        booking.update(T.MathUtils.clamp((time-j.from)/(j.to-j.from),0,1),p,cupRequest(o,j.cup),stage,!!o.assigned&&o.assigned!=='player')
+        booking.update(T.MathUtils.clamp((time-j.from)/(j.to-j.from),0,1),p,cupRequest(o,j.cup),stage,!!o.assigned)
       }
     }
     return changed||busy
