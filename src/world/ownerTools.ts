@@ -79,7 +79,7 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
     return (t:number)=>{
       const lift=s(t,0,.63),offer=s(t,.33,1)
       tray.position.set(.042-.062*offer,1.14+.078*lift,.307+.062*offer)
-      tray.rotation.y=(-.38+.47*offer)
+      tray.rotation.y=o.takeaway?.79-.19*offer:-.38+.47*offer
       for(const hand of [a,b]){
         point.copy(tray.position)
         point.x+=hand.side*.079
@@ -127,12 +127,12 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
     }
   }
   if(tool==='whisk'){
+    const station=root.parent?.getObjectByName('Running drink station')
+    const stick=station?.getObjectByName('whisk-'+j.lane+'-'+p.base)?.getObjectByName('Whisk grip')
+    if(!stick)return
     const b=new OwnerHand(root,p.base==='cocoa'?'handle':'whisk',-1)
-    const station=root.parent!.getObjectByName('Running drink station')!
-    const stick=station.getObjectByName('whisk-'+j.lane+'-'+p.base)?.getObjectByName('Whisk grip')
     const inverse=new T.Quaternion(),axis=new T.Vector3()
     return ()=>{
-      if(!stick)return
       root.updateWorldMatrix(true,false)
       inverse.copy(root.quaternion).invert()
       stick.getWorldQuaternion(b.hand.quaternion)
@@ -158,8 +158,12 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
     }
   }
   if(tool==='pack'){
-    const parcel=carryOrder(g,o)
-    if(!parcel||parcel.userData.kind!=='bag'){if(parcel)dispose(parcel);return}
+    // A mixed round gets a carrier at pickup. Here the owner is
+    // closing a single merchandise bag before handing it over.
+    const line=o.items.find(row=>row.productId===p.id)
+    if(!line)return
+    const parcel=carryOrder(g,{...o,items:[line]})
+    if(!parcel)return
     root.add(parcel)
     const b=new OwnerHand(root,'handle',-1)
     const axis=new T.Vector3(1,0,0)
@@ -189,7 +193,7 @@ export function awaitGloves(load=loadServiceGrips,ready=hasServiceGrips){
 // The fixed bar cameras are the only viewpoints in which the operator's
 // sleeves can be seen. Release on dialogue, walking, staff work or leave.
 export function ownerTools(actors:T.Group,g:Game){
-  let held:T.Group|undefined,previous='',sample=-1
+  let held:T.Group|undefined,previous='',sample=-1,end=0
   let run:ReturnType<typeof operator>
   function clear(){
     const visible=!!held
@@ -207,8 +211,7 @@ export function ownerTools(actors:T.Group,g:Game){
     if(!j||j.tool==='group'||j.tool==='tea'||j.tool==='filter')return clear()
     const key=[o.id,j.from,j.tool,j.lane,j.cup,station].join('/')
     if(previous===key&&sample===time)return false
-    const begin=key!==previous
-    if(begin){
+    if(key!==previous){
       const p=cupRecipe(g,o,j.cup)
       clear()
       if(!p)return false
@@ -216,10 +219,13 @@ export function ownerTools(actors:T.Group,g:Game){
       held=group(actors)
       held.name='Owner hands'
       run=operator(held,g,o,j,p,station)
+      end=j.to
+      if(j.tool==='finish'||j.tool==='pack'){
+        end=Math.min(o.readyAt||j.to,j.to+.22)
+        for(const next of o.bar)if(next.from>=j.to)end=Math.min(end,next.from)
+      }
     }
     sample=time
-    const end=j.tool==='finish'||j.tool==='pack'?Math.min(o.readyAt||j.to,j.to+.22,
-      ...o.bar.filter(k=>k.from>=j.to).map(k=>k.from)):j.to
     run?.(clamp((time-j.from)/(end-j.from),0,1))
     return true
   }

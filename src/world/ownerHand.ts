@@ -66,7 +66,15 @@ export class OwnerHand{
     this.hand.position.copy(target).addScaledVector(axis,offset)
     if(this.pose==='glass'||this.pose==='bottle'){
       this.hand.position.addScaledVector(this.right,this.side*(this.pose==='glass'?-.015:-.001))
-    }else if(this.pose==='whisk'&&offset<.1){
+    }else if(this.pose==='handle'&&offset){
+      // A wire pitcher handle or cocoa stirrer sits in the crook of
+      // the first finger. The wider bag handles meet at the fist.
+      const stirrer=offset>.1
+      this.hand.position.addScaledVector(this.right,this.side*(stirrer?.012:.007))
+        .addScaledVector(this.approach,stirrer?-.011:.001)
+    }else if(this.pose==='whisk'&&offset>=.1){
+      this.hand.position.addScaledVector(this.right,this.side*.002).addScaledVector(this.approach,-.003)
+    }else if(this.pose==='whisk'){
       // The ice scoop's grip is 18 mm wide against the 34 mm chasen.
       this.hand.position.addScaledVector(this.right,-this.side*.011).addScaledVector(this.approach,.003)
     }
