@@ -181,7 +181,9 @@
 .mg .ad-estimate div+div{border-left:1px solid var(--rule)}
 .mg .ad-estimate strong{display:block;color:var(--book);font:670 29px/1 var(--display)}
 .mg .ad-estimate span{display:block;font-size:12px;line-height:1.3;margin-top:4px}
-.ledger .mg .ad-action button{width:100%;min-height:45px;font-size:15px}
+.mg .ad-stock{display:flex;gap:2px 12px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:12px;line-height:1.3;margin-bottom:7px;color:var(--mg-clay)}
+.ledger .mg .ad-stock .mg-link{min-height:42px;font-size:13px}
+.ledger .mg .ad-action .mg-primary{width:100%;min-height:45px;font-size:15px}
 .mg .ad-action{min-height:63px;scroll-margin-block:13px}
 .mg .ad-action p{display:inline-flex;align-items:center;gap:6px;font-weight:680;color:var(--book);border-block:1px solid #18413070;padding:8px 6px;transform:rotate(-1deg)}
 .mg .ad-action>small{display:block;margin-top:6px}

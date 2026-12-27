@@ -2,6 +2,7 @@ import {phoneStatus} from '../sim/phone'
 import {carryHours,slowFrom} from '../sim/ownerShift'
 import {utilities,utilityRate} from '../sim/openCosts'
 import {shiftWage,weeklyWage} from '../sim/payroll'
+import {stockAdvice} from '../sim/parAdvice'
 import {WorkingWeek} from './WorkingWeek'
 import {onRota,resting} from '../sim/week'
 import {Introduction} from './Introduction'
@@ -624,6 +625,7 @@ export function Marketing({game, change, go}: PanelProps) {
   const [selected, select]=useState('')
   const featured=campaigns.find(c=>c.id===selected)??campaigns.find(c=>!game.campaigns.some(p=>p.id===c.id))??campaigns[0]
   const estimates=campaigns.map(c=>campaignEstimate(game,c))
+  const shortage=stockAdvice(game).find(offer=>offer.hits>0)
   const {active,extra,items,untilDay,remaining}=estimates[campaigns.indexOf(featured)]
   const locked=game.phase==='closing'||game.phase==='report'
   const budget=budgetLeft(game)
@@ -669,6 +671,10 @@ export function Marketing({game, change, go}: PanelProps) {
         </div>
       </div>
       <div className="ad-action">
+        {shortage&&<div className="ad-stock">
+          <span>{shortage.item.name} ran out · {shortage.hits} missed orders in {shortage.days} shifts</span>
+          <LinkButton onClick={()=>go('stock')}>Review stock</LinkButton>
+        </div>}
         {active?<p role="status"><Check size={18}/>Paid {cash(featured.cost)} · Through day {untilDay}</p>:<>
           <button type="button" className="mg-primary" data-purchase
             aria-label={'Launch '+featured.name.toLowerCase()} disabled={locked||game.money<featured.cost} onClick={launch}>
