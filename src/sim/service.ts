@@ -537,7 +537,12 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   let waiting=g.orders.filter(o=>o.status==='waiting'&&!o.ownerPrep&&o.checkoutAt===undefined&&o.batchAt===undefined&&
     (preview?ownerUntil(g,o)===null:teamPickupAt(g,o)<=g.time)&&!stockIssue(g,o))
   if(!waiting.length)return []
-  const slack=(o:Order)=>o.pickupAt!==undefined?o.pickupAt-g.time:o.paid===undefined?o.arrivedAt+o.patience-g.time:Infinity
+  // The promise is for finished drinks. Count down to the latest start,
+  // while catching a walk-in who would leave during the round.
+  const due=waiting.find(o=>o.pickupAt!==undefined&&teamPickupAt(g,o)<=g.time)
+  const prep=due?Math.min(...idle.map(e=>staffMinutes(g,due,e))):0
+  const slack=(o:Order)=>o.pickupAt!==undefined?o.pickupAt-g.time-o.duration:
+    o.paid===undefined?o.arrivedAt+o.patience-g.time-prep:Infinity
   waiting.sort((a,b)=>{
     const eligible=Number(teamPickupAt(g,a)>g.time)-Number(teamPickupAt(g,b)>g.time)
     if(eligible)return eligible

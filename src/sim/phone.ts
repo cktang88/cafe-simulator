@@ -14,11 +14,11 @@ export function onTheWay(g:Game,o:Order){
   return o.pickupAt!==undefined&&g.time<o.pickupAt
 }
 
-// Leave time to grind, measure and package a fresh order. Shelf goods
-// can be packed early. Hot and iced drinks are started closer to pickup.
+// Allow two minutes beyond the recipe for a worker covering the bar
+// alone to finish and pack a round. Shelf goods can be packed early.
 export function prepAt(o:Order){
   if(o.pickupAt===undefined||!Object.keys(o.ingredients).length)return o.arrivedAt
-  return Math.max(o.arrivedAt,o.pickupAt-o.duration-1.25)
+  return Math.max(o.arrivedAt,o.pickupAt-o.duration-2)
 }
 
 export function callTime(o:Order){
