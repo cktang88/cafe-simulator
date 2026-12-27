@@ -11,6 +11,8 @@ import {aim,type View} from '../room'
 import {conversationView} from '../conversationView'
 import {serviceView,watchService} from '../serviceView'
 import {awaitGloves} from '../ownerTools'
+import {serviceMove} from '../serviceMove'
+import {minutesPerSecond} from '../../sim/hourClock'
 import {lookAlongPass,passLens,passEyeX,pickupMark,pickupSide} from '../orderView'
 import {makePicker,type Spot} from '../places'
 import {focusBack} from '../backView'
@@ -47,6 +49,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
   const controls=host.controls(l,view,r.colliders,onFoot)
   const conversation=conversationView(l)
   const loadingGrips=awaitGloves()
+  const move=serviceMove(l)
   const entrance=l.actors.getObjectByName('arrivals')
   sound.watchDoor(entrance?.rotation.y)
   const picker=makePicker(view,g)
@@ -97,6 +100,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     if(ms-last<(l.software?(fast?32:160):l.quality?1000/45:1000/24))return
     const dt=Math.min(.19,(ms-last)/1000);last=ms
     if(resized){
+      move.reset()
       conversation.restore()
       walking=false;settle=0
       w=host.width();h=host.height()
@@ -111,13 +115,17 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     const counter=!free&&v==='floor'
     const station=counter&&watch&&!speaker?serviceView(g,o,r.duty):''
     if(loadingGrips(station,ms))return
+    // Preserve fixed, cached views on slower renderers and compressed shifts.
+    const travelBar=!!station&&!paused&&!l.software&&l.quality&&!host.reduced()&&speed*minutesPerSecond(g)<=.5
     const aside=counter&&!station&&!!o&&pickupSide(l.actors,o.customer)
     const pass=counter&&!station&&o&&lookAlongPass(l.actors,o)
     const newView=station?'watch/'+station:[v,!free&&!!o,aside,pass&&o?.id,free,JSON.stringify(host.frame().backFocus)].join()
     if(lastView!==newView){
       conversation.restore()
-      aim(l,v,!free&&!!o,w,h)
-      if(station)watchService(l,station,w,h,g.equipment.espresso.level)
+      move.change(station,ms,travelBar,()=>{
+        aim(l,v,!free&&!!o,w,h)
+        if(station)watchService(l,station,w,h,g.equipment.espresso.level)
+      })
       if(aside)l.camera.position.x+=pickupMark.x
       if(pass){
         const eye=l.camera.position
@@ -137,6 +145,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       focusBack(l,v,host.frame().backFocus,w,host.reduced())
       lastView=newView;refresh=true
     }
+    if(move.advance(ms,travelBar))refresh=true
     // Use a fixed light position per half hour so returning to the bar
     // cannot change the direction of an existing shadow in the same room.
     const bucket=g.day+'/'+g.weather+'/'+Math.floor(g.time/30)
@@ -212,7 +221,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       // Never keep the moving walk camera, special close-ups and workroom
       // mechanisms in the cache. Fresh cast and receipt draws still use
       // the cached view's exact depth for occlusion and moving shadows.
-      const fixed=!free&&!speaker&&!bay&&v!=='kitchen'&&v!=='stock'
+      const fixed=!free&&!speaker&&!bay&&!move.moving&&v!=='kitchen'&&v!=='stock'
       const keep=refresh&&fixed?[lastView,w,h].join('/'):''
       if(refresh||moving)l.render(refresh,shadows,quick&&l.software,!defer,keep)
       else l.present()

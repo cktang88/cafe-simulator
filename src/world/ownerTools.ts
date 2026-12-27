@@ -13,11 +13,11 @@ import {StationMotion} from './stationMotion'
 import {OwnerHand} from './ownerHand'
 import {ownerRound} from './ownerRound'
 import {barX,teaX,toolTask} from './servicePoints'
+import {operatorView} from './serviceMove'
 import {atCase,watchedStep,watchTicket,type ServiceView} from './serviceView'
 
 const {smoothstep:s,clamp}=T.MathUtils
 const front=Math.PI
-const ownerView=(view:ServiceView|'')=>view==='groups'||atCase(view)||view==='bench'||view==='motor'||view==='payment'
 
 // Follow the actual angled display during the short gap between
 // reading the current party and moving on to the next paid drink.
@@ -204,7 +204,7 @@ function operator(root:T.Group,g:Game,o:Order,j:BarJob,p:Product,station:Service
 export function awaitGloves(load=loadServiceGrips,ready=hasServiceGrips){
   let until:number|undefined
   return (view:ServiceView|'',now:number)=>{
-    if(!ownerView(view)||ready())return false
+    if(!operatorView(view)||ready())return false
     if(until===undefined){
       until=now+250
       void load().then(()=>{until=0})
@@ -232,7 +232,7 @@ export function ownerTools(actors:T.Group,g:Game){
     return release()||changed
   }
   function sync(time:number,station:ServiceView|'',selected?:Order){
-    if(!station||!ownerView(station)||!hasServiceGrips())return clear()
+    if(!station||!operatorView(station)||!hasServiceGrips())return clear()
     const o=watchTicket(g,selected)
     if(o&&station==='payment'&&o.checkoutAt!==undefined&&!o.till){
       const key='pay/'+o.id+'/'+o.checkoutAt
