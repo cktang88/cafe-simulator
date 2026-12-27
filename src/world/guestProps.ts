@@ -99,6 +99,31 @@ function phoneDisplay(c:Ink){
   c.fillStyle='#e0e5e3';c.fillRect(55,312,50,2)
 }
 
+// Repaint the existing lit screen on a change of activity. The commuter
+// who was reading in the queue keeps the same case, grip and glass.
+export function showWallet(device:T.Group,paying:boolean){
+  if(!!device.userData.wallet===paying)return
+  device.userData.wallet=paying
+  const panel=device.getObjectByName('messages') as T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
+  const map=panel?.material.map
+  if(!map)return
+  const c=(map.image as HTMLCanvasElement).getContext('2d')!
+  if(!paying)phoneDisplay(c)
+  else{
+    c.fillStyle='#12191b';c.fillRect(0,0,160,320)
+    c.fillStyle='#396875';c.beginPath();c.roundRect(9,59,142,89,8);c.fill()
+    c.fillStyle='#62959a';c.beginPath();c.arc(114,102,34,0,2*Math.PI);c.fill()
+    c.fillStyle='#ebc983';c.beginPath();c.roundRect(23,92,23,17,3);c.fill()
+    c.fillStyle='#feffff';c.fillRect(24,125,59,4)
+    c.lineWidth=4;c.strokeStyle='#9ad0ba';c.lineCap='round'
+    for(let i=0;i<3;i++){
+      c.beginPath();c.arc(58,221,19+i*8,-.67,.67);c.stroke()
+    }
+    c.fillRect(55,312,50,2)
+  }
+  map.needsUpdate=true
+}
+
 function handset(index:number){
   const root=new T.Group()
   const shell=mat(bindings[index%bindings.length],.4),metal=mat(0x706b69,.29,.57),black=mat(0x111515,.21,.15)

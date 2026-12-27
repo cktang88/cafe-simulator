@@ -6,7 +6,8 @@ import {batch,box,cyl,mat} from './build'
 import {fingers,handAxes,phoneGrip,sleeve} from './guestHands'
 import {settle,type TableMoment} from './guestMotion'
 import type {GuestLook} from './guestPose'
-import {guestProp} from './guestProps'
+import {guestProp,showWallet} from './guestProps'
+import {reader,tapTime} from './contactless'
 import {limb} from './limb'
 
 const {smoothstep,damp}=T.MathUtils
@@ -14,7 +15,7 @@ const {sin,cos}=Math
 const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 type Waiting=TableMoment & {
   customer?:string; activity?:string; task?:string; patience?:number; ready?:boolean; checking?:boolean; speech?:number
-  shoulderRise?:number; cupGlance?:number; holdPose?:boolean; atTill?:boolean; waitingPhone?:boolean
+  paymentTime?:number; shoulderRise?:number; cupGlance?:number; holdPose?:boolean; atTill?:boolean; waitingPhone?:boolean
 }
 
 function wristwatch(bone:T.Object3D,rig:string){
@@ -55,6 +56,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
   const grasp=settle(9),join=settle(9),restThumb=settle(10)
   const sleevePoint=v(0,0,0),joint=new T.Quaternion(),local=v(0,0,0)
   let device:T.Group|undefined,watch:T.Group|undefined
+  let tapping=false
   // Three skips writing a captured track if consecutive samples match.
   // Put the unmodified capture back before the next mixer update, or a
   // long, still pose can accumulate a shoulder turn on every frame.
@@ -175,6 +177,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
           device.position.copy(offset).negate().applyQuaternion(device.quaternion)
           wrist.add(device)
         }
+        showWallet(device,tapping)
         target.copy(offset).applyQuaternion(rotation).add(screen)
         goal.lerp(target,call)
         // Arc past the belt as the phone comes out or goes away.
@@ -288,20 +291,21 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       turn=dominant*twist*(.81+.39*preferenceRoll(visitor,75))
     }
     capture()
-    const waiting=!data.main&&!data.ready&&!data.checking&&!data.reply
+    tapping=data.paymentTime!==undefined
+    const waiting=!tapping&&!data.main&&!data.ready&&!data.checking&&!data.reply
     wait=waiting&&waitingHere?wait+dt:0
     const hurry=tone==='brisk'||(data.patience??1)<.36
     // A paid guest may still be reading when their ticket is selected.
     // Keep the phone in their hand until the name call gets through.
     const readingOrder=data.waitingPhone&&!data.ready&&!data.reply&&!data.checking
-    const mobile=readingOrder||waiting&&!hurry&&habit<(tone==='reserved'?.61:tone==='easygoing'?.335:.08)
+    const mobile=tapping||readingOrder||waiting&&!hurry&&habit<(tone==='reserved'?.61:tone==='easygoing'?.335:.08)
     const quiet=waiting&&!hurry&&!mobile
     const together=quiet&&(tone==='particular'||tone==='reserved'||habit>.75)
     const checkTime=hurry&&!mobile&&!data.ready&&!data.reply&&!data.checking
       ?smoothstep(sin(time*.93+phase),.34,.81):0
     const talk=data.replyStrength??0
     const engaged=data.reply==='chat'&&data.engaged
-    const present=data.main&&!data.ready&&!readingOrder
+    const present=!tapping&&data.main&&!data.ready&&!readingOrder
     // Give the order a single primary gesture. A longer conversation
     // can have a second point, separated by an actual rest. A quick
     // acknowledgement or declined invitation gets a nod instead.
@@ -317,7 +321,11 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     inflection=step(inflection,Math.max(point,emphatic?.56:.24)*smoothstep(speak,.33,.93))
     issue=step(issue,data.checking?(data.cupGlance??0):0)
     check=checkWatch(check,checkTime,dt)
-    call=readPhone(call,mobile?1:0,dt)
+    if(tapping){
+      const age=data.paymentTime!
+      call=smoothstep(age,0,tapTime.arrive)*(1-smoothstep(age,tapTime.release,tapTime.end))
+      weight=Math.max(weight,call)
+    }else call=readPhone(call,mobile?1:0,dt)
     // A person shifts their grip during a long wait. Vary the onset
     // and duration so neighboring guests rarely release in unison.
     const rest=(wait+12*(1-pace))%(18+3*pace)
@@ -335,10 +343,12 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     pocket=restThumb(pocket,quiet&&pace>=.81?1-released:0,dt)
     speak=step(speak,(1-check)*Math.max(issue,data.reply?engaged?talk:0:speaking))
 
+    if(tapping)speak*=1-call
     const t=time+phase
     // Sway above planted feet and let the recorded hips keep their own
     // timing. The shoulder line turns towards the active hand.
     spine.rotateZ(weight*(.046+.066*speak+.04*call+.071*accent))
+    if(tapping)spine.rotateZ(.108*call)
     const sway=.04*sin(.82*t)+.037*dominant+.035*weight*sin(.53*t+phase)
     shift=.305*sway
     spine.rotateY(weight*sway)
@@ -349,7 +359,18 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     shoulders.rotateX(weight*(.053*sin(.627*t)+twist*(1-.52*fold-.65*clasp)*(1-.82*call)+.084*speak*dominant-.107*call))
     const glanceBeat=smoothstep(sin(t*(.812+.403*pace)),readingOrder?.944:.72,.984)
     glanceUp=call>.001&&dt?damp(glanceUp,glanceBeat,21,dt):glanceBeat
-    if(call>.001){
+    if(tapping){
+      // Sweep up in front of the body, then extend. The NFC coil sits
+      // near the top of the device. Keep its cameras clear of the glass.
+      const root=actor.parent!,yaw=root.rotation.y
+      const reach=smoothstep(call,.64,1)
+      const pitch=.16+(data.shoulderRise??0)*1.4
+      const dx=reader.x-root.position.x,dz=reader.z-.063*cos(pitch)+.009*sin(pitch)-root.position.z
+      screen.set(dx*cos(yaw)-dz*sin(yaw),reader.y+.044+.063*sin(pitch)+.156*(1-reach),dx*sin(yaw)+dz*cos(yaw)-.177*(1-reach))
+      rotation.setFromEuler(euler.set(1.02+(.551+pitch)*reach,-yaw-.18*(1-reach),-.081*(1-reach),'YXZ'))
+      look.target.copy(screen)
+      glanceUp=0
+    }else if(call>.001){
       // Lower the phone with the wrist when looking back at the line.
       const drop=.087*glanceUp
       screen.set(-.147+.076*pace+.009*sin(1.82*t)-.52*drop,

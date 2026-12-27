@@ -3,6 +3,7 @@ import {onRota} from '../sim/week'
 import {collectAt,stepToPickup} from './collection'
 import {parting} from './goodbye'
 import {pickupStand} from './pickup'
+import {paymentReader,tapTime} from './contactless'
 import {facingPass,passEyeX,pickupMark} from './orderView'
 import {carryOrder,type Parcel} from './carryOrder'
 import {dressGuest} from './wardrobe'
@@ -95,6 +96,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
   const forecast=approaches()
   let now=0,nextEntrance=0,nextShift=0,retryAt=Infinity,alive=true,dirty=true,initial=true,signature=''
   let reducedClock=0
+  const terminal=paymentReader(l.actors)
+  let atTill:Order|undefined, paying:Actor|undefined, tap=0
 
   function startPath(a:Actor) {
     nextStage(a,'moving')
@@ -257,10 +260,25 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const waiting=registerLine(g)
     const priority=(o:Order)=>o.status==='ready'?0:o.status==='making'?1:2
     const preparing=line.filter(o=>!inLine(o)).sort((a,b)=>priority(a)-priority(b))
-    let back=waiting.length
+    // Only animate a live transition from the front of the line. A
+    // receipt in a restored save or a phone pickup has already been paid.
+    if(paying&&!line.some(o=>o.id===paying?.order?.id))paying=undefined
+    if(!paying&&atTill){
+      const head=atTill
+      const receipt=preparing.find(o=>o.id===head.id)
+      const guest=people.get(head.customer)
+      if(receipt?.paidAt!==undefined&&!receipt.preorder&&receipt.pickupAt===undefined&&
+        guest?.stage==='waiting'&&distance(guest,lane(0))<.025){
+        paying=guest
+        tap=0
+      }
+    }
+    atTill=waiting[0]
+    const occupiedTill=paying?1:0
+    let back=waiting.length+occupiedTill
     for(const [i,o] of line.entries()){
       const paid=preparing.indexOf(o)
-      const place=paid>=0?floor.atPass(paid):lane(waiting.indexOf(o))
+      const place=paying?.name===o.customer?lane(0):paid>=0?floor.atPass(paid):lane(waiting.indexOf(o)+occupiedTill)
       const goal:Goal={kind:'line',at:place}
       const first=!i && !g.today.served && !g.today.lost
       // A call-ahead, a last-second change of menu or an event can produce
@@ -615,7 +633,8 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.seat=a.chair?.id
     data.patience=a.patience
     const distracted=a.order?.missedCall&&a.order.calledBackAt===undefined
-    data.waitingPhone=!!(a.order&&!a.served&&!a.member&&a.stage==='waiting'&&a.order.paid!==undefined&&
+    data.paymentTime=a===paying?tap:undefined
+    data.waitingPhone=!!(a!==paying&&a.order&&!a.served&&!a.member&&a.stage==='waiting'&&a.order.paid!==undefined&&
       a.name!==dialogue&&(!a.ready||distracted)&&(a.order.activity==='phone'||a.order.activity==='call'))
     data.ready=a.ready&&!distracted
     data.stride=a.stride
@@ -734,9 +753,9 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     data.replyStrength=answering?smooth(a.replyAge,0,.23)*(1-smooth(a.replyAge,a.replyLength-.28,a.replyLength)):0
     // A second tool can start without walking or changing 'tend'.
     // Keep the reduced-power hand samples in step with a moving prop.
-    const settling=!!data.packing?.collect||!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76||
+    const settling=a===paying||!!data.packing?.collect||!!a.parcel?.userData.collect||a.stage==='lowering'||a.stage==='rising'||a.elapsed<.76||
       !!data.handTask&&g.time<data.handTask.to
-    const interval=!l.quality?.12:a.main?0:data.handTask&&settling&&d<3?.015:(a.turningUntil??0)>now?.035:d>6?.14:d>3?.075:.035
+    const interval=!l.quality?.12:a.main||a===paying?0:data.handTask&&settling&&d<3?.015:(a.turningUntil??0)>now?.035:d>6?.14:d>3?.075:.035
     a.steps+=dt
     const looking=refocus&&(data.atTill||talkingTo||interrupted)
     // One zero-time update on the way into pause replaces a fleeting
@@ -745,7 +764,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const settleFace=!playing&&data.holdPose===false&&a.main&&a.stage==='waiting'&&
       !a.staff&&!data.carry&&!interrupted
     if(!dirty && !changed && !looking && !settleFace && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false
-    const greeting=l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
+    const greeting=a!==paying && l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
     const talk=talkingTo?dialogueAge<utterance&&dialogueAge>.1:
       answering?playing&&data.replyStrength>.15:greeting&&!a.reply
     // A still update can be held for an entire exchange on low power.
@@ -786,7 +805,12 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       dt=reducedClock
       reducedClock=0
     }
-    let changed=dirty
+    if(paying&&dt>0&&(tap+=dt)>=tapTime.end){
+      paying=undefined
+      signature=''
+      dirty=true
+    }
+    let changed=!!terminal?.sync(paying?.order??atTill,paying?tap:undefined)||dirty
     lastLens.copy(l.camera.position)
     l.camera.getWorldDirection(direction)
     const steps=Math.max(1,Math.ceil(dt/.05))
@@ -840,6 +864,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     people.clear()
     resets.dispose()
     stand.dispose()
+    terminal?.dispose()
   }
   // The operator camera hides a nearby staff member. In that view
   // the station supplies its own whisk instead of losing the bowl too.

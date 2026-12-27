@@ -3,6 +3,7 @@
 // FAST=1 MODE=pickup node tools/people/till-study.mjs 5:Ethan:18:5:remake 5:Ethan:18:2
 // MODE=exchange FIELD=1 node tools/people/till-study.mjs 1:Jane:10:1 1:Jane:10:1:held 1:Jane:26:1:chat 4:Ian:28:0:phone
 // MODE=exchange CROP=.34 node tools/people/till-study.mjs 1:Jane:22:1:declined 1:Jane:23:0:ready 1:Jane:26:0:issue
+// MODE=tap node tools/people/till-study.mjs 1:Jane:12 4:Marco:15:0:glass 5:Ethan:17:0:edge
 // MODE=pass ROW=2 node tools/people/till-study.mjs 4:Marco:0:0 4:Marco:0:0:called 4:Marco:20:0:called
 // MODE=queue node tools/people/till-study.mjs 0:Vera:35:0:right 11:Jane:23:0:back 9:Nia:42:0:left
 import {chromium} from 'playwright'
@@ -65,6 +66,12 @@ try{
       if(!map)throw Error('Missing daylight field')
       grid=roomDaylight(map,l.config)
     }
+    const {paymentReader,reader}=await import('/src/world/contactless.ts')
+    const terminal=mode==='tap'?paymentReader(l.actors):undefined
+    if(terminal){
+      const {box,mat}=await import('/src/world/build.ts')
+      box(l.actors,mat(0xb5a997),0,1.012,0,3.22,.048,.96,.008)
+    }
     const position=mode==='pass'?new FloorRoutes(createGame().decor.layout).atPass(row||1):lane(row)
     const talk=conversationView(l)
     window.render=async([id,name,ticks='24',voice='1',remedy])=>{
@@ -98,7 +105,7 @@ try{
         l.config.focus.value=1.14
         camera.position.applyQuaternion(root.quaternion).add(root.position)
         camera.quaternion.premultiply(root.quaternion)
-      }else if(mode==='till'||mode==='pickup'){
+      }else if(mode==='till'||mode==='pickup'||mode==='tap'){
         camera.position.set(-.326,1.60,.822)
         camera.lookAt(position.x,1.298,position.z)
         camera.fov=38;camera.clearViewOffset();camera.updateProjectionMatrix()
@@ -121,7 +128,23 @@ try{
       data.ownerPoint=root.worldToLocal(camera.position.clone())
       let stand
       const head=root.getObjectByName('actor_head'),blink=head.morphTargetDictionary.blink
-      if(mode==='pickup'){
+      if(mode==='tap'){
+        Object.assign(data,{checking:false,atTill:true,main:true})
+        for(let i=0;i<28;i++)a.update(.05,false,i<19)
+        for(let i=0;i<=+ticks;i++){
+          data.paymentTime=i/30
+          a.update(1/30,false,false)
+        }
+        terminal.sync({paid:5.75},data.paymentTime)
+        if(remedy==='glass'||remedy==='edge'){
+          if(remedy==='glass')camera.position.set(-.38,1.46,-.78)
+          else camera.position.set(-.785,1.23,-.235)
+          camera.lookAt(reader.x,reader.y+.042,reader.z-.078)
+          camera.fov=34
+          camera.updateProjectionMatrix()
+          l.config.focus.value=.52
+        }
+      }else if(mode==='pickup'){
         const g=createGame()
         openDay(g)
         const order={...g.orders[0],customer:name,portrait:+id,party:1,takeaway:true,status:'ready',regular:false,
@@ -184,7 +207,7 @@ try{
       a.dispose()
       return {image,metrics:[yaw,...errors,...points.slice(0,6).flatMap(p=>p.toArray())].map(x=>Number(x.toFixed(3)))}
     }
-    window.done=()=>{grid?.dispose();software?.dispose();l.dispose()}
+    window.done=()=>{terminal?.dispose();grid?.dispose();software?.dispose();l.dispose()}
   },{fast:!!FAST,shadows:!!SHADOWS,sun:+SUN,standing:!!STANDING,row:+ROW||0,size,mode:MODE,field:!!FIELD,crop:+process.env.CROP||0})
   const layers=[]
   for(const [i,id] of ids.entries()){

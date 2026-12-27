@@ -927,3 +927,37 @@ test('pausing a greeting releases one blink and syllable without advancing the q
   assert.equal(lead.userData.talking,true)
   cast.dispose()
 })
+
+test('a live walk-in taps once while the next guest waits, even as focus and pause change',async()=>{
+  for(const quality of [true,false]){
+    const {cast,g,find,run}=fixture(createGame(42),quality)
+    openDay(g)
+    const first=g.orders[0]
+    const next={...first,customer:'Sana',id:'second',portrait:(first.portrait+1)%16}
+    g.orders.push(next)
+    await run(.4,first)
+    const a=find(first.customer),b=find(next.customer)
+    assert.equal(a.userData.paymentTime,undefined)
+    assert.equal(startOrder(g,first.id),null)
+    await run(.5,next)
+    const t=a.userData.paymentTime
+    assert(t>.32&&t<.56)
+    assert(distance(a.position,lane(0))<.02)
+    assert(distance(b.position,lane(1))<.02)
+    assert.equal(b.userData.paymentTime,undefined)
+    await run(2,first,false)
+    assert.equal(a.userData.paymentTime,t)
+    await run(2.75,next)
+    assert.equal(a.userData.paymentTime,undefined)
+    assert(distance(a.position,pickupMark)<.1)
+    assert(distance(b.position,lane(0))<.02)
+    assert.equal(first.paid,first.total)
+    assert.equal(next.paid,undefined)
+    cast.dispose()
+    // A mid-shift reload of the same ticket must not play a second tap.
+    const back=fixture(g,quality)
+    await back.run(.4,first)
+    assert.equal(back.find(first.customer).userData.paymentTime,undefined)
+    back.cast.dispose()
+  }
+})
