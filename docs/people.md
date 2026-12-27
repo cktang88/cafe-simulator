@@ -96,6 +96,14 @@ The queue, conversations, last orders, seated-guest list and journal share a [na
 
 The [portrait studio](../tools/people/studio.mjs) renders the actual GLBs in Three.js using the room’s light probe, window field, facial controls, expression traits and wardrobe. It aims the eyes after the capture and head turn. The camera leaves extra room for hats and full hair. The UI lazily loads the resulting thumbnails without starting a separate WebGL context. Everyone in the room is a live 3D character.
 
+### Recognizing the next person in line
+
+A returning guest keeps their face, including on a booked pickup. When choosing [a first-time visitor](../src/sim/customers.ts), the game prefers a model that has been out of sight for an hour. The clock starts when a person leaves, including a friend at a table. If all available models appeared recently, the oldest departure wins. A guest already walking toward the café keeps their assigned identity. A busy room can still use every model at once.
+
+In 96 solo openings per setup on seeds 1–96, we counted hours where two different customers used the same base model. We sampled drink tickets in preparation every 15 simulated seconds, taking orders and handing over ready drinks at the first opportunity. The [earlier build](https://github.com/cktang88/cafe-simulator/commit/3d1fe85) repeated a model in 23 ordinary openings and 73 with all campaigns. The [hourly preference](https://github.com/cktang88/cafe-simulator/commit/0cf0bbb) gave each of those 192 openings a distinct model per observed drink ticket. The check measures model reuse over time. Two people sharing a model can still differ in appearance and may never meet.
+
+Across six full trading days on seeds 1–8, we also checked every new walk-in ticket against the preceding hour of walk-in arrivals. Model reuse fell from 19.4% to 7.1% without campaigns and from 21.2% to 8.5% with a loyalty card. Returning guests accounted for 28.6% and 50.9% of all walk-in tickets respectively, compared with 28.4% and 51.5% before. Parties larger than one accounted for 28.5% and 29.1%, compared with 27.6% and 29.9%. Different new customers can bring different tastes and group sizes into the room.
+
 ## Rebuilding the 3D assets
 
 The game already includes the converted assets. The optional build uses Python 3.11 or later, Blender 4.3.2 with its bundled NumPy and FBX importer, and ImageMagick with WebP support. Run from the repository root with `blender` and either `convert` or `magick` on the path.
@@ -130,7 +138,8 @@ node tools/people/portraits.mjs --named --id 2 --check
 These checks use local resources and skip the complete room. The pose checks load the shipped skeletons and animations in headless Chromium. They do not render a frame.
 
 ```sh
-node --import tsx --test src/sim/party.test.ts src/world/wardrobe.test.ts src/world/dyes.test.ts src/world/footContact.test.ts src/world/conversationView.test.ts
+node --import tsx --test src/sim/party.test.ts src/sim/neighborhood.test.ts src/sim/arrival.test.ts src/sim/preorder.test.ts
+node --import tsx --test src/world/wardrobe.test.ts src/world/dyes.test.ts src/world/footContact.test.ts src/world/conversationView.test.ts
 node --import tsx --test src/world/hair.test.ts src/guestLook.test.ts src/guestPhoto.test.ts src/world/features.test.ts src/world/eyewear.test.ts src/world/expression.test.ts
 node tools/people/check-features.mjs
 node tools/people/check-expression.mjs
