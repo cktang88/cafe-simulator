@@ -1,3 +1,4 @@
+import {roomFinish} from './roomFinish'
 import * as T from 'three'
 import {mat,random,type Point} from './build'
 import type {StreetMesh} from './streetMesh'
@@ -9,15 +10,7 @@ const {PI,sin,cos}=Math
 // recognizes the same shader in walkRender/surfaces and quick/surfaces.h.
 export function translucentLeaves<M extends T.Material>(m:M){
   m.side=m.shadowSide=T.DoubleSide
-  m.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      #if defined(CAFE_SUN) || NUM_DIR_LIGHTS > 0
-        float through = max(0., -dot(normal,directionalLights[0].direction));
-        outgoingLight += diffuseColor.rgb * (.15 + .15*through*directionalLights[0].color);
-      #endif
-      #include <opaque_fragment>
-    `)
-  }
+  m.onBeforeCompile=roomFinish.leaf
   return m
 }
 

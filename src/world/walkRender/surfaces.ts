@@ -1,3 +1,4 @@
+import {roomFinish} from '../roomFinish'
 import {printingSurface} from '../../paint'
 import * as T from 'three'
 import type {Packet} from './model'
@@ -60,8 +61,8 @@ export function surfaces(){
     if(seen)return seen
     const m=source as T.MeshStandardMaterial
     const id=next++,key=m.customProgramCacheKey()
-    const variant=key.includes('paneLamps')?8:key.includes('float opal')?16:key.includes('uWear')?32:
-      key==='shop'||key==='lit shop'||key==='display pane'?64:key.includes('float through')?128:key.startsWith('bar-steel')?256:
+    const variant=key.includes('paneLamps')?8:m.onBeforeCompile===roomFinish.opal?16:key.includes('uWear')?32:
+      key==='shop'||key==='lit shop'||key==='display pane'?64:m.onBeforeCompile===roomFinish.leaf?128:key.startsWith('bar-steel')?256:
       key==='bar-enamel'?512:key==='bar-glass'?1024:key==='bar-syrup'?2048:0
     const {clothTone,scarfDye,fixture,wax}=m.userData
     const back=fixture?(key.endsWith('.glass')?2:key.endsWith('.ceramic')?3:key.endsWith('.globe')?4:1)

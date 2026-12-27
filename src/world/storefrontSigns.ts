@@ -1,3 +1,4 @@
+import {roomFinish} from './roomFinish'
 import {sign,type OnPrint} from './liveSigns'
 import {readable,printColors,contrast} from '../design/contrast'
 import * as T from 'three'
@@ -135,15 +136,7 @@ export function printSigns(game:Game,d:Design,watch?:OnPrint) {
   // Matte stock controls noon glare. A small picture light tucked below
   // the brass hinge keeps the price and hours readable in the evening.
   const print=new T.MeshStandardMaterial({name:'Sidewalk menu',map:board(game,d,watch),roughness:1,color:0xbebebe})
-  print.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      #if defined(CAFE_SUN) || NUM_DIR_LIGHTS > 0
-        float nightPrint=1.-smoothstep(.1,1.67,directionalLights[0].color.g);
-        outgoingLight+=nightPrint*diffuseColor.rgb*vec3(1.25,1.08,.72);
-      #endif
-      #include <opaque_fragment>
-    `)
-  }
+  print.onBeforeCompile=roomFinish.menu
   return {
     fascia:foil(nameplate(game,d),gold),
     blade:foil(logo,brand),

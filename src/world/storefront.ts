@@ -1,3 +1,4 @@
+import {roomFinish} from './roomFinish'
 import type {OnPrint} from './liveSigns'
 import * as T from 'three'
 import type {Game} from '../sim'
@@ -180,16 +181,7 @@ class Joinery {
     pane.transparent=true
     pane.opacity=.099
     pane.depthWrite=false
-    pane.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-        vec3 view=normalize(vViewPosition);
-        float fresnel=pow(1.-abs(dot(view,normal)),4.);
-        vec3 reflected=inverseTransformDirection(reflect(-view,normal),viewMatrix);
-        outgoingLight+=vec3(.57,.68,.74)*smoothstep(-.12,.49,reflected.y);
-        diffuseColor.a*=1.+4.*fresnel;
-        #include <opaque_fragment>
-      `)
-    }
+    pane.onBeforeCompile=roomFinish.glass
     this.glass.draw(g,'exterior glass',pane)
     if(d.awning!=='none'){
       const linen=pbr('linen',0xffffff,1,1,.43,.92)

@@ -1,3 +1,4 @@
+import {roomFinish} from './roomFinish'
 import {readable} from '../design/contrast'
 import * as T from 'three'
 import {money, type Brand} from '../sim'
@@ -31,13 +32,7 @@ export function labels(m:Palette,brand:Brand) {
   const paper=new T.MeshStandardMaterial({map:tex,roughness:1})
   // Uncoated paper scatters the shelf light. Preserve the ink value even
   // where the low morning sun also falls directly on the tilted card.
-  paper.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      vec3 paperLight=min(outgoingLight,diffuseColor.rgb*1.52);
-      outgoingLight=mix(paperLight,diffuseColor.rgb*.88,.4);
-      #include <opaque_fragment>
-    `)
-  }
+  paper.onBeforeCompile=roomFinish.price
   function mount(parent:T.Group,slot:number,x:number,y:number,z:number,scale=1,yaw=0,lean=-.13){
     const g=group(parent,x,y,z,yaw)
     g.rotation.order='YXZ'

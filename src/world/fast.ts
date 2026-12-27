@@ -2,6 +2,7 @@
 // stay on their meshes between frames so editing, shared models and resource
 // disposal keep working exactly as they do in the full renderer.
 import * as T from 'three'
+import {finishIndex,sharedFinish} from './roomFinish'
 import {fastLight,type FastLight} from './fastLight'
 import {fastVertex,fastFragment} from './fastShader'
 import {fastTextures,type FastTextures} from './fastTextures'
@@ -29,6 +30,7 @@ function variant(mesh:T.Mesh){
 function surface(source:Surface,key:string,light:FastLight,{sampler}:FastTextures){
   const [mode,count,stride]=key.split('/')
   const m=source as T.MeshStandardMaterial
+  const finish=key==='still'?finishIndex(source):undefined
   const uniforms={
     ...light.uniforms,
     uFog:m.fog===false?{value:new T.Vector4(0,0,0,0)}:light.uniforms.uFog,
@@ -37,7 +39,7 @@ function surface(source:Surface,key:string,light:FastLight,{sampler}:FastTexture
     uMapTransform:{value:identity},uNormalTransform:{value:identity},uSurfaceTransform:{value:identity},
     uUV:{value:new T.Vector4()},uReceive:{value:0},
     uBase:{value:new T.Vector4()},uFlags:{value:new T.Vector4()},uParams:{value:new T.Vector4()},
-    uExtra:{value:new T.Vector4()},uGlow:{value:new T.Color()},
+    uExtra:{value:new T.Vector4()},uGlow:{value:new T.Color()},uFinish:{value:finish??0},
   }
   const defines:Record<string,number>={}
   if(mode==='instances'||mode==='tinted')defines.INSTANCES=1
@@ -62,9 +64,10 @@ function surface(source:Surface,key:string,light:FastLight,{sampler}:FastTexture
   })
   // WebGLShadowMap obtains its cutout mask from the surface material.
   if(m.alphaTest>0)Object.assign(proxy,{map:m.map})
-  proxy.customProgramCacheKey=()=>source.customProgramCacheKey()
+  proxy.customProgramCacheKey=()=>finish===undefined?source.customProgramCacheKey():'room finishes'
   proxy.onBeforeCompile=(shader,renderer)=>{
-    source.onBeforeCompile(shader,renderer)
+    if(finish===undefined)source.onBeforeCompile(shader,renderer)
+    else sharedFinish(shader)
     const brush=m.roughnessMap?'#define USE_ROUGHNESSMAP 1\n':''
     shader.vertexShader=precision+'#define varying out\n'+shader.vertexShader.replace(slots,'')
     shader.fragmentShader=precision+'#define varying in\n#define texture2D texture\n'+brush+shader.fragmentShader.replace(slots,'')
