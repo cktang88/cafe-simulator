@@ -54,7 +54,7 @@ try{
     await dialog.waitFor()
     assert.match(await dialog.innerText(),/test pour/i)
     await dialog.getByRole('img',{name:'Matcha tonic',exact:true,includeHidden:true}).waitFor({state:'attached'})
-    for(const label of ['Service','Floor','Office']){
+    for(const label of ['Service','Rush','Floor','Office']){
       await dialog.getByRole('button',{name:label,exact:true}).tap()
       await shot(label+'-'+width)
       const issues=await dialog.evaluate(el=>{

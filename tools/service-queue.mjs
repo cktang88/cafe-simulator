@@ -13,9 +13,11 @@ assert.equal(openDay(game),null)
 for(let j=0;j<24&&game.orders.length<8;j++)arrive(game)
 const line=game.orders
 assert.equal(line.length,8)
-line[1].patience=4.5
 assert.equal(startOrder(game,line[1].id),null)
 assert.equal(finishOrder(game,line[1].id,.93),null)
+// The clock advances during hand prep. Give the guest three real seconds
+// from the start of this UI check, with the cup already on the pass.
+line[1].patience=game.time-line[1].arrivedAt+4.5
 assert.equal(startOrder(game,line[3].id),null)
 assert(validateGame(game))
 

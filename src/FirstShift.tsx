@@ -1,10 +1,10 @@
 import {useState} from 'react'
-import {BookMarked,Boxes,Check,Coffee,DoorOpen,Footprints,HandCoins,MessageCircle,MousePointer2,Pause,Users,type LucideIcon} from 'lucide-react'
+import {BookMarked,Layers,BellRing,Boxes,Check,Coffee,DoorOpen,Footprints,HandCoins,MessageCircle,MousePointer2,Pause,Users,type LucideIcon} from 'lucide-react'
 import {type Game,type Order,fixedCosts,money} from './sim'
 import {ProductArt} from './Art'
 import './firstShift.css'
 
-const chapters=['Service','Floor','Office'] as const
+const chapters=['Service','Rush','Floor','Office'] as const
 
 export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>void}){
   const [page,turn]=useState<typeof chapters[number]>('Service')
@@ -23,6 +23,11 @@ export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>v
         [MessageCircle,'Meet your guest','Pick a portrait or use ↑ ↓. Tap the name to chat. The clock pauses.'],
       [Coffee,'Prepare the order','Both options use stock. Quick prep runs on the clock. By hand, timing earns tips.'],
       [HandCoins,'Serve while it’s fresh','Serve before the bar empties. Enter starts prep, checks a drink or serves it.'],
+    ],
+    Rush:[
+      [Layers,'Start a few together','Start 2 or Start 3 adds the named tickets. Press B for the same batch.'],
+      [Coffee,'Watch the bar','Switch tickets to start another drink. Extra groups let two or three shots pull at once.'],
+      [BellRing,'Call for pickup','Names are called when ready. R repeats a call. Shift + Enter serves the pinned ticket.'],
     ],
     Floor:[
       [Footprints,'Step inside','Tap the footprints. Move with the pad or WASD. Drag or use the arrows to look.'],

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
-import {createGame,openDay,startOrder,finishOrder,validateGame} from '../src/sim/index.ts'
+import {createGame,openDay,startOrder,tick,MINUTES_PER_SECOND,validateGame} from '../src/sim/index.ts'
 import {arrive} from '../src/sim/customers.ts'
 import {key} from '../src/state.ts'
 
@@ -15,11 +15,13 @@ assert.equal(openDay(game),null)
 for(let i=0;i<15&&game.orders.length<5;i++)arrive(game)
 const [late,reading,urgent,third]=game.orders
 assert(late.takeaway&&!urgent.takeaway)
-urgent.patience=4.5
-for(const o of [late,urgent,third]){
-  assert.equal(startOrder(game,o.id),null)
-  assert.equal(finishOrder(game,o.id,.94),null)
-}
+// Start all three together so the first drink is still fresh when the
+// last reaches pickup. Set a three-second deadline on the seated guest.
+const checks=[late,urgent,third]
+for(const o of checks)assert.equal(startOrder(game,o.id),null)
+tick(game,(Math.max(...checks.map(o=>o.readyAt))-game.time)/MINUTES_PER_SECOND)
+assert(checks.every(o=>o.status==='ready'))
+urgent.patience=game.time-urgent.arrivedAt+4.5
 assert(validateGame(game))
 
 const app=await createServer({logLevel:'error',cacheDir:'node_modules/.vite-handoff',
