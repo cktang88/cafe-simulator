@@ -1,5 +1,5 @@
 import {PointLight} from 'three'
-export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows,field,backdrop,edge,frames,lids,smile}){
+export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows,field,backdrop,edge,frames,angles,rise,lids,smile}){
   const {Lens}=await import('../../src/world/lens.ts')
   const {makePerson}=await import('../../src/world/people.ts')
   const {lashMotion}=await import('../../src/world/expression.ts')
@@ -51,6 +51,7 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
         root.rotation.y+=.028
         actor.update(.05,false,talk)
       }
+      if(angles)root.rotation.y=angles[frame]
       if(lids!=null)head.morphTargetInfluences[blink]=lids
       if(smile!=null)head.morphTargetInfluences[head.morphTargetDictionary.bigSmile]=smile
       lashes?.()
@@ -63,7 +64,7 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
       root.updateMatrixWorld(true)
       const eye=name=>root.getObjectByName(name+'Eye').getWorldPosition(root.position.clone())
       const center=eye('L').add(eye('R')).multiplyScalar(.5)
-      center.y-=Math.min(.074,width*.1)
+      center.y+=rise??-Math.min(.074,width*.1)
       camera.position.copy(center)
       camera.position.z+=.91
       camera.position.x-=.082
