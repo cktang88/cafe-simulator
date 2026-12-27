@@ -1,7 +1,8 @@
 import {PointLight} from 'three'
-export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows,field,backdrop,edge,frames}){
+export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows,field,backdrop,edge,frames,lids,smile}){
   const {Lens}=await import('../../src/world/lens.ts')
   const {makePerson}=await import('../../src/world/people.ts')
+  const {lashMotion}=await import('../../src/world/expression.ts')
   const {light}=await import('../../src/world/light.ts')
   const {lampColor}=await import('../../src/world/finishes.ts')
   const {relight}=await import('../../src/world/daylight.ts')
@@ -42,6 +43,7 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
     for(let j=0;j<14;j++)actor.update(.05,false,talk)
     const head=root.getObjectByName('actor_head')
     const blink=head.morphTargetDictionary.blink
+    const lashes=lashMotion(root,head)
     for(let j=0;j<7&&head.morphTargetInfluences[blink]>.35;j++)actor.update(.05,false,talk)
     const results=[]
     for(let frame=0;frame<frames;frame++){
@@ -49,6 +51,9 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
         root.rotation.y+=.028
         actor.update(.05,false,talk)
       }
+      if(lids!=null)head.morphTargetInfluences[blink]=lids
+      if(smile!=null)head.morphTargetInfluences[head.morphTargetDictionary.bigSmile]=smile
+      lashes?.()
       results.push(capture())
     }
     actor.dispose()
