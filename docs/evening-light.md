@@ -67,3 +67,15 @@ node --import tsx --test tools/bakeReflectance.test.ts src/world/daylight.test.t
 SOLAR=1 FAST=1 FACE=2 DESK=read LINE=3 node tools/cast-study.mjs main:4 face:3 line:5 staff:6 in:44
 SHOTS='[{"name":"morning"},{"name":"sky","sunBounce":0,"reuse":true},{"name":"afternoon","hour":16}]' FAST=1 node tools/light-study.mjs
 ```
+## Light between the counter and the windows
+
+The high-quality WebGL view tests whether the window bars, leaves and furniture block sunlight along each camera ray. The pass divides that distance into four portions. A small texture holds how much of each portion is in the sun. The full-size image supplies the exact depth where the integration stops, so light behind the till card stays behind it. This approximates [single scattering](https://pbr-book.org/4ed/Volume_Scattering/Volume_Scattering_Processes) with a [Henyey–Greenstein phase function](https://pbr-book.org/4ed/Volume_Scattering/Phase_Functions). The directional coefficient of 0.39 and the amount of suspended material are visual choices. The game does not simulate individual dust particles.
+
+Each side of the texture is a quarter of the viewport. A 1,280 × 768 frame uses 240 KiB for this pass. The software path tests 40 points per small pixel, the hardware path 64. The result stays in the cached room while guests move. Their shadows and contact shading still update, though moving guests do not interrupt the stored shafts of light. The effect skips the back rooms, low graphics setting, software walking overlay and night.
+
+The [small browser test](../tools/check-sun-air.mjs) moves an occluder across two dark surfaces and resizes the viewport. At the original size the shadow and opening averaged 17 and 93 in the red channel, respectively. With the wall reversed they measured 93 and 17. The card in front measured 22 and stayed legible. At night the two surfaces matched.
+
+```sh
+node tools/check-sun-air.mjs
+SHOTS='[{"name":"clear","air":0},{"name":"opening","air":1,"reuse":true},{"name":"window","angle":"window","hour":8}]' node tools/light-study.mjs
+```
