@@ -5,7 +5,7 @@ import type {Palette} from './interior'
 import {paneGlass} from './windowGlass'
 
 // Metres in the doorway’s frame. The outside face is toward the street (−Z).
-const pivot=.914, width=.906, low=.034, high=2.793
+const pivot=.914, width=.906, low=.034, high=2.793, bolt=.809
 const rail=.258, bottom=low+rail, top=high-rail, bar=1.87, halfBar=.025
 const stile=.108, edge=width/2-stile
 
@@ -77,8 +77,15 @@ function timber(root:T.Group,wood:T.MeshStandardMaterial,side:number){
   // Compressible sweeps at the stone threshold and meeting edges.
   // Only the flexible overlap reaches the centre of the opening.
   limb(0,.029,0,width,.011,.033,.17)
-  limb(-side*(width/2+.0035),mid-.005,side*.00025,.0095,high-low+.01,.014,.075)
-  limb(-side*(width/2-.001),mid,0,.009,high-low,.031,.2)
+  // Leave a pocket in the flexible seal for the bolt and keeper. The
+  // front and back lips continue past it to stop daylight at the lock.
+  const joint=-side*(width/2+.0035)
+  for(const [a,b] of [[low-.01,bolt-.06],[bolt+.06,high]]){
+    limb(joint,(a+b)/2,side*.00025,.0095,b-a,.079,.075)
+  }
+  for(const face of [-1,1]){
+    limb(joint,bolt,face*.029+side*.00025,.0095,.121,.021,.075)
+  }
   // Stepped glazing beads, lapped at the corners. Join the two lower
   // shoulders to the panel instead of leaving an unglazed slot below.
   // Splay the exposed edges of each moulding back towards the stile.
@@ -87,17 +94,17 @@ function timber(root:T.Group,wood:T.MeshStandardMaterial,side:number){
     const dimension=axis==='x'?0:1
     for(let i=0;i<p.count;i++){
       const u=p.getComponent(i,dimension)
-      if(sign*u<0&&face*p.getZ(i)>0)p.setComponent(i,dimension,u+sign*.011)
+      if(sign*u<0&&face*p.getZ(i)>0)p.setComponent(i,dimension,u+sign*.016)
     }
     mesh.geometry.computeVertexNormals()
   }
   for(const [sill,head] of [[bottom,bar-halfBar],[bar+halfBar,top]]){
     for(const face of [-1,1]){
       for(const sign of [-1,1]){
-        mould(limb(sign*(edge-.009),(head+sill)/2,face*.018,.024,head-sill+.002,.028,.78),'x',sign,face)
+        mould(limb(sign*(edge-.009),(head+sill)/2,face*.023,.024,head-sill+.002,.038,.78),'x',sign,face)
         limb(sign*(edge-.021),(head+sill)/2,face*.01,.005,head-sill+.002,.012,.28)
         const y=sign<0?sill:head
-        mould(limb(0,y-sign*.009,face*.018,2*edge-.02,.024,.028,.79),'y',sign,face)
+        mould(limb(0,y-sign*.009,face*.023,2*edge-.01,.024,.038,.79),'y',sign,face)
         limb(0,y-sign*.021,face*.01,2*edge-.047,.005,.012,.28)
       }
     }
@@ -111,7 +118,7 @@ function hardware(root:T.Group,metal:T.MeshStandardMaterial,side:number,bend:num
   const bright=0xffffff, satin=0xe8e4de, shadow=0x54483a, slot=0x161612
   // Turn a profile of [radius, projection] stations around the Z axis.
   // The exposed edge catches a highlight. Mounting washers sit in shade.
-  function turned(x:number,y:number,profile:[number,number][],light:number[],n=14){
+  function turned(x:number,y:number,profile:[number,number][],light:number[],n:number){
     const rows:Point[][]=[]
     for(let i=0;i<=n;i++){
       const a=Math.PI*(.5+2*i/n)
@@ -130,8 +137,8 @@ function hardware(root:T.Group,metal:T.MeshStandardMaterial,side:number,bend:num
     const x=-face*side*(width/2-.061)
     // Crowns, stepped rosettes and countersunk, slotted screws.
     for(const y of [.93,1.32]){
-      turned(x,y,[[.011,.065],[.015,.064],[.017,.055],[.026,.055],[.028,.053],[.0285,.049],[.03,.047]],
-        [.7,1.05,.73,1,.94,.56,.085])
+      turned(x,y,[[.011,.065],[.015,.064],[.017,.055],[.026,.055],[.028,.053],[.03,.047]],
+        [.7,1.05,.73,1,.94,.085],17)
       for(const s of [-1,1])screw(x+.0215*s,y,.055,s*y*5)
     }
     // Sweep the elbow as a continuation of the grip. A tighter bend
@@ -164,12 +171,20 @@ function hardware(root:T.Group,metal:T.MeshStandardMaterial,side:number,bend:num
     // A fixed deadbolt on the active leaf, with a street-side keyway
     // and a turn button inside. The latch is recessed in the meeting edge.
     if(side>0){
-      const y=.809
+      const y=bolt
       turned(x,y,[[.0001,.064],[.014,.064],[.015,.062],[.016,.062],[.017,.064],
         [.023,.063],[.027,.06],[.028,.05],[.029,.047]],[1,1,.16,.16,.9,1,.87,.47,.08],16)
       if(face>0){
-        cast.box(satin,x,y,.074,.011,.031,.022)
-        cast.face(bright,x,y,.0852,.006,.025,1.15,1.34)
+        // A radiused wing stands away from the round lock cylinder.
+        cast.loft(satin,[-1,-.86,.86,1].map(d=>{
+          const u=x+.006*d,h=.016-.002*Math.pow(d,12)
+          return [[u,y-h,.063],[u,y-h,.084],[u,y-h+.002,.086],[u,y+h-.002,.086],
+            [u,y+h,.084],[u,y+h,.063]]
+        }),[.54,.92,1,1.14,1,.64])
+        for(const s of [-1,1]){
+          const u=x+.006*s,h=.014*s
+          cast.quad(satin,[u,y-h,.063],[u,y+h,.063],[u,y+h,.084],[u,y-h,.084],.7,.9)
+        }
       }else{
         cast.face(slot,x,y,.0642,.003,.016)
         cast.face(slot,x+.002,y-.003,.0643,.003,.005)
@@ -187,12 +202,11 @@ function hardware(root:T.Group,metal:T.MeshStandardMaterial,side:number,bend:num
     }),[.68,1.68,1.27,.92,.81,.55])
     for(const s of [-1,1])for(const i of [-1,0,1])screw(i*.313,.155+s*.076,.0463-.0025*Math.pow(i*.313/.33,4),3*s+i*2)
   }
-  if(side>0){
-    cast.frame(-width/2,0,-Math.PI/2)
-    cast.box(satin,0,.809,.0005,.03,.114,.0022)
-    cast.face(shadow,0,.809,.0018,.019,.033)
-    for(const s of [-1,1])screw(0,.809+s*.044,.0016,2*s)
-  }
+  // The keeper sits on the opposite stile with its slot facing the bolt.
+  cast.frame(-side*width/2,0,-side*Math.PI/2)
+  cast.box(satin,0,bolt,.0005,.03,.114,.0022)
+  cast.face(side>0?shadow:slot,0,bolt,.0018,.019,.033)
+  for(const s of [-1,1])screw(0,bolt+s*.044,.0016,2*s)
   cast.draw(root,'door fittings',metal,true)
 }
 

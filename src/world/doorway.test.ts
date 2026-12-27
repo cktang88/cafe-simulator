@@ -114,6 +114,12 @@ test('turned pulls, plate faces and a single lock stay with the leaf on both sid
     assert(hardware)
     assert(hardware.material.color.equals(m.brass.color))
     assert.equal(hardware.material.metalness,m.brass.metalness)
+    // Look into the edge of a leaf, at the lock body and its keeper.
+    // Both must remain visible through the pockets in the joint seal.
+    ray.set(new T.Vector3(0,.809,-8),new T.Vector3(side,0,0))
+    assert.equal(ray.intersectObject(leaf)[0]?.object,hardware)
+    ray.set(new T.Vector3(0,.809,-7.968),new T.Vector3(side,0,0))
+    assert(ray.intersectObject(leaf).some(hit=>hit.object!==hardware))
     for(const face of [-1,1]){
       function surface(x:number,y:number){
         ray.set(new T.Vector3(side*x,y,-8+face*.44),new T.Vector3(0,0,-face))
