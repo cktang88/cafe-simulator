@@ -206,6 +206,8 @@ function validHour(g:Game,l:Ledger){
 
 function validLedger(g: Game, l: Ledger, day: number): boolean {
   return plain(l) && l.day === day && validHour(g,l) && validReferral(g,l) && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+    (l.lastCall===undefined||numeric(l.lastCall,MIN_HOUR*60,MAX_HOUR*60)&&
+      (day<g.day||(g.phase==='closing'||g.phase==='report')&&l.lastCall>=g.openHour*60&&l.lastCall<=Math.min(g.time,g.closeHour*60)))&&
     (l.hours===undefined||plain(l.hours)&&(day<g.day||g.phase==='report')&&
       Object.keys(l.hours).filter(id=>id!==l.sick?.relief?.id).length<=MAX_STAFF&&
       Object.entries(l.hours).every(([id,h])=>knownStaff(id)&&numeric(h,.25,10)&&integer(h*4)))&&

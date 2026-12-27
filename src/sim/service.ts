@@ -12,7 +12,7 @@ import { focusSpot } from './tables'
 import { character, satisfaction } from './dialogue'
 import { amountDue, complaint, cupProblem, quickConcern, taste } from './cupCheck'
 import { crewCheck, makeRight } from './remake'
-import { atmosphere, respondToNoise, seatingTime } from './house'
+import { atmosphere, respondToNoise, seatUntil, seatingTime } from './house'
 import { comfort, onDuty } from './business'
 import { adjustReputation, cents, clamp, log, money, pick, random, recordLoss, spend } from './common'
 import { drinkStation, useEquipment } from './equipment'
@@ -341,9 +341,10 @@ export function serveOrder(g: Game, id: string): Result {
   adjustReputation(g, (rating - g.reputation) * .024)
   settlePickup(g,order,rating)
   if (!order.takeaway) {
-    const activity=order.activity??(order.party>1?'chat':'break')
+    let activity=order.activity??(order.party>1?'chat':'break')
     const base=seatingTime(order.persona,activity,random(g))
-    const until=g.time+Math.min(order.tableLimit||180,base*focusSpot(g,order,0).stay)
+    const until=seatUntil(g,order.customer,Math.min(order.tableLimit||180,base*focusSpot(g,order,0).stay))
+    if(activity==='laptop'&&until-g.time<20||activity==='read'&&until-g.time<12)activity='break'
     const side=product.temp?order.items.slice(1).find(item=>g.products.some(p=>p.id===item.productId&&p.category==='bakery')):undefined
     g.guests.push({customer:order.customer,portrait:order.portrait,party:order.party,activity,since:g.time,until,
       chairs:order.chairs,companions:order.companions,ratingIndex:daily.ratings.length-1,
@@ -352,7 +353,8 @@ export function serveOrder(g: Game, id: string): Result {
   }else departing(g,order)
   removeTicket(g, order)
   if(random(g)<(order.concern?(order.remedy?.44:.78):.18)){
-    const line=review(g,order,rating)
+    const guest=order.takeaway?undefined:g.guests.at(-1)
+    const line=review(g,guest?.activity&&guest.activity!==order.activity?{...order,activity:guest.activity}:order,rating)
     if(order.takeaway)log(g,`${order.customer} · ${rating}★ “${line}”`,'review')
     else g.guests.at(-1)!.feedback=line
   }

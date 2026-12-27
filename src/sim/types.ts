@@ -245,6 +245,7 @@ export interface FeaturedHour {
 
 export interface Ledger {
   featured?: FeaturedHour
+  lastCall?: number // time the owner closed the doors early
   referral?: import('./referrals').Referral
   sick?: import('./callOut').SickLeave
   relief?: import('./relief').Request // one day's change to the regular rota

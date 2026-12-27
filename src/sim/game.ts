@@ -9,7 +9,7 @@ import { fixedCosts, makeStaff } from './business'
 import { cashChange, cents, ledger, log, money, pick, spend, spending } from './common'
 import { arrive, followWalkIn, nextArrival, setWalkIn } from './customers'
 import { maintainEquipment, makeEquipment } from './equipment'
-import { leaveTables } from './house'
+import { lastCall, leaveTables } from './house'
 import { scheduleIncident, triggerIncident } from './events'
 import { expireInventory, makeInventory, restock } from './inventory'
 import { expireBakery, finishBatches, makeProducts, prepareMorning, repeatCandidates, restoreSpecial, setRefill, unloadAt } from './products'
@@ -143,6 +143,7 @@ export function closeDay(g: Game): Result {
   if (g.phase !== 'open') return 'The doors are already closed.'
   if (g.event) return 'Resolve the current event first.'
   g.phase = 'closing'
+  lastCall(g)
   delete g.approaching
   delete g.walkIns
   if (!g.orders.length) settle(g)

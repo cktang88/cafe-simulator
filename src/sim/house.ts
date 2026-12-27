@@ -43,6 +43,7 @@ export function allowsLaptops(g:Game,minutes=g.time):boolean{
 export function activityNow(g:Game,guest:Guest):Activity{
   if(guest.shortened)return 'break'
   const activity=guest.activity??(guest.party>1?'chat':'break')
+  if((activity==='laptop'||activity==='read')&&guest.until-g.time<3)return 'break'
   if(activity==='call'&&(g.house?.calls==='outside'||g.time-(guest.since??g.time)>6+(guest.portrait%5)))return 'phone'
   return activity
 }
@@ -89,6 +90,44 @@ export function seatingTime(persona:string,activity:Activity,variation:number,ta
   return Math.min(stay,tableLimit||180)
 }
 
+// Allow someone handed a ceramic cup a few minutes to finish it. Otherwise
+// people plan their own departures before the doors close. Key this to
+// the customer so neither a forecast nor a reload changes their plan.
+export function seatUntil(g:Game,customer:string,stay:number){
+  const doors=g.today.lastCall??g.closeHour*60
+  const finish=g.time+8+5*preferenceRoll(customer,58)
+  const leaveBy=doors-1-7*preferenceRoll(customer,59)
+  return Math.min(g.time+stay,Math.max(finish,leaveBy))
+}
+
+function cutShort(g:Game,guest:Guest,reason:string){
+  const i=guest.ratingIndex
+  if(i===undefined)return
+  const rating=g.today.ratings[i]
+  const revised=Math.max(1,rating-1)
+  g.today.ratings[i]=revised
+  g.visits[guest.customer].rating=revised
+  adjustReputation(g,(revised-rating)*.024)
+  if(guest.feedback)guest.feedback=reason
+}
+
+// With an unannounced early close the people already seated had counted
+// on the published hours. Let them finish while final tickets are made.
+export function lastCall(g:Game){
+  g.today.lastCall=g.time
+  for(const guest of g.guests){
+    const until=seatUntil(g,guest.customer,guest.until-g.time)
+    if(!guest.shortened&&guest.until>until+12){
+      const working=guest.activity==='laptop'
+      cutShort(g,guest,working?'Had to pack up my work. They closed earlier than posted.':
+        'We were just settling in when they called time early.')
+      log(g,guest.customer+(working?' starts saving their work. “I thought I had more time.”':
+        ' checks the posted hours. “Oh, you’re closing early?”'))
+    }
+    guest.until=until
+  }
+}
+
 // Only react at events that change the state of the room. A background
 // frame, an opened menu or a change of clock speed must not end a visit.
 export function respondToNoise(g:Game){
@@ -103,16 +142,8 @@ export function respondToNoise(g:Game){
     if(guest.until<packUp+4)continue
     guest.until=packUp
     guest.shortened=true
-    const i=guest.ratingIndex
-    if(i!==undefined){
-      const rating=g.today.ratings[i]
-      const revised=Math.max(1,rating-1)
-      g.today.ratings[i]=revised
-      g.visits[guest.customer].rating=revised
-      adjustReputation(g,(revised-rating)*.024)
-      if(guest.feedback)guest.feedback=activity==='laptop'?
-        'I had to find a quieter spot to work.':'The room filled up. I couldn’t hear myself think.'
-    }
+    cutShort(g,guest,activity==='laptop'?
+      'I had to find a quieter spot to work.':'The room filled up. I couldn’t hear myself think.')
     log(g,guest.customer+(activity==='laptop'?' starts packing up. “I need a quieter place to work.”':' closes their book. “It’s hard to read in here.”'))
   }
 }
@@ -120,11 +151,18 @@ export function respondToNoise(g:Game){
 // Process departures once, including guests still in their seats when a
 // shift closes. Payment, tips and inventory were settled at the counter.
 export function leaveTables(g:Game,close=false){
-  if(close)delete g.clearing
-  else clearReady(g)
+  if(close){
+    delete g.clearing
+    // The owner can clean up while guests finish. Roll these last few
+    // minutes into the receipt in departure order, without extra clicks.
+    // Older saves can still have guests expecting another hour here.
+    g.guests.sort((a,b)=>a.until-b.until)
+  }else clearReady(g)
+  const end=Math.min(g.time+13,g.closeHour*60+100)
   g.guests=g.guests.filter(q=>{
     if(!close&&q.until>g.time)return true
-    if(!close){departing(g,q);leaveDishes(g,q)}
+    if(close)g.time=Math.max(g.time,Math.min(q.until,end))
+    else {departing(g,q);leaveDishes(g,q)}
     if(q.feedback&&q.ratingIndex!==undefined){
       log(g,q.customer+' · '+g.today.ratings[q.ratingIndex]+'★ “'+q.feedback+'”','review')
     }
