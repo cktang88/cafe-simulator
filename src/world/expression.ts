@@ -25,8 +25,8 @@ export function lashMotion(actor:T.Group,face:T.SkinnedMesh){
 // Match the top of the iris to the resting eyelid of each model. The
 // individual blink shapes move by 7–11 mm even in the same rig family.
 const lidTrim:Record<string,number>={
-  guest0:-.024,guest1:.032,guest2:.087,guest3:.054,guest5:.024,guest7:.025,
-  guest12:.026,guest14:.034,guest15:.028,staff1:.028,staff2:.051,staff4:.029,
+  guest0:-.024,guest1:-.028,guest2:.087,guest3:.054,guest5:.016,guest7:.025,
+  guest12:.026,guest14:-.008,guest15:.028,staff1:.028,staff2:.051,staff4:.029,
 }
 
 export function relaxedLids(rig:string,key:string,seed=.5){
@@ -142,6 +142,7 @@ export function expression(actor:T.Group,role:Role,rig:string,seed:number,key:st
     const notice=interest*smooth(exchange,0,.184)*(1-smooth(exchange,.258,.74+.18*expressive))
     const answer=smooth(responseTime,0,.163)*(1-smooth(responseTime,.26,.724))*response
     const engaging=interest*(1-concern)*(1-reluctant)
+    shape[morph.blink]*=1-(1-blink)*(.47*notice+.23*answer)
     const ease = parting?1-.84*issue:mood.ready?1:smooth(mood.patience ?? 1, .07, .73)
     welcome = T.MathUtils.damp(welcome, ease, 5, dt)
     // A warm greeting can settle into a closed-mouth listening pose. Keep

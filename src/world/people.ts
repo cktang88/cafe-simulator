@@ -74,14 +74,21 @@ function cornea(mat: T.MeshStandardMaterial) {
                         1.-smoothstep(.085,.282,length(uv-vec2(.492,-.036))));
       float ring = smoothstep(.72-width,.925,radial)*(1.-smoothstep(.94,1.16+width,radial));
       base *= 1.-.72*baked*(1.-width) - .33*ring;
-      float lid = .845 - .34 * smoothstep(-.095, .31, normal.y);
-      base *= lid + iris * (.178 + .44 * lower);
+      float lid = .892 - .39 * smoothstep(-.11, .255, normal.y);
+      // A recessed iris catches light on the side opposite the bright
+      // corneal reflection. Let part of the upper lid shadow reach it.
+      float opposite = smoothstep(-.23,.69,uv.y-.32*uv.x);
+      base *= lid + iris * (.082 + .47 * opposite);
       // The source pigment contains warm baked light. Rebalance the lighter
       // irises and desaturate the whites where the cornea meets the sclera.
       float value = dot(base, vec3(.3, .59, .11));
-      base *= mix(vec3(1.), vec3(.77, .91, 1.35), iris * smoothstep(.031, .13, value));
-      base = mix(base, mix(base, vec3(value), .41) * vec3(.872, .93, 1.141), sclera);
+      base *= mix(vec3(1.), vec3(.794, .906, 1.24), iris * smoothstep(.031, .13, value));
+      base = mix(base, mix(base, vec3(value), .51) * vec3(.877, .97, 1.18), sclera);
       base *= 1.-.25*smoothstep(1.17,1.81,radial);
+      // A larger pupil in the dim room. Use the lit iris to ease the
+      // pupil boundary into the source texture in direct sunshine.
+      float pupil=1.-smoothstep(.37-.29*width,.47+.53*width,radial);
+      base *= 1.-pupil*(.73-.39*smoothstep(.027,.18,value));
       // The curved eyeball sits in a socket. Keep directed light on the
       // upper iris and sclera under the brow, especially in afternoon sun.
       float shade=smoothstep(.076,.49,value);
@@ -89,16 +96,21 @@ function cornea(mat: T.MeshStandardMaterial) {
       // Integrate the window reflection over the footprint of a pixel.
       // The narrow pane is dimmer and the brow shades the top of the eye.
       float spread = length(fwidth(r.xy));
-      float radius = .143 + .37 * min(.91, spread);
+      float radius = .127 + .37 * min(.91, spread);
       float cover = .063 / (.063 + .34 * spread * spread);
-      vec2 windowUV = (r.xy - vec2(.292, .078)) * vec2(1.13,.82);
+      vec2 windowUV = (r.xy - vec2(.311, .123)) * vec2(1.16,.91);
       vec2 fillUV = r.xy - vec2(-.467, .085);
-      float glint = 1. - smoothstep(.021, radius, length(windowUV));
-      glint += .18 * (1. - smoothstep(.01, .76 * radius, length(fillUV)));
+      float glint = 1. - smoothstep(.016, radius, max(abs(windowUV.x),abs(windowUV.y)));
+      glint += .144 * (1. - smoothstep(.01, .76 * radius, length(fillUV)));
       float border = 1.-smoothstep(.78,1.43,radial);
-      vec3 wet = totalSpecular * (.194 + .355 * cover) * (.21+.79*border) * (1.-.48*shade);
+      // A thin tear film catches light near the lower edge of the iris.
+      // Integrate the band at subpixel sizes to avoid a white outline.
+      float rim=abs(uv.y-.67+.177*uv.x*uv.x);
+      float tear=(1.-smoothstep(.0,.078+width,rim))*(1.-smoothstep(.61,1.61,abs(uv.x)));
+      vec3 wet = totalSpecular * (.186 + .29 * cover) * (.21+.79*border) * (1.-.48*shade);
+      wet += tear*cover*(.41+.59*opposite)*vec3(.031,.033,.038);
       outgoingLight = base + wet / (1. + wet * 2.2)
-        + glint * cover * (.63+.37*border) * smoothstep(.37, .72, r.z) * vec3(.475, .53, .579);
+        + glint * cover * (.63+.37*border) * smoothstep(.37, .72, r.z) * vec3(.413, .465, .521);
       #include <opaque_fragment>
     `)
   }

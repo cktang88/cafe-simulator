@@ -22,7 +22,7 @@ export function eyewear(root:T.Group,id:number,identity:string,member:number){
   const wide=eyes.geometry.boundingBox!.max.x>.048,offset=wide?33:31
   const style=preferenceRoll(identity,751+member*313)
   const wire=style<.31,round=style<.57
-  const radius=wire?.88:style>.83?1.98:1.52
+  const radius=wire?.8:style>.83?1.79:1.31
   const dx=wide?24.5:23,dy=round?20:17.5
   const bow=(x:number)=>bridge[id]-.0022*(x*x-100)
   const p=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
@@ -34,7 +34,7 @@ export function eyewear(root:T.Group,id:number,identity:string,member:number){
   }
   for(const s of [-1,1]){
     const base=panes.length
-    panes.push(p(s*offset,-2,bow(offset)+1.6))
+    panes.push(p(s*offset,-2,bow(offset)+2.43))
     const outline=[]
     for(let i=0;i<32;i++){
       const a=i*Math.PI/16
@@ -63,8 +63,8 @@ export function eyewear(root:T.Group,id:number,identity:string,member:number){
   geometry.scale(.001,.001,.001).translate(centre.x,centre.y,centre.z)
   geometry.applyMatrix4(eyes.skeleton.boneInverses[anchor])
   const material=new T.MeshStandardMaterial({
-    color:wire?0xb49b7a:round?0x3c241a:style>.83?0x1a1817:0x4e3730,
-    metalness:wire?.74:.105,roughness:wire?.27:.35,
+    color:wire?0xb49b7a:round?0x663d26:style>.83?0x272425:0x573825,
+    metalness:wire?.74:.17,roughness:wire?.26:.268,
   })
   const frame=new T.Mesh(geometry,material)
   frame.name='spectacles'
@@ -74,7 +74,23 @@ export function eyewear(root:T.Group,id:number,identity:string,member:number){
   glass.computeVertexNormals()
   glass.scale(.001,.001,.001).translate(centre.x,centre.y,centre.z)
   glass.applyMatrix4(eyes.skeleton.boneInverses[anchor])
-  const lenses=new T.Mesh(glass,new T.MeshStandardMaterial({color:0x87a5b2,roughness:.12,
-    transparent:true,metalness:.34,opacity:.108,depthWrite:false}))
+  const pane=new T.MeshStandardMaterial({color:0xa3b7c6,roughness:.148,
+    transparent:true,metalness:.46,opacity:.064,depthWrite:false})
+  pane.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // The coating picks up a desaturated reflection across one side
+      // as the lens turns. Leave the view through its centre clear.
+      vec3 reflected=reflect(-normalize(vViewPosition),normal);
+      float window=reflected.x-.22*reflected.y;
+      float edge=max(.041,fwidth(window));
+      float pane=1.-smoothstep(.067,.158+edge,abs(window-.36));
+      pane+=.54*(1.-smoothstep(.014,.073+edge,abs(window-.59)));
+      float coat=pane*smoothstep(.35,.72,reflected.z)*smoothstep(-.28,.32,reflected.y);
+      outgoingLight+=vec3(.147,.226,.278)*coat;
+      diffuseColor.a+=.116*coat;
+      #include <opaque_fragment>
+    `)
+  }
+  const lenses=new T.Mesh(glass,pane)
   frame.add(lenses)
 }
