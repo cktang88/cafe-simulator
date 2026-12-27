@@ -47,6 +47,7 @@ function HouseSound({game:g,change}:PanelProps){
   const live=g.phase!=='planning'
   const voices=g.house?.sound==='quiet'
   const music=g.house?.music??'soft'
+  const distracted=g.guests.find(q=>q.noiseAt!==undefined)
   const bustle=calls?'Phone calls carry across tables.':
     voices&&noise>=.71&&(queue||prep)?'Groups are quieter. The counter is still busy.':
     voices?'Groups are keeping their voices down.':'Loud groups can send readers home early.'
@@ -74,7 +75,10 @@ function HouseSound({game:g,change}:PanelProps){
       ['soft','Soft','Background music.'],
       ['lively','Lively','Louder music can distract readers.'],
     ]}/>
-    <p className="mix-feedback" aria-live="polite">{recent==='calls'&&g.house?.service!=='takeaway'?
+    <p className="mix-feedback" aria-live="polite">{distracted?
+      distracted.customer+(music==='lively'?' can’t focus. Try softer music.':calls?' can hear the call. Take calls outside.':
+        !voices?' can’t focus. Try quieter voices.':' is waiting for the noise to settle.'):
+      recent==='calls'&&g.house?.service!=='takeaway'?
       g.house?.calls==='outside'?'Callers switch to messages while seated.':'Guests may take calls at their table.':
       recent==='sound'&&g.house?.service!=='takeaway'?bustle:
       music==='lively'?'Louder music can distract readers.':
@@ -110,7 +114,7 @@ function InTheRoom({game:g,go,checkIn,change}:PanelProps){
         {activity.map(q=>{
           const slot=seatSlot(q),action=activityNow(g,q)
           const where=slot<0?'':slotLabel(slot)
-          const detail=q.shortened?'Packing up':action==='laptop'&&hasOutlet(g.decor,q)?'Working by outlet':pastimes[action]
+          const detail=q.shortened?'Packing up':q.noiseAt!==undefined?'Distracted by noise':action==='laptop'&&hasOutlet(g.decor,q)?'Working by outlet':pastimes[action]
           const Mark=q.attention?Check:ArrowRight
           return <button key={q.customer} data-visited={!!q.attention}
               aria-label={(q.attention?'Review visit with ':'Check on ')+q.customer}

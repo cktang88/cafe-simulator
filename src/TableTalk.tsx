@@ -27,7 +27,7 @@ export function TableTalk({g,name,change,close,fromBook}:{fromBook?:boolean;g:Ga
  return <div className="counter-talk table-visit">
    <div className="caller">
      <img loading="lazy" src={guestPhoto(guest.portrait,guest.customer)} alt=""/>
-     <div><span className="eyebrow">{guest.shortened?'Packing up':captions[activity]}</span>
+     <div><span className="eyebrow">{guest.shortened?'Packing up':guest.noiseAt!==undefined?'Distracted by noise':captions[activity]}</span>
        <h2 id="counter-speaker">{name}{guest.party>1?' + '+(guest.party-1):''}</h2></div>
    </div>
    <blockquote aria-live="polite">“{line}”</blockquote>

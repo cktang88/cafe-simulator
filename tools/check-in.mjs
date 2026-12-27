@@ -201,6 +201,49 @@ try{
     await action('Close panel').click()
     await page.waitForFunction(held=>JSON.parse(localStorage.getItem('cafedays.state.v1')).game.time>held,start)
   }
+  if(!live){
+    // A brief noisy patch is still reversible after a reload. Use the
+    // speakers to quiet the room before the reader decides to go.
+    const rush=createGame(7)
+    setHouse(rush,{service:'here'})
+    openDay(rush)
+    const order=rush.orders[0]
+    order.activity='read'
+    startOrder(rush,order.id)
+    finishOrder(rush,order.id,1)
+    serveOrder(rush,order.id)
+    const reader=rush.guests[0]
+    const score=rush.today.ratings[0]
+    rush.guests.push(...['Rowan','Milan'].map((customer,i)=>({
+      customer,portrait:i,activity:'chat',party:i?2:3,until:rush.time+45,
+    })))
+    setHouse(rush,{music:'lively'})
+    assert.ok(reader.noiseAt&&validateGame(rush))
+    await page.addInitScript(game=>localStorage.setItem('cafedays.state.v1',JSON.stringify({stage:'play',game})),rush)
+    await page.reload()
+    await first()
+    await visit(reader).waitFor()
+    assert.match(await visit(reader).getAttribute('aria-description'),/Distracted by noise/)
+    const note=page.locator('.house-mix .mix-feedback')
+    assert.match(await note.innerText(),/softer music/)
+    for(const [width,height] of [[1200,720],[360,680],[568,320]]){
+      await page.setViewportSize({width,height})
+      await note.scrollIntoViewIfNeeded()
+      await shot('noise-'+width)
+    }
+    await visit(reader).click()
+    assert.equal(await action('Offer pastry').count(),0)
+    await page.locator('.table-visit').getByText('Distracted by noise',{exact:true}).waitFor()
+    await shot('distracted')
+    await page.keyboard.press('Escape')
+    await page.getByRole('group',{name:'Music'}).getByRole('button',{name:'Soft'}).click()
+    assert.doesNotMatch(await visit(reader).getAttribute('aria-description'),/Distracted by noise/)
+    const calm=await saved()
+    assert.equal(calm.guests[0].noiseAt,undefined)
+    assert.equal(calm.guests[0].until,reader.until)
+    assert.equal(calm.today.ratings[0],score)
+    assert.equal(calm.time,rush.time)
+  }
   assert.deepEqual(errors,[])
   console.log('All parties accessible. Water, conversation, volume, pastry, return focus, clock and single-visit limits passed.',layout.length,live?'live WebGL view.':'fallback sizes.')
 }finally{
