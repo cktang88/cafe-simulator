@@ -223,6 +223,40 @@ try{
         }
         rows.push(row)
       }
+      // A selected, paid ticket is still in the crowd. Both the regular
+      // phone reader and the guest who missed a name call should look at
+      // the handset. They put it away when called and meet the new lens.
+      root.position.set(0,0,0)
+      root.rotation.y=0
+      const owner=u.clone().set(-.31,1.62,1.52)
+      const face=root.getObjectByName('actor_head')
+      const weight=name=>face.morphTargetInfluences[face.morphTargetDictionary[name]]
+      const row={id,readingPaid:0,heard:false,back:0,heldBend:0,reply:0}
+      Object.assign(root.userData,{customer:'Ian',main:true,waitingPhone:true,ownerPoint:owner,atTill:true})
+      for(let i=0;i<138;i++){
+        if(i===111)Object.assign(root.userData,{waitingPhone:false,ready:true})
+        person.update(.05,false,i<10)
+        root.updateMatrixWorld(true)
+        const device=root.getObjectByName('line-phone')
+        if(i>14&&i<111&&device?.visible&&aimError(point(device))<9&&weight('aa')<.001)row.readingPaid++
+        if(i>130&&!device?.visible&&aimError(owner)<4)row.heard=true
+      }
+      // Capture a real speaking pose, then reframe without advancing
+      // the game clock. A half spoken vowel or a limp offering hand
+      // would otherwise last for the entire pause.
+      Object.assign(root.userData,{customer:'Jane',ready:false,checking:true,holdPose:false})
+      for(let i=0;i<60;i++){
+        person.update(.05,false,true)
+        const hand=point(arm[0][2])
+        if(i>6)row.heldBend=Math.max(row.heldBend,ang(...arm[0].slice(1)))
+        if(i<21)row.reply=Math.max(row.reply,hand.y)
+        if(i>36)row.back=Math.max(row.back,hand.y)
+      }
+      root.userData.holdPose=true
+      person.update(0,false,false)
+      row.voicing=weight('aa')+weight('oh')
+      row.hands=point(arm[0][3]).distanceTo(point(arm[1][3]))
+      rows.push(row)
       person.dispose()
     }
     return rows
@@ -245,6 +279,12 @@ try{
     })))
   for(const row of rows){
     const reason=JSON.stringify(row)
+    if('readingPaid' in row){
+      assert(row.readingPaid>68&&row.heard,reason)
+      assert(row.voicing<.001&&row.hands<.052&&row.hands>.034,reason)
+      assert(row.heldBend<30&&row.reply>1.09&&row.back<.99,reason)
+      continue
+    }
     if('clasp' in row){
       assert(row.bend<65 && row.slip<.16,reason)
       if(row.clasp)assert(row.near>.034 && row.far<.052,reason)

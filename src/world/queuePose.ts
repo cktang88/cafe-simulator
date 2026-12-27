@@ -14,7 +14,7 @@ const {sin,cos}=Math
 const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 type Waiting=TableMoment & {
   customer?:string; activity?:string; task?:string; patience?:number; ready?:boolean; checking?:boolean; speech?:number
-  cupGlance?:number; holdPose?:boolean; atTill?:boolean
+  cupGlance?:number; holdPose?:boolean; atTill?:boolean; waitingPhone?:boolean
 }
 
 function wristwatch(bone:T.Object3D,rig:string){
@@ -138,9 +138,9 @@ export function queuePose(actor:T.Group,rig:string,id:number){
       // Lead with the lower wrist, leaving space as the fingers pass.
       if(clasp>.001){
         const front=(tall?.224:.176)+Math.max(0,ease)
-        target.set(s*(forward?.061:.079)+shift,1.057+lift+.024*(habit-.5)+(forward?.016:0),
+        target.set(s*(forward?.061:.079)+shift,1.028+lift+.034*(habit-.5)+(forward?.016:0),
           front+(forward?(tall?.056:.049):0))
-        pole.lerp(local.set(1.37*s,-.352,-.229),clasp)
+        pole.lerp(local.set(.89*s,-.56,-.476),clasp)
         hand.slerp(forward?over:under,clasp)
         goal.lerp(target,clasp)
         if(forward)goal.z+=.132*clasp*(1-clasp)
@@ -213,7 +213,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
         }
       }
       untwist(weight,i===1&&call>.02)
-      const hold=shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold+(forward?.101:0)*pocket
+      const hold=shape==='rest'?.45+.18*habit+(forward?.34:.08)*fold+(forward?.101:0)*pocket+.284*clasp
         :shape==='chat'?(.45+.18*habit)*(1-emphasis)
           +emphasis*(tone==='reserved'?.66:.39)*(1-issue)*(1-.91*inflection):0
       curl(weight,shape,time,hold,0,forward?pocket:0,thumb)
@@ -278,14 +278,17 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const waiting=!data.main&&!data.ready&&!data.checking&&!data.reply
     wait=waiting&&waitingHere?wait+dt:0
     const hurry=tone==='brisk'||(data.patience??1)<.36
-    const mobile=waiting&&!hurry&&habit<(tone==='reserved'?.61:tone==='easygoing'?.335:.08)
+    // A paid guest may still be reading when their ticket is selected.
+    // Keep the phone in their hand until the name call gets through.
+    const readingOrder=data.waitingPhone&&!data.ready&&!data.reply&&!data.checking
+    const mobile=readingOrder||waiting&&!hurry&&habit<(tone==='reserved'?.61:tone==='easygoing'?.335:.08)
     const quiet=waiting&&!hurry&&!mobile
     const together=quiet&&(tone==='particular'||tone==='reserved'||habit>.75)
-    const checkTime=hurry&&!data.ready&&!data.reply&&!data.checking
+    const checkTime=hurry&&!mobile&&!data.ready&&!data.reply&&!data.checking
       ?smoothstep(sin(time*.93+phase),.34,.81):0
     const talk=data.replyStrength??0
     const engaged=data.reply==='chat'&&data.engaged
-    const present=data.main&&!data.ready
+    const present=data.main&&!data.ready&&!readingOrder
     // Give the order a single primary gesture. A longer conversation
     // can have a second point, separated by an actual rest. A quick
     // acknowledgement or declined invitation gets a nod instead.
@@ -308,13 +311,13 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     const released=smoothstep(rest,14.8,15.37)*(1-smoothstep(rest,17.2+pace,17.8+pace))
     // A regular has a preferred stance, including which hand rests on
     // top. Separate it from their level of impatience and phone use.
-    fold=step(fold,together&&pace>=.36&&pace<.81?1-released:0)
-    clasp=step(clasp,together&&pace<.36?1-released:0)
-    speak=step(speak,(1-check)*Math.max(issue,data.reply?engaged?talk:0:speaking))
     const listening=present&&data.atTill&&voice<.024&&!talk&&check<.01
     listen=listening?listen+dt:0
-    const atRest=listening&&pace>.53&&(data.holdPose||listen>2.1+habit)
-    pocket=step(pocket,atRest?1:quiet&&pace>=.81?1-released:0)
+    const atRest=listening&&(data.holdPose||listen>1.63+habit)
+    fold=step(fold,atRest&&pace<.24?1:together&&pace>=.36&&pace<.81?1-released:0)
+    clasp=step(clasp,atRest&&pace>.53?1:together&&pace<.36?1-released:0)
+    pocket=step(pocket,quiet&&pace>=.81?1-released:0)
+    speak=step(speak,(1-check)*Math.max(issue,data.reply?engaged?talk:0:speaking))
 
     const t=time+phase
     // Sway above planted feet and let the recorded hips keep their own
@@ -324,7 +327,7 @@ export function queuePose(actor:T.Group,rig:string,id:number){
     shift=.305*sway
     spine.rotateY(weight*sway)
     shoulders.rotateX(weight*(.053*sin(.627*t)+turn*(1-.52*fold-.65*clasp)*(1-.82*call)+.084*speak*dominant-.107*call))
-    const glanceUp=smoothstep(sin(t*(.812+.403*pace)),.72,.984)
+    const glanceUp=smoothstep(sin(t*(.812+.403*pace)),readingOrder?.944:.72,.984)
     if(call>.001){
       // Lower the phone with the wrist when looking back at the line.
       const drop=.087*glanceUp

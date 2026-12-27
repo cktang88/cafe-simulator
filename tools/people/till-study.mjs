@@ -1,7 +1,7 @@
 // Exercise the real counter poses, lighting and cameras without loading a shop.
 // OUT=frames/poses FAST=1 node tools/people/till-study.mjs 5:Ethan 2:Nia 4:Eli
 // FAST=1 MODE=pickup node tools/people/till-study.mjs 5:Ethan:18:5:remake 5:Ethan:18:2
-// MODE=exchange FIELD=1 node tools/people/till-study.mjs 1:Jane:10:1 1:Jane:10:1:held 1:Jane:26:1:chat
+// MODE=exchange FIELD=1 node tools/people/till-study.mjs 1:Jane:10:1 1:Jane:10:1:held 1:Jane:26:1:chat 4:Ian:28:0:phone
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {strict as assert} from 'node:assert'
@@ -86,6 +86,7 @@ try{
         talk.frame(name,1120,666,false)
         camera.setViewOffset(size,size,0,size*.118,size,size)
         data.atTill=true
+        if(remedy==='phone')Object.assign(data,{checking:false,waitingPhone:true})
         if(['chat','declined','quick','confirm'].includes(remedy)){
           data.reply=remedy==='declined'?'chat':remedy
           data.engaged=remedy==='chat'

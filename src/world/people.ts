@@ -478,6 +478,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     if (done) return
     age += dt
     step = T.MathUtils.damp(step, walking && role !== 'seated' ? 1 : 0, 14, dt)
+    if(root.userData.waitingPhone&&!root.userData.reply)talking=false
     // A paused refocus can land in the middle of a syllable and show it
     // for several seconds. Settle the lips and arm together for listening.
     speech = !dt && !talking && root.userData.holdPose ? 0 :
