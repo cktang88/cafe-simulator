@@ -10,7 +10,7 @@ import {barBatch,barBlocker,barStage,takeLine} from './sim/barFlow'
 import {ownerMinutes} from './sim/tasting'
 import {guestPhoto} from './guestPhoto'
 import {useState,useEffect,useLayoutEffect,useRef,type ReactNode} from 'react'
-import {FastForward,Layers,BookMarked,MessageCircleWarning,SwatchBook,Footprints,Armchair,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandPlatter,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils,Wrench,X} from 'lucide-react'
+import {ScanEye,FastForward,Layers,BookMarked,MessageCircleWarning,SwatchBook,Footprints,Armchair,ArrowLeft,ArrowRight,BellRing,BookOpen,Boxes,Check,ChevronRight,CircleHelp,Cloud,CloudRain,Coffee,Croissant,DoorOpen,HandPlatter,Leaf,NotebookTabs, Pause,Play,ReceiptText, ShoppingBag,Snowflake, Sparkles, Star,Store,Sun,SunMedium,Users,Utensils,Wrench,X} from 'lucide-react'
 import {Logo,ProductArt} from './Art'
 import {formatTime,money,weekday,onDuty,occupied,seats,dismissOrder,orderBlocker,ownerUntil,type Game,type Order} from './sim'
 import {tabs} from './menus'
@@ -385,10 +385,13 @@ export function Floor(props:Props){
  }
  const work=room==='kitchen'?'bakery':room==='stock'?'stock':'menu'
  const sceneName=rooms.find(([key])=>key===room)![1]
+ const [watch,setWatch]=useState(false)
+ const service=floor&&(g.phase==='open'||g.phase==='closing')
  const [explore,walk]=useState(false)
  const [spot,aimAt]=useState<Spot|null>(null)
  const [unavailable,offline]=useState(false)
  const [seen,acknowledge]=useState(false)
+ useEffect(()=>{if(!service||unavailable||explore)setWatch(false)},[service,unavailable,explore])
  useEffect(()=>{if(unavailable)walk(false);else acknowledge(false)},[unavailable])
  useEffect(()=>{if(unavailable&&props.opening)props.entered()},[unavailable,props.opening])
  useEffect(()=>{if(g.phase==='report'||back)walk(false)},[g.phase,back])
@@ -415,6 +418,12 @@ export function Floor(props:Props){
      if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.repeat||props.tab||back||document.querySelector('.overlay,.hands,.tasting-book[open]')||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
      if(e.key==='Escape'&&explore){walk(false);e.stopImmediatePropagation();return}
      if(explore)return
+     if(watch&&e.key==='Escape'){setWatch(false);e.stopImmediatePropagation();return}
+     if(service&&!unavailable&&e.code==='KeyV'&&!e.shiftKey){
+       e.preventDefault()
+       setWatch(active=>!active)
+       return
+     }
      if(floor&&o&&g.orders.length>1&&(e.key==='ArrowDown'||e.key==='ArrowUp')){
        const target=e.target instanceof HTMLElement?e.target:null
        if(target?.closest('.ticket-lines,[contenteditable],textarea'))return
@@ -462,10 +471,10 @@ export function Floor(props:Props){
    }
    window.addEventListener('keydown',key,true)
    return ()=>window.removeEventListener('keydown',key,true)
- },[explore,planning,props.tab,props.call,props.batch,props.handoff,props.take,tray,line,go,back,unavailable,floor,o,position,g.orders.length])
+ },[watch,service,explore,planning,props.tab,props.call,props.batch,props.handoff,props.take,tray,line,go,back,unavailable,floor,o,position,g.orders.length])
  // Mount the shop as soon as the owner signs the lease. The setup
  // book obscures controls and the simulation stays in planning.
- const world=<World onGuest={props.opening?id=>{if(id===props.opening)props.entered()}:undefined} speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
+ const world=<World watch={watch&&service&&!props.opening} onGuest={props.opening?id=>{if(id===props.opening)props.entered()}:undefined} speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
  if(props.setup)return <div className="floor setup-view">{world}</div>
  return <div className={'floor '+(planning?'planning':'service')+(!floor?' away':'')}>
  {world}
@@ -503,6 +512,10 @@ export function Floor(props:Props){
  </header>
  {!back&&<div className="side-tools">
  {planning&&<button className="open-studio" aria-label="Design studio" title="Design studio (D)" onClick={()=>go('studio')}><SwatchBook size={20}/><span>Design</span></button>}
+ {service&&!unavailable&&<button className="watch-bar" aria-pressed={watch} aria-label="Watch bar" aria-keyshortcuts="V"
+   title={watch?'Back to counter (V or Esc)':'Watch the active station (V)'} onClick={()=>setWatch(!watch)}>
+   {watch?<ArrowLeft size={18}/>:<ScanEye size={19}/>}<span>{watch?'Counter':'Watch bar'}</span>
+ </button>}
  <button aria-label="Walk around" title={unavailable?"Walking requires WebGL 2":"Walk around (W)"} disabled={unavailable} onClick={()=>walk(true)}><Footprints size={19}/>{planning&&<span>Walk</span>}</button>
  <button title="How to play (H)" aria-label="How to play" onClick={()=>show('guide')}><CircleHelp size={19}/>{planning&&floor&&g.day===1&&!action&&<span className="pocket-guide">First shift guide</span>}</button>
  <button title="Shift journal (J)" aria-label="Shift journal" onClick={()=>show('journal')}><NotebookTabs size={19}/></button>

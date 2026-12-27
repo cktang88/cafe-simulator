@@ -52,7 +52,7 @@ export function background(canvas:HTMLCanvasElement,current:()=>Properties,fallb
       const newZone=view==='stock'||view==='kitchen'?view:'shop'
       const stamp=roomSignature(p)
       const frame=framing(p.g,p)
-      const key=JSON.stringify([frame.view,frame.focus?.bay,frame.focus?.item,(frame.focus?.tray??-1)>=0,frame.explore,frame.speaker])
+      const key=JSON.stringify([frame.view,frame.focus?.bay,frame.focus?.item,(frame.focus?.tray??-1)>=0,frame.explore,frame.speaker,frame.watch])
       if(zone!==newZone||setting!==stamp||position!==key){
         ++id
         position=key
@@ -134,6 +134,7 @@ export function background(canvas:HTMLCanvasElement,current:()=>Properties,fallb
         canvas.dataset.view=r.view
         canvas.dataset.speaker=r.speaker
         canvas.dataset.bay=r.bay
+        canvas.dataset.station=r.station
         if(canvas.hasAttribute('aria-busy'))canvas.removeAttribute('aria-busy')
         if(!canvas.classList.contains('shown')){
           canvas.classList.add('shown')

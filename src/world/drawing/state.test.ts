@@ -68,3 +68,18 @@ test('the background shop sees the same visitors over busy service and morning c
     nextDay(g)
   }
 })
+
+test('watching the selected drink crosses the worker boundary independently of walking',()=>{
+  const g=createGame(42)
+  openDay(g)
+  const p={view:'floor' as const,speed:1,paused:true,explore:false,watch:true,ticket:g.orders[0],backFocus:null}
+  const frame=structuredClone(framing(g,p))
+  const copy=subscriber()(structuredClone(publisher()(g)))
+  const bound=bind(copy,frame,undefined,undefined)
+  assert.equal(bound.watch,true)
+  assert.equal(bound.ticket,copy.orders[0])
+  assert.equal(bound.explore,false)
+  assert.equal(bound.view,'floor')
+  assert(!('watch' in copy))
+  assert.equal(framing(g,{...p,watch:false}).watch,false)
+})

@@ -159,10 +159,10 @@ function LocalWorld(props:WorldProps){
       reduced:()=>matchMedia('(prefers-reduced-motion: reduce)').matches,
       controls:(l,v,boxes,active)=>walk(el,l.camera,v,boxes,active),
       sound,spot:target=>current.current.onSpot(target),borrowed:()=>!!offer?.borrowed,
-      reveal(v,speaker,bay,_id,guest){
+      reveal(v,speaker,bay,_id,guest,station){
         if(guest)current.current.onGuest?.(guest)
         if(!el.classList.contains('shown'))current.current.setUnavailable(false)
-        el.classList.add('shown');el.dataset.view=v;el.dataset.bay=bay
+        el.classList.add('shown');el.dataset.view=v;el.dataset.bay=bay;el.dataset.station=station
         if(el.dataset.speaker!==speaker)el.dataset.speaker=speaker
         offer??=offerRenderer(l,display.resume)
       },

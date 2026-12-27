@@ -466,3 +466,14 @@
 @media(max-width:380px){
  .shift-status>span:last-child{display:none}
 }
+
+/* Keep the station switch beside Walk, with room for the clock and the
+   ticket rail on narrow phones. The arrow always returns to the till. */
+.side-tools .watch-bar{gap:6px;color:var(--light)}
+.side-tools .watch-bar[aria-pressed=true]{color:var(--amber)}
+@media(min-width:921px) and (min-height:561px){
+ .side-tools .watch-bar{font-weight:660}
+}
+@media(max-width:920px){
+ .side-tools .watch-bar span{display:none}
+}

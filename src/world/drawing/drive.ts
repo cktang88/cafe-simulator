@@ -7,6 +7,7 @@ import type {sound as audio} from '../../audio'
 import type {ShowMovement} from '../walkRender/view'
 import {aim,type View} from '../room'
 import {conversationView} from '../conversationView'
+import {serviceView,watchService} from '../serviceView'
 import {lookAlongPass,passLens,passEyeX,pickupMark,pickupSide} from '../orderView'
 import {makePicker,type Spot} from '../places'
 import {focusBack} from '../backView'
@@ -27,7 +28,7 @@ export interface DrawingHost {
   spot:(target:Spot|null)=>void
   // Capture identity at submission, before either fence has signaled.
   request?:()=>number
-  reveal:(view:View,speaker:string,bay:string,request:number,guest?:string)=>void
+  reveal:(view:View,speaker:string,bay:string,request:number,guest:string|undefined,station:string)=>void
   failure:(err:unknown)=>void
   film?:ShowMovement
 }
@@ -52,12 +53,12 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
   let shadows=true,walking=false,settle=0
   let swap=false,pendingActors=false
   let firstPaint:(()=>void)|undefined
-  let requested=-1,presented=-1,presentedView='',presentedSpeaker='',presentedBay=''
+  let requested=-1,presented=-1,presentedView='',presentedSpeaker='',presentedBay='',presentedStation=''
   const travel=walkingVisit(l,()=>{refresh=true},()=>!dead&&!host.borrowed()&&onFoot(),undefined,host.film)
   const tick=(ms:number)=>{
     if(dead)return
     raf=requestAnimationFrame(draw)
-    const {speed,paused,ticket:o,view:v,explore:free}=host.frame()
+    const {speed,paused,ticket:o,view:v,explore:free,watch,speaker}=host.frame()
     if(w!==host.width()||h!==host.height())resized=true
     const active=onFoot()
     if(!free||host.hidden())travel.leave()
@@ -90,12 +91,18 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       if(!free)lastView=''
       else {l.camera.fov=l.camera.aspect<1?79:65;l.camera.updateProjectionMatrix()}
     }
-    const aside=!free&&v==='floor'&&!!o&&pickupSide(l.actors,o.customer)
-    const pass=!free&&v==='floor'&&o?.status==='ready'&&lookAlongPass(l.actors,o.customer)
-    const newView=[v,!free&&!!o,aside,pass&&o?.id,free,JSON.stringify(host.frame().backFocus)].join()
+    // Sync the assignment before choosing the shot. Only a station change
+    // needs new background depth. Cup and guest changes stay in the live pass.
+    r.sync(o)
+    const counter=!free&&v==='floor'
+    const station=counter&&watch&&!speaker?serviceView(g,o,r.duty):''
+    const aside=counter&&!station&&!!o&&pickupSide(l.actors,o.customer)
+    const pass=counter&&!station&&o?.status==='ready'&&lookAlongPass(l.actors,o.customer)
+    const newView=station?'watch/'+station:[v,!free&&!!o,aside,pass&&o?.id,free,JSON.stringify(host.frame().backFocus)].join()
     if(lastView!==newView){
       conversation.restore()
       aim(l,v,!free&&!!o,w,h)
+      if(station)watchService(l,station,w,h)
       if(aside)l.camera.position.x+=pickupMark.x
       if(pass){
         const eye=l.camera.position
@@ -128,7 +135,6 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       travel.relight()
       lit=bucket;refresh=shadows=true
     }
-    const speaker=host.frame().speaker
     if(conversation.frame(speaker,w,h,free))refresh=true
     const moved=controls.step()
     if(moved){refresh=true;settle=ms+(fast?450:260)}
@@ -136,7 +142,6 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     const quick=active&&(moved||ms<settle)
     if(r.syncDisplays()){l.forgetRoom();travel.leave();refresh=shadows=true}
     if(active)travel.enter()
-    r.sync(o)
     const moving=r.animate(dt,!paused,speed,speaker,refresh)||pendingActors
     if(entrance)sound.watchDoor(entrance.rotation.y,!paused&&speed<=2)
     // Pan around the actual view, including the angle used for a table
@@ -177,7 +182,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     // Present its cached frame to acknowledge the latest request as well.
     const bay=host.frame().backFocus?.bay??''
     const speaking=conversation.speaker
-    const transition=!shown||request!==presented||v!==presentedView||speaking!==presentedSpeaker||bay!==presentedBay
+    const transition=!shown||request!==presented||v!==presentedView||speaking!==presentedSpeaker||bay!==presentedBay||station!==presentedStation
     if(refresh||moving||drops||request!==requested){
       requested=request
       // On a CPU renderer presenting a long command queue can stall
@@ -202,9 +207,9 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       const guest=o&&l.actors.children.some(a=>a.visible&&a.userData.customer===o.customer&&
         a.userData.member===0)?o.id:undefined
       const reveal=()=>{
-        host.reveal(v,speaking,bay,request,guest)
+        host.reveal(v,speaking,bay,request,guest,station)
         shown=true
-        presented=request;presentedView=v;presentedSpeaker=speaking;presentedBay=bay
+        presented=request;presentedView=v;presentedSpeaker=speaking;presentedBay=bay;presentedStation=station
       }
       if(defer){
         const present=()=>{
