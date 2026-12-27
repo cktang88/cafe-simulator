@@ -110,7 +110,7 @@ try{
     }
     floor.clear()
     floor.add(stand)
-    const service=casework?null:rear||step?.tool==='assemble'?liveTea(l.actors,g,teaX,teaY,teaZ):liveBar(l.actors,g,barX,barY)
+    const service=casework?null:rear||step?.tool==='assemble'?liveTea(l.actors,g,teaX,teaY,teaZ,()=>job.work==='mix'):liveBar(l.actors,g,barX,barY)
     service?.sync()
     if(!staff.has(id))staff.set(id,await makePerson(id,'staff'))
     const person=staff.get(id),root=person.root
