@@ -1,6 +1,7 @@
 import {liveAssets,asset} from '../paint'
 import * as T from 'three'
 import {environment} from './build'
+import {unpackProbe} from './probePack'
 
 // Browser views share one upload from the title screen through service and
 // prep. Native and software material programs can both sample these mips.
@@ -25,21 +26,32 @@ async function loadProbe(){
   return decodeProbe(new Uint8Array(await new Response(stream).arrayBuffer()))
 }
 export function decodeProbe(bytes:Uint8Array){
-  return decodeCube(bytes,256)
+  return decodeCube(unpackProbe(bytes,8*(256*256*4-64)),256)
 }
 export function decodeCube(bytes:Uint8Array,size:64|256){
   const levels=Math.log2(size)-2
   if(bytes.length!==8*(size*size*4-64))throw Error('Incomplete reflection probe')
   let i=0
-  const power=Array.from({length:256},(_,i)=>2**(i-127)/255)
+  // A single exponent can recur across thousands of neighboring texels.
+  // Convert each of its 256 mantissas once for all six faces.
+  const colors:Uint16Array[]=[]
+  function palette(e:number){
+    const scale=2**(e-127)/255
+    const values=new Uint16Array(256)
+    for(let i=0;i<256;i++)values[i]=T.DataUtils.toHalfFloat(Math.min(i*scale,65504))
+    return values
+  }
   const faces=Array.from({length:6},()=>({
     width:size,height:size,
     mipmaps:Array.from({length:levels},(_,level)=>{
       const w=size>>level
       const data=new Uint16Array(w*w*4)
       for(let j=0;j<data.length;j+=4,i+=4){
-        const scale=power[bytes[i+3]]
-        for(let k=0;k<3;k++)data[j+k]=T.DataUtils.toHalfFloat(bytes[i+k]*scale)
+        const exponent=bytes[i+3]
+        const row=colors[exponent]??=palette(exponent)
+        data[j]=row[bytes[i]]
+        data[j+1]=row[bytes[i+1]]
+        data[j+2]=row[bytes[i+2]]
         data[j+3]=0x3c00
       }
       return {width:w,height:w,data}

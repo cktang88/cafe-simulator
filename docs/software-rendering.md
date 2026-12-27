@@ -2,6 +2,8 @@
 
 The café, studio and prep viewport can share the same prefiltered lighting as the opening screen. A browser downloads one compressed cube. If decoding fails, the browser loads the original equirectangular HDR. Headless tools use the HDR.
 
+The packed cube stores red and blue relative to green, then stores byte differences for each color plane and the shared exponent. The loader accepts both the original RGBE bytes and the new RGD1 header. This reduces the cold response body from 1,483,125 bytes to 863,229 bytes while preserving each texel and roughness level. A local static-server check measured savings of 619,403 bytes with HTTP gzip and 619,899 with Brotli quality 5. Regenerate the asset on Node 24 with `node tools/probe.mjs`. Use `node tools/probe.mjs --check` to compare the lighting on matte, metallic and glazed sample spheres against the original HDR.
+
 Install `fast(scene)` after lighting is ready. Its render hooks borrow visible materials during each scene pass and restore the originals immediately afterward. Mesh replacements, color changes, recipe edits and shader hooks survive a redraw. The returned `update()` reads changed lights, fog and environment orientation. Run `dispose()` before releasing the scene.
 
 The shader samples the baked cube directly. For the HDR fallback it integrates diffuse lighting once in spherical harmonics and uses the panorama's mip chain for reflections. It keeps the live sun depth map, vertex lighting, alpha masks, body skinning and facial expressions. It approximates clearcoat and specular response. Cropped room views use six lens samples and three bloom samples. Wide-aperture close-ups keep the full sample count.

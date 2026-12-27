@@ -2,6 +2,7 @@ import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
+import {packProbe} from '../src/world/probePack.ts'
 
 const verify=process.argv.includes('--check')
 const server=await createServer({cacheDir:'node_modules/.vite-probe',server:{port:0,host:'127.0.0.1',watch:null,hmr:false}})
@@ -24,7 +25,7 @@ try{
   }else{
   const data=Buffer.from(result,'base64')
   if(data.length!==2096640)throw Error('Unexpected size '+data.length)
-  const compressed=gzipSync(data,{level:9})
+  const compressed=gzipSync(packProbe(data),{level:9})
   writeFileSync('public/mat/cafe.pmrem',compressed)
   console.log('Packed bytes:',compressed.length)
   }
