@@ -1,3 +1,4 @@
+import {ownerPace} from './ownerShift'
 import {awaitingPickup} from './checkout'
 import {barBlocker,barPlan} from './barFlow'
 import {portionsFor} from './round'
@@ -15,7 +16,7 @@ function replacement(g:Game,o:Order,p:Product,employee?:Employee){
   const station=drinkStation(p)
   const base=bases.find(b=>b.id===p.base)!
   const minutes=base.minutes+(p.topping?.35:0)+(o.modifier==='Extra shot'?.7:0)
-  const pace=employee?(1.94-employee.speed*.011)*(employee.role==='barista'?.7:employee.role==='all-rounder'?.88:1):1
+  const pace=employee?(1.94-employee.speed*.011)*(employee.role==='barista'?.7:employee.role==='all-rounder'?.88:1):ownerPace(g)
   const proficient=employee&&trained(employee,station==='espresso'?'coffee':'drinks')
   const prep=cents(minutes*timeFactor(g,station)*g.delay*pace*(proficient?.88:1))
   const {bar,duration}=barPlan(g,o,employee?.id??'player',prep,true)

@@ -1,3 +1,4 @@
+import {ownerLoad} from './ownerShift'
 import {shiftStart} from './callOut'
 import {steadyHours} from './relief'
 import {trained} from './coaching'
@@ -145,7 +146,7 @@ export function quickConcern(g:Game,o:Order,p:Product,exacting:boolean):Concern|
   const worn=1-g.equipment[drinkStation(p)].condition/100
   const rush=Math.min(5,g.orders.filter(q=>q!==o&&q.status!=='ready').length)
   const hours=(g.time-g.openHour*60)/60
-  const fatigue=Math.max(0,Math.min(5,hours-6))
+  const fatigue=hours<3?0:Math.max(0,Math.min(10,ownerLoad(g)-6))
   const rehearsed=g.today.tasting?.[drinkStation(p)]===p.id&&hours<2
   const chance=(.003+.005*rush+.035*worn*worn+.003*fatigue)*(exacting?1.72:1)*
     (o.reply==='confirm'?.4:1)*(rehearsed?.52:1)

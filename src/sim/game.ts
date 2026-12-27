@@ -1,3 +1,4 @@
+import {ownerShift} from './ownerShift'
 import {carryDeliveries,nextDelivery,receiveDue} from './deliveries'
 import {hourArrival,oneHour,rememberHour} from './hourClock'
 import {atRegister,collectAt,repeatAt} from './checkout'
@@ -122,6 +123,8 @@ function settle(g: Game): void {
   spend(g,'rent',RENT)
   spend(g,'wages',wages)
   recordAttendance(g)
+  leaveTables(g,true)
+  g.today.ownerShift=ownerShift(g)
   for(const e of g.staff)if(e.extended){
     e.endHour--
     delete e.extended
@@ -136,7 +139,6 @@ function settle(g: Game): void {
   if (g.budget && spending(g.today) > g.budget) {
     log(g, `Spending exceeded today's target by ${money(spending(g.today) - g.budget)}.`, 'loss')
   }
-  leaveTables(g,true)
   for (const product of g.products) restoreSpecial(product,g.day)
   g.phase = 'report'
   g.history.push(g.today)

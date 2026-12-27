@@ -245,6 +245,7 @@ export interface FeaturedHour {
 
 export interface Ledger {
   featured?: FeaturedHour
+  ownerShift?: import('./ownerShift').OwnerShift
   power?: number // extra utility charges included in other
   lastCall?: number // time the owner closed the doors early
   referral?: import('./referrals').Referral

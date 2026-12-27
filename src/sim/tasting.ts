@@ -1,3 +1,4 @@
+import {ownerPace} from './ownerShift'
 import {groupMinutes} from './round'
 import {MAX_SPECIALS} from './catalog'
 import {seats} from './business'
@@ -21,7 +22,10 @@ export function tunedUntil(g:Game){
 // accompanying pastries, altered recipes and the crew keep normal timing.
 export function ownerMinutes(g:Game,o:Order) {
   const tasting=g.today.tasting
-  if(!tasting||g.time>=tunedUntil(g))return o.duration
+  if(!tasting||g.time>=tunedUntil(g)){
+    const pace=ownerPace(g)
+    return pace===1?o.duration:cents(o.duration*pace)
+  }
   if(o.items[0].qty<o.party){
     const normal=groupMinutes(g,o)
     return cents(o.duration*groupMinutes(g,o,tasting)/normal)

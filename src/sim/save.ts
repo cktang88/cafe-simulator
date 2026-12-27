@@ -205,8 +205,18 @@ function validHour(g:Game,l:Ledger){
   return g.phase!=='open'||g.time<=h.end
 }
 
+function validOwnerShift(g:Game,l:Ledger){
+  const shift=l.ownerShift
+  if(shift===undefined)return true
+  if(!plain(shift)||!integer(shift.from/60,MIN_HOUR,MAX_HOUR-1)||
+    !numeric(shift.until,shift.from,MAX_HOUR*60+100))return false
+  const elapsed=Math.round(shift.until-shift.from)
+  if(!integer(shift.solo,0,elapsed)||!integer(shift.work,shift.solo,elapsed))return false
+  return l.day<g.day||g.phase==='report'&&shift.from===g.openHour*60&&shift.until===g.time
+}
+
 function validLedger(g: Game, l: Ledger, day: number): boolean {
-  return plain(l) && l.day === day && validHour(g,l) && validReferral(g,l) && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
+  return plain(l) && l.day === day && validOwnerShift(g,l) && validHour(g,l) && validReferral(g,l) && validCover(g,l) && validLeave(g,l) && integer(l.served,0,10000) && integer(l.lost,0,10000) &&
     (l.power===undefined||dollars(l.power,.01,Math.min(l.other,(MAX_HOUR-MIN_HOUR-includedHours)*utilityRate))&&
       (day<g.day||g.phase==='report'&&l.power===utilities(g)))&&
     (l.lastCall===undefined||numeric(l.lastCall,MIN_HOUR*60,MAX_HOUR*60)&&
