@@ -26,6 +26,8 @@ If you took no orders, the box starts unchecked. If you worked alongside the tea
 
 The box appears after a staffed hour with enough orders to judge the pace and a gap in the schedule. If visitors timed out or you turned someone away, choose **Keep playing** to take the remaining orders yourself.
 
+With a teammate on duty, pick **Team → My role → Specials** or **Requests** for first choice of those tickets. After a busy enough hour without missed orders, the forecast follows which ones you took and how soon you used **Pass to team**. If you always let Jo handle the regulars, you can keep making the specials. Once Jo clocks out, covering the till includes every kind of order.
+
 ## How later service works
 
 1. Estimate traffic for each open hour from day of week, street activity, reputation, weather, promotions and the board. Give the live hour the daily average. Adjust the remaining hours proportionally so a 5 AM opening does not add a second morning rush. A little jitter and some closely spaced pairs preserve lulls and simultaneous orders.
