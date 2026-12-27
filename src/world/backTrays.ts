@@ -3,14 +3,13 @@ import { ovenCapacity } from '../sim/equipment'
 import type { Game } from '../sim/types'
 import { ovenGoods } from './backGoods'
 import { half, type Shop } from './backKit'
-import { rackY, railY, trayPlan, upper } from './backTrayPlan'
+import { bakeRise, rackY, railY, trayPlan, upper } from './backTrayPlan'
 import {trayExtension, type BackFocus} from './backView'
 
 function queueKey(g:Game,focus?:BackFocus){
   const baked=g.products.filter(p=>p.category==='bakery' && p.stock>0)
     .map(p=>[p.id,p.stock,p.enabled,p.special,p.flavor,p.topping])
-  const oven=g.batches.map(b=>[b.productId,b.qty,b.readyAt,b.loadedAt,
-    b.loadedAt===undefined ? '' : Math.min(4,Math.floor((g.time-b.loadedAt)*4/(b.readyAt-b.loadedAt)))])
+  const oven=g.batches.map(b=>[b.productId,b.qty,b.readyAt,b.supplierAt,bakeRise(b,g.time)])
   return JSON.stringify([baked,oven,g.equipment.oven.level,focus])
 }
 

@@ -12,6 +12,13 @@ export const rackY = (shelf:number) => .203+shelf*.2648
 export interface BakingTray { product:Product; batch?:Batch; rise:number }
 interface CoolingTray { product:Product; pieces:number }
 
+// Four stages keep warm-up visible without rebuilding the tray each frame.
+// Old saves have only a hand-load timestamp, or none for a quick bake.
+export function bakeRise(batch:Batch,now:number){
+  const start=batch.startedAt??batch.loadedAt
+  return start===undefined?1:Math.max(0,Math.min(1,Math.floor((now-start)*4/(batch.readyAt-start))/4))
+}
+
 /** Keep a tray on its original runners as other batches are pulled. Stable
  * batch objects survive the simulation's filtered queue between ticks. */
 export function trayPlan(g:Game) {
@@ -56,13 +63,9 @@ export function trayPlan(g:Game) {
     for(let i=0;i<8;i++) {
       const batch = loaded[i]
       const product = pastry(batch?.productId)
-      if(!product || !batch) { oven[i]=undefined; continue }
-      // Four stages keep warm-up visible without redrawing the full room
-      // every frame on software renderers.
-      const rise = batch.loadedAt===undefined ? 1 : Math.max(0,Math.min(1,Math.floor(
-        (g.time-batch.loadedAt)*4 / (batch.readyAt-batch.loadedAt)
-      )/4))
-      oven[i]={product,batch,rise}
+      // Keep the booked runners clear until the ingredients reach the shop.
+      if(!product || !batch || batch.supplierAt!==undefined) { oven[i]=undefined; continue }
+      oven[i]={product,batch,rise:bakeRise(batch,g.time)}
     }
     const product=pastry(focus?.item)
     if(main>=0 && staged && product) {

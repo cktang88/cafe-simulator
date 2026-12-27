@@ -27,6 +27,8 @@ function convectionFan(b:Shop) {
   for(let i=0;i<5;i++) b.ring([0,0,.041],.039+i*.025,.003,'chrome',21,0,4)
 }
 
+const baking=(g?:Game)=>g?.batches.some(b=>b.supplierAt===undefined)
+
 function chamber(b:Shop,top:boolean,game?:Game,trays?:TrayMotion) {
   const convection=()=>(game?.equipment.oven.level??2)>0
   const condition=()=>game?.equipment.oven.condition??100
@@ -99,7 +101,7 @@ function chamber(b:Shop,top:boolean,game?:Game,trays?:TrayMotion) {
     b.cyl([-.51,y,.504],.043,.035,'iron',.035,16,[half,0,0])
     b.box([-.504,y+.017,.522],[.006,.029,.003],0xe5d7bf,0,[0,0,-.29])
   }
-  b.indicator(()=>game?.batches.length?0xffffff:0x501304,tint=>
+  b.indicator(()=>baking(game)?0xffffff:0x501304,tint=>
     b.cyl([-.503,-.208,.481],.019,.013,['heat',tint],.019,10,[half,0,0]))
   for (let i=0;i<5;i++) b.box([-.491,-.433+i*.019,.469],[.153,.007,.008],'iron')
   for (const y of [-.314,.314]) {
@@ -129,7 +131,7 @@ export function ovens(b:Shop,game?:Game,trays?:TrayMotion) {
     b.box([0,2.364,.016],[1.284,.083,.864],'steel',.008)
     b.box([0,2.401,.022],[1.23,.025,.825],'chrome',.005)
     b.at([-.503,2.415,.147],-half,()=>pothos(b,[0,0,0],.849,.593))
-    const heat=()=>game?.batches.length?2.15:1.45
+    const heat=()=>baking(game)?2.15:1.45
     const lamp=b.light([-.251,1.238,.124],0xff8226,heat(),1.37)
     b.watch(heat,value=>{lamp.intensity=value})
   })
