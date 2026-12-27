@@ -1,10 +1,9 @@
 import * as T from 'three'
-import {readable} from '../design/contrast'
 import type {Brand} from '../sim'
 import type {Palette} from './interior'
 import {trayOrder} from './retailPlan'
-import {stamp} from './brand'
-import {batch,batchContacts,box,canvasTex,group,lathe,line,plane,random,shade,shape} from './build'
+import {print} from './retailPackaging'
+import {batch,batchContacts,box,group,lathe,line,plane,random,shade,shape} from './build'
 
 // Reusable service supplies occupy unused bays. They carry the shop stamp
 // but no price tags. None are edible or counted as retail inventory.
@@ -13,21 +12,10 @@ export function caseService(parent:T.Group,m:Palette,brand:Brand,tray:Bay){
   const root=group(parent)
   root.name='Pastry supplies'
   const {design:d}=m
-  const ink=readable(d.paper,brand.color)
-  const paper=canvasTex(512,512,c=>{
-    const rand=random(734)
-    c.fillStyle=d.paper
-    c.fillRect(0,0,512,512)
-    c.strokeStyle=d.accent
-    c.lineWidth=4
-    for(const i of [13,21])c.strokeRect(i,i,512-2*i,512-2*i)
-    stamp(c,{...brand,color:ink},256,256,173)
-    c.globalAlpha=.14
-    c.fillStyle='#704012'
-    for(let i=0;i<1900;i++)c.fillRect(rand()*512,rand()*512,1+rand()*4,1)
-  })
-  paper.name='Pastry wrap'
-  const stock=new T.MeshStandardMaterial({map:paper,vertexColors:true,roughness:.81})
+  // Use the same motif, impression and stock as the gift shelf.
+  const stock=print(d,brand,'logo')
+  stock.vertexColors=true
+  stock.map!.name='Pastry wrap'
   function pack(parent:T.Group,x:number,y:number,z:number,w:number,h:number,b:number,tint:string,r=0){
     const o=box(parent,stock,x,y,z,w,h,b,r)
     const {position:p,uv}=o.geometry.attributes
