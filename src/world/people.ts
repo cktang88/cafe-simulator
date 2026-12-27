@@ -14,6 +14,7 @@ import {workPose} from './workPose'
 import {stationPose} from './stationPose'
 import {seatPose} from './seatPose'
 import {guestPose} from './guestPose'
+import {fitGuestBuild} from './guestBuild'
 import {settle} from './guestMotion'
 import {wardrobe} from './wardrobe'
 import {wovenPanels} from './dyes'
@@ -529,6 +530,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
   } : undefined
   const fitLegs = role === 'staff' ? undefined : seatPose(actor, rig, seed)
   const pastime = role==='guest' ? guestPose(root,actor,rig,index,seed) : undefined
+  const stature=role==='guest'?fitGuestBuild(root,actor):undefined
   const animateFace = expression(actor, role, rig, seed, key)
   let age = 0, speech = 0, step = 0, done = false
   const gait=role==='guest'?settle(12):undefined
@@ -589,6 +591,7 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
     pastime?.restore()
     duties?.equipment.restore()
     mixer.update(dt)
+    stature?.(standing)
     if (duties) {
       duties.equipment.capture()
       const mix = duties.mix * planted, brew = duties.brew * planted
