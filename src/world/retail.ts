@@ -52,9 +52,8 @@ export async function retail(m:Palette,g:Game){
     const signature=visibleStock(plan)
     if(previous===signature)return loaded||!!rackLoaded
     previous=signature
-    tickets.print(plan)
     caseGoods.clear()
-    trays(plan)
+    tickets.print(trays(plan))
     caseGoods.draw(g.products)
     stock?.clear()
     rack?.(plan)

@@ -6,6 +6,8 @@ import type {DisplayPlan} from './retailPlan'
 import type {Goods} from './retailGoods'
 import type {Labels} from './retailCards'
 import {barY} from './shop'
+import {counterPlan} from './counterPlan'
+import {cakeStands} from './cakeStand'
 
 // These centers are the six marble trays inside brassCase, not a second case.
 const tray=(i:number)=>({
@@ -61,10 +63,13 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
       labels.mount(root,i,x,y+(guest?.031:.008),end+sign*.015,guest?.92:.79,guest?Math.PI:0,-.19)
     }
   }
+  const fillStands=cakeStands(root,m,goods,paper)
   batch(root)
 
   return (plan:DisplayPlan)=>{
-    plan.trays.forEach((line,i)=>{
+    const {stands,trays}=counterPlan(plan)
+    fillStands(stands)
+    trays.forEach((line,i)=>{
       if(!line || !line.count)return
       const {x,y,z}=tray(i)
       const {product:p,count}=line
@@ -85,5 +90,6 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels){
         })
       }
     })
+    return {...plan,trays}
   }
 }
