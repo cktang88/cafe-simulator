@@ -124,7 +124,7 @@ function cornea(mat: T.MeshStandardMaterial) {
 function complexion(mat: T.MeshStandardMaterial,key:string) {
   const face=mat.name==='head'
   mat.normalScale.multiplyScalar(face?.99:.77)
-  if(face)mat.customProgramCacheKey=()=>'complexion-5'
+  if(face)mat.customProgramCacheKey=()=>'complexion-6'
   mat.onBeforeCompile = shader => {
     const physical = T.ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
@@ -186,7 +186,7 @@ function complexion(mat: T.MeshStandardMaterial,key:string) {
           // The source atlas uses the same nose, lips, temples and ears
           // across the cast. Dye only warm skin within those islands.
           vec2 side=vec2(abs(vMapUv.x-.5),vMapUv.y);
-          vec2 cheek=(side-vec2(.115,.344))*vec2(14.8,23.);
+          vec2 cheek=(side-vec2(.091,.342))*vec2(17.3,22.);
           float flush=exp(-dot(cheek,cheek));
           vec2 mouth=(side-vec2(.0,.407))*vec2(22.,73.);
           float lip=exp(-dot(mouth,mouth))*smoothstep(.07,.29,warmth);
@@ -194,8 +194,24 @@ function complexion(mat: T.MeshStandardMaterial,key:string) {
           float rim=exp(-dot(ear,ear));
           vec2 socket=(side-vec2(.067,.287))*vec2(19.,39.);
           float orbit=exp(-dot(socket,socket));
-          float tint=.74*flush+.91*lip+.72*rim;
-          diffuseColor.rgb*=1.+faceSkin*(vec3(.113,-.096,-.054)*tint-.17*orbit);
+          // The soft tissues gather at the mouth corners and below
+          // the outer eye as the cheeks lift. Keep the narrow contact
+          // shadows attached to the atlas throughout speech and smiles.
+          vec2 pixel=fwidth(side);
+          float cheekLift=mouthDetail.y;
+          float lidArc=side.y-.297+10.*(side.x-.068)*(side.x-.068);
+          float lid=1.-smoothstep(.001,.006+pixel.y,abs(lidArc));
+          lid*=1.-smoothstep(.019,.043,abs(side.x-.068));
+          vec2 corner=(side-vec2(.047,.404))*vec2(104.,87.);
+          float dimple=exp(-dot(corner,corner));
+          float fold=side.x-.049-.48*(side.y-.373)+6.*(side.y-.373)*(side.y-.373);
+          float crease=1.-smoothstep(.001,.009+pixel.x,abs(fold));
+          crease*=smoothstep(.339,.364,side.y)*(1.-smoothstep(.385,.407,side.y));
+          float tint=(.65+.22*cheekLift)*flush+.87*lip+.73*rim;
+          float relief=(.062+.134*cheekLift)*crease+(.126+.19*cheekLift)*dimple
+                       +(.081+.096*cheekLift)*lid+.138*orbit;
+          diffuseColor.rgb*=1.+faceSkin*(vec3(.154,-.108,-.054)*tint
+                                        -vec3(.81,1.02,1.1)*relief);
           // The T-zone catches a stronger reflection than the cheeks and jaw.
           vec2 bridge = (vMapUv - vec2(.5,.298)) * vec2(32.,11.4);
           vec2 forehead = (vMapUv - vec2(.5,.201)) * vec2(8.8,19.);
@@ -214,7 +230,7 @@ function complexion(mat: T.MeshStandardMaterial,key:string) {
         // the shoulder below the film curve but leave faces in shadow alone.
         float sunlit=smoothstep(.23,1.53,brightness);
         float excess=max(0.,brightness-.205);
-        vec3 soft = mix(skin, vec3(brightness), .143+.049*sunlit)
+        vec3 soft = mix(skin, vec3(brightness), .116+.071*sunlit)
           * ((1.+.096*excess)/(1.+1.21*excess));
         // Soft, neutral reflections come from the room's probe. Keep the
         // original normal and specular maps visible across larger areas.
@@ -229,7 +245,13 @@ function complexion(mat: T.MeshStandardMaterial,key:string) {
           // Thin, backlit skin transmits the warm components more strongly.
           float profile = smoothstep(.14,.81,grazing);
           vec3 transmitted = sqrt(max(vec3(.0),skin))*vec3(.123,.027,.012);
-          soft += transmitted*(rim*(.41+profile)+flush*profile*.43);
+          soft += transmitted*(rim*(.45+profile)+flush*profile*.38);
+          // Diffuse light from surrounding tissue softens the terminator
+          // at the cheek and just under the chin. Backscatter grows where
+          // direct light is lost and retains the local pigment.
+          float shade=1.-smoothstep(.018,.165,brightness);
+          soft+=sqrt(max(skin,vec3(0.)))*vec3(.035,.027,.025)*shade;
+          soft+=sheen*(.18*lip+.092*flush)*shadow/(1.+4.*sheen);
           float seam=1.-smoothstep(.0006,.0041+fwidth(vMapUv.y),abs(vMapUv.y-.407));
           soft*=1.-lip*seam*.227;
         #endif
@@ -338,11 +360,11 @@ function faceProfile(scene:T.Group,key:string) {
     const drop=center.y-position.getY(i)
     const depth=center.z-position.getZ(i)
     const width=Math.abs(position.getX(i)-center.x)
-    const band=smooth(drop,.069,.112)*(1-smooth(drop,.137,.194))
+    const band=smooth(drop,.067,.109)*(1-smooth(drop,.124,.198))
     const front=smooth(depth,-.028,.003)*(1-smooth(depth,.074,.122))
     const under=smooth(-normal.getY(i),.01,.77)
     const collar=covered?.53*smooth(drop+.38*width,.123,.216):0
-    const jaw=band*front*(1-smooth(width,.043,.087))*(.39+.32*under)
+    const jaw=band*front*(1-smooth(width,.041,.088))*(.29+.26*under)
     let shadow=jaw+collar*(1-jaw)
     // Some hairstyles share this corner of the atlas with the teeth.
     // Restrict bounce inside the mouth using both UV and skull position.
@@ -355,7 +377,7 @@ function faceProfile(scene:T.Group,key:string) {
     // relative shape keys for speech, broad smiles and eating.
     const seal=(1-smooth(Math.abs(v-(wide?.4037:.4045)),.002,.006))*(1-smooth(width,.013,.021))
     if(seal && Math.abs(u-.5)<.056)position.setY(i,position.getY(i)+(wide?.00062:.00056)*normal.getY(i)*seal)
-    shade.setXYZ(i,1-shadow*.95,1-shadow,1-shadow)
+    shade.setXYZ(i,1-shadow*.91,1-shadow,1-shadow)
   }
   head.geometry.setAttribute('oral',oral)
   head.geometry.setAttribute('color',shade)
