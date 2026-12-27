@@ -13,7 +13,7 @@ import { drinkStation, timeFactor } from './equipment'
 import { freeQty, merge } from './inventory'
 import { available } from './products'
 import { giftDisplay } from './merchandising'
-import { marketShares, priceTolerance, withinReach } from './market'
+import { distinctRecipes, marketShares, priceTolerance, withinReach } from './market'
 import type { Category, Game, Order, Preorder, Product, Visit } from './types'
 
 // A face stays paired with its name when that guest comes back. Prefer fresh
@@ -117,7 +117,7 @@ function officeHour(hour:number){
 // actual recipe. Category weights keep a rack of shirts from drowning out
 // the coffee board. Saturation limits the effect of a single loss leader.
 function board(g:Game){
-  const stocked=g.products.filter(p=>p.enabled&&available(g,p)>0)
+  const stocked=distinctRecipes(g.products.filter(p=>p.enabled&&available(g,p)>0))
   const menu=stocked.filter(withinReach)
   return {stocked,menu}
 }
@@ -439,7 +439,7 @@ export function arrive(g: Game, tutorial = false): void {
   }
   const choice=(p:Product)=>previous?returningChoice(p,previous):''
   const quantity=(p:Product)=>servings(g,p,choice(p))
-  const menu=g.products.filter(p=>p.enabled&&quantity(p)>0)
+  const menu=distinctRecipes(g.products.filter(p=>p.enabled&&quantity(p)>0),previous?.favorite)
   const drinks = menu.filter(p => p.temp)
   const bakes = menu.filter(p => p.category === 'bakery')
   const merch = menu.filter(p => p.category === 'merch')
@@ -494,7 +494,7 @@ export function arrive(g: Game, tutorial = false): void {
   // One person can have the last matcha while their friend takes a latte.
   // Decide the actual number of cups before booking adjacent chairs.
   const round=main.temp&&count>1?chooseRound(g,name,profile.name,{product:main,modifier},count,
-    g.products.filter(p=>p.enabled&&p.temp&&affordable(p)),p=>preference(g,profile,p),familiar?previous:undefined):undefined
+    distinctRecipes(g.products.filter(p=>p.enabled&&p.temp&&affordable(p)),previous?.favorite),p=>preference(g,profile,p),familiar?previous:undefined):undefined
   const party=round?round.reduce((n,c)=>n+c.qty,0):main.category==='merch'?1:Math.min(count,quantity(main))
   const wantsSeat=main.category!=='merch'&&(familiar&&previous.takeaway!==undefined?
     previous.wantsSeat??!previous.takeaway:random(g)<profile.dineIn)

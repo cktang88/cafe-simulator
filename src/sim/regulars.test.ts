@@ -255,7 +255,7 @@ test('a sold-out usual survives a fallback receipt, a reload and the next openin
   const copy=JSON.parse(JSON.stringify(g))
   assert(validateGame(copy))
   for(const bad of [{habit:{}},{day:99},{party:0},{favorite:'milk'},{temp:'iced'},{oat:'yes'}]){
-    const forged=structuredClone(copy)
+    const forged:typeof g=structuredClone(copy)
     Object.assign(forged.visits.Ivy.habit!,bad)
     assert(!validateGame(forged))
   }

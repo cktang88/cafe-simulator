@@ -1,3 +1,4 @@
+import {lossLabel} from './sim/market'
 import {onRota} from './sim/week'
 import {groupName} from './sim/referrals'
 import {useMemo,useState} from 'react'
@@ -79,7 +80,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
    </p>}
    {earnings<0&&shorter&&<p className="issue">Shifts overlap. Shortening {shorter.name.split(' ')[0]}’s shift in Team saves {money(shorter.wage)} per hour.</p>}
    {!!g.supplierDebt&&<p>Supplier balance · {money(g.supplierDebt)}</p>}
-   {l.lost>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>reason+' '+n).join(' · ')}</p>}
+   {l.lost>0&&<p>Lost orders · {Object.entries(l.lostByReason).map(([reason,n])=>lossLabel(g,reason)+' '+n).join(' · ')}</p>}
    {best&&<p>Best seller · {l.productNames[best[0]]??g.products.find(p=>p.id===best[0])?.name} × {best[1]}</p>}
    {!!l.waste&&<p>{wasteNote(l)}</p>}
    {invite?<div className="pickup-note">

@@ -2,7 +2,7 @@ import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {arrive,nextArrival,remainingArrivals} from './customers'
 import {
-  campaigns, chooseEvent, createGame, editProduct, forecast, hire, launchCampaign, openDay,
+  addProduct, campaigns, chooseEvent, createGame, editProduct, forecast, hire, launchCampaign, openDay,
   orderMerch, pricingImpact, tick, validateGame, type Game,
 } from './index'
 
@@ -118,4 +118,27 @@ test('a live forecast includes the next party once, then only the rest of the wa
   g.phase='closing'
   g.nextArrival=9*60
   assert.equal(remainingArrivals(g,9),0)
+})
+
+test('renaming a recipe twelve times cannot buy footfall or displace another special',()=>{
+  const shop=()=>{
+    const g=createGame(199)
+    for(const p of g.products)assert.equal(editProduct(g,p.id,{enabled:p.id==='herbal-tea-hot'||p.id==='latte-hot'}),null)
+    assert.equal(editProduct(g,'herbal-tea-hot',{special:true}),null)
+    return g
+  }
+  const single=shop(),many=shop()
+  for(let i=0;i<12;i++){
+    const tea=many.products.find(p=>p.id==='herbal-tea-hot')!
+    assert.equal(addProduct(many,{...tea,name:'House tea '+i,color:'#923321'}),null)
+    if(i<2)assert.equal(editProduct(many,many.products.at(-1)!.id,{special:true}),null)
+  }
+  assert.deepEqual(pricingImpact(many),pricingImpact(single))
+  for(const hour of [7,11,14])assert.equal(forecast(many,hour),forecast(single,hour))
+  for(let i=0;i<250;i++){
+    for(const g of [single,many])arrive(g)
+    assert.deepEqual(many.orders.map(o=>o.items),single.orders.map(o=>o.items))
+    many.orders=[]
+    single.orders=[]
+  }
 })

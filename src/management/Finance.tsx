@@ -1,3 +1,4 @@
+import {lossLabel} from '../sim/market'
 import { useState } from 'react'
 import { BadgeDollarSign, Check, Coffee, CupSoda, ReceiptText } from 'lucide-react'
 import {
@@ -214,7 +215,7 @@ function DailyLedger({game, ledger, select, go}: {
       <CupSoda size={20}/> <strong>{dining.away}</strong> to go
     </div>}
     {losses.length > 0 && <div className="mg-callout">
-      <p>{ledger.lost} {ledger.lost === 1 ? 'guest' : 'guests'} lost · {losses[0][0]} ({losses[0][1]})</p>
+      <p>{ledger.lost} {ledger.lost === 1 ? 'guest' : 'guests'} lost · {lossLabel(game,losses[0][0])} ({losses[0][1]})</p>
       {suggestion && <LinkButton onClick={() => go(suggestion[1])}>{suggestion[0]}</LinkButton>}
     </div>}
     <div>
@@ -267,7 +268,7 @@ function DailyLedger({game, ledger, select, go}: {
           {losses.length > 0 && <div className="mg-stack mg-tight">
             <span className="mg-eyebrow">Reasons for lost sales</span>
             {losses.map(([reason, count]) => <div key={reason} className="mg-between mg-copy">
-              <span>{reason}</span><strong>{count}</strong>
+              <span>{lossLabel(game,reason)}</span><strong>{count}</strong>
             </div>)}
           </div>}
           {sales.length > 0 && <div className="mg-stack mg-tight">
