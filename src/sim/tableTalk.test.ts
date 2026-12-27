@@ -6,7 +6,7 @@ import {foodChoices} from './foodChoices'
 import {addProduct,atmosphere,bake,editProduct,createGame,openDay,setHouse,startOrder,finishOrder,serveOrder,validateGame,closeDay,nextDay,type Game,type Reply} from './index'
 import {guestRecords} from '../guestbook'
 import {prompts,respond} from './dialogue'
-import {story} from './stories'
+import {story,threads} from './stories'
 import {leaveTables} from './house'
 import {cents} from './common'
 
@@ -306,4 +306,51 @@ test('a particular guest notices light ice and gets to finish a call before an o
   assert.equal(attend(g,q.customer,'chat'),null)
   assert.equal(story(g.visits.Luca),undefined)
   assert(validateGame(g))
+})
+
+test('every pending topic can be answered at a table and waiting for a quieter moment keeps it open',()=>{
+  const {g:base}=table('Tariq',6)
+  base.regulars.Tariq=2
+  for(const [role,series] of Object.entries(threads)){
+    for(const [topic,exchange] of series.entries()){
+      const g=structuredClone(base)
+      const q=g.guests[0]
+      const v=g.visits.Tariq
+      Object.assign(v,{topicAs:role,topic,conversations:1})
+      assert(validateGame(g))
+      const {chat}=tableContext(g,q)
+      assert.equal(chat.question,exchange[2])
+      assert.equal(chat.answer,exchange[3])
+      const paused=structuredClone(g)
+      assert.equal(attend(paused,q.customer,'water'),null)
+      assert.equal(story(paused.visits.Tariq),exchange)
+      assert.equal(attend(g,q.customer,'chat'),null)
+      assert.equal(q.attention?.line,exchange[3])
+      assert.equal(v.conversations,1)
+      assert.equal(story(v),undefined)
+      assert(validateGame(g))
+    }
+  }
+})
+
+test('a laptop without a socket, a louder room and departure each change the same conversation',()=>{
+  const {g,q}=table('Luca',3)
+  q.activity='laptop'
+  q.until=g.time+59
+  delete q.chairs
+  const start=tableContext(g,q)
+  assert.match(start.line,/charg|battery/)
+  assert.match(start.chat.question,/battery/)
+  g.time+=23
+  assert.match(tableContext(g,q).chat.answer,/save/)
+  const crowd=Array.from({length:3},()=>({...q,party:3,activity:'chat' as const}))
+  g.guests.push(...crowd)
+  assert.match(tableContext(g,q).chat.question,/loud/)
+  assert.equal(tableContext(g,q).chat.topic,undefined)
+  g.guests.splice(1)
+  g.time=q.until-4
+  assert.match(tableContext(g,q).line,/going/)
+  assert.equal(tableOffer(g,q),undefined)
+  assert.equal(attend(g,q.customer,'chat'),null)
+  assert.equal(story(g.visits.Luca),undefined)
 })

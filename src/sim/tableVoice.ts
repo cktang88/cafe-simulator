@@ -50,11 +50,25 @@ function chattingWithFriends(q:Guest,s:Setting){
     'Wait, you two have met before?', 'Do the two of you have plans after this?',
     'That makes three of us. What are the odds?')
   if(v?.round?.some(c=>c.temp!==v.temp))return 'How’s yours? I almost ordered that too.'
-  if(q.portions===1)return 'Do you want the last bite?'
+  if(q.portions===1)return s.elapsed<5?'Want to split this down the middle?':'Do you want the last bite?'
   return say(
     'So, did you end up going?', 'How’s the new place working out?',
     'We should do this more often.', 'I thought that was next week!',
     'Hang on, start from the beginning.', 'No way. What did you say?')
+}
+
+function plate(g:Game,q:Guest,s:Setting){
+  const {say,elapsed,visit:v}=s
+  const base=q.pastry?g.products.find(p=>p.id===q.pastry)?.base:v?.temp===null?v.base:undefined
+  if(!base)return
+  if(base==='bread')return say('I’m thinking toast in the morning.', 'This’ll go nicely with dinner.')
+  if(elapsed>6)return say('I’m saving the last bite.', 'I ate that much too quickly.', 'I’m glad I got something to eat.')
+  if(base==='croissant')return say('I’m going to get flakes everywhere.', 'Look at all those layers.', 'I can smell the butter.')
+  if(base==='cookie')return say('I like the edges best.', 'I’ll start with the crisp bit.', 'I told myself I’d only eat half.')
+  if(base==='cake'||base==='tart')return say('I’m going to take my time with this.', 'This is almost too pretty to eat.')
+  if(base==='muffin'||base==='bun')return 'I’m starting at the top.'
+  if(base==='bagel')return 'That’s got a good chew to it.'
+  return say('That smells good.', 'I had a hard time choosing.', 'I’ve been looking forward to this.')
 }
 
 function settled(g:Game,q:Guest,s:Setting){
@@ -73,7 +87,8 @@ function settled(g:Game,q:Guest,s:Setting){
   if(g.weather==='Rain')return say('I might let this shower pass.', 'I picked a good time to come in.')
   if(g.weather==='Cold'&&v?.temp==='hot'&&elapsed<=8)return 'I’m warming my hands on the cup.'
   if(tone==='particular')return say('I could use a fresh napkin.', 'I could do with a little water.', 'One more napkin would be lovely.')
-  if(q.pastry||v?.base&&!v.temp)return elapsed<5?'That smells good.':'I’m saving the last bite.'
+  const food=plate(g,q,s)
+  if(food)return food
   if(v?.persona==='Cyclist')return 'It’s nice to be off my feet for a bit.'
   if(v?.persona==='Shift worker')return 'I’ve been looking forward to this break.'
   if(v?.persona==='Commuter')return 'I’m early for once. Nice to sit down.'
@@ -102,11 +117,14 @@ function atTable(g:Game,q:Guest,s:Setting){
       'I’ve been staring at this for too long.', 'That’s the busy bit done.')
   }
   if(activity==='read')return crowded?say('I’ve read the same line three times.', 'I keep losing my place.'):
+    s.tone==='chatty'?say('I could use a break from this.', 'Let me mark my page.', 'Oh, hi! I lost track of time.'):
     say('Just one more chapter…', 'I can’t put this down.', 'Let me mark my page.',
       'I’ve just got to the good bit.', 'I finally have time to start this.')
   if(activity==='chat'&&q.party>1)return chattingWithFriends(q,s)
   if(activity==='phone'){
-    if(q.activity==='call')return 'I’m just texting them back.'
+    if(q.activity==='call')return s.tone==='chatty'?'Sorry about that call. I’m done now.':'I’m just texting them back.'
+    if(s.tone==='chatty')return say('Just sending one last message. There.', 'Oh, hi. I can put this down.',
+      'I was going to send a photo of this to a friend.')
     if(v?.persona==='Visitor')return 'I’m checking the map before I head out.'
     if(v?.persona==='Commuter')return 'Just checking when I have to leave.'
     return say('One second, I’m halfway through a message.', 'I’ve got a few texts to catch up on.',
@@ -131,11 +149,16 @@ function talk(g:Game,q:Guest,s:Setting):Chat{
   if(crowded&&(activity==='read'||activity==='laptop'))return {
     question:'Is it too loud over here?',
     answer:activity==='read'?'A bit. I might put the book away for now.':'Yes. I’ll try to finish what I can.'}
+  if(v?.reply==='quick')return {question:'Have everything you need?',answer:group?
+    'Yes, we’re going to keep this short.':'Yes, thanks. I’ll let you get back to it.'}
   if(tone==='reserved'&&v?.reply==='chat')return {question:'All set here?',answer:'Yes, thank you.'}
   if(tone==='reserved')return {
-    question:'Mind if I stop for a moment?',
-    answer:activity==='chat'?'We’re in the middle of something. Thanks, though.':
-      activity==='phone'?'I need to finish this message.':activity==='read'?'I’d like to get back to my book.':
+    question:activity==='chat'?'Mind if I join in?':activity==='read'?'Can I ask what you’re reading?':
+      activity==='laptop'?'Can I interrupt for a moment?':activity==='phone'?'Got a second?':'Mind if I stop for a moment?',
+    answer:activity==='chat'?say('We’re in the middle of something. Thanks, though.', 'It’s a bit personal, sorry.'):
+      activity==='phone'?say('I need to finish this message.', 'Sorry, I need to get back to someone.'):
+      activity==='read'?say('I’d like to get back to my book.', 'Oh, just something I picked up. Excuse me.'):
+      activity==='laptop'?say('I’m trying to concentrate, sorry.', 'I’m about to lose my train of thought.'):
       say('I’d prefer some quiet, thanks.', 'I just need a moment to myself.'),reaction:'interrupted'}
   if(activity==='laptop'&&tone!=='chatty'){
     if(!hasOutlet(g.decor,q))return {question:'Doing okay on battery?',
@@ -159,13 +182,13 @@ function talk(g:Game,q:Guest,s:Setting):Chat{
   // A guest may have told us a whole story at the counter, or politely
   // declined. Neither is an invitation to advance another chapter today.
   if(v.reply==='chat'||(v.conversations??0)>=s.visits)return brief
-  if(v.reply==='quick')return {question:'Have everything you need?',answer:group?
-    'Yes, we’re going to keep this short.':'Yes, thanks. I’ll let you get back to it.'}
   const pending=story(v)
   if(pending)return {question:pending[2],answer:pending[3],topic:'follow',reaction:'welcome'}
   if(tone==='brisk')return brief
   if(tone==='particular'){
-    if(!v.temp)return {question:'How’s the pastry?',answer:'Good. Have you got a spare napkin?'}
+    if(!v.base)return brief
+    if(v.base==='bread')return {question:'Happy with the loaf?',answer:'Yes, that crust is just right.'}
+    if(!v.temp)return {question:'How’s the pastry?',answer:'Good. I like that it isn’t too sweet.'}
     if(v.modifier==='Light ice')return {question:'How’s the ice?',answer:'Just enough. Thanks for going light on it.'}
     if(v.modifier==='Half sweet')return {question:'Is that sweet enough?',answer:'Yes. I can taste everything else now.'}
     if(v.modifier==='Decaf')return {question:'How’s the decaf?',answer:'I’d order it again. Thanks for checking.'}
@@ -178,7 +201,9 @@ function talk(g:Game,q:Guest,s:Setting):Chat{
   }
   if(group&&tone!=='chatty'){
     if(v.round?.some(cup=>cup.temp!==v.temp))return {question:'How did the drinks turn out?',answer:'We’re still debating who picked better.'}
-    if(q.portions===1)return {question:'Was one enough to split?',answer:'Just. We’re still negotiating the last bite.'}
+    if(q.portions===1)return s.elapsed<5?
+      {question:'Sharing that one?',answer:'Yes. We might have to measure the pieces!'}:
+      {question:'Was one enough to split?',answer:'Just. We’re still negotiating the last bite.'}
     if(g.day%7===6||g.day%7===0)return {question:'Enjoying the weekend?',answer:'We finally found a day we could all do this.'}
     return brief
   }

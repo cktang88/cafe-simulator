@@ -15,7 +15,7 @@ export function validCheckIn(q:Guest){
 }
 
 export function tableOffer(g:Game,q:Guest){
- if(q.attention||q.pastry||q.shortened||g.today.lastCall!==undefined||g.phase!=='open'||g.time+2>=Math.min(g.closeHour*60,q.until))return
+ if(q.attention||q.pastry||q.shortened||g.today.lastCall!==undefined||g.phase!=='open'||g.time+4>=Math.min(g.closeHour*60,q.until))return
  const visit=g.visits[q.customer]
  if(!visit?.temp||visit.day!==g.day||visit.takeaway||activityNow(g,q)==='call')return
  if(visit.concern&&visit.remedy!=='remake')return
@@ -41,10 +41,12 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
  if(kind==='volume'){
    if(activity!=='call'&&activity!=='chat')return 'This table is already quiet.'
    if(activity==='call'){
-     line='Oh, of course. I’ll call them back later.'
+     line=say('Oh, of course. I’ll call them back later.', 'Sorry! I can finish this by text.',
+       'Got it. I’ll call back when I’m outside.')
      q.activity='phone'
    }else{
-     line='Sorry. We’ll keep it down.'
+     line=say('Sorry. We’ll keep it down.', 'Sorry, we got a little carried away.',
+       'We’ll talk a little more quietly.', 'Oh, sorry. We didn’t mean to disturb anyone.')
      q.activity='chat';q.lowVoices=true
    }
    if(!crowded&&g.house?.sound!=='quiet'&&tone==='particular'){
@@ -67,10 +69,12 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
      day.costOfGoods=cents(day.costOfGoods+p.cost)
      day.productNames[p.id]??=p.name
      day.byProduct[p.id]=(day.byProduct[p.id]??0)+1
-     line=q.party>1?'Actually, yes. We can split one.':'I was eyeing that in the case. Yes, please!'
+     line=q.party>1?say('Actually, yes. We can split one.', 'One to share would be great.'):
+       say('I was eyeing that in the case. Yes, please!', 'Go on then, I’ll have one.', 'That sounds good. Just one, thanks.')
      log(g,name+' added '+p.name+' at the table · '+money(p.price)+'.','sale')
    }else line=expensive?
-     'No thanks. A little more than I wanted to spend.':'I’m all set, thank you.'
+     'No thanks. A little more than I wanted to spend.':q.party>1?'We’re fine, thanks.':
+     say('I’m all set, thank you.', 'Maybe next time.', 'I’ve already eaten, thanks.')
  }else if(kind==='chat'){
    line=chat.answer
    if(visit)rememberTableChat(visit,chat)
@@ -87,7 +91,8 @@ export function attend(g:Game,name:string,kind:TableReply,quote?:{id:string,pric
        'Thanks, we could all use some water.'):
      q.shortened?'Thanks. I was just packing up.':
      activity==='laptop'?say('Thanks, over here away from the keyboard.', 'Let me move my laptop. Thank you.'):
-     activity==='read'?say('Thanks. Let me move the book.', 'Perfect. I’ll put that on this side.'):
+     activity==='read'?say('Thanks. Let me move the book.', 'Perfect. I’ll put that on this side.',
+       'Just there, thanks.', 'Let me make a little room.'):
      tone==='particular'?say('Thank you. I needed the napkin too.', 'Perfect, I was just about to ask.'):
      g.weather==='Heat'?say('Thank you. I’m parched.', 'Thanks, it’s scorching out there.'):
      say('That’s very kind, thanks.', 'Right here would be great.', 'Thanks for thinking of it.',
