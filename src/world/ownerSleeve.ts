@@ -95,6 +95,8 @@ function fabric(mesh:T.Mesh){
 // crop, including the wider lens used on portrait phones.
 export class OwnerSleeve{
   private readonly template:T.BufferGeometry
+  private readonly lastPosition=new T.Vector3(NaN)
+  private readonly lastRotation=new T.Quaternion()
   private readonly axis=new T.Vector3()
   private readonly elbow=new T.Vector3()
   private readonly behind=new T.Vector3()
@@ -122,6 +124,11 @@ export class OwnerSleeve{
 
   pose(){
     const {hand,cuff,sleeve,side,axis,elbow,wrist,behind,rotation,inverse}=this
+    // The machine, blender or other hand can keep moving while this
+    // grip stays planted. Leave its vertex and normal buffers on the GPU.
+    if(this.lastPosition.equals(hand.position)&&this.lastRotation.equals(hand.quaternion))return
+    this.lastPosition.copy(hand.position)
+    this.lastRotation.copy(hand.quaternion)
     wrist.set(-.045*side,-.003,.125).applyQuaternion(hand.quaternion).add(hand.position)
     // Let the elbow swing out as the wrist turns, without changing
     // where the operator grips a cup, handle or key.

@@ -24,6 +24,9 @@ test('turning a wrist bends the cotton sleeve without stretching it or moving th
     a.grasp(new T.Vector3(...target))
     root.updateMatrixWorld()
     const {position:p,normal:n}=a.sleeve.geometry.attributes
+    const version=(p as T.BufferAttribute).version
+    a.grasp(new T.Vector3(...target))
+    assert.equal((p as T.BufferAttribute).version,version)
     const wrist=a.cuff.getWorldPosition(new T.Vector3())
     const start=a.sleeve.getWorldPosition(new T.Vector3())
     assert(start.distanceTo(wrist)<1e-6)
