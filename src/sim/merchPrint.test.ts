@@ -27,6 +27,9 @@ test('merchandise variations retain ink and lettering, never the source inventor
   const label=g.products.at(-1)!
   house.motif='grain'
   assert.equal(label.edition?.motif,oak.motif)
+  assert.match(editProduct(g,label.id,{edition:edition('house',house)})!,/variation/)
+  assert.equal(label.edition?.style,'label')
+  label.stock=0
   assert.equal(editProduct(g,label.id,{edition:edition('house',house)}),null)
   assert.equal(label.edition,undefined)
   assert.equal(validateGame(g),true)

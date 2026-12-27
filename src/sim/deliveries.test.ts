@@ -1,7 +1,8 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {createGame,openDay,closeDay,nextDay,tick} from './game'
-import {dismissOrder} from './index'
+import {openingPlan} from './opening'
+import {dismissOrder,orderMerch,removeProduct,editProduct,setRefill} from './index'
 import {validateGame} from './save'
 import {ingredients} from './catalog'
 import {buyStock,eta,handDelivery,inbound,packSpace,printGoods,stockQuote} from './deliveries'
@@ -87,5 +88,31 @@ test('off-hours print runs and early-close food orders arrive before standing re
   assert.equal(mug.stock,start+7)
   assert.equal(g.inventory.oat.qty,qty+oat.pack)
   assert.equal(g.today.supplies,0)
+  assert.ok(validateGame(g))
+})
+
+test('the print shop reserves physical space and standing orders fill only the remaining gap',()=>{
+  const g=createGame()
+  assert.equal(setRefill(g,'mug',10),null)
+  assert.equal(openDay(g),null)
+  assert.equal(orderMerch(g,'mug',4),null)
+  assert.equal(orderMerch(g,'shirt',2),null)
+  const before=structuredClone(g)
+  assert.match(editProduct(g,'shirt',{color:'#abcdef'})!,/variation/)
+  assert.ok(removeProduct(g,'shirt'))
+  assert.ok(orderMerch(g,'mug',100))
+  assert.deepEqual(g,before)
+  assert.equal(editProduct(g,'shirt',{price:22}),null)
+  for(const order of [...g.orders])assert.equal(dismissOrder(g,order.id),null)
+  assert.equal(closeDay(g),null)
+  const report=structuredClone(g)
+  const forecast=openingPlan(g)
+  assert.equal(forecast.lines.find(l=>l.id==='mug')?.quantity,2)
+  assert.equal(forecast.lines.find(l=>l.id==='mug')?.cost,14)
+  assert.deepEqual(g,report)
+  assert.equal(nextDay(g),null)
+  assert.equal(g.products.find(p=>p.id==='mug')?.stock,10)
+  assert.equal(g.products.find(p=>p.id==='shirt')?.stock,2)
+  assert.equal(g.money,forecast.balance)
   assert.ok(validateGame(g))
 })

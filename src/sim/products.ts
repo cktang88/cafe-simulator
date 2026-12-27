@@ -1,7 +1,8 @@
+import { inbound, printGoods, printLocked } from './deliveries'
 import { validEdition } from './merchPrint'
 import { validPour } from './pours'
 import { bakeryToppings, bases, BATCH_SIZE, flavors, MAX_PRODUCTS, MAX_SPECIALS, toppings } from './catalog'
-import { canSpend, cents, log, money, spend } from './common'
+import { canSpend, cents, log, money } from './common'
 import { ovenCapacity, timeFactor, useEquipment } from './equipment'
 import { consume, freeQty, ingredientCost, merge, shortage } from './inventory'
 import { withinReach } from './market'
@@ -101,6 +102,13 @@ export function editProduct(g: Game, id: string, patch: Patch): Result {
   if (special && !product.special && g.products.filter(p => p.special).length >= MAX_SPECIALS)
     return `You can feature up to ${MAX_SPECIALS} specials.`
   if (!validEdition(product.category,patch.edition)) return 'Choose a print for a merchandise item.'
+  if (printLocked(g,product)) {
+    const print = Object.hasOwn(patch,'edition') ? patch.edition : product.edition
+    const changed = (['style','ink','size','lettering','motif'] as const)
+      .some(key => print?.[key] !== product.edition?.[key])
+    if (changed || color.toLowerCase() !== product.color.toLowerCase())
+      return 'This run is already printed. Make a variation for new colors or artwork.'
+  }
   if (patch.pour !== undefined) {
     if (!validPour({...product, pour:patch.pour})) return 'Choose a milk pattern for a hot milk drink.'
     product.pour = patch.pour
@@ -138,7 +146,7 @@ export function removeProduct(g: Game, id: string): Result {
   if (!product) return 'Choose an item.'
   const phaseError = canSpend(g)
   if (phaseError) return phaseError
-  if (product.stock || g.batches.some(b => b.productId === id))
+  if (product.stock || inbound(g,id,'merch') || g.batches.some(b => b.productId === id))
     return 'Sell remaining stock before removing this design.'
   if (g.orders.some(o => o.items.some(i => i.productId === id))) return 'Finish existing orders first.'
   g.products = g.products.filter(p => p.id !== id)
@@ -229,12 +237,7 @@ export function expireBakery(g: Game): void {
 export function orderMerch(g: Game, productId: string, qty: number): Result {
   const product = g.products.find(p => p.id === productId && p.category === 'merch')
   if (!product) return 'Choose a merchandise design.'
-  if (!Number.isInteger(qty) || qty < 1 || qty > 100) return 'Order 1 to 100 pieces.'
-  const error = canSpend(g, product.cost * qty)
-  if (error) return error
-  spend(g, 'supplies', product.cost * qty)
-  product.stock += qty
-  return null
+  return printGoods(g,product,qty)
 }
 
 export function setRefill(g: Game, productId: string, qty: number): Result {
@@ -255,7 +258,7 @@ export function repeatCandidates(g: Game) {
   if (g.phase !== 'report') return []
   return g.products.flatMap(p => {
     const sold = g.today.byProduct[p.id] ?? 0
-    if (!sold || p.temp || p.refill || !p.enabled || p.stock || p.price <= p.cost || !withinReach(p)) return []
+    if (!sold || p.temp || p.refill || !p.enabled || p.stock || inbound(g,p.id,'merch') || p.price <= p.cost || !withinReach(p)) return []
     const baked = p.category === 'bakery'
     if (baked && sold < BATCH_SIZE * 2/3) return []
     const target = baked ? Math.max(1, Math.min(4, Math.floor(sold/BATCH_SIZE))) : Math.min(4, sold)

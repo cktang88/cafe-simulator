@@ -4,6 +4,7 @@ import {cents,money} from './common'
 import {fixedCosts} from './business'
 import {openingHelp} from './recovery'
 import {BATCH_SIZE} from './catalog'
+import {inbound} from './deliveries'
 import {extraPack} from './extraPack'
 import {buyStock,restockQuote} from './inventory'
 import {equipmentCatalog} from './equipment'
@@ -30,9 +31,10 @@ export function openingPlan(g:Game,holds:ReadonlySet<string>=new Set(),repeats?:
     const refill=copy.products[i].refill
     if(!p.enabled||!refill||p.temp)continue
     const baked=p.category==='bakery'
-    const quantity=baked?refill*BATCH_SIZE:Math.max(0,refill-p.stock)
+    const paid=p.stock+inbound(g,p.id,'merch')
+    const quantity=baked?refill*BATCH_SIZE:Math.max(0,refill-paid)
     if(!quantity)continue
-    const done=copy.products[i].stock-p.stock
+    const done=copy.products[i].stock-paid
     const cost=baked?0:done*p.cost
     wholesale+=cents(cost)
     add(p.id,p.name,quantity,baked?0:p.cost*quantity,cost,done===quantity)

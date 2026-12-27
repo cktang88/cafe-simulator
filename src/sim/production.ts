@@ -1,5 +1,6 @@
 import { BATCH_SIZE, ingredients } from './catalog'
 import { canSpend, cents } from './common'
+import { merchQuote } from './deliveries'
 import { buyStock, freeQty } from './inventory'
 import { addProduct, bake, bakingWindow, editProduct, orderMerch } from './products'
 import type { Game, Product, ProductDesign, Result } from './types'
@@ -19,8 +20,10 @@ export interface ProductionQuote {
 export function productionQuote(g: Game, product: Product, quantity = 1): ProductionQuote {
   const quote:ProductionQuote = {units:quantity,limit:100,readyAt:null,packs:[],charge:0,blocked:null}
   if (product.category === 'merch') {
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) quote.blocked = 'Order 1 to 100 pieces.'
-    else quote.charge = cents(product.cost * quantity)
+    const order = merchQuote(g,product,quantity)
+    quote.limit = order.limit
+    quote.blocked = order.blocked
+    quote.charge = order.cost
   } else if (product.category === 'bakery') {
     const timing = bakingWindow(g,product,quantity)
     quote.units = BATCH_SIZE * quantity

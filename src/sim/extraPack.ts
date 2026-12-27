@@ -1,6 +1,7 @@
 import {fixedCosts} from './business'
 import {ingredients} from './catalog'
 import {cents} from './common'
+import {packSpace} from './deliveries'
 import {ingredientCost} from './inventory'
 import {withinReach} from './market'
 import {preorderPlan} from './preorder'
@@ -20,7 +21,7 @@ export function extraPack(report:Game,opening:Game,holds:ReadonlySet<string>){
   for(const item of list){
     const {id,pack,cost}=item
     const stock=opening.inventory[id],remaining=report.inventory[id].qty
-    if(!stock.par||remaining>pack*.2||stock.qty>stock.par+pack*.2)continue
+    if(!stock.par||!packSpace(opening,item)||remaining>pack*.2||stock.qty>stock.par+pack*.2)continue
     if(id==='cups'&&!cup)continue
     const eligible=drinks.filter(p=>p.price>p.cost+cup&&(id==='cups'||p.ingredients[id]))
     // A sold-out item may have been unlisted at closing. Never order for a

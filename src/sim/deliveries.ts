@@ -32,6 +32,11 @@ export function packsShort(g:Game,i:Ingredient){
   return Math.max(0,Math.ceil((s.par-s.qty)/i.pack)-inbound(g,i.id))
 }
 
+export function printLocked(g:Game,p:Product){
+  return p.category==='merch'&&!!(p.stock||inbound(g,p.id,'merch')||
+    g.orders.some(o=>o.items.some(line=>line.productId===p.id)))
+}
+
 export function merchSpace(g:Game,p:Product){
   let left=retailSpace
   for(const item of g.products)if(item.category==='merch')left-=item.stock+inbound(g,item.id,'merch')
