@@ -40,6 +40,13 @@ try{
       const bad=await page.locator('.identity').evaluate(el=>{
         const problems=[]
         if(el.scrollWidth>innerWidth+1||el.scrollTop>0)problems.push('scroll '+el.scrollTop)
+        const heading=el.querySelector('.brand-form:not(.print-form) h1')
+        if(heading&&innerHeight<=344&&innerWidth>innerHeight){
+          const mast=document.querySelector('.wordmark').getBoundingClientRect()
+          const next=el.querySelector('.engraved').getBoundingClientRect()
+          if(heading.getBoundingClientRect().top-mast.bottom<6)problems.push('crowded title')
+          if(innerHeight-next.bottom<8)problems.push('bottom action too close to edge')
+        }
         for(const item of el.querySelectorAll('.brand-form button, .brand-form input, .pen-paper svg')) {
           const {left,right,top,bottom,width,height}=item.getBoundingClientRect()
           if(!width||!height)continue

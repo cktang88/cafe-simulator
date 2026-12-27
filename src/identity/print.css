@@ -212,8 +212,7 @@
   .pen:not(.enlarged) .pen-tools p{position:absolute;clip-path:inset(50%);width:1px;height:1px}
 }
 @media(max-height:344px) and (orientation:landscape){
-  .world>.wordmark{top:11px}
-  .world .identity .brand-form:not(.print-form){padding-top:44px}
+  .world .identity .brand-form:not(.print-form){padding-top:36px}
   .identity .brand-form:not(.print-form) h1{font-size:22px;margin-bottom:4px}
   .identity .brand-form .namefield{height:36px}
   .identity .brand-form .swatches{margin-top:-4px}

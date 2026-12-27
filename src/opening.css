@@ -185,3 +185,10 @@
  .identity .brand-form:not(.print-form) h1{font-size:48px;margin-bottom:23px}
  .identity .brand-form:not(.print-form) .engraved{margin-top:18px}
 }
+
+/* Keep the masthead clear of the first line of the form as phones turn. */
+@media(max-height:344px) and (orientation:landscape){
+ .world>.wordmark{left:6vw;top:5px;font-size:21px;gap:4px}
+ .world>.wordmark svg{width:24px;height:24px}
+ .world>.tools,.world>.cancel-brand{top:5px}
+}
