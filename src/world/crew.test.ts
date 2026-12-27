@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createGame,hire,openDay,tick} from '../sim'
 import {arrive} from '../sim/customers'
 import {liveShift} from '../management/liveShift'
-import {barPlan} from '../sim/barFlow'
+import {barPlan,type BarJob} from '../sim/barFlow'
 import * as T from 'three'
 import {beginDuty,crewJobs,equipDuty} from './crew'
 import {carryOrder} from './carryOrder'
@@ -319,7 +319,7 @@ test('set out the ordered milk before steaming or put the empty transfer glass o
     motion.at(root,work.task!,1,0)
     // The beaker may be staged alongside other drinks. Check the
     // handoff at the start of this particular cup's measured pour.
-    const pour=o.bar.find(step=>step.cup===j.cup&&step.tool==='assemble')!
+    const pour:BarJob=o.bar.find(step=>step.cup===j.cup&&step.tool==='assemble')!
     assert(pour.from>=j.to)
     g.time=pour.from
     const measure=job().task!.cup!
