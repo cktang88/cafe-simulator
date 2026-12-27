@@ -2,6 +2,7 @@ import {onRota} from './sim/week'
 import type {Receipt} from './farewell'
 import {StationPractice} from './StationPractice'
 import {lineRequest,upcharge} from './sim/round'
+import {barBlocker,barLimit,barStage} from './sim/barFlow'
 import {ownerMinutes} from './sim/tasting'
 import {guestPhoto} from './guestPhoto'
 import {useState,useEffect,useLayoutEffect,useRef,type ReactNode} from 'react'
@@ -27,6 +28,7 @@ type Props=PanelProps&{
  setup?:boolean
  speaker?:string,notice?:{text:string;receipt?:Receipt},
  handoff:(order:Order,asIs?:boolean)=>void,pass:(order:Order)=>void,
+ call:(order:Order)=>void,batch:()=>void,
  room:string,back:BackFocus|null,setBack:(focus:BackFocus|null)=>void,visit:(s:string)=>void,quality:boolean,edit:()=>void,select:(s:string)=>void,ticket?:Order,quick:()=>void,manual:()=>void,
  pause:()=>void,paused:boolean,speed:number,setSpeed:(s:number)=>void,open:()=>void,show:(s:string)=>void,controls:ReactNode
 }
@@ -82,6 +84,10 @@ function patience(g:Game,o:Order,speed:number){
  return {remain:left/o.patience,seconds:Math.ceil(left/MINUTES_PER_SECOND/speed)}
 }
 
+function secondsToFinish(g:Game,o:Order,speed:number){
+ return Math.max(1,Math.ceil((o.readyAt-g.time)/MINUTES_PER_SECOND/speed))
+}
+
 function Feedback({notice,walking=false}:{notice:NonNullable<Props['notice']>;walking?:boolean}){
  const {text,receipt:r}=notice
  return <div className={'toast service-toast'+(walking?' walking':'')+(r?' sale':'')} role="status">
@@ -115,7 +121,7 @@ function Handoff({game:g,ticket,speed,paused,handoff}:Props){
    <b>{order.customer}</b>
  </button>
 }
-function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,handoff,select,pause}:Props & {ticket:Order}){
+function Ticket({game:g,ticket:o,quick,call,manual,change,go,speed,show,paused,pass,handoff,select,pause}:Props & {ticket:Order}){
  const [decline,set]=useState(false)
  const declineAction=useRef<HTMLButtonElement>(null)
  const returning=useRef(false)
@@ -154,14 +160,16 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
  const extra=upcharge(o.modifier)*o.items[0].qty
  const {remain,seconds}=patience(g,o,speed)
  const blocker=orderBlocker(g,o)
- const working=o.status==='waiting'&&g.orders.find(q=>q.assigned==='player'&&q.status==='making')
+ const full=o.status==='waiting'&&barBlocker(g,o)
+ const making=g.orders.filter(q=>q.assigned==='player'&&q.status==='making')
+ const next=making.reduce<Order|undefined>((a,b)=>!a||b.readyAt<a.readyAt?b:a,undefined)
  const issue=remedies(g,o)
  const until=ownerUntil(g,o)
  const queued=o.passed&&g.staff.some(person=>onDuty(g,person))
  const handover=until?Math.ceil((until-g.time)/MINUTES_PER_SECOND/speed):0
  const worker=g.staff.find(s=>s.id===o.assigned)
  const progress=Math.min(100,(g.time-o.startedAt)/o.duration*100)
- const preparationTime=Math.max(1,Math.ceil((o.readyAt-g.time)/MINUTES_PER_SECOND/speed))
+ const preparationTime=secondsToFinish(g,o,speed)
  const tuned=o.status==='waiting'&&ownerMinutes(g,o)<o.duration
  const first=g.day===1&&!g.today.served&&!g.today.lost
  const number=o.id.slice(o.id.lastIndexOf('-')+1).padStart(3,'0')
@@ -193,7 +201,11 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
    <button className="as-is" onClick={()=>handoff(o,true)}>Serve anyway</button>:
    o.remedy==='credit'?<span className="adjusted">25% off one · −{money(discount(o))}</span>:
    o.remedy==='remake'?<span>Fresh cup</span>:until&&!decline?
-   <button className="pass-ticket" onClick={()=>pass(o)}><Users size={14}/>Pass to team</button>:<span>Total</span>}
+   <button className="pass-ticket" onClick={()=>pass(o)}><Users size={14}/>Pass to team</button>:
+   o.status==='waiting'&&next&&!full?<button className="in-progress" onClick={()=>select(next.id)}
+     title={'Next up · '+next.customer} aria-description={'Show '+next.customer+'’s ticket'}>
+     <Coffee size={14}/>{making.length} in prep<ChevronRight size={12}/>
+   </button>:<span>Total</span>}
  {o.status==='waiting'&&!decline&&<button className="decline" ref={declineAction} onClick={()=>set(true)}>Decline order</button>}
  <b>{money(amountDue(o))}</b></div>
  <div className="ticket-buttons">
@@ -201,16 +213,16 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
    <button className="outline" autoFocus onClick={()=>set(false)}>Keep order</button>
    <button onClick={()=>change(()=>dismissOrder(g,o.id))}>Decline</button>
  </div>:<>
- {o.status==='waiting'?working?
- <button className="outline wide in-progress" onClick={()=>select(working.id)}>
-   <Coffee size={16}/>{working.customer} · {paused?'Prep paused':'In prep'}<ChevronRight size={16}/>
+ {o.status==='waiting'?full?
+ <button className="outline wide in-progress" onClick={()=>select(full.id)}>
+   <Coffee size={16}/>{barLimit} in prep · {full.customer} next<ChevronRight size={16}/>
  </button>:blocker?<><p className="problem">{blocker}</p><button className="solid wide" onClick={()=>go('stock')}>Check stock</button></>:<>
  <button className="solid wide" onClick={quick} aria-label="Quick prep" title={tuned?'Dialed in · Less prep time on this drink':undefined}>
    <Coffee size={18}/>Quick prep{tuned&&<small className="dialed">Dialed in</small>}
  </button>
  <button className="outline wide" onClick={manual}><Sparkles size={17}/>Make by hand</button></>:
  o.status==='making'?<div className="making">
-   <span><strong>{worker?worker.name+(o.remedy?' is remaking one drink':' is preparing'):o.remedy?'Remaking one drink':'Preparing'}…</strong>
+   <span><strong>{worker?worker.name+(o.remedy?' is remaking one drink':' is preparing'):o.remedy?'Remaking one drink':barStage(g,o)}…</strong>
      {paused?<button className="start-clock" aria-label="Resume preparation" onClick={pause}>
        <Play size={11} fill="currentColor"/>Resume
      </button>:<b>{preparationTime}s</b>}
@@ -218,7 +230,13 @@ function Ticket({game:g,ticket:o,quick,manual,change,go,speed,show,paused,pass,h
    <div role="progressbar" aria-label="Preparation" aria-valuenow={Math.round(progress)}><span style={{width:progress+'%'}}/></div>
  </div>:
  issue?<button className="solid wide check-cup" onClick={()=>show('talk')}><Coffee size={18}/>Check drink</button>:
- <button className="solid wide serve" onClick={quick}><HandCoins size={20}/> Serve {o.customer}</button>}
+ <div className="ready-actions">
+   <button className="solid wide serve" onClick={quick}><HandCoins size={19}/> Serve {o.customer}</button>
+   <button className="outline wide recall" onClick={()=>call(o)}
+     aria-keyshortcuts="R" title={'Call '+o.customer+' again (R)'} aria-label={'Call '+o.customer+' again'}>
+     <BellRing size={16}/>Call again
+   </button>
+ </div>}
  {first&&o.status==='waiting'&&!blocker&&!until&&<p className="first-tip">Prep uses stock. Serve while it’s fresh.</p>}
  </>}
  </div>
@@ -287,6 +305,11 @@ export function Floor(props:Props){
        }
        return
      }
+     if(floor&&o&&e.code==='KeyR'&&o.status==='ready'&&!e.shiftKey&&!remedies(g,o)){
+       e.preventDefault()
+       props.call(o)
+       return
+     }
      const n=Number(e.key)
      if(n>=1&&n<=6){
        go(n===6?'office':tabs[n-1][0])
@@ -298,7 +321,7 @@ export function Floor(props:Props){
    }
    window.addEventListener('keydown',key,true)
    return ()=>window.removeEventListener('keydown',key,true)
- },[explore,planning,props.tab,go,back,unavailable,floor,o,position,g.orders.length])
+ },[explore,planning,props.tab,props.call,go,back,unavailable,floor,o,position,g.orders.length])
  // Mount the shop as soon as the owner signs the lease. The setup
  // book obscures controls and the simulation stays in planning.
  const world=<World speaker={props.speaker} onSpot={aimAt} speed={speed} backFocus={explore?null:back} setUnavailable={offline} g={g} view={room as View} ticket={o} explore={explore} paused={paused&&!planning||!!props.tab} quality={quality}/>
@@ -382,8 +405,8 @@ export function Floor(props:Props){
    const worker=making&&g.staff.find(s=>s.id===q.assigned)
    const urgent=!worker&&(seconds<=3||remain<.25)
    const status=issue?'Check drink':q.status==='ready'?'Ready':q===preferred?'Yours':
-     making?worker?worker.name:'In prep':q.passed&&hired.length?'Passed to team':'Waiting'
-   const details=(q.preorder?'Pickup':q.takeaway?'To go':'For here')+' · '+status+' · '+seconds+'s'
+     making?barStage(g,q)+' · '+secondsToFinish(g,q,speed)+'s':q.passed&&hired.length?'Passed to team':'Waiting'
+   const details=[q.preorder?'Pickup':q.takeaway?'To go':'For here',worker&&worker.name,status,seconds+'s left'].filter(Boolean).join(' · ')
    return <button key={q.id} className="queue-item" title={q.customer+' · '+details}
      data-owner={q===preferred||undefined} data-urgent={urgent||undefined}
      aria-label={q.customer+' · '+(q===preferred?'Yours':making?'In prep':q.status)}
