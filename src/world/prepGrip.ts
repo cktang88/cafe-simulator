@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {asset,liveAssets} from '../paint'
 import {shape} from './build'
 import {spin} from './barGeometry'
 
@@ -6,10 +7,12 @@ type Grip='whisk'|'handle'|'press'
 const templates=new Map<Grip,T.Group>()
 let once:Promise<void>|undefined
 
+export const hasGrips=()=>templates.size===3
+
 // A missing model should leave the tools operable at every workstation.
 export async function loadGrips() {
-  if(templates.size===3||typeof window==='undefined')return
-  once??=fetch(import.meta.env.BASE_URL+'bar/grip.mesh').then(async res=>{
+  if(hasGrips()||!liveAssets())return
+  once??=fetch(asset('bar/grip.mesh')).then(async res=>{
     if(!res.ok)throw Error('Could not fetch grips')
     decodeGrips(await res.arrayBuffer())
   }).catch(()=>{once=undefined})
