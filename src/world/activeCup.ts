@@ -37,5 +37,7 @@ export function activeCup(order:Order,time:number){
 export function staffStep(order:Order,time:number){
   if(order.assigned==='player'||!order.assigned)return ''
   const job=activeCup(order,time)
-  return job?job.tool+job.cup+'-'+job.lane:''
+  // A cold brew or lemonade can move directly from measuring to
+  // icing in the same lane. Distinguish even those adjacent bookings.
+  return job?job.tool+job.cup+'-'+job.lane+'@'+job.from:''
 }

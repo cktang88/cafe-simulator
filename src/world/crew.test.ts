@@ -39,6 +39,27 @@ test('a mixed ticket follows the cup in hand while the other draws down',()=>{
   assert.equal(staffStep(o,g.time),'')
 })
 
+test('back-to-back measures in the same glass switch from liquid to ice',()=>{
+  const g=createGame(1)
+  openDay(g)
+  const o=g.orders[0],employee=g.staff[0]
+  o.status='making'
+  o.assigned=employee.id
+  o.modifier=''
+  o.items=[{...o.items[0],qty:1,productId:'lemonade-iced'}]
+  o.bar=barPlan(g,o,employee.id,4).bar
+  const [first,second]=o.bar.filter(j=>j.tool==='assemble')
+  assert.equal(first.lane,second.lane)
+  assert.equal(first.to,second.from)
+  assert.notEqual(staffStep(o,first.from),staffStep(o,first.to))
+  const ice=(t:number)=>{
+    g.time=t
+    return crewJobs(g,[employee],new Map()).get(employee.id)!.task?.ice
+  }
+  assert.equal(ice(first.from),0)
+  assert.equal(ice(first.to),10)
+})
+
 test('a fresh smoothie is blended at the rear and then carried, and a whisked bowl plants on its worktop',()=>{
   for(const id of ['smoothie-iced','matcha-hot','filter-hot']){
     const g=createGame(4)
