@@ -106,3 +106,23 @@ test('warming the expected first walk-in across renderers cannot change the live
     assert(!('morningGuest' in copy))
   }
 })
+
+test('final frame tells the worker who has the cup even after that ticket leaves the queue',()=>{
+  const g=createGame(702)
+  openDay(g)
+  const [ticket]=g.orders
+  const send=publisher(),receive=subscriber()
+  const counter=receive(structuredClone(send(g)))
+  const [seen]=counter.orders
+  assert.equal(startOrder(g,ticket.id),null)
+  assert.equal(finishOrder(g,ticket.id,1),null)
+  receive(structuredClone(send(g)))
+  assert.equal(serveOrder(g,ticket.id),null)
+  receive(structuredClone(send(g)))
+  const last=framing(g,{view:'floor',speed:1,paused:false,explore:false,backFocus:null,lastPickup:ticket.id})
+  const shot=bind(counter,structuredClone(last),undefined,undefined)
+  assert.equal(counter.orders.length,0)
+  assert.equal(shot.lastPickup,seen.id)
+  assert.equal(shot.ticket,undefined)
+  assert.equal(counter.visits[seen.customer]?.day,g.day)
+})

@@ -33,7 +33,7 @@ export interface DrawingHost {
   spot:(target:Spot|null)=>void
   // Capture identity at submission, before either fence has signaled.
   request?:()=>number
-  reveal:(view:View,speaker:string,bay:string,request:number,guest:string|undefined,station:string,receipt:string)=>void
+  reveal:(view:View,speaker:string,bay:string,request:number,guest:string|undefined,station:string,receipt:string,pickedUp?:string)=>void
   failure:(err:unknown)=>void
   film?:ShowMovement
 }
@@ -62,12 +62,13 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
   let swap=false,pendingActors=false
   let firstPaint:(()=>void)|undefined
   let receiptPaint:(()=>void)|undefined
+  let pickupPose=''
   let requested=-1,presented=-1,presentedView='',presentedSpeaker='',presentedBay='',presentedStation='',lastReceipt=''
   const travel=walkingVisit(l,()=>{refresh=true},()=>!dead&&!host.borrowed()&&onFoot(),undefined,host.film)
   const tick=(ms:number)=>{
     if(dead)return
     raf=requestAnimationFrame(draw)
-    const {speed,paused,ticket:o,view:v,explore:free,watch,speaker}=host.frame()
+    const {speed,paused,ticket:o,view:v,explore:free,watch,speaker,lastPickup}=host.frame()
     if(w!==host.width()||h!==host.height())resized=true
     const active=onFoot()
     if(!free||host.hidden())travel.leave()
@@ -119,11 +120,16 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     const travelBar=!!station&&!paused&&!l.software&&l.quality&&!host.reduced()&&speed*minutesPerSecond(g)<=.5
     const aside=counter&&!station&&!!o&&pickupSide(l.actors,o.customer)
     const pass=counter&&!station&&o&&lookAlongPass(l.actors,o)
-    const newView=station?'watch/'+station:[v,!free&&!!o,aside,pass&&o?.id,free,JSON.stringify(host.frame().backFocus)].join()
+    // Keep the register or pickup camera while the last guest lifts
+    // the tray. Dropping the ticket must not pan to an empty shop or
+    // evict the floor's light and depth cache on that same frame.
+    const keepShot=lastPickup&&counter&&!station&&lastView.startsWith('floor,')
+    const atCounter=!free&&!!(o||lastPickup)
+    const newView=keepShot?lastView:station?'watch/'+station:[v,atCounter,aside,pass&&o?.id,free,JSON.stringify(host.frame().backFocus)].join()
     if(lastView!==newView){
       conversation.restore()
       move.change(station,ms,travelBar,()=>{
-        aim(l,v,!free&&!!o,w,h)
+        aim(l,v,atCounter,w,h)
         if(station)watchService(l,station,w,h,g.equipment.espresso.level)
       })
       if(aside)l.camera.position.x+=pickupMark.x
@@ -170,7 +176,12 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
     // require motion, shadow invalidation or rebuilding the room.
     const receipt=v==='floor'?receiptKey(g,registerTicket(g,o?.id)):''
     const repainted=receipt!==lastReceipt
-    const moving=r.animate(dt,!paused,speed,speaker,refresh,station)||pendingActors||repainted
+    // A CPU renderer may only present one frame before the report.
+    // Walk the cast through the reach in small substeps so that first
+    // draw shows the lift. The simulation clock stays at the sale.
+    const lift=l.software&&lastPickup&&pickupPose!==lastPickup
+    pickupPose=lastPickup??''
+    const moving=r.animate(lift ? .79 : dt,!paused,speed,speaker,refresh,station)||pendingActors||repainted
     if(entrance)sound.watchDoor(entrance.rotation.y,!paused&&speed<=2)
     // Pan around the actual view, including the angle used for a table
     // visit. No renderer or game state is retained by the audio system.
@@ -235,8 +246,15 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       // ticket change between this and the fence cannot ready another guest.
       const guest=o&&l.actors.children.some(a=>a.visible&&a.userData.customer===o.customer&&
         a.userData.member===0)?o.id:undefined
+      // The report can replace the floor once the last cup is clear
+      // of the shelf. Use the same submission and fence as the guest.
+      const pickedUp=lastPickup&&l.actors.children.some(a=>{
+        const item=a.userData.carry
+        return a.visible&&item?.name==='carrying-'+lastPickup&&
+          (!item.userData.collect||item.userData.collect.age>=.62)
+      })?lastPickup:undefined
       const reveal=()=>{
-        host.reveal(v,speaking,bay,request,guest,station,receipt)
+        host.reveal(v,speaking,bay,request,guest,station,receipt,pickedUp)
         shown=true
         presented=request;presentedView=v;presentedSpeaker=speaking;presentedBay=bay;presentedStation=station
       }
@@ -254,7 +272,7 @@ export function drive(l:Lens,g:Game,view:View,{room:r,stage,simpler}:Room,host:D
       }else if(fence&&transition)firstPaint=reveal
       // The receipt quad was submitted with the moving actors. Report
       // that change only once it has drawn, without holding up the next pose.
-      else if(fence&&repainted)receiptPaint=reveal
+      else if(fence&&(repainted||pickedUp))receiptPaint=reveal
       else reveal()
       refresh=shadows=false
     }

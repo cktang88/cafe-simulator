@@ -7,6 +7,7 @@ import {walkInput} from '../walkInput'
 
 export type Properties=Frame & {
   onGuest?:(id:string)=>void
+  onPickup?:(id:string)=>void
   g:Game;quality:boolean;onSpot:(target:Spot|null)=>void;setUnavailable:(value:boolean)=>void
 }
 // A machine installation changes the static meshes. Maintenance, orders
@@ -131,6 +132,7 @@ export function background(canvas:HTMLCanvasElement,current:()=>Properties,fallb
         if(id!==r.id||p.view!==r.view)return
         clearTimeout(watch)
         if(r.guest)p.onGuest?.(r.guest)
+        if(r.pickedUp)p.onPickup?.(r.pickedUp)
         canvas.dataset.view=r.view
         canvas.dataset.speaker=r.speaker
         canvas.dataset.bay=r.bay
