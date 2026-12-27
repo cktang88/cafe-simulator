@@ -2,7 +2,7 @@ import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {
   addAndPrepare,addProduct,available,bake,BATCH_SIZE,buyStock,createGame,designProduct,editProduct,
-  finishOrder,freeQty,openDay,productionQuote,serveOrder,startOrder,validateGame,
+  finishOrder,freeQty,openDay,productionQuote,serveOrder,startOrder,tick,validateGame,
   type Game,type ProductDesign,
 } from './index'
 import {arrive} from './customers'
@@ -47,6 +47,8 @@ test('the last matcha is reserved for the ticket, spent once, then replenished b
   assert.equal(matcha.sold,1)
   assert.equal(bin.qty,0)
   assert.equal(buyStock(g,'matcha',1),null)
+  assert.equal(available(g,matcha),0)
+  tick(g,20)
   assert(available(g,matcha)>1)
   assert(validateGame(g))
 })

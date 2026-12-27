@@ -5,7 +5,8 @@ import { activityNow, respondToNoise } from './house'
 import { adjustReputation, canSpend, cents, clamp, log, money, pick, random, spend } from './common'
 import { ingredients } from './catalog'
 import { bookPickup, customerPortrait, pickupProduct, type Pickup } from './customers'
-import { buyStock, consume, freeQty, ingredientCost } from './inventory'
+import { handDelivery, packSpace } from './deliveries'
+import { consume, freeQty, ingredientCost } from './inventory'
 import { withinReach } from './market'
 import { available } from './products'
 import type { Game, Guest, Incident, Result } from './types'
@@ -203,7 +204,7 @@ const scenarios: Scenario[] = [
   {
     id:'oat-drop', title:'Last oat carton',
     description:'A supplier on the next block can make a stop now. The offer includes an express delivery charge.',
-    when:g=>freeQty(g,'oat')<700&&g.products.some(p=>p.enabled&&p.temp&&(p.ingredients.oat||p.ingredients.milk)),
+    when:g=>freeQty(g,'oat')<700&&packSpace(g,ingredients.find(i=>i.id==='oat')!)>0&&g.products.some(p=>p.enabled&&p.temp&&(p.ingredients.oat||p.ingredients.milk)),
     options:[
       {label:'Request delivery', detail:'Add a fresh 1-liter carton of oat milk immediately.', cost:8, resupply:'oat'},
       {label:'Wait for the usual delivery', detail:'Oat substitutions stop when you run out.', cost:0},
@@ -250,7 +251,7 @@ export function chooseEvent(g: Game, index: number): Result {
   if(response.pickup&&!bookPickup(g,response.pickup))return 'The pickup stock is no longer available.'
   let charge=response.cost
   if(response.resupply){
-    const delivery=buyStock(g,response.resupply,1)
+    const delivery=handDelivery(g,response.resupply)
     if(delivery)return delivery
     // Only the express fee is overhead. The carton is a supply purchase.
     charge-=ingredients.find(i=>i.id===response.resupply)!.cost

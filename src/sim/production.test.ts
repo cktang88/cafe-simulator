@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import {
   addAndPrepare, bake, createGame, openDay, prepareStock, productionQuote,
-  upgradeEquipment, validateGame, type Game,
+  tick, freeQty, upgradeEquipment, validateGame, type Game,
 } from './index'
 
 function item(g:Game, id:string) {
@@ -42,7 +42,17 @@ test('the last milk for a waiting latte stays reserved while preparing pastries'
   assert.equal(quote.charge,3.8)
   assert.equal(quote.packs[0].id,'milk')
   assert.equal(prepareStock(g,muffins.id,1,3.8),null)
+  assert.equal(quote.supplierAt,450)
+  assert.equal(milk.qty,reserved + 6 * muffins.ingredients.milk - 1)
+  assert.equal(freeQty(g,'milk'),6 * muffins.ingredients.milk - 1)
+  assert.equal(g.batches[0].supplierAt,450)
+  assert.ok(validateGame(g))
+  const edited=structuredClone(g)
+  edited.batches[0].supplierAt=451
+  assert.ok(!validateGame(edited))
+  tick(g,20)
   assert.equal(milk.qty,reserved + 1999)
+  assert.equal(g.batches[0].supplierAt,undefined)
   assert.equal(g.batches[0].readyAt,quote.readyAt)
   assert.equal(muffins.stock,0)
   assert.ok(validateGame(g))

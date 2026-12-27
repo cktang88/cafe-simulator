@@ -111,7 +111,7 @@ test('a month of mixed service round trips with consistent cash, stock and histo
       assert.equal(schedule(g,'mei',14,23,'cashier'),null)
     }
     if (day === 22) assert.equal(setHours(g,8,16),null)
-    assert.equal(buyStock(g,'beans',1),null)
+    if(g.inventory.beans.qty<3000)assert.equal(buyStock(g,'beans',1),null)
     check(g)
     assert.equal(openDay(g),null)
     if (day%3===0) assert.equal(bake(g,'croissant'),null)

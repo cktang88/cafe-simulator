@@ -72,6 +72,8 @@ export interface Product extends ProductDesign {
   sold: number // lifetime served
 }
 export interface Batch {
+  /** Oven slot reserved, ingredients still on the way. */
+  supplierAt?: number
   /** Set only for a tray loaded by hand during service. */
   loadedAt?: number
   productId: string

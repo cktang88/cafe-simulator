@@ -4,7 +4,7 @@ import { validPour } from './pours'
 import { bakeryToppings, bases, BATCH_SIZE, flavors, MAX_PRODUCTS, MAX_SPECIALS, toppings } from './catalog'
 import { canSpend, cents, log, money } from './common'
 import { ovenCapacity, timeFactor, useEquipment } from './equipment'
-import { consume, freeQty, ingredientCost, merge, shortage } from './inventory'
+import { consume, freeQty, ingredientCost, merge, shortage, startDelayedBakes } from './inventory'
 import { withinReach } from './market'
 import type { Batch, Game, Product, ProductDesign, Result } from './types'
 
@@ -208,6 +208,7 @@ export function unloadAt(g: Game, batch: Batch): number {
 }
 
 export function finishBatches(g: Game, pulled?: Batch): void {
+  startDelayedBakes(g)
   g.batches = g.batches.filter(batch => {
     if (batch.readyAt > g.time || (batch !== pulled && unloadAt(g,batch) > g.time)) return true
     const product = g.products.find(p => p.id === batch.productId)!
@@ -222,7 +223,7 @@ export function expireBakery(g: Game): void {
   let pieces = 0, waste = 0
   for (const product of g.products) {
     if (product.category !== 'bakery') continue
-    const count = product.stock + g.batches.filter(b => b.productId === product.id).reduce((sum,b) => sum + b.qty, 0)
+    const count = product.stock + g.batches.filter(b => b.productId === product.id && b.supplierAt === undefined).reduce((sum,b) => sum + b.qty, 0)
     pieces += count
     waste += count * product.cost
     product.stock = 0

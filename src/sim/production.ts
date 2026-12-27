@@ -1,6 +1,6 @@
 import { BATCH_SIZE, ingredients } from './catalog'
 import { canSpend, cents } from './common'
-import { merchQuote } from './deliveries'
+import { eta, merchQuote, stockQuote } from './deliveries'
 import { buyStock, freeQty } from './inventory'
 import { addProduct, bake, bakingWindow, editProduct, orderMerch } from './products'
 import type { Game, Product, ProductDesign, Result } from './types'
@@ -10,6 +10,7 @@ export interface ProductionQuote {
   units:number
   limit:number
   readyAt:number | null
+  supplierAt?:number
   packs:PackLine[]
   charge:number
   blocked:Result
@@ -31,17 +32,41 @@ export function productionQuote(g: Game, product: Product, quantity = 1): Produc
     quote.limit = timing.limit
     quote.blocked = timing.error
     if (!quote.blocked) {
-      for (const { id,name,pack,cost } of ingredients) {
+      let start = g.time
+      const route = eta(g)
+      for (const item of ingredients) {
+        const {id,name,pack} = item
         const amount = product.ingredients[id]
         if (!amount) continue
-        const missing = amount * quote.units - freeQty(g,id)
+        const need = amount * quote.units
+        if (freeQty(g,id) >= need) continue
+        // A courier or earlier route may cover this bake at no new cost.
+        const booked = g.deliveries?.filter(d=>d.id===id && d.due!==null)
+          .map(d=>d.due!).sort((a,b)=>a-b).find(time=>freeQty(g,id,time)>=need)
+        if (booked !== undefined) {
+          start = Math.max(start,booked)
+          continue
+        }
+        if (route === null) {
+          quote.blocked = 'The next delivery comes after closing.'
+          break
+        }
+        start = Math.max(start,route)
+        const missing = need - freeQty(g,id,route)
         const packs = Math.ceil((missing - 1e-7) / pack)
-        if (packs > 0) quote.packs.push({id,name,packs,cost:cents(cost*packs)})
+        const order = stockQuote(g,item,packs)
+        quote.blocked ??= order.blocked
+        quote.packs.push({id,name,packs,cost:order.cost})
+      }
+      if (start > g.time) {
+        quote.supplierAt = start
+        quote.readyAt = start + cents(timing.readyAt - g.time)
+        if (quote.readyAt >= g.closeHour*60) quote.blocked = 'The bake would finish after closing.'
       }
       quote.charge = cents(quote.packs.reduce((sum,p) => sum+p.cost,0))
     }
   } else quote.blocked = 'Choose a baked good or merchandise item.'
-  quote.blocked ??= canSpend(g,quote.charge)
+  quote.blocked ??= g.event ? 'Resolve the current event first.' : canSpend(g,quote.charge)
   return quote
 }
 
@@ -54,10 +79,13 @@ export function prepareStock(g: Game, productId: string, quantity: number, quote
   if (product.category === 'merch') return orderMerch(g,productId,quantity)
   // Check the entire purchase before the first lot is added. The catalog,
   // stock and oven are stable for the duration of this synchronous action.
-  if (quote.packs.some(line=>line.packs>100)) return 'Choose a smaller batch.'
   for (const line of quote.packs) {
     const error = buyStock(g,line.id,line.packs)
     if (error) return error
+  }
+  if (quote.supplierAt !== undefined) {
+    g.batches.push({productId,qty:quote.units,supplierAt:quote.supplierAt,readyAt:quote.readyAt!})
+    return null
   }
   return bake(g,productId,quantity)
 }

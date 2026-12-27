@@ -1,6 +1,10 @@
-import { ingredients, initialPacks } from './catalog'
-import { canSpend, cents, log, money, spend } from './common'
-import type { Game, Ingredient, Result, Stock } from './types'
+import { buyStock, deliveryTime, eta, packsShort } from './deliveries'
+import { useEquipment } from './equipment'
+import { BATCH_SIZE, ingredients, initialPacks } from './catalog'
+import { canSpend, cents, log, money } from './common'
+import type { Game, Result } from './types'
+
+export { buyStock }
 
 export type Amounts = Record<string, number>
 const sku = new Map(ingredients.map(i => [i.id, i]))
@@ -31,12 +35,43 @@ export function ingredientCost(amounts: Amounts): number {
   return cents(cost)
 }
 
-// Tickets reserve ingredients without decrementing the actual bin until work
-// starts. Baking, order substitution, and new tickets all see only the remainder.
-export function freeQty(g: Game, id: string): number {
-  return roundQty(g.orders.reduce((available, o) => o.status === 'waiting'
-    ? available - (o.ingredients[id] ?? 0) : available, g.inventory[id].qty))
+// A waiting guest has first claim on stock now. A reserved bake has
+// first claim at its start time. The smallest projected balance after
+// that point is safe to offer, even if two trays share one delivery.
+export function freeQty(g: Game, id: string, at = g.time): number {
+  const physical = g.orders.reduce((available, o) => o.status === 'waiting'
+    ? available - (o.ingredients[id] ?? 0) : available, g.inventory[id].qty)
+  if (!g.batches.some(b=>b.supplierAt!==undefined) && at === g.time) return roundQty(physical)
+  const balance = (time:number) => {
+    let n = physical
+    for (const d of g.deliveries ?? []) {
+      if (d.kind !== 'print' && d.id === id && d.due !== null && d.due <= time) n += d.count * sku.get(id)!.pack
+    }
+    for (const b of g.batches) {
+      if (b.supplierAt === undefined || b.supplierAt > time) continue
+      const p = g.products.find(p=>p.id===b.productId)!
+      n -= (p.ingredients[id] ?? 0) * b.qty
+    }
+    return n
+  }
+  let free = balance(at)
+  for (const b of g.batches) {
+    if (b.supplierAt !== undefined && b.supplierAt > at) free = Math.min(free,balance(b.supplierAt))
+  }
+  return roundQty(free)
 }
+
+export function startDelayedBakes(g:Game) {
+  for (const b of g.batches) {
+    if (b.supplierAt === undefined || b.supplierAt > g.time) continue
+    const p = g.products.find(p=>p.id===b.productId)!
+    delete b.supplierAt
+    consume(g,merge({},p.ingredients,b.qty))
+    useEquipment(g,'oven',b.qty / BATCH_SIZE)
+    log(g,p.name + ' went into the oven with the delivery.')
+  }
+}
+
 export function shortage(g: Game, amounts: Amounts, reserved = true): Result {
   for (const [id, amount] of Object.entries(amounts)) {
     if ((reserved ? freeQty(g,id) : g.inventory[id].qty) < roundQty(amount)) {
@@ -63,27 +98,6 @@ export function consume(g: Game, amounts: Amounts): void {
   }
 }
 
-function addPacks(g: Game, item: Ingredient, packs: number): void {
-  const stock = g.inventory[item.id]
-  const qty = packs * item.pack
-  const expires = item.shelfLife ? g.day + item.shelfLife : 0
-  const last = stock.lots.at(-1)
-  if (last && last.expires === expires) last.qty += qty
-  else stock.lots.push({qty, expires})
-  stock.qty = roundQty(stock.qty + qty)
-  spend(g, 'supplies', item.cost * packs)
-}
-
-export function buyStock(g: Game, ingredientId: string, packs: number): Result {
-  const item = sku.get(ingredientId)
-  if (!item) return 'Choose an ingredient.'
-  if (!Number.isInteger(packs) || packs < 1 || packs > 100) return 'Choose 1 to 100 packs.'
-  const error = canSpend(g, item.cost * packs)
-  if (error) return error
-  addPacks(g, item, packs)
-  return null
-}
-
 export function setPar(g: Game, ingredientId: string, qty: number): Result {
   const item = sku.get(ingredientId)
   if (!item) return 'Choose an ingredient.'
@@ -102,20 +116,21 @@ export function setAutoRestock(g: Game, enabled: boolean): Result {
   return null
 }
 
-const shortfall = (s: Stock, item: Ingredient) => Math.max(0, Math.ceil((s.par - s.qty) / item.pack))
-
 export function restockQuote(g: Game): number {
-  return cents(ingredients.reduce((cost, i) => cost + shortfall(g.inventory[i.id], i)*i.cost, 0))
+  return cents(ingredients.reduce((cost, i) => cost + packsShort(g,i)*i.cost, 0))
 }
 export function restock(g: Game): Result {
   const cost = restockQuote(g)
   const error = canSpend(g, cost)
   if (error) return error
+  if (g.event) return 'Resolve the current event first.'
+  // Every par fits a shelf. The entire basket is funded before dispatch.
   for (const i of ingredients) {
-    const packs = shortfall(g.inventory[i.id], i)
-    if (packs) addPacks(g, i, packs)
+    const packs = packsShort(g,i)
+    if (packs) buyStock(g, i.id, packs)
   }
-  if (cost) log(g, `Restocked to par for ${money(cost)}.`)
+  if (cost) log(g, g.phase === 'planning' ? `Restocked to par for ${money(cost)}.`
+    : `Ordered to par · ${deliveryTime(eta(g))} · ${money(cost)}.`)
   return null
 }
 

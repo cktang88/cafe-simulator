@@ -454,6 +454,11 @@ function validService(g: Game): boolean {
     if(!v||v.takeaway||v.day!==g.day||v.rating!==g.today.ratings[i])return false
     rated.add(i)
   }
+  // A pending tray must begin at a real ingredient delivery. freeQty
+  // below also checks that all cumulative tray allocations are covered.
+  if (g.batches.some(b=>b.supplierAt!==undefined && (
+    b.loadedAt!==undefined || !numeric(b.supplierAt,g.time,b.readyAt) || b.supplierAt>=b.readyAt ||
+    !g.deliveries?.some(d=>d.due===b.supplierAt&&g.products.find(p=>p.id===b.productId)!.ingredients[d.id])))) return false
   return stockIds.every(id => freeQty(g,id) >= 0) && g.products.every(p => p.temp || available(g,p) >= 0)
 }
 

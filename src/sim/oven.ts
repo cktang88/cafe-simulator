@@ -8,7 +8,7 @@ export function loadOven(g: Game, productId: string, trays: number, quotedCharge
   if (!g.products.some(p => p.id === productId && p.category === 'bakery')) return 'Choose a pastry.'
   const error = prepareStock(g,productId,trays,quotedCharge)
   if (error) return error
-  if (g.phase === 'open') g.batches.at(-1)!.loadedAt = g.time
+  if (g.phase === 'open' && !g.batches.at(-1)!.supplierAt) g.batches.at(-1)!.loadedAt = g.time
   return null
 }
 
