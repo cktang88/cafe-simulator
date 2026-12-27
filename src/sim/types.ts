@@ -202,7 +202,10 @@ export interface TableReset {
   water: boolean
   returned: boolean
 }
+// A seated guest can outlast a sold-out listing and a change of shop logo.
+export type Gift=Pick<Product,'base'|'color'|'edition'>&{printed:Brand;qty:number}
 export interface Guest {
+  gift?: Gift
   mealLeft?: number // remainder from this check, while seated
   attention?: {kind:import('./tableTalk').TableReply;line:string}
   lowVoices?: boolean

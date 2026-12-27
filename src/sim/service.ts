@@ -1,5 +1,5 @@
 import {rememberUsual} from './usual'
-import {releasePrints,returnGifts} from './merchRuns'
+import {packedGift,releasePrints,returnGifts} from './merchRuns'
 import {previousPrint} from './merchPrint'
 import {onTheWay,prepAt} from './phone'
 import {matchesOwner,focusSample,acknowledged,atRegister,callAgain,repeatAt,charge,checkOut,terminalAt,tillStep,missesCall,handedOff,collectAt,waitPressure} from './checkout'
@@ -22,7 +22,7 @@ import { afternoonDraws, type Draws, adjustReputation, cents, clamp, log, money,
 import { drinkStation, useEquipment } from './equipment'
 import { consume, ingredientCost } from './inventory'
 import { settlePickup } from './preorder'
-import type { Employee, Game, Order, Result } from './types'
+import type { Employee, Game, Gift, Order, Result } from './types'
 
 export function orderBlocker(g: Game, order: Order): Result {
   if(order.pickupAt!==undefined&&order.status==='waiting')return 'This pickup is scheduled for the bar.'
@@ -309,10 +309,12 @@ export function serveOrder(g: Game, id: string): Result {
   }
   daily.ratings.push(rating)
   let gift=''
+  let purchase:Gift|undefined
   for (const item of order.items) {
     const product = g.products.find(p => p.id === item.productId)!
     product.sold += item.qty
     if(product.category==='merch'){
+      if(!order.takeaway)purchase=packedGift(g,product,item.qty)
       const mark=product.printed??g.brand
       gift=' · '+item.qty+' × '+item.name+' · '+mark.name+(previousPrint(product,g.brand)?' (earlier print)':'')
     }
@@ -380,6 +382,7 @@ export function serveOrder(g: Game, id: string): Result {
       chairs:order.chairs,companions:order.companions,ratingIndex:daily.ratings.length-1,
       ...(order.mealLeft!==undefined?{mealLeft:order.mealLeft}:{}),
       ...(side?{pastry:side.productId,portions:side.qty}:{}),
+      ...(purchase?{gift:purchase}:{}),
     })
   }else departing(g,order)
   removeTicket(g, order)

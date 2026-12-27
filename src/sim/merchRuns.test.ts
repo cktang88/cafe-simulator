@@ -7,6 +7,8 @@ import {
 } from './index'
 import {bookPickup} from './customers'
 import {inbound} from './deliveries'
+import {setHouse} from './house'
+import {cents} from './common'
 import {previousPrint,printProof,productBrand} from './merchPrint'
 import {setBranding} from './merchRuns'
 
@@ -156,4 +158,36 @@ test('an implicit starter plate keeps its standing order after selling out befor
   assert.equal(p.stock,5)
   assert.deepEqual(p.printed,ink)
   assert(validateGame(g))
+})
+
+test('a diner keeps the last printed mug through a rename, reprint and reload',()=>{
+  let g=shop()
+  const mug=item(g)
+  mug.stock=1
+  mug.edition={style:'symbol',size:'large'}
+  const color=mug.color
+  assert.equal(setHouse(g,{service:'here'}),null)
+  assert.equal(openDay(g),null)
+  const o=g.orders[0]
+  assert(!o.takeaway)
+  o.items.push({productId:mug.id,price:mug.price,qty:1,name:mug.name})
+  o.total=cents(o.total+mug.price)
+  assert.equal(startOrder(g,o.id),null)
+  setBranding(g,gold)
+  assert.equal(finishOrder(g,o.id,1),null)
+  assert.equal(serveOrder(g,o.id),null)
+  assert.equal(mug.stock,0)
+  assert.equal(mug.printed,undefined)
+  assert.equal(editProduct(g,mug.id,{color:'#000022',edition:{style:'house'}}),null)
+  g=reload(g)
+  const gift=g.guests[0].gift!
+  assert.deepEqual(gift,{base:'mug',qty:1,printed:ink,color,edition:{style:'symbol',size:'large'}})
+  for(const invalid of [null,'mug',{},...[{base:'latte'},{color:'#fff'},{printed:{...gold,logo:'unknown'}},
+    {qty:0},{qty:5},{edition:{style:'wrong'}}].map(v=>({...gift,...v}))]){
+    const copy=structuredClone(g)
+    copy.guests[0].gift=invalid as typeof gift
+    assert(!validateGame(copy))
+  }
+  delete g.guests[0].gift
+  assert(validateGame(g),'older diners without a bag still load')
 })

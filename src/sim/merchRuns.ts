@@ -1,7 +1,14 @@
 import {log} from './common'
 import {merchSpace,printLocked} from './deliveries'
 import {previousPrint,printProof} from './merchPrint'
-import type {Brand,Game,Order} from './types'
+import type {Brand,Game,Gift,Order,Product} from './types'
+
+// Only the artwork and package travel with a guest. A purchase is no
+// longer stock and must not reserve a shelf or prevent editing a design.
+export function packedGift(g:Game,p:Product,qty:number):Gift {
+  return {base:p.base,color:p.color,qty,printed:printProof(p.printed??g.brand),
+    ...(p.edition?{edition:{...p.edition}}:{})}
+}
 
 // Starter samples follow the owner's selection during identity setup.
 // For existing shops, freeze the prior mark before changing the signs.

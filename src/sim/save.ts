@@ -27,7 +27,7 @@ import { drinkStation, equipmentCatalog, ovenCapacity } from './equipment'
 import { matchesIncident, validIncidentId } from './events'
 import { freeQty, ingredientCost, merge } from './inventory'
 import { available, designProduct, unloadAt } from './products'
-import type { Game, Ledger, Order, Product, Visit } from './types'
+import type { Brand, Game, Gift, Ledger, Order, Product, Visit } from './types'
 
 // Check saves at the boundary. Never merge arbitrary input into the catalog or
 // repair a partly valid save in place. Older versions need an explicit migration.
@@ -58,6 +58,16 @@ const productId = (g: Game, id: string) => starterIds.has(id) || sequenceId(id,'
 const sameAmounts = (a: Record<string,number>, b: Record<string,number>) =>
   plain(a) && Object.keys(a).length === Object.keys(b).length && Object.keys(b).every(k => numeric(b[k],.00001) && a[k] === b[k])
 
+function validProof(mark:Brand){
+  return plain(mark)&&named(mark.name,22)&&color(mark.color)&&validPrint(mark)&&
+    Object.keys(mark).every(key=>['name','logo','layout','color','initials','strokes'].includes(key))
+}
+function validGift(gift:Gift,party:number){
+  return plain(gift)&&Object.keys(gift).every(k=>['base','color','edition','printed','qty'].includes(k))&&
+    bases.some(b=>b.id===gift.base&&b.category==='merch')&&integer(gift.qty,1,party)&&
+    color(gift.color)&&validEdition('merch',gift.edition)&&validProof(gift.printed)
+}
+
 function validProduct(g: Game, p: Product): boolean {
   if (!plain(p) || !productId(g,p.id) || !named(p.name,32) || !dollars(p.price,.5,99.99) || !color(p.color)) return false
   const base = bases.find(b => b.id === p.base)
@@ -79,11 +89,7 @@ function validProduct(g: Game, p: Product): boolean {
       !integer(p.bakedDay,0,p.category === 'bakery' ? g.day : 0) ||
       !integer(p.refill,0,p.temp ? 0 : p.category === 'merch' ? 100 : 4)) return false
   if (!validPour(p) || !validEdition(p.category,p.edition)) return false
-  if (p.printed!==undefined) {
-    const mark=p.printed
-    if(p.category!=='merch'||!plain(mark)||!named(mark.name,22)||!color(mark.color)||!validPrint(mark)||
-      !Object.keys(mark).every(key=>['name','logo','layout','color','initials','strokes'].includes(key)))return false
-  }
+  if (p.printed!==undefined&&(p.category!=='merch'||!validProof(p.printed)))return false
   const recipe = designProduct(p)
   if ((p.milk ?? 'whole') !== recipe.milk || (p.decaf ?? false) !== recipe.decaf) return false
   return p.cost === recipe.cost && p.suggested === recipe.suggested && sameAmounts(p.ingredients,recipe.ingredients)
@@ -554,6 +560,7 @@ function validService(g: Game): boolean {
     (s.activity===undefined||activities.includes(s.activity)) &&
     (s.since===undefined||numeric(s.since,g.openHour*60,g.time)) &&
     (s.mealLeft===undefined||mealBudget(s.mealLeft,s.party)) &&
+    (s.gift===undefined||validGift(s.gift,s.party)) &&
     (s.pastry===undefined?s.portions===undefined:
       productId(g,s.pastry)&&s.portions!==undefined&&integer(s.portions,1,s.party)&&
       (!starterIds.has(s.pastry)||bases.some(b=>b.id===s.pastry&&b.category==='bakery'))) &&
