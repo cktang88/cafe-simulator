@@ -1,0 +1,293 @@
+import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import type {Game,Product} from '../sim'
+import {canPaint} from '../paint'
+import {batch,cyl,dispose,group,lathe,line,mat,place,shade,shape,vec} from './build'
+import {spin} from './barGeometry'
+import {localReflections} from './barLight'
+import {cupRecipe} from './activeCup'
+import {drinkBlend,hex} from './drinkLiquid'
+import {steam,stream,vortex} from './prepFlow'
+import {instrument} from './prepTools'
+
+const {sin,cos,PI}=Math
+const smooth=T.MathUtils.smoothstep
+type Animate=(fill:number,recipe:Product,infusing:boolean)=>void
+
+// Transfer glass. The column is in front of the counter's frozen glass
+// pass, so this vessel carries its own thin highlight at the lip.
+function beaker(root:T.Group,height:number,radius=.04){
+  const glass=localReflections(mat(0xd0dad7,.094,.049),'glass')
+  const glaze=glass.onBeforeCompile
+  glass.onBeforeCompile=(shader,renderer)=>{
+    glaze.call(glass,shader,renderer)
+    // A straight, thin tumbler has less reflected energy across the
+    // middle than the thick molded standing glasses along the ice bin.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
+      'outgoingLight*=.36;diffuseColor.a*=.59;\n#include <opaque_fragment>')
+  }
+  glass.customProgramCacheKey=()=>'bar-glass-beaker'
+  glass.transparent=true
+  glass.depthWrite=false
+  glass.opacity=.139
+  const r=radius
+  const shell=lathe(root,glass,[[0,0],[r-.005,0],[r-.003,.006],[r,height-.003],
+    [r,height],[r-.002,height],[r-.002,height-.006],[r-.005,.01],[0,.01]],28)
+  shell.renderOrder=6
+  const silver=localReflections(mat(0xe2dbca,.13,.87))
+  const rim=lathe(root,silver,[[r-.0002,height-.001],[r,height],[r-.001,height+.0005],[r-.002,height]],28)
+  rim.name='Rolled rim'
+  if(canPaint())shade(root,.003,0,-.004,r*3.42,r*3.12,.91,.63)
+  const fluid=localReflections(mat(0xe0b176,.18),'syrup')
+  fluid.transparent=true
+  fluid.depthWrite=false
+  const column=cyl(root,fluid,0,0,0,r-.0053,1,r-.0023,28)
+  column.name='Infusion'
+  column.renderOrder=4
+  const water=new T.Color(0xe6c38e)
+  const skin=mat(0x7c4317,.083,.15)
+  skin.transparent=true
+  skin.opacity=.61
+  skin.depthWrite=false
+  const disk=cyl(root,skin,0,0,0,r-.002,.0012,r-.002,30)
+  disk.renderOrder=5
+  return (amount:number,color:number,strength=1)=>{
+    const depth=.001+amount*(height-.021)
+    column.scale.y=depth
+    column.position.y=.009+depth/2
+    fluid.color.setHex(color).lerp(water,1-strength).multiplyScalar(.4)
+    fluid.opacity=.06+.92*strength
+    skin.opacity=.15+.72*strength
+    skin.color.copy(fluid.color)
+    disk.position.y=depth+.009
+    return depth+.009
+  }
+}
+
+function steep(root:T.Group,lane:number):Animate{
+  // Five baskets just clear the ice rail, with space to lift the handles
+  // individually. They all start on their own booked steeping time.
+  root.position.set((lane-2)*.099,0,-.054)
+  const glass=beaker(root,.106)
+  const seed=lane*1.42
+  const basket=place(root,instrument('infusion'),0,.05,0,1.18)
+  const mist=steam(root,.034),surface=vec(0,.097,0)
+  return (t,p)=>{
+    const time=t*12+seed
+    const lift=smooth(t,.94,1)
+    glass(.965,hex(drinkBlend(p,true).middle),.48+.49*smooth(t,0,.64))
+    basket.position.y=.05+.0013*sin(time*3)+lift*.057
+    basket.rotation.z=.036*cos(time*3)
+    mist(surface,time,.93-.75*t)
+  }
+}
+
+function dose(root:T.Group,lane:number,tap:'hot'|'cold'|'jug'):Animate{
+  // Only the first available booking draws from each metered font.
+  // Additional pitchers stand on the mat, clear of the five baskets.
+  const stand=tap==='jug',hot=tap==='hot'
+  if(stand)root.position.set(-.197+lane*.105,0,.092)
+  else root.position.set(hot?.242:.122,.121,-.185)
+  const height=hot?.106:.131
+  const glass=beaker(root,height)
+  const pour=stand?undefined:stream(root,0xdcecee,.0043,true)
+  const tip=vec(0,.254,0),pool=vec(0,0,0)
+  const ice=group(root)
+  ice.name='Ice'
+  if(!hot){
+    const cube=mat(0xe5f0ed,.13,.15)
+    cube.opacity=.51
+    cube.transparent=true
+    cube.depthWrite=false
+    const pieces=new T.InstancedMesh(new RoundedBoxGeometry(.021,.019,.02,1,.0028),cube,5)
+    pieces.renderOrder=5
+    const holder=new T.Object3D()
+    for(let i=0;i<5;i++){
+      const a=i*2.4
+      holder.position.set(.022*sin(a),.003*i,.022*cos(a))
+      holder.rotation.set(i*1.4,a,.36)
+      holder.updateMatrix()
+      pieces.setMatrixAt(i,holder.matrix)
+    }
+    ice.add(pieces)
+  }
+  return (t,p,clear)=>{
+    const chilled=!clear&&p.temp==='iced'&&!drinkBlend(p).blended
+    const amount=stand?.6+.33*t:smooth(t,.025,.94)
+    pool.y=glass(amount,clear?0xf8eed9:hex(drinkBlend(p,true).high),clear?.17:.92)
+    ice.visible=chilled
+    ice.position.y=Math.max(.018,pool.y-.011)
+    ice.rotation.y=1.7*t
+    pour?.(tip,pool,1.65*t,smooth(t,0,.08)*(1-smooth(t,.88,.98)),amount)
+  }
+}
+
+function whisk(root:T.Group,lane:number,cocoa:boolean):Animate{
+  root.position.set([0,-.187,.187][lane],0,.275)
+  place(root,instrument('bowl'))
+  const stick=group(root)
+  if(cocoa){
+    const wood=mat(0xc98242,.39)
+    cyl(stick,wood,0,.108,0,.007,.173,.006,12)
+    cyl(stick,wood,0,.06,0,.018,.008,.018,16)
+    batch(stick)
+  }else place(stick,instrument('whisk'))
+  const froth=vortex(root,.0617,cocoa?0x6e3014:0x48691b,cocoa?0xe8ad72:0x9cb350,62)
+  const surface=vec(0,.034,0)
+  return t=>{
+    const time=t*1.96
+    const power=1-smooth(t,.86,1)
+    stick.position.set(.016*sin(time*21)*power-.007,cocoa?0:-.021+.003*cos(time*28),.012*sin(time*11)*power)
+    stick.rotation.set(-.29+.053*sin(14*time),.05*cos(time*7),-.28-.083*cos(21*time))
+    surface.y=.034+t*.003
+    froth(surface,time,.69*power)
+  }
+}
+
+function filter(root:T.Group):Animate{
+  // A benchtop spiral dripper and glass server. A cantilevered head
+  // follows the bed with a metered bloom, pour, then a dry drawdown.
+  root.position.set(.187,0,.092)
+  const stand=group(root)
+  const stainless=localReflections(mat(0xd3c9b8,.23,.94))
+  const trim=mat(0x171814,.73,.07)
+  cyl(stand,stainless,-.027,.006,0,.091,.008,.091,32).scale.z=.72
+  cyl(stand,trim,-.027,.0015,0,.087,.003,.087,32).scale.z=.72
+  cyl(stand,trim,-.099,.024,0,.011,.028,.011,14)
+  cyl(stand,stainless,-.099,.035,0,.012,.006,.012,16)
+  if(canPaint())shade(stand,-.027,0,0,.254,.18,.74,.69)
+  line(stand,stainless,[[-.099,.009,0],[-.099,.198,0],[-.099,.27,0],[-.09,.285,0],[0,.285,0]],.008,10,12)
+  lathe(stand,stainless,[[0,.268],[.029,.268],[.032,.271],[.034,.286],
+    [.032,.291],[.03,.293],[.026,.293],[.022,.291],[0,.291]],32)
+  cyl(stand,trim,0,.268,0,.028,.004,.028,26)
+  cyl(stand,trim,0,.294,0,.022,.004,.022,28)
+  const light=new T.MeshBasicMaterial({color:0xfee7a0})
+  cyl(stand,light,0,.296,0,.004,.001,.004,12)
+  batch(stand)
+  const server=group(root,0,.01,0)
+  const coffee=beaker(server,.104,.049)
+  place(root,instrument('filterCone'),0,.114,0,-.79)
+  const nozzle=cyl(root,stainless,0,.263,0,.004,.013,.006,14)
+  const drain=group(root)
+  drain.name='Drawdown'
+  const drip=stream(drain,0x451d09,.0017)
+  const exit=vec(0,.114,0),landing=vec(0,.01,0)
+  const shower=group(root)
+  shower.name='Spiral pour'
+  const run=stream(shower,0xece5da,.0038,true)
+  const steamAt=vec(0,.188,0),start=vec(0,.258,0),end=vec(0,.178,0)
+  const haze=steam(root,.03)
+  const bed=vortex(root,.033,0x49210b,0xc58f56,45)
+  return t=>{
+    const time=10*t
+    const amount=smooth(t,0,.03)*(1-smooth(t,.67,.74))*(1-.95*smooth(t,.095,.145)*(1-smooth(t,.19,.23)))
+    const radius=.019*(1-.68*smooth(t,.64,.71))
+    start.x=end.x=nozzle.position.x=radius*cos(4*time)
+    start.z=end.z=nozzle.position.z=radius*sin(4*time)
+    run(start,end,time,amount,t)
+    const volume=.09*smooth(t,.03,.22)+.91*smooth(t,.225,.99)
+    landing.y=.01+coffee(volume,0x451806)
+    drip(exit,landing,time,smooth(t,.02,.07)*(1-smooth(t,.91,.99)),volume)
+    haze(steamAt,time,.74-.41*t)
+    bed(end.set(0,.175+.002*amount,0),time,.54*amount)
+  }
+}
+
+function blend(root:T.Group,smoothie:boolean):Animate{
+  // Follow the rounded square walls of the existing jar. Its original
+  // transparent body is baked behind moving actors, so retain the rim
+  // and wall reflections with the same portable glass batches.
+  root.position.set(.961,.181,-.088)
+  root.rotation.y=-.04
+  const body=spin([[.001,.033],[.042,.033],[.046,.041],[.048,.057],[.058,.151],[.058,.156],[0,.155]],36,(p,a)=>{
+    const d=(sin(a)**8+cos(a)**8)**(-.125)
+    p.x*=d;p.z*=d
+  })
+  const paint=mat(0xffffff,.32)
+  shape(root,body,paint)
+  const cover=place(root,instrument('blender'))
+  for(const child of cover.children)child.visible=/glass|crystal|graduation/.test(child.name)
+  const foam=vortex(root,.057,smoothie?0xab2152:0xc18853,smoothie?0xffb9cb:0xf3c89e,67)
+  const top=vec(0,.157,0)
+  const pieces=new T.InstancedMesh(new T.OctahedronGeometry(.004),mat(smoothie?0xe76b91:0x8e562a,.61),58)
+  const seed=new T.Object3D()
+  root.add(pieces)
+  return (t,p)=>{
+    paint.color.setHex(hex(drinkBlend(p).middle))
+    const time=3*t
+    foam(top,time,1.25-.98*smooth(t,.86,1))
+    for(let i=0;i<pieces.count;i++){
+      const y=.061+.088*(.5+.5*sin(time*9+i*6.47))
+      const a=i*2*PI/9+time*7.4
+      const r=(.048+(y-.061)*.118)*(sin(a)**8+cos(a)**8)**(-.125)
+      seed.position.set(r*sin(a),y,r*cos(a))
+      seed.scale.setScalar(1.55-t*1.29)
+      seed.rotation.set(a,i,time+i)
+      seed.updateMatrix()
+      pieces.setMatrixAt(i,seed.matrix)
+    }
+    pieces.instanceMatrix.needsUpdate=true
+  }
+}
+
+export function liveTea(actors:T.Group,g:Game,x:number,y:number,z:number,stirring:(ticket:string)=>boolean=()=>false){
+  const root=group(actors,x,y,z,PI)
+  root.name='Running drink station'
+  const cache=new Map<string,{tool:T.Group;update:Animate}>()
+  let last='',previous=-1,busy=false
+  function sync(){
+    let tickets=''
+    for(const o of g.orders)if(o.status==='making'&&o.bar){
+      tickets+=o.id+(o.assigned!=='player'&&stirring(o.id)?'+/':'/')
+    }
+    if(!tickets&&!busy||tickets===last&&g.time===previous)return false
+    last=tickets
+    previous=g.time
+    let hot=false,cold=false
+    const changed=busy
+    busy=false
+    for(const {tool} of cache.values())tool.visible=false
+    for(const o of g.orders)if(o.status==='making'&&o.bar){
+      for(const j of o.bar){
+        if(g.time<j.from||g.time>=j.to)continue
+        const kind=j.tool
+        if(kind!=='filter'&&kind!=='tea'&&kind!=='whisk'&&kind!=='blend'&&kind!=='assemble')continue
+        if(kind==='whisk'&&!j.lane&&stirring(o.id))continue
+        const p=cupRecipe(g,o,j.cup)
+        if(!p)continue
+        const server=g.equipment.prep.level===2
+        const mixing=kind==='assemble'
+        const tea=mixing&&!!p.ingredients.tea&&o.bar.some(k=>k.cup===j.cup&&k.tool==='tea'&&k.from>=j.to)
+        // A second assembly step finishes the drink on ice. It should
+        // not start a fresh, empty glass under the metered outlet.
+        const water=mixing&&(p.base==='lemonade'||p.base==='cold-brew'||p.base==='americano')&&
+          !o.bar.some(k=>k.cup===j.cup&&k.tool==='assemble'&&k.from<j.from)
+        const tap:'hot'|'cold'|'jug'=server&&tea&&!hot?'hot':server&&water&&!cold&&p.temp==='iced'?'cold':'jug'
+        const key=kind+'-'+j.lane+(kind==='assemble'?'-'+tap:kind==='blend'||kind==='whisk'?'-'+p.base:'')
+        let booking=cache.get(key)
+        if(!booking){
+          const tool=group(root)
+          tool.name=key
+          const update=kind==='tea'?steep(tool,j.lane):kind==='filter'?filter(tool):kind==='whisk'?whisk(tool,j.lane,p.base==='cocoa'):
+            kind==='blend'?blend(tool,p.base==='smoothie'):dose(tool,j.lane,tap)
+          booking={tool,update}
+          cache.set(key,booking)
+        }
+        if(kind==='assemble'){
+          hot||=tap==='hot'
+          cold||=tap==='cold'
+        }
+        busy=true
+        booking.tool.visible=true
+        booking.tool.userData.order=o.id
+        booking.tool.userData.cup=j.cup
+        booking.update((g.time-j.from)/(j.to-j.from),p,tea)
+      }
+    }
+    return changed||busy
+  }
+  return {sync,dispose(){
+    root.traverse(m=>{if(m instanceof T.InstancedMesh)m.dispose()})
+    dispose(root)
+  }}
+}

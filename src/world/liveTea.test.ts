@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import {createGame,openDay} from '../sim'
+import {barPlan} from '../sim/barFlow'
+import {liveTea} from './liveTea'
+
+function setup(items:string[],level=2){
+  const g=createGame(1)
+  g.equipment.prep.level=level
+  openDay(g)
+  const o=g.orders[0]
+  g.orders=[o]
+  o.status='making'
+  o.assigned=g.staff[0].id
+  o.modifier=''
+  o.items=items.map(productId=>({...o.items[0],productId,qty:1,modifier:''}))
+  o.bar=barPlan(g,o,o.assigned,6).bar
+  const actors=new T.Group()
+  let stirring=false
+  const tea=liveTea(actors,g,.14,.94,3.85,id=>stirring&&o.id===id)
+  return {g,o,actors,tea,stir(on:boolean){stirring=on;return tea.sync()}}
+}
+
+test('separate tea baskets deepen in color, lift, then release on the booked edge',()=>{
+  for(const level of [0,1,2]){
+    const {g,o,actors,tea}=setup(Array(5).fill('green-tea-hot'),level)
+    const jobs=o.bar!.filter(j=>j.tool==='tea')
+    g.time=jobs[2+level].from+.03
+    assert(tea.sync())
+    assert(!tea.sync())
+    const root=actors.children[0]
+    const active=()=>root.children.filter(c=>c.visible&&c.name.startsWith('tea-'))
+    assert.equal(active().length,3+level)
+    actors.updateMatrixWorld(true)
+    for(const [i,c] of active().entries()){
+      assert.equal(c.userData.cup,i)
+      const box=new T.Box3().setFromObject(c)
+      assert(box.min.z>3.47&&box.max.z<3.97,JSON.stringify(box))
+    }
+    const first=active()[0]
+    const column=first.getObjectByName('Infusion') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    const basket=first.getObjectByName('prep-infusion')!
+    const color=column.material.color.clone(),height=basket.position.y
+    g.time=jobs[0].to-.001
+    assert(tea.sync())
+    assert.notDeepEqual(column.material.color,color)
+    assert(basket.position.y>height+.045)
+    g.time=jobs[0].to
+    assert(tea.sync())
+    assert(!first.visible||first.userData.cup!==0)
+    tea.dispose()
+    assert(!actors.children.length)
+  }
+})
+
+test('metered dispensers, filter bed and blade follow independent timelines and shut off',()=>{
+  for(const [id,tool,key] of [
+    ['lemonade-iced','assemble','assemble-0-cold'],['green-tea-hot','assemble','assemble-0-hot'],
+    ['filter-hot','filter','filter-0'],['smoothie-iced','blend','blend-0-smoothie'],
+    ['cocoa-hot','whisk','whisk-0-cocoa'],['matcha-iced','whisk','whisk-0-matcha'],
+  ]){
+    const {g,o,actors,tea,stir}=setup([id])
+    const j=o.bar!.find(j=>j.tool===tool)!
+    g.time=(j.from+j.to)/2
+    assert(tea.sync())
+    const visible=actors.getObjectByName(key)!
+    assert(visible.visible)
+    visible.traverseVisible(mesh=>{
+      if(mesh instanceof T.Mesh)assert(mesh.geometry.attributes.position.array.every(Number.isFinite))
+    })
+    if(tool==='whisk'){
+      assert(stir(true))
+      assert(!visible.visible)
+      assert(stir(false))
+      assert(visible.visible)
+    }
+    const source=tool==='filter'?visible.getObjectByName('Spiral pour')!:visible
+    const pour=source.getObjectByName('pour-stream')
+    if(tool==='assemble'||tool==='filter')assert(pour?.visible)
+    if(tool==='filter'){
+      const surface=visible.getObjectByName('Infusion')!
+      const height=surface.position.y
+      g.time=j.to-.08
+      assert(tea.sync())
+      assert(surface.position.y>height)
+      assert(!pour?.visible)
+      const drip=visible.getObjectByName('Drawdown')!.getObjectByName('pour-stream')!
+      assert(drip.visible,'The filter keeps draining after the water shuts off')
+      g.time=j.to-.001
+      assert(tea.sync())
+      assert(!drip.visible)
+    }
+    if(tool==='blend')assert(visible.getObjectByName('microfoam'))
+    g.orders=[]
+    assert(tea.sync())
+    assert(!visible.visible)
+    assert(!tea.sync())
+    tea.dispose()
+  }
+})
+
+test('iced tea and lemonade are dispensed once and finished on ice away from the tap',()=>{
+  for(const id of ['green-tea-iced','lemonade-iced']){
+    const {g,o,actors,tea}=setup([id])
+    const steps=o.bar!.filter(j=>j.tool==='assemble')
+    assert.equal(steps.length,2)
+    g.time=steps[0].from+.01
+    assert(tea.sync())
+    const tap=actors.getObjectByName('assemble-0-'+(id.startsWith('green')?'hot':'cold'))!
+    assert(tap.visible)
+    g.time=steps[1].from+.01
+    assert(tea.sync())
+    assert(!tap.visible)
+    const jug=actors.getObjectByName('assemble-0-jug')!
+    assert(jug.visible)
+    assert(jug.getObjectByName('Ice')!.visible)
+    const liquid=jug.getObjectByName('Infusion') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    assert(liquid.material.opacity>.8&&liquid.scale.y>.055)
+    tea.dispose()
+  }
+})

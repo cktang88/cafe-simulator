@@ -17,6 +17,7 @@ import {readWindows,roomDaylight,type RoomDaylight} from './windowLight'
 import {architecture,surfaces,street} from './interior'
 import {makeBar,makeTea} from './bar'
 import {liveBar} from './liveBar'
+import {liveTea} from './liveTea'
 import {applyAO} from './backAO'
 import {furnish,type Seat} from './furnish'
 import {place,vec,group} from './build'
@@ -121,8 +122,9 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  }
  const service=back?undefined:liveBar(l.actors,g,barX,barY)
  const cast=back
-   ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{}}
+   ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{},stirring:(_id:string)=>false}
    :createCast(l,g,seats,undefined,field)
+ const infusions=back?undefined:liveTea(l.actors,g,teaX,teaY,teaZ,cast.stirring)
  function setSun(hour=g.time/60){
    if(block)streetSeason(block,g.day)
    relight(l,lighting,hour,g.weather,back,g.day)
@@ -132,10 +134,12 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  function animate(dt:number,playing=true,speed?:number,visitor?:string,refresh=false){
    const active=service?.sync()
    const changed=cast.animate(dt,playing,speed,visitor)||!!active
-   return outside?.animate(dt,playing,speed,refresh)||changed
+   const cold=infusions?.sync()
+   return outside?.animate(dt,playing,speed,refresh)||changed||!!cold
  }
  function dispose(){
    service?.dispose()
+   infusions?.dispose()
    outside?.dispose()
    cast.dispose()
    field?.dispose()
