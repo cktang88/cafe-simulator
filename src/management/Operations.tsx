@@ -1,3 +1,4 @@
+import {utilities,utilityRate} from '../sim/openCosts'
 import {WorkingWeek} from './WorkingWeek'
 import {onRota,resting} from '../sim/week'
 import {Introduction} from './Introduction'
@@ -505,6 +506,7 @@ function PlanHours({game, change, go}: PanelProps) {
       <span>Shift changed for {changed.map(p=>p.name.split(' ')[0]).join(', ')}.</span>
       <button type="button" className="mg-link" onClick={restore}><Undo2 size={15}/>Undo hours</button>
     </div>}
+    {utilities(game)>0&&<p className="mg-copy">{money(utilities(game))} extra utilities · {money(utilityRate)}/h after the first eight hours.</p>}
     <Traffic key={openHour+'-'+closeHour} plan={hoursForecast(game)}/>
     <div className="hours-bill">
       <Metric name="Open">{closeHour - openHour}h</Metric>

@@ -17,6 +17,7 @@ export function Guide({game:g,ticket,close}:{game:Game,ticket?:Order,close:()=>v
   const bills=['rent']
   if(costs.wages)bills.push('wages')
   if(costs.interest)bills.push('interest')
+  if(costs.power)bills.push('utilities')
   const due=new Intl.ListFormat('en').format(bills)
   const notes:Record<typeof page,[LucideIcon,string,string][]>={
     Service:[

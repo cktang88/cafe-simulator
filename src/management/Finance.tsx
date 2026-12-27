@@ -115,7 +115,7 @@ function Days({entries, selected, select, game}: {game: Game; entries: Ledger[];
 
 function Goal({game, go}: Pick<PanelProps,'game'|'go'>) {
   const {today} = game
-  const scheduled = fixedCosts(game).total
+  const {total:scheduled,power} = fixedCosts(game)
   const other = game.phase === 'report' ? today.other + today.wages + today.rent - scheduled :
     today.other + today.wages
   const {overhead, earned, balance, remaining, average, available: stocked, drinks, cupShare, cupCost} = tradingTarget(game)
@@ -151,7 +151,8 @@ function Goal({game, go}: Pick<PanelProps,'game'|'go'>) {
         <SummaryLine label={today.tips?'Sales & tips kept':'Sales'} value={today.sales + today.tips}/>
         <SummaryLine label="Goods sold" value={-today.costOfGoods}/>
         <SummaryLine label="Earned" value={earned} emphasis/>
-        <SummaryLine label="Rent, wages & interest" value={scheduled}/>
+        <SummaryLine label="Rent, wages & interest" value={scheduled-power}/>
+        {!!power&&<SummaryLine label="Extra utilities" value={power}/>}
         {!!today.advertising && <SummaryLine label="Advertising" value={today.advertising}/>}
         {!!today.waste && <SummaryLine label="Waste" value={today.waste}/>}
         {today.tasting && <small>Includes {money(today.tasting.cost)} in test pours.</small>}
@@ -231,7 +232,8 @@ function DailyLedger({game, ledger, select, go}: {
             <SummaryLine label="Rent" value={ledger.rent}/>
             <SummaryLine label="Advertising" value={ledger.advertising}/>
             <SummaryLine label="Décor & gear less trade-ins" value={ledger.improvements}/>
-            <SummaryLine label="Interest, service, training & other" value={ledger.other}/>
+            {!!ledger.power&&<SummaryLine label="Extra utilities" value={ledger.power}/>}
+            <SummaryLine label="Interest, service, training & other" value={ledger.other-(ledger.power??0)}/>
             <SummaryLine label="Cash out" value={spending(ledger)} emphasis/>
           </div>
           <div className="mg-stack mg-tight">
@@ -240,7 +242,7 @@ function DailyLedger({game, ledger, select, go}: {
             {!!ledger.supplierDrawn && <SummaryLine label="Supplier advance" value={ledger.supplierDrawn}/>}
             {!!ledger.supplierPaid && <SummaryLine label="Supplier payment" value={-ledger.supplierPaid}/>}
             <SummaryLine label="Net cash flow" value={cashChange(ledger)} emphasis/>
-            {current && <small>Rent, shift wages and interest come out at close.</small>}
+            {current && <small>Rent, wages, interest and any extra utilities come out at close.</small>}
           </div>
           {!!direct && <div className="mg-stack mg-tight">
             <SummaryLine label="Direct tips to staff" value={direct} emphasis/>
@@ -286,7 +288,7 @@ function DailyLedger({game, ledger, select, go}: {
 }
 
 function Budget({game, change, go}: Pick<PanelProps,'game'|'change'|'go'>) {
-  const {wages, total:fixed} = fixedCosts(game)
+  const {wages, power, total:fixed} = fixedCosts(game)
   const expense = spending(game.today) + (game.phase === 'report' ? 0 : fixed)
   const remaining = game.budget - expense
   return <section className="mg-card mg-stack finance-budget">
@@ -312,6 +314,7 @@ function Budget({game, change, go}: Pick<PanelProps,'game'|'change'|'go'>) {
       <summary>Closing bills &amp; refills</summary>
       <div className="mg-stack mg-tight">
         <SummaryLine label="Rent" value={RENT}/>
+        {!!power&&<SummaryLine label="Extra utilities" value={power}/>}
         <SummaryLine label="Planned wages" value={wages}/>
         <SummaryLine label="Daily interest" value={interest(game.loan)}/>
         <LinkButton onClick={() => go('staff')}>Manage shifts</LinkButton>

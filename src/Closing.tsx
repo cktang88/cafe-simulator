@@ -55,7 +55,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
  const adjustments:[string,number][]=[
    ['Sales',l.sales],[direct?'Tips kept':'Tips',l.tips],['Wages',-l.wages],['Rent',-l.rent],
    ['Stock purchases',-l.supplies],['Advertising',-l.advertising],
-   ['Décor & gear',-l.improvements],['Other bills',-l.other],
+   ['Décor & gear',-l.improvements],['Extra utilities',-(l.power??0)],['Other bills',-l.other+(l.power??0)],
  ]
  if(l.creditChange||l.supplierDrawn||l.supplierPaid)adjustments.push(['Before financing',profit(l)])
  if(l.creditChange)adjustments.push(['Bank credit change',l.creditChange])
@@ -145,7 +145,7 @@ export function Report({game:g,advance}:{game:Game;advance:(holds:ReadonlySet<st
     <div className="opening-total" aria-live="polite">
      <div className="row">Morning spend<b>{money(morning.total)}</b></div>
      <div className="row">Opening cash<b>{money(morning.balance)}</b></div>
-     <div className="row">Rent &amp; wages{morning.fixed.interest>0?' + interest':''}<b>{money(morning.fixed.total)}</b></div>
+     <div className="row">{morning.fixed.power?'Closing bills':morning.fixed.interest?'Rent & wages + interest':'Rent & wages'}<b>{money(morning.fixed.total)}</b></div>
      <div className="row">Planned spend<b>{money(morning.committed)}</b></div>
      {morning.overBudget>0&&<p className="issue">{money(morning.overBudget)} over your {money(g.budget)} daily budget.{morning.total>0?' Hold a delivery or service to reduce spending.':morning.fixed.wages?' Review shifts before opening.':' Check your target in Finance.'}</p>}
      {morning.help&&<p className="issue">{morning.help.pickup?'Team pickup. ':'Nothing ready to sell. '}{morning.help.message}</p>}

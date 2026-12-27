@@ -340,8 +340,8 @@ function App(){
  else if(popup==='journal'||popup==='reviews')sheet=<Journal g={g} reviews={popup==='reviews'}/>
  else if(popup==='guide')sheet=<Guide game={g} ticket={ticket} close={cancel}/>
  else if(popup==='closing'){
-   const {total,wages,interest}=fixedCosts(g)
-   const bills=interest?wages?'Rent, wages and interest':'Rent and interest':wages?'Rent and wages':'Rent'
+   const {total,wages,interest,power}=fixedCosts(g,g.time)
+   const bills=new Intl.ListFormat('en').format(['Rent',wages?'wages':'',interest?'interest':'',power?'utilities':''].filter(Boolean))
    const line=g.orders.length
    sheet=<div className="last-orders">
      <span className="eyebrow"><DoorClosed size={16}/> {formatTime(g.time)}</span>
