@@ -1,3 +1,4 @@
+import {waitPressure} from '../sim/checkout'
 import {onRota} from '../sim/week'
 import {collectAt,stepToPickup} from './collection'
 import {parting} from './goodbye'
@@ -202,7 +203,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     for(const o of line){
       const a=people.get(o.customer)
       if(a){
-        a.patience=Math.max(0,1-(g.time-o.arrivedAt)/o.patience)
+        a.patience=Math.max(0,1-waitPressure(g,o))
         // Ice and heat can change while the ticket itself stays ready.
         if(a.issue!==concern(o))signature=''
       }

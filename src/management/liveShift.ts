@@ -5,7 +5,7 @@ import {extensionQuote,onDuty,ownerUntil,type Game,type Order} from '../sim'
 import {planStaff} from '../sim/service'
 
 export function liveShift(g:Game){
-  const waiting=g.orders.filter(o=>o.status==='waiting')
+  const waiting=g.orders.filter(o=>o.status==='waiting'&&o.paid===undefined)
   const crew=planStaff(g,true)
   const deadline=(o:Order)=>o.arrivedAt+o.patience
   const priority=(o:Order)=>deadline(o)-(o.status==='waiting'?o.duration:0)

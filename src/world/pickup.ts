@@ -48,6 +48,7 @@ function slip(root:T.Group,order:Order,z:number){
     c.font='23px monospace'
     c.fillRect(22,315,272,2)
     c.textAlign='right'
+    if(order.paid!==undefined){c.textAlign='left';c.fillText('PAID',22,352);c.textAlign='right'}
     c.fillText('$'+amountDue(order).toFixed(2),294,352)
   })
   plane(chit,ink,0,.0012,0,.079,.096,-Math.PI/2)

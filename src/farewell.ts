@@ -1,3 +1,4 @@
+import {waitPressure} from './sim/checkout'
 import {amountDue} from './sim/cupCheck'
 import {character,hurry} from './sim/dialogue'
 import {cents,preferenceRoll} from './sim/common'
@@ -9,7 +10,7 @@ export function goodbye(g:Game,order:Order,rating:number){
  const {customer,modifier,reply,remedy,concern,takeaway}=order
  const trait=character(order)
  const first=g.products.find(p=>p.id===order.items[0].productId)
- const waited=(g.time-order.arrivedAt)/order.patience
+ const waited=waitPressure(g,order)
  const pick=(...options:string[])=>options[Math.floor(preferenceRoll(customer,239+(g.regulars[customer]??0))*options.length)]
  if(remedy==='remake')return rating>=4?pick('That’s much better. Thanks for making another.','Yes, that’s the one. Thank you!'):
    'Thanks for trying it again.'

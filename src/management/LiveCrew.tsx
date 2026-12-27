@@ -91,7 +91,7 @@ export function CounterLink({shift,go}:{shift:ReturnType<typeof liveShift>,go:Pa
   const heading=ticket?.status==='ready'?'Serve':ticket?.status==='making'?'In prep':ticket===held?'Yours':'Help'
   return ticket?<button className="mg-primary" onClick={()=>go('visit:ticket/'+ticket.id)}>
     <span>{heading} · {ticket.customer}
-      {ticket.status==='waiting'&&remaining<=ticket.duration+3&&<small>About to leave</small>}
+      {ticket.status==='waiting'&&remaining<=3&&<small>About to leave</small>}
     </span><ArrowRight size={17}/>
   </button>:<LinkButton onClick={()=>go('')}>Back to café</LinkButton>
 }

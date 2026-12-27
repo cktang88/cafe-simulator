@@ -1,3 +1,4 @@
+import {heldPayments} from '../sim/checkout'
 import {lossLabel} from '../sim/market'
 import { useState } from 'react'
 import { BadgeDollarSign, Check, Coffee, CupSoda, ReceiptText } from 'lucide-react'
@@ -206,6 +207,7 @@ function DailyLedger({game, ledger, select, go}: {
     </div>
     <div className="mg-stack mg-tight">
       <SummaryLine label="Sales" value={ledger.sales}/>
+      {current&&heldPayments(game)>0&&<small>{money(heldPayments(game))} paid on open tickets · settles at pickup</small>}
       <SummaryLine label={direct?'Tips kept':'Tips'} value={ledger.tips}/>
       <SummaryLine label={current ? 'Cash flow so far' : 'Net cash flow'} value={cashChange(ledger)} emphasis/>
       {!current && <SummaryLine label="Trading profit" value={margin(ledger)} emphasis/>}
