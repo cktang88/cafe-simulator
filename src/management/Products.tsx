@@ -5,6 +5,9 @@ import {listedPortions} from './sellable'
 import {ingredientCost} from '../sim/inventory'
 import {cents} from '../sim/common'
 import {overBudget} from './shiftPlan'
+import {previousPrint} from '../sim/merchPrint'
+import {reprint,reprintQuote} from '../sim/reprint'
+import {PrintRun} from './PrintRun'
 import {MerchDisplay} from './MerchDisplay'
 import {MerchPrint} from './MerchPrint'
 import {Seasonal} from './Seasonal'
@@ -248,15 +251,23 @@ function QuoteDetails({quote}: {quote: ProductionQuote}) {
   </div>
 }
 
-function OrderSlip(props: ItemProps) {
-  const {game, product, change, screen} = props
-  const [posted,receipt]=useState('')
+function OrderSlip(props: ItemProps & {
+  posted:string;receipt:(text:string)=>void;openStock:(item:Product,receipt?:string)=>void
+}) {
+  const {game, product:source, change, screen, posted,receipt,openStock} = props
+  const [current,choose]=useState(false)
+  const [transfer,toggle]=useState(false)
   const [requested, setQuantity] = useState(1)
+  const compare=previousPrint(source,game.brand)
+  const offer=current&&compare?reprintQuote(game,source,requested,transfer):null
+  const product=offer?.target??source
   const baking = product.category === 'bakery'
   const first = productionQuote(game, product, requested)
   const maximum = Math.max(1, first.limit)
   const quantity = Math.min(requested, maximum)
+  const issue=offer&&requested!==quantity?reprintQuote(game,source,quantity,transfer):offer
   const quote = requested === quantity ? first : productionQuote(game,product,quantity)
+  if(issue)quote.blocked=issue.blocked
   const {units, readyAt, charge} = quote
   const waiting = game.batches.filter(b => b.productId === product.id)
   const nextTray = baking && game.phase==='open' && !quote.limit && game.batches.length>0 && Math.min(...game.batches.map(b => unloadAt(game,b)))
@@ -266,11 +277,14 @@ function OrderSlip(props: ItemProps) {
   const stock=available(game,product)
   const contribution=cents(product.price-product.cost)
   const excess=overBudget(game,charge)
-  const buy=useQuote([units,charge,quote.supplierAt].join('/'),()=>change(()=>{
-    const problem=prepareStock(game,product.id,quantity,charge)
+  const buy=useQuote(issue?.confirmation??[units,charge,quote.supplierAt].join('/'),()=>change(()=>{
+    const problem=issue?reprint(game,source.id,quantity,transfer,issue.confirmation):
+      prepareStock(game,product.id,quantity,charge)
     if(!problem){
       const result=quote.supplierAt?'booked':readyAt?'in the oven':baking?'baked':overnight?'ordered':'delivered'
-      receipt(units+' '+result+(charge?' · '+money(charge)+' paid':''))
+      const text=units+' '+result+(charge?' · '+money(charge)+' paid':'')
+      if(issue)openStock(product.id?product:game.products.at(-1)!,text+(transfer?' · Refill moved':''))
+      else receipt(text)
       setQuantity(1)
     }
     return problem
@@ -282,8 +296,10 @@ function OrderSlip(props: ItemProps) {
         <span className="mg-eyebrow">{baking?'Bake sheet':'Wholesale order'}</span>
         <h3>{product.name}</h3>
         <div className="recipe-slip-actions">
-          <button type="button" className="mg-link" aria-label={`Edit ${product.name}`}
-            onClick={()=>screen('edit/'+product.id)}><Pencil size={13}/> Edit design &amp; price</button>
+          {issue?product.id&&<button type="button" className="mg-link" onClick={()=>openStock(product)}>
+            View {product.name} <ChevronRight size={14}/>
+          </button>:<button type="button" className="mg-link" aria-label={`Edit ${product.name}`}
+            onClick={()=>screen('edit/'+product.id)}><Pencil size={13}/> Edit design &amp; price</button>}
           {baking&&!props.setup&&<button type="button" className="mg-link"
             onClick={()=>props.go('visit:kitchen/'+product.id+'/'+quantity)}>
             <Wheat size={14}/> Shape by hand
@@ -291,6 +307,8 @@ function OrderSlip(props: ItemProps) {
         </div>
       </div>
     </div>
+    {compare&&<PrintRun shop={game.brand} product={source} target={issue?.target}
+      move={transfer} toggle={toggle} choose={on=>{choose(on);toggle(false);receipt('')}}/>}
     <div className="mg-between slip-count">
       <strong>{stock} ready · {product.sold} sold</strong>
       <small className={contribution<=0?'mg-warn':''}>{money(product.cost)} cost · {money(contribution)} per sale</small>
@@ -327,11 +345,11 @@ function OrderSlip(props: ItemProps) {
         {baking?'Bake again':'Order again'}
       </button>}
     </div> : canSchedule && <button type="button" className="mg-primary" data-purchase disabled={!!quote.blocked} {...buy}>
-      {!baking ? <><PackageOpen size={17}/> Order · {money(charge)}</> :
+      {!baking ? <><PackageOpen size={17}/> {issue?'Order current print':compare?'Order previous print':'Order'} · {money(charge)}</> :
         charge ? <><Wheat size={17}/> Restock &amp; bake {units} · {money(charge)}</> :
         <><Wheat size={17}/> Bake {units} · use pantry stock</>}
     </button>}
-    <div className="mg-between slip-auto">
+    {!issue&&<div className="mg-between slip-auto">
       <div className="mg-stack mg-tight">
         <strong>{baking ? 'Morning batches' : 'Morning refill'}</strong>
         <small>{!product.enabled ? 'Paused until listed' : !product.refill ? 'Automatic prep off' :
@@ -339,8 +357,8 @@ function OrderSlip(props: ItemProps) {
       </div>
       <Stepper name={product.name + ' morning refill'} max={baking ? 4 : 100} value={product.refill}
         onChange={value => change(() => setRefill(game, product.id, value))}/>
-    </div>
-    {!baking&&product.enabled&&<MerchDisplay game={game} product={product} stock={stock} printing={printing} change={change}/>}
+    </div>}
+    {!issue&&!baking&&product.enabled&&<MerchDisplay game={game} product={product} stock={stock} printing={printing} change={change}/>}
   </div>
 }
 
@@ -350,9 +368,18 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
   const order=useRef<HTMLDivElement>(null)
   // Preserve placement when a product is listed or removed. A shelf
   // shouldn't reorder itself while the player is reaching for a switch.
-  const [products]=useState(()=>newestFirst(game.products.filter(p=>p.category===tab))
+  const [posted,receipt]=useState('')
+  const [products,setProducts]=useState(()=>newestFirst(game.products.filter(p=>p.category===tab))
     .sort((a,b)=>Number(b.enabled)-Number(a.enabled)))
   const active=selected===null?products[0]:products.find(p=>p.id===selected)
+  function openStock(item:Product,text=''){
+    if(!products.includes(item))setProducts(rows=>{
+      const i=active?rows.indexOf(active)+1:0
+      return [...rows.slice(0,i),item,...rows.slice(i)]
+    })
+    receipt(text)
+    select(item.id)
+  }
   const trays=game.batches.reduce((n,b)=>n+b.qty/BATCH_SIZE,0)
   useLayoutEffect(()=>{
     const view=order.current
@@ -401,7 +428,7 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
           <div className="mg-menu-row shelf-row" data-open={open}>
             <button type="button" className="mg-product-link" data-item={product.id}
               aria-label={`${baking?'Bake':'Order'} ${product.name}`} aria-expanded={open} aria-controls={open?'item-order':undefined}
-              onClick={()=>select(open?'':product.id)}>
+              onClick={()=>{receipt('');select(open?'':product.id)}}>
               <ProductArt brand={game.brand} product={product} size={64}/>
               <span className="mg-grow">
                 <strong>{product.name}</strong>
@@ -410,6 +437,7 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
                     count?count+' ready':tray?'Ready at '+bellTime(tray.readyAt):printing?'Next opening':'Sold out'}
                   {product.enabled&&!!count&&tray&&tray.readyAt>game.time&&' · Next '+bellTime(tray.readyAt)}
                   {printing>0&&' · '+printing+' in print'}
+                  {previousPrint(product,game.brand)&&' · Previous print'}
                   {product.spotlight&&' · House pick'}
                   {product.enabled&&!tray&&morning>0&&(baking?' · '+morning+' every morning':' · Refill to '+morning)}
                 </small>
@@ -419,7 +447,7 @@ function Production(props:ProductProps & {selected:string|null;select:(id:string
             <MenuSwitch {...props} product={product}/>
           </div>
           {open&&<div className="mg-production" ref={order}>
-            <OrderSlip {...props} product={product}/>
+            <OrderSlip {...props} product={product} posted={posted} receipt={receipt} openStock={openStock}/>
           </div>}
         </Fragment>
       })}
