@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {group,place} from './build'
 import type {ColdMotion} from './coldMotion'
-import {deposited} from './coldMotion'
+import {deposited,measured} from './coldMotion'
 import {iceMaterial,crystalShape} from './drinkIce'
 import {instrument} from './prepTools'
 import {stream} from './prepFlow'
@@ -58,7 +58,7 @@ function pitcher(root:T.Group,task:ToolTask){
     tool.position.copy(pivot)
     tool.quaternion.copy(rotation)
     end.copy(cup)
-    end.y+=.013+.102*T.MathUtils.smoothstep(phase,.025,.94)
+    end.y+=.013+.102*measured(phase)
     pour(pivot,end,1.32*phase,motion.pour,phase)
   }
 }

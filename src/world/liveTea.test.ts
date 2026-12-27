@@ -6,7 +6,7 @@ import {barPlan} from '../sim/barFlow'
 import {liveTea} from './liveTea'
 import {crewJobs} from './crew'
 import {coldTools} from './coldTools'
-import {ColdMotion} from './coldMotion'
+import {ColdMotion,measured} from './coldMotion'
 import {dispose} from './build'
 
 function setup(items:string[],level=2){
@@ -294,5 +294,30 @@ test('a visual sample cannot start a new scooping phase or put extra ice in the 
   assert(after>before)
   assert(!tea.sync(last.from+.088))
   assert.equal(ice(),after)
+  tea.dispose()
+})
+
+test('a barista steadies the transfer cup before pouring and turns the pitcher back gradually',()=>{
+  const motion=new ColdMotion(),rotation=new T.Quaternion(),cup=new T.Vector3()
+  const {g,o,actors,tea}=setup(['latte-iced'])
+  const j=o.bar!.find(j=>j.tool==='assemble')!
+  const level=(t:number)=>{
+    g.time=j.from+(j.to-j.from)*t
+    tea.sync()
+    return actors.getObjectByName('assemble-0-jug')!.getObjectByName('Meniscus')!.position.y
+  }
+  const start=level(.01)
+  assert.equal(level(.4),start)
+  assert(level(.71)>start)
+  const end=level(.91)
+  assert.equal(level(.99),end)
+  assert(end>start)
+  for(let i=0;i<=23;i++){
+    const t=i/23
+    motion.at(cup,t,0)
+    if(i)assert(rotation.angleTo(motion.rotation)<.12)
+    if(measured(t)>0&&measured(t)<1)assert(motion.pour>0)
+    rotation.copy(motion.rotation)
+  }
   tea.dispose()
 })

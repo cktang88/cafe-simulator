@@ -29,9 +29,10 @@ function armPose(actor:T.Group,hand:Palm,tall:boolean){
   const point=gesture(actor,side,s),wrap=gesture(actor,side,s,true)
   const wrist=new T.Vector3(),rotation=new T.Quaternion()
   const prior=new T.Vector3(),angle=new T.Quaternion()
+  const start=new T.Vector3(),turn=new T.Quaternion()
   const pole=new T.Vector3(.68*s,-1,-.31)
   const basis=new T.Matrix4(),across=new T.Vector3()
-  return (weight:number,travel:number,time:number)=>{
+  return (weight:number,travel:number,time:number,changing:boolean)=>{
     if(!weight)return
     const {along,normal,target,grip}=hand
     // A short shoulder protraction adds reach without scaling either
@@ -54,9 +55,15 @@ function armPose(actor:T.Group,hand:Palm,tall:boolean){
       default:wrist.set(.091,.019+width,0)
     }
     wrist.applyQuaternion(rotation).negate().add(target)
+    // Interpolate from the last planted pose. Reusing the previous
+    // frame as the origin makes the reach accelerate with frame rate.
+    if(changing){
+      start.copy(prior)
+      turn.copy(angle)
+    }
     if(travel<1){
-      wrist.lerp(prior,1-travel)
-      rotation.slerp(angle,1-travel)
+      wrist.lerp(start,1-travel)
+      rotation.slerp(turn,1-travel)
     }
     prior.copy(wrist)
     angle.copy(rotation)
@@ -90,20 +97,23 @@ export function stationPose(root:T.Group,actor:T.Group){
   const capture=()=>{for(const {bone,q} of captured)q.copy(bone.quaternion)}
   const pose=(dt:number,time:number,planted:number)=>{
     const task=data.handTask as ToolTask|undefined
-    data.workAim=data.frontBowl?frontAim:undefined
+    data.workAim=data.frontBowl&&data.work==='mix'?frontAim:undefined
     if(!task&&weight===0)return
     const progress=task?clamp((data.workTime-task.from)/Math.max(.001,task.to-task.from),0,1):0
     const active=task&&motion.at(root,task,progress,time)
     const snap=data.holdPose&&!dt
-    if(active&&previous&&(previous.tool!==task.tool||previous.lane!==task.lane||previous.from!==task.from))travel=0
+    const changing=!!(active&&previous&&(previous.tool!==task.tool||previous.lane!==task.lane||previous.from!==task.from))
+    if(changing)travel=0
+    else if(!active||!previous)travel=1
     previous=active?task:undefined
     const rate=snap?1:1-Math.exp(-14*dt)
-    weight=snap?Number(!!active):clamp(weight+(active?4.7:-5)*dt,0,1)
-    travel=snap?1:Math.min(1,travel+dt*3.8)
+    const reach=task?.pack?2.92:task?.cup?5.12:3.97
+    weight=snap?Number(!!active):clamp(weight+(active?reach:-4.1)*dt,0,1)
+    travel=snap?1:Math.min(1,travel+dt*(task?.cup?5.52:4.01))
     const force=smoothstep(weight*planted,0,.91)
     data.handBlend=force
     data.pastry=active&&task.pack?motion.pastry:undefined
-    data.measure=active&&task.cup&&travel>.73?motion.cold:undefined
+    data.measure=active&&task.cup&&travel>.86?motion.cold:undefined
     if(active)data.workAim=motion.gaze
     if(!force)return
     const t=travel===1?1:smoothstep(travel,0,1)
@@ -112,7 +122,7 @@ export function stationPose(root:T.Group,actor:T.Group){
     back.rotateZ(lean*.67*force)
     chest.rotateZ(lean*.33*force)
     back.rotateY(-lateral*force)
-    for(const pose of arms)pose(force,t,time)
+    for(const pose of arms)pose(force,t,time,changing)
   }
   return {capture,restore,pose}
 }

@@ -196,7 +196,9 @@ export function beginDuty(root:T.Group,job:CrewJob|undefined,time:number,sample=
   const data=root.userData
   data.work=job?.work??'idle'
   data.workTime=sample
-  data.frontBowl=job?.work==='mix'&&job.at.z<2
+  // The old whisk pose keeps fading for a few frames. Preserve its
+  // own worktop height as the other hand reaches for the wand.
+  if(job?.work==='mix')data.frontBowl=job.at.z<2
   const task=job?.task
   data.handTask=job&&task&&(task.pack||time>=task.from&&time<task.to)&&
     Math.cos(root.rotation.y-job.at.yaw)>.961?task:undefined
@@ -206,7 +208,7 @@ export function equipDuty(root:T.Group,job?:CrewJob,held?:T.Group){
   const {work,workBlend,whiskOffset}=root.userData
   const p=job?.product
   const {handBlend,pastry,measure}=root.userData
-  if(measure&&job?.task?.cup&&p&&handBlend>=.9){
+  if(measure&&job?.task?.cup&&p&&handBlend>=.99){
     const {ice}=job.task,key=ice?'scoop-'+ice:'pitcher-'+p.id
     if(held?.name!==key){
       if(held)dispose(held)
@@ -216,7 +218,7 @@ export function equipDuty(root:T.Group,job?:CrewJob,held?:T.Group){
     held.userData.follow(measure)
     return held
   }
-  if(pastry&&job?.task?.pack&&p&&handBlend>=.9){
+  if(pastry&&job?.task?.pack&&p&&handBlend>=.99){
     const {brand,toGo}=job.task.pack
     if(held?.name!=='pack-'+p.id||held.userData.toGo!==toGo){
       if(held)dispose(held)

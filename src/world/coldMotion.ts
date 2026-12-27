@@ -7,6 +7,10 @@ export function deposited(t:number,count:number){
   return Math.min(count,Math.max(1,Math.floor((t-.29)*(count-2)/.5)+2))
 }
 
+// Let the hand reach over the lip before advancing the fill. The
+// shortest pour has only 380 ms from the last pull to the first lid.
+export const measured=(t:number)=>s(t,.416,.905)
+
 export class ColdMotion{
   pivot=new T.Vector3()
   cup=new T.Vector3()
@@ -34,7 +38,7 @@ export class ColdMotion{
       this.grip.set(.135,.008,0).applyQuaternion(this.rotation).add(this.pivot)
       this.axis.set(1,0,0).applyQuaternion(this.rotation)
     }else{
-      this.pour=s(t,.016,.146)*(1-s(t,.82,.985))
+      this.pour=s(t,.405,.537)*(1-s(t,.826,.939))
       this.pivot.copy(cup)
       this.pivot.y+=.217+.036*end
       this.pivot.x-=.029*(1-this.pour)
@@ -42,7 +46,8 @@ export class ColdMotion{
       // The lip is fixed. The pitcher base lifts toward the end of
       // the decant. Its rotated handle determines the wrist target.
       const yaw=cup.x>.03?.235:.053
-      this.rotation.setFromEuler(this.angle.set(0,Math.PI+yaw,.461+this.pour*(.36+t*.525),'YXZ'))
+      const tilt=.547+.539*s(t,.175,.696)-.425*s(t,.696,1)
+      this.rotation.setFromEuler(this.angle.set(0,Math.PI+yaw,tilt,'YXZ'))
       this.grip.set(.11,-.046,0).applyQuaternion(this.rotation).add(this.pivot)
       this.axis.set(0,1,0).applyQuaternion(this.rotation)
     }

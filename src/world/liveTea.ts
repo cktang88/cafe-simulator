@@ -10,7 +10,7 @@ import {localReflections} from './barLight'
 import {cupRecipe,cupRequest} from './activeCup'
 import {assemblyPoint,barX,barY,doseStage,needsWand,teaX,teaY,teaZ} from './servicePoints'
 import {coldLevels} from './coldPour'
-import {deposited} from './coldMotion'
+import {deposited,measured} from './coldMotion'
 import {drinkBlend,hex} from './drinkLiquid'
 import {steam,stream,vortex} from './prepFlow'
 import {filterPaper,instrument} from './prepTools'
@@ -206,7 +206,7 @@ function dose(root:T.Group,lane:number,tap:'hot'|'cold'|'jug'):Animate{
     const clear=stage==='hot water'
     const recipe=drinkBlend(p,true,modifier)
     const chilled=!clear&&recipe.ice
-    let amount=smooth(t,.025,.94)
+    let amount=staff&&stand?measured(t):smooth(t,.025,.94)
     ice.visible=false
     if(chilled){
       // A measured drink keeps the same serving of liquid. Fewer cubes
