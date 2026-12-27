@@ -3,7 +3,7 @@ import {onRota} from '../sim/week'
 import {calledIn,shiftStart,shiftEnd} from '../sim/callOut'
 import {steadyHours} from '../sim/relief'
 import {extensionQuote,onDuty,ownerUntil,type Game,type Order} from '../sim'
-import {planStaff} from '../sim/service'
+import {planStaff,ringing} from '../sim/service'
 
 export function liveShift(g:Game){
   const waiting=g.orders.filter(atRegister)
@@ -21,7 +21,7 @@ export function liveShift(g:Game){
   const ticket=ready??mine??held??help
   const remaining=ticket?Math.ceil(deadline(ticket)-g.time):0
   const assignments=g.staff.filter(p=>onRota(g,p)||calledIn(g,p)).map(person=>{
-    const order=g.orders.find(o=>o.assigned===person.id)
+    const order=g.orders.find(o=>o.assigned===person.id||ringing(o,person.id))
     const next=crew.find(q=>q.employee===person)?.order
     const duty=onDuty(g,person)
     const ending=shiftEnd(g,person),starting=shiftStart(g,person)

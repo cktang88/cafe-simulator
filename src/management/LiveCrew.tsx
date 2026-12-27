@@ -56,10 +56,11 @@ export function Relief({game,change,assignment,children}:{game:Game,change:Panel
 function Workmate({assignment:a,game:g,change,go}:{assignment:Assignment}&Pick<PanelProps,'game'|'change'|'go'>){
   const {person:p,order,next}=a
   const running=a.duty||order
-  const state=a.sick?'Home sick':order?(order.remedy?'Remaking for ':'Serving ')+order.customer:
+  const state=a.sick?'Home sick':order?.checkoutAt!==undefined?'Checking out '+order.customer:order?(order.remedy?'Remaking for ':'Serving ')+order.customer:
     next?'Next up · '+next.customer:a.duty?'Free for the next ticket':a.upcoming?a.relief?'Arrives '+formatTime(a.starting):'Starts '+timeLabel(p.startHour):'Off duty'
   const tips=g.today.staffTips?.[p.id]
-  const count=g.today.byEmployee?(a.count+' served today'):(p.served+' career orders')
+  const assists=g.today.checkouts?.[p.id]
+  const count=assists?a.count+' served · '+assists+' at till':g.today.byEmployee?(a.count+' served today'):(p.served+' career orders')
   const history=tips?count+' · '+cash(tips)+'\u00a0tips':count
   const clock=a.overtime?'In overtime':running?(p.extended?'Extended to ':'Until ')+timeLabel(a.ending/60):
     a.upcoming?'Until '+timeLabel(a.ending/60):history

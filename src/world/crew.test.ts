@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,openDay} from '../sim'
+import {createGame,hire,openDay,tick} from '../sim'
+import {arrive} from '../sim/customers'
+import {liveShift} from '../management/liveShift'
 import {barPlan} from '../sim/barFlow'
 import {crewJobs} from './crew'
 import {activeCup,staffStep} from './activeCup'
@@ -53,4 +55,29 @@ test('a fresh smoothie is blended at the rear and then carried, and a whisked bo
       if(j.tool==='grind'||j.tool==='steam')assert(job.at.z<1.2)
     }
   }
+})
+
+test('a cashier stays at the physical till while a teammate takes a paid drink to the machine',()=>{
+  const g=createGame(164)
+  hire(g,'jo');hire(g,'mei')
+  openDay(g)
+  arrive(g)
+  const [first,second]=g.orders
+  const team=g.staff.filter(e=>e.hired)
+  const jobs=()=>crewJobs(g,team,new Map())
+  const till=jobs().get('mei')!
+  assert.equal(till.work,'cash')
+  assert.equal(till.ticket,first.id)
+  tick(g,1.5)
+  assert.equal(liveShift(g).assignments.find(a=>a.person.id==='mei')!.order,first)
+  assert.deepEqual(jobs().get('mei')!.at,till.at)
+  tick(g,(first.checkoutAt!-g.time+.06)/1.5)
+  const now=jobs()
+  assert.equal(now.get('mei')!.ticket,second.id)
+  assert.deepEqual(now.get('mei')!.at,till.at)
+  assert.equal(now.get('jo')!.ticket,first.id)
+  assert.notEqual(now.get('jo')!.work,'cash')
+  const view=liveShift(g).assignments
+  assert.equal(view.find(a=>a.person.id==='jo')!.order,first)
+  assert.equal(view.find(a=>a.person.id==='mei')!.order,second)
 })

@@ -217,6 +217,7 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  const queued=o.passed&&g.staff.some(person=>onDuty(g,person))
  const handover=until?Math.ceil((until-g.time)/minutesPerSecond(g)/speed):0
  const worker=g.staff.find(s=>s.id===o.assigned)
+ const cashier=o.till&&g.staff.find(s=>s.id===o.till?.id)?.name.split(' ')[0]
  const progress=Math.min(100,(g.time-o.startedAt)/o.duration*100)
  const preparationTime=secondsToFinish(g,o,speed)
  const tuned=choosing&&ownerMinutes(g,o)<o.duration
@@ -271,7 +272,7 @@ function Ticket({game:g,ticket:o,tray,line,quick,batch,take,call,manual,change,g
  </div>:<>
  {o.status==='waiting'?paid?
  <div className="accepted"><Coffee size={17}/>Prep starts automatically</div>:
- checking?<div className="accepted"><Layers size={17}/>Taking the line in order</div>:
+ checking?<div className="accepted"><Layers size={17}/>{cashier?cashier+' is taking payment':'Taking the line in order'}</div>:
  behind?<div className="prep-options queue-options">
    <button className="solid wide" onClick={()=>select(waiting[0].id)} title={waiting[0].customer}>
      <ArrowRight size={15}/>Go to till

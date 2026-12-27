@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Employee,Game,Product} from '../sim'
 import {drinkStation} from '../sim/equipment'
-import {planStaff} from '../sim/service'
+import {planStaff,ringing} from '../sim/service'
 import {activeCup,cupRecipe} from './activeCup'
 import {batch,cyl,lathe,line,mat,rod} from './build'
 import {drinkBlend,hex} from './drinkLiquid'
@@ -24,13 +24,18 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   const taken=new Set<Pose>()
   const preview=planStaff(g,true)
   const active=staff.map(employee=>{
-    const order=g.orders.find(o=>o.assigned===employee.id)
-      ??preview.find(p=>p.employee===employee)?.order
-    return {employee,order}
+    const next=preview.find(p=>p.employee===employee)
+    const order=g.orders.find(o=>o.assigned===employee.id||ringing(o,employee.id))??next?.order
+    return {employee,order,register:next?.register||!!order&&ringing(order,employee.id)}
   })
-  active.sort((a,b)=>Number(!!b.order?.assigned)-Number(!!a.order?.assigned))
-  for(const {employee,order} of active){
+  active.sort((a,b)=>Number(b.register)-Number(a.register)||Number(!!b.order?.assigned)-Number(!!a.order?.assigned))
+  for(const {employee,order,register} of active){
     if(!order)continue
+    if(register){
+      jobs.set(employee.id,{at:till,work:'cash',ticket:order.id})
+      taken.add(till)
+      continue
+    }
     const job=activeCup(order,g.time)
     const product=cupRecipe(g,order,job?.cup??0)
     let places:Pose[]
