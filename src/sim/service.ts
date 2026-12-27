@@ -618,7 +618,8 @@ export function planStaff(g:Game,preview=false):Assignment[] {
   return [...atTill,...team.map((j,i)=>({employee:idle[j],order:waiting[i]}))]
 }
 
-export function processOrders(g: Game): void {
+export function processOrders(g: Game): Order|undefined {
+  let lastSale:Order|undefined
   for (const order of [...g.orders]) {
     if(order.status==='packed'&&!onTheWay(g,order))order.status='ready'
     if(order.checkoutAt!==undefined&&g.time>=order.checkoutAt)charge(g,order,!order.till)
@@ -635,7 +636,7 @@ export function processOrders(g: Game): void {
         // Pastries, retail and advance pickups go straight into the
         // waiting customer's hands. Drinks get a call at the pass.
         if(order.pickupAt===undefined&&(order.preorder||order.patience===48||!Object.keys(order.ingredients).length)){
-          serveOrder(g,order.id)
+          if(serveOrder(g,order.id)===null)lastSale=order
           continue
         }
       }else{
@@ -653,9 +654,10 @@ export function processOrders(g: Game): void {
         const remedy=g.house?.complaints??'remake'
         if(makeRight(g,order.id,remedy))makeRight(g,order.id,'credit')
       }
-      if(order.status==='ready')serveOrder(g,order.id)
+      if(order.status==='ready'&&serveOrder(g,order.id)===null)lastSale=order
     }
   }
   workLine(g)
   pullPaid(g)
+  return lastSale
 }

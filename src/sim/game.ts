@@ -18,7 +18,7 @@ import {drinkMinutes} from './round'
 import { scorePrep, teamPickupAt, cashierBackupAt, processOrders } from './service'
 import { openingHelp, settleSupplier } from './recovery'
 import { bookMorning, preorderPlan, queuePreorder } from './preorder'
-import type { Game, Result, Weather } from './types'
+import type { Game, Order, Result, Weather } from './types'
 
 export function createGame(seed = 2026): Game {
   return {
@@ -232,7 +232,10 @@ export function nextChange(g: Game, target: number): number {
   return at
 }
 
-export function tick(g: Game, seconds: number, beforeClose?: (shop:Game)=>void): void {
+// Live service can hold the final table for the handoff animation. The
+// game remains at a valid closing checkpoint. A normal tick settles it once.
+export const holdForPickup=Symbol('holdForPickup')
+export function tick(g: Game, seconds: number, beforeClose?: (shop:Game,finalSale?:Order)=>void|typeof holdForPickup): void {
   if (!Number.isFinite(seconds) || seconds <= 0 || g.phase === 'planning' || g.phase === 'report' || g.event) return
   const boundary=g.phase==='open'&&oneHour(g)&&g.closeHour*60>g.today.featured!.end?
     g.today.featured!.end:Infinity
@@ -242,7 +245,7 @@ export function tick(g: Game, seconds: number, beforeClose?: (shop:Game)=>void):
     receiveDue(g)
     finishBatches(g)
     leaveTables(g)
-    processOrders(g)
+    const sale=processOrders(g)
     // A call can end or a party can leave while a reader waits.
     if(g.guests.some(q=>q.noiseAt!==undefined))respondToNoise(g)
     if (g.phase === 'open' && g.time >= g.closeHour*60) {
@@ -252,7 +255,7 @@ export function tick(g: Game, seconds: number, beforeClose?: (shop:Game)=>void):
     }
     if (g.phase === 'closing') {
       if (!g.orders.length) {
-        beforeClose?.(g)
+        if(beforeClose?.(g,sale)===holdForPickup)return
         settle(g)
         return
       }
