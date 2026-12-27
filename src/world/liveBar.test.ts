@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {Group,Mesh} from 'three'
+import {createGame,openDay,startBatch,defaultHouse} from '../sim'
+import {arrive} from '../sim/customers'
+import {espressoHeads,pouring} from '../sim/barFlow'
+import {liveBar} from './liveBar'
+import {barLayout} from './barLayout'
+
+function orders(heads:number,drink='espresso-hot'){
+  const g=createGame(1)
+  g.equipment.espresso.level=heads-1
+  openDay(g)
+  g.orders=[]
+  g.house={...defaultHouse,service:'takeaway'}
+  delete g.approaching
+  for(const p of g.products){p.enabled=p.id===drink;p.special=false}
+  for(let i=0;i<3;i++)arrive(g)
+  assert.equal(startBatch(g,g.orders[0].id),null)
+  return g
+}
+
+test('each live head follows its own ticket, shot time, and real grinder queue',()=>{
+  for(const count of [1,2,3]){
+    const actors=new Group(),g=orders(count)
+    const bar=liveBar(actors,g,0,0)
+    const heads=actors.children[0].children.filter(m=>m.name==='Extraction')
+    const mill=actors.getObjectByName('Dosing')!
+    const warm=actors.getObjectByName('Steam milk')!
+    assert.equal(heads.length,espressoHeads(g))
+    assert.equal(bar.sync(),true)
+    assert(mill.visible)
+    assert(!warm.visible)
+    assert(!heads.some(h=>h.visible))
+    g.time+=.64
+    assert.equal(bar.sync(),true)
+    assert.equal(bar.sync(),false)
+    assert(!mill.visible)
+    const expected=pouring(g)
+    assert.equal(expected.length,count)
+    for(const [i,head] of heads.entries()){
+      assert(head.visible)
+      assert.equal(head.userData.order,expected[i]!.id)
+      assert.equal(head.position.x,barLayout(count-1).groups[i]*.001)
+      assert(head.getObjectByName('cup-seal'))
+      const jet=head.getObjectByName('Split extraction') as Mesh
+      for(const attr of Object.values(jet.geometry.attributes))assert(attr.array.every(Number.isFinite))
+    }
+    g.time+=.05
+    assert(bar.sync())
+    assert(!heads[0].visible)
+    g.time+=6
+    bar.sync()
+    assert(!heads.some(h=>h.visible))
+    assert(!mill.visible)
+    assert.equal(bar.sync(),false)
+    bar.dispose()
+    assert.equal(actors.children.length,0)
+  }
+})
+
+test('an active steam booking lifts a pitcher to the correct side and shuts off on completion',()=>{
+  const actors=new Group(),g=orders(2,'latte-hot')
+  const bar=liveBar(actors,g,0,0)
+  const j=g.orders.flatMap(o=>o.bar!).find(j=>j.tool==='steam')!
+  const wands=actors.children[0].children.filter(m=>m.name==='Steam milk')
+  assert.equal(wands.length,2)
+  g.time=j.from+.01
+  assert(bar.sync())
+  assert(wands[j.lane].visible)
+  assert(wands[j.lane].getObjectByName('steam')!.visible)
+  g.orders=[]
+  assert(bar.sync())
+  assert(wands.every(w=>!w.visible))
+  bar.dispose()
+})

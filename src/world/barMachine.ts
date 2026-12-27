@@ -184,7 +184,7 @@ function controls(k:Fixture,level:number) {
     k.put('steel',0xe5e1d9,panel(668+span,91,offset>0?4.25:3.3),[0,0,11.5])
     k.box('chrome',silver,[0,-49,3],[671+span,6,22],2.5)
     k.box('gloss',silver,[0,48,3],[670+span,7,18],3)
-    for(const x of level===2?[-124,124]:[level?0:-108]) k.at([x,0,12],origin,()=>gauge(k))
+    for(const x of level===2?[-124,124]:[level?0:-99]) k.at([x,0,12],origin,()=>gauge(k))
     for(const x of groups) k.at([x,0,11],origin,()=>keypad(k))
     for(const side of [-1,1]) k.at([side*(271+offset),0,12],origin,()=>dial(k))
     if(level===0){
@@ -220,7 +220,7 @@ function groupHead(k:Fixture,x:number) {
     }
     k.put('gloss',silver,splitSpout())
     // Portafilter grip extends slightly outboard to leave both shots visible.
-    k.at([side*2,265,33],[right+.195,side*.225,0],()=>{
+    k.at([side*2,265,33],[right+.195,side*(x===0?.39:.25),0],()=>{
       k.lathe('chrome',silver,origin,[[11,0],[12,9],[12,19],[14,20],[14,28],[12,31]],24)
       k.ring('rubber',rubber,[0,31,0],11.5,1.3,20)
       k.lathe('wood',walnut,origin,[

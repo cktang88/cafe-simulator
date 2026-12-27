@@ -15,6 +15,7 @@ import {light} from './light'
 import {readWindows,roomDaylight,type RoomDaylight} from './windowLight'
 import {architecture,surfaces,street} from './interior'
 import {makeBar,makeTea} from './bar'
+import {liveBar} from './liveBar'
 import {applyAO} from './backAO'
 import {furnish,type Seat} from './furnish'
 import {place,vec,group} from './build'
@@ -113,6 +114,7 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
    fill.position.set(.68,1.87,.257)
    l.scene.add(fill)
  }
+ const service=back?undefined:liveBar(l.actors,g,barX,barY)
  const cast=back
    ?{sync:(_o?:Order)=>{}, animate:(_dt:number,_playing=true)=>false, dispose:()=>{}}
    :createCast(l,g,seats,undefined,field)
@@ -123,10 +125,12 @@ export async function room(l:RoomView,g:Game,mode:View,softwareShaders=false){
  setSun()
  const outside=back?null:passers(l,g)
  function animate(dt:number,playing=true,speed?:number,visitor?:string,refresh=false){
-   const changed=cast.animate(dt,playing,speed,visitor)
+   const active=service?.sync()
+   const changed=cast.animate(dt,playing,speed,visitor)||!!active
    return outside?.animate(dt,playing,speed,refresh)||changed
  }
  function dispose(){
+   service?.dispose()
    outside?.dispose()
    cast.dispose()
    field?.dispose()

@@ -1,0 +1,216 @@
+import * as T from 'three'
+import type {Game,Order,Product} from '../sim'
+import {pouring,type BarJob} from '../sim/barFlow'
+import {canPaint} from '../paint'
+import {batch,box,cyl,dispose,group,lathe,line,mat,place,shade,shape,vec} from './build'
+import {barLayout,coffeeAnchors} from './barLayout'
+import {espressoSpout,espressoTrayY} from './barMachine'
+import {grains,steam} from './prepFlow'
+import {instrument} from './prepTools'
+import {labelCup} from './cupSeal'
+import {vessel} from './drinkware'
+
+const {clamp}=T.MathUtils
+const fraction=(job:BarJob,time:number)=>clamp((time-job.from)/(job.to-job.from),0,1)
+
+function recipe(g:Game,o:Order,cup:number){
+  for(const line of o.items){
+    if(cup<line.qty)return g.products.find(p=>p.id===line.productId)
+    cup-=line.qty
+  }
+}
+
+// Both outlets share one shaded buffer. Only the lower rings bend inward
+// on a demitasse. The fixed upper vertices stay inside the real outlets.
+function ribbons(parent:T.Group){
+  const segments=7,rows=8
+  const mesh=new T.BufferGeometry(),indexes:number[]=[],positions:number[]=[]
+  const samples:{sign:number;t:number;u:number;v:number}[]=[]
+  for(const sign of [-1,1])for(let row=0;row<=rows;row++)for(let i=0;i<segments;i++){
+    const a=i*Math.PI*2/segments
+    const j=samples.length,k=i===segments-1?j+1-segments:j+1
+    if(row)indexes.push(j,k,j-segments,k,k-segments,j-segments)
+    samples.push({sign,t:row/rows,u:Math.sin(a),v:Math.cos(a)})
+    positions.push(0,0,0)
+  }
+  const pos=new T.Float32BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage)
+  mesh.setIndex(indexes)
+  mesh.setAttribute('position',pos)
+  const paint=mat(0x8a3711,.11)
+  const stream=shape(parent,mesh,paint)
+  stream.name='Split extraction'
+  stream.castShadow=false
+  mesh.boundingSphere=new T.Sphere(vec(0,.073,0),.081)
+  const high=espressoSpout.y-espressoTrayY
+  const dark=new T.Color(0x803516),blonde=new T.Color(0xf2943b)
+  return (height:number,progress:number,narrow:boolean)=>{
+    paint.color.copy(dark).lerp(blonde,progress**2)
+    for(const [i,{sign,t,u,v}] of samples.entries()){
+      const radius=.00245*(1-.34*t)*(1+.08*Math.sin(progress*41-t*3+sign))
+      const x=sign*(.025-(narrow?.012:.005)*t*t)
+      pos.setXYZ(i,x+u*radius,high+(height-high-.001)*t,v*radius)
+    }
+    pos.needsUpdate=true
+    mesh.computeVertexNormals()
+  }
+}
+
+// A small service mesh per vessel shape. Keep this out of the frozen
+// counter pass so the floor view never needs a new shadow or room bake
+// for each pump stroke. Liquid rises to the shot line before milk goes in.
+function receivingCup(parent:T.Group,g:Game,p:Product,toGo:boolean,seal?:T.MeshStandardMaterial){
+  const transfer=p.temp==='iced'||p.base==='americano'
+  const shot=transfer||p.base==='espresso'
+  const paper=toGo&&!transfer
+  const profile=vessel(transfer?{...p,base:'espresso',temp:'hot'}:p,paper)
+  const root=group(parent,0,0,0,-.18)
+  const wall=group(root)
+  const shell=mat(profile.glaze,paper?.72:.21)
+  const base=profile.radius(0)*.001,rim=profile.radius(1)*.001
+  const lip=profile.rim*.001,floor=profile.floor*.001
+  if(paper){
+    // Keep the paper taper inside the 0.83 mm offset of the printed seal.
+    lathe(wall,shell,[[0,.001],[base,0],[base+.00045,floor],[rim+.00045,lip],
+      [rim+.002,lip-.002],[rim+.002,lip-.0008],[rim,lip],[rim,lip-.004],[base,floor],[0,floor]],32)
+    seal=labelCup(root,profile,g.brand,seal)
+  }else{
+    const edge=profile.saucer*.001
+    if(edge)lathe(wall,shell,[[0,0],[base+.006,0],[edge,.012],[edge-.002,.016],
+      [edge*.65,.007],[base+.004,.005],[0,.005]],28)
+    lathe(wall,shell,[[0,.004],[base+.002,.004],[base+.004,floor],
+      [profile.radius(.46)*.001+.004,lip*.51],[rim+.004,lip-.009],[rim+.003,lip],
+      [rim+.001,lip+.0006],[rim,lip-.004],[base,floor],[0,floor]],28)
+    line(wall,shell,[[rim,.8*lip,0],[rim+.017,.82*lip,0],[rim+.022,.61*lip,0],
+      [rim+.016,.4*lip,0],[base+.002,.33*lip,0]],.004,6,9)
+    batch(wall)
+  }
+  if(canPaint())shade(root,0,0,0,shot?.134:.17,shot?.134:.17,.8)
+  root.name=paper?'Branded takeaway':transfer?'Transfer cup':'Porcelain'
+  const crema=mat(0xb05b26,.32)
+  const disk=cyl(root,crema,0,floor,0,1,.002,1,24)
+  const depth=shot?.033:.016
+  function fill(amount:number){
+    const h=floor+.001+depth*amount
+    const r=base+(rim-base)*(h-floor)/(lip-floor)
+    disk.position.y=h
+    disk.scale.x=disk.scale.z=r
+    return h+.001
+  }
+  return {root,fill,shot,seal}
+}
+
+function pump(root:T.Group,g:Game,x:number){
+  const head=group(root,x,espressoTrayY+.0002,espressoSpout.z)
+  head.name='Extraction'
+  head.visible=false
+  const jet=ribbons(head)
+  const cups=new Map<string,ReturnType<typeof receivingCup>>()
+  let current:ReturnType<typeof receivingCup>|undefined
+  let seal:T.MeshStandardMaterial|undefined
+  const pilot=new T.MeshBasicMaterial({color:new T.Color(0xffb757).multiplyScalar(6)})
+  // Face of the illuminated second button, in front of the ceramic insert.
+  const led=box(head,pilot,-.0145,.2975,.083,.012,.02,.001)
+  led.rotation.x=-.158
+  led.castShadow=false
+  return (o:Order|null,lane:number,time:number)=>{
+    const j=o?.bar?.find(j=>j.tool==='group'&&j.lane===lane&&j.from<=time&&j.to>time)
+    const p=o&&j?recipe(g,o,j.cup):undefined
+    if(!p||!j||!o){head.visible=false;return}
+    head.visible=true
+    head.userData.order=o.id
+    head.userData.cup=j.cup
+    const key=p.base+'/'+p.temp+'/'+o.takeaway
+    let next=cups.get(key)
+    if(!next){
+      next=receivingCup(head,g,p,o.takeaway,seal)
+      seal=next.seal
+      cups.set(key,next)
+    }
+    if(next!==current){
+      if(current)current.root.visible=false
+      current=next
+      next.root.visible=true
+    }
+    const f=fraction(j,time)
+    jet(next.fill(f),f,next.shot)
+  }
+}
+
+function milkWand(parent:T.Group,x:number){
+  const root=group(parent,x,.084,.206)
+  root.name='Steam milk'
+  root.visible=false
+  place(root,instrument('pitcher'),0,0,0,x<0?Math.PI+.78:-.78)
+  const milk=cyl(root,mat(0xfff8e6,.39),0,.055,0,.035,.004,.035,28)
+  const haze=steam(root,.041),surface=new T.Vector3()
+  return (progress:number)=>{
+    root.visible=progress>=0
+    if(!root.visible)return
+    const phase=progress*Math.PI*8
+    milk.position.y=.054+.025*progress
+    root.position.x=x+.002*Math.cos(phase)
+    root.rotation.z=.025*Math.sin(phase)
+    haze(surface.set(0,milk.position.y,0),progress*3.1,1.7)
+  }
+}
+
+function mill(parent:T.Group,x:number){
+  const root=group(parent,x,.108,.064)
+  root.name='Dosing'
+  root.visible=false
+  const metal=mat(0xdbcac0,.29,.82)
+  lathe(root,metal,[[0,0],[.033,0],[.036,.003],[.035,.016],[.037,.018],
+    [.036,.02],[.03,.02],[.029,.004],[0,.004]],26)
+  line(root,metal,[[0,.01,.032],[.019,.01,.045],[.032,.01,.059]],.01,8,4)
+  batch(root)
+  line(root,mat(0x87472b,.34),[[.028,.01,.055],[.077,.009,.116],[.12,.008,.151]],.013,10,5)
+  const source=vec(0,.036,-.024)
+  const fall=grains(root,0x532411,68,.0011,.006)
+  const mound=cyl(root,mat(0x451907,.96),0,.005,0,.029,.008,.005,20)
+  return (progress:number)=>{
+    root.visible=progress>=0
+    if(!root.visible)return
+    mound.position.y=.005+.01*progress
+    fall(source,mound.position.y,progress*1.7)
+  }
+}
+
+export function liveBar(actors:T.Group,g:Game,x:number,y:number){
+  const level=g.equipment.espresso.level
+  const {jug,grinder}=coffeeAnchors(level)
+  const root=group(actors,x,y,0)
+  root.name='Running coffee bar'
+  const heads=barLayout(level).groups.map(mm=>pump(root,g,mm*.001))
+  const steamers=level?[milkWand(root,jug),milkWand(root,-jug)]:[milkWand(root,jug)]
+  const grind=mill(root,grinder)
+  const milk=[-1,-1]
+  let busy=false,previous=-1
+  function sync(){
+    const working=g.orders.some(o=>o.status==='making'&&o.bar)
+    if(!working&&!busy)return false
+    if(working&&previous===g.time&&busy)return false
+    const lanes=pouring(g)
+    let dose=-1
+    milk.fill(-1)
+    for(const o of g.orders)if(o.status==='making'&&o.bar){
+      for(const j of o.bar){
+        if(g.time<j.from||g.time>=j.to)continue
+        if(j.tool==='steam')milk[j.lane]=fraction(j,g.time)
+        if(j.tool==='grind')dose=fraction(j,g.time)
+      }
+    }
+    const running=dose>=0||lanes.some(Boolean)||milk.some(p=>p>=0)
+    if(!running&&!busy)return false
+    heads.forEach((draw,i)=>draw(lanes[i],i,g.time))
+    steamers.forEach((draw,i)=>draw(milk[i]))
+    grind(dose)
+    const changed=busy!==running||previous!==g.time
+    previous=g.time
+    busy=running
+    return changed
+  }
+  return {sync,dispose(){
+    root.traverse(m=>{if(m instanceof T.InstancedMesh)m.dispose()})
+    dispose(root)
+  }}
+}

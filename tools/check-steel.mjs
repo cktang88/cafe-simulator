@@ -20,18 +20,30 @@ try{
   page.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_OPERATION'))errors.push(m.text().slice(0,850))})
   await page.route('**/steel',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="/bean.svg"><canvas></canvas>'}))
   await page.goto(server.resolvedUrls.local[0]+'steel')
-  await page.evaluate(async({fast,fill,flow,time,lift})=>{
+  await page.evaluate(async({fast,fill,flow,time,lift,level})=>{
     const T=await import('/node_modules/three/build/three.module.js')
     const {Lens}=await import('/src/world/lens.ts')
     const {light}=await import('/src/world/light.ts')
     const {ready}=await import('/src/world/readiness.ts')
-    const {fresh}=await import('/src/state.ts')
     const {makeBar}=await import('/src/world/bar.ts')
     const {polish}=await import('/src/world/steel.ts')
     const {enamel}=await import('/src/world/enamel.ts')
     const {extract}=await import('/src/world/prepEspresso.ts')
     const {lightVessels,clearShot}=await import('/src/world/prepStage.ts')
-    const g=fresh(2026).game
+    const {liveBar}=await import('/src/world/liveBar.ts')
+    const {createGame,openDay,defaultHouse,startBatch}=await import('/src/sim/index.ts')
+    const {arrive}=await import('/src/sim/customers.ts')
+    const g=createGame(1)
+    g.equipment.espresso.level=level
+    openDay(g)
+    g.orders=[]
+    g.house={...defaultHouse,service:'takeaway'}
+    delete g.approaching
+    for(const p of g.products){p.enabled=p.id==='latte-hot';p.special=false}
+    for(let i=0;i<3;i++)arrive(g)
+    startBatch(g,g.orders[0].id)
+    const opening=g.time
+    g.orders[1].takeaway=false
     const l=new Lens(document.querySelector('canvas'))
     const {scene,camera,renderer}=l
     const {sun}=await light(scene,false,fast)
@@ -44,7 +56,8 @@ try{
     l.config.exposure.value=.685
     scene.background.set(0x352b26)
     const {resolveDesign}=await import('/src/sim/design.ts')
-    const bar=enamel(makeBar(),resolveDesign(g.decor.theme,g.decor.design))
+    const service=liveBar(l.actors,g,0,0)
+    const bar=enamel(makeBar(level),resolveDesign(g.decor.theme,g.decor.design))
     l.staticRoot.add(bar)
     const mirrors=await polish(bar,l.config)
     if(!mirrors)throw Error('Missing steel finish')
@@ -57,6 +70,9 @@ try{
         if(shot){clearShot(shot);shot=null}
         shadow=true
         prev=name
+        const active=['pulls','dose','milk'].includes(name)
+        g.time=opening+({pulls:.64,dose:.32,milk:1.122}[name]??5)
+        service.sync()
         camera.fov=47
         l.config.aperture.value=1.25
         l.config.focus.value=.944
@@ -67,10 +83,14 @@ try{
           camera.lookAt(-.032,.21,.122)
           camera.fov=31
           l.config.focus.value=.781
+        }else if(active){
+          camera.position.set(0,.426,1.039)
+          camera.lookAt(0,.259,0)
+          camera.fov=43
         }else if(name!=='full'){
           const product=g.products.find(p=>p.id===(name==='small'?'espresso-hot':'latte-hot'))
           if(!product)throw Error('Missing espresso recipe')
-          shot=extract({product,brand:g.brand,order:{takeaway:name==='paper'},detail:true})
+          shot=extract({product,equipment:g.equipment,brand:g.brand,order:{takeaway:name==='paper'},detail:true})
           lightVessels(shot)
           l.staticRoot.add(shot.still)
           l.actors.add(shot.live)
@@ -93,13 +113,13 @@ try{
       if(gl.getError()!==gl.NO_ERROR)throw Error('Station WebGL error')
       return renderer.domElement.toDataURL('image/png').split(',')[1]
     }
-    window.quit=()=>{optimized?.dispose();l.dispose()}
-  },{fast:!!process.env.FAST,fill:+(process.env.FILL??.82),flow:+(process.env.FLOW??.96),
+    window.quit=()=>{service.dispose();optimized?.dispose();l.dispose()}
+  },{level:+(process.env.LEVEL??1),fast:!!process.env.FAST,fill:+(process.env.FILL??.82),flow:+(process.env.FLOW??.96),
      time:+(process.env.SEC??1.09),lift:+process.env.LIFT||0})
   const names=process.argv.slice(2)
   for(const name of names.length?names:['full','side','latte','small','paper','splash']){
     const cases=[['base',0,false],['steel',1,true]]
-    const seeCup=!['full','side'].includes(name)
+    const seeCup=!['full','side','pulls','dose','milk'].includes(name)
     if(seeCup)cases.push(['absent',1,false])
     const images={}
     for(const [key,mix,reflect] of cases){
