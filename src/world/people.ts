@@ -579,11 +579,13 @@ export async function makePerson(id: number, role: Role): Promise<Person> {
       duties.aim(mix, brew, time)
       root.userData.workBlend = root.userData.work === 'mix' ? mix : root.userData.work === 'brew' ? brew : 0
     }
-    fitLegs?.(role === 'seated' ? 1 : 1 - standing, root.userData.seatHeight)
     if(pastime)root.userData.speech=speech
     const look=pastime?.prepare(dt,time,1-standing,root.userData)
     animateFace(dt, time, step, speech, standing, root.userData,look)
     pastime?.finish(time)
+    // The thighs are children of Spine on both rigs. Fit the feet after
+    // the seated lean so reading and typing never lift the soles.
+    fitLegs?.(role === 'seated' ? 1 : 1 - standing, root.userData.seatHeight)
   }
 
   update(0, false, false)
