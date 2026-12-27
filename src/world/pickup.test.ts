@@ -141,3 +141,36 @@ test('a staff sale can reach a free counter position in the same tick',()=>{
   }
   stand.dispose()
 })
+
+test('three simultaneous orders stay in the same places when looking at the other slips',()=>{
+  const {g,add,stand,parent,parcel,root}=fixture()
+  for(const product of ['latte-hot','matcha-iced','mug','bagel']){
+    const a=add('Andy','matcha-iced',3),b=add('Peter','latte-hot',2),c=add('Marco',product,3),d=add('Cam','espresso-hot')
+    b.takeaway=false
+    c.takeaway=product!=='latte-hot'
+    g.orders=[a,b,c,d]
+    stand.sync(a,a)
+    assert.equal(parent.children.length,3)
+    const props=[a,b,c].map(o=>parcel(o))
+    parent.updateMatrixWorld(true)
+    const boxes=props.map(p=>new T.Box3().setFromObject(p,true))
+    assert(boxes[2].min.z>=-.083&&boxes[2].max.z<.32)
+    assert(boxes[2].min.x>=-.16&&boxes[2].max.x<.47)
+    assert(!boxes[2].intersectsBox(boxes[1])&&!boxes[2].intersectsBox(boxes[0]))
+    const pos=[a,b,c].map(o=>root(o).position.clone())
+    for(const choice of [c,b,a,d]){
+      stand.sync(choice,a)
+      for(const [i,o] of [a,b,c].entries()){
+        assert.equal(parcel(o),props[i])
+        assert(root(o).position.equals(pos[i]))
+      }
+    }
+    const first=stand.take(a)!
+    g.orders.shift()
+    stand.sync(c,b)
+    assert.equal(parcel(b),props[1])
+    assert(root(d).position.equals(pos[0])||root(d).position.x>.4)
+    dispose(first)
+    stand.dispose()
+  }
+})

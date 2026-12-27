@@ -61,6 +61,7 @@ function landing(item:Parcel,slot:number,target:T.Vector3){
   // the broad edge of a carrier or folded bag.
   const z=kind==='cup'?-.38:-.31
   const x=kind==='cup'?.13:kind==='bag'?.151:.014
+  if(slot===2){target.set(.216,surface,.102);return}
   target.set(slot?Math.min(.572,x+.435):x,surface,z)
 }
 
@@ -89,35 +90,28 @@ function setOut(parent:T.Group,g:Game,order:Order,slot:number){
   return {root,item,slot,chit,due:amountDue(order)}
 }
 
-// Two places on the counter, one by the line and one beside the card
-// reader. A sale transfers the actual object to the guest, including its
+// Two places on the guest edge and one on the barista side. Selecting
+// another name must never swap out a physical drink. A handoff keeps its
 // shape, branded wrapper and drink layers. Remakes simply clear the spot.
 export function pickupStand(parent:T.Group,g:Game){
   const placed=new Map<Order,Ticket>()
-  function sync(selected?:Order,aside?:Order,paid:Order[]=[]){
+  function sync(_selected?:Order,aside?:Order,paid:Order[]=[]){
     const ready=g.orders.filter(o=>o.status==='ready')
-    if(selected?.status==='ready'&&ready.includes(selected)&&ready[0]!==selected){
-      ready.splice(ready.indexOf(selected),1)
-      ready.unshift(selected)
-    }
-    // A sale can complete before a visitor reaches the till. Hold their
-    // package on the side while retaining a space for the owner's ticket.
-    const show=ready.slice(0,2)
-    for(const order of paid)if(show.length<2&&!show.includes(order))show.push(order)
+    // Once set down, hold the spot until pickup. Restoring the item
+    // from the same order also preserves late price corrections.
+    const show=[...placed.keys()].filter(o=>ready.includes(o)||paid.includes(o))
+    for(const order of [...ready,...paid])if(show.length<3&&!show.includes(order))show.push(order)
     for(const [order,t] of placed){
       if(show.includes(order))continue
       dispose(t.root)
       placed.delete(order)
     }
     const side=aside&&show.includes(aside)?aside:show[1]??(paid.includes(show[0])?show[0]:undefined)
+    const open=new Set([0,1,2])
+    for(const t of placed.values())open.delete(t.slot)
     for(const order of show){
-      const slot=order===side?1:0
       const old=placed.get(order)
       if(old){
-        if(slot!==old.slot){
-          landing(old.item,slot,old.root.position)
-          old.slot=slot
-        }
         if(old.due!==amountDue(order)){
           const z=old.chit.position.z
           dispose(old.chit)
@@ -125,6 +119,8 @@ export function pickupStand(parent:T.Group,g:Game){
           old.due=amountDue(order)
         }
       }else{
+        const slot=order===side&&open.has(1)?1:open.values().next().value!
+        open.delete(slot)
         const t=setOut(parent,g,order,slot)
         if(t)placed.set(order,t)
       }
