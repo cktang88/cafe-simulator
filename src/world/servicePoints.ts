@@ -66,6 +66,7 @@ export interface ToolTask{
   setup?:{order:Order;milk:number;oat:boolean;target?:ToolTask['cup']}
   pack?:{brand:Brand;toGo:boolean;base:string;slot:number}
   steam?:MilkDose
+  tap?:'hot'|'cold'
   ice?:number
   water?:boolean
   color?:number
@@ -104,7 +105,10 @@ export function toolTask(g:Game,o:Order,j:BarJob,p?:Product):ToolTask|undefined{
       }
     }
     const {stage,tap}=doseStage(g,o,j,p,hot,cold)
-    if(tap!=='jug')return
+    if(tap!=='jug'){
+      task.tap=tap
+      return task
+    }
     task.cup=assemblyPoint(o,j,p)
     const modifier=cupRequest(o,j.cup)
     const recipe=drinkBlend(p,true,modifier)

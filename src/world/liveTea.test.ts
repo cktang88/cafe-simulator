@@ -5,6 +5,7 @@ import {createGame,openDay} from '../sim'
 import {barPlan} from '../sim/barFlow'
 import {liveTea} from './liveTea'
 import {crewJobs} from './crew'
+import {StationMotion} from './stationMotion'
 import {coldTools} from './coldTools'
 import {ColdMotion,measured} from './coldMotion'
 import {dispose} from './build'
@@ -320,4 +321,38 @@ test('a barista steadies the transfer cup before pouring and turns the pitcher b
     rotation.copy(motion.rotation)
   }
   tea.dispose()
+})
+
+test('the metered tap starts under the leading key after the employee reaches it',()=>{
+  for(const [id,tap] of [['lemonade-iced','cold'],['green-tea-hot','hot']] as const){
+    const {g,o,actors,tea}=setup([id])
+    const j=o.bar!.find(k=>k.tool==='assemble')!
+    const worker=g.staff[0]
+    const sample=(t:number)=>{
+      g.time=j.from+t*(j.to-j.from)
+      assert(tea.sync())
+      return crewJobs(g,[worker],new Map()).get(worker.id)!
+    }
+    const {at,task}=sample(.01)
+    assert.equal(task?.tap,tap)
+    assert(!task?.cup)
+    const glass=actors.getObjectByName('assemble-0-'+tap)!
+    const pour=glass.getObjectByName('pour-stream')!
+    assert(glass.visible&&!pour.visible)
+    const root=new T.Group(),motion=new StationMotion()
+    root.position.set(at.x,0,at.z)
+    root.rotation.y=at.yaw
+    sample(.28)
+    assert(pour.visible)
+    motion.at(root,task!,.28,0)
+    const key=root.localToWorld(motion.right.target)
+    // Physical font in barRail.ts has top buttons 444 mm off the
+    // table. Use the frontmost button below the blue or amber mark.
+    const target=new T.Vector3(.14-(tap==='hot'?.242:.122),.94+.444,3.85+.187)
+    assert(key.distanceTo(target)<.002)
+    sample(.83)
+    motion.at(root,task!,.83,0)
+    assert(root.localToWorld(motion.right.target).distanceTo(target)>.1)
+    tea.dispose()
+  }
 })

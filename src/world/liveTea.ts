@@ -163,7 +163,8 @@ function dose(root:T.Group,lane:number,tap:'hot'|'cold'|'jug'):Animate{
     const clear=stage==='hot water'
     const recipe=drinkBlend(p,true,modifier)
     const chilled=!clear&&recipe.ice
-    let amount=staff&&stand?measured(t):smooth(t,.025,.94)
+    const press=staff&&!stand?.196:0
+    let amount=staff&&stand?measured(t):smooth(t,press+.025,.94)
     ice.visible=false
     if(chilled){
       // A measured drink keeps the same serving of liquid. Fewer cubes
@@ -186,7 +187,7 @@ function dose(root:T.Group,lane:number,tap:'hot'|'cold'|'jug'):Animate{
     beads?.(chilled?pool.y:0)
     ice.position.y=Math.max(.018,pool.y-.011)
     ice.rotation.y=1.7*t
-    pour?.(tip,pool,1.65*t,smooth(t,0,.08)*(1-smooth(t,.88,.98)),amount)
+    pour?.(tip,pool,1.65*t,smooth(t,press,press+.08)*(1-smooth(t,.88,.98)),amount)
   }
 }
 

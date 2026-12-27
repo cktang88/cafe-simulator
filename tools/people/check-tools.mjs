@@ -53,6 +53,7 @@ try{
         case 'shot':return ({x,y,z})=>max(hypot(x,y)-30,abs(z+3)-13)
         case 'support':return ({x,y,z})=>max(hypot(x-2,z-13)-26,y+6)
         case 'point':{
+          if(root.userData.handTask.tap)return p=>max(hypot(p.x,p.z)-10,p.y+1)
           if(tool==='till'){
             axis.set(-sin(.42)*cos(.32),sin(.32),cos(.42)*cos(.32))
             return p=>p.dot(axis)
@@ -89,6 +90,7 @@ try{
     const tests=[
       ['till','latte-hot',0,0,.27],['till','latte-hot',0,0,.65],
       ['blend','smoothie-iced',0,0,.5],
+      ['assemble','lemonade-iced',2,0,.32],['assemble','green-tea-hot',2,0,.32],
       ...[.08,.22,.43,.62,.83,.98].flatMap(t=>[
         ['stage','cortado-hot',0,0,t],['steam','cortado-hot',0,0,t],['steam','cappuccino-hot',2,0,t],
         ['stage','latte-hot',0,0,t],['stage','latte-iced',0,0,t],['stage','smoothie-iced',0,0,t],

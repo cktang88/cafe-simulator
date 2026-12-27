@@ -107,9 +107,9 @@ export function stationPose(root:T.Group,actor:T.Group){
     else if(!active||!previous)travel=1
     previous=active?task:undefined
     const rate=snap?1:1-Math.exp(-14*dt)
-    const reach=task?.pack?2.92:task?.cup?5.12:3.97
+    const reach=task?.pack?2.92:task?.cup||task?.tap?5.12:3.97
     weight=snap?Number(!!active):clamp(weight+(active?reach:-4.1)*dt,0,1)
-    travel=snap?1:Math.min(1,travel+dt*(task?.cup?5.52:4.01))
+    travel=snap?1:Math.min(1,travel+dt*(task?.cup||task?.tap?5.52:4.01))
     const force=smoothstep(weight*planted,0,.91)
     data.handBlend=force
     data.setup=active&&task.setup&&travel>.86?motion.setup:undefined

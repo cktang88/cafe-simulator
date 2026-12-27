@@ -110,7 +110,7 @@ export class StationMotion{
       // The fork bears the weight. Hold the wood behind the metal
       // ferrule and look at the mound forming under the chute.
       const p=this.local(x+.094,barY+.1166,.19)
-      this.lean=level===1?.735:.654
+      this.lean=level===1?.806:.712
       this.lateral=level===1?.32:.151
       left.place('wood',p.x,p.y,p.z).shaft(-.66,-.11,.75,.754,.008,.657)
       gaze.copy(this.local(x,barY+.14,.065))
@@ -121,7 +121,7 @@ export class StationMotion{
       const a=side*(group===0?.39:.25),r=.134*cos(.195)
       const p=this.local(x+side*.002+r*sin(a),barY+.265-.134*sin(.195),.16+r*cos(a))
       this.lateral=T.MathUtils.clamp(.41*p.x,-.22,.22)
-      this.lean=.385
+      this.lean=level===1&&lane===1?.558:.49
       // Firm the handle, touch the illuminated key, then watch the
       // streams. A distant head can run unattended on a wide machine.
       if(Math.abs(p.x)<.4){
@@ -173,6 +173,16 @@ export class StationMotion{
       this.lateral=-.105
       right.place('point',tap.x,tap.y,tap.z).axes(.083,.015,1,.52,-1,-.28)
       gaze.copy(this.local(x,y+.222,z+.012))
+    }else if(tool==='assemble'&&task.tap){
+      // The upgraded rail has three buttons along each spout. Press
+      // the leading preset, then withdraw and watch the metered fill.
+      const x=teaX-(task.tap==='hot'?.242:.122)
+      const retreat=.065*(1-smoothstep(t,0,.21))+.132*smoothstep(t,.49,.93)
+      const button=this.local(x,teaY+.445+.36*retreat,teaZ+.187-retreat)
+      this.lean=.783-.2*smoothstep(t,.57,.92)
+      this.lateral=-.182
+      right.place('point',button.x,button.y,button.z).axes(.074,-.129,1,.056,-1,-.129)
+      gaze.copy(this.local(x,teaY+.424-.213*smoothstep(t,.17,.565),teaZ+.185))
     }else if(tool==='assemble'&&task.cup){
       const {x,y,z}=task.cup
       const p=this.local(x,y+.084,z)
