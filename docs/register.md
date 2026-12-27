@@ -10,6 +10,14 @@ Press **A** to acknowledge the waiting line, even during a pour. Each party stil
 
 The register model uses about 28 seconds between simple orders and adds time for substitutions, larger parties and extra items. It reserves about six seconds of that interval for the owner’s hands. These are game timings and are independent of playback speed. A guest who has been acknowledged stays for the order. A long line can still deter someone new at the door.
 
+## Paying at the reader
+
+Watch the front of the queue when you take several orders together. Each customer steps up, turns toward the screen, extends a phone over the reader and withdraws it before moving on. The phone changes from its ordinary screen to the wallet during the gesture. The simulation records each payment once, independently of the animation. At high playback speed the third tap can be visible about two seconds after the corresponding transaction.
+
+The reader’s proportions follow the [83 mm square SumUp Solo](https://www.sumup.com/en-gb/solo-card-reader/). The [Square countertop reader](https://squareup.com/us/en/hardware/contactless-chip-reader) informed the base. [Visa’s card and phone photographs](https://usa.visa.com/pay-with-visa/contactless-payments/contactless-payments.html) show the working distance, about one to two inches. [Apple’s payment instructions](https://support.apple.com/en-us/102626) place the top of the phone closest to the reader. The phone and reader in the game use original geometry.
+
+Run `node tools/people/check-pay.mjs` to measure the hands, phone, line of sight and clearance through the tap. The 208-customer study sampled eight poses per person. At the closest point the phone was about 35 mm from the reader, with at least 18 mm of finger clearance. Use `MODE=tap FAST=1 node tools/people/till-study.mjs` for the rendered study.
+
 ## Choosing a pastry or a special
 
 Point at a cake stand to open the bakery or at the little specials board to edit the menu. Both faces show the first available special at its current price. When the last portion sells or an ingredient runs out, the board switches to the next special, then to the shop hours.
