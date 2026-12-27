@@ -166,12 +166,17 @@ To isolate the faces, render a small cast strip under the café's register light
 
 ```sh
 node tools/people/face-study.mjs guest2 guest5 staff1
+SOLAR=1 BACKDROP='#a79c8a' ANGLE=-.12 TALK=1 WIDTH=.308 SIZE=292 node tools/people/face-study.mjs guest2 guest8 guest0 guest9 guest11 guest5 staff1 staff2 guest3
 FAST=1 node tools/people/face-study.mjs guest2 guest5 staff1
 SIZE=338 WIDTH=.30 RISE=.046 FAST=1 ANGLES='[-0.55,-1.43,0,0.75,1.49,2.35]' BACKDROP='#f2eedc' SHADOWS=1 SUN=.32 FIELD=1 node tools/people/face-study.mjs guest11 guest5 guest0
 FAST=1 FIELD=1 MODE=exchange CROP=.332 node tools/people/till-study.mjs 1:Jane:20:1:held 1:Jane:27:1:chat 1:Jane:30:0:issue
 FAST=1 FIELD=1 MODE=queue node tools/people/till-study.mjs 0:Vera:35:0:right 0:Vera:35:0:back 9:Nia:42:0:left
 FAST=1 FIELD=1 MODE=pass ROW=1 node tools/people/till-study.mjs 10:Peter:0:0 10:Peter:0:0:called 10:Peter:25:0:called
 ```
+
+Use `SOLAR=1` for the window field and light reflected from sunlit surfaces. Set `SUN` separately to add direct sun. A zero direct setting works well at the shaded register. The window correction affects skinned surfaces. Warm floor reflections survive under the jaw while upright faces and clothing get cooler light from the broad windows.
+
+In the 1056 × 660 service view with the same pose and morning light, the mean red minus blue value on the light scarf in line fell from 71 to 58 display levels. The lead guest's cheek went from 111 to 106 and the crew member's from 83 to 75. The crew member's cheek brightened by 3.5 display levels. These measurements compare frames from a fixed camera. They depend on exposure and wardrobe.
 
 The pause check holds the animated customer at the till in the middle of a blink or syllable. A single pose refresh lets them listen with eyes open while the room stays still. The script also checks that an identical paused frame needs no second update.
 

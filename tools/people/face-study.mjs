@@ -3,6 +3,7 @@
 // then FAST=1 ... to exercise the software materials. Set WIDTH in metres
 // to compare the counter (.7), conversation (.36) and detail (.24) views.
 // SHADOWS=1 SUN=.4 includes the production dynamic shadow/AO pass.
+// SOLAR=1 includes the shop window field and the time-dependent solar bounce.
 // Force expression weights with LIDS=.55 GRIN=.45.
 // Compare a turn in front of a bright window with ANGLE=-.5 TURN=8
 // BACKDROP='#f2eedc' and repeat with EDGE=0 to disable edge filtering.
@@ -45,7 +46,7 @@ try{
   await page.evaluate(async options=>{
     const {headshot}=await import('/tools/people/headshot.mjs')
     await headshot(options)
-  },{fast,width,size,shadows,angles,rise,field:!!process.env.FIELD,sun:+(process.env.SUN||0),angle:+(process.env.ANGLE||0),hour:+(process.env.HOUR||7),
+  },{fast,width,size,shadows,angles,rise,field:!!process.env.FIELD,solar:!!process.env.SOLAR,sun:+(process.env.SUN||0),angle:+(process.env.ANGLE||0),hour:+(process.env.HOUR||7),
     weather:process.env.WEATHER||'Sunny',talk:!!process.env.TALK,frames,backdrop:process.env.BACKDROP,
     edge:process.env.EDGE==null?null:+process.env.EDGE,
     lids:process.env.LIDS==null?null:+process.env.LIDS,smile:process.env.GRIN==null?null:+process.env.GRIN})

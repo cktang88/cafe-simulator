@@ -59,6 +59,14 @@ vec3 windowDiffuse(vec3 indirect,vec3 pigment,vec3 n,vec3 world) {
              +texture(windowVolume,vec3(face.y,p.yz)).rgb*weight.y
              +texture(windowVolume,vec3(face.z,p.yz)).rgb*weight.z;
   vec3 air=mix(vec3(.97,1.,1.064),vec3(.758,.902,1.13),windowCloud);
+  // Light through broad, sky-facing panes cools upright faces and
+  // fabric. The floor-facing lobe keeps the timber's reflected hue.
+  // Preserve the strengths of the individual directions, so the guest
+  // still turns from open sky into the deep shade of the service aisle.
+  float skyFacing=1.-smoothstep(.05,.92,-n.y);
+  float broad=dot(energy,vec3(.72,.24,.04));
+  vec3 skylight=mix(energy,vec3(broad),.69)*vec3(.99,1.18,1.315);
+  energy=mix(energy,skylight,skyFacing);
   vec3 transmitted=energy*(255./128.)*air;
   // Replace part of the uniform ambient contribution. The direct sun,
   // moving shadows, specular lobes and lamps are treated separately.

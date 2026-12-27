@@ -1,5 +1,5 @@
 import {PointLight} from 'three'
-export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows,field,backdrop,edge,frames,angles,rise,lids,smile}){
+export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shadows,field,solar,backdrop,edge,frames,angles,rise,lids,smile}){
   const {Lens}=await import('../../src/world/lens.ts')
   const {makePerson}=await import('../../src/world/people.ts')
   const {lashMotion}=await import('../../src/world/expression.ts')
@@ -12,7 +12,17 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
   const lamps=await light(scene,false,fast)
   lamps.bounce.color.copy(lampColor(2800))
   lamps.bounce.intensity=.69
+  // Keep direct intensity controllable independently. Indoors the real
+  // room occludes the sun, but the floor can still light the underside of a chin.
+  let reflection
+  if(solar){
+    reflection=await (await import('../../src/world/sunBounce.ts')).readSunlight()
+    if(!reflection)throw Error('Missing sunlight')
+    reflection.set(hour)
+    l.config.solarMap.value=reflection.map
+  }
   relight(l,lamps,hour,weather)
+  if(reflection)l.config.solarTint.value.copy(lamps.sun.color).multiplyScalar(lamps.sun.intensity/12.7)
   lamps.sun.intensity*=sun
   lamps.sun.castShadow=shadows
   lamps.sun.shadow.mapSize.set(512,512)
@@ -23,7 +33,7 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
   if(edge!=null)l.config.edgeMix.value=edge
   const software=fast?(await import('../../src/world/fast.ts')).fast(scene):null
   let grid
-  if(field){
+  if(field||solar){
     const {readWindows,roomDaylight}=await import('../../src/world/windowLight.ts')
     const map=await readWindows()
     if(!map)throw Error('Missing daylight field')
@@ -79,5 +89,5 @@ export async function headshot({fast,width,size,sun,angle,talk,hour,weather,shad
       return {data,lids}
     }
   }
-  window.done=()=>{grid?.dispose();software?.dispose();l.dispose()}
+  window.done=()=>{reflection?.dispose();grid?.dispose();software?.dispose();l.dispose()}
 }
