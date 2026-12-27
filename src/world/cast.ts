@@ -336,7 +336,7 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
       a.holdUntil??=now+Math.min(2.5,.89+distance(a,a.goal.at)/1.22)
       if(a.holdUntil>now)recent.set(id,a.job)
     }
-    const jobs=crewJobs(g,staff,recent)
+    const jobs=crewJobs(g,staff,recent,id=>people.get('staff:'+id))
     for(const e of staff){
       const id=g.staff.indexOf(e),key='staff:'+e.id
       const job=jobs.get(e.id)!
@@ -848,7 +848,10 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
   // walking to the next station or their model is still loading.
   function duty(o:Order){
     const job=people.get('staff:'+(o.assigned??o.till?.id))?.job
-    if(job?.ticket===o.id)return job
+    if(job?.ticket===o.id){
+      const colleague=job.assistant&&people.get('staff:'+job.assistant)?.job
+      return colleague&&colleague.ticket===o.id?colleague:job
+    }
   }
   return {sync,animate,dispose,stirring,duty}
 }

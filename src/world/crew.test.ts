@@ -386,3 +386,42 @@ test('a barista finishes the same glazed or lidded drink the guest carries away'
   }
   if(held)dispose(held)
 })
+
+test('only an idle coworker already at the cold bench can help with a short check',()=>{
+  const g=createGame(1)
+  for(const id of ['jo','mei','theo'])hire(g,id)
+  openDay(g)
+  const staff=g.staff.filter(e=>e.hired),o=g.orders[0]
+  g.orders=[o]
+  o.status='making'
+  o.assigned='jo'
+  o.modifier=''
+  o.items=[{...o.items[0],productId:'lemonade-iced',qty:1}]
+  o.bar=barPlan(g,o,'jo',2).bar
+  const front={x:-1.587,z:.833,yaw:Math.PI}
+  const back={x:.165,z:3.215,yaw:0}
+  let worker=back
+  const jobs=()=>crewJobs(g,staff,new Map(),id=>id==='theo'?worker:front)
+  for(const j of o.bar){
+    g.time=(j.from+j.to)/2
+    const before=JSON.stringify(g)
+    const shift=jobs()
+    assert.equal(shift.get('jo')?.assistant,'theo')
+    assert.deepEqual(shift.get('jo')?.at,front)
+    assert.equal(shift.get('theo')?.ticket,o.id)
+    assert.equal(shift.get('theo')?.work,j.tool==='finish'?'brew':'tend')
+    if(j.tool!=='finish')assert.equal(shift.get('theo')?.task?.tool,j.tool)
+    assert.equal(JSON.stringify(g),before)
+  }
+  for(worker of [front,{...back,yaw:Math.PI}]){
+    const next=jobs()
+    assert(!next.get('jo')?.assistant)
+    assert.equal(next.get('jo')?.work,'brew')
+    assert.equal(next.get('theo')?.ticket,undefined)
+  }
+  worker=back
+  g.orders.push({...o,id:'other',assigned:'theo'})
+  const next=jobs()
+  assert(!next.get('jo')?.assistant)
+  assert.equal(next.get('theo')?.ticket,'other')
+})

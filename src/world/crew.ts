@@ -14,7 +14,7 @@ import {coldTools} from './coldTools'
 import {setupTools} from './setupTools'
 import type {Pose} from './seating'
 
-export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product;task?:ToolTask;finish?:FinishingCup}
+export type CrewJob={at:Pose;work:Work;ticket?:string;product?:Product;task?:ToolTask;finish?:FinishingCup;assistant?:string}
 const front=(x:number,yaw=0):Pose=>({x,z:.994,yaw:Math.PI+yaw})
 const near=(p:Pose)=>({...p,z:.833})
 const till=near(front(.814,-.11))
@@ -48,7 +48,7 @@ function packedFirst(order:Order){
 
 // Walk to the right station as the owner considers a ticket. A forecast
 // never takes stock or starts service. The actual assignment has priority.
-export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
+export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>,position?:(id:string)=>Pose|undefined) {
   const jobs=new Map<string,CrewJob>()
   if(!staff.length)return jobs
   const taken=new Set<Pose>()
@@ -79,6 +79,11 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
     jobs.set(free.employee.id,{at,work:'tend',product,ticket:mixed.id,task})
     taken.add(at)
   }
+  const onBench=()=>position&&active.find(a=>{
+    if(a.order||a.employee.role!=='all-rounder'||jobs.has(a.employee.id))return false
+    const p=position(a.employee.id)
+    return p&&Math.hypot(p.x-tea[0].x,p.z-tea[0].z)<.15&&Math.cos(p.yaw)>.925
+  })
   for(const {employee,order,register} of active){
     if(!order)continue
     if(register){
@@ -168,7 +173,24 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
       modifier:cupRequest(order,job?.cup??last?.cup??0),
       side:at.z<2||at.x<-.4?1:-1,
     }:undefined
-    jobs.set(employee.id,{at,work,product,ticket:order.id,task,finish})
+    const duty={at,work,product,ticket:order.id,task,finish}
+    // A coworker already at the rear bench can finish the short prep
+    // steps while the lead stays on the bar. Give back both hands on
+    // the next booked order, payment or pastry. Never summon an idle
+    // person from across the room for an otherwise unattended booking.
+    if(at===tea[0]&&places===tea&&position&&order.bar&&order.assigned===employee.id){
+      const lead=position(employee.id)
+      const spare=lead&&Math.hypot(lead.x-at.x,lead.z-at.z)>.5&&onBench()
+      if(spare){
+        taken.add(at)
+        const side=coffee.find(clear)!
+        jobs.set(spare.employee.id,duty)
+        jobs.set(employee.id,{at:side,work:'idle',ticket:order.id,assistant:spare.employee.id})
+        taken.add(side)
+        continue
+      }
+    }
+    jobs.set(employee.id,duty)
     taken.add(at)
   }
   // A cashier reads the next ticket aloud. A free barista can move
@@ -178,7 +200,8 @@ export function crewJobs(g:Game,staff:Employee[],recent:Map<string,CrewJob>) {
   if(helper){
     const p=cupRecipe(g,next!,0)
     const at=p?.temp?usesBlender(p)&&!p.ingredients.beans?blending[0]:drinkStation(p)==='prep'&&!needsWand(p)?tea[0]:coffee[0]:pastry
-    if(clear(at)){
+    const covered=at===tea[0]&&onBench()
+    if(clear(at)&&!covered){
       jobs.set(helper.id,{at,work:'idle'})
       taken.add(at)
     }

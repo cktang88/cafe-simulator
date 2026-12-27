@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import * as T from 'three'
 import {createGame,hire,openDay,startOrder,type Game,type Order} from '../sim'
 import {bookPickup} from '../sim/customers'
+import {barPlan} from '../sim/barFlow'
 import {tick} from '../sim/game'
 import {resolveDesign} from '../sim/design'
 import {createCast} from './cast'
@@ -874,4 +875,34 @@ test('a paused reload frames the paid guest on the first draw, without waiting o
     if(restored)assert(pickupSide(actors,o.customer))
     cast.dispose()
   }
+})
+
+test('watching a check follows the colleague operating the dispenser and releases them for payment',async()=>{
+  const {g,cast,run,find}=fixture(createGame(11))
+  g.equipment.prep.level=2
+  for(const id of ['jo','mei','theo'])hire(g,id)
+  await run(.3)
+  openDay(g)
+  const o=g.orders[0]
+  g.orders=[o]
+  o.status='making'
+  o.assigned='jo'
+  o.modifier=''
+  o.items=[{...o.items[0],qty:1,productId:'lemonade-iced'}]
+  o.bar=barPlan(g,o,'jo',2).bar
+  g.time=o.bar.find(j=>j.tool==='assemble')!.from+.09
+  await run(.4)
+  const worker=g.staff.find(e=>e.id==='theo')!
+  const helper=find(worker.name)
+  assert.equal(helper.userData.handTask?.tap,'cold')
+  assert.equal(cast.duty(o)?.at.x,helper.position.x)
+  assert.equal(cast.duty(o)?.task?.tap,'cold')
+  const till={...o,id:'next',assigned:null,status:'waiting',bar:undefined,
+    checkoutAt:g.time+.8,till:{id:'theo',start:g.time}} as Order
+  g.orders.push(till)
+  await run(.05)
+  assert.equal(cast.duty(till)?.task?.tool,'till')
+  assert.equal(cast.duty(o)?.task?.tap,'cold')
+  assert.equal(o.assigned,'jo')
+  cast.dispose()
 })

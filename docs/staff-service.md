@@ -4,7 +4,7 @@
 
 During service, choose **Watch bar** or press **V**. The camera follows the station working on the selected ticket. If that customer is still in line, it shows a drink in progress. Select another ticket to follow its preparation, or pause for a closer look. Choose **Counter**, press **V** again or press **Esc** to face the guests.
 
-The room follows the active step for each member of staff. A pump, tea basket, filter or blender can run while the operator starts another cup. A free cashier can box a croissant during extraction. Working alone, the barista reserves it before moving to the drinks. Taking payment takes priority over helping at the display. See the [equipment guide](bar.md) for the machine capacities and timings.
+The room follows the active step for each member of staff. A pump, tea basket, filter or blender can run while the operator starts another cup. A free cashier can box a croissant during extraction. Working alone, the barista reserves it before moving to the drinks. Taking payment takes priority over helping at the display. A free all-rounder already at the rear bench can help on a cold-drink ticket. The lead still owns the check, and the helper is available for the next assignment. See the [equipment guide](bar.md) for the machine capacities and timings.
 
 ## What to watch
 
@@ -12,7 +12,7 @@ The room follows the active step for each member of staff. A pump, tea basket, f
 - A chilled drink starts with an empty rolled-rim glass and the guest’s printed check. A steamed drink starts with the measured portion from the cooler’s whole or oat milk bottle. A cortado uses a smaller pitcher.
 - The grinder holds the basket on its fork. At the group, one hand steadies the walnut handle while the other taps the key. Each active group has its own shot and receiving cup.
 - At the wand, the operator steadies the steel jug by its handle, touches the steam valve and watches the surface. The pitcher rises for a smaller measure. Cappuccino foam takes more space than a flat white’s. The foam settings are animation estimates.
-- The transfer glass is held at the same spot where it fills. A scoop tips over the lip and the cubes land one by one. Light ice uses five visible cubes. A second hand steadies the blender lid. The matcha bowl and whisk can sit on either bench.
+- With the paired dispensers installed, the operator presses a preset above the hot or cold tap. A second drink can start alongside it. Hand pours use the transfer glass on the mat. A scoop tips over the lip and the cubes land one by one. Light ice uses five visible cubes. A second hand steadies the blender lid. The matcha bowl and whisk can sit on either bench.
 - The barista’s serving tray and the pickup check use the same drink model. The shop’s seal goes on takeaway cups. Ceramic glaze and poured art appear on uncovered sit-in drinks.
 
 ## What the animation represents
