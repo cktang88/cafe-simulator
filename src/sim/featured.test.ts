@@ -17,7 +17,8 @@ function workHour(g:Game,delay=1,manual=false){
     if(waiting){
       if(manual){
         assert.equal(startOrder(g,waiting.id),null)
-        assert.equal(finishLead(g,waiting.id,.89),null)
+        if(waiting.checkoutAt!==undefined)tick(g,(waiting.checkoutAt-g.time)/MINUTES_PER_SECOND)
+        if(!atBreak(g)&&!g.event&&waiting.status==='making')assert.equal(finishLead(g,waiting.id,.89),null)
         continue
       }
       assert.equal(takeOrders(g,waiting.id),null)

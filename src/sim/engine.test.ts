@@ -143,7 +143,11 @@ test('timed prep lets the owner work another ticket and finish in either order',
   success(startOrder(g,a.id))
   success(startOrder(g,b.id))
   assert.equal(b.status,'waiting')
-  assert.equal(b.checkoutAt,g.tillFreeAt)
+  // The terminal resets before the first grind finishes. The next guest
+  // checks out during extraction, once the owner's hands are free.
+  const shot=a.bar!.find(j=>j.tool==='group')!
+  assert.ok(b.checkoutAt!>g.tillFreeAt!)
+  assert.ok(b.checkoutAt!>shot.from&&b.checkoutAt!<shot.to)
   assert.ok(validateGame(g))
   tick(g,(b.checkoutAt!-g.time)/MINUTES_PER_SECOND)
   assert.equal(b.status,'making')

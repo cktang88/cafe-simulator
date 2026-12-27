@@ -1,3 +1,4 @@
+import {ownerPayment} from './barFlow'
 import {callTime} from './phone'
 import {cents,preferenceRoll} from './common'
 import {amountDue} from './cupCheck'
@@ -35,6 +36,7 @@ export function checkOut(g:Game,orders:Order[],batch=false){
   let next=terminalAt(g),last=next
   for(const o of orders){
     delete o.passed
+    next=ownerPayment(g,o,next)
     last=next
     if(next<=g.time)charge(g,o,true)
     else {

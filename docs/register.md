@@ -4,6 +4,12 @@ The service counter has three working areas. Espresso, rinsing and milk live on 
 
 The register shows shop hours between sales. During a sale it follows the ticket selected at the counter or in first-person mode. The order's original quantities and prices stay on the display when the menu changes. The screen lists oat milk and extra-shot charges separately. A [pickup discount](guests.md#at-pickup) adds a negative line and immediately changes the amount due. A completed order disappears when the guest leaves. Only the screen is live, so a new selection can use the cached room and shadows.
 
+## Handling a line
+
+Press **A** to acknowledge the waiting line, even during a pour. Each party still needs a turn at the card reader. A guest can tap their card during extraction. If you’re grinding, steaming or finishing a drink, the payment waits for a free moment. This also works in reverse. With several guests already in checkout, the bar leaves those moments free for the register. A second worker can take payment independently while the first makes a drink.
+
+The register model uses about 28 seconds between simple orders and adds time for substitutions, larger parties and extra items. It reserves about six seconds of that interval for the owner’s hands. These are game timings and are independent of playback speed. A guest who has been acknowledged stays for the order. A long line can still deter someone new at the door.
+
 ## Choosing a pastry or a special
 
 Point at a cake stand to open the bakery or at the little specials board to edit the menu. Both faces show the first available special at its current price. When the last portion sells or an ingredient runs out, the board switches to the next special, then to the shop hours.

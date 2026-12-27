@@ -49,7 +49,7 @@ export function takeLine(g:Game,o:Order):Order[]{
 type Tool='stage'|'grind'|'group'|'steam'|'filter'|'tea'|'whisk'|'blend'|'assemble'|'pack'|'finish'
 export type BarJob={tool:Tool;lane:number;from:number;to:number;cup:number}
 type Step={tool:Tool;minutes:number;cup:number}
-const hands=(tool:Tool)=>tool!=='group'&&tool!=='tea'&&tool!=='filter'&&tool!=='blend'
+const hands=(tool:Tool|'register')=>tool!=='group'&&tool!=='tea'&&tool!=='filter'&&tool!=='blend'
 function lanes(g:Game,tool:Tool){
   switch(tool){
     case 'group':return espressoHeads(g)
@@ -118,12 +118,38 @@ function tasks(g:Game,o:Order,replacement:boolean,legacyFilter=false,legacyDose=
 // the visible stream. Half-open intervals let a job start on the exact
 // frame another one ends. Each booking is stable across save/reload.
 const purge=.14
-const reset=(job:BarJob)=>job.tool==='group'?purge:0
-type Held={job:BarJob;person:string}
+type Booking=Pick<BarJob,'from'|'to'|'lane'>&{tool:Tool|'register'}
+const reset=(job:Booking)=>job.tool==='group'?purge:0
+type Held={job:Booking;person:string}
+
+// The guest can tap their own card while the pump runs. Reserve the
+// owner's hands for entering and confirming the sale, including changes
+// and extra lines. A cashier running the till has their own schedule.
+export const registerMinutes=(o:Order)=>.1+.035*(o.items.length-1)+(o.modifier?.025:0)
+export function ownerPayment(g:Game,o:Order,earliest:number){
+  const length=registerMinutes(o)
+  const handsOn=g.orders.flatMap(q=>q.assigned==='player'&&q.status==='making'&&q.bar?
+    q.bar.filter(j=>hands(j.tool)&&j.to>earliest-length):[]).sort((a,b)=>a.from-b.from)
+  let at=earliest
+  for(const j of handsOn){
+    if(at<j.from)break
+    // Free at the counter already, or enough time to step back into
+    // place between the previous task and the scheduled payment.
+    if(j.to<=at-length)continue
+    at=j.to+length
+  }
+  return at
+}
 function heldBy(g:Game,except?:Order){
   const held:Held[]=[]
-  for(const q of g.orders)if(q!==except&&q.status==='making'&&q.bar){
-    for(const job of q.bar)held.push({job,person:q.assigned!})
+  for(const q of g.orders){
+    if(q===except)continue
+    if(q.status==='making'&&q.bar){
+      for(const job of q.bar)held.push({job,person:q.assigned!})
+    }else if(!q.till&&q.checkoutAt!==undefined){
+      const to=q.checkoutAt
+      held.push({job:{tool:'register',lane:0,from:to-registerMinutes(q),to},person:'player'})
+    }
   }
   return held
 }

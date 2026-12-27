@@ -6,7 +6,7 @@ import {quickConcern} from './cupCheck'
 import {counterLine} from './dialogue'
 import {arrive} from './customers'
 import {cents} from './common'
-import {takeLine} from './barFlow'
+import {registerMinutes,takeLine} from './barFlow'
 import {hire,closeDay,createGame,defaultHouse,dismissOrder,MINUTES_PER_SECOND,openDay,
   serveOrder,startBatch,startOrder,takeOrders,tick,validateGame} from './index'
 
@@ -328,4 +328,47 @@ test('the terminal keeps its real payment cadence when the clock speeds up',()=>
   assert.equal(saved.orders[2].paidAt,c.checkoutAt)
   assert.equal(saved.orders[3].paidAt,undefined)
   assert(validateGame(saved))
+})
+
+test('the owner acknowledges a line while steaming and finishes the pour before the next tap',()=>{
+  const g=createGame(2026)
+  assert.equal(openDay(g),null)
+  tick(g,20)
+  const [lead,next]=g.orders
+  assert.equal(startOrder(g,lead.id),null)
+  const steam=lead.bar!.find(j=>j.tool==='steam')!
+  assert(steam)
+  tick(g,(steam.from-g.time+.1)/MINUTES_PER_SECOND)
+  assert.equal(takeOrders(g,next.id),null)
+  assert(!atRegister(next))
+  assert(next.checkoutAt!>steam.to)
+  const saved=JSON.parse(JSON.stringify(g))
+  assert(validateGame(saved))
+  const to=next.checkoutAt!,from=to-registerMinutes(next)
+  assert(lead.bar!.filter(j=>['finish','steam'].includes(j.tool)).every(j=>j.to<=from+1e-7||j.from>=to))
+  for(const copy of [g,saved]){
+    tick(copy,(to-copy.time+.00001)/MINUTES_PER_SECOND)
+    assert.equal(copy.orders.find(o=>o.id===next.id)?.paidAt,to)
+    assert(validateGame(copy))
+  }
+})
+
+test('a planned owner readback reserves free hands while a new ticket is being scheduled',()=>{
+  const g=line()
+  const payments=[...g.orders]
+  assert.equal(takeOrders(g,payments[0].id),null)
+  const times=payments.slice(1).map(o=>({from:o.checkoutAt!-registerMinutes(o),to:o.checkoutAt!}))
+  const seen=new Set<string>()
+  while(g.time<times.at(-1)!.to+.001){
+    for(const o of g.orders){
+      if(!o.bar||seen.has(o.id))continue
+      seen.add(o.id)
+      for(const j of o.bar.filter(j=>['grind','finish'].includes(j.tool))){
+        for(const t of times)assert(j.from>=t.to||j.to<=t.from+1e-7)
+      }
+    }
+    tick(g,.05/MINUTES_PER_SECOND)
+  }
+  assert(seen.size>=2)
+  assert(validateGame(g))
 })
