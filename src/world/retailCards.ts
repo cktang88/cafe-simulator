@@ -19,7 +19,15 @@ export function labels(m:Palette,brand:Brand) {
   const rows=6
   const tex=canvasTex(1536,200*rows,()=>{})
   tex.name='Retail price tickets'
-  const paper=new T.MeshStandardMaterial({map:tex,roughness:.84,emissive:0x150b05})
+  const paper=new T.MeshStandardMaterial({map:tex,roughness:1})
+  // Uncoated paper scatters the shelf light. Preserve the ink value even
+  // where the low morning sun also falls directly on the tilted card.
+  paper.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*.91,.52);
+      #include <opaque_fragment>
+    `)
+  }
   function mount(parent:T.Group,slot:number,x:number,y:number,z:number,scale=1,yaw=0,lean=-.13){
     const g=group(parent,x,y,z,yaw)
     g.rotation.order='YXZ'
@@ -86,15 +94,15 @@ export function labels(m:Palette,brand:Brand) {
         if(wrap){
           const spaces=Array.from(name.matchAll(/ /g),s=>s.index)
           const j=spaces.sort((a,b)=>Math.abs(a-name.length/2)-Math.abs(b-name.length/2))[0]
-          c.font='bold 48px '+lettering(d)
+          c.font='700 52px '+lettering(d)
           c.fillText(name.slice(0,j),256,66,441)
           c.fillText(name.slice(j+1),256,115,441)
         }else{
-          c.font='bold 66px '+lettering(d)
+          c.font='700 72px '+lettering(d)
           c.fillText(name,256,92,439)
         }
         c.fillStyle=readable(back,o.count?ink:d.accent)
-        c.font='bold 42px "DM Sans Variable", sans-serif'
+        c.font='800 48px "DM Sans Variable", sans-serif'
         c.fillText(o.count?(o.product.special?'★  ':'')+money(o.product.price):'Sold out',256,wrap?163:153,414)
       }
       c.restore()

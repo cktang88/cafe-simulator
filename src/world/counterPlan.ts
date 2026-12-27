@@ -1,33 +1,37 @@
 import type {DisplayPlan,Facing} from './retailPlan'
 
-// A cloche and the main case share the same batch. Only move extras once
-// there is a matching piece in the case. Keep the price ticket of a
-// cleared tray off the glass, and leave sold-out tickets in their slots.
+// The domes and the case share the same batch. Pull extras only when a
+// matching piece stays in the case, then consolidate the remaining trays.
+// Keep one ticket for a product whether it occupies one or several trays.
 export function counterPlan(plan:DisplayPlan){
-  const trays=plan.trays.map(line=>line&&{...line})
-  const offers=new Map<Facing['product'],number[]>()
-  for(const i of [3,4,5,0,1,2]){
-    const line=trays[i]
-    if(!line?.count)continue
-    const slots=offers.get(line.product)??[]
-    slots.push(i)
-    offers.set(line.product,slots)
+  const offers=new Map<Facing['product'],number>()
+  const order=[3,4,5,0,1,2]
+  for(const i of order){
+    const line=plan.trays[i]
+    if(!line)continue
+    const {product,count}=line
+    offers.set(product,(offers.get(product)??0)+count)
   }
+
+  const trays:DisplayPlan['trays']=Array(6).fill(null)
+  const tickets:DisplayPlan['trays']=Array(6).fill(null)
   const stands:(Facing|null)[]=[null,null]
-  let next=0
-  for(const [product,slots] of offers){
-    const stock=slots.reduce((sum,i)=>sum+trays[i]!.count,0)
-    if(stock<2)continue
-    // Two crescents lie parallel to one another. Round flat pastries can
-    // sit side by side. Leave larger bakes room for toppings and icing.
-    const capacity=['croissant','cookie','brownie'].includes(product.base)?2:1
-    const count=Math.min(stock-1,capacity)
-    stands[next++]={product,count}
-    for(let j=0;j<count;j++){
-      const slot=slots.reduce((a,b)=>(trays[a]?.count??0)>(trays[b]?.count??0)?a:b)
-      if(--trays[slot]!.count===0)trays[slot]=null
+  let next=0,cursor=0
+  for(const [product,stock] of offers){
+    let left=stock
+    if(next<stands.length&&stock>1){
+      // The long edges of two crescents nest inside the dome. Leave
+      // a little more room around taller bakes for glaze and toppings.
+      const capacity=['croissant','cookie','brownie'].includes(product.base)?2:1
+      const count=Math.min(stock-1,capacity)
+      stands[next++]={product,count}
+      left-=count
     }
-    if(next===stands.length)break
+    tickets[order[cursor]]={product,count:left}
+    do{
+      trays[order[cursor++]]={product,count:Math.min(4,left)}
+      left-=4
+    }while(left>0)
   }
-  return {trays,stands}
+  return {trays,stands,tickets}
 }

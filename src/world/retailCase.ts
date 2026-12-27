@@ -18,6 +18,7 @@ const tray=(i:number)=>({
 
 export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:Game){
   const root=group(parent)
+  const tags:T.Group[]=[]
   const randomize=random(137)
   const map=canvasTex(384,512,c=>{
     c.fillStyle=m.design.paper
@@ -58,12 +59,15 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
       flake.scale.set(.73+.84*randomize(),.45,.92)
       flake.rotation.y=randomize()*Math.PI
     }
+    const ticket=group(parent)
+    tags.push(ticket)
     for(const sign of [-1,1]){
       const end=z+sign*.222
-      box(root,m.brass,x,y+.007,end,.052,.006,.031,.002)
+      box(ticket,m.brass,x,y+.002,end,.052,.004,.031,.001)
       const guest=sign<0
-      labels.mount(root,i,x,y+(guest?.031:.008),end+sign*.015,guest?.92:.79,guest?Math.PI:0,-.19)
+      labels.mount(ticket,i,x,y-(guest?.008:.005),end+sign*.021,guest?.99:.79,guest?Math.PI:0,-.19)
     }
+    batch(ticket)
   }
   const fillStands=cakeStands(root,m,goods,paper,labels)
   const board=specials(root,m,g)
@@ -71,9 +75,10 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
   batchContacts(root)
 
   function fill(plan:DisplayPlan){
-    const {stands,trays}=counterPlan(plan)
+    const {stands,trays,tickets}=counterPlan(plan)
     fillStands(stands)
     trays.forEach((line,i)=>{
+      tags[i].visible=!!tickets[i]
       if(!line || !line.count)return
       const {x,y,z}=tray(i)
       const {product:p,count}=line
@@ -94,7 +99,7 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
         })
       }
     })
-    return {...plan,trays,stands}
+    return {...plan,trays:tickets,stands}
   }
   return {fill,board}
 }
