@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // In metres, the maximum distance of an imported fringe above its
 // matching scalp. The curl at the back of guest0 needs more volume.
-export const fringeDepth=(key:string)=>key==='guest11'?.0041:key==='guest5'?.0055:key==='guest0'?.010:0
+export const fringeDepth=(key:string)=>key==='guest11'?.0041:key==='guest5'?.0055:key==='guest0'?.032:0
 
 // The source caps and their paired alpha strips are separate skinned
 // meshes. In bind space a flat strip can sit 14 mm above a short crop,
