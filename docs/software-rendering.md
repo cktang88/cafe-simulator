@@ -28,6 +28,23 @@ Optional settings include the following.
 - `FLOW=1` replays both optics settings, a cached view and a talking customer in one context.
 - `FLOW=surfaces MODE=fast` compares sort order, texture filtering, native shading and a plain geometry pass on one loaded scene.
 
+## Loading a saved shop
+
+Measure the production app in a fresh Chromium process. The first navigation is cold. The second uses the same browser cache.
+
+```sh
+PROFILE=1 STILLS=1 LOSSLESS=1 REPEAT=2 W=960 H=570 node --import tsx tools/first-frame.mjs
+node --import tsx --test src/world/{join,rounded,stationLOD,readiness,roomFinish,cpuMask}.test.ts
+```
+
+The default output is `frames/start`. Compare the PNGs with the same save and viewport. Use `OPEN=1` for active service or `LOCAL=1` for the main-thread renderer. After the first build, `SKIP_BUILD=1` reuses its code and timing marks. Build again when changing source files or adding profiling.
+
+Each row of `timing.json` uses milliseconds from page navigation. Worker marks are translated to that same clock. `selected` covers loading the actual room and its lighting. `drawn` means the draw commands were submitted. `complete` includes the presentation wait. With `PROFILE=1`, `gpuCpuMs` reports Chromium GPU-process CPU time, which may exceed elapsed time under SwiftShader. `room` captures the static color pass before the optics reset Three’s counters. The triangle and draw counts cover that pass alone. Program and texture counts include resources already allocated for shadows.
+
+In a 960 × 570 morning comparison, starting the visibility pass alongside material loading and skipping fully hidden meshes reduced the first color pass from 225,919 to 124,795 triangles and from 226 to 187 draws. Sharing the room finish shader brought the program count from 33 to 27 across these changes. The resulting frame matched a full geometry reference pixel for pixel. Keep a full reference for comparisons across camera angles, since edge coverage can change with the viewport. Startup times on a shared software renderer vary considerably.
+
+The procedural builders retain the vertex order used for baked bounce light, distant mesh indices and moving bar tools. Tests check rounded profiles against Three’s reference geometry and verify that packing directly into the destination keeps seams, normals, transforms and per-piece paint intact.
+
 ## Camera movement and shadow updates
 
 A moving software camera can use a reduced index for the two rigid drink stations. It shares the detailed model's normals, UVs, vertex colors and material controls. A static camera switches back to the near model at the workstation. Rebuild the two indices with `node --import tsx tools/station-lod.ts` after changing appliance geometry.

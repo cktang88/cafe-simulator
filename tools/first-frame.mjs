@@ -10,6 +10,7 @@ import {openDay} from '../src/sim/index.ts'
 const out=resolve(process.env.OUT||'frames/start')
 const dist=join(out,'game')
 mkdirSync(out,{recursive:true})
+const profile=!!process.env.PROFILE
 const marks={
   'World.tsx':[
     ['const world=async()=>{','mounted'],
@@ -40,6 +41,7 @@ const marks={
     ['visible.trim(this.camera,this.raw.width,this.raw.height)','trim'],
     ['this.projection()\n    this.pass(this.post','room',true],
     ['const live=this.actors.children.length','optics',true],
+    ['if(present)this.present()','composite',true],
   ],
 }
 // Module workers use a separate Rollup graph and their own navigation
@@ -52,7 +54,16 @@ function measure(){
     for(const [pattern,label,before] of table){
       if(!src.includes(pattern))throw Error(name+' missing '+label)
       const mark='\nif(globalThis.__times)globalThis.__times.'+label+'??=performance.now()\n'
-      src=src.replace(pattern,before?mark+pattern:pattern+mark)
+      // WebGLRenderer resets its draw counts at each render. Sample the
+      // static scene before the first full-screen lens pass replaces them.
+      const stats=profile&&label==='room'?`
+if(globalThis.__times)globalThis.__room??={
+  triangles:r.info.render.triangles,calls:r.info.render.calls,
+  programs:r.info.programs.length,textures:r.info.memory.textures,
+  geometries:r.info.memory.geometries
+}
+`:''
+      src=src.replace(pattern,before?mark+stats+pattern:pattern+mark+stats)
     }
     return src
   }}
@@ -64,6 +75,13 @@ if(!process.env.SKIP_BUILD)await build({
 const server=await preview({build:{outDir:dist},preview:{host:'127.0.0.1',port:0},logLevel:'error'})
 const launch={executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']}
 const browser=await chromium.launch(launch)
+const client=profile?await browser.newBrowserCDPSession():null
+async function gpu(){
+  if(client){
+    const {processInfo}=await client.send('SystemInfo.getProcessInfo')
+    return processInfo.find(p=>p.type==='GPU')
+  }
+}
 const report=[]
 try{
   const game=fresh(14).game
@@ -110,12 +128,14 @@ try{
     observer.observe(document,{subtree:true,attributes:true,attributeFilter:['class']})
   },{key,game})
   for(let i=0;i<(+process.env.REPEAT||2);i++){
+    const before=await gpu()
     await page.goto(server.resolvedUrls.local[0]+(process.env.LOCAL?'?renderer=local':''),{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.__times.complete||false)
+    const after=await gpu()
     const row=await page.evaluate(()=>{
       const times=Object.fromEntries(Object.entries(window.__times).map(([name,n])=>[name,Math.round(n)]))
       const resources=performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname,Math.round(r.startTime),Math.round(r.responseEnd),r.transferSize,r.decodedBodySize])
-      return {times,pauses:window.__pauses,resources,renderer:window.__renderer}
+      return {times,pauses:window.__pauses,resources,renderer:window.__renderer,room:window.__room}
     })
     if(row.renderer==='worker'){
       const worker=page.workers().find(w=>/\/worker-/.test(w.url()))
@@ -125,19 +145,26 @@ try{
         const start=performance.timeOrigin-origin
         const times=Object.fromEntries(Object.entries(globalThis.__times||{}).map(([name,n])=>[name,Math.round(start+n)]))
         const resources=performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname,Math.round(r.startTime+start),Math.round(r.responseEnd+start),r.transferSize,r.decodedBodySize])
-        return {times,resources}
+        return {times,resources,room:globalThis.__room}
       },timeOrigin)
       row.times={...detail.times,...row.times}
       row.resources.push(...detail.resources)
+      row.room=detail.room
     }
+    if(after&&(!before||before.id===after.id)){
+      row.gpuCpuMs=Math.round(1000*(after.cpuTime-(before?.cpuTime??0)))
+    }
+    if(profile)console.log('Static room',row.room,'GPU-process CPU',row.gpuCpuMs,'ms')
     if(errors.length)throw Error(errors.join('\n'))
     report.push(row)
     writeFileSync(join(out,'timing.json'),JSON.stringify(report,null,1))
     console.log(row.renderer,JSON.stringify(row.times),Math.max(0,...row.pauses.map(p=>p[1])),'ms maximum input interval',row.resources.length,'transfers')
     if(process.env.STILLS){
-      await page.screenshot({path:join(out,'frame-'+i+'.jpg'),quality:95})
+      const shot=name=>page.screenshot(process.env.LOSSLESS?
+        {path:join(out,name+'-'+i+'.png')}:{path:join(out,name+'-'+i+'.jpg'),quality:95})
+      await shot('frame')
       await page.waitForTimeout(800)
-      await page.screenshot({path:join(out,'settled-'+i+'.jpg'),quality:95})
+      await shot('settled')
     }
   }
 }finally{
