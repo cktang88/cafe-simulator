@@ -167,7 +167,7 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   rememberHour(g)
   const h=g.today.featured!
   const {representative,share,unserved}=participation(g)
-  const solo=ownerCover(g)?.taking===true
+  const solo=ownerCover(g)?.taking
   h.simulated=true
   g.afternoon={seed:g.seed,entered:0}
   const hours=(g.closeHour*60-h.end)/60
@@ -204,6 +204,12 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
         // The last shift may end before a passed ticket reaches the till.
         delete o.passed
         eligible.add(o.id)
+        continue
+      }
+      // A declined handover leaves the till empty even if the owner
+      // took some orders during the rush. Paid tickets still finish.
+      if(solo===false&&!team){
+        eligible.delete(o.id)
         continue
       }
       if(observed.has(o.id))continue
@@ -336,7 +342,8 @@ function coverageForecast(g:Game,copy:Game){
     }
   }
   const solo=ownerCover(g)
-  if(!g.today.featured?.owner&&!solo?.taking){
+  const hasOwner=solo?.taking??!!g.today.featured?.owner
+  if(!hasOwner){
     for(let at=g.time;at<g.closeHour*60;at+=60){
       if(cover&&at>=cover.from&&at<cover.until)continue
       if(!g.staff.some(e=>scheduled(live,e,at))){empty=at;break}

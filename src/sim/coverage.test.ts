@@ -42,7 +42,11 @@ test('the owner who responds just behind a staffed register can serve through cl
     assert.equal(estimate.empty,undefined)
     assert(estimate.served>40)
     assert.equal(setOwnerCover(g,false),null)
+    const off=projection(restored(g))
+    assert.equal(off.empty,end*60)
     assert.equal(simulate(g),null) // The estimate from before the change must be discarded.
+    assert.equal(g.today.served,off.served)
+    if(end===8)assert.equal(g.today.served,h.taken)
     assert(g.today.served<estimate.served-15)
     assert((g.today.lostByReason['Timed out']??0)>10)
     assert(validateGame(g))

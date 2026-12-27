@@ -22,7 +22,7 @@ Suppose Jo and Mei work 7–9 AM and you stay open until 3 PM. If they handled t
 
 ![The owner covering 9 AM to 3 PM after the team’s short shift](studies/handover.webp)
 
-If you took no orders, the box starts unchecked. If you worked alongside the team, check which option is selected. The choice survives deliveries and reloading the break. It applies to **Simulate to close** for today only. **Keep playing** returns control to you.
+If you took no orders, the box starts unchecked. If you worked alongside the team, check which option is selected. Leave it unchecked and nobody takes new counter orders during the gap. Paid orders still go out. The choice survives deliveries and reloading the break. It applies to **Simulate to close** for today only. **Keep playing** returns control to you.
 
 The box appears after a staffed hour with enough orders to judge the pace and a gap in the schedule. If visitors timed out or you turned someone away, choose **Keep playing** to take the remaining orders yourself.
 

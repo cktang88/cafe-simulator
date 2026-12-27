@@ -239,9 +239,15 @@ test('working a single ticket never becomes a full-time afternoon behind a short
     tick(g,120)
     assert(atBreak(g))
     assert.equal(g.today.featured?.owner,1)
+    if(staffed){
+      const forecast=projection(g)
+      assert.equal(forecast.solo?.taking,false)
+      assert.equal(forecast.empty,8*60)
+    }
     assert.equal(simulate(g),null)
     const owner=g.today.served-(g.today.byEmployee?.jo??0)
-    assert.ok(owner>=3&&owner<=13,String(owner))
+    if(staffed)assert.equal(owner,1) // Only the opening lesson. No handover.
+    else assert.ok(owner>=3&&owner<=13,String(owner))
     assert.ok(g.today.lost>20)
     assert(validateGame(g))
   }
