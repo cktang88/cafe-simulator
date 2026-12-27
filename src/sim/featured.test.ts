@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {atBreak,hourPlan,keepPlaying,minutesPerSecond,oneHour,projection,setPace,simulate,skipLull,startShift,stockRisk} from './featured'
 import {atRegister} from './checkout'
 import {bookPickup} from './customers'
-import {cashChange,chooseEvent,closeDay,createGame,defaultHouse,editProduct,finishLead,forecast,hire,launchCampaign,
+import {campaigns,cashChange,chooseEvent,closeDay,createGame,defaultHouse,editProduct,finishLead,forecast,hire,launchCampaign,
   MINUTES_PER_SECOND,nextDay,openDay,schedule,serveOrder,setHours,startOrder,takeOrders,tick,validateGame,type Game} from './index'
 import {cents} from './common'
 
@@ -374,6 +374,39 @@ test('unlisting the board after one sale cannot turn one pour into full-time ser
   assert.equal(simulate(g),null)
   assert(g.today.served>1&&g.today.served<=10,String(g.today.served))
   assert(validateGame(g))
+})
+
+test('leaving only a mug or pastry on the board after two orders cannot finance a rush',()=>{
+  for(const id of ['mug','cookie']){
+    const g=createGame(1)
+    for(const campaign of campaigns)assert.equal(launchCampaign(g,campaign.id),null)
+    const board=g.products.filter(p=>p.enabled||p.id===id).map(({id,enabled,special})=>({id,enabled,special}))
+    assert.equal(startShift(g),null)
+    const h=g.today.featured!
+    let reduced=false,restored=false
+    while(!atBreak(g)){
+      if(h.taken>=2&&!reduced){
+        for(const p of board)assert.equal(editProduct(g,p.id,{enabled:p.id===id}),null)
+        reduced=true
+      }
+      if(g.time>=h.end-2&&!restored){
+        for(const p of board)assert.equal(editProduct(g,p.id,{enabled:p.enabled,special:p.special}),null)
+        restored=true
+      }
+      const guest=g.orders.find(atRegister)
+      if(guest&&h.taken<2)assert.equal(takeOrders(g,guest.id),null)
+      for(const o of [...g.orders])if(o.status==='ready')assert.equal(serveOrder(g,o.id),null)
+      tick(g,.25/MINUTES_PER_SECOND)
+    }
+    assert(reduced&&restored)
+    assert.equal(h.owner,2)
+    // Some guests will still queue for just a cookie. Both missed opportunities
+    // and an unavailable menu should count against the size of our sample.
+    assert((h.unavailable??0)+(g.today.lostByReason['Timed out']??0)>=5)
+    assert.equal(simulate(g),null)
+    assert(g.today.served<=19,String(g.today.served))
+    assert(validateGame(g))
+  }
 })
 
 test('a fast owner beats an idle employee to the till during both halves of service',()=>{

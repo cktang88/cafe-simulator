@@ -441,7 +441,7 @@ function missedDrink(g:Game,profile:Persona,previous:Visit|undefined,choice:(p:P
 function walkAway(g: Game, name: string, reason: LossReason, cause: string): void {
   const h=g.today.featured
   if(h&&oneHour(g)&&(reason==='Sold out'||reason==='High prices'||reason==='No drinks')&&
-    !g.products.some(p=>p.enabled&&withinReach(p)&&available(g,p)>0)){
+    !g.products.some(p=>p.enabled&&p.temp&&withinReach(p)&&available(g,p)>0)){
     h.unavailable=(h.unavailable??0)+1
   }
   departing(g,known.get(name)!)

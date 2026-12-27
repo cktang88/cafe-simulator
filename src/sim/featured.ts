@@ -117,7 +117,9 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   const opportunities=Math.max(1,h.taken+unserved)
   const audience=h.expected+(h.boost??0)
   const sample=audience-Math.max(0,g.today.lost-unserved-(h.unavailable??0))
-  const representative=h.taken>=.7*sample&&h.taken>=Math.min(2,.7*audience)
+  // One or two sales alongside many menu refusals don't tell us the
+  // proprietor could handle a rush after changing the board at the break.
+  const representative=h.taken>=.7*sample&&h.taken>=.5*audience
   const share=h.owner/Math.max(opportunities,representative?1:audience)
   const limit={orders:representative?Infinity:Math.ceil(hours*h.owner*1.2),
     handmade:Math.ceil(hours*h.handmade*1.2)}

@@ -226,7 +226,7 @@ export interface Incident {
 export interface FeaturedHour {
   slot?: number
   scale?: number // preserve the day's total after substituting an average hour
-  unavailable?: number // visitors faced an entirely unavailable or unaffordable board
+  unavailable?: number // visitors faced an unavailable or unaffordable drink board
   boost?: number // live campaign impressions that can still reach the shop
   wave?: {from:number;slot:number;rate:number}
   start: number
