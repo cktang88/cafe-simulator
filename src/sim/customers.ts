@@ -1,3 +1,5 @@
+import {atRegister} from './checkout'
+import {outing} from './outing'
 import {drinkIntent} from './drinkIntent'
 import {caffeinated,foodChoices,requiredChoice} from './foodChoices'
 import {recall} from './usual'
@@ -443,8 +445,9 @@ export function arrive(g: Game, tutorial = false): void {
   const visitor=onWay ? {...onWay,previous:g.visits[onWay.name]} : customer(g)
   const {name,previous:last}=visitor
   const previous=last?recall(last):undefined
-  const profile=profiles.find(p=>p.name===previous?.persona)??persona(g)
-  const queue=g.orders.filter(o=>o.status==='waiting'&&o.paid===undefined).length
+  const trip=previous&&last?outing(g,name,last,previous):undefined
+  const profile=profiles.find(p=>p.name===(trip?.role??previous?.persona))??persona(g)
+  const queue=g.orders.filter(atRegister).length
   if (g.orders.length >= 8 || (!tutorial && queue >= 4 && profile.patience < 20)) {
     walkAway(g, name, 'Long line', 'saw the line and kept walking.')
     return
@@ -455,7 +458,8 @@ export function arrive(g: Game, tutorial = false): void {
   const choice=(p:Product)=>{
     const required=diet?requiredChoice(p,diet):''
     if(required!=='')return required
-    return previous?returningChoice(p,previous):''
+    const usual=previous?returningChoice(p,previous):''
+    return trip?trip.request(p,usual):usual
   }
   // This visitor's reason for stopping and spending limit are independent
   // of stock. Selling out of coffee won't turn the whole line into tea drinkers.
@@ -500,12 +504,16 @@ export function arrive(g: Game, tutorial = false): void {
   // people buying a gift, picking up breakfast or returning for a pastry.
   const food=bakes.filter(affordable),gifts=merch.filter(affordable)
   const beverages=drinks.filter(wants)
+  const seasonal=trip?.switchTemp&&previous?.temp?
+    beverages.find(p=>p.base===previous.base&&p.temp!==previous.temp&&p.milk===favorite?.milk&&
+      p.decaf===favorite?.decaf&&p.flavor===favorite?.flavor&&p.topping===favorite?.topping):undefined
   const rack=giftDisplay(g,gifts)
   const choose = (options: Product[]) => weighted(g,options,p=>
     preference(g,profile,p,previous?.favorite)*(p.category==='merch'?rack.attention(p):interest(p)))
   function purpose() {
     if(tutorial)return beverages.find(p=>p.id==='latte-hot')??choose(beverages)??choose(food)??choose(gifts)
-    if(favorite&&random(g)<(favorite.temp?.71:favorite.category==='bakery'?.52:.16))return favorite
+    if(seasonal)return seasonal
+    if(favorite&&random(g)<(favorite.temp?(trip?.switched?.48:.71):favorite.category==='bakery'?.52:.16))return favorite
     if(!food.length&&!gifts.length)return choose(beverages)
     // A shopper looking for breakfast will not buy a shirt in its place.
     // Keep these choices separate even when there is no coffee on offer.
@@ -530,21 +538,21 @@ export function arrive(g: Game, tutorial = false): void {
     return leave('No drinks',intent.reason)
   }
   const familiar=previous?.favorite===main.id
-  const count=familiar?previous.party??group:group
+  const count=trip?.party??(familiar?previous.party??group:group)
   const modifier=choice(main)!
   // One person can have the last matcha while their friend takes a latte.
   // Check every drink before booking any adjacent chairs.
   const round=main.temp&&count>1?chooseRound(g,name,profile.name,{product:main,modifier},count,
     distinctRecipes(g.products.filter(p=>p.enabled&&p.temp&&p.price/p.suggested<=tolerance),previous?.favorite),
-    p=>preference(g,profile,p),previous,limit):undefined
+    p=>preference(g,profile,p),trip?.switched?undefined:previous,limit):undefined
   // Decide who is here before checking how many cups can be made. A
   // group can switch drinks but never shrink to fit remaining stock.
   if(round&&!round.length||main.category==='bakery'&&quantity(main)<count){
     return leave('Sold out','couldn’t get enough for everyone.')
   }
   const party=main.category==='merch'?1:count
-  const wantsSeat=main.category!=='merch'&&(familiar&&previous.takeaway!==undefined?
-    previous.wantsSeat??!previous.takeaway:random(g)<profile.dineIn)
+  const wantsSeat=main.category!=='merch'&&(trip?.seat??(familiar&&previous.takeaway!==undefined?
+    previous.wantsSeat??!previous.takeaway:random(g)<profile.dineIn))
   const rule=g.house??defaultHouse
   const inAHurry=profile.name==='Commuter'||profile.name==='Office run'||profile.name==='Shift worker'
   let seat=wantsSeat
@@ -636,14 +644,23 @@ export function arrive(g: Game, tutorial = false): void {
   if(action==='call'&&rule.calls==='outside')action='phone'
   const takeaway=!seat
   const regular = !!previous
-  const changedRound=familiar&&previous.round&&round&&round.some(({product,modifier,qty},i)=>
-    qty!==previous.round!.filter(c=>c.favorite===product.id&&c.modifier===modifier).length+(i===0?1:0))
+  const changedRound=familiar&&previous.party===party&&round&&(previous.round?
+    round.some(({product,modifier,qty},i)=>
+      qty!==previous.round!.filter(c=>c.favorite===product.id&&c.modifier===modifier).length+(i===0?1:0)):
+    round.length>1)
   const quote=changing?changing+' I’ll try the '+main.name+'.':
       context?context:
-      familiar&&previous.party!==undefined&&party!==previous.party?'I’ll take what you have left.':
+      seasonal&&main===seasonal?(main.temp==='iced'?'Could you make mine iced today?':'The hot version sounds better today.'):
+      familiar&&previous.party!==undefined&&party!==previous.party?
+        party===1?'Just me today.':profile.name==='Office run'?'The team wants some too.':
+        party<previous.party?'We’re one short today.':'I’ve got company today.':
       familiar&&previous.takeaway!==undefined&&previous.takeaway!==takeaway?
         (takeaway?'I’ll get it to go this time.':'I can stay for a bit today.'):
+      familiar&&modifier!==previous.modifier?(modifier?'Could I get that '+modifier.toLowerCase()+' today?':'Just as it comes today, please.'):
       changedRound?'My usual for me. We’ll change the other drinks today.':
+      familiar&&trip?.switched?(profile.name==='Commuter'?'I’m on my way to work.':profile.name==='Office run'?
+        'Picking up for the team today.':profile.name==='Family'?'We’re all out together today.':
+        takeaway?'I’m out running errands this time.':'I’ve got a little time to myself today.'):
       familiar&&last?.habit&&last.favorite!==main.id?'Glad you’ve got the '+main.name+' again.':
       familiar&&last?.habit?'Back to my regular order today.':
       familiar&&modifier===previous.modifier?'The usual, please!':
@@ -656,7 +673,7 @@ export function arrive(g: Game, tutorial = false): void {
       pick(g,profile.quotes)
   const patience=tutorial ? 60 : cents((profile.patience + (regular ? 3 : 0)) * (.87 + random(g)*.35))
   const order=beginTicket(g,visitor,profile.name,main,party,takeaway,quote,patience,round?.[0].qty)
-  if(changing||changedRound)order.substitute=true
+  if(changing||changedRound&&!trip?.switched)order.substitute=true
   if(round)for(const line of round.slice(1))addLine(order,line.product,line.qty,line.modifier)
   order.wantsSeat=wantsSeat
   if(!takeaway){

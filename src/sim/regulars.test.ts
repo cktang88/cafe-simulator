@@ -91,8 +91,8 @@ test('the regular notices a disabled or overpriced favorite and requests a compa
 
 test('an extended guest book still recognizes every repeat and never re-rolls a usual order',()=>{
   const g=createGame(121)
-  let usual=0,repeats=0
-  const visits=new Map<string,{portrait:number;id:string;modifier:string;party:number;takeaway:boolean}>()
+  let usual=0,repeats=0,roles=0,parties=0,service=0,requests=0
+  const visits=new Map<string,{portrait:number;id:string;modifier:string;party:number;takeaway:boolean;persona:string}>()
   for(let i=0;i<8;i++){
     assert.equal(openDay(g),null)
     while(g.phase!=='report'){
@@ -109,8 +109,17 @@ test('an extended guest book still recognizes every repeat and never re-rolls a 
         if(prior){
           repeats++
           assert.equal(o.portrait,prior.portrait)
+          if(prior.persona!==o.persona)roles++
+          if(prior.id===o.items[0].productId){
+            if(prior.party!==o.party)parties++
+            if(prior.takeaway!==o.takeaway)service++
+            if(prior.modifier!==o.modifier){
+              assert.ok(prior.modifier!=='Oat milk'&&prior.modifier!=='Decaf')
+              requests++
+            }
+          }
         }
-        const current={portrait:o.portrait,id:o.items[0].productId,modifier:o.modifier,party:o.party,takeaway:o.takeaway}
+        const current={portrait:o.portrait,id:o.items[0].productId,modifier:o.modifier,party:o.party,takeaway:o.takeaway,persona:o.persona}
         if(o.quote==='The usual, please!'){
           usual++
           assert.deepEqual(current,prior)
@@ -125,6 +134,7 @@ test('an extended guest book still recognizes every repeat and never re-rolls a 
   }
   assert(visits.size>192)
   assert(repeats>50&&usual>30)
+  assert(roles>5&&parties>3&&service>3&&requests>1)
 })
 
 test('buying a pastry does not erase a returning guest’s beverage preferences',()=>{
@@ -267,4 +277,47 @@ test('a sold-out usual survives a fallback receipt, a reload and the next openin
   assert.equal(copy.orders[0].modifier,'Decaf')
   assert.equal(copy.orders[0].substitute,undefined)
   assert.doesNotMatch(copy.orders[0].quote,/usual, please|same again/i)
+})
+
+test('a change of temperature or weekend errand preserves oat milk and the conversation thread',()=>{
+  for(const topic of [undefined,1]){
+    const g=regular('Oat milk')
+    g.weather='Heat'
+    g.products.find(p=>p.id==='latte-iced')!.enabled=true
+    const first=g.visits.Ivy
+    delete g.visits.Ivy
+    delete g.regulars.Ivy
+    g.visits.Mina={...first,party:1,topic}
+    g.regulars.Mina=1
+    g.approaching='Mina'
+    arrive(g)
+    const order=g.orders[0]
+    assert.equal(order.persona,'Commuter')
+    assert.equal(order.modifier,'Oat milk')
+    assert.equal(order.items[0].productId,'latte-iced')
+    assert.match(order.quote,/iced/)
+    assert.equal(order.ingredients.milk,undefined)
+    assert(validateGame(g))
+    assert.equal(startOrder(g,order.id),null)
+    assert.equal(finishOrder(g,order.id,1),null)
+    assert.equal(serveOrder(g,order.id),null)
+    assert.equal(g.visits.Mina.habit?.favorite,'latte-hot')
+    assert(validateGame(g))
+    const weekend=regular('Oat milk')
+    weekend.day=7
+    weekend.history=Array.from({length:6},(_,i)=>ledger(i+1))
+    weekend.today=ledger(7)
+    for(const bin of Object.values(weekend.inventory))for(const lot of bin.lots)if(lot.expires)lot.expires+=6
+    weekend.weather='Heat'
+    weekend.regulars={...g.regulars}
+    weekend.visits=structuredClone(g.visits)
+    weekend.approaching='Mina'
+    arrive(weekend)
+    const second=weekend.orders[0]
+    assert.equal(second.persona,topic===undefined?'Foodie':'Commuter')
+    assert.equal(second.modifier,'Oat milk')
+    assert.equal(second.items[0].productId,'latte-hot')
+    assert.doesNotMatch(second.quote,/usual, please/i)
+    assert(validateGame(weekend))
+  }
 })
