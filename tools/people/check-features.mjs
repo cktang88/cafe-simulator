@@ -31,6 +31,22 @@ try{
         const {clothPanel}=head.geometry.attributes
         const dressed=clothPanel.array.reduce((sum,x)=>sum+(x===255),0)
         if(dressed!==668)throw Error('Scarf no longer covers exactly the cloth islands')
+        const body=root.getObjectByName('actor_body'),g=body.geometry
+        const p=g.attributes.position,first=p.count-14
+        // The side insets share the seam bindings. In a seated pose the
+        // knee can pull the inset 15 cm from the top of the same panel.
+        if(first!==2270||g.index.count!==10932)throw Error('Missing tunic side panels')
+        for(let i=first;i<p.count;i++){
+          if(!g.attributes.clothPanel.getX(i))throw Error('Undyed side panel')
+          let joined=false
+          for(let j=0;j<first;j++){
+            if(p.getY(j)!==p.getY(i)||p.getX(j)!==p.getX(i)||p.getZ(j)!==p.getZ(i))continue
+            joined=['skinIndex','skinWeight'].every(key=>[0,1,2,3].every(k=>
+              g.attributes[key].getComponent(i,k)===g.attributes[key].getComponent(j,k)))
+            if(joined)break
+          }
+          if(!joined)throw Error('Detached tunic seam')
+        }
         // Some speech targets move folds against the jaw. Eyelids and
         // brows should always remain on the undyed facial islands.
         for(const key of ['blink','squint','brow']){

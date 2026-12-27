@@ -3,7 +3,8 @@ import {fieldJacket} from './outerwear'
 import {rollNeck} from './rollNeck'
 import {headwear} from './headwear'
 import {cutPanels} from './dyes'
-import {wrapPanel} from './headscarf'
+import {wrapPanel,trimFringe,drapeBack} from './headscarf'
+import {sidePanels} from './drape'
 export {dressGuest} from './dyes'
 
 type Tartan = { colors:[number,number,number,number], length:number, width:number, pattern?:'check'|'stripe'|'silk'|'dot', coat?:boolean }
@@ -201,8 +202,16 @@ export function wardrobe(scene:T.Group,key:string) {
   const style=scarves[key]
   const body=scene.getObjectByName('actor_body') as T.SkinnedMesh
   if(key==='guest1'||key==='guest12'||key==='guest14')fitCuffs(body,key==='guest12'?.032:.038)
+  if(key==='guest3'){
+    const head=scene.getObjectByName('actor_head') as T.SkinnedMesh
+    const fringe=scene.getObjectByName('actor_opacity') as T.SkinnedMesh
+    wrapPanel(head.geometry)
+    drapeBack(head.geometry)
+    drapeBack(fringe.geometry)
+    trimFringe(fringe)
+    sidePanels(body)
+  }
   if(key.startsWith('guest'))cutPanels(body.geometry,Number(key.slice(5)))
-  if(key==='guest3')wrapPanel((scene.getObjectByName('actor_head') as T.SkinnedMesh).geometry)
   if(key==='guest10'||key==='guest13')scene.add(headwear(body,key==='guest13'))
   if(!style)return
   if(style.coat)scene.add(fieldJacket(body))
