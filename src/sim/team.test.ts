@@ -4,6 +4,21 @@ import {closeDay,createGame,dismissOrder,finishOrder,hire,nextDay,openDay,schedu
 import {bookPickup} from './customers'
 import {planStaff,processOrders} from './service'
 
+test('the opening guest can wait for the owner but idle staff help at the usual time',()=>{
+  const g=createGame(24)
+  hire(g,'jo')
+  openDay(g)
+  const first=g.orders[0]
+  assert.equal(first.patience,60)
+  tick(g,1.4)
+  assert.equal(first.assigned,null)
+  tick(g,.2)
+  assert.equal(first.assigned,'jo')
+  assert.equal(first.paidAt,first.arrivedAt+2.25)
+  assert.equal(first.paid,first.total)
+  assert(validateGame(g))
+})
+
 test('daily staff counts record only completed staff handoffs, and old saves retain career counts',()=>{
   const g=createGame(24)
   hire(g,'jo')

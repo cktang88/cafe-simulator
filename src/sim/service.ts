@@ -344,7 +344,7 @@ export function serveOrder(g: Game, id: string): Result {
 
 // Give the owner first pick before a free employee takes the oldest ticket.
 // Even a shift ending mid-order finishes the ticket, with overtime in wages.
-export const pickupAt = (order: Order) => order.arrivedAt + (order.patience === 60 ? 10.5 : 2.25)
+export const pickupAt = (order: Order) => order.arrivedAt + 2.25
 // A preferred ticket stays unclaimed just long enough to check the
 // request. All deadlines use shift time and the original arrival. Opening
 // the book, changing the speed or reloading never restarts the window.
