@@ -133,6 +133,7 @@ node --import tsx --test src/sim/party.test.ts src/world/wardrobe.test.ts src/wo
 node --import tsx --test src/world/hair.test.ts src/guestLook.test.ts src/guestPhoto.test.ts src/world/features.test.ts src/world/eyewear.test.ts src/world/expression.test.ts
 node tools/people/check-features.mjs
 node tools/people/check-expression.mjs
+node tools/people/check-pause.mjs
 node tools/people/check-queue.mjs
 READY=1 node --import tsx tools/people/check-till.mjs
 node tools/people/check-gaze.mjs
@@ -159,6 +160,8 @@ FAST=1 FIELD=1 MODE=exchange CROP=.332 node tools/people/till-study.mjs 1:Jane:2
 FAST=1 FIELD=1 MODE=queue node tools/people/till-study.mjs 0:Vera:35:0:right 0:Vera:35:0:back 9:Nia:42:0:left
 FAST=1 FIELD=1 MODE=pass ROW=1 node tools/people/till-study.mjs 10:Peter:0:0 10:Peter:0:0:called 10:Peter:25:0:called
 ```
+
+The pause check holds the animated customer at the till in the middle of a blink or syllable. A single pose refresh lets them listen with eyes open while the room stays still. The script also checks that an identical paused frame needs no second update.
 
 The gaze check includes 48 handoffs across the 16 guests. At the counter it measures the movement from looking at the parcel to making eye contact, the jaw opening during a reply and the expression after a successful replacement, a credit or a disappointing visit.
 

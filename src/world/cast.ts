@@ -739,13 +739,18 @@ export function createCast(l:StageView,g:Game,seats:Seat[],load=makePerson,field
     const interval=!l.quality?.12:a.main?0:data.handTask&&settling&&d<3?.015:(a.turningUntil??0)>now?.035:d>6?.14:d>3?.075:.035
     a.steps+=dt
     const looking=refocus&&(data.atTill||talkingTo||interrupted)
-    if(!dirty && !changed && !looking && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false
+    // One zero-time update on the way into pause replaces a fleeting
+    // blink or syllable with a listening pose. Do not advance walking,
+    // move the parcel or redraw the counter again while it is held.
+    const settleFace=!playing&&data.holdPose===false&&a.main&&a.stage==='waiting'&&
+      !a.staff&&!data.carry&&!interrupted
+    if(!dirty && !changed && !looking && !settleFace && (!playing || a.steps<interval || (!l.quality&&!a.moving&&!settling&&!answering&&!recovering)))return false
     const greeting=l.quality && (a.main||data.work==='cash') && a.stage==='waiting' && a.elapsed<2.68 && !a.ready
     const talk=talkingTo?dialogueAge<utterance&&dialogueAge>.1:
       answering?playing&&data.replyStrength>.15:greeting&&!a.reply
     // A still update can be held for an entire exchange on low power.
     data.holdPose=!l.quality||!playing||interrupted
-    person.update(playing?Math.min(.51,a.steps):0,a.moving,talk)
+    person.update(playing?Math.min(.51,a.steps):0,a.moving,playing&&talk)
     if(a.staff)a.held=equipDuty(root,a.job,a.held)
     a.shadow?.(sidewalk,pose)
     a.steps=0
