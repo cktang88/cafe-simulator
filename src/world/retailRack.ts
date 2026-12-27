@@ -50,20 +50,21 @@ export function retailRack(parent:T.Group,m:Palette,brand:Brand,stock:Goods,card
     }
     poster.visible=!plan.shirt
     bag.visible=!plan.tote
-    if(plan.shirt)stock.put(plan.shirt,{at:[-.708,1.571,.157],scale:1,yaw:0,footprint:[.865,1.061],hanging:true})
-    if(plan.tote)stock.put(plan.tote,{at:[.796,1.738,.157],scale:1,yaw:0,footprint:[.527,.863],hanging:true})
+    if(plan.shirt)stock.put(plan.shirt,{at:[-.708,1.571,.157],scale:1,yaw:.049,footprint:[.865,1.061],hanging:true})
+    if(plan.tote)stock.put(plan.tote,{at:[.796,1.765,.157],scale:1,yaw:-.053,footprint:[.527,.863],hanging:true})
     plan.shelves.forEach((f,i)=>{
       supplies[i].visible=!f
       if(!f)return
       const [x,y]=bays[i]
       const cap=f.product.base==='hat'
-      const step=cap?.228:f.product.base==='mug'?.166:.128
+      const mug=f.product.base==='mug'
+      const step=cap?.228:mug?.166:.128
       const rand=random(i+137)
       for(let j=0;j<f.count;j++){
-        const dx=(j-(f.count-1)*.5)*step
+        const dx=(j-(f.count-1)*.5)*step+(rand()-.5)*(cap?.005:.012)
         stock.put(f,{
-          at:[x+dx,y,cap?.153:.147+(rand()-.5)*.044],
-          yaw:(rand()-.5)*(cap?.119:.239),
+          at:[x+dx,y,cap?.153:.147+(rand()-.5)*.053],
+          yaw:(rand()-.5)*(cap?.197:mug?.641:.38),
           scale:cap?.827:1,
           footprint:cap?[.224,.22]:[.153,.151],
         })

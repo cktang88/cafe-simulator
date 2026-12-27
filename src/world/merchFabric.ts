@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {PrintBrand} from '../identity/merchPrint'
-import {ball, batch, line, mat, shape, type Point} from './build'
+import {ball, batch, box, cyl, line, mat, shape, type Point} from './build'
 import {decorate, finishGrain, panel, tau, type Sample, type Surface} from './merchSurface'
 
 const {sin, cos, exp, abs} = Math
@@ -132,9 +132,13 @@ export function tote(g:T.Group, color:string, brand:PrintBrand, detail:boolean) 
     const fold = (.75 + 1.1*lateral)*sin(1.67*warp) + .35*sin(x0*.228+v*7)
     const compression = (8*corner + 2.2*cos(49*v+x0*.056))*floor*lateral
     const x = x0 * (.936 + .089*v - gusset*(.026+.179*rim)) + drape*.43*v
-    const y = 1.4 + 367*v + (2*sin(x0*.057)+3*cos(x0*.019)+6*gather)*rim + 5*lateral**4*floor
-    const z = z0 * (.984 - .49*rim) + face*(drape + fold*lateral - compression + 5.4*gather*rim)
-    return [x,y,z,.974 - .26*gusset - .28*floor*corner - .14*floor - .12*gather*rim]
+    const tension=pulse((abs(x0)-86*(.7+.3*v))/18)
+    const wrinkle=pulse((abs(x0)-86*v)/22)-pulse((abs(x0)-96*v)/38)
+    const y = 2 + 367*v + (2*sin(x0*.057)+3*cos(x0*.019)+9*gather-6*lateral**3)*rim + 5*lateral**4*floor
+    const z = z0 * (.984 - .49*rim) + face*(drape + fold*lateral - compression + 5.4*gather*rim
+      + 26*wrinkle*v + 4.1*tension + 3*sin(12*v+x0*.017)*lateral)
+    return [x,y,z,.974 - .26*gusset - .28*floor*corner - .14*floor - .17*gather*rim
+      -.065*tension-.09*pulse(25*(v-.92))-.15*pulse((abs(x0)-169)/12)]
   }
   const n = detail ? 192 : 60
   panel(g, cloth, n, detail ? 54 : 16, wall, {
@@ -163,7 +167,7 @@ export function tote(g:T.Group, color:string, brand:PrintBrand, detail:boolean) 
       [-42,578,1],[0,590,0],[41,578,2],[73,533,11],[86,462,22],[87,385,28],[86,341,31],
     ].map(([x,y,z],i) => {
       const gap = sin(i*Math.PI/10)
-      return new T.Vector3(x + (side<0 ? -11*gap : 2*gap), y - (side<0 ? 19*gap : 0),
+      return new T.Vector3(x + (side<0 ? -11*gap : 2*gap), y - (side<0 ? 12*gap*(1-gap) : 0),
         side * (z + 15 + 4*sin(i*.58)))
     }))
     const strap:Surface = (u,v) => {
@@ -184,10 +188,10 @@ export function tote(g:T.Group, color:string, brand:PrintBrand, detail:boolean) 
       return [x,y,z,.97 - .18*abs(w)]
     }
     panel(g,cloth, detail ? 12 : 4, detail ? 67 : 18,strap,{texture:(u,v)=>[u,22*v]})
-    if (detail) {
-      for (const u of [.079,.921]) seam(g,thread,t=>strap(u,t),.56,66)
+    if (detail)for (const u of [.079,.921]) seam(g,thread,t=>strap(u,t),.56,66)
+    if(detail||side>0){
       for (const end of [0,1]) for (const s of [0,1]) {
-        seam(g,cord,t=>strap(s ? t : 1-t,end ? 1-.062*t : .062*t),.69,8)
+        seam(g,thread,t=>strap(s ? t : 1-t,end ? 1-.062*t : .062*t),detail?.69:.86,detail?8:4)
       }
     }
   }
@@ -196,19 +200,20 @@ export function tote(g:T.Group, color:string, brand:PrintBrand, detail:boolean) 
 
 export function shirt(g:T.Group, color:string, brand:PrintBrand, detail:boolean) {
   const {cloth, cord, thread} = fabric(color,brand,detail)
-  const pit = .64, opening = .40
+  const pit = .64, opening = .39
   // Front and back share the same cut at the hem, side seams and shoulders.
   // The crew neck dips lower in front, exposing the hanger through the collar.
   const body = (side:number):Surface => (u,v) => {
     const s = 2*u-1, lateral = abs(s)
     const atNeck = Math.sqrt(Math.max(0,1-(s/opening)**2))
     const shoulder = 655 - 47*s*s - (side > 0 ? 77 : 23)*atNeck
-    const hem = 4.3 + 2.2*sin(4*s+.3) + 2*s*s + 1.2*sin(13*s-v*2)
+    const hem = 6 + 4.3*sin(4*s+.3) + 3.6*s*s + 2.7*sin(13*s-v*2) + 1.7*cos(18*s+v*.37)
     const y = mix(hem, shoulder, v)
-    const width = 217 + 8*(1-v) - 5.5*sin(v*Math.PI)**2
+    const width = 227 + 19*(1-v) - 6.5*sin(v*Math.PI)**2
     const arm = Math.max(0,(v-pit)/(1-pit))
     const armpit = pulse(11*(v-pit))*lateral**4
     const x = s*(width - 13*sin(arm*Math.PI)**2) + 1.3*sin(v*12.7)
+      + (2.9*cos(14*v)+2.8*sin(27*v))*lateral**3*(1-v) - 9.5*(1-v)**2
     const t = T.MathUtils.smoothstep(v,.85,1)
     const round = Math.max(0, 1-s*s)**.42
     const back = 3.8*sin(3*v+5*s)*(1-v)
@@ -220,16 +225,22 @@ export function shirt(g:T.Group, color:string, brand:PrintBrand, detail:boolean)
     const gather = (2.7*sin(32*s + 9*v) + 5.4*cos(s*22 + v*13))*lateral**2
     const drape = (3.4*sin(47*v + lateral*9) - 5.6*cos(26*v + lateral*16)) * pulse((v-.65)*4.7)
     const hemTurn = 2.2*pulse((v-.012)*58) - .85*pulse((v-.039)*111)
-    const chest = 34 + 10*sin(3*v) + folds*(1.18-.65*v) + gather + lateral*drape + hemTurn
+    const crease = s-.21*sin(3.5*v+s*2.3)+.04*sin(6.5*v)
+    const ripples = 8.5*sin(13*crease)+4.7*cos(20*s+6*v+1.1*sin(s*4+v*6))
+    const ridges = pulse(23*(s-.56-.1*v))-pulse(16*(s+.55-.094*v))
+    const chest = 35 + 10*sin(3*v) + folds*(1.4-.71*v) + gather + lateral*drape + hemTurn
+      + (ripples+11*ridges)*(1-v*.8)*(1-.53*pulse(s*4)*pulse((v-.61)*6))
     const z = back + side*(mix(round*chest, atNeck*(side>0 ? 41 : 26),t) + sleeve*lateral**5)
-    const shade = .97 - .23*armpit - .16*pulse(v*110) - .15*pulse((1-v)*80)*atNeck
+    const shade = .97 - .32*armpit - .26*pulse(v*60) - .19*pulse((1-v)*45)*atNeck
+      - .13*pulse((v-.041)*69) - .105*pulse(ripples*.22+1.4)*(1-v) - .08*abs(ridges)*(1-v)
+      - .32*lateral**5*(1-arm) - (side===-1?.4*pulse((v-.968)*14)*atNeck:0)
     return [x,y,z,shade]
   }
   for (const side of [1,-1]) {
     const cut = body(side)
-    panel(g,cloth,detail ? 90 : 30,detail ? 75 : 25,cut,{
+    panel(g,cloth,detail ? 90 : 36,detail ? 75 : 27,cut,{
       flip: side < 0,
-      print: side === 1 ? (_,__,p) => [.5+p[0]/213,.5+(p[1]-435)/213] : undefined,
+      print: side === 1 ? (_,__,p) => [.5+p[0]/213,.5+(p[1]-401)/213] : undefined,
       texture: (u,v,p) => [15*u,p[1]/29],
     })
     seam(g,cord,t=>cut(t,0),1.8,detail ? 76 : 24)
@@ -261,13 +272,13 @@ export function shirt(g:T.Group, color:string, brand:PrintBrand, detail:boolean)
       const a = tau*u, s = .5-.5*cos(a)
       const [x0,y0,z0] = (u <= .5 ? front : back)(side > 0 ? 1 : 0,pit+(1-pit)*s)
       const seam = pulse(34*(v-.878))
-      const x = side*(302 + 79*(2*s-1) + 1.5*sin(4*a))
-      const y = 390 + 39*(2*s-1) + 1.5*cos(3*a)
+      const x = side*(286 + 59*(2*s-1) + 3.1*sin(4*a))
+      const y = 357 + 58*(2*s-1) + 4.7*cos(3*a) + side*5.6
       const depth = sin(a) * (47 + 5*sin(4*a+v) + 1.9*cos(8*a-2*v))
       const belly = sin(Math.PI*v)
-      return [mix(x0,x,v) + side*belly*(11*s-4), mix(y0,y,v) + belly*15*s,
-        mix(z0,depth,v) + sin(a)*(belly*(8 + 4*sin(6*a+v)) - 1.6*seam),
-        .975 - .29*(1-s)**3 - .23*pulse(24*v) - .12*seam]
+      return [mix(x0,x,v) + side*belly*(24*s-8), mix(y0,y,v) + belly*9*s,
+        mix(z0,depth,v) + sin(a)*(belly*(8 + 9*sin(6*a+v)) - 2.1*seam+5*cos(a*7-4*v)),
+        .975 - .41*(1-s)**3 - .28*pulse(22*v) - .21*seam - .15*pulse((v-.97)*41)]
     }
     panel(g,cloth,detail ? 72 : 24,detail ? 33 : 9,sleeve,{
       closed:true,flip:side>0,
@@ -280,6 +291,24 @@ export function shirt(g:T.Group, color:string, brand:PrintBrand, detail:boolean)
     }
   }
 
+  // Folded neck tape sits behind the collar. On the shop hanger the
+  // hangtag is threaded through the shoulder, clear of the paid artwork.
+  const tape=mat(0xefe4cf,.91)
+  const yarn=mat(0x453729,.88)
+  box(g,tape,0,608,-20,32,43,1.2)
+  for(let i=0;i<3;i++)box(g,yarn,0,617-i*5,-19.3,20-3*i,1,.3)
+  if(!detail){
+    line(g,yarn,[[202,605,5],[194,594,28],[186,567,49],[179,519,58],[178,506,57]],1.28,5,9)
+    const card=new T.Group()
+    g.add(card)
+    card.position.set(172,471,57)
+    card.rotation.z=-.164
+    box(card,tape,0,0,0,45,84,1.6)
+    box(card,yarn,0,-31,0,45,12,1.8)
+    for(let i=0;i<3;i++)box(card,yarn,0,13-i*7,1,30-i*3,i?1.6:2.5,.45)
+    const eye=cyl(card,yarn,0,34,0,3.4,2,3.4,10)
+    eye.rotation.x=Math.PI/2
+  }
   const hanger = mat(0xb1794a,.4)
   const brushed = mat(0xcfcbbe,.28,.85)
   line(g,hanger,[[-147,540,0],[-100,588,0],[-72,611,0],[-45,639,0],[0,646,0],[45,639,0],[72,611,0],[100,588,0],[147,540,0]],

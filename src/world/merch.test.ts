@@ -13,7 +13,7 @@ const design:ProductDesign = {
 }
 const dimensions = {
   cup: [.097, .156], mug: [.127, .097], bottle: [.077, .245],
-  hat: [.189, .128], tote: [.399, .606], shirt: [.766, .777],
+  hat: [.189, .128], tote: [.399, .606], shirt: [.695, .777],
 }
 
 function triangles(root:T.Group) {

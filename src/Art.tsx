@@ -27,7 +27,7 @@ export function Logo({brand,size=44,paper}:{brand:Brand,size?:number,paper?:stri
 const catalogue=new Map<string,string>()
 const goods=new Set(['cup','mug','bottle','shirt','hat','tote'])
 const placements:Record<string,number[]>={
- cup:[50,51,27],mug:[43,52,36],bottle:[50,52,19],shirt:[50,45,25],hat:[51,49,30],tote:[50,64,31],
+ cup:[50,51,27],mug:[43,52,36],bottle:[50,52,19],shirt:[50,49,25],hat:[51,49,30],tote:[50,64,31],
 }
 export function productImage(p:ProductDesign){
  const suffix=p.base==='bagel'&&p.topping!=='sesame'?'-plain':
