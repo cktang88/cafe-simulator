@@ -195,6 +195,7 @@ function validHour(g:Game,l:Ledger){
   const h=l.featured
   if(h===undefined)return true
   if(!plain(h)||h.slot!==undefined&&!integer(h.slot,1,501)||!integer(h.start/60,MIN_HOUR,MAX_HOUR-1)||h.end!==h.start+60||
+    h.unavailable!==undefined&&!integer(h.unavailable,0,l.lost)||
     h.scale!==undefined&&!numeric(h.scale,.05,8)||
     (h.wave?(!plain(h.wave)||!numeric(h.wave.from,h.start,h.end)||!integer(h.wave.slot,1,501)||
       !numeric(h.wave.rate,0,500)||!numeric(h.boost!,0,500)):h.wave!==undefined||h.boost!==undefined)||

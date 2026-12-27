@@ -367,6 +367,10 @@ test('unlisting the board after one sale cannot turn one pour into full-time ser
   assert(atBreak(g))
   assert.equal(g.today.featured!.owner,1)
   assert.equal(g.today.featured!.handmade,1)
+  assert(g.today.featured!.unavailable!>=4)
+  const bad=structuredClone(g)
+  bad.today.featured!.unavailable=g.today.lost+1
+  assert(!validateGame(bad))
   assert.equal(simulate(g),null)
   assert(g.today.served>1&&g.today.served<=10,String(g.today.served))
   assert(validateGame(g))
@@ -396,6 +400,36 @@ test('a guest who could not get a seat does not train a diligent owner to ignore
   g.today.lost++
   g.today.lostByReason['No seating']=(g.today.lostByReason['No seating']??0)+1
   assert.equal(simulate(g),null)
+  assert.equal(g.today.lostByReason['Timed out']??0,0)
+  assert(validateGame(g))
+})
+
+test('several early shoppers passing on an affordable menu never count as ignored till orders',()=>{
+  const g=createGame(123)
+  workHour(g)
+  const h=g.today.featured!
+  h.expected=h.taken+4
+  g.today.lost+=4
+  g.today.lostByReason['No drinks']=(g.today.lostByReason['No drinks']??0)+2
+  g.today.lostByReason['High prices']=(g.today.lostByReason['High prices']??0)+2
+  assert.equal(simulate(g),null)
+  assert.equal(g.today.lostByReason['Timed out']??0,0)
+  assert(validateGame(g))
+})
+
+test('a guest queued behind the last extraction gets a turn after the break and cannot depress the whole afternoon',()=>{
+  const g=createGame(89)
+  assert.equal(startShift(g),null)
+  const end=g.today.featured!.end
+  while(g.time<end){
+    const first=g.orders.find(atRegister)
+    if(first&&g.time<end-12)assert.equal(takeOrders(g,first.id),null)
+    tick(g,.5/MINUTES_PER_SECOND)
+  }
+  const last=g.orders.find(atRegister)!
+  assert(last&&g.time-last.arrivedAt>2)
+  assert.equal(simulate(g),null)
+  assert.equal(g.regulars[last.customer],1)
   assert.equal(g.today.lostByReason['Timed out']??0,0)
   assert(validateGame(g))
 })

@@ -110,13 +110,14 @@ function run(g:Game,beforeClose?:(shop:Game)=>void):Result{
   // can make one acceptance look like 100% participation. Keep some room
   // for ordinary variation but don't turn that into an all-day rush.
   const hours=(g.closeHour*60-h.end)/60
-  const left=g.orders.filter(o=>atRegister(o)&&g.time-o.arrivedAt>2).length
-  // A shopper who left before joining the line (e.g. a full dining
-  // room) tells us nothing about how often the owner answers the till.
-  // Don't abandon a share of paying guests because of those visits.
-  const opportunities=Math.max(1,h.taken+unserved+left)
+  // A ticket waiting at the break is a chance to take the next order.
+  // Don't count it once as ignored and again when it reaches the till.
+  // People who didn't want anything on a working menu don't measure
+  // attentiveness either. A shuttered menu leaves no evidence of pace.
+  const opportunities=Math.max(1,h.taken+unserved)
   const audience=h.expected+(h.boost??0)
-  const representative=h.taken>=.7*audience
+  const sample=audience-Math.max(0,g.today.lost-unserved-(h.unavailable??0))
+  const representative=h.taken>=.7*sample&&h.taken>=Math.min(2,.7*audience)
   const share=h.owner/Math.max(opportunities,representative?1:audience)
   const limit={orders:representative?Infinity:Math.ceil(hours*h.owner*1.2),
     handmade:Math.ceil(hours*h.handmade*1.2)}
