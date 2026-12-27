@@ -15,6 +15,8 @@ Sources checked on 26 December 2026. Reviews are useful evidence about the exper
 | [Barista Hustle on extraction](https://www.baristahustle.com/coffee-extraction-and-how-to-taste-it/) and [the Espresso Compass](https://www.baristahustle.com/the-espresso-compass/) | Strength and extraction are separate. Sourness, bitterness and dilution can overlap. | A guest describes one symptom after a large miss. The game uses measured dose, time and volume as simplified cues. |
 | [Ippodo’s matcha latte](https://ippodotea.com/blogs/recipes-to-brew-japanese-tea/matcha-latte-recipe) | Preparing the powder and whisking it into a foam happen before the milk goes in. | A guest can notice clumps after a rushed whisk. A crooked leaf has no effect on taste. |
 | [de Matos, Henrique and Rossi, Service Recovery Paradox](https://doi.org/10.1177/1094670507303012) and [Bain on responding to feedback](https://www.bain.com/insights/closing-the-loop/) | The meta-analysis found stronger evidence for effects on satisfaction than on purchase intent. The case studies describe how staff use context when following up. | Guests can appreciate a replacement and still leave a middling review after a long wait. A regular may bring up that cup on a later visit. |
+| [Dwyer, Kushlev and Dunn on smartphone use during social interactions](https://doi.org/10.1016/j.jesp.2017.10.007) | In their restaurant experiment, diners with phones within reach reported more distraction and less enjoyment. | Give a caller space. When the call ends the guest can look at messages and respond to a brief check-in. |
+| [Bavelas, Coates and Johnson on listeners as co-narrators](https://doi.org/10.1037/0022-3514.79.6.941) | Listeners’ responses can shape how people tell a story. | Remember a detail and ask about it when the guest returns. |
 
 ## What the owner can change
 
@@ -46,9 +48,19 @@ An exacting guest can notice an overlong shot, clumps of matcha or too much ice.
 
 **House rules → Cup issues** sets the response for staff. Under the remake policy they use the discount if time or unreserved stock runs short. Crew skill, queue pressure, equipment wear, long shifts and reading back an order affect the chance of a complaint. The discount, time limits and likelihoods are gameplay choices. **Journal → Regulars** records how the last cup was handled. A returning guest may still pick up a conversation you started before the complaint.
 
+## At a table
+
+Choose a seated guest on the floor or under **Check on a table** in the house rules. The clock pauses. **Give them space** lets you come back later. Once you act, reopening the visit shows their reply.
+
+A pair catching up might welcome a chat. **Small talk** shows the question before you ask it. If a guest mentions searching for a record shop, check **Journal → Regulars** for their words. On another visit you can ask how the search went at the register or after handoff. A quick order, a readback and a chat each have different effects. Reading back a ticket leaves room for a conversation at the table. You can also leave the story for another day.
+
+**Bring water** includes napkins. **Keep it quiet** asks one group to lower their voices or a caller to hang up. A laptop user working without an outlet may be saving a file. A reader forced to pack up by the noise will still leave early.
+
+**Offer pastry** uses the remaining meal budget and the ingredients of the recipe. A pair avoiding dairy can split a plain bagel if one is in stock. Each person’s choices matter for shared walk-in orders as well. The simulation checks listed ingredients and does not model cross-contact. Selling an extra at a table takes one item from stock and adds the sale to the original visit without another tip.
+
 ## Testing a change
 
-Run `node --import tsx --test src/sim/{house,tables,dialogue,incidents,cupCheck,remake}.test.ts` for focused simulation checks. Run `node --import tsx tools/policies.mjs` for phone and desktop controls. `node --import tsx tools/check-cup.mjs` checks both remedies through handoff and reload. Set `WEBGL=1` to check the speaking guest and the remake in the 3D café. `node tools/audio.mjs` checks the browser mix. The [review board](priorities.md) records larger trials.
+Run `node --import tsx --test src/sim/{house,tables,tableTalk,sharedPastry,dialogue,incidents,cupCheck,remake}.test.ts` for focused simulation checks. Run `node --import tsx tools/policies.mjs` for phone and desktop controls. `node --import tsx tools/check-cup.mjs` checks both remedies through handoff and reload. Set `WEBGL=1` to check the speaking guest and the remake in the 3D café. `node tools/audio.mjs` checks the browser mix. The [review board](priorities.md) records larger trials.
 
 For queue and conversation checks, run the commands below from the project root. The last check projects eyes from the animated guest rigs onto the live interface without rendering the shop.
 
