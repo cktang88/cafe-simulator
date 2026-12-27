@@ -35,6 +35,21 @@ A separate stress run on [de9d654](https://github.com/cktang88/cafe-simulator/co
 
 Across 120 promoted solo shifts with an active owner, 3,130 of 3,558 missed opportunities came from sellouts. Another 184 people declined to join a long line, 96 lacked seats, 90 wanted an unavailable type of drink and 58 objected to the price. Zero timed out. In runs with the owner inactive, 29 guests timed out with Jo alone and three with Jo and Mei. These counts include unacknowledged walk-ins. A subsequent [closing-time change](https://github.com/cktang88/cafe-simulator/commit/871251a) lets free workers greet someone before clocking out if the ordinary reservation for the owner would run past closing.
 
+## Opening-hour checks after the arrival and forecast changes
+
+In a second replay at [3d1fe85](https://github.com/cktang88/cafe-simulator/commit/3d1fe85), the owner accepted each line one second after the first customer reached the till. With the same number of customers spread unevenly over the hour, 62 of 64 starter shops offered two tickets together. Previously none did. On a promoted three-group machine, 22 of 64 shops offered three tickets and 20 pulled simultaneous shots for different parties. Milk, tea, the menu mix and the shared grinder all affect overlap. The starter machine has one group.
+
+Setting a policy changes the number of people willing to order. It used to look like the owner had ignored part of the line. We replayed 40 mornings under each policy and compared two ways of finishing the day. Neither method recorded a single abandoned order in these 160 pairs. Here are the daily means. A quiet room had no calls, music or laptops.
+
+| House rules | Orders with forecast | Orders played through | Profit with forecast | Profit played through |
+| --- | ---: | ---: | ---: | ---: |
+| Dine-in only | 26.98 | 26.95 | $142.42 | $142.58 |
+| Takeaway only | 41.33 | 41.28 | $231.75 | $231.22 |
+| Quiet room | 50.38 | 50.28 | $288.24 | $287.45 |
+| Both service types | 53.53 | 53.63 | $303.35 | $304.30 |
+
+Across 1,056 other opening hours, **Speed up quiet time** shortened the mean 1× session from two minutes to 82–93 seconds, depending on the owner’s reaction time. The check included 3.5 seconds to read the receipt. It covered browser ticks up to half a second and observed no accelerated tick crossing an arrival, a decision or a break.
+
 ## Repeat the checks
 
 From the project root after installing the dependencies, run
