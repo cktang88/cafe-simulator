@@ -85,12 +85,14 @@ export function pastryCase(parent:T.Group,m:Palette,goods:Goods,labels:Labels,g:
       // ticket. Staff pull the trays from the open side of the case.
       box(root,m.trim,x,y-.004,end+sign*.015,.326,.043,.011,.002)
       box(root,m.brass,x,y+.016,end+sign*.015,.325,.003,.012)
-      if(sign>0){
-        for(const s of [-1,1])box(root,m.brass,x+s*.101,y-.006,end+.027,.008,.009,.019)
-        box(root,m.brass,x,y-.006,end+.036,.21,.008,.008,.002)
+      // A free grip either side of the ticket. Each bar clears the
+      // timber by 19 mm even with a full card clipped to its center.
+      if(sign>0)for(const s of [-1,1]){
+        for(const a of [.076,.145])box(root,m.brass,x+s*a,y-.006,end+.032,.007,.008,.023)
+        box(root,m.brass,x+s*.1105,y-.006,end+.043,.077,.008,.008,.002)
       }
       const guest=sign<0
-      labels.mount(ticket,i,x,y-(guest?.006:.004),end+sign*(guest?.029:.043),guest?.99:.79,guest?Math.PI:0,-.13)
+      labels.mount(ticket,i,x,y-(guest?.006:.004),end+sign*.028,guest?.99:.79,guest?Math.PI:0,-.13)
     }
     batch(ticket)
   }

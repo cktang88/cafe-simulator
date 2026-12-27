@@ -46,11 +46,11 @@ export function caseService(m:Palette,brand:Brand){
   function carton(parent:T.Group,x:number,y:number,z:number,angle:number,light:boolean){
     const g=group(parent,x,y,z,angle)
     const tint=light?'#fffefb':'#dbac78'
-    pack(g,0,.032,0,.242,.059,.175,tint,.0017)
+    pack(g,0,.031,0,.242,.062,.175,tint,.0017)
     pack(g,0,.05,0,.244,.004,.177,'#896a50')
     pack(g,0,.061,0,.246,.021,.179,tint,.0017)
     for(const a of [-1,1]){
-      pack(g,.118*a,.026,0,.001,.042,.176,'#b4a08c')
+      pack(g,.1213*a,.026,0,.001,.043,.175,'#b4a08c')
       pack(g,-.071,.027,.0879*a,.033,.046,.001,d.accent)
       pack(g,-.071,.061,.09*a,.033,.021,.001,d.accent)
       seal(g,.016,.031,.0883*a,.041,a>0?0:Math.PI)
@@ -91,6 +91,7 @@ export function caseService(m:Palette,brand:Brand){
 
   function tongs(parent:T.Group,x:number,z:number,angle:number){
     const g=group(parent,x,.009,z,angle)
+    g.scale.z=.86
     for(const s of [-1,1]){
       // One bent steel ribbon with two scalloped jaws at the free end.
       const path=new T.PlaneGeometry(1,1,4,14)
@@ -116,14 +117,14 @@ export function caseService(m:Palette,brand:Brand){
     if(i===0||i===2||i===3){
       const angle=i===2?-.05:.068
       carton(g,0,0,0,angle,i===2)
-      carton(g,-.004,.07,.004,-.037,i!==2)
+      carton(g,-.004,.0719,.004,-.037,i!==2)
       shade(g,0,0,0,.338,.268,.78,.64)
     }else{
       const shelf=i>=3
       bags(g,.001,.113,.023)
       if(shelf){
         plates(g,.039,-.082,5)
-        tongs(g,-.09,-.055,.028)
+        tongs(g,-.09,-.079,.028)
       }else plates(g,0,-.079,7)
       shade(g,0,0,.113,.344,.175,.78,.64)
       shade(g,shelf?.039:0,0,-.082,.206,.206,.78,.64)

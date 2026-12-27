@@ -38,7 +38,7 @@ function cloche(m:Palette){
         sky*=smoothstep(.15,5.3,directionalLights[0].color.g);
       #endif
       float glint=counterLight(here,ray,.009);
-      diffuseColor.a+=.63*grazing+.38*smoothstep(1.4,5.,specularPeak)+.16*sky+.38*glint;
+      diffuseColor.a+=.63*grazing+.38*smoothstep(1.4,5.,specularPeak)+.124*sky+.38*glint;
       outgoingLight+=vec3(1.21,1.36,1.54)*sky+uBulb*glint*3.5;
       #include <opaque_fragment>
     `)
@@ -92,12 +92,12 @@ export function cakeStands(root:T.Group,m:Palette,goods:Goods,liner:T.Material,l
       const roll=line.product.base==='croissant'
       for(let j=0;j<line.count;j++){
         const side=line.count===1?0:j===0?-1:1
-        // The scan is angled for a plate. Turn its long edge across the
-        // stand so two crescents nest without touching the bell.
-        const dx=roll?.004:.054,dz=roll?.038:-.012
+        // Turn a pair together on the diagonal. The long edges still
+        // nest, but both pieces are visible from the till and the aisle.
+        const dx=roll?.031:.054,dz=roll?.023:-.012
         goods.put(line,{
           at:[x+side*dx,surface+y+.00075,z+side*dz],
-          yaw:roll?-.616+side*.043:.15*side,
+          yaw:roll?(side?.204+side*.043:-.52):.15*side,
           scale:line.count===2?1.013:1.098,
           footprint:roll?[.192,.128]:[.142,.144],
         })
