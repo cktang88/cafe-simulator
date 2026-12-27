@@ -148,6 +148,12 @@ export function respondToNoise(g:Game){
     const working=activity==='laptop'||activity==='read'
     if(!working&&guest.noiseAt===undefined)continue
     if(!working||g.today.lastCall!==undefined||!distracted(g,guest,noise)){
+      // They can hear a change made elsewhere, even after a check-in.
+      // Keep the action (e.g. glasses to clear) and update the reply.
+      if(working&&guest.noiseAt!==undefined&&guest.attention&&g.today.lastCall===undefined){
+        guest.attention.line=activity==='laptop'?'It’s quieter now. I can get back to work.':
+          'It’s settled down. I can get back to my book.'
+      }
       delete guest.noiseAt
       continue
     }
@@ -158,12 +164,18 @@ export function respondToNoise(g:Game){
       continue
     }
     if(g.time<at){
+      if(guest.noiseAt===undefined&&guest.attention){
+        guest.attention.line=activity==='laptop'?'I’m finding it hard to work with all the noise.':
+          'I’ve read this line three times now. It’s getting loud.'
+      }
       guest.noiseAt=at
       continue
     }
     delete guest.noiseAt
     guest.until=packUp
     guest.shortened=true
+    if(guest.attention)guest.attention.line=activity==='laptop'?'I’ll finish up at home. It’s too loud to work.':
+      'It’s hard to read in here. I’m going to head out.'
     cutShort(g,guest,activity==='laptop'?
       'I had to find a quieter spot to work.':'The room filled up. I couldn’t hear myself think.')
     log(g,guest.customer+(activity==='laptop'?' starts packing up. “I need a quieter place to work.”':' closes their book. “It’s hard to read in here.”'))

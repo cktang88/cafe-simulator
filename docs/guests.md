@@ -26,7 +26,7 @@ Sources checked on 26 December 2026. Reviews are useful evidence about the exper
 
 **Time and noise** are separate choices. A 45- or 90-minute limit starts at handoff. Off-peak laptops stop new work sessions from 8 to 10 am and noon to 2 pm. Moving calls outside ends ongoing calls and shifts guests to messaging. Readers and laptop users give a loud room 4½ to 7½ café minutes to settle. A guest marked **Distracted by noise** in the house rules is still deciding. Soft music, moving calls outside or asking a group to keep it down can help. If the noise near their own seat drops below their tolerance, the warning clears. A later burst gets a fresh interval. Sustained noise can send them home early and cost one star. Feedback appears on departure. The sound meter shows relative noise in the game.
 
-**Small talk** is optional. Regulars can follow up on a previous conversation, exacting guests care about an accurate read-back, and a commuter in a hurry often appreciates a quick response. Payment remains tied to serving the order. [Characters and recorded motion](people.md) and [audio](audio.md) cover the 3D and sound production.
+**Small talk** is optional. Regulars can follow up on a previous conversation, exacting guests care about an accurate readback, and a commuter in a hurry often appreciates a quick response. A guest who has paid will wait for the order. A long wait may affect the conversation and their review. The sale posts at handoff. [Characters and recorded motion](people.md) and [audio](audio.md) cover the 3D and sound production.
 
 ## Working a line
 
@@ -40,7 +40,7 @@ If you switch tickets during prep, tap the button marked **In prep** or **Prep p
 
 ## At pickup
 
-Drinks are called by name when they're ready. A distracted guest can miss a call. **R** repeats it and the guest walks back over. A staff member can start the next ticket and make another call while the guest is on their way. You can serve a guest directly or let them collect on their own.
+Drinks are called by name when they're ready. A distracted guest can miss a call. Press **R** or open their conversation and choose **Call again**. Their order stays on the counter while they walk back. Staff can start the next ticket and call a name again between drinks. You can serve a guest directly or let them collect on their own.
 
 An exacting guest can notice an overlong shot, clumps of matcha or too much ice. Even a good cup can cool or melt on the counter. In a mixed round, the first drink starts cooling when it is finished, including the time spent waiting for the other cups. When **Check drink** appears on a ready ticket, tap it or press **T** to hear the guest. The clock stops while you talk. The handoff shortcut also opens that conversation. Only **Serve anyway** on the guest’s receipt bypasses it. Doing so can cost you tips and hurt the review.
 
@@ -55,6 +55,8 @@ Choose a seated guest on the floor or under **Check on a table** in the house ru
 A pair catching up might welcome a chat. **Small talk** shows the question before you ask it. If a guest mentions searching for a record shop, check **Journal → Regulars** for their words. On another visit you can ask how the search went at the register or after handoff. A quick order, a readback and a chat each have different effects. Reading back a ticket leaves room for a conversation at the table. You can also leave the story for another day.
 
 **Bring water** includes napkins. **Keep it quiet** asks one group to lower their voices or a caller to hang up. A laptop user working without an outlet may be saving a file. A reader forced to pack up by the noise will still leave early.
+
+When someone is **Distracted by noise**, their conversation may offer a change to the whole room. The button names the house rule it will set. You can ask first, try the change right away or speak to the loud group separately. A busy room can take more than one adjustment. Check whether the guest has settled before moving on. The rule stays in effect until you change it under **Café sound**.
 
 **Offer pastry** uses the remaining meal budget and the ingredients of the recipe. A pair avoiding dairy can split a plain bagel if one is in stock. Each person’s choices matter for shared walk-in orders as well. The simulation checks listed ingredients and does not model cross-contact. Selling an extra at a table takes one item from stock and adds the sale to the original visit without another tip.
 
